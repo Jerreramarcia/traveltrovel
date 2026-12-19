@@ -24,9 +24,7 @@ const env = {
   AUTH_ADMIN_PASSWORD: "clave-admin-1",
   AUTH_STATE_SECRET: "0123456789abcdef0123456789abcdef",
   // Bindings de Rate Limiting de Workers simulados.
-  RATE_LIMIT_5: { limit: () => Promise.resolve({ success: true }) },
-  RATE_LIMIT_3: { limit: () => Promise.resolve({ success: true }) },
-  RATE_LIMIT_20: { limit: () => Promise.resolve({ success: true }) },
+  RATE_LIMIT_1: { limit: () => Promise.resolve({ success: true }) },
 };
 
 describe("Workers entry point", () => {

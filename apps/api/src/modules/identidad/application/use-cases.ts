@@ -75,14 +75,29 @@ export async function resetPassword(
   return deps.auth.resetPassword(email, code, newPassword);
 }
 
+/** Mismo mensaje que el 401 de `requireAuth`: no distingue el motivo. */
+const NOT_AUTHENTICATED = authError("UNAUTHENTICATED", "No autenticado");
+
+/**
+ * Cambia la contraseña de la sesión de `refreshToken`, que debe ser de `expectedAuthId` (la
+ * persona autenticada por Bearer): si es de otra cuenta o no vale, `UNAUTHENTICATED` y no se
+ * toca nada.
+ */
 export async function changePassword(
   deps: IdentityDeps,
   refreshToken: string,
+  expectedAuthId: string,
   current: string,
   next: string,
 ): R<ProviderSession> {
   if (!isValidPassword(next)) return err(authError("WEAK_PASSWORD"));
-  return deps.auth.changePassword(refreshToken, current, next);
+  const owner = await deps.auth.refresh(refreshToken);
+  if (!owner.ok) {
+    return owner.error.code === "AUTH_PROVIDER_UNAVAILABLE" ? owner : err(NOT_AUTHENTICATED);
+  }
+  if (owner.value.authId !== expectedAuthId) return err(NOT_AUTHENTICATED);
+  // Si Neon renovó la cookie al comprobar la sesión, vale la nueva.
+  return deps.auth.changePassword(owner.value.refreshToken, current, next);
 }
 
 export function listLoginMethods(deps: IdentityDeps, authId: string): R<LoginMethod[]> {

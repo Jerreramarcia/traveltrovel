@@ -171,6 +171,8 @@ El máximo es 7 ms, por debajo del límite de 10 ms. El tiempo total (wall time)
 - Se usa como `RateLimiter` contra abusos gruesos.
 - Los periodos admitidos son 10 o 60 s, así que los límites del plan («por cada 10 minutos», «por hora») se aproximan con periodos de 60 s.
 - Los reintentos de un código los limita además Neon por su cuenta.
+- **Decisión de escala:** cada política se convierte a su equivalente en periodos de 60 s con `max(1, ceil(limit * 60 / windowSeconds))`. Las tres (5 por 10 min, 3 por 10 min y 20 por hora) salen en 1 por 60 s, así que hay un solo binding (`RATE_LIMIT_1`, límite 1, periodo 60) y las políticas se distinguen por la clave, que lleva el nombre de la ruta. El adaptador en memoria de los tests respeta la ventana exacta.
+- **Consecuencia:** la resolución del binding es de 1 por 60 s y es aproximado, así que el límite efectivo es más laxo que el de la política (unos 10 por 10 min nominales para los intentos), y un reintento legítimo dentro de los 60 s puede recibir 429. Es una defensa contra abusos gruesos, no un límite exacto.
 
 ## Alternativas descartadas
 

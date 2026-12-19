@@ -28,13 +28,22 @@ export class InMemoryRateLimiter implements RateLimiter {
 export type RateLimitBinding = { limit(options: { key: string }): Promise<{ success: boolean }> };
 
 /**
+ * Límite equivalente en periodos de 60 s: `max(1, ceil(limit * 60 / windowSeconds))`. Con las
+ * políticas de identidad (5 por 10 min, 3 por 10 min, 20 por hora) sale 1 por 60 s en todas.
+ */
+export function scaledLimit(limit: number, windowSeconds: number): number {
+  return Math.max(1, Math.ceil((limit * 60) / windowSeconds));
+}
+
+/**
  * Adaptador de producción sobre los bindings `ratelimits` de Workers.
  *
  * El binding es aproximado (cada ubicación cuenta por su lado) y solo admite periodos de 10 o
- * 60 s (ADR 0003), así que los límites del plan («por 10 minutos», «por hora») se aproximan con
- * un binding por límite y periodo de 60 s: se elige por `limit`, y `windowSeconds` solo lo
- * respeta el adaptador en memoria. Es una defensa contra abusos gruesos; los intentos de un
- * código los limita además Neon.
+ * 60 s (ADR 0003), así que cada política («por 10 minutos», «por hora») se escala a su
+ * equivalente en 60 s con `scaledLimit` y usa el binding de ese límite (`bindings`: uno por
+ * límite escalado, todos con periodo de 60 s). Las políticas se distinguen por la clave, que
+ * lleva el nombre de la ruta. La resolución es de 1 por 60 s: el límite efectivo es más laxo que
+ * el de la política, y un reintento legítimo antes de 60 s puede recibir 429 (ADR 0003).
  *
  * Si el binding falla, deja pasar: un fallo del límite no debe tumbar el acceso de nadie.
  */
@@ -42,11 +51,13 @@ export function createWorkersRateLimiter(
   bindings: readonly { limit: number; binding: RateLimitBinding }[],
 ): RateLimiter {
   return {
-    async hit(key, limit) {
-      const entry = bindings.find((b) => b.limit === limit);
+    async hit(key, limit, windowSeconds) {
+      const scaled = scaledLimit(limit, windowSeconds);
+      const entry = bindings.find((b) => b.limit === scaled);
       // Error de configuración, no de ejecución: no se silencia.
-      if (!entry)
-        throw new Error(`No hay binding de Rate Limiting para el límite ${String(limit)}`);
+      if (!entry) {
+        throw new Error(`No hay binding de Rate Limiting de ${String(scaled)} por 60 s`);
+      }
       try {
         const outcome = await entry.binding.limit({ key });
         return { allowed: outcome.success };

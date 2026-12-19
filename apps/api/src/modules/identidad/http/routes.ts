@@ -189,11 +189,14 @@ export function registerIdentidadRoutes(app: OpenAPIHono, deps: IdentidadRoutesD
   app.openapi(changePasswordRoute, async (c) => {
     const user = authenticatedUser(c);
     const { currentPassword, newPassword } = c.req.valid("json");
+    // El límite cuenta contra la cuenta destino: el `authId` verificado del Bearer, que el caso de
+    // uso comprueba que es el dueño de la sesión.
     await limitAttempts("cambiar-clave", user.authId, clientIp(c));
     const session = unwrap(
       await useCases.changePassword(
         useCaseDeps,
         c.req.valid("header")["x-refresh-token"],
+        user.authId,
         currentPassword,
         newPassword,
       ),

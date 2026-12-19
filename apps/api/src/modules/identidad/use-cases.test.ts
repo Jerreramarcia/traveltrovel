@@ -2,6 +2,7 @@ import { createEventBus } from "../../platform/events.js";
 import type { DomainEvent } from "@app/shared";
 import { describe, expect, it } from "vitest";
 import { InMemoryAuthProvider } from "./infrastructure/in-memory-auth-provider.js";
+import type { ProviderSession } from "./application/auth-provider.js";
 import type { AccountRegistered } from "./domain/events.js";
 import {
   changePassword,
@@ -110,15 +111,75 @@ describe("sesión y contraseña", () => {
     expect((await resetPassword(deps, "a@example.test", "123456", "nueva-clave-2")).ok).toBe(true);
     const session = await signIn(deps, "a@example.test", "nueva-clave-2");
     if (!session.ok) throw new Error("signIn falló");
-    const weak = await changePassword(deps, session.value.refreshToken, "nueva-clave-2", "corta");
+    const weak = await changePassword(
+      deps,
+      session.value.refreshToken,
+      session.value.authId,
+      "nueva-clave-2",
+      "corta",
+    );
     expect(!weak.ok && weak.error.code).toBe("WEAK_PASSWORD");
     const changed = await changePassword(
       deps,
       session.value.refreshToken,
+      session.value.authId,
       "nueva-clave-2",
       "otra-clave-3",
     );
     expect(changed.ok).toBe(true);
+  });
+});
+
+describe("changePassword y dueño de la sesión", () => {
+  async function twoUsers() {
+    const { deps, auth } = setup();
+    const sessions: ProviderSession[] = [];
+    for (const email of ["a@example.test", "b@example.test"]) {
+      await registerAccount(deps, {
+        name: "X",
+        email,
+        password: "clave-segura-1",
+        acceptedDocuments: DOCS,
+      });
+      const verified = await verifyEmail(deps, email, auth.readCode(email));
+      if (!verified.ok) throw new Error("verify falló");
+      sessions.push(verified.value);
+    }
+    const [a, b] = sessions;
+    if (!a || !b) throw new Error("faltan sesiones");
+    return { deps, a, b };
+  }
+
+  it("si la sesión es de otra cuenta, UNAUTHENTICATED y la contraseña no cambia", async () => {
+    const { deps, a, b } = await twoUsers();
+    const r = await changePassword(
+      deps,
+      b.refreshToken,
+      a.authId,
+      "clave-segura-1",
+      "otra-clave-3",
+    );
+    expect(!r.ok && r.error.code).toBe("UNAUTHENTICATED");
+    // La de B sigue valiendo.
+    expect((await signIn(deps, "b@example.test", "clave-segura-1")).ok).toBe(true);
+  });
+
+  it("con una sesión que no vale, UNAUTHENTICATED", async () => {
+    const { deps, a } = await twoUsers();
+    const r = await changePassword(deps, "basura", a.authId, "clave-segura-1", "otra-clave-3");
+    expect(!r.ok && r.error.code).toBe("UNAUTHENTICATED");
+  });
+
+  it("si es de la misma cuenta, cambia la contraseña", async () => {
+    const { deps, a } = await twoUsers();
+    const r = await changePassword(
+      deps,
+      a.refreshToken,
+      a.authId,
+      "clave-segura-1",
+      "otra-clave-3",
+    );
+    expect(r.ok).toBe(true);
   });
 });
 

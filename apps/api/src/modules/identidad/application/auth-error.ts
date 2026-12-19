@@ -26,7 +26,7 @@ export const AUTH_ERROR_STATUS: Record<AuthErrorCode, DomainErrorStatus> = {
   RATE_LIMITED: 429,
 };
 
-export function authError(code: AuthErrorCode, message = code): AuthError {
+export function authError(code: AuthErrorCode, message: string = code): AuthError {
   return { code, message };
 }
 

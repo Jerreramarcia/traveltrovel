@@ -387,6 +387,26 @@ describe("cambiar-clave", () => {
     expect(await errorCode(res)).toBe("INVALID_CREDENTIALS");
   });
 
+  it("con el refresh token de otra cuenta, 401 UNAUTHENTICATED y esa contraseña no cambia", async () => {
+    const { post, signUp, bearer } = setup();
+    const mine = await signUp("mia@example.test");
+    const other = await signUp("otra@example.test");
+    const res = await post(
+      "/v1/identidad/cambiar-clave",
+      { currentPassword: PASSWORD, newPassword: "clave-nueva-2" },
+      { ...bearer(mine.accessToken), "x-refresh-token": other.refreshToken },
+    );
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({
+      error: { code: "UNAUTHENTICATED", message: "No autenticado" },
+    });
+    const login = await post("/v1/identidad/entrar", {
+      email: "otra@example.test",
+      password: PASSWORD,
+    });
+    expect(login.status).toBe(200);
+  });
+
   it("sin Bearer, 401; sin x-refresh-token, 400 INVALID_REQUEST", async () => {
     const { post, signUp, bearer } = setup();
     const session = await signUp();

@@ -49,12 +49,8 @@ function authProviderFor(config: AuthConfig): NeonAuthProvider {
   return provider;
 }
 
-/** Bindings `ratelimits` de wrangler.jsonc, uno por límite (ver `createWorkersRateLimiter`). */
-const RATE_LIMIT_BINDINGS = [
-  { limit: 5, name: "RATE_LIMIT_5" },
-  { limit: 3, name: "RATE_LIMIT_3" },
-  { limit: 20, name: "RATE_LIMIT_20" },
-] as const;
+/** Binding `ratelimits` de wrangler.jsonc: 1 por 60 s, el límite escalado de todas las políticas. */
+const RATE_LIMIT_BINDINGS = [{ limit: 1, name: "RATE_LIMIT_1" }] as const;
 
 let rateLimiterMemo: { bindings: RateLimitBinding[]; limiter: RateLimiter } | undefined;
 function rateLimiterFor(env: Record<string, unknown>): RateLimiter {
