@@ -1199,50 +1199,21 @@ export interface components {
             /** @enum {boolean} */
             onboardingCompleted?: true;
             preferences?: {
-                /** @default [] */
-                interests: string[];
-                /** @default null */
-                budgetPerTrip: number | null;
-                /** @default [] */
-                intent: ("plan" | "publish")[];
-                /**
-                 * @default {
-                 *       "tripExpenses": true,
-                 *       "bookings": true,
-                 *       "salesAndReviews": true,
-                 *       "newsByEmail": false,
-                 *       "weeklySummary": false
-                 *     }
-                 */
-                notifications: {
-                    /** @default true */
-                    tripExpenses: boolean;
-                    /** @default true */
-                    bookings: boolean;
-                    /** @default true */
-                    salesAndReviews: boolean;
-                    /** @default false */
-                    newsByEmail: boolean;
-                    /** @default false */
-                    weeklySummary: boolean;
+                interests?: string[];
+                budgetPerTrip?: number | null;
+                intent?: ("plan" | "publish")[];
+                notifications?: {
+                    tripExpenses?: boolean;
+                    bookings?: boolean;
+                    salesAndReviews?: boolean;
+                    newsByEmail?: boolean;
+                    weeklySummary?: boolean;
                 };
-                /**
-                 * @default {
-                 *       "publicProfile": true,
-                 *       "showPersonalTrips": false,
-                 *       "findableByEmail": false,
-                 *       "stripPhotoLocation": true
-                 *     }
-                 */
-                privacy: {
-                    /** @default true */
-                    publicProfile: boolean;
-                    /** @default false */
-                    showPersonalTrips: boolean;
-                    /** @default false */
-                    findableByEmail: boolean;
-                    /** @default true */
-                    stripPhotoLocation: boolean;
+                privacy?: {
+                    publicProfile?: boolean;
+                    showPersonalTrips?: boolean;
+                    findableByEmail?: boolean;
+                    stripPhotoLocation?: boolean;
                 };
             };
         };

@@ -17,10 +17,9 @@ export function requireProfile(
 ): MiddlewareHandler<{ Variables: ProfileVariables }> {
   return async (c, next) => {
     const user = authenticatedUser(c);
-    // El nombre real ya lo dejó el alta de la cuenta; esto solo cubre el perfil que falta.
-    const profile = await ensureProfile(deps, user.authId, {
-      name: user.email.split("@")[0] ?? "",
-    });
+    // Pista neutra: el nombre y el usuario son públicos y nunca deben salir del correo. El nombre
+    // real ya lo dejó el alta de la cuenta; esto solo cubre el perfil que falta.
+    const profile = await ensureProfile(deps, user.authId, { name: "" });
     if (profile.deletedAt) throw new DomainError("UNAUTHENTICATED", "No autenticado", 401);
     c.set("profile", profile);
     await next();

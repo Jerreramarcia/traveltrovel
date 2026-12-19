@@ -18,6 +18,19 @@ describe("username input", () => {
   });
 });
 
+describe("ProfilePatchSchema preferences", () => {
+  it("does not fill defaults for keys that were not sent", () => {
+    expect(ProfilePatchSchema.parse({ preferences: { interests: ["playa"] } }).preferences).toEqual(
+      {
+        interests: ["playa"],
+      },
+    );
+    expect(
+      ProfilePatchSchema.parse({ preferences: { privacy: { publicProfile: false } } }).preferences,
+    ).toEqual({ privacy: { publicProfile: false } });
+  });
+});
+
 describe("PublicProfileSchema", () => {
   it("requires non-negative integer counters", () => {
     const base = { username: "juanma", name: "Juanma", bio: null, city: null };

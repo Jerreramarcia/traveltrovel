@@ -69,3 +69,33 @@ export const LEGAL_DOCUMENTS = [
 export const LEGAL_DOCUMENT_KEYS: readonly string[] = LEGAL_DOCUMENTS.map(
   (d) => `${d.id}@${d.version}`,
 );
+
+/**
+ * Preferencias en un PATCH: cada clave es opcional, también dentro de `notifications` y
+ * `privacy`, y sin valores por defecto, para que lo que no se envía no se toque.
+ */
+export const PreferencesPatchSchema = z
+  .object({
+    interests: z.array(z.string().min(1).max(40)).max(30),
+    budgetPerTrip: z.number().nonnegative().nullable(),
+    intent: z.array(z.enum(INTENTS)),
+    notifications: z
+      .object({
+        tripExpenses: z.boolean(),
+        bookings: z.boolean(),
+        salesAndReviews: z.boolean(),
+        newsByEmail: z.boolean(),
+        weeklySummary: z.boolean(),
+      })
+      .partial(),
+    privacy: z
+      .object({
+        publicProfile: z.boolean(),
+        showPersonalTrips: z.boolean(),
+        findableByEmail: z.boolean(),
+        stripPhotoLocation: z.boolean(),
+      })
+      .partial(),
+  })
+  .partial();
+export type PreferencesPatch = z.infer<typeof PreferencesPatchSchema>;

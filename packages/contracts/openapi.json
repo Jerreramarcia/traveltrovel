@@ -521,16 +521,14 @@
                   "minLength": 1,
                   "maxLength": 40
                 },
-                "maxItems": 30,
-                "default": []
+                "maxItems": 30
               },
               "budgetPerTrip": {
                 "type": [
                   "number",
                   "null"
                 ],
-                "minimum": 0,
-                "default": null
+                "minimum": 0
               },
               "intent": {
                 "type": "array",
@@ -540,66 +538,43 @@
                     "plan",
                     "publish"
                   ]
-                },
-                "default": []
+                }
               },
               "notifications": {
                 "type": "object",
                 "properties": {
                   "tripExpenses": {
-                    "type": "boolean",
-                    "default": true
+                    "type": "boolean"
                   },
                   "bookings": {
-                    "type": "boolean",
-                    "default": true
+                    "type": "boolean"
                   },
                   "salesAndReviews": {
-                    "type": "boolean",
-                    "default": true
+                    "type": "boolean"
                   },
                   "newsByEmail": {
-                    "type": "boolean",
-                    "default": false
+                    "type": "boolean"
                   },
                   "weeklySummary": {
-                    "type": "boolean",
-                    "default": false
+                    "type": "boolean"
                   }
-                },
-                "default": {
-                  "tripExpenses": true,
-                  "bookings": true,
-                  "salesAndReviews": true,
-                  "newsByEmail": false,
-                  "weeklySummary": false
                 }
               },
               "privacy": {
                 "type": "object",
                 "properties": {
                   "publicProfile": {
-                    "type": "boolean",
-                    "default": true
+                    "type": "boolean"
                   },
                   "showPersonalTrips": {
-                    "type": "boolean",
-                    "default": false
+                    "type": "boolean"
                   },
                   "findableByEmail": {
-                    "type": "boolean",
-                    "default": false
+                    "type": "boolean"
                   },
                   "stripPhotoLocation": {
-                    "type": "boolean",
-                    "default": true
+                    "type": "boolean"
                   }
-                },
-                "default": {
-                  "publicProfile": true,
-                  "showPersonalTrips": false,
-                  "findableByEmail": false,
-                  "stripPhotoLocation": true
                 }
               }
             }

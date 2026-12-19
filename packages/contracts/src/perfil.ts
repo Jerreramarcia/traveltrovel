@@ -5,6 +5,7 @@ import {
   EmailSchema,
   LanguageSchema,
   NameSchema,
+  PreferencesPatchSchema,
   PreferencesSchema,
   UsernameSchema,
 } from "./schemas.js";
@@ -40,7 +41,7 @@ export const ProfilePatchSchema = z
     currency: CurrencySchema,
     // Solo se puede marcar como completado: desmarcarlo no tiene sentido.
     onboardingCompleted: z.literal(true),
-    preferences: PreferencesSchema,
+    preferences: PreferencesPatchSchema,
   })
   .partial()
   .openapi("ProfilePatch");

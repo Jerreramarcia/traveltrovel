@@ -1,11 +1,37 @@
 import { err, ok, type Result } from "@app/shared";
-import type { Profile } from "../domain/profile.js";
+import type { Preferences, Profile } from "../domain/profile.js";
 import type { ProfileChanges, ProfileRepository } from "./profile-repository.js";
 
+/** Preferencias parciales de un PATCH: lo que falta no se toca, ni dentro de `privacy`. */
+export type PreferencesPatch = Partial<
+  Omit<Preferences, "notifications" | "privacy"> & {
+    notifications: Partial<Preferences["notifications"]>;
+    privacy: Partial<Preferences["privacy"]>;
+  }
+>;
+
 /** Cambios que pide la persona; `onboardingCompleted` solo puede ser `true`. */
-export type ProfilePatch = Omit<ProfileChanges, "onboardingCompletedAt"> & {
+export type ProfilePatch = Omit<ProfileChanges, "onboardingCompletedAt" | "preferences"> & {
   onboardingCompleted?: true;
+  preferences?: PreferencesPatch;
 };
+
+/** Mezcla en profundidad sobre lo guardado; las listas se sustituyen, no se concatenan. */
+function mergePreferences(stored: Preferences, patch: PreferencesPatch): Preferences {
+  return {
+    interests: patch.interests ?? stored.interests,
+    budgetPerTrip: patch.budgetPerTrip === undefined ? stored.budgetPerTrip : patch.budgetPerTrip,
+    intent: patch.intent ?? stored.intent,
+    notifications: { ...stored.notifications, ...definedOnly(patch.notifications) },
+    privacy: { ...stored.privacy, ...definedOnly(patch.privacy) },
+  };
+}
+
+function definedOnly<T extends object>(value: T | undefined): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(value ?? {}).filter(([, v]) => v !== undefined),
+  ) as Partial<T>;
+}
 
 /** Datos que ve cualquiera de un perfil público. */
 export type PublicProfile = {
@@ -24,8 +50,9 @@ export async function updateProfile(
   patch: ProfilePatch,
 ): Promise<Result<Profile, UpdateProfileFailure>> {
   const now = (deps.now ?? (() => new Date()))();
-  const { onboardingCompleted, ...rest } = patch;
+  const { onboardingCompleted, preferences, ...rest } = patch;
   const changes: ProfileChanges = { ...rest };
+  if (preferences) changes.preferences = mergePreferences(profile.preferences, preferences);
   // Completar los primeros pasos es irreversible y conserva la primera fecha.
   if (onboardingCompleted && !profile.onboardingCompletedAt) changes.onboardingCompletedAt = now;
   const result = await deps.repo.update(profile.id, changes, now);

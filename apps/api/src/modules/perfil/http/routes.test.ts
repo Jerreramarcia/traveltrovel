@@ -113,7 +113,10 @@ describe("requireProfile", () => {
     const res = await call("GET", "/v1/perfil/yo", { token: session.accessToken });
     expect(res.status).toBe(200);
     const profile = ProfileSchema.parse(await res.json());
-    expect(profile.name).toBe("sinperfil");
+    // Nada del correo llega al nombre ni al usuario, que son públicos.
+    expect(profile.name).toBe("Viajero");
+    expect(profile.username).toBe("viajero");
+    expect(JSON.stringify([profile.name, profile.username])).not.toContain("sinperfil");
     expect((await repo.findByAuthId(session.authId))?.id).toBe(profile.id);
   });
 
@@ -195,16 +198,43 @@ describe("PATCH /v1/perfil/yo", () => {
     expect(again.status).toBe(200);
   });
 
-  it("guarda las preferencias completas", async () => {
+  it("mezcla las preferencias parciales sin tocar lo que no se envía", async () => {
     const { call, signUp } = setup();
     const { accessToken: token } = await signUp();
+    await call("PATCH", "/v1/perfil/yo", {
+      token,
+      body: { preferences: { privacy: { publicProfile: false } } },
+    });
     const res = await call("PATCH", "/v1/perfil/yo", {
       token,
-      body: { preferences: { interests: ["playa"], privacy: { publicProfile: false } } },
+      body: { preferences: { interests: ["playa"] } },
     });
-    const profile = ProfileSchema.parse(await res.json());
-    expect(profile.preferences.interests).toEqual(["playa"]);
-    expect(profile.preferences.privacy.publicProfile).toBe(false);
+    const { preferences } = ProfileSchema.parse(await res.json());
+    expect(preferences.interests).toEqual(["playa"]);
+    expect(preferences.privacy.publicProfile).toBe(false);
+    expect(preferences.privacy.findableByEmail).toBe(false);
+    expect(preferences.privacy.stripPhotoLocation).toBe(true);
+  });
+
+  it("cambia solo la clave de privacidad enviada y sustituye las listas", async () => {
+    const { call, signUp } = setup();
+    const { accessToken: token } = await signUp();
+    await call("PATCH", "/v1/perfil/yo", {
+      token,
+      body: { preferences: { interests: ["a", "b"] } },
+    });
+    const res = await call("PATCH", "/v1/perfil/yo", {
+      token,
+      body: { preferences: { privacy: { findableByEmail: true }, interests: ["c"] } },
+    });
+    const { preferences } = ProfileSchema.parse(await res.json());
+    expect(preferences.privacy).toEqual({
+      publicProfile: true,
+      showPersonalTrips: false,
+      findableByEmail: true,
+      stripPhotoLocation: true,
+    });
+    expect(preferences.interests).toEqual(["c"]);
   });
 
   it("responde 409 USERNAME_TAKEN con 'Juanma' si existe 'juanma'", async () => {
