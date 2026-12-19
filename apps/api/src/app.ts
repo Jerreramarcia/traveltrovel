@@ -7,6 +7,7 @@ import {
 import { registerPerfilRoutes, type ProfileRepository } from "./modules/perfil/index.js";
 import { registerLegalRoutes, type AcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
+import { createDataExportRegistry } from "./platform/data-export.js";
 import type { Config } from "./platform/config.js";
 import { notFound, onError } from "./platform/errors.js";
 import type { EventBus } from "./platform/events.js";
@@ -31,6 +32,7 @@ export type AppDeps = {
 
 export function createApp(deps: AppDeps): OpenAPIHono {
   const clock = deps.now;
+  const dataExport = createDataExportRegistry();
   const app = new OpenAPIHono({ defaultHook });
   // Esquema de seguridad de las rutas privadas (`Authorization: Bearer <accessToken>`).
   app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
@@ -60,6 +62,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     auth: deps.auth,
     events: deps.events,
     logger: deps.logger,
+    dataExport,
     ...(deps.now ? { now: deps.now } : {}),
   });
   // Después de perfil: el perfil lo crea su handler con el nombre real, y el de legal solo
@@ -69,6 +72,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     auth: deps.auth,
     events: deps.events,
     logger: deps.logger,
+    dataExport,
     resolveProfileId: (authId) => deps.profiles(authId, { name: "" }),
     profileDeps: {
       repo: deps.profileRepository,

@@ -32,4 +32,10 @@ export interface ProfileRepository {
    */
   insertIfAbsent(profile: NewProfile): Promise<Profile | null>;
   update(id: string, changes: ProfileChanges, now: Date): Promise<Result<Profile, UpdateFailure>>;
+  /**
+   * Deja el perfil anonimizado (`anonymizedFields`) y con `deletedAt` = `now`, todo en una sola
+   * operación atómica. Conserva `id`, `authId` y `createdAt`. `not_found` si no existe o ya
+   * estaba borrado: borrar dos veces no pisa la fecha del primer borrado.
+   */
+  anonymize(id: string, now: Date): Promise<Result<Profile, "not_found">>;
 }

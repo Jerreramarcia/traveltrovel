@@ -127,6 +127,7 @@ export const getMyDataRoute = createRoute({
       description: "Descarga de los datos de la persona",
     },
     401: unauthenticated,
+    503: { content: errorContent, description: "AUTH_PROVIDER_UNAVAILABLE" },
   },
 });
 
@@ -144,6 +145,7 @@ export const deleteMyAccountRoute = createRoute({
     204: { description: "Cuenta eliminada" },
     400: { content: errorContent, description: "Confirmación inválida" },
     401: unauthenticated,
+    503: { content: errorContent, description: "AUTH_PROVIDER_UNAVAILABLE" },
   },
 });
 

@@ -1,5 +1,5 @@
 import { err, ok, type Result } from "@app/shared";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type {
   NewProfile,
@@ -7,7 +7,7 @@ import type {
   ProfileRepository,
   UpdateFailure,
 } from "../application/profile-repository.js";
-import type { Profile } from "../domain/profile.js";
+import { anonymizedFields, type Profile } from "../domain/profile.js";
 import { profiles } from "./schema.js";
 
 type Row = typeof profiles.$inferSelect;
@@ -80,5 +80,15 @@ export class DrizzleProfileRepository implements ProfileRepository {
       if (isUniqueViolation(error)) return err("username_taken");
       throw error;
     }
+  }
+
+  async anonymize(id: string, now: Date): Promise<Result<Profile, "not_found">> {
+    // Una sola sentencia UPDATE: atómica, y `deleted_at IS NULL` impide pisar un borrado previo.
+    const rows = await this.db
+      .update(profiles)
+      .set({ ...anonymizedFields(id), deletedAt: now, updatedAt: now })
+      .where(and(eq(profiles.id, id), isNull(profiles.deletedAt)))
+      .returning();
+    return rows[0] ? ok(toProfile(rows[0])) : err("not_found");
   }
 }

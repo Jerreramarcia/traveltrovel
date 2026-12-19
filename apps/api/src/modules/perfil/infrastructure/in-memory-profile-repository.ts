@@ -1,5 +1,5 @@
 import { err, ok, type Result } from "@app/shared";
-import type { Profile } from "../domain/profile.js";
+import { anonymizedFields, type Profile } from "../domain/profile.js";
 import type {
   NewProfile,
   ProfileChanges,
@@ -56,6 +56,14 @@ export class InMemoryProfileRepository implements ProfileRepository {
       ...(username === undefined ? {} : { username }),
       updatedAt: now,
     };
+    this.profiles.set(id, next);
+    return Promise.resolve(ok(next));
+  }
+
+  anonymize(id: string, now: Date): Promise<Result<Profile, "not_found">> {
+    const current = this.profiles.get(id);
+    if (!current || current.deletedAt) return Promise.resolve(err("not_found"));
+    const next: Profile = { ...current, ...anonymizedFields(id), deletedAt: now, updatedAt: now };
     this.profiles.set(id, next);
     return Promise.resolve(ok(next));
   }

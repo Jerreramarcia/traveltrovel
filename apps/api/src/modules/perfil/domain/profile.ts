@@ -62,3 +62,23 @@ export type Profile = {
   createdAt: Date;
   updatedAt: Date;
 };
+
+export const DELETED_NAME = "Usuario eliminado";
+
+/**
+ * Lo que queda de un perfil borrado. El usuario lleva el id completo (uuid): es único por
+ * construcción, así que el índice único nunca choca, y su `-` no cabe en un usuario real
+ * (`a-z0-9._`), así que tampoco puede chocar con uno elegido por alguien. Pasa de 30
+ * caracteres, pero esa regla se valida al escribir un usuario, no al guardar este.
+ */
+export function anonymizedFields(
+  id: string,
+): Pick<Profile, "name" | "username" | "city" | "bio" | "preferences"> {
+  return {
+    name: DELETED_NAME,
+    username: `eliminado-${id}`,
+    city: null,
+    bio: null,
+    preferences: defaultPreferences(),
+  };
+}

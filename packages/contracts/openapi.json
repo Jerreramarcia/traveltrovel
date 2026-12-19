@@ -581,6 +581,177 @@
           }
         }
       },
+      "DataExport": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "interests": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "maxItems": 30,
+                "default": []
+              },
+              "budgetPerTrip": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "default": null
+              },
+              "intent": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "plan",
+                    "publish"
+                  ]
+                },
+                "default": []
+              },
+              "notifications": {
+                "type": "object",
+                "properties": {
+                  "tripExpenses": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "bookings": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "salesAndReviews": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "newsByEmail": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "weeklySummary": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "default": {
+                  "tripExpenses": true,
+                  "bookings": true,
+                  "salesAndReviews": true,
+                  "newsByEmail": false,
+                  "weeklySummary": false
+                }
+              },
+              "privacy": {
+                "type": "object",
+                "properties": {
+                  "publicProfile": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "showPersonalTrips": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "findableByEmail": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "stripPhotoLocation": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                },
+                "default": {
+                  "publicProfile": true,
+                  "showPersonalTrips": false,
+                  "findableByEmail": false,
+                  "stripPhotoLocation": true
+                }
+              }
+            }
+          },
+          "acceptances": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "document": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "acceptedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "document",
+                "version",
+                "acceptedAt"
+              ]
+            }
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "loginMethods": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "password",
+                    "google"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "email",
+              "loginMethods"
+            ]
+          }
+        },
+        "required": [
+          "generatedAt",
+          "profile",
+          "preferences",
+          "acceptances",
+          "account"
+        ]
+      },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "properties": {
+          "confirmation": {
+            "type": "string",
+            "enum": [
+              "ELIMINAR"
+            ]
+          }
+        },
+        "required": [
+          "confirmation"
+        ]
+      },
       "PublicProfile": {
         "type": "object",
         "properties": {
@@ -1512,6 +1683,99 @@
           },
           "409": {
             "description": "USERNAME_TAKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Cuenta eliminada"
+          },
+          "400": {
+            "description": "Confirmación inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AUTH_PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/perfil/yo/datos": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Descarga de los datos de la persona",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AUTH_PROVIDER_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {

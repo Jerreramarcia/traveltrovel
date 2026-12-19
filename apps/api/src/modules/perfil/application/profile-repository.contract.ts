@@ -191,5 +191,65 @@ export function profileRepositoryContract(name: string, makeSubject: () => Promi
       );
       expect(result).toEqual({ ok: false, error: "not_found" });
     });
+
+    describe("anonymize", () => {
+      it("blanks the personal fields, marks it deleted and keeps the authId", async () => {
+        const { repo } = await create();
+        const input = newProfile();
+        await repo.insertIfAbsent(input);
+        await repo.update(
+          input.id,
+          {
+            bio: "Viajera",
+            city: "Sevilla",
+            language: "en",
+            preferences: { ...defaultPreferences(), interests: ["playa"], budgetPerTrip: 500 },
+          },
+          NOW,
+        );
+        const result = await repo.anonymize(input.id, LATER);
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        expect(result.value).toMatchObject({
+          id: input.id,
+          authId: input.authId,
+          name: "Usuario eliminado",
+          username: `eliminado-${input.id}`,
+          city: null,
+          bio: null,
+          deletedAt: LATER,
+          updatedAt: LATER,
+          createdAt: NOW,
+        });
+        expect(result.value.preferences).toEqual(defaultPreferences());
+        expect(await repo.findByAuthId(input.authId)).toEqual(result.value);
+        expect((await repo.findByUsername(`eliminado-${input.id}`))?.id).toBe(input.id);
+      });
+
+      it("frees the previous username and never collides between anonymized profiles", async () => {
+        const { repo } = await create();
+        const a = newProfile();
+        const b = newProfile();
+        await repo.insertIfAbsent(a);
+        await repo.insertIfAbsent(b);
+        expect((await repo.anonymize(a.id, LATER)).ok).toBe(true);
+        expect((await repo.anonymize(b.id, LATER)).ok).toBe(true);
+        expect(await repo.findByUsername(a.username)).toBeNull();
+        expect(await repo.insertIfAbsent(newProfile({ username: a.username }))).not.toBeNull();
+      });
+
+      it("answers not_found for a missing or already deleted profile", async () => {
+        const { repo } = await create();
+        expect(await repo.anonymize("00000000-0000-7000-8000-ffffffffffff", LATER)).toEqual({
+          ok: false,
+          error: "not_found",
+        });
+        const input = newProfile();
+        await repo.insertIfAbsent(input);
+        await repo.anonymize(input.id, LATER);
+        expect(await repo.anonymize(input.id, NOW)).toEqual({ ok: false, error: "not_found" });
+        expect((await repo.findByAuthId(input.authId))?.deletedAt).toEqual(LATER);
+      });
+    });
   });
 }

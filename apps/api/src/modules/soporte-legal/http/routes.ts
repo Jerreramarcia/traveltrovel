@@ -1,13 +1,18 @@
 import { acceptLegalRoute, legalDocumentsRoute } from "@app/contracts";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { DomainError } from "@app/shared";
+import type { DataExportRegistry } from "../../../platform/data-export.js";
 import { requireAuth, type AuthenticatedUser } from "../../../platform/auth-middleware.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
 import type { AccountRegistered, AuthProvider } from "../../identidad/index.js";
 import { currentProfile, requireProfile, type EnsureProfileDeps } from "../../perfil/index.js";
 import type { AcceptanceRepository } from "../application/acceptance-repository.js";
-import { acceptDocuments, type ResolveProfileId } from "../application/legal-use-cases.js";
+import {
+  acceptDocuments,
+  listAcceptances,
+  type ResolveProfileId,
+} from "../application/legal-use-cases.js";
 import { CURRENT_DOCUMENTS, parseDocumentKey } from "../domain/legal-documents.js";
 
 export type LegalRoutesDeps = {
@@ -15,6 +20,8 @@ export type LegalRoutesDeps = {
   auth: AuthProvider;
   events: EventBus;
   logger: Logger;
+  /** Aquí registra legal su sección de la descarga de datos. */
+  dataExport: DataExportRegistry;
   /** Puerto: `app.ts` lo cablea con el resolvedor de `perfil`; este módulo no lo importa. */
   resolveProfileId: ResolveProfileId;
   /** Para `requireProfile` en la ruta privada. */
@@ -43,6 +50,15 @@ export function registerLegalRoutes(app: OpenAPIHono, deps: LegalRoutesDeps): vo
       });
     }
   });
+
+  // Las aceptaciones se descargan con el resto de datos; al borrar la cuenta se conservan.
+  deps.dataExport.register("legal", async ({ profileId }) => ({
+    acceptances: (await listAcceptances(legalDeps, profileId)).map((a) => ({
+      document: a.document,
+      version: a.version,
+      acceptedAt: a.acceptedAt.toISOString(),
+    })),
+  }));
 
   const verify = async (token: string): Promise<AuthenticatedUser | null> => {
     const result = await deps.auth.verifyAccessToken(token);

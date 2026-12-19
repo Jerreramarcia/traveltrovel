@@ -1,4 +1,6 @@
 import {
+  deleteMyAccountRoute,
+  getMyDataRoute,
   getMyProfileRoute,
   getPublicProfileRoute,
   patchMyProfileRoute,
@@ -6,6 +8,7 @@ import {
 } from "@app/contracts";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { DomainError } from "@app/shared";
+import type { DataExportRegistry } from "../../../platform/data-export.js";
 import {
   authenticatedUser,
   requireAuth,
@@ -13,8 +16,9 @@ import {
 } from "../../../platform/auth-middleware.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
-import type { AuthProvider } from "../../identidad/index.js";
-import type { AccountRegistered } from "../../identidad/index.js";
+import { toDomainError, type AccountRegistered, type AuthProvider } from "../../identidad/index.js";
+import { deleteAccount } from "../application/delete-account.js";
+import { exportData, registerProfileExport } from "../application/export-data.js";
 import { ensureProfile, type EnsureProfileDeps } from "../application/ensure-profile.js";
 import { getPublicProfile, updateProfile } from "../application/profile-use-cases.js";
 import type { ProfileRepository } from "../application/profile-repository.js";
@@ -26,6 +30,8 @@ export type PerfilRoutesDeps = {
   auth: AuthProvider;
   events: EventBus;
   logger: Logger;
+  /** Secciones de la descarga de datos: `perfil` registra la suya y junta todas. */
+  dataExport: DataExportRegistry;
   /** Reloj inyectable para los tests; por defecto, la hora real. */
   now?: () => number;
 };
@@ -63,6 +69,8 @@ export function registerPerfilRoutes(app: OpenAPIHono, deps: PerfilRoutesDeps): 
     }
   });
 
+  registerProfileExport(deps.dataExport, { repo: deps.repo });
+
   const verify = async (token: string): Promise<AuthenticatedUser | null> => {
     const result = await deps.auth.verifyAccessToken(token);
     return result.ok
@@ -90,6 +98,54 @@ export function registerPerfilRoutes(app: OpenAPIHono, deps: PerfilRoutesDeps): 
       throw new DomainError("UNAUTHENTICATED", "No autenticado", 401);
     }
     return c.json(toResponse(result.value, authenticatedUser(c).email), 200);
+  });
+
+  app.openapi(getMyDataRoute, async (c) => {
+    const profile = currentProfile(c);
+    const user = authenticatedUser(c);
+    const result = await exportData(
+      {
+        registry: deps.dataExport,
+        now,
+        // El correo sale del token que verificó el proveedor; los métodos, del proveedor.
+        getAccount: async (authId) => {
+          const methods = await deps.auth.listLoginMethods(authId);
+          return methods.ok
+            ? { ok: true, value: { email: user.email, loginMethods: methods.value } }
+            : methods;
+        },
+      },
+      { profileId: profile.id, authId: user.authId },
+    );
+    if (!result.ok) throw toDomainError(result.error);
+    return c.json(result.value, 200);
+  });
+
+  app.openapi(deleteMyAccountRoute, async (c) => {
+    const result = await deleteAccount(
+      {
+        repo: deps.repo,
+        events: deps.events,
+        logger: deps.logger,
+        now,
+        deleteIdentity: (authId) => deps.auth.deleteIdentity(authId),
+      },
+      {
+        profileId: currentProfile(c).id,
+        authId: authenticatedUser(c).authId,
+        confirmation: c.req.valid("json").confirmation,
+      },
+    );
+    if (!result.ok) {
+      const failure = result.error;
+      if (failure.kind === "identity") throw toDomainError(failure.error);
+      if (failure.kind === "invalid_confirmation") {
+        throw new DomainError("INVALID_REQUEST", "Confirmación inválida", 400);
+      }
+      // Otro borrado se nos adelantó: para esta petición la cuenta ya no existe.
+      throw new DomainError("UNAUTHENTICATED", "No autenticado", 401);
+    }
+    return c.body(null, 204);
   });
 
   // Después de `/yo`: `yo` no es un usuario válido, pero así el orden tampoco importa.

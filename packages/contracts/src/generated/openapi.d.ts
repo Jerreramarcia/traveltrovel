@@ -952,7 +952,55 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DeleteAccountRequest"];
+                };
+            };
+            responses: {
+                /** @description Cuenta eliminada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Confirmación inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description AUTH_PROVIDER_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch: {
@@ -1006,6 +1054,59 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/v1/perfil/yo/datos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Descarga de los datos de la persona */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataExport"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description AUTH_PROVIDER_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/perfil/{username}": {
@@ -1315,6 +1416,72 @@ export interface components {
                     stripPhotoLocation?: boolean;
                 };
             };
+        };
+        DataExport: {
+            /** Format: date-time */
+            generatedAt: string;
+            profile: components["schemas"]["Profile"];
+            preferences: {
+                /** @default [] */
+                interests: string[];
+                /** @default null */
+                budgetPerTrip: number | null;
+                /** @default [] */
+                intent: ("plan" | "publish")[];
+                /**
+                 * @default {
+                 *       "tripExpenses": true,
+                 *       "bookings": true,
+                 *       "salesAndReviews": true,
+                 *       "newsByEmail": false,
+                 *       "weeklySummary": false
+                 *     }
+                 */
+                notifications: {
+                    /** @default true */
+                    tripExpenses: boolean;
+                    /** @default true */
+                    bookings: boolean;
+                    /** @default true */
+                    salesAndReviews: boolean;
+                    /** @default false */
+                    newsByEmail: boolean;
+                    /** @default false */
+                    weeklySummary: boolean;
+                };
+                /**
+                 * @default {
+                 *       "publicProfile": true,
+                 *       "showPersonalTrips": false,
+                 *       "findableByEmail": false,
+                 *       "stripPhotoLocation": true
+                 *     }
+                 */
+                privacy: {
+                    /** @default true */
+                    publicProfile: boolean;
+                    /** @default false */
+                    showPersonalTrips: boolean;
+                    /** @default false */
+                    findableByEmail: boolean;
+                    /** @default true */
+                    stripPhotoLocation: boolean;
+                };
+            };
+            acceptances: {
+                document: string;
+                version: string;
+                /** Format: date-time */
+                acceptedAt: string;
+            }[];
+            account: {
+                email: string;
+                loginMethods: ("password" | "google")[];
+            };
+        };
+        DeleteAccountRequest: {
+            /** @enum {string} */
+            confirmation: "ELIMINAR";
         };
         PublicProfile: {
             username: string;
