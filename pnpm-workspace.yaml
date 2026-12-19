@@ -2,3 +2,11 @@ packages:
   - apps/*
   - packages/*
   - tooling/*
+
+# pnpm 11 no ejecuta scripts de build de dependencias salvo los aprobados aquí
+# (en CI, uno sin aprobar hace fallar `pnpm install`).
+allowBuilds:
+  esbuild: true # binario de esbuild (tsx, wrangler, drizzle-kit)
+  workerd: true # runtime local de Workers (wrangler dev)
+  "@sentry/cli": false # solo para subir sourcemaps; aún no se usa
+  "@parcel/watcher": false # trae binarios precompilados
