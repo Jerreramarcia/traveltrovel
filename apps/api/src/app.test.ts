@@ -1,0 +1,77 @@
+import { ErrorResponseSchema, SystemStatusSchema } from "@app/contracts";
+import { DomainError } from "@app/shared";
+import { describe, expect, it } from "vitest";
+import { createApp } from "./app.js";
+import { InMemorySettingsRepository } from "./modules/sistema/index.js";
+import type { ErrorReporter, Logger } from "./platform/observability.js";
+
+function setup(minAppVersion: string | null = "0.1.0") {
+  const captured: unknown[] = [];
+  const errorReporter: ErrorReporter = { capture: (e) => void captured.push(e) };
+  const logger: Logger = { info() {}, error() {} };
+  const settings = new InMemorySettingsRepository(minAppVersion);
+  const app = createApp({
+    config: { environment: "local", databaseUrl: "postgres://x/y", sentryDsn: undefined },
+    settings,
+    errorReporter,
+    logger,
+  });
+  return { app, settings, captured };
+}
+
+describe("GET /v1/sistema/estado", () => {
+  it("returns 200 with a valid SystemStatus", async () => {
+    const { app } = setup();
+    const res = await app.request("/v1/sistema/estado");
+    expect(res.status).toBe(200);
+    const body = SystemStatusSchema.parse(await res.json());
+    expect(body).toEqual({ status: "ok", minAppVersion: "0.1.0", environment: "local" });
+  });
+
+  it("returns 503 degraded when the repository is down", async () => {
+    const { app, settings } = setup();
+    settings.failWith(new Error("db down"));
+    const res = await app.request("/v1/sistema/estado");
+    expect(res.status).toBe(503);
+    expect(SystemStatusSchema.parse(await res.json())).toMatchObject({
+      status: "degraded",
+      minAppVersion: null,
+    });
+  });
+});
+
+describe("error handling", () => {
+  it("returns a JSON 404 for unknown routes", async () => {
+    const { app } = setup();
+    const res = await app.request("/v1/no-existe");
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(ErrorResponseSchema.parse(await res.json()).error.code).toBe("NOT_FOUND");
+  });
+
+  it("returns a JSON 500 without leaking details and reports the error", async () => {
+    const { app, captured } = setup();
+    app.get("/__test/boom", () => {
+      throw new Error("boom");
+    });
+    const res = await app.request("/__test/boom");
+    const text = await res.text();
+    expect(res.status).toBe(500);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(ErrorResponseSchema.parse(JSON.parse(text)).error.code).toBe("INTERNAL_ERROR");
+    expect(text).not.toContain("boom");
+    expect(text).not.toContain("at ");
+    expect(captured).toHaveLength(1);
+  });
+
+  it("maps a DomainError to 400 with its code and does not report it", async () => {
+    const { app, captured } = setup();
+    app.get("/__test/domain", () => {
+      throw new DomainError("X", "m");
+    });
+    const res = await app.request("/__test/domain");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { code: "X", message: "m" } });
+    expect(captured).toHaveLength(0);
+  });
+});
