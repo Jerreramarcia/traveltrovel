@@ -26,7 +26,7 @@ Criterios de «hecho» del diseño (§8.3). Cada casilla lleva su evidencia. La 
 
 ## Dispositivos
 
-Decisión 22: solo hay iPhone. El APK de Android se construye con EAS pero no se instala, y el flujo de Maestro se aplaza hasta tener un Android.
+Solo hay un iPhone disponible: el APK de Android se construye con EAS pero no se instala, y la ejecución de Maestro se aplaza hasta tener un Android físico o un emulador.
 
 - [ ] Probado en un iPhone con Expo Go contra staging: cuatro pestañas y `API: ok · staging`.
   - Vídeo: PENDIENTE

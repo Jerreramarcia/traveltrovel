@@ -4,8 +4,9 @@ import { APP_NAME } from "./src/config.ts";
 // Mismo color que `colors.background` de @app/ui (aquí no se puede importar React Native).
 const BACKGROUND = "#F3F5F4";
 
-// slug y scheme salen del nombre: en minúsculas y sin espacios.
-const SLUG = APP_NAME.toLowerCase().replace(/\s+/g, "");
+// EAS liga el proyecto a owner+slug: renombrar la app no debe cambiarlo.
+// Es también el scheme de los enlaces profundos.
+const SLUG = "traveltrovel";
 
 // Identificador de paquete (Android) y de bundle (iOS). Es deliberadamente independiente
 // de APP_NAME: no cambia si cambia el nombre visible, y no se puede cambiar tras publicar.
