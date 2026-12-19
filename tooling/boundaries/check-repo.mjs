@@ -16,8 +16,6 @@ const result = spawnSync(
     bin,
     "--config",
     "tooling/boundaries/.dependency-cruiser.cjs",
-    "--exclude",
-    "(^|/)tooling/boundaries/fixtures/",
     "--output-type",
     "err-long",
     ...targets,
