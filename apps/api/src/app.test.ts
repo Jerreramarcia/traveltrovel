@@ -2,22 +2,17 @@ import { ErrorResponseSchema, SystemStatusSchema } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
+import { testConfig, testIdentidad } from "./test-support.js";
 import { InMemorySettingsRepository } from "./modules/sistema/index.js";
 import type { Config } from "./platform/config.js";
 import type { ErrorReporter, Logger } from "./platform/observability.js";
 
-const CONFIG: Config = {
-  environment: "local",
-  databaseUrl: "postgres://x/y",
-  sentryDsn: undefined,
-  auth: {
-    url: "https://ep-x.neonauth.test/neondb/auth",
-    jwksUrl: "https://ep-x.neonauth.test/neondb/auth/.well-known/jwks.json",
-    origin: "http://localhost",
-    adminEmail: "admin@example.test",
-    adminPassword: "clave-admin-1",
-  },
-};
+const CONFIG: Config = testConfig();
+
+function identidadDeps() {
+  const { auth, events, rateLimiter, profiles } = testIdentidad();
+  return { auth, events, rateLimiter, profiles };
+}
 
 function setup(minAppVersion: string | null = "0.1.0") {
   const captured: unknown[] = [];
@@ -29,6 +24,7 @@ function setup(minAppVersion: string | null = "0.1.0") {
     settings,
     errorReporter,
     logger,
+    ...identidadDeps(),
   });
   return { app, settings, captured };
 }
@@ -88,6 +84,7 @@ describe("error handling", () => {
         },
       },
       logger: { info() {}, error() {} },
+      ...identidadDeps(),
     });
     app.get("/__test/boom", () => {
       throw new Error("boom");

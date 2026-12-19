@@ -3,7 +3,10 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import openapiTS, { astToString, type OpenAPI3 } from "openapi-typescript";
 import { createApp } from "../app.js";
+import { InMemoryAuthProvider } from "../modules/identidad/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
+import { createEventBus } from "../platform/events.js";
+import { InMemoryRateLimiter } from "../platform/rate-limit.js";
 import { createConsoleLogger, noopErrorReporter } from "../platform/observability.js";
 
 const contractsDir = resolve(
@@ -25,11 +28,16 @@ const app = createApp({
       origin: "http://localhost",
       adminEmail: "admin@example.test",
       adminPassword: "sin-uso",
+      stateSecret: "sin-uso-sin-uso-sin-uso-sin-uso-sin-uso",
     },
   },
   settings: new InMemorySettingsRepository(null),
   errorReporter: noopErrorReporter,
   logger: createConsoleLogger(),
+  auth: new InMemoryAuthProvider(),
+  events: createEventBus(),
+  rateLimiter: new InMemoryRateLimiter(),
+  profiles: () => Promise.resolve("00000000-0000-4000-8000-000000000000"),
 });
 
 const document = app.getOpenAPI31Document({

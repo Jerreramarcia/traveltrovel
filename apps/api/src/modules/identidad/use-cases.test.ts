@@ -12,6 +12,7 @@ import {
   resetPassword,
   signIn,
   signOut,
+  sendVerificationCode,
   startGoogle,
   verifyEmail,
 } from "./application/use-cases.js";
@@ -159,5 +160,35 @@ describe("registerAccount con correo existente", () => {
     expect((await registerAccount(deps, input)).ok).toBe(true);
     expect((await registerAccount(deps, input)).ok).toBe(true);
     expect(published).toHaveLength(1);
+  });
+});
+
+describe("sendVerificationCode", () => {
+  it("emite un código nuevo para un correo con cuenta", async () => {
+    const { deps, auth } = setup();
+    await registerAccount(deps, {
+      name: "Ana",
+      email: "a@example.test",
+      password: "clave-segura-1",
+      acceptedDocuments: DOCS,
+    });
+    auth.expireCodes();
+    expect((await sendVerificationCode(deps, "a@example.test")).ok).toBe(true);
+    const verified = await verifyEmail(deps, "a@example.test", auth.readCode("a@example.test"));
+    expect(verified.ok).toBe(true);
+  });
+
+  it("responde ok también si el correo no existe, sin emitir nada", async () => {
+    const { deps, auth } = setup();
+    const r = await sendVerificationCode(deps, "nadie@example.test");
+    expect(r).toEqual({ ok: true, value: undefined });
+    expect(() => auth.readCode("nadie@example.test")).toThrow();
+  });
+
+  it("propaga la caída del proveedor", async () => {
+    const { deps, auth } = setup();
+    auth.outage(true);
+    const r = await sendVerificationCode(deps, "a@example.test");
+    expect(r.ok).toBe(false);
   });
 });

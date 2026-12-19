@@ -1,0 +1,39 @@
+import { DomainError } from "@app/shared";
+import type { Context, MiddlewareHandler } from "hono";
+
+/** Persona autenticada. `perfil` añade su `profileId` aparte: `platform` no conoce los módulos. */
+export type AuthenticatedUser = { authId: string; email: string; emailVerified: boolean };
+
+export type AuthVariables = { user: AuthenticatedUser };
+
+const BEARER = /^Bearer\s+(\S+)$/i;
+
+const unauthenticated = () => new DomainError("UNAUTHENTICATED", "No autenticado", 401);
+
+/**
+ * Exige `Authorization: Bearer <token>` y deja `c.var.user`. Sin cabecera, con un token que el
+ * verificador rechaza o si el verificador falla (p. ej. JWKS caído), responde 401
+ * `UNAUTHENTICATED` sin detalle: nunca 500 y sin filtrar el motivo.
+ */
+export function requireAuth(
+  verify: (token: string) => Promise<AuthenticatedUser | null>,
+): MiddlewareHandler<{ Variables: AuthVariables }> {
+  return async (c, next) => {
+    const token = BEARER.exec(c.req.header("authorization") ?? "")?.[1];
+    if (!token) throw unauthenticated();
+    let user: AuthenticatedUser | null;
+    try {
+      user = await verify(token);
+    } catch {
+      user = null;
+    }
+    if (!user) throw unauthenticated();
+    c.set("user", user);
+    await next();
+  };
+}
+
+/** Usuario que dejó `requireAuth`; los handlers de rutas protegidas lo leen con esto. */
+export function authenticatedUser(c: Context): AuthenticatedUser {
+  return (c as unknown as Context<{ Variables: AuthVariables }>).get("user");
+}

@@ -44,6 +44,11 @@ export function verifyEmail(deps: IdentityDeps, email: string, code: string): R<
   return deps.auth.verifyEmail(email, code);
 }
 
+/** Reenvía el código de verificación. No revela si el correo tiene cuenta: el puerto responde `ok` igual. */
+export function sendVerificationCode(deps: IdentityDeps, email: string): R<void> {
+  return deps.auth.sendVerificationCode(email);
+}
+
 export function signIn(deps: IdentityDeps, email: string, password: string): R<ProviderSession> {
   return deps.auth.signIn(email, password);
 }

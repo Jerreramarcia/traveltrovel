@@ -1,6 +1,13 @@
 import { createApp } from "./app.js";
+import { NeonAuthProvider, type ProfileIdResolver } from "./modules/identidad/index.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
-import { loadConfig } from "./platform/config.js";
+import { loadConfig, type AuthConfig } from "./platform/config.js";
+import { createEventBus } from "./platform/events.js";
+import {
+  createWorkersRateLimiter,
+  type RateLimitBinding,
+  type RateLimiter,
+} from "./platform/rate-limit.js";
 import { createDb, type Db } from "./platform/db.js";
 import {
   composeErrorReporters,
@@ -17,6 +24,57 @@ type Handler = {
 
 const internalError = () =>
   Response.json({ error: { code: "INTERNAL_ERROR", message: "Error interno" } }, { status: 500 });
+
+/**
+ * Una instancia de `NeonAuthProvider` por isolate, no por petición: así sobreviven sus cachés
+ * (sesión admin y JWKS). Se rehace solo si cambian los valores de la config.
+ */
+let authMemo: { config: AuthConfig; provider: NeonAuthProvider } | undefined;
+function authProviderFor(config: AuthConfig): NeonAuthProvider {
+  const same =
+    authMemo &&
+    authMemo.config.url === config.url &&
+    authMemo.config.jwksUrl === config.jwksUrl &&
+    authMemo.config.origin === config.origin &&
+    authMemo.config.adminEmail === config.adminEmail &&
+    authMemo.config.adminPassword === config.adminPassword;
+  if (authMemo && same) return authMemo.provider;
+  const provider = new NeonAuthProvider({
+    authUrl: config.url,
+    jwksUrl: config.jwksUrl,
+    origin: config.origin,
+    admin: { email: config.adminEmail, password: config.adminPassword },
+  });
+  authMemo = { config, provider };
+  return provider;
+}
+
+/** Bindings `ratelimits` de wrangler.jsonc, uno por límite (ver `createWorkersRateLimiter`). */
+const RATE_LIMIT_BINDINGS = [
+  { limit: 5, name: "RATE_LIMIT_5" },
+  { limit: 3, name: "RATE_LIMIT_3" },
+  { limit: 20, name: "RATE_LIMIT_20" },
+] as const;
+
+let rateLimiterMemo: { bindings: RateLimitBinding[]; limiter: RateLimiter } | undefined;
+function rateLimiterFor(env: Record<string, unknown>): RateLimiter {
+  const bindings = RATE_LIMIT_BINDINGS.map(({ name }) => env[name] as RateLimitBinding | undefined);
+  if (bindings.some((b) => !b)) throw new Error("Faltan bindings de Rate Limiting");
+  const found = bindings as RateLimitBinding[];
+  if (rateLimiterMemo && found.every((b, i) => b === rateLimiterMemo?.bindings[i])) {
+    return rateLimiterMemo.limiter;
+  }
+  const limiter = createWorkersRateLimiter(
+    RATE_LIMIT_BINDINGS.map(({ limit }, i) => ({ limit, binding: found[i] as RateLimitBinding })),
+  );
+  rateLimiterMemo = { bindings: found, limiter };
+  return limiter;
+}
+
+// TODO(T7): sustituir por `ensureProfile` de `perfil`. Hasta entonces no hay perfiles, y las
+// rutas que devuelven una sesión fallan a propósito en vez de inventar ids.
+const profileIdResolver: ProfileIdResolver = () =>
+  Promise.reject(new Error("TODO(T7): ProfileIdResolver sin conectar a perfil"));
 
 /** Las sustituciones existen solo para las pruebas; en producción valen los valores por defecto. */
 export type HandlerOverrides = {
@@ -58,6 +116,10 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           settings: new DrizzleSettingsRepository(database.db),
           errorReporter,
           logger,
+          auth: authProviderFor(config.auth),
+          events: createEventBus(),
+          rateLimiter: rateLimiterFor(env),
+          profiles: profileIdResolver,
         });
         const serve = () => app.fetch(request, env, ctx);
 

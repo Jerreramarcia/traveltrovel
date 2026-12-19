@@ -5,13 +5,21 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   // Local (`wrangler dev`): Neon Auth de la rama staging, que admite `Origin: http://localhost`.
-  // Los secretos AUTH_ADMIN_EMAIL y AUTH_ADMIN_PASSWORD van en .dev.vars (ver .env.example).
+  // Los secretos AUTH_ADMIN_EMAIL, AUTH_ADMIN_PASSWORD y AUTH_STATE_SECRET van en .dev.vars (ver .env.example).
   "vars": {
     "ENVIRONMENT": "local",
     "NEON_AUTH_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth",
     "NEON_AUTH_JWKS_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json",
     "AUTH_ORIGIN": "http://localhost",
   },
+  // Rate Limiting de Workers (ADR 0003): aproximado y solo con periodos de 10 o 60 s. Un binding
+  // por límite, todos a 60 s; `createWorkersRateLimiter` elige por límite. namespace_id único
+  // por binding y entorno.
+  "ratelimits": [
+    { "name": "RATE_LIMIT_5", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+    { "name": "RATE_LIMIT_3", "namespace_id": "1002", "simple": { "limit": 3, "period": 60 } },
+    { "name": "RATE_LIMIT_20", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } },
+  ],
   // Logs de Workers (incl. los errores que escribe el reporter de logs); los envs lo heredan.
   "observability": { "enabled": true },
   "env": {
@@ -24,6 +32,18 @@
         "NEON_AUTH_JWKS_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json",
         "AUTH_ORIGIN": "https://app-api-staging.jerreramarcia.workers.dev",
       },
+      // Rate Limiting de Workers (ADR 0003): aproximado y solo con periodos de 10 o 60 s. Un binding
+      // por límite, todos a 60 s; `createWorkersRateLimiter` elige por límite. namespace_id único
+      // por binding y entorno.
+      "ratelimits": [
+        { "name": "RATE_LIMIT_5", "namespace_id": "2001", "simple": { "limit": 5, "period": 60 } },
+        { "name": "RATE_LIMIT_3", "namespace_id": "2002", "simple": { "limit": 3, "period": 60 } },
+        {
+          "name": "RATE_LIMIT_20",
+          "namespace_id": "2003",
+          "simple": { "limit": 20, "period": 60 },
+        },
+      ],
     },
     "production": {
       "name": "app-api-production",
@@ -34,6 +54,18 @@
         // NEON_AUTH_JWKS_URL ("<NEON_AUTH_URL>/.well-known/jwks.json"). Sin ellas la API no arranca.
         "AUTH_ORIGIN": "https://app-api-production.jerreramarcia.workers.dev",
       },
+      // Rate Limiting de Workers (ADR 0003): aproximado y solo con periodos de 10 o 60 s. Un binding
+      // por límite, todos a 60 s; `createWorkersRateLimiter` elige por límite. namespace_id único
+      // por binding y entorno.
+      "ratelimits": [
+        { "name": "RATE_LIMIT_5", "namespace_id": "3001", "simple": { "limit": 5, "period": 60 } },
+        { "name": "RATE_LIMIT_3", "namespace_id": "3002", "simple": { "limit": 3, "period": 60 } },
+        {
+          "name": "RATE_LIMIT_20",
+          "namespace_id": "3003",
+          "simple": { "limit": 20, "period": 60 },
+        },
+      ],
     },
   },
 }

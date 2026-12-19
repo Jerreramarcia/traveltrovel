@@ -11,6 +11,8 @@ export type AuthConfig = {
   /** Cuenta de servicio con rol `admin` (secretos del Worker). */
   adminEmail: string;
   adminPassword: string;
+  /** Clave HMAC con la que se firma el `state` de la vuelta de Google. */
+  stateSecret: string;
 };
 
 export type Config = {
@@ -35,6 +37,9 @@ const EnvSchema = z
     // Secretos (`wrangler secret put`). Los mensajes de zod no incluyen el valor.
     AUTH_ADMIN_EMAIL: z.email({ error: "debe ser un correo" }),
     AUTH_ADMIN_PASSWORD: z.string({ error: "es obligatoria" }).min(1, "es obligatoria"),
+    AUTH_STATE_SECRET: z
+      .string({ error: "es obligatoria" })
+      .min(32, "debe tener al menos 32 caracteres"),
   })
   .superRefine((env, ctx) => {
     // Solo en local se habla con Neon como `http://localhost`; en los Workers, siempre https.
@@ -64,6 +69,7 @@ export function loadConfig(env: Record<string, unknown>): Config {
       origin: data.AUTH_ORIGIN,
       adminEmail: data.AUTH_ADMIN_EMAIL,
       adminPassword: data.AUTH_ADMIN_PASSWORD,
+      stateSecret: data.AUTH_STATE_SECRET,
     },
   };
 }

@@ -1,25 +1,20 @@
 import { createApiClient } from "@app/contracts/client";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
+import { testConfig, testIdentidad } from "./test-support.js";
 import { InMemorySettingsRepository } from "./modules/sistema/index.js";
 
 function setup() {
+  const { auth, events, rateLimiter, profiles } = testIdentidad();
   return createApp({
-    config: {
-      environment: "local",
-      databaseUrl: "postgres://x/y",
-      sentryDsn: undefined,
-      auth: {
-        url: "https://auth.invalid/neondb/auth",
-        jwksUrl: "https://auth.invalid/neondb/auth/.well-known/jwks.json",
-        origin: "http://localhost",
-        adminEmail: "admin@example.test",
-        adminPassword: "sin-uso",
-      },
-    },
+    config: testConfig(),
     settings: new InMemorySettingsRepository("0.1.0"),
     errorReporter: { capture() {} },
     logger: { info() {}, error() {} },
+    auth,
+    events,
+    rateLimiter,
+    profiles,
   });
 }
 

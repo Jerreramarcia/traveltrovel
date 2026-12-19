@@ -1,7 +1,14 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import {
+  registerIdentidadRoutes,
+  type AuthProvider,
+  type ProfileIdResolver,
+} from "./modules/identidad/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
 import type { Config } from "./platform/config.js";
 import { notFound, onError } from "./platform/errors.js";
+import type { EventBus } from "./platform/events.js";
+import type { RateLimiter } from "./platform/rate-limit.js";
 import { defaultHook } from "./platform/validation.js";
 import type { ErrorReporter, Logger } from "./platform/observability.js";
 
@@ -10,16 +17,38 @@ export type AppDeps = {
   settings: SettingsRepository;
   errorReporter: ErrorReporter;
   logger: Logger;
+  auth: AuthProvider;
+  events: EventBus;
+  rateLimiter: RateLimiter;
+  profiles: ProfileIdResolver;
+  /** Reloj en ms; solo lo sustituyen los tests. */
+  now?: () => number;
 };
 
 export function createApp(deps: AppDeps): OpenAPIHono {
   const app = new OpenAPIHono({ defaultHook });
+  // Esquema de seguridad de las rutas privadas (`Authorization: Bearer <accessToken>`).
+  app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
+    type: "http",
+    scheme: "bearer",
+  });
   app.notFound(notFound);
   app.onError(onError(deps));
   registerSistemaRoutes(app, {
     settings: deps.settings,
     environment: deps.config.environment,
     errorReporter: deps.errorReporter,
+  });
+  registerIdentidadRoutes(app, {
+    auth: deps.auth,
+    events: deps.events,
+    rateLimiter: deps.rateLimiter,
+    // La URL pública de la API (AUTH_ORIGIN) es también la de la vuelta de Google.
+    publicBaseUrl: deps.config.auth.origin.replace(/\/+$/, ""),
+    profiles: deps.profiles,
+    stateSecret: deps.config.auth.stateSecret,
+    environment: deps.config.environment,
+    ...(deps.now ? { now: deps.now } : {}),
   });
   return app;
 }

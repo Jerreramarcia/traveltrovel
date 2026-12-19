@@ -60,6 +60,9 @@ export const GoogleRedeemRequestSchema = z
   .openapi("GoogleRedeemRequest");
 
 const bearer = [{ bearerAuth: [] }];
+// El token de renovación (la sesión del proveedor) solo viaja aquí: el de acceso no lo identifica.
+const requiredRefreshHeader = z.object({ "x-refresh-token": z.string().min(1) });
+const optionalRefreshHeader = z.object({ "x-refresh-token": z.string().min(1).optional() });
 const errorContent = { "application/json": { schema: ErrorResponseSchema } };
 const json = <T extends z.ZodType>(schema: T) => ({
   content: { "application/json": { schema } },
@@ -122,6 +125,8 @@ export const logoutRoute = createRoute({
   method: "post",
   path: "/v1/identidad/salir",
   security: bearer,
+  // Opcional: sin él solo se descarta el token de acceso en la app y la sesión caduca sola.
+  request: { headers: optionalRefreshHeader },
   responses: { 204: { description: "Sesión cerrada" }, 401: unauthenticated },
 });
 
@@ -143,7 +148,7 @@ export const changePasswordRoute = createRoute({
   method: "post",
   path: "/v1/identidad/cambiar-clave",
   security: bearer,
-  request: { body: json(ChangePasswordRequestSchema) },
+  request: { headers: requiredRefreshHeader, body: json(ChangePasswordRequestSchema) },
   responses: {
     200: {
       content: { "application/json": { schema: SessionSchema } },
