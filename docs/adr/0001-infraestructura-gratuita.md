@@ -42,7 +42,7 @@ Verificados el 2026-12-19 en la documentación oficial vigente.
 | EAS Free | Builds | Hasta 15 de Android y 15 de iOS. La página no dice de forma explícita que se reinicien cada mes. Cola de baja prioridad (esperas de más de 90 min en horas punta). | https://expo.dev/pricing |
 | Sentry Developer | Eventos | 5.000 errores al mes, 1 usuario, proyectos ilimitados | https://sentry.io/pricing/ |
 | GitHub Free, repo público | Minutos de Actions | Ilimitados en runners estándar alojados por GitHub (no consumen la cuota incluida) | https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions |
-| GitHub Free, repo público | Rulesets | Disponibles en el repositorio público. La documentación solo cita Team y Enterprise; en un repo privado con GitHub Free la API devolvió 403 "Upgrade to GitHub Pro or make this repository public" (comprobado el 2026-12-19). | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets |
+| GitHub Free, repo público | Rulesets | Disponibles en el repositorio público: el ruleset `main-protegida` se creó con GitHub Free el 2026-12-19. La documentación solo cita Team y Enterprise; en un repo privado con GitHub Free la API devolvió 403 "Upgrade to GitHub Pro or make this repository public" (comprobado el 2026-12-19). | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets |
 
 ## Consecuencias
 
@@ -50,6 +50,6 @@ Verificados el 2026-12-19 en la documentación oficial vigente.
 - **Arranque en frío de Neon:** tras 5 minutos sin uso el cómputo se suspende y la primera consulta tarda más. La documentación habla de cientos de milisegundos, pero hay que tratar la primera petición como lenta. Por eso `GET /v1/sistema/estado` debe degradar con 503 y la app no debe bloquear al usuario si la base no responde. El cliente corta a los 10 s.
 - **Cuota de Neon:** 100 CU-horas al mes por proyecto. Si se agotan, la base se suspende hasta el siguiente periodo.
 - **TCP a Postgres no confirmado explícitamente para Free:** se asume por la documentación y se comprueba en la tarea 8. Si fallara, la alternativa es Hyperdrive (disponible en Free, ver la tabla) o el driver HTTP de Neon.
-- **Repo público:** así GitHub Free permite rulesets. En la tarea 12 se crea uno que bloquea el merge a `main` salvo que `ci` esté en verde. Consecuencia: el código es visible; no se commitean secretos, `HANDOFF.md` ni notas personales.
+- **Repo público:** así GitHub Free permite rulesets. El ruleset `main-protegida` (tarea 12) exige PR y el check `ci` en verde para entrar en `main`, e impide force-push y borrado. Consecuencia: el código es visible; no se commitean secretos, `HANDOFF.md` ni notas personales.
 - **Cuotas de EAS y Sentry:** EAS Free incluye hasta 15 builds de Android (la página no indica el periodo de la cuota) y Sentry Developer 5.000 errores al mes. Bastan para la fase 0, siempre que el CI no lance builds de EAS ni envíe eventos a Sentry.
 - **Peticiones diarias:** 100.000 al día cubren sobradamente staging y beta cerrada; superar el límite deja la API caída hasta medianoche UTC.
