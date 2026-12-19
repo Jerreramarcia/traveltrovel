@@ -83,5 +83,7 @@ describe("fronteras entre capas y módulos", () => {
     expect(violationsFrom(result, `${API}/modules/a/application/cross-ok.ts`)).toEqual([]);
     // La app móvil puede importar @app/contracts/client.
     expect(violationsFrom(result, `${MOBILE}/lib/ok-contracts-client.ts`)).toEqual([]);
+    // ...y @app/contracts/schemas (zod puro).
+    expect(violationsFrom(result, `${MOBILE}/lib/ok-contracts-schemas.ts`)).toEqual([]);
   });
 });

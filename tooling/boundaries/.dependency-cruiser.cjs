@@ -82,14 +82,15 @@ module.exports = {
     {
       name: "mobile-contracts-client-only",
       comment:
-        "La app móvil solo importa @app/contracts/client (cliente y tipos generados), " +
+        "La app móvil solo importa @app/contracts/client (cliente y tipos generados) y " +
+        "@app/contracts/schemas (zod puro), " +
         "no la raíz del paquete (zod, hono) ni otros archivos de packages/contracts/src/.",
       severity: "error",
       from: { path: "(?:^|/)apps/mobile/" },
       to: {
         path: ["(?:^|/)packages/contracts/src/", "^@app/contracts$"],
         pathNot: [
-          "(?:^|/)packages/contracts/src/client\\.ts$",
+          "(?:^|/)packages/contracts/src/(client|schemas)\\.ts$",
           "(?:^|/)packages/contracts/src/generated/",
         ],
       },
