@@ -138,5 +138,161 @@
       "s3Title": "Tus derechos",
       "s3Body": "Puedes descargar o borrar tus datos desde Privacidad."
     }
+  },
+  "settings": {
+    "title": "Ajustes",
+    "back": "Volver",
+    "loading": "Cargando…",
+    "loadError": "No hemos podido cargar tu perfil.",
+    "retry": "Reintentar",
+    "save": "Guardar",
+    "saveError": "No hemos podido guardar. Inténtalo de nuevo.",
+    "accountSection": "CUENTA",
+    "editProfile": "Editar perfil",
+    "emailPassword": "Correo y contraseña",
+    "connected": "Cuentas conectadas",
+    "preferencesSection": "PREFERENCIAS",
+    "language": "Idioma",
+    "currency": "Moneda",
+    "notifications": "Notificaciones",
+    "privacySection": "PRIVACIDAD",
+    "privacy": "Privacidad y datos",
+    "legalSection": "LEGAL",
+    "legal": "Términos y privacidad",
+    "signOut": "Cerrar sesión"
+  },
+  "profile": {
+    "plans": "publicados",
+    "travelers": "viajeros",
+    "trips": "viajes",
+    "about": "Sobre ti",
+    "noBio": "Aún no has escrito nada sobre ti.",
+    "edit": "Editar perfil",
+    "settings": "Ajustes",
+    "avatarLabel": "Tu inicial"
+  },
+  "editProfile": {
+    "title": "Editar perfil",
+    "name": "Nombre",
+    "username": "Usuario",
+    "usernameHint": "De 3 a 30 caracteres: letras, números, punto y guion bajo.",
+    "city": "Ciudad",
+    "bio": "Sobre ti",
+    "submit": "Guardar cambios",
+    "usernameInvalid": "De 3 a 30 caracteres: a-z, 0-9, punto y guion bajo.",
+    "usernameTaken": "Ese usuario ya existe",
+    "nameInvalid": "Escribe tu nombre (hasta 80 caracteres).",
+    "cityInvalid": "Hasta 80 caracteres.",
+    "bioInvalid": "Hasta 280 caracteres."
+  },
+  "onboarding": {
+    "title": "Cuéntanos de ti",
+    "subtitle": "Así te enseñamos viajes y planes que encajen contigo. Puedes cambiarlo cuando quieras.",
+    "city": "Ciudad desde la que sueles viajar",
+    "interests": "Qué te gusta",
+    "budget": "Cuánto sueles gastar por viaje (€)",
+    "intent": "Qué quieres hacer aquí",
+    "start": "Empezar",
+    "skip": "Ahora no",
+    "interest": {
+      "gastronomia": "Gastronomía",
+      "cultura": "Cultura",
+      "naturaleza": "Naturaleza",
+      "playa": "Playa",
+      "ciudades": "Ciudades",
+      "aventura": "Aventura"
+    },
+    "plan": "Encontrar y planificar viajes",
+    "publish": "Publicar mis viajes y ganar dinero",
+    "budgetInvalid": "Escribe un importe válido, por ejemplo 450."
+  },
+  "emailPassword": {
+    "title": "Correo y contraseña",
+    "email": "Correo",
+    "changeTitle": "Cambiar contraseña",
+    "current": "Contraseña actual",
+    "new": "Nueva contraseña",
+    "repeat": "Repite la nueva",
+    "submit": "Guardar",
+    "done": "Contraseña cambiada. Ya puedes entrar con la nueva.",
+    "wrongCurrent": "La contraseña actual no es correcta."
+  },
+  "connectedAccounts": {
+    "title": "Cuentas conectadas",
+    "subtitle": "Los métodos con los que puedes entrar.",
+    "password": "Correo y contraseña",
+    "google": "Google",
+    "apple": "Apple",
+    "soon": "Muy pronto",
+    "disconnect": "Desconectar",
+    "lastMethod": "No puedes desconectar Google: es tu único método para entrar. Crea antes una contraseña.",
+    "linkSoon": "Conectar Google desde aquí estará disponible pronto."
+  },
+  "languageScreen": {
+    "title": "Idioma",
+    "note": "La app solo está traducida al español por ahora: el resto de idiomas se verán en español."
+  },
+  "currencyScreen": {
+    "title": "Moneda",
+    "subtitle": "Para mostrar precios y gastos. Los pagos se cobran en euros.",
+    "EUR": "Euro",
+    "USD": "Dólar",
+    "GBP": "Libra",
+    "JPY": "Yen"
+  },
+  "notificationsScreen": {
+    "title": "Notificaciones",
+    "tripExpenses": "Gastos del viaje",
+    "bookings": "Reservas y vuelos",
+    "salesAndReviews": "Ventas y reseñas",
+    "newsByEmail": "Novedades y ofertas por correo",
+    "weeklySummary": "Resumen semanal"
+  },
+  "privacyScreen": {
+    "title": "Privacidad y datos",
+    "publicProfile": "Perfil público",
+    "publicProfileHint": "Otros ven tu perfil y tus planes",
+    "findableByEmail": "Que me encuentren por correo",
+    "stripPhotoLocation": "Quitar la ubicación exacta de mis fotos al publicar",
+    "stripPhotoLocationHint": "Se sigue usando para verificar tu viaje",
+    "download": "Descargar mis datos",
+    "delete": "Eliminar mi cuenta",
+    "deleteHint": "Al eliminar tu cuenta se borran tus datos personales. Los planes publicados dejan de mostrarse."
+  },
+  "legalIndex": {
+    "title": "Términos y privacidad",
+    "terms": "Términos de uso",
+    "privacy": "Política de privacidad"
+  },
+  "downloadData": {
+    "title": "Descargar mis datos",
+    "subtitle": "Te damos una copia de lo que guardamos de ti.",
+    "item1": "Tu perfil y tus ajustes.",
+    "item2": "Los documentos legales que has aceptado.",
+    "item3": "Tu correo y los métodos con los que entras.",
+    "note": "Recibirás un archivo JSON legible que podrás guardar o compartir.",
+    "submit": "Descargar mis datos",
+    "busy": "Preparando tus datos…",
+    "readyTitle": "Tus datos están listos",
+    "readyBody": "Has compartido o guardado el archivo. No lo dejamos en el dispositivo.",
+    "backToPrivacy": "Volver a Privacidad",
+    "error": "No hemos podido preparar tus datos. Inténtalo de nuevo.",
+    "shareTitle": "Mis datos de TravelTrovel"
+  },
+  "deleteAccount": {
+    "title": "Eliminar mi cuenta",
+    "subtitle": "Se borra para siempre. Antes de seguir, mira esto:",
+    "item1": "Se borran tus datos personales.",
+    "item2": "Tus planes publicados dejan de mostrarse.",
+    "item3": "No podrás volver a entrar con esta cuenta.",
+    "acknowledge": "Entiendo que no se puede deshacer.",
+    "confirm": "Escribe ELIMINAR para confirmar",
+    "submit": "Eliminar mi cuenta",
+    "cancel": "Cancelar"
+  },
+  "accountDeleted": {
+    "title": "Tu cuenta se ha eliminado",
+    "body": "Hemos borrado tus datos personales. Gracias por haber viajado con nosotros.",
+    "home": "Volver al inicio"
   }
 }

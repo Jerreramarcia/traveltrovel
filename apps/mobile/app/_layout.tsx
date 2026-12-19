@@ -13,7 +13,9 @@ import { AppState, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { appConfig } from "../src/config";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
+import { OnboardingGate } from "../src/features/perfil";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
+import { restoreLanguage } from "../src/lib/language";
 import { initSentry } from "../src/lib/sentry";
 
 void SplashScreen.preventAutoHideAsync();
@@ -43,6 +45,11 @@ export default function RootLayout() {
   });
   const fontsReady = fontsLoaded || fontError !== null;
 
+  // Vuelve a poner el idioma elegido en el arranque anterior.
+  useEffect(() => {
+    void restoreLanguage();
+  }, []);
+
   useEffect(() => {
     if (fontsReady) void SplashScreen.hideAsync();
   }, [fontsReady]);
@@ -59,7 +66,9 @@ export default function RootLayout() {
             <UpdateGate currentVersion={currentVersion}>
               <SessionProvider>
                 <GoogleTermsGate>
-                  <Slot />
+                  <OnboardingGate>
+                    <Slot />
+                  </OnboardingGate>
                 </GoogleTermsGate>
               </SessionProvider>
             </UpdateGate>

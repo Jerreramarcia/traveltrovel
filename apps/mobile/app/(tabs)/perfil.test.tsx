@@ -5,6 +5,12 @@ import Perfil from "./perfil";
 
 jest.mock("../../src/features/identidad", () => ({ useSession: jest.fn() }));
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock("../../src/features/perfil", () => ({
+  MyProfileScreen: () => {
+    const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+    return <Text>mi perfil</Text>;
+  },
+}));
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 
 const setStatus = (status: "loading" | "signedOut" | "signedIn") =>
@@ -27,9 +33,10 @@ describe("Perfil tab", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/entrar");
   });
 
-  it("does not offer it with a session", async () => {
+  it("shows my profile and no sign-in offer with a session", async () => {
     setStatus("signedIn");
     await render(<Perfil />);
     expect(screen.queryByRole("button", { name: "Entrar o crear cuenta" })).toBeNull();
+    expect(screen.getByText("mi perfil")).toBeTruthy();
   });
 });

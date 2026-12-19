@@ -14,7 +14,9 @@ type TextFieldProps = {
   error?: string | undefined;
   hint?: string;
   secureTextEntry?: boolean;
-  keyboardType?: "default" | "email-address";
+  keyboardType?: "default" | "email-address" | "numeric";
+  autoCapitalize?: "none" | "sentences";
+  multiline?: boolean;
   autoComplete?: "email" | "password" | "new-password" | "name" | "off";
   textContentType?: "emailAddress" | "password" | "newPassword" | "name" | "none";
 };
@@ -28,7 +30,11 @@ export function TextField({ label, error, hint, onBlur, ...input }: TextFieldPro
         autoCapitalize={input.keyboardType === "email-address" ? "none" : "sentences"}
         autoCorrect={false}
         onBlur={onBlur}
-        style={[styles.input, error !== undefined && styles.inputError]}
+        style={[
+          styles.input,
+          input.multiline === true && styles.inputMultiline,
+          error !== undefined && styles.inputError,
+        ]}
         {...input}
       />
       {error !== undefined ? (
@@ -208,6 +214,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.text,
   },
+  inputMultiline: { minHeight: 96, paddingVertical: spacing.md, textAlignVertical: "top" },
   inputError: { borderColor: DANGER },
   hint: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
   error: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: DANGER },

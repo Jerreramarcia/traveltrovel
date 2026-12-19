@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { useSession } from "../../src/features/identidad";
+import { MyProfileScreen } from "../../src/features/perfil";
 
 export default function ProfileScreen() {
   const { t } = useTranslation();
@@ -22,6 +23,7 @@ export default function ProfileScreen() {
           />
         </>
       ) : null}
+      {status === "signedIn" ? <MyProfileScreen /> : null}
     </View>
   );
 }

@@ -1,0 +1,97 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import "../../lib/i18n";
+import { apiError, installFakeApi, reply } from "../../lib/testing";
+import { ConnectedAccountsScreen } from "./ConnectedAccountsScreen";
+import { NotificationsScreen } from "./NotificationsScreen";
+import { PrivacyScreen } from "./PrivacyScreen";
+import { profileFixture, renderApp } from "./testing";
+
+jest.mock("../../lib/api");
+jest.mock("expo-secure-store", () =>
+  jest
+    .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
+    .secureStoreMock(),
+);
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe("NotificationsScreen", () => {
+  it("sends a deep partial of the notifications only", async () => {
+    const calls = installFakeApi({
+      "GET /v1/perfil/yo": () => reply(200, profileFixture()),
+      "PATCH /v1/perfil/yo": () => reply(200, profileFixture()),
+    });
+    await renderApp(<NotificationsScreen />);
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Resumen semanal" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect(calls.find((c) => c.key === "PATCH /v1/perfil/yo")?.body).toEqual({
+      preferences: {
+        notifications: {
+          tripExpenses: true,
+          bookings: true,
+          salesAndReviews: true,
+          newsByEmail: false,
+          weeklySummary: true,
+        },
+      },
+    });
+  });
+});
+
+describe("PrivacyScreen", () => {
+  it("saves a toggle right away with a deep partial of privacy", async () => {
+    const calls = installFakeApi({
+      "GET /v1/perfil/yo": () => reply(200, profileFixture()),
+      "PATCH /v1/perfil/yo": () => reply(200, profileFixture()),
+    });
+    await renderApp(<PrivacyScreen />);
+    await fireEvent.press(
+      await screen.findByRole("checkbox", { name: "Que me encuentren por correo" }),
+    );
+    await waitFor(() => {
+      expect(calls.find((c) => c.key === "PATCH /v1/perfil/yo")?.body).toEqual({
+        preferences: { privacy: { findableByEmail: true } },
+      });
+    });
+  });
+});
+
+describe("ConnectedAccountsScreen", () => {
+  it("explains that the last login method cannot be unlinked", async () => {
+    installFakeApi({
+      "GET /v1/identidad/cuentas": () => reply(200, { methods: ["google"] }),
+      "DELETE /v1/identidad/cuentas/google": () => apiError(409, "LAST_LOGIN_METHOD"),
+    });
+    await renderApp(<ConnectedAccountsScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Desconectar" }));
+    expect(
+      await screen.findByText(
+        "No puedes desconectar Google: es tu único método para entrar. Crea antes una contraseña.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("unlinks Google when there is another method", async () => {
+    let methods = ["password", "google"];
+    const calls = installFakeApi({
+      "GET /v1/identidad/cuentas": () => reply(200, { methods }),
+      "DELETE /v1/identidad/cuentas/google": () => {
+        methods = ["password"];
+        return reply(204);
+      },
+    });
+    await renderApp(<ConnectedAccountsScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Desconectar" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Desconectar" })).toBeNull();
+    });
+    expect(calls.some((c) => c.key === "DELETE /v1/identidad/cuentas/google")).toBe(true);
+  });
+});
