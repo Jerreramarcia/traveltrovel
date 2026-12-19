@@ -61,7 +61,7 @@ Este documento fija la arquitectura, la organización del código, las reglas de
   - colores: fondo `#F3F5F4`, texto `#10231F`, acento `#0B6E5F`, acento claro `#DCEFEA`, bordes `#DDE4E1`, texto secundario `#52625E`;
   - tipografías: Inter para el texto y Space Grotesk para los títulos;
   - botones de 44–48 px y radios de 14–18 px.
-- Repositorio: `https://github.com/Jerreramarcia/traveltrovel`, privado. Solo se usa la cuenta Jerreramarcia. Autor de los commits: `Jota <jerreramarcia@gmail.com>`, configurado con `git config` local. **[propuesta]** Sin firma criptográfica GPG ni SSH: no la ha pedido el usuario.
+- Repositorio: `https://github.com/Jerreramarcia/traveltrovel`, **[decidido] público** desde el 2026-12-19, para tener reglas de rama gratis (el CI en verde bloquea el merge a `main`). Solo se usa la cuenta Jerreramarcia. Los secretos y las notas personales nunca se commitean. Autor de los commits: `Jota <jerreramarcia@gmail.com>`, configurado con `git config` local. **[propuesta]** Sin firma criptográfica GPG ni SSH: no la ha pedido el usuario.
 
 ## 6. Enfoques considerados
 
