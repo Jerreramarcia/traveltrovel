@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { AuthLayout } from "./AuthLayout";
-import { beginGoogleTerms, resolveGoogleTerms } from "./googleTermsGate";
 import { useSession, type SessionState } from "./useSession";
 
 jest.mock("../../lib/api");
@@ -23,10 +22,6 @@ const setStatus = (status: SessionState["status"]) =>
     signOut: jest.fn(),
   });
 
-afterEach(() => {
-  resolveGoogleTerms();
-});
-
 describe("AuthLayout", () => {
   it("renders nothing while the stored session is loading", async () => {
     setStatus("loading");
@@ -44,13 +39,5 @@ describe("AuthLayout", () => {
     setStatus("signedIn");
     await render(<AuthLayout />);
     expect(screen.getByText("redirect:/descubrir")).toBeTruthy();
-  });
-
-  it("holds a signed-in new Google user on the terms until they decide", async () => {
-    setStatus("signedIn");
-    beginGoogleTerms();
-    await render(<AuthLayout />);
-    expect(screen.queryByText(/redirect/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeTruthy();
   });
 });

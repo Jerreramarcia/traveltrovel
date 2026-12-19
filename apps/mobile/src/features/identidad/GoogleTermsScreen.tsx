@@ -36,12 +36,13 @@ export function GoogleTermsScreen() {
       setFormError(authErrorKey(result));
       return;
     }
-    resolveGoogleTerms();
+    await resolveGoogleTerms();
   }
 
   async function cancel() {
-    resolveGoogleTerms();
+    // Primero se cierra la sesión: así no pasa por las pestañas y la marca se borra.
     await session.signOut();
+    await resolveGoogleTerms();
   }
 
   return (

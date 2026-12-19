@@ -1,5 +1,6 @@
 export { AuthLayout } from "./AuthLayout";
 export { GoogleReturnScreen } from "./GoogleReturnScreen";
+export { GoogleTermsGate } from "./RootTermsGate";
 export { LegalDocumentScreen } from "./LegalDocumentScreen";
 export { LoginScreen } from "./LoginScreen";
 export { NewPasswordScreen } from "./NewPasswordScreen";

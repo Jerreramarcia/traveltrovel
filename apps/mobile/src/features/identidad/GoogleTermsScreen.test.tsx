@@ -4,20 +4,25 @@ import "../../lib/i18n";
 import { GoogleTermsScreen } from "./GoogleTermsScreen";
 import { beginGoogleTerms, isGoogleTermsPending, resolveGoogleTerms } from "./googleTermsGate";
 import { apiError, installFakeApi, reply } from "./testing";
+import { termsMarker } from "../../lib/session";
 import { useSession } from "./useSession";
 
 jest.mock("../../lib/api");
 jest.mock("./useSession");
+jest.mock("expo-secure-store", () =>
+  jest.requireActual<typeof import("./secureStoreMock")>("./secureStoreMock").secureStoreMock(),
+);
+
 jest.mock("expo-router", () => ({
   Link: (props: { children?: unknown }) => props.children as null,
 }));
 
 const signOut = jest.fn();
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
   signOut.mockResolvedValue(undefined);
-  beginGoogleTerms();
+  await beginGoogleTerms();
   jest.mocked(useSession).mockReturnValue({
     status: "signedIn",
     session: null,
@@ -26,8 +31,8 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
-  resolveGoogleTerms();
+afterEach(async () => {
+  await resolveGoogleTerms();
 });
 
 async function tickBoth() {
@@ -60,6 +65,7 @@ describe("GoogleTermsScreen", () => {
       }),
     ]);
     expect(signOut).not.toHaveBeenCalled();
+    expect(await termsMarker.load()).toBe(false);
   });
 
   it("keeps the gate closed and shows an error when recording fails", async () => {
@@ -69,17 +75,28 @@ describe("GoogleTermsScreen", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Continuar" }));
     expect(await screen.findByText(/No hemos podido conectar/)).toBeTruthy();
     expect(isGoogleTermsPending()).toBe(true);
+    expect(await termsMarker.load()).toBe(true);
     expect(signOut).not.toHaveBeenCalled();
   });
 
   it("signs out when the person cancels, so no session is left without acceptances", async () => {
     const calls = installFakeApi({});
+    let pendingWhenSigningOut: boolean | undefined;
+    signOut.mockImplementation(() => {
+      pendingWhenSigningOut = isGoogleTermsPending();
+      return Promise.resolve();
+    });
     await render(<GoogleTermsScreen />);
     await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
     await waitFor(() => {
       expect(signOut).toHaveBeenCalledTimes(1);
     });
-    expect(isGoogleTermsPending()).toBe(false);
+    // La sesión se cierra con la puerta aún cerrada: no se pasa por las pestañas.
+    expect(pendingWhenSigningOut).toBe(true);
+    await waitFor(() => {
+      expect(isGoogleTermsPending()).toBe(false);
+    });
+    expect(await termsMarker.load()).toBe(false);
     expect(calls).toHaveLength(0);
   });
 });

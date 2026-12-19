@@ -45,8 +45,8 @@ export function useGoogleSignIn() {
         setErrorKey(authErrorKey(redeemed));
         return;
       }
-      // Una persona nueva debe aceptar los términos antes de pasar (ver `AuthLayout`).
-      if (redeemed.data.isNewUser) beginGoogleTerms();
+      // Una persona nueva debe aceptar los términos antes de pasar (ver `GoogleTermsGate`).
+      if (redeemed.data.isNewUser) await beginGoogleTerms();
       await session.signIn(redeemed.data);
     } catch {
       setErrorKey("auth.errors.generic");

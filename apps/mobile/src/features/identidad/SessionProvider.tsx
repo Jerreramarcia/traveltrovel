@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { apiBaseUrl, revokeSession } from "../../lib/api";
-import { sessionStore, subscribeSession, type StoredSession } from "../../lib/session";
+import { sessionStore, subscribeSession, termsMarker, type StoredSession } from "../../lib/session";
+import { hydrateGoogleTerms } from "./googleTermsGate";
 import { SessionContext, type SessionState } from "./useSession";
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -13,9 +14,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let active = true;
     // Primero se escucha y luego se lee: un cambio durante la lectura no se pierde.
     const unsubscribe = subscribeSession((session) => {
+      // Sin sesión no hay términos pendientes (cierre, renovación fallida…).
+      if (session === null) hydrateGoogleTerms(false);
       if (active) setState(toState(session));
     });
-    void sessionStore.load().then((session) => {
+    void Promise.all([sessionStore.load(), termsMarker.load()]).then(([session, pendingTerms]) => {
+      // Antes de salir de `loading`, para que no se vean las pestañas ni un instante.
+      if (active && session !== null && pendingTerms) hydrateGoogleTerms(true);
       // Si ya llegó un evento (status != loading), manda ese.
       if (active) setState((prev) => (prev.status === "loading" ? toState(session) : prev));
     });

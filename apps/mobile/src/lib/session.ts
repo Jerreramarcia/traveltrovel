@@ -6,6 +6,23 @@ export type StoredSession =
   paths["/v1/identidad/renovar"]["post"]["responses"][200]["content"]["application/json"];
 
 const KEY = "session.v1";
+const TERMS_KEY = "terms.pending.v1";
+
+/**
+ * Marca «términos pendientes» de una persona nueva de Google (R-T11f): sobrevive a un reinicio
+ * para que no entre a las pestañas sin haber aceptado. `sessionStore.clear()` la borra siempre.
+ */
+export const termsMarker = {
+  async load(): Promise<boolean> {
+    return (await SecureStore.getItemAsync(TERMS_KEY)) === "1";
+  },
+  async set(): Promise<void> {
+    await SecureStore.setItemAsync(TERMS_KEY, "1");
+  },
+  async clear(): Promise<void> {
+    await SecureStore.deleteItemAsync(TERMS_KEY);
+  },
+};
 
 type Listener = (session: StoredSession | null) => void;
 const listeners = new Set<Listener>();
@@ -57,6 +74,7 @@ export const sessionStore = {
   },
   async clear(): Promise<void> {
     await SecureStore.deleteItemAsync(KEY);
+    await termsMarker.clear();
     notify(null);
   },
 };
