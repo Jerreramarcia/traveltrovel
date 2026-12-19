@@ -7,11 +7,11 @@ import { useSystemStatus } from "./useSystemStatus";
 
 jest.mock("../../lib/api");
 
-function apiResponds(status: number, body: unknown) {
+function apiResponds(status: number, body: unknown, rawBody?: string) {
   jest.mocked(getApiClient).mockReturnValue(
     createApiClient("http://api.test", {
       fetch: () =>
-        new Response(JSON.stringify(body), {
+        new Response(rawBody ?? JSON.stringify(body), {
           status,
           headers: { "Content-Type": "application/json" },
         }),
@@ -60,5 +60,21 @@ describe("useSystemStatus", () => {
       },
       { timeout: 3000 },
     );
+  });
+
+  it.each([
+    ["a JSON string", '"oops"'],
+    ["an empty body", ""],
+  ])("fails the query, without a TypeError, on a 503 with %s", async (_label, rawBody) => {
+    apiResponds(503, undefined, rawBody);
+    const { result } = await renderStatusHook();
+    await waitFor(
+      () => {
+        expect(result.current.isError).toBe(true);
+      },
+      { timeout: 3000 },
+    );
+    expect(result.current.error).toBeInstanceOf(Error);
+    expect(result.current.error).not.toBeInstanceOf(TypeError);
   });
 });
