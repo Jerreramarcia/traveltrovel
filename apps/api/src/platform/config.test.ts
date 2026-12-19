@@ -60,6 +60,15 @@ describe("loadConfig", () => {
     );
   });
 
+  it("requires an https AUTH_ORIGIN outside local", () => {
+    const httpOrigin = { ...BASE_ENV, AUTH_ORIGIN: "http://localhost" };
+    expect(() => loadConfig(httpOrigin)).toThrow(/AUTH_ORIGIN: debe ser https fuera de local/);
+    expect(() => loadConfig({ ...httpOrigin, ENVIRONMENT: "production" })).toThrow(/AUTH_ORIGIN/);
+    expect(loadConfig({ ...httpOrigin, ENVIRONMENT: "local" }).auth.origin).toBe(
+      "http://localhost",
+    );
+  });
+
   it("never echoes the admin secrets in the error", () => {
     const bad = { ...BASE_ENV, AUTH_ADMIN_EMAIL: "no-es-correo-secreto", AUTH_ADMIN_PASSWORD: "" };
     expect(() => loadConfig(bad)).toThrow(/AUTH_ADMIN_EMAIL.*AUTH_ADMIN_PASSWORD/);

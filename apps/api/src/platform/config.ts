@@ -20,21 +20,32 @@ export type Config = {
   auth: AuthConfig;
 };
 
-const EnvSchema = z.object({
-  DATABASE_URL: z
-    .string()
-    .regex(/^postgres(ql)?:\/\/.+/, "debe ser una URL postgres:// o postgresql://"),
-  ENVIRONMENT: z.enum(["local", "staging", "production"]),
-  // Una variable vacía (p. ej. `SENTRY_DSN=` en .dev.vars) cuenta como ausente.
-  SENTRY_DSN: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
-  // `vars` de wrangler.jsonc por entorno.
-  NEON_AUTH_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
-  NEON_AUTH_JWKS_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
-  AUTH_ORIGIN: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
-  // Secretos (`wrangler secret put`). Los mensajes de zod no incluyen el valor.
-  AUTH_ADMIN_EMAIL: z.email({ error: "debe ser un correo" }),
-  AUTH_ADMIN_PASSWORD: z.string({ error: "es obligatoria" }).min(1, "es obligatoria"),
-});
+const EnvSchema = z
+  .object({
+    DATABASE_URL: z
+      .string()
+      .regex(/^postgres(ql)?:\/\/.+/, "debe ser una URL postgres:// o postgresql://"),
+    ENVIRONMENT: z.enum(["local", "staging", "production"]),
+    // Una variable vacía (p. ej. `SENTRY_DSN=` en .dev.vars) cuenta como ausente.
+    SENTRY_DSN: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
+    // `vars` de wrangler.jsonc por entorno.
+    NEON_AUTH_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
+    NEON_AUTH_JWKS_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
+    AUTH_ORIGIN: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
+    // Secretos (`wrangler secret put`). Los mensajes de zod no incluyen el valor.
+    AUTH_ADMIN_EMAIL: z.email({ error: "debe ser un correo" }),
+    AUTH_ADMIN_PASSWORD: z.string({ error: "es obligatoria" }).min(1, "es obligatoria"),
+  })
+  .superRefine((env, ctx) => {
+    // Solo en local se habla con Neon como `http://localhost`; en los Workers, siempre https.
+    if (env.ENVIRONMENT !== "local" && !env.AUTH_ORIGIN.startsWith("https://")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["AUTH_ORIGIN"],
+        message: "debe ser https fuera de local",
+      });
+    }
+  });
 
 export function loadConfig(env: Record<string, unknown>): Config {
   const parsed = EnvSchema.safeParse(env);

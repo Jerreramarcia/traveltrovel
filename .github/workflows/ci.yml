@@ -115,7 +115,19 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Aviso si faltan los secretos de ci-auth
-        if: env.NEON_AUTH_URL_CI == ''
-        run: echo '::warning::Faltan los secretos de ci-auth; el contrato de NeonAuthProvider se omite.'
+      # Sin secretos solo se admite omitir el contrato en PRs desde un fork (no los reciben).
+      # En un push a main o en una PR del propio repo, faltar es un error: nunca verde sin probar.
+      - name: Comprobar los secretos de ci-auth
+        env:
+          IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [ -n "$NEON_AUTH_URL_CI" ] && [ -n "$NEON_AUTH_JWKS_URL_CI" ] && [ -n "$DATABASE_URL_CI_AUTH" ]; then
+            exit 0
+          fi
+          if [ "$IS_FORK" = "true" ]; then
+            echo "::warning::PR desde un fork sin los secretos de ci-auth; el contrato de NeonAuthProvider se omite."
+            exit 0
+          fi
+          echo "::error::Faltan NEON_AUTH_URL_CI, NEON_AUTH_JWKS_URL_CI o DATABASE_URL_CI_AUTH en los secretos del repo; el contrato de NeonAuthProvider no puede correr."
+          exit 1
       - run: pnpm --filter @app/api exec vitest run --config vitest.int.config.ts src/modules/identidad/

@@ -1,5 +1,5 @@
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NeonAuthProvider } from "./neon-auth-provider.js";
 
 const AUTH_URL = "https://ep-x.neonauth.test/neondb/auth";
@@ -172,14 +172,14 @@ describe("NeonAuthProvider: errores del proveedor", () => {
     expect(!r.ok && r.error.code).toBe("AUTH_PROVIDER_UNAVAILABLE");
   });
 
-  it("deleteIdentity: USER_NOT_FOUND cuenta como borrado y cierra la sesión admin", async () => {
+  it("deleteIdentity: USER_NOT_FOUND cuenta como borrado y la sesión admin se conserva", async () => {
     const { auth, calls } = provider({
       "POST /sign-in/email": () => ({ cookies: [sessionCookie("admin.sig")] }),
       "POST /admin/remove-user": () => ({ status: 404, body: { code: "USER_NOT_FOUND" } }),
-      "POST /sign-out": () => ({ body: { success: true } }),
     });
     expect(await auth.deleteIdentity("user-1")).toEqual({ ok: true, value: undefined });
-    expect(calls.map((c) => c.path)).toEqual(["/sign-in/email", "/admin/remove-user", "/sign-out"]);
+    expect(calls.map((c) => c.path)).toEqual(["/sign-in/email", "/admin/remove-user"]);
+    expect(calls[1]?.headers.cookie).toBe(`${SESSION}=admin.sig`);
   });
 });
 
@@ -263,7 +263,7 @@ describe("NeonAuthProvider: peticiones", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it("unlinkGoogle: suplanta al usuario, quita Google por su accountId y cierra las dos sesiones", async () => {
+  it("unlinkGoogle: suplanta al usuario, quita Google por su accountId y cierra la sesión suplantada", async () => {
     const { auth, calls } = provider({
       "POST /sign-in/email": () => ({ cookies: [sessionCookie("admin.sig")] }),
       "POST /admin/impersonate-user": () => ({
@@ -286,8 +286,77 @@ describe("NeonAuthProvider: peticiones", () => {
     });
     expect(calls.filter((c) => c.path === "/sign-out").map((c) => c.headers.cookie)).toEqual([
       `${SESSION}=imp.sig`,
-      `${SESSION}=admin.sig`,
     ]);
+  });
+});
+
+describe("NeonAuthProvider: sesión de la cuenta de servicio", () => {
+  let adminSignIns = 0;
+  const routes = (impersonate: Route): Record<string, Route> => ({
+    "POST /sign-in/email": () => {
+      adminSignIns++;
+      return { cookies: [sessionCookie(`admin${String(adminSignIns)}.sig`)] };
+    },
+    "POST /admin/impersonate-user": impersonate,
+    "GET /list-accounts": () => ({ body: [{ providerId: "credential", accountId: "user-1" }] }),
+    "POST /sign-out": () => ({ body: { success: true } }),
+  });
+  const impersonated: Route = () => ({ cookies: [sessionCookie("imp.sig")] });
+
+  it("dos listLoginMethods seguidos entran con la cuenta de servicio una sola vez", async () => {
+    adminSignIns = 0;
+    const { auth, calls } = provider(routes(impersonated));
+    expect(await auth.listLoginMethods("user-1")).toEqual({ ok: true, value: ["password"] });
+    expect(await auth.listLoginMethods("user-1")).toEqual({ ok: true, value: ["password"] });
+    expect(calls.filter((c) => c.path === "/sign-in/email")).toHaveLength(1);
+    // Solo se cierran las sesiones suplantadas, nunca la del admin.
+    expect(calls.filter((c) => c.path === "/sign-out").map((c) => c.headers.cookie)).toEqual([
+      `${SESSION}=imp.sig`,
+      `${SESSION}=imp.sig`,
+    ]);
+  });
+
+  it("si Neon da 401 a la sesión admin, entra otra vez una sola vez y repite la llamada", async () => {
+    adminSignIns = 0;
+    const { auth, calls } = provider(
+      routes((call) =>
+        call.headers.cookie === `${SESSION}=admin1.sig`
+          ? { status: 401, body: { code: "UNAUTHORIZED" } }
+          : { cookies: [sessionCookie("imp.sig")] },
+      ),
+    );
+    expect(await auth.listLoginMethods("user-1")).toEqual({ ok: true, value: ["password"] });
+    expect(calls.map((c) => c.path)).toEqual([
+      "/sign-in/email",
+      "/admin/impersonate-user",
+      "/sign-in/email",
+      "/admin/impersonate-user",
+      "/list-accounts",
+      "/sign-out",
+    ]);
+  });
+
+  it("si el 401 se repite tras volver a entrar, no hay más reintentos", async () => {
+    adminSignIns = 0;
+    const { auth, calls } = provider(
+      routes(() => ({ status: 401, body: { code: "UNAUTHORIZED" } })),
+    );
+    const r = await auth.listLoginMethods("user-1");
+    expect(!r.ok && r.error.code).toBe("AUTH_PROVIDER_UNAVAILABLE");
+    expect(calls.filter((c) => c.path === "/sign-in/email")).toHaveLength(2);
+  });
+
+  it("la sesión suplantada se cierra aunque la operación interna lance", async () => {
+    adminSignIns = 0;
+    const { auth, calls } = provider(routes(impersonated));
+    vi.spyOn(auth as unknown as { accounts: () => Promise<never> }, "accounts").mockRejectedValue(
+      new Error("fallo interno"),
+    );
+    await expect(auth.listLoginMethods("user-1")).rejects.toThrow("fallo interno");
+    expect(calls.at(-1)).toMatchObject({
+      path: "/sign-out",
+      headers: { cookie: `${SESSION}=imp.sig` },
+    });
   });
 });
 
@@ -298,12 +367,15 @@ describe("NeonAuthProvider: verifyAccessToken", () => {
     const { auth } = provider({
       "GET /.well-known/jwks.json": () => ({ status: jwksStatus, body: { keys: [jwk] } }),
     });
-    const sign = (claims: Record<string, unknown>, opts: { iss?: string; exp?: string } = {}) =>
+    const sign = (
+      claims: Record<string, unknown>,
+      opts: { iss?: string; aud?: string; exp?: string } = {},
+    ) =>
       new SignJWT(claims)
         .setProtectedHeader({ alg: "EdDSA", kid: "k1" })
         .setSubject("user-1")
         .setIssuer(opts.iss ?? ISSUER)
-        .setAudience(opts.iss ?? ISSUER)
+        .setAudience(opts.aud ?? opts.iss ?? ISSUER)
         .setIssuedAt()
         .setExpirationTime(opts.exp ?? "15m")
         .sign(privateKey);
@@ -323,6 +395,7 @@ describe("NeonAuthProvider: verifyAccessToken", () => {
 
   it.each([
     ["de otra rama (otro emisor)", { iss: "https://ep-otra.neonauth.test" }],
+    ["con el emisor bueno y otra audiencia", { aud: "https://otra-api.test" }],
     ["caducado", { exp: "-1m" }],
   ])("token %s: UNAUTHENTICATED", async (_, opts) => {
     const { auth, sign } = await setup();

@@ -63,23 +63,40 @@ Todas son relativas a la base de auth, con cuerpo JSON.
 
 | Operación | Llamada a Neon | Resultado observado |
 |-----------|----------------|---------------------|
-| `register` | `POST /sign-up/email {name,email,password}` | 200 y cookie de sesión. Envía el código de verificación por correo. |
+| `register` | `POST /sign-up/email {name,email,password}` | 200 y cookie de sesión. Envía el código de verificación por correo. Si el correo ya existe → 422 `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`, que el adaptador devuelve como `exists` (nunca un error). |
 | `sendVerificationCode` | `POST /email-otp/send-verification-otp {email,type:"email-verification"}` | 200 |
-| `verifyEmail` | `POST /email-otp/verify-email {email,otp}` | 200 y cookie de sesión nueva |
+| `verifyEmail` | `POST /email-otp/verify-email {email,otp}` | 200 y cookie de sesión nueva. Código malo → 400 `INVALID_OTP`. Demasiados intentos → `TOO_MANY_ATTEMPTS`: Neon invalida el código y el adaptador responde `EXPIRED_CODE` (hay que pedir otro). |
 | `signIn` | `POST /sign-in/email {email,password}` | 200 y cookie. Credenciales malas → 401 `INVALID_EMAIL_OR_PASSWORD`. |
 | `refresh` | `GET /token` con la cookie | ver «Sesión y JWT» |
 | `signOut` | `POST /sign-out` con la cookie | invalida la sesión: el siguiente `/token` da 401 |
 | `requestPasswordReset` | `POST /forget-password/email-otp {email}` | 200 `{success}`, exista el correo o no |
 | `resetPassword` | `POST /email-otp/reset-password {email,otp,password}` | Código malo → 400 `INVALID_OTP`. Con el bueno, la contraseña vieja deja de valer. |
 | `changePassword` | `POST /change-password {currentPassword,newPassword,revokeOtherSessions:true}` con la cookie | 200 y cookie **nueva**. La vieja y las demás sesiones dejan de valer. |
-| `listLoginMethods` | `GET /list-accounts` con la cookie | lista con `providerId` (`credential`, `google`) |
-| `unlinkGoogle` | `POST /unlink-account {providerId:"google"}` con la cookie | no se probó; lo cubre el test de contrato |
+| `listLoginMethods` | `GET /list-accounts` con la sesión del propio usuario (ver «Cuentas enlazadas») | lista con `providerId` (`credential`, `google`) y `accountId` |
+| `unlinkGoogle` | `POST /unlink-account {providerId:"google",accountId}` con la sesión del propio usuario (ver «Cuentas enlazadas») | sin `accountId` → 400 `VALIDATION_ERROR`. Quitar la única cuenta → 400 `FAILED_TO_UNLINK_LAST_ACCOUNT`, que se traduce a `LAST_LOGIN_METHOD`. |
 | `startGoogle` | `POST /sign-in/social {provider:"google",callbackURL,disableRedirect:true}` | ver «Google» |
 | `exchangeGoogle` | `GET /get-session?neon_auth_session_verifier=<v>` | ver «Google» |
 | `verifyAccessToken` | local, con `jose` y el JWKS | sin llamada a Neon |
-| `deleteIdentity` | `POST /admin/remove-user {userId}` con la sesión de una cuenta de servicio admin | 200 `{success}`. Después, entrar da 401 y renovar la sesión vieja da 401. |
+| `deleteIdentity` | `POST /admin/remove-user {userId}` con la sesión de una cuenta de servicio admin | 200 `{success}`. Después, entrar da 401 y renovar la sesión vieja da 401. Un usuario que ya no existe → 404 `USER_NOT_FOUND`, que el adaptador da por bueno. |
 
 Los otros errores de Neon se traducen a `AuthError` en el adaptador. Un timeout o un 5xx pasa a `AUTH_PROVIDER_UNAVAILABLE`.
+
+### Cuentas enlazadas
+
+`/list-accounts` y `/unlink-account` solo funcionan con la sesión del propio usuario, y el puerto recibe el `authId` (la app no manda el refresh token en cada petición). El adaptador usa la cuenta de servicio:
+
+1. Con su sesión de admin llama a `POST /admin/impersonate-user {userId}`. Neon responde con dos `Set-Cookie` de `session_token`: primero una vacía (borrado) y luego la buena. Vale la última con valor.
+2. Con esa sesión suplantada llama a `/list-accounts` y, si hace falta, a `/unlink-account` con el `accountId` de Google.
+3. Cierra siempre la sesión suplantada (`POST /sign-out`), también si algo falla.
+
+### Límite de peticiones de Neon
+
+Neon limita las entradas por IP: unas **5 llamadas a `/sign-in/email` cada 10 s**. A partir de ahí responde 429 con `x-retry-after` (segundos). El adaptador lo traduce a `RATE_LIMITED`.
+
+- Desde el Worker todas las entradas salen de la IP de Cloudflare. Si Neon cuenta por esa IP, todas las personas comparten el límite.
+- **Pendiente de comprobar en la tarea 13:** si Neon respeta `X-Forwarded-For` (o similar) para contar por la IP real de cada persona.
+- Para no gastar el límite, la sesión de la cuenta de servicio se guarda en la instancia del adaptador (una por isolate) y se reutiliza. Solo se vuelve a entrar cuando Neon responde 401 a esa sesión, y entonces se repite la llamada una vez.
+- Los tests contra `ci-auth` reintentan los 429 tras `x-retry-after`.
 
 ### Google
 
@@ -112,7 +129,7 @@ Este cambio de forma (`iniciar` devuelve JSON y `canjear` recibe el challenge) s
 
 - Cada entorno tiene una **cuenta de servicio** con rol `admin`, cuyas credenciales son secretos del Worker: `AUTH_ADMIN_EMAIL` y `AUTH_ADMIN_PASSWORD`.
 - El rol se asigna con `neon neon-auth user set-role <id> --branch <rama> --roles admin`.
-- El adaptador entra con esa cuenta solo cuando hace falta, porque borrar es una operación rara.
+- El adaptador entra con esa cuenta la primera vez que la necesita (borrar, o suplantar para las cuentas enlazadas) y guarda la sesión en la instancia; no sale tras cada operación (ver «Límite de peticiones de Neon»).
 
 ### Tests contra `ci-auth`
 

@@ -207,18 +207,61 @@ export class NeonAuthProvider implements AuthProvider {
   }
 
   /**
-   * Entra con la cuenta de servicio solo para esta operación y cierra la sesión al acabar.
-   * Cualquier fallo al entrar es de configuración: nunca `INVALID_CREDENTIALS` hacia fuera.
+   * Sesión de la cuenta de servicio, compartida por las operaciones de esta instancia (una por
+   * isolate): cada entrada cuenta en el límite por IP de Neon, así que no se entra ni se sale
+   * en cada operación. Se guarda la promesa para que dos peticiones a la vez entren una sola vez.
    */
-  private async asAdmin<T>(fn: (adminCookie: string) => R<T>): R<T> {
+  private adminSession: Promise<Result<string, AuthError>> | undefined;
+
+  /** Cualquier fallo al entrar es de configuración: nunca `INVALID_CREDENTIALS` hacia fuera. */
+  private async signInAdmin(): Promise<Result<string, AuthError>> {
     const res = await this.request("POST", "/sign-in/email", {
       body: { email: this.options.admin.email, password: this.options.admin.password },
     });
     if (!res.ok) return res;
     const token = res.value.status === 200 ? res.value.cookies.get(SESSION_COOKIE) : undefined;
+    if (token) return ok(token);
+    return err(authError(res.value.status === 429 ? "RATE_LIMITED" : "AUTH_PROVIDER_UNAVAILABLE"));
+  }
+
+  private adminToken(): Promise<Result<string, AuthError>> {
+    const pending = (this.adminSession ??= this.signInAdmin().then((r) => {
+      // Un fallo no se guarda: la siguiente operación vuelve a intentarlo.
+      if (!r.ok && this.adminSession === pending) this.adminSession = undefined;
+      return r;
+    }));
+    return pending;
+  }
+
+  /**
+   * Llamada a una ruta `/admin/*` con la sesión guardada. Si Neon responde 401 (sesión
+   * caducada o revocada), entra otra vez y repite la llamada una sola vez.
+   */
+  private async adminRequest(path: string, body: unknown): R<NeonResponse> {
+    for (let attempt = 0; ; attempt++) {
+      const session = this.adminToken();
+      const token = await session;
+      if (!token.ok) return token;
+      const res = await this.request("POST", path, { body, cookie: sessionCookie(token.value) });
+      if (!res.ok || res.value.status !== 401 || attempt > 0) return res;
+      // Solo se descarta si nadie la ha renovado ya entretanto.
+      if (this.adminSession === session) this.adminSession = undefined;
+    }
+  }
+
+  /**
+   * Las rutas de cuentas enlazadas exigen la sesión del propio usuario y el puerto solo da
+   * el `authId`: la cuenta de servicio suplanta al usuario (`/admin/impersonate-user`) y
+   * esa sesión se cierra siempre al acabar.
+   */
+  private async asUser<T>(authId: string, fn: (userCookie: string) => R<T>): R<T> {
+    const res = await this.adminRequest("/admin/impersonate-user", { userId: authId });
+    if (!res.ok) return res;
+    const token = res.value.status === 200 ? res.value.cookies.get(SESSION_COOKIE) : undefined;
     if (!token) {
+      const missing = errorCode(res.value.body) === "USER_NOT_FOUND";
       return err(
-        authError(res.value.status === 429 ? "RATE_LIMITED" : "AUTH_PROVIDER_UNAVAILABLE"),
+        missing ? authError("UNAUTHENTICATED") : failure(res.value, "AUTH_PROVIDER_UNAVAILABLE"),
       );
     }
     try {
@@ -226,33 +269,6 @@ export class NeonAuthProvider implements AuthProvider {
     } finally {
       await this.dropSession(token);
     }
-  }
-
-  /**
-   * Las rutas de cuentas enlazadas exigen la sesión del propio usuario y el puerto solo da
-   * el `authId`: la cuenta de servicio suplanta al usuario (`/admin/impersonate-user`) y
-   * cierra esa sesión al acabar.
-   */
-  private asUser<T>(authId: string, fn: (userCookie: string) => R<T>): R<T> {
-    return this.asAdmin(async (adminCookie) => {
-      const res = await this.request("POST", "/admin/impersonate-user", {
-        body: { userId: authId },
-        cookie: adminCookie,
-      });
-      if (!res.ok) return res;
-      const token = res.value.status === 200 ? res.value.cookies.get(SESSION_COOKIE) : undefined;
-      if (!token) {
-        const missing = errorCode(res.value.body) === "USER_NOT_FOUND";
-        return err(
-          missing ? authError("UNAUTHENTICATED") : failure(res.value, "AUTH_PROVIDER_UNAVAILABLE"),
-        );
-      }
-      try {
-        return await fn(sessionCookie(token));
-      } finally {
-        await this.dropSession(token);
-      }
-    });
   }
 
   private async accounts(userCookie: string): R<{ providerId: string; accountId: string }[]> {
@@ -433,18 +449,13 @@ export class NeonAuthProvider implements AuthProvider {
     }
   }
 
-  deleteIdentity(authId: string): R<void> {
-    return this.asAdmin(async (adminCookie) => {
-      const res = await this.request("POST", "/admin/remove-user", {
-        body: { userId: authId },
-        cookie: adminCookie,
-      });
-      if (!res.ok) return res;
-      // Borrar algo que ya no existe deja el mismo resultado: idempotente.
-      if (res.value.status === 200 || errorCode(res.value.body) === "USER_NOT_FOUND") {
-        return ok(undefined);
-      }
-      return err(failure(res.value, "AUTH_PROVIDER_UNAVAILABLE"));
-    });
+  async deleteIdentity(authId: string): R<void> {
+    const res = await this.adminRequest("/admin/remove-user", { userId: authId });
+    if (!res.ok) return res;
+    // Borrar algo que ya no existe deja el mismo resultado: idempotente.
+    if (res.value.status === 200 || errorCode(res.value.body) === "USER_NOT_FOUND") {
+      return ok(undefined);
+    }
+    return err(failure(res.value, "AUTH_PROVIDER_UNAVAILABLE"));
   }
 }
