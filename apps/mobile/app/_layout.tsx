@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { AppState, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { appConfig } from "../src/config";
+import { SessionProvider } from "../src/features/identidad";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
 import { initSentry } from "../src/lib/sentry";
 
@@ -56,7 +57,9 @@ export default function RootLayout() {
           <>
             <ApiStatusBanner environment={appConfig.value.environment} />
             <UpdateGate currentVersion={currentVersion}>
-              <Slot />
+              <SessionProvider>
+                <Slot />
+              </SessionProvider>
             </UpdateGate>
           </>
         ) : (
