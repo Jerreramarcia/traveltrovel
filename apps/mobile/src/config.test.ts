@@ -14,6 +14,20 @@ describe("parseAppConfig", () => {
     });
   });
 
+  it("trims the Sentry DSN and treats a whitespace-only one as absent", () => {
+    const env = { EXPO_PUBLIC_API_URL: "https://api.example.com" };
+    expect(parseAppConfig({ ...env, EXPO_PUBLIC_SENTRY_DSN: "   " })).toMatchObject({
+      ok: true,
+      value: { sentryDsn: undefined },
+    });
+    expect(
+      parseAppConfig({ ...env, EXPO_PUBLIC_SENTRY_DSN: " https://k@o.ingest/1 " }),
+    ).toMatchObject({
+      ok: true,
+      value: { sentryDsn: "https://k@o.ingest/1" },
+    });
+  });
+
   it("names the missing API URL instead of throwing", () => {
     expect(parseAppConfig({ EXPO_PUBLIC_API_URL: "" })).toEqual({
       ok: false,

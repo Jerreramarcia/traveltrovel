@@ -12,7 +12,11 @@ const appConfigSchema = z.object({
     z.enum(["local", "staging", "production"]).default("local"),
   ),
   apiUrl: z.preprocess(emptyToUndefined, z.url()),
-  sentryDsn: z.preprocess(emptyToUndefined, z.string().optional()),
+  // Un DSN solo con espacios cuenta como ausente.
+  sentryDsn: z.preprocess(
+    (value) => (typeof value === "string" ? emptyToUndefined(value.trim()) : value),
+    z.string().optional(),
+  ),
 });
 
 export type AppConfig = z.infer<typeof appConfigSchema>;
