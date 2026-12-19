@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { ErrorResponseSchema } from "./errors.js";
 
 export const SystemStatusSchema = z
   .object({
@@ -21,6 +22,10 @@ export const systemStatusRoute = createRoute({
     503: {
       content: { "application/json": { schema: SystemStatusSchema } },
       description: "Sistema degradado (por ejemplo, base de datos sin respuesta)",
+    },
+    500: {
+      content: { "application/json": { schema: ErrorResponseSchema } },
+      description: "Error interno inesperado",
     },
   },
 });

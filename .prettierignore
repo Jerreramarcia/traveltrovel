@@ -9,3 +9,5 @@ disenos/
 .superpowers/
 HANDOFF.md
 apps/api/worker-configuration.d.ts
+packages/contracts/openapi.json
+packages/contracts/src/generated/

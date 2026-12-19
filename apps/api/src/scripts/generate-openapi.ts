@@ -1,0 +1,40 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import openapiTS, { astToString, type OpenAPI3 } from "openapi-typescript";
+import { createApp } from "../app.js";
+import { InMemorySettingsRepository } from "../modules/sistema/index.js";
+import { createConsoleLogger, noopErrorReporter } from "../platform/observability.js";
+
+const contractsDir = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../../packages/contracts",
+);
+const jsonPath = resolve(contractsDir, "openapi.json");
+const typesPath = resolve(contractsDir, "src/generated/openapi.d.ts");
+
+// App con dependencias en memoria y config mínima: el documento no depende de nada real.
+const app = createApp({
+  config: {
+    environment: "local",
+    databaseUrl: "postgres://generate/openapi",
+    sentryDsn: undefined,
+  },
+  settings: new InMemorySettingsRepository(null),
+  errorReporter: noopErrorReporter,
+  logger: createConsoleLogger(),
+});
+
+const document = app.getOpenAPI31Document({
+  openapi: "3.1.0",
+  info: { title: "API", version: "1" },
+});
+
+const json = `${JSON.stringify(document, null, 2)}\n`;
+await writeFile(jsonPath, json);
+
+const ast = await openapiTS(document as unknown as OpenAPI3);
+await mkdir(dirname(typesPath), { recursive: true });
+await writeFile(typesPath, astToString(ast).replace(/\r\n/g, "\n"));
+
+console.log(`Generado ${jsonPath} y ${typesPath}`);

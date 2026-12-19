@@ -10,6 +10,7 @@
     "test:int": "vitest run --config vitest.int.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "contracts:generate": "tsx src/scripts/generate-openapi.ts",
     "cf-typegen": "wrangler types --include-env=false --include-main-module=false"
   },
   "dependencies": {
@@ -27,6 +28,8 @@
     "@types/node": "24.19.5",
     "drizzle-kit": "0.31.11",
     "eslint": "10.17.0",
+    "openapi-typescript": "7.13.0",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
     "wrangler": "4.176.0"
