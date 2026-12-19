@@ -18,9 +18,18 @@ type Handler = {
 const internalError = () =>
   Response.json({ error: { code: "INTERNAL_ERROR", message: "Error interno" } }, { status: 500 });
 
+/** Las sustituciones existen solo para las pruebas; en producción valen los valores por defecto. */
+export type HandlerOverrides = {
+  logger?: Logger;
+  createDb?: typeof createDb;
+  createApp?: typeof createApp;
+};
+
 /** Raíz de composición: en cada petición carga la config y arma las dependencias. */
-export function createHandler(overrides: { logger?: Logger } = {}): Handler {
+export function createHandler(overrides: HandlerOverrides = {}): Handler {
   const logger = overrides.logger ?? createConsoleLogger();
+  const openDb = overrides.createDb ?? createDb;
+  const buildApp = overrides.createApp ?? createApp;
 
   return {
     async fetch(request, env, ctx) {
@@ -35,19 +44,19 @@ export function createHandler(overrides: { logger?: Logger } = {}): Handler {
         return internalError();
       }
 
-      const database = createDb(config.databaseUrl);
-      const errorReporter: ErrorReporter = config.sentryDsn
-        ? createSentryErrorReporter(config.environment)
-        : noopErrorReporter;
-      const app = createApp({
-        config,
-        settings: new DrizzleSettingsRepository(database.db),
-        errorReporter,
-        logger,
-      });
-      const serve = () => app.fetch(request, env, ctx);
-
+      const database = openDb(config.databaseUrl);
       try {
+        const errorReporter: ErrorReporter = config.sentryDsn
+          ? createSentryErrorReporter(config.environment)
+          : noopErrorReporter;
+        const app = buildApp({
+          config,
+          settings: new DrizzleSettingsRepository(database.db),
+          errorReporter,
+          logger,
+        });
+        const serve = () => app.fetch(request, env, ctx);
+
         return config.sentryDsn
           ? await wrapRequestHandler(
               {
@@ -58,6 +67,11 @@ export function createHandler(overrides: { logger?: Logger } = {}): Handler {
               serve,
             )
           : await serve();
+      } catch (error) {
+        logger.error("request setup failed", {
+          name: error instanceof Error ? error.name : typeof error,
+        });
+        return internalError();
       } finally {
         ctx.waitUntil(database.close());
       }
