@@ -209,7 +209,7 @@ Cierra los pendientes de la fase 0 y prepara lo que usan todos los módulos.
     - `POST /v1/identidad/salir`;
     - `POST /v1/identidad/recuperar`: `{ email }`;
     - `POST /v1/identidad/nueva-clave`: `{ email, code, password }`;
-    - `POST /v1/identidad/cambiar-clave`: `{ currentPassword, newPassword }`;
+    - `POST /v1/identidad/cambiar-clave`: `{ currentPassword, newPassword }` → `Session` (Neon invalida la sesión actual y da una nueva; ADR 0003);
     - `GET /v1/identidad/cuentas`: `{ methods: ("password" | "google")[] }`;
     - `DELETE /v1/identidad/cuentas/google`;
     - `GET /v1/identidad/google/iniciar?returnTo=` → `{ url, challenge }` (JSON, no 302; ADR 0003);
@@ -254,7 +254,7 @@ Cierra los pendientes de la fase 0 y prepara lo que usan todos los módulos.
     - `signOut(refreshToken: string)`;
     - `requestPasswordReset(email: string)`, que tampoco revela si el correo existe;
     - `resetPassword(email: string, code: string, newPassword: string)`;
-    - `changePassword(refreshToken: string, current: string, next: string)`, que cierra las demás sesiones;
+    - `changePassword(refreshToken: string, current: string, next: string): Result<ProviderSession>`, que cierra todas las demás sesiones, incluida la del `refreshToken` recibido, y devuelve una sesión nueva;
     - `listLoginMethods(authId: string): Result<("password" | "google")[]>`;
     - `unlinkGoogle(authId: string)`, que falla con `LAST_LOGIN_METHOD` si es el único método;
     - `startGoogle(callbackUrl: string): Result<{ redirectUrl: string; challenge: string }>`;
@@ -381,7 +381,7 @@ Cierra los pendientes de la fase 0 y prepara lo que usan todos los módulos.
   - `generateUsername(name: string, isTaken: (u: string) => Promise<boolean>): Promise<string>`: quita las tildes, pasa a minúsculas y cambia los espacios por `.`. Si el resultado es inválido o tiene menos de 3 caracteres, usa `viajero`. Si está cogido, añade sufijos `2`, `3`…
   - `ensureProfile(authId, hint: { name: string }): Promise<Profile>`: idempotente. Lo usan el handler de `AccountRegistered` y el resolvedor de `profileId`.
   - `ProfileIdResolver` para la tarea 6.
-  - `requireProfile`: un middleware, detrás de `requireAuth`, que hace `ensureProfile` y deja `c.var.profile`.
+  - `requireProfile`: un middleware, detrás de `requireAuth`, que hace `ensureProfile` y deja `c.var.profile`. Si el perfil tiene `deleted_at`, responde 401 `UNAUTHENTICATED`: el JWT de una cuenta borrada sigue siendo válido hasta 15 minutos (ADR 0003).
   - Las rutas `GET/PATCH /v1/perfil/yo` y `GET /v1/perfil/{username}`. La pública da 404 si `deleted_at` o si `preferences.privacy.publicProfile` es `false`. Los contadores de planes, viajeros y viajes salen a `0`.
 
 - [ ] **Step 1: tests que fallan.**
@@ -392,6 +392,7 @@ Cierra los pendientes de la fase 0 y prepara lo que usan todos los módulos.
   - Con `"ju"` → 400 `INVALID_REQUEST`.
   - Dos `ensureProfile` concurrentes para el mismo `authId` → un único perfil.
   - Una petición autenticada sin perfil → se crea en ese momento (Foco de revisión 4).
+  - Una petición autenticada con el perfil borrado (`deleted_at`) → 401 `UNAUTHENTICATED`, y no se crea otro perfil.
 - [ ] **Step 2:** comprueba que fallan (`test` y `test:int`).
 - [ ] **Step 3:** implementa y genera la migración. `ensureProfile` usa `insert … on conflict (auth_id) do nothing` y luego `select`.
 - [ ] **Step 4:** todo en verde, incluida la deriva de migraciones del CI.
@@ -442,7 +443,7 @@ Cierra los pendientes de la fase 0 y prepara lo que usan todos los módulos.
   - `deleteAccount` con `"eliminar"` → 400.
   - Con el proveedor en `outage` → 503, y el perfil sigue intacto.
   - Un borrado correcto → el perfil queda anonimizado, `GET /v1/perfil/{username}` da 404, entrar da `INVALID_CREDENTIALS` y se publica `AccountDeleted`.
-  - Borrar dos veces → la segunda vez, 401, porque la identidad ya no existe.
+  - Borrar dos veces con el mismo token de acceso → la segunda vez, 401: `requireProfile` rechaza el perfil borrado.
 - [ ] **Step 2:** comprueba que fallan. **Step 3:** implementa. **Step 4:** todo en verde.
 - [ ] **Step 5: commit:** `feat(perfil): descargar mis datos y eliminar la cuenta`.
 
