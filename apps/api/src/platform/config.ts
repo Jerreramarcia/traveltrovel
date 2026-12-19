@@ -13,7 +13,8 @@ const EnvSchema = z.object({
     .string()
     .regex(/^postgres(ql)?:\/\/.+/, "debe ser una URL postgres:// o postgresql://"),
   ENVIRONMENT: z.enum(["local", "staging", "production"]),
-  SENTRY_DSN: z.string().min(1).optional(),
+  // Una variable vacía (p. ej. `SENTRY_DSN=` en .dev.vars) cuenta como ausente.
+  SENTRY_DSN: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
 });
 
 export function loadConfig(env: Record<string, unknown>): Config {

@@ -8,3 +8,4 @@ docs/**/*.md
 disenos/
 .superpowers/
 HANDOFF.md
+apps/api/worker-configuration.d.ts

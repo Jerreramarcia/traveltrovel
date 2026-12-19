@@ -12,6 +12,15 @@ describe("loadConfig", () => {
     );
   });
 
+  it("treats an empty SENTRY_DSN as absent", () => {
+    const config = loadConfig({
+      DATABASE_URL: "postgresql://u:p@h/db",
+      ENVIRONMENT: "staging",
+      SENTRY_DSN: "",
+    });
+    expect(config.sentryDsn).toBeUndefined();
+  });
+
   it("returns the config for valid values", () => {
     expect(loadConfig({ DATABASE_URL: "postgresql://u:p@h/db", ENVIRONMENT: "staging" })).toEqual({
       environment: "staging",

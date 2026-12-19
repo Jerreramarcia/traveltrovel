@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "app-api",
+  "main": "src/main.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": { "ENVIRONMENT": "local" },
+  "env": {
+    "staging": {
+      "name": "app-api-staging",
+      "vars": { "ENVIRONMENT": "staging" },
+    },
+    "production": {
+      "name": "app-api-production",
+      "vars": { "ENVIRONMENT": "production" },
+    },
+  },
+}

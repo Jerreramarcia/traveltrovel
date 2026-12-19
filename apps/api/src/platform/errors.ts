@@ -11,7 +11,14 @@ export function onError(deps: { errorReporter: ErrorReporter; logger: Logger }):
     if (err instanceof DomainError) {
       return c.json<ErrorResponse>({ error: { code: err.code, message: err.message } }, 400);
     }
-    deps.errorReporter.capture(err);
+    try {
+      deps.errorReporter.capture(err);
+    } catch (reportError) {
+      // Un reporter roto nunca debe romper la respuesta JSON 500.
+      deps.logger.error("error reporter failed", {
+        name: reportError instanceof Error ? reportError.name : typeof reportError,
+      });
+    }
     deps.logger.error("unhandled error", { name: err.name });
     return c.json<ErrorResponse>(
       { error: { code: "INTERNAL_ERROR", message: "Error interno" } },

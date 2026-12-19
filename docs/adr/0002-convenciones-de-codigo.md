@@ -16,6 +16,7 @@ El repo lo desarrollan una persona y agentes de IA. Sin reglas escritas, el idio
 - **Ámbito de paquetes neutro:** `@app/*` (`@app/config`, `@app/shared`, `@app/contracts`, `@app/ui`, `@app/api`, `@app/mobile`, `@app/boundaries`). El nombre del producto no aparece en los paquetes.
 - **Nombre visible:** sale solo de `APP_NAME` en `apps/mobile/src/config.ts`. `TravelTrovel` es un nombre provisional.
 - **TypeScript:** `strict` y `noUncheckedIndexedAccess`. `any` está prohibido por ESLint salvo con un comentario que lo justifique.
+- **Logs de la API:** el logger propio escribe una línea JSON en la consola (`createConsoleLogger`) en lugar de usar pino, porque pino no funciona bien en Cloudflare Workers.
 - **Finales de línea LF** (`.gitattributes` y `.editorconfig`).
 - **Calidad compartida:** `@app/config` exporta `tsconfig.base.json`, la config de ESLint (`typescript-eslint` en `strict-type-checked`) y la de Prettier.
 

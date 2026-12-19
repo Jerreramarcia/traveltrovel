@@ -64,6 +64,25 @@ describe("error handling", () => {
     expect(captured).toHaveLength(1);
   });
 
+  it("still returns the JSON 500 when the reporter itself throws", async () => {
+    const app = createApp({
+      config: { environment: "local", databaseUrl: "postgres://x/y", sentryDsn: undefined },
+      settings: new InMemorySettingsRepository("0.1.0"),
+      errorReporter: {
+        capture() {
+          throw new Error("reporter down");
+        },
+      },
+      logger: { info() {}, error() {} },
+    });
+    app.get("/__test/boom", () => {
+      throw new Error("boom");
+    });
+    const res = await app.request("/__test/boom");
+    expect(res.status).toBe(500);
+    expect(ErrorResponseSchema.parse(await res.json()).error.code).toBe("INTERNAL_ERROR");
+  });
+
   it("maps a DomainError to 400 with its code and does not report it", async () => {
     const { app, captured } = setup();
     app.get("/__test/domain", () => {
