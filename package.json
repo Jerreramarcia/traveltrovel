@@ -11,6 +11,7 @@
     "test": "turbo run test",
     "test:int": "turbo run test:int",
     "build": "turbo run build",
+    "boundaries": "node tooling/boundaries/check-repo.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
