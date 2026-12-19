@@ -12,6 +12,9 @@ const SLUG = "traveltrovel";
 // de APP_NAME: no cambia si cambia el nombre visible, y no se puede cambiar tras publicar.
 const APP_IDENTIFIER = "com.jerreramarcia.viajes";
 
+// Proyecto de EAS @jerreramarcias-team/traveltrovel (no es un secreto).
+const EAS_PROJECT_ID = "508ae7ee-b531-4d5e-be81-dfa7feecf2eb";
+
 const config: ExpoConfig = {
   name: APP_NAME,
   slug: SLUG,
@@ -19,6 +22,7 @@ const config: ExpoConfig = {
   version: "0.1.0",
   // EAS Update (más adelante) solo sirve actualizaciones a builds de la misma versión.
   runtimeVersion: { policy: "appVersion" },
+  extra: { eas: { projectId: EAS_PROJECT_ID } },
   scheme: SLUG,
   orientation: "portrait",
   icon: "./assets/images/icon.png",
