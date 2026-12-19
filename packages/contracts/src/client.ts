@@ -1,6 +1,9 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./generated/openapi.js";
 
+// Tipos de las rutas para quien consume el cliente sin importar @app/contracts (zod, hono).
+export type { paths };
+
 export type ApiClient = ReturnType<typeof createClient<paths>>;
 
 export type ApiClientOptions = {

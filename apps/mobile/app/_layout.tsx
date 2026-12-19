@@ -1,0 +1,73 @@
+import "../src/lib/i18n";
+import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
+import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
+import { colors, spacing, Text } from "@app/ui";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import Constants from "expo-constants";
+import { useFonts } from "expo-font";
+import { Slot, SplashScreen } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { appConfig } from "../src/config";
+import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
+import { initSentry } from "../src/lib/sentry";
+
+void SplashScreen.preventAutoHideAsync();
+
+if (appConfig.ok) initSentry(appConfig.value);
+
+const queryClient = new QueryClient();
+
+// Sin versión conocida, '' no es una versión válida e isVersionBelow no bloquea.
+const currentVersion = Constants.expoConfig?.version ?? "";
+
+export default function RootLayout() {
+  // Las claves son los nombres de familia que usan los tokens (`fonts.body`, `fonts.heading`).
+  const [fontsLoaded, fontError] = useFonts({
+    Inter: Inter_400Regular,
+    SpaceGrotesk: SpaceGrotesk_700Bold,
+  });
+  const fontsReady = fontsLoaded || fontError !== null;
+
+  useEffect(() => {
+    if (fontsReady) void SplashScreen.hideAsync();
+  }, [fontsReady]);
+
+  if (!fontsReady) return null;
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <StatusBar style="dark" />
+      <SafeAreaView style={styles.root} edges={["top"]}>
+        {appConfig.ok ? (
+          <>
+            <ApiStatusBanner environment={appConfig.value.environment} />
+            <UpdateGate currentVersion={currentVersion}>
+              <Slot />
+            </UpdateGate>
+          </>
+        ) : (
+          <ConfigError variables={appConfig.error} />
+        )}
+      </SafeAreaView>
+    </QueryClientProvider>
+  );
+}
+
+function ConfigError({ variables }: { variables: string[] }) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.configError}>
+      <Text variant="heading">{t("config.title")}</Text>
+      <Text>{t("config.body", { variables: variables.join(", ") })}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  configError: { flex: 1, justifyContent: "center", gap: spacing.md, padding: spacing.xl },
+});

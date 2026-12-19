@@ -90,7 +90,12 @@ module.exports = {
   options: {
     tsPreCompilationDeps: true,
     doNotFollow: { path: "node_modules" },
-    exclude: { path: "(?:^|/)(node_modules|dist|\\.expo|\\.wrangler|\\.turbo|generated)/" },
+    exclude: {
+      path: [
+        "(?:^|/)(node_modules|dist|\\.expo|\\.wrangler|\\.turbo|generated)/",
+        "(?:^|/)apps/mobile/(android|ios)/",
+      ],
+    },
     enhancedResolveOptions: {
       exportsFields: ["exports"],
       conditionNames: ["import", "require", "node", "default", "types"],
