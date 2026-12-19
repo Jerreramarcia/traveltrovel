@@ -36,7 +36,19 @@ export async function deleteAccount(
   const identity = await deps.deleteIdentity(input.authId);
   if (!identity.ok) return err({ kind: "identity", error: identity.error });
 
-  const anonymized = await deps.repo.anonymize(input.profileId, now());
+  // La identidad ya no existe: si esto falla, los datos personales quedarían sin que nadie lo
+  // sepa. Se reintenta una vez y, si sigue fallando, se deja un rastro sin datos personales y
+  // se relanza para que la respuesta sea un 500.
+  let anonymized: Awaited<ReturnType<ProfileRepository["anonymize"]>>;
+  try {
+    anonymized = await anonymizeWithRetry(deps.repo, input.profileId, now);
+  } catch (error) {
+    deps.logger?.error("account deletion: identity deleted, anonymize pending", {
+      profileId: input.profileId,
+      name: error instanceof Error ? error.name : typeof error,
+    });
+    throw error;
+  }
   if (!anonymized.ok) return err({ kind: "not_found" });
 
   const event: AccountDeleted = {
@@ -54,4 +66,12 @@ export async function deleteAccount(
     });
   }
   return ok(undefined);
+}
+
+async function anonymizeWithRetry(repo: ProfileRepository, profileId: string, now: () => Date) {
+  try {
+    return await repo.anonymize(profileId, now());
+  } catch {
+    return await repo.anonymize(profileId, now());
+  }
 }

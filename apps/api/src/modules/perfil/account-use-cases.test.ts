@@ -155,4 +155,68 @@ describe("deleteAccount", () => {
       { type: "identidad.AccountDeleted", occurredAt: NOW, authId: "auth-1", profileId: ID },
     ]);
   });
+
+  /** Repositorio cuyo `anonymize` falla las primeras `failures` veces. */
+  function flaky(repo: InMemoryProfileRepository, failures: number) {
+    let calls = 0;
+    const original = repo.anonymize.bind(repo);
+    repo.anonymize = (id, now) => {
+      calls += 1;
+      if (calls <= failures) return Promise.reject(new TypeError("secret detail ana@example.test"));
+      return original(id, now);
+    };
+    return { calls: () => calls };
+  }
+
+  it("retries once when anonymize fails once, then anonymizes and publishes", async () => {
+    const { repo } = await setup();
+    const probe = flaky(repo, 1);
+    const events = createEventBus();
+    const seen: unknown[] = [];
+    events.subscribe("identidad.AccountDeleted", (e) => {
+      seen.push(e);
+      return Promise.resolve();
+    });
+    const result = await deleteAccount(
+      { repo, events, now: () => NOW, deleteIdentity: () => Promise.resolve(ok(undefined)) },
+      { ...input, confirmation: "ELIMINAR" },
+    );
+    expect(result.ok).toBe(true);
+    expect(probe.calls()).toBe(2);
+    expect((await repo.findByAuthId("auth-1"))?.deletedAt).toEqual(NOW);
+    expect(seen).toHaveLength(1);
+  });
+
+  it("logs a fixed marker without personal data, publishes nothing and throws when anonymize fails twice", async () => {
+    const { repo } = await setup();
+    const probe = flaky(repo, 2);
+    const events = createEventBus();
+    const seen: unknown[] = [];
+    events.subscribe("identidad.AccountDeleted", (e) => {
+      seen.push(e);
+      return Promise.resolve();
+    });
+    const logged: { message: string; fields: unknown }[] = [];
+    await expect(
+      deleteAccount(
+        {
+          repo,
+          events,
+          logger: { error: (message, fields) => void logged.push({ message, fields }) },
+          deleteIdentity: () => Promise.resolve(ok(undefined)),
+        },
+        { ...input, confirmation: "ELIMINAR" },
+      ),
+    ).rejects.toThrow(TypeError);
+    expect(probe.calls()).toBe(2);
+    expect(logged).toEqual([
+      {
+        message: "account deletion: identity deleted, anonymize pending",
+        fields: { profileId: ID, name: "TypeError" },
+      },
+    ]);
+    expect(JSON.stringify(logged)).not.toMatch(/ana|secret|auth-1/);
+    expect(seen).toEqual([]);
+    expect((await repo.findByAuthId("auth-1"))?.deletedAt).toBeNull();
+  });
 });
