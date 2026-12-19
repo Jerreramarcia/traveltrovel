@@ -1,4 +1,4 @@
-import { Button, Text } from "@app/ui";
+import { Button, Card, Text } from "@app/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { AuthScreen } from "./AuthScreen";
@@ -22,7 +22,9 @@ export function LegalDocumentScreen() {
       ] as const);
   return (
     <AuthScreen title={privacy ? t("legal.privacy.title") : t("legal.terms.title")}>
-      <Text variant="secondary">{t("legal.provisional")}</Text>
+      <Card>
+        <Text variant="heading">{t("legal.provisional")}</Text>
+      </Card>
       {keys.map(([title, body]) => (
         <Text key={title}>
           {t(title)}

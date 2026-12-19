@@ -12,7 +12,13 @@ jest.mock("expo-secure-store", () =>
     .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
     .secureStoreMock(),
 );
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  canDismiss: jest.fn(() => true),
+  dismissAll: jest.fn(),
+};
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 
 beforeEach(() => {
@@ -63,6 +69,7 @@ describe("DeleteAccountScreen", () => {
     expect(calls.find((c) => c.key === "DELETE /v1/perfil/yo")?.body).toEqual({
       confirmation: "ELIMINAR",
     });
+    expect(mockRouter.dismissAll).toHaveBeenCalled();
     expect(revokeSession).not.toHaveBeenCalled();
     expect(calls.some((c) => c.key === "POST /v1/identidad/salir")).toBe(false);
   });

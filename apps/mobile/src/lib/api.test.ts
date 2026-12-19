@@ -227,6 +227,21 @@ describe("changePassword", () => {
   });
 });
 
+describe("changePassword without network", () => {
+  it("resolves to status 0 instead of throwing, and keeps the session", async () => {
+    await sessionStore.save(sessionOf(1));
+    const client = createAuthedClient(BASE, {
+      fetch: () => Promise.reject(new TypeError("Network request failed")),
+    });
+    const result = await client.changePassword({
+      currentPassword: "abc12345",
+      newPassword: "xyz98765",
+    });
+    expect(result).toEqual({ ok: false, status: 0 });
+    expect(await sessionStore.load()).toEqual(sessionOf(1));
+  });
+});
+
 describe("revokeSession", () => {
   it("calls salir with the Bearer and the refresh token, without renewing", async () => {
     const server = fakeServer(() => new Response(null, { status: 401 }));

@@ -88,7 +88,7 @@ describe("LoginScreen", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("explains a GOOGLE_EMAIL_CONFLICT: sign in with password and connect Google from settings", async () => {
+  it("explains a GOOGLE_EMAIL_CONFLICT: sign in with email and password", async () => {
     installFakeApi({
       "GET /v1/identidad/google/iniciar": () =>
         reply(200, { url: "https://accounts.example/auth", challenge: "challenge-1" }),
@@ -102,7 +102,7 @@ describe("LoginScreen", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Google" }));
     expect(
       await screen.findByText(
-        "Ya existe una cuenta con ese correo. Entra con tu contraseña y conecta Google desde Ajustes.",
+        "Ya existe una cuenta con este correo. Entra con tu correo y contraseña.",
       ),
     ).toBeTruthy();
     expect(signIn).not.toHaveBeenCalled();

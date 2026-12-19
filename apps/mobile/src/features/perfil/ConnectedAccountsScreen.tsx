@@ -58,8 +58,6 @@ export function ConnectedAccountsScreen() {
             }}
           />
         </>
-      ) : query.data !== undefined ? (
-        <Text variant="secondary">{t("connectedAccounts.linkSoon")}</Text>
       ) : null}
       {error !== null ? <FieldError message={error} /> : null}
       <Text variant="secondary">

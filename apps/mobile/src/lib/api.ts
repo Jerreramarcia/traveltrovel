@@ -94,8 +94,20 @@ export function createAuthedClient(baseUrl: string, options: ApiClientOptions = 
   async function changePassword(body: NewPassword): Promise<ChangePasswordResult> {
     const session = await sessionStore.load();
     if (session === null) return { ok: false, status: 401, code: "UNAUTHENTICATED" };
+    try {
+      return await sendChangePassword(session.refreshToken, body);
+    } catch {
+      // Sin red o petición cortada por el plazo.
+      return { ok: false, status: 0 };
+    }
+  }
+
+  async function sendChangePassword(
+    refreshToken: string,
+    body: NewPassword,
+  ): Promise<ChangePasswordResult> {
     const { data, response, error } = await client.POST("/v1/identidad/cambiar-clave", {
-      params: { header: { "x-refresh-token": session.refreshToken } },
+      params: { header: { "x-refresh-token": refreshToken } },
       body,
     });
     if (data === undefined) {

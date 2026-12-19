@@ -73,7 +73,7 @@ describe("ConnectedAccountsScreen", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Desconectar" }));
     expect(
       await screen.findByText(
-        "No puedes desconectar Google: es tu único método para entrar. Crea antes una contraseña.",
+        "No puedes desconectar Google: es tu único método para entrar. Crea antes una contraseña con «¿Olvidaste tu contraseña?» desde Entrar.",
       ),
     ).toBeTruthy();
   });

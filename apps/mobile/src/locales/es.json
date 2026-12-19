@@ -110,7 +110,7 @@
       "expiredCode": "El código ha caducado. Pide uno nuevo.",
       "invalidCredentials": "Correo o contraseña incorrectos",
       "rateLimited": "Demasiados intentos, espera unos minutos",
-      "googleEmailConflict": "Ya existe una cuenta con ese correo. Entra con tu contraseña y conecta Google desde Ajustes.",
+      "googleEmailConflict": "Ya existe una cuenta con este correo. Entra con tu correo y contraseña.",
       "weakPassword": "La contraseña debe tener de 8 a 128 caracteres, con letras y números.",
       "unavailable": "No hemos podido conectar con el servidor. Inténtalo de nuevo.",
       "generic": "Algo ha ido mal. Inténtalo de nuevo."
@@ -118,7 +118,7 @@
   },
   "legal": {
     "back": "Volver",
-    "provisional": "Texto provisional: los textos reales los debe redactar un profesional legal.",
+    "provisional": "Borrador, pendiente de revisión legal",
     "terms": {
       "title": "Términos de uso",
       "s1Title": "1. Quién puede usar la app",
@@ -215,6 +215,7 @@
     "repeat": "Repite la nueva",
     "submit": "Guardar",
     "done": "Contraseña cambiada. Ya puedes entrar con la nueva.",
+    "googleOnly": "Entraste con Google y no tienes contraseña. Puedes crear una con «¿Olvidaste tu contraseña?» desde Entrar.",
     "wrongCurrent": "La contraseña actual no es correcta."
   },
   "connectedAccounts": {
@@ -225,8 +226,7 @@
     "apple": "Apple",
     "soon": "Muy pronto",
     "disconnect": "Desconectar",
-    "lastMethod": "No puedes desconectar Google: es tu único método para entrar. Crea antes una contraseña.",
-    "linkSoon": "Conectar Google desde aquí estará disponible pronto."
+    "lastMethod": "No puedes desconectar Google: es tu único método para entrar. Crea antes una contraseña con «¿Olvidaste tu contraseña?» desde Entrar."
   },
   "languageScreen": {
     "title": "Idioma",

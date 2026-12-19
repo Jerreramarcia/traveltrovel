@@ -34,10 +34,12 @@ export function DeleteAccountScreen() {
       setBusy(false);
       return;
     }
-    // Primero se navega: al vaciar la sesión las pantallas privadas redirigen a Entrar.
+    // Primero se navega y la pila queda solo con la despedida: al vaciar la sesión, cualquier
+    // pantalla privada que siguiera montada redirigiría a Entrar.
+    if (router.canDismiss()) router.dismissAll();
     router.replace("/ajustes/cuenta-eliminada");
-    forgetProfile();
     await sessionStore.clear();
+    forgetProfile();
   }
 
   return (
