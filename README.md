@@ -22,3 +22,73 @@ Diseño y decisiones en `docs/` (spec en `docs/superpowers/specs/`, ADR en `docs
 | `pnpm boundaries`         | Comprueba las fronteras entre capas y módulos                |
 | `pnpm contracts:generate` | Regenera el contrato OpenAPI y los tipos del cliente         |
 | `pnpm format:check`       | Comprueba el formato con Prettier (`pnpm format` lo aplica)  |
+
+## Arrancar en local
+
+1. Instala dependencias: `pnpm install`.
+2. Postgres 18 (la misma versión que Neon):
+
+   ```sh
+   docker compose up -d --wait
+   export DATABASE_URL=postgres://app:app@localhost:5432/app
+   pnpm --filter @app/api db:migrate
+   ```
+
+   Si vienes de una versión anterior del compose (Postgres 17), recrea el volumen: `docker compose down -v`.
+
+3. API: crea `apps/api/.dev.vars` a partir de `apps/api/.env.example` (no se commitea) y arranca Wrangler:
+
+   ```sh
+   pnpm --filter @app/api exec wrangler dev
+   ```
+
+4. App: crea `apps/mobile/.env.local` (no se commitea) con la URL de la API:
+
+   ```
+   EXPO_PUBLIC_API_URL=http://localhost:8787
+   ```
+
+   Después `pnpm --filter @app/mobile start` y abre la app en el simulador o en Expo Go.
+
+### Probar en un móvil con Expo Go
+
+El móvil no ve `localhost` del ordenador. Arranca la API escuchando en toda la red y usa la IP del ordenador en la LAN (mismo wifi):
+
+```sh
+pnpm --filter @app/api exec wrangler dev --ip 0.0.0.0
+```
+
+En `apps/mobile/.env.local`: `EXPO_PUBLIC_API_URL=http://<IP-LAN>:8787`. Reinicia Expo con `--clear` si cambias la variable. Para apuntar a staging, usa `EXPO_PUBLIC_APP_ENV=staging` y la URL de staging.
+
+## Cómo se despliega
+
+Todo pasa por GitHub Actions (`.github/workflows/`):
+
+- **CI** (`ci.yml`): en cada PR y en cada push a `main`.
+- **Staging**: cuando el CI de `main` termina en verde, `deploy.yml` migra la base de datos de staging, despliega el Worker (`wrangler deploy --env staging`) y hace una prueba de humo contra `/v1/sistema/estado`.
+- **Producción**: al hacer push de una etiqueta `v*` (por ejemplo `v0.1.0`) sobre un commit que ya está en `main`. Mismo proceso contra producción.
+
+Configuración necesaria en GitHub (sus valores no están en el repo):
+
+| Tipo     | Nombre                                  | Dónde                            |
+| -------- | --------------------------------------- | -------------------------------- |
+| Secreto  | `CLOUDFLARE_API_TOKEN`                  | repositorio                      |
+| Secreto  | `CLOUDFLARE_ACCOUNT_ID`                 | repositorio                      |
+| Secreto  | `DATABASE_URL_STAGING`                  | entorno `staging`/repositorio    |
+| Secreto  | `DATABASE_URL_PRODUCTION`               | entorno `production`/repositorio |
+| Variable | `STAGING_API_URL`, `PRODUCTION_API_URL` | repositorio                      |
+
+Los secretos del propio Worker (`DATABASE_URL`, `SENTRY_DSN`) se cargan una vez con `pnpm --filter @app/api exec wrangler secret put <NOMBRE> --env staging` (y `--env production`).
+
+### Builds de la app (EAS)
+
+Los perfiles están en `apps/mobile/eas.json`: `development`, `staging` y `production`. Para un APK de Android contra staging:
+
+```sh
+cd apps/mobile
+eas build --profile staging --platform android
+```
+
+El flujo de Maestro `apps/mobile/e2e/pestanas.yaml` se ejecuta a mano contra un dispositivo (`maestro test apps/mobile/e2e/pestanas.yaml`); no corre en el CI.
+
+El estado de la fase está en `docs/fases/fase-0-checklist.md`.
