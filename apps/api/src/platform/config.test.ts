@@ -1,31 +1,68 @@
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "./config.js";
 
+const AUTH_ENV = {
+  NEON_AUTH_URL: "https://ep-x.neonauth.test/neondb/auth",
+  NEON_AUTH_JWKS_URL: "https://ep-x.neonauth.test/neondb/auth/.well-known/jwks.json",
+  AUTH_ORIGIN: "https://api.test",
+  AUTH_ADMIN_EMAIL: "admin@example.test",
+  AUTH_ADMIN_PASSWORD: "clave-admin-1",
+};
+const BASE_ENV = { DATABASE_URL: "postgresql://u:p@h/db", ENVIRONMENT: "staging", ...AUTH_ENV };
+
 describe("loadConfig", () => {
   it("names every missing variable", () => {
     expect(() => loadConfig({})).toThrow(/DATABASE_URL.*ENVIRONMENT|ENVIRONMENT.*DATABASE_URL/);
   });
 
   it("rejects a non-postgres URL", () => {
-    expect(() => loadConfig({ DATABASE_URL: "mysql://x", ENVIRONMENT: "local" })).toThrow(
-      /DATABASE_URL/,
-    );
+    expect(() => loadConfig({ ...BASE_ENV, DATABASE_URL: "mysql://x" })).toThrow(/DATABASE_URL/);
   });
 
   it("treats an empty SENTRY_DSN as absent", () => {
-    const config = loadConfig({
-      DATABASE_URL: "postgresql://u:p@h/db",
-      ENVIRONMENT: "staging",
-      SENTRY_DSN: "",
-    });
+    const config = loadConfig({ ...BASE_ENV, SENTRY_DSN: "" });
     expect(config.sentryDsn).toBeUndefined();
   });
 
   it("returns the config for valid values", () => {
-    expect(loadConfig({ DATABASE_URL: "postgresql://u:p@h/db", ENVIRONMENT: "staging" })).toEqual({
+    expect(loadConfig(BASE_ENV)).toEqual({
       environment: "staging",
       databaseUrl: "postgresql://u:p@h/db",
       sentryDsn: undefined,
+      auth: {
+        url: AUTH_ENV.NEON_AUTH_URL,
+        jwksUrl: AUTH_ENV.NEON_AUTH_JWKS_URL,
+        origin: "https://api.test",
+        adminEmail: "admin@example.test",
+        adminPassword: "clave-admin-1",
+      },
     });
+  });
+
+  it("names every missing auth variable", () => {
+    const message = (() => {
+      try {
+        loadConfig({ DATABASE_URL: "postgresql://u:p@h/db", ENVIRONMENT: "staging" });
+      } catch (error) {
+        return (error as Error).message;
+      }
+      return "";
+    })();
+    for (const name of Object.keys(AUTH_ENV)) expect(message).toContain(name);
+  });
+
+  it("rejects a non-https auth URL", () => {
+    expect(() => loadConfig({ ...BASE_ENV, NEON_AUTH_URL: "http://ep-x.neonauth.test" })).toThrow(
+      /NEON_AUTH_URL/,
+    );
+    expect(() => loadConfig({ ...BASE_ENV, NEON_AUTH_JWKS_URL: "no-es-url" })).toThrow(
+      /NEON_AUTH_JWKS_URL/,
+    );
+  });
+
+  it("never echoes the admin secrets in the error", () => {
+    const bad = { ...BASE_ENV, AUTH_ADMIN_EMAIL: "no-es-correo-secreto", AUTH_ADMIN_PASSWORD: "" };
+    expect(() => loadConfig(bad)).toThrow(/AUTH_ADMIN_EMAIL.*AUTH_ADMIN_PASSWORD/);
+    expect(() => loadConfig(bad)).not.toThrow(/no-es-correo-secreto/);
   });
 });

@@ -19,6 +19,13 @@ const app = createApp({
     environment: "local",
     databaseUrl: "postgres://generate/openapi",
     sentryDsn: undefined,
+    auth: {
+      url: "https://auth.invalid/neondb/auth",
+      jwksUrl: "https://auth.invalid/neondb/auth/.well-known/jwks.json",
+      origin: "http://localhost",
+      adminEmail: "admin@example.test",
+      adminPassword: "sin-uso",
+    },
   },
   settings: new InMemorySettingsRepository(null),
   errorReporter: noopErrorReporter,

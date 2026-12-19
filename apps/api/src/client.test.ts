@@ -5,7 +5,18 @@ import { InMemorySettingsRepository } from "./modules/sistema/index.js";
 
 function setup() {
   return createApp({
-    config: { environment: "local", databaseUrl: "postgres://x/y", sentryDsn: undefined },
+    config: {
+      environment: "local",
+      databaseUrl: "postgres://x/y",
+      sentryDsn: undefined,
+      auth: {
+        url: "https://auth.invalid/neondb/auth",
+        jwksUrl: "https://auth.invalid/neondb/auth/.well-known/jwks.json",
+        origin: "http://localhost",
+        adminEmail: "admin@example.test",
+        adminPassword: "sin-uso",
+      },
+    },
     settings: new InMemorySettingsRepository("0.1.0"),
     errorReporter: { capture() {} },
     logger: { info() {}, error() {} },

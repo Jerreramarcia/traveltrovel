@@ -14,7 +14,15 @@ function setup() {
   return { logged, logger, waitUntil, ctx };
 }
 
-const env = { ENVIRONMENT: "staging", DATABASE_URL: "postgres://u:p@h/db" };
+const env = {
+  ENVIRONMENT: "staging",
+  DATABASE_URL: "postgres://u:p@h/db",
+  NEON_AUTH_URL: "https://ep-x.neonauth.test/neondb/auth",
+  NEON_AUTH_JWKS_URL: "https://ep-x.neonauth.test/neondb/auth/.well-known/jwks.json",
+  AUTH_ORIGIN: "https://api.test",
+  AUTH_ADMIN_EMAIL: "admin@example.test",
+  AUTH_ADMIN_PASSWORD: "clave-admin-1",
+};
 
 describe("Workers entry point", () => {
   it("returns a JSON 500 and logs the bad config when DATABASE_URL is missing", async () => {

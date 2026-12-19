@@ -2,10 +2,22 @@ import { z } from "zod";
 
 export type Environment = "local" | "staging" | "production";
 
+export type AuthConfig = {
+  /** Base de auth de Neon (ADR 0003). */
+  url: string;
+  jwksUrl: string;
+  /** Cabecera `Origin` que se envía a Neon. */
+  origin: string;
+  /** Cuenta de servicio con rol `admin` (secretos del Worker). */
+  adminEmail: string;
+  adminPassword: string;
+};
+
 export type Config = {
   environment: Environment;
   databaseUrl: string;
   sentryDsn: string | undefined;
+  auth: AuthConfig;
 };
 
 const EnvSchema = z.object({
@@ -15,6 +27,13 @@ const EnvSchema = z.object({
   ENVIRONMENT: z.enum(["local", "staging", "production"]),
   // Una variable vacía (p. ej. `SENTRY_DSN=` en .dev.vars) cuenta como ausente.
   SENTRY_DSN: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
+  // `vars` de wrangler.jsonc por entorno.
+  NEON_AUTH_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
+  NEON_AUTH_JWKS_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
+  AUTH_ORIGIN: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
+  // Secretos (`wrangler secret put`). Los mensajes de zod no incluyen el valor.
+  AUTH_ADMIN_EMAIL: z.email({ error: "debe ser un correo" }),
+  AUTH_ADMIN_PASSWORD: z.string({ error: "es obligatoria" }).min(1, "es obligatoria"),
 });
 
 export function loadConfig(env: Record<string, unknown>): Config {
@@ -23,9 +42,17 @@ export function loadConfig(env: Record<string, unknown>): Config {
     const problems = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
     throw new Error(`Configuración inválida: ${problems.join("; ")}`);
   }
+  const data = parsed.data;
   return {
-    environment: parsed.data.ENVIRONMENT,
-    databaseUrl: parsed.data.DATABASE_URL,
-    sentryDsn: parsed.data.SENTRY_DSN,
+    environment: data.ENVIRONMENT,
+    databaseUrl: data.DATABASE_URL,
+    sentryDsn: data.SENTRY_DSN,
+    auth: {
+      url: data.NEON_AUTH_URL,
+      jwksUrl: data.NEON_AUTH_JWKS_URL,
+      origin: data.AUTH_ORIGIN,
+      adminEmail: data.AUTH_ADMIN_EMAIL,
+      adminPassword: data.AUTH_ADMIN_PASSWORD,
+    },
   };
 }

@@ -36,14 +36,14 @@ module.exports = {
     {
       name: "sdk-only-in-adapters",
       comment:
-        "drizzle-orm, postgres y @sentry/* solo en infrastructure/ y platform/. " +
+        "drizzle-orm, postgres, jose y @sentry/* solo en infrastructure/ y platform/. " +
         "Casa por nombre del paquete, así que también salta si no está instalado.",
       severity: "error",
       from: {
         path: "(?:^|/)apps/api/src/",
         pathNot: [`${API_MODULE}[^/]+/infrastructure/`, "(?:^|/)apps/api/src/platform/"],
       },
-      to: { path: "(?:^|node_modules/)(drizzle-orm|postgres|@sentry/[^/]+)(/|$)" },
+      to: { path: "(?:^|node_modules/)(drizzle-orm|postgres|jose|@sentry/[^/]+)(/|$)" },
     },
     {
       name: "module-public-api",

@@ -3,7 +3,21 @@ import { DomainError } from "@app/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { InMemorySettingsRepository } from "./modules/sistema/index.js";
+import type { Config } from "./platform/config.js";
 import type { ErrorReporter, Logger } from "./platform/observability.js";
+
+const CONFIG: Config = {
+  environment: "local",
+  databaseUrl: "postgres://x/y",
+  sentryDsn: undefined,
+  auth: {
+    url: "https://ep-x.neonauth.test/neondb/auth",
+    jwksUrl: "https://ep-x.neonauth.test/neondb/auth/.well-known/jwks.json",
+    origin: "http://localhost",
+    adminEmail: "admin@example.test",
+    adminPassword: "clave-admin-1",
+  },
+};
 
 function setup(minAppVersion: string | null = "0.1.0") {
   const captured: unknown[] = [];
@@ -11,7 +25,7 @@ function setup(minAppVersion: string | null = "0.1.0") {
   const logger: Logger = { info() {}, error() {} };
   const settings = new InMemorySettingsRepository(minAppVersion);
   const app = createApp({
-    config: { environment: "local", databaseUrl: "postgres://x/y", sentryDsn: undefined },
+    config: CONFIG,
     settings,
     errorReporter,
     logger,
@@ -66,7 +80,7 @@ describe("error handling", () => {
 
   it("still returns the JSON 500 when the reporter itself throws", async () => {
     const app = createApp({
-      config: { environment: "local", databaseUrl: "postgres://x/y", sentryDsn: undefined },
+      config: CONFIG,
       settings: new InMemorySettingsRepository("0.1.0"),
       errorReporter: {
         capture() {

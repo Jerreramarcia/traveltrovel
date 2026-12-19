@@ -7,11 +7,13 @@ export type AuthContractHelpers = {
   /** Hace caducar los códigos pendientes. Solo el adaptador en memoria lo tiene. */
   expireCodes?(): Promise<void>;
   markVerified(email: string): Promise<void>;
+  /** Genera los correos de cada caso; por defecto, `persona…@example.test`. */
+  newEmail?: () => string;
 };
 
 const PASSWORD = "clave-segura-1";
 let counter = 0;
-const uniqueEmail = () => `persona${String(Date.now())}x${String(counter++)}@example.test`;
+const defaultEmail = () => `persona${String(Date.now())}x${String(counter++)}@example.test`;
 
 /** Batería que debe pasar todo adaptador de AuthProvider. */
 export function runAuthProviderContract(
@@ -20,6 +22,7 @@ export function runAuthProviderContract(
   helpers: AuthContractHelpers,
 ): void {
   describe(`AuthProvider (${name})`, () => {
+    const uniqueEmail = helpers.newEmail ?? defaultEmail;
     const needsCode = !helpers.readCode;
     const needsExpire = !helpers.readCode || !helpers.expireCodes;
     if (needsCode) {

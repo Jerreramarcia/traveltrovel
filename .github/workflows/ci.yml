@@ -66,3 +66,56 @@ jobs:
             exit 1
           }
       - run: pnpm build
+
+  # Contrato de AuthProvider contra la rama `ci-auth` de Neon Auth (ADR 0003). Los secretos los
+  # carga el usuario; sin ellos el test se salta con un aviso.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      identidad: ${{ steps.filter.outputs.identidad }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: ¿Toca la PR el módulo identidad?
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "identidad=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE_SHA" HEAD | grep -q "^apps/api/src/modules/identidad/"; then
+            echo "identidad=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "identidad=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  auth-contract:
+    name: auth-contract
+    needs: changes
+    if: needs.changes.outputs.identidad == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Una sola ejecución a la vez: comparten la rama ci-auth y su límite de peticiones.
+    concurrency:
+      group: auth-contract
+      cancel-in-progress: false
+    env:
+      NEON_AUTH_URL_CI: ${{ secrets.NEON_AUTH_URL_CI }}
+      NEON_AUTH_JWKS_URL_CI: ${{ secrets.NEON_AUTH_JWKS_URL_CI }}
+      DATABASE_URL_CI_AUTH: ${{ secrets.DATABASE_URL_CI_AUTH }}
+    steps:
+      - uses: actions/checkout@v7
+      # La versión de pnpm sale de `packageManager` en el package.json raíz.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Aviso si faltan los secretos de ci-auth
+        if: env.NEON_AUTH_URL_CI == ''
+        run: echo '::warning::Faltan los secretos de ci-auth; el contrato de NeonAuthProvider se omite.'
+      - run: pnpm --filter @app/api exec vitest run --config vitest.int.config.ts src/modules/identidad/

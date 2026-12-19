@@ -4,17 +4,36 @@
   "main": "src/main.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "vars": { "ENVIRONMENT": "local" },
+  // Local (`wrangler dev`): Neon Auth de la rama staging, que admite `Origin: http://localhost`.
+  // Los secretos AUTH_ADMIN_EMAIL y AUTH_ADMIN_PASSWORD van en .dev.vars (ver .env.example).
+  "vars": {
+    "ENVIRONMENT": "local",
+    "NEON_AUTH_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth",
+    "NEON_AUTH_JWKS_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json",
+    "AUTH_ORIGIN": "http://localhost",
+  },
   // Logs de Workers (incl. los errores que escribe el reporter de logs); los envs lo heredan.
   "observability": { "enabled": true },
   "env": {
+    // Los `vars` no se heredan: cada entorno declara los suyos (ADR 0003).
     "staging": {
       "name": "app-api-staging",
-      "vars": { "ENVIRONMENT": "staging" },
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "NEON_AUTH_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth",
+        "NEON_AUTH_JWKS_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json",
+        "AUTH_ORIGIN": "https://app-api-staging.jerreramarcia.workers.dev",
+      },
     },
     "production": {
       "name": "app-api-production",
-      "vars": { "ENVIRONMENT": "production" },
+      "vars": {
+        "ENVIRONMENT": "production",
+        // TODO(tarea 13): al habilitar Neon Auth en la rama production, añadir aquí
+        // NEON_AUTH_URL ("https://<endpoint>.neonauth.…/neondb/auth") y
+        // NEON_AUTH_JWKS_URL ("<NEON_AUTH_URL>/.well-known/jwks.json"). Sin ellas la API no arranca.
+        "AUTH_ORIGIN": "https://app-api-production.jerreramarcia.workers.dev",
+      },
     },
   },
 }
