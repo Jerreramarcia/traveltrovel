@@ -18,10 +18,10 @@ Criterios de «hecho» del diseño (§8.3). Cada casilla lleva su evidencia. La 
 ## Despliegue
 
 - [ ] Desplegado en staging.
-  - URL de staging: PENDIENTE
+  - URL de staging: https://app-api-staging.jerreramarcia.workers.dev
   - Ejecución del despliegue y de la prueba de humo: PENDIENTE
 - [ ] Desplegado en producción con la etiqueta `v0.1.0`.
-  - URL de producción: PENDIENTE
+  - URL de producción: https://app-api-production.jerreramarcia.workers.dev
   - Ejecución del despliegue y de la prueba de humo: PENDIENTE
 
 ## Dispositivos

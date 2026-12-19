@@ -78,7 +78,7 @@ Configuración necesaria en GitHub (sus valores no están en el repo):
 | Secreto  | `DATABASE_URL_PRODUCTION`               | entorno `production`/repositorio |
 | Variable | `STAGING_API_URL`, `PRODUCTION_API_URL` | repositorio                      |
 
-`DATABASE_URL_STAGING` y `DATABASE_URL_PRODUCTION` son la URL **directa** (sin pooler) de Neon y solo se usan para las migraciones. Los secretos del propio Worker (`DATABASE_URL`, que es la URL **con pooler**, y `SENTRY_DSN`) se cargan una vez con `pnpm --filter @app/api exec wrangler secret put <NOMBRE> --env staging` (y `--env production`).
+`DATABASE_URL_STAGING` y `DATABASE_URL_PRODUCTION` son la URL **directa** (sin pooler) de Neon y solo se usan para las migraciones. Los secretos del propio Worker (`DATABASE_URL`, que es la URL **con pooler**, y `SENTRY_DSN`) se cargan una vez con `pnpm --filter @app/api exec wrangler secret put <NOMBRE> --env staging` (y `--env production`). La URL del Worker va **sin** `channel_binding=require` (en Workers postgres.js no puede hacer channel binding y falla con `CHANNEL_BINDING_REQUIRED`); `sslmode=require` se mantiene. Ejemplo sin mostrar el valor: `neon connection-string staging --pooled --ssl require | sed -E 's/channel_binding=[^&]*&?//; s/[?&]$//' | pnpm --filter @app/api exec wrangler secret put DATABASE_URL --env staging`.
 
 Acción del usuario: configura el entorno `production` de GitHub con revisores obligatorios (Settings > Environments). Cualquiera con permiso de escritura puede subir una etiqueta `v*`, y eso despliega a producción.
 

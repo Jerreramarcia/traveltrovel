@@ -13,14 +13,14 @@
       "android": { "buildType": "apk" },
       "env": {
         "EXPO_PUBLIC_APP_ENV": "staging",
-        "EXPO_PUBLIC_API_URL": "https://app-api-staging.REPLACE.workers.dev"
+        "EXPO_PUBLIC_API_URL": "https://app-api-staging.jerreramarcia.workers.dev"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_APP_ENV": "production",
-        "EXPO_PUBLIC_API_URL": "https://app-api-production.REPLACE.workers.dev"
+        "EXPO_PUBLIC_API_URL": "https://app-api-production.jerreramarcia.workers.dev"
       }
     }
   }
