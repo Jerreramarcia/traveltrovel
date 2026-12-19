@@ -1,3 +1,5 @@
+import { redact } from "./redact.js";
+
 export interface ErrorReporter {
   capture(error: unknown, context?: Record<string, unknown>): void;
 }
@@ -16,10 +18,15 @@ export const noopErrorReporter: ErrorReporter = { capture() {} };
 export function createLoggingErrorReporter(logger: Logger): ErrorReporter {
   return {
     capture(error, context) {
+      const safe = redact(error instanceof Error ? error : String(error));
+      const { name, message } =
+        typeof safe === "object" && safe !== null
+          ? (safe as { name: string; message: string })
+          : { name: typeof error, message: String(safe) };
       logger.error("captured error", {
-        ...context,
-        name: error instanceof Error ? error.name : typeof error,
-        message: error instanceof Error ? error.message : String(error),
+        ...(redact(context) as Record<string, unknown> | undefined),
+        name,
+        message,
       });
     },
   };

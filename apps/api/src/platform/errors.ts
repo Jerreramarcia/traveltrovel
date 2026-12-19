@@ -1,15 +1,30 @@
-import type { ErrorResponse } from "@app/contracts";
+import type { ErrorCode, ErrorResponse } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
+import { HTTPException } from "hono/http-exception";
 import type { ErrorReporter, Logger } from "./observability.js";
+import { redact } from "./redact.js";
 
 export const notFound: NotFoundHandler = (c: Context) =>
   c.json<ErrorResponse>({ error: { code: "NOT_FOUND", message: "Ruta no encontrada" } }, 404);
 
+const HTTP_ERRORS: Record<number, { code: ErrorCode; message: string }> = {
+  400: { code: "INVALID_REQUEST", message: "Petición no válida" },
+  401: { code: "UNAUTHENTICATED", message: "No autenticado" },
+  403: { code: "FORBIDDEN", message: "Sin permiso" },
+  404: { code: "NOT_FOUND", message: "No encontrado" },
+  429: { code: "RATE_LIMITED", message: "Demasiadas peticiones" },
+};
+
 export function onError(deps: { errorReporter: ErrorReporter; logger: Logger }): ErrorHandler {
   return (err, c) => {
     if (err instanceof DomainError) {
-      return c.json<ErrorResponse>({ error: { code: err.code, message: err.message } }, 400);
+      return c.json<ErrorResponse>({ error: { code: err.code, message: err.message } }, err.status);
+    }
+    // El motivo original de una HTTPException no se filtra: solo el código genérico.
+    const mapped = err instanceof HTTPException ? HTTP_ERRORS[err.status] : undefined;
+    if (err instanceof HTTPException && mapped) {
+      return c.json<ErrorResponse>({ error: mapped }, err.status as 400 | 401 | 403 | 404 | 429);
     }
     try {
       deps.errorReporter.capture(err);
@@ -19,8 +34,8 @@ export function onError(deps: { errorReporter: ErrorReporter; logger: Logger }):
         name: reportError instanceof Error ? reportError.name : typeof reportError,
       });
     }
-    // El mensaje va al log (privado), nunca a la respuesta.
-    deps.logger.error("unhandled error", { name: err.name, message: err.message });
+    // El mensaje va al log (privado) y redactado, nunca a la respuesta.
+    deps.logger.error("unhandled error", redact(err) as Record<string, unknown>);
     return c.json<ErrorResponse>(
       { error: { code: "INTERNAL_ERROR", message: "Error interno" } },
       500,
