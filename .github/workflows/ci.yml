@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -49,6 +49,20 @@ jobs:
       - run: pnpm test
       - run: pnpm --filter @app/api db:migrate
       - run: pnpm test:int
+      - name: Las migraciones están al día con el esquema
+        run: |
+          pnpm --filter @app/api db:generate
+          test -z "$(git status --porcelain apps/api/drizzle)" || {
+            git status --porcelain apps/api/drizzle
+            echo "::error::El esquema cambió sin migración: ejecuta pnpm --filter @app/api db:generate"
+            exit 1
+          }
       - name: El contrato generado está al día
-        run: pnpm contracts:generate && git diff --exit-code packages/contracts
+        run: |
+          pnpm contracts:generate
+          test -z "$(git status --porcelain packages/contracts)" || {
+            git status --porcelain packages/contracts
+            echo "::error::Contrato desactualizado: ejecuta pnpm contracts:generate"
+            exit 1
+          }
       - run: pnpm build
