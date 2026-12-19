@@ -10,3 +10,6 @@ allowBuilds:
   workerd: true # runtime local de Workers (wrangler dev)
   "@sentry/cli": false # solo para subir sourcemaps; aún no se usa
   "@parcel/watcher": false # trae binarios precompilados
+
+# Falla la instalación si la versión de Node no cumple `engines` (pnpm 11 ignora .npmrc para esto).
+engineStrict: true
