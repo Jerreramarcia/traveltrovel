@@ -1,0 +1,55 @@
+import { createApiClient } from "@app/contracts/client";
+import { getApiClient } from "../../lib/api";
+import type { StoredSession } from "../../lib/session";
+
+// Utilidades de los tests de las pantallas de acceso. Requieren `jest.mock("../../lib/api")`.
+
+export type RecordedCall = { key: string; body: unknown; auth: string | null; search: string };
+
+export function reply(status: number, body?: unknown): Response {
+  return body === undefined
+    ? new Response(null, { status })
+    : new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+}
+
+export function apiError(status: number, code: string): Response {
+  return reply(status, { error: { code, message: "mensaje del servidor" } });
+}
+
+export function sessionFixture(overrides: Partial<StoredSession> = {}): StoredSession {
+  return {
+    accessToken: "access-1",
+    accessTokenExpiresAt: "2030-01-01T00:00:00.000Z",
+    refreshToken: "refresh-1",
+    user: { id: "5b0f2a0e-0000-4000-8000-000000000001", emailVerified: true },
+    isNewUser: false,
+    ...overrides,
+  };
+}
+
+/**
+ * Falso servidor tras el cliente tipado real: las rutas se indican como `"POST /v1/..."`.
+ * `routes` se puede modificar entre llamadas; `calls` guarda todo lo que se pidió.
+ */
+export function installFakeApi(routes: Record<string, () => Response>): RecordedCall[] {
+  const calls: RecordedCall[] = [];
+  const client = createApiClient("http://api.test", {
+    fetch: async (request) => {
+      const url = new URL(request.url);
+      const key = `${request.method} ${url.pathname}`;
+      const text = await request.clone().text();
+      calls.push({
+        key,
+        body: text === "" ? undefined : (JSON.parse(text) as unknown),
+        auth: request.headers.get("authorization"),
+        search: url.search,
+      });
+      return routes[key]?.() ?? reply(404, { error: { code: "NOT_FOUND", message: "" } });
+    },
+  });
+  jest.mocked(getApiClient).mockReturnValue(client);
+  return calls;
+}

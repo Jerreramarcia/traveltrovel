@@ -17,5 +17,126 @@
   "config": {
     "title": "La app no está bien configurada",
     "body": "Revisa estas variables de entorno: {{variables}}"
+  },
+  "auth": {
+    "email": "Correo",
+    "password": "Contraseña",
+    "name": "Nombre",
+    "code": "Código de 6 dígitos",
+    "codeBoxHint": "Código de verificación",
+    "login": {
+      "brand": "TravelTrovel",
+      "tagline": "Planes de viaje hechos por gente real",
+      "submit": "Entrar",
+      "forgot": "¿Olvidaste tu contraseña?",
+      "orContinue": "o continúa con",
+      "apple": "Apple",
+      "soon": "Muy pronto",
+      "google": "Google",
+      "explore": "Explorar sin cuenta",
+      "noAccount": "¿No tienes cuenta?",
+      "createAccount": "Crear cuenta",
+      "noticePrefix": "Al continuar aceptas los ",
+      "noticeAnd": " y la ",
+      "noticeSuffix": "."
+    },
+    "register": {
+      "title": "Crea tu cuenta",
+      "subtitle": "Para comprar planes, guardar tus viajes y publicar los tuyos.",
+      "passwordHint": "Usa letras y números. No la compartas con nadie.",
+      "adult": "Tengo 18 años o más.",
+      "termsPrefix": "Acepto los ",
+      "termsAnd": " y la ",
+      "termsLabel": "Acepto los Términos y la Política de privacidad",
+      "news": "Quiero recibir novedades y ofertas por correo.",
+      "haveAccount": "¿Ya tienes cuenta?",
+      "signIn": "Entrar",
+      "submit": "Crear cuenta"
+    },
+    "verify": {
+      "title": "Revisa tu correo",
+      "body": "Te hemos enviado un código de 6 dígitos a {{email}}. Escríbelo para activar tu cuenta. Caduca en 5 minutos.",
+      "spam": "¿No lo ves? Mira en la carpeta de spam o promociones. Hasta que lo verifiques, puedes explorar planes pero no comprar ni publicar.",
+      "submit": "Verificar",
+      "resend": "Reenviar código",
+      "resent": "Te hemos enviado un código nuevo.",
+      "resendIn": "Podrás pedir otro código en {{seconds}} s.",
+      "changeEmail": "Cambiar correo"
+    },
+    "recover": {
+      "title": "¿Olvidaste tu contraseña?",
+      "subtitle": "Escribe tu correo y te enviamos un código para crear una nueva.",
+      "note": "Si existe una cuenta con ese correo, recibirás el código en unos minutos. Caduca en 5 minutos.",
+      "submit": "Enviar código",
+      "remembered": "¿Te acuerdas?",
+      "backToSignIn": "Volver a entrar"
+    },
+    "newPassword": {
+      "title": "Crea tu nueva contraseña",
+      "subtitle": "Elige una que no uses en otras webs.",
+      "sent": "Si existe una cuenta con {{email}}, te hemos enviado un código de 6 dígitos. Caduca en 5 minutos.",
+      "newPassword": "Contraseña nueva",
+      "repeat": "Repítela",
+      "note": "Al cambiarla, cerramos tu sesión en otros dispositivos.",
+      "submit": "Guardar contraseña"
+    },
+    "changed": {
+      "title": "Contraseña cambiada",
+      "body": "Ya puedes entrar con tu nueva contraseña.",
+      "signIn": "Entrar"
+    },
+    "googleTerms": {
+      "title": "Antes de seguir",
+      "body": "Para crear tu cuenta con Google necesitamos que confirmes lo siguiente.",
+      "submit": "Continuar",
+      "cancel": "Cancelar"
+    },
+    "profile": {
+      "signedOutBody": "Entra para ver tu perfil, guardar tus viajes y publicar tus planes.",
+      "signIn": "Entrar o crear cuenta"
+    },
+    "fieldErrors": {
+      "name": "Escribe tu nombre.",
+      "email": "Escribe un correo válido.",
+      "password": "La contraseña debe tener de 8 a 128 caracteres, con letras y números.",
+      "passwordRequired": "Escribe tu contraseña.",
+      "repeat": "Las contraseñas no coinciden.",
+      "code": "Escribe los 6 dígitos.",
+      "adult": "Confirma que tienes 18 años o más.",
+      "terms": "Acepta los términos y la política de privacidad."
+    },
+    "errors": {
+      "invalidCode": "Código incorrecto",
+      "expiredCode": "El código ha caducado. Pide uno nuevo.",
+      "invalidCredentials": "Correo o contraseña incorrectos",
+      "rateLimited": "Demasiados intentos, espera unos minutos",
+      "googleEmailConflict": "Ya existe una cuenta con ese correo. Entra con tu contraseña y conecta Google desde Ajustes.",
+      "weakPassword": "La contraseña debe tener de 8 a 128 caracteres, con letras y números.",
+      "unavailable": "No hemos podido conectar con el servidor. Inténtalo de nuevo.",
+      "generic": "Algo ha ido mal. Inténtalo de nuevo."
+    }
+  },
+  "legal": {
+    "back": "Volver",
+    "provisional": "Texto provisional: los textos reales los debe redactar un profesional legal.",
+    "terms": {
+      "title": "Términos de uso",
+      "s1Title": "1. Quién puede usar la app",
+      "s1Body": "Personas mayores de 18 años con una cuenta válida.",
+      "s2Title": "2. Contenido",
+      "s2Body": "Los creadores son responsables de los planes que publican.",
+      "s3Title": "3. Conducta",
+      "s3Body": "No se permite publicar contenido ilegal ni engañoso.",
+      "short": "Términos"
+    },
+    "privacy": {
+      "title": "Política de privacidad",
+      "s1Title": "Datos que guardamos",
+      "s1Body": "Cuenta, viajes, gastos y reservas que añades.",
+      "s2Title": "Para qué los usamos",
+      "s2Body": "Para que la app funcione y para mejorar tus recomendaciones.",
+      "s3Title": "Tus derechos",
+      "s3Body": "Puedes descargar o borrar tus datos desde Privacidad."
+    }
   }
 }
