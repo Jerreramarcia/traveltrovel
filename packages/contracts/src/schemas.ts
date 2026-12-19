@@ -14,6 +14,7 @@ export const PasswordSchema = z
   .regex(/[A-Za-z]/, "Usa letras y números")
   .regex(/\d/, "Usa letras y números");
 
+// "yo" queda reservado para /v1/perfil/yo: ya lo rechaza el mínimo de 3 caracteres.
 // La API normaliza a minúsculas; el esquema exige que ya llegue así.
 export const UsernameSchema = z
   .string()

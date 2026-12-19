@@ -15,8 +15,8 @@ export const ProfileSchema = z
     username: UsernameSchema,
     name: NameSchema,
     email: EmailSchema,
-    avatarUrl: z.url().nullable(),
     bio: z.string().max(280).nullable(),
+    city: z.string().max(80).nullable(),
     language: LanguageSchema,
     currency: CurrencySchema,
     onboardingCompleted: z.boolean(),
@@ -31,10 +31,11 @@ export const ProfilePatchSchema = z
     username: UsernameSchema,
     name: NameSchema,
     bio: z.string().max(280).nullable(),
-    avatarUrl: z.url().nullable(),
+    city: z.string().max(80).nullable(),
     language: LanguageSchema,
     currency: CurrencySchema,
-    onboardingCompleted: z.boolean(),
+    // Solo se puede marcar como completado: desmarcarlo no tiene sentido.
+    onboardingCompleted: z.literal(true),
     preferences: PreferencesSchema,
   })
   .partial()
@@ -45,19 +46,29 @@ export const PublicProfileSchema = z
   .object({
     username: UsernameSchema,
     name: NameSchema,
-    avatarUrl: z.url().nullable(),
     bio: z.string().max(280).nullable(),
+    city: z.string().max(80).nullable(),
+    counters: z.object({
+      plans: z.number().int().nonnegative(),
+      travelers: z.number().int().nonnegative(),
+      trips: z.number().int().nonnegative(),
+    }),
   })
   .openapi("PublicProfile");
 export type PublicProfile = z.infer<typeof PublicProfileSchema>;
 
 export const DataExportSchema = z
   .object({
-    exportedAt: z.iso.datetime(),
+    generatedAt: z.iso.datetime(),
     profile: ProfileSchema,
-    legalAcceptances: z.array(
-      z.object({ id: z.string(), version: z.string(), acceptedAt: z.iso.datetime() }),
+    preferences: PreferencesSchema,
+    acceptances: z.array(
+      z.object({ document: z.string(), version: z.string(), acceptedAt: z.iso.datetime() }),
     ),
+    account: z.object({
+      email: EmailSchema,
+      loginMethods: z.array(z.enum(["password", "google"])),
+    }),
   })
   .openapi("DataExport");
 export type DataExport = z.infer<typeof DataExportSchema>;

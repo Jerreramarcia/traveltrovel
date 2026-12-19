@@ -24,7 +24,7 @@ describe("UsernameSchema", () => {
   it("accepts a valid username", () => {
     expect(UsernameSchema.safeParse("jose.nunez_2").success).toBe(true);
   });
-  it.each(["ju", "juan ma", "juán", "Juanma", "a".repeat(31)])("rejects %s", (value) => {
+  it.each(["yo", "ju", "juan ma", "juán", "Juanma", "a".repeat(31)])("rejects %s", (value) => {
     expect(UsernameSchema.safeParse(value).success).toBe(false);
   });
 });

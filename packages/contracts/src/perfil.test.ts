@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { DataExportSchema, ProfilePatchSchema, PublicProfileSchema } from "./perfil.js";
+
+describe("ProfilePatchSchema", () => {
+  it("only allows marking onboarding as completed", () => {
+    expect(ProfilePatchSchema.safeParse({ onboardingCompleted: true }).success).toBe(true);
+    expect(ProfilePatchSchema.safeParse({ onboardingCompleted: false }).success).toBe(false);
+    expect(ProfilePatchSchema.safeParse({ city: null }).success).toBe(true);
+  });
+});
+
+describe("PublicProfileSchema", () => {
+  it("requires non-negative integer counters", () => {
+    const base = { username: "juanma", name: "Juanma", bio: null, city: null };
+    const ok = { ...base, counters: { plans: 0, travelers: 0, trips: 0 } };
+    expect(PublicProfileSchema.safeParse(ok).success).toBe(true);
+    expect(PublicProfileSchema.safeParse(base).success).toBe(false);
+    expect(
+      PublicProfileSchema.safeParse({ ...base, counters: { plans: -1, travelers: 0, trips: 0 } })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe("DataExportSchema", () => {
+  it("has the shape the export builds", () => {
+    expect(Object.keys(DataExportSchema.shape).sort()).toEqual([
+      "acceptances",
+      "account",
+      "generatedAt",
+      "preferences",
+      "profile",
+    ]);
+  });
+});

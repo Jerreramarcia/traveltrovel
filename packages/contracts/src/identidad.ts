@@ -25,7 +25,7 @@ export const RegisterRequestSchema = z
     name: NameSchema,
     email: EmailSchema,
     password: PasswordSchema,
-    acceptedDocuments: z.array(z.string()),
+    acceptedDocuments: z.array(z.string()).max(10),
   })
   .refine((v) => LEGAL_DOCUMENT_KEYS.every((key) => v.acceptedDocuments.includes(key)), {
     error: "Hay que aceptar todos los documentos legales",
