@@ -1,5 +1,6 @@
 import { createApp } from "./app.js";
-import { NeonAuthProvider, type ProfileIdResolver } from "./modules/identidad/index.js";
+import { NeonAuthProvider } from "./modules/identidad/index.js";
+import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
 import { loadConfig, type AuthConfig } from "./platform/config.js";
 import { createEventBus } from "./platform/events.js";
@@ -67,11 +68,6 @@ function rateLimiterFor(env: Record<string, unknown>): RateLimiter {
   return limiter;
 }
 
-// TODO(T7): sustituir por `ensureProfile` de `perfil`. Hasta entonces no hay perfiles, y las
-// rutas que devuelven una sesión fallan a propósito en vez de inventar ids.
-const profileIdResolver: ProfileIdResolver = () =>
-  Promise.reject(new Error("TODO(T7): ProfileIdResolver sin conectar a perfil"));
-
 /** Las sustituciones existen solo para las pruebas; en producción valen los valores por defecto. */
 export type HandlerOverrides = {
   logger?: Logger;
@@ -107,6 +103,9 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
         const errorReporter: ErrorReporter = config.sentryDsn
           ? composeErrorReporters(loggingReporter, createSentryErrorReporter(config.environment))
           : loggingReporter;
+        // El repositorio usa la conexión de esta petición (en Workers no se comparte entre
+        // peticiones), así que el resolvedor, que no guarda nada, se arma aquí y no por isolate.
+        const profileRepository = new DrizzleProfileRepository(database.db);
         const app = buildApp({
           config,
           settings: new DrizzleSettingsRepository(database.db),
@@ -115,7 +114,8 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           auth: authProviderFor(config.auth),
           events: createEventBus(),
           rateLimiter: rateLimiterFor(env),
-          profiles: profileIdResolver,
+          profiles: createProfileIdResolver({ repo: profileRepository }),
+          profileRepository,
         });
         const serve = () => app.fetch(request, env, ctx);
 

@@ -9,6 +9,10 @@ import {
   UsernameSchema,
 } from "./schemas.js";
 
+// Quien escribe "Juanma" quiere el usuario "juanma": la API lo pasa a minúsculas antes de validarlo,
+// para que el choque con un usuario existente dé 409 y no 400.
+const UsernameInputSchema = z.string().trim().toLowerCase().pipe(UsernameSchema);
+
 export const ProfileSchema = z
   .object({
     id: z.uuid(),
@@ -28,7 +32,7 @@ export type Profile = z.infer<typeof ProfileSchema>;
 
 export const ProfilePatchSchema = z
   .object({
-    username: UsernameSchema,
+    username: UsernameInputSchema,
     name: NameSchema,
     bio: z.string().max(280).nullable(),
     city: z.string().max(80).nullable(),
@@ -145,7 +149,7 @@ export const deleteMyAccountRoute = createRoute({
 export const getPublicProfileRoute = createRoute({
   method: "get",
   path: "/v1/perfil/{username}",
-  request: { params: z.object({ username: UsernameSchema }) },
+  request: { params: z.object({ username: UsernameInputSchema }) },
   responses: {
     200: {
       content: { "application/json": { schema: PublicProfileSchema } },

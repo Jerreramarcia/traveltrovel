@@ -10,8 +10,8 @@ import type { ErrorReporter, Logger } from "./platform/observability.js";
 const CONFIG: Config = testConfig();
 
 function identidadDeps() {
-  const { auth, events, rateLimiter, profiles } = testIdentidad();
-  return { auth, events, rateLimiter, profiles };
+  const { auth, events, rateLimiter, profiles, profileRepository } = testIdentidad();
+  return { auth, events, rateLimiter, profiles, profileRepository };
 }
 
 function setup(minAppVersion: string | null = "0.1.0") {

@@ -9,6 +9,15 @@ describe("ProfilePatchSchema", () => {
   });
 });
 
+describe("username input", () => {
+  it("lowercases and trims before validating, but still validates", () => {
+    expect(ProfilePatchSchema.parse({ username: "  Juanma " }).username).toBe("juanma");
+    for (const username of ["ju", "yo", "juan ma", "juán"]) {
+      expect(ProfilePatchSchema.safeParse({ username }).success).toBe(false);
+    }
+  });
+});
+
 describe("PublicProfileSchema", () => {
   it("requires non-negative integer counters", () => {
     const base = { username: "juanma", name: "Juanma", bio: null, city: null };

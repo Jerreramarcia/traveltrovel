@@ -26,6 +26,7 @@ function setup(environment: Environment = "local") {
     events: identidad.events,
     rateLimiter: identidad.rateLimiter,
     profiles: identidad.profiles,
+    profileRepository: identidad.profileRepository,
     now: () => identidad.clock.now,
   });
 

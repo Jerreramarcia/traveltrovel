@@ -4,6 +4,7 @@ import {
   type AuthProvider,
   type ProfileIdResolver,
 } from "./modules/identidad/index.js";
+import { registerPerfilRoutes, type ProfileRepository } from "./modules/perfil/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
 import type { Config } from "./platform/config.js";
 import { notFound, onError } from "./platform/errors.js";
@@ -21,6 +22,7 @@ export type AppDeps = {
   events: EventBus;
   rateLimiter: RateLimiter;
   profiles: ProfileIdResolver;
+  profileRepository: ProfileRepository;
   /** Reloj en ms; solo lo sustituyen los tests. */
   now?: () => number;
 };
@@ -48,6 +50,13 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     profiles: deps.profiles,
     stateSecret: deps.config.auth.stateSecret,
     environment: deps.config.environment,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  registerPerfilRoutes(app, {
+    repo: deps.profileRepository,
+    auth: deps.auth,
+    events: deps.events,
+    logger: deps.logger,
     ...(deps.now ? { now: deps.now } : {}),
   });
   return app;

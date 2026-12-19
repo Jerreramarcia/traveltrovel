@@ -914,6 +914,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/perfil/yo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Perfil de la persona autenticada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Profile"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProfilePatch"];
+                };
+            };
+            responses: {
+                /** @description Perfil actualizado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Profile"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description USERNAME_TAKEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/perfil/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    username: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Perfil público */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicProfile"];
+                    };
+                };
+                /** @description No existe o es privado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -983,6 +1123,139 @@ export interface components {
         GoogleRedeemRequest: {
             verifier: string;
             challenge: string;
+        };
+        Profile: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            name: string;
+            email: string;
+            bio: string | null;
+            city: string | null;
+            /** @enum {string} */
+            language: "es" | "en" | "pt" | "fr" | "de" | "it";
+            /** @enum {string} */
+            currency: "EUR" | "USD" | "GBP" | "JPY";
+            onboardingCompleted: boolean;
+            preferences: {
+                /** @default [] */
+                interests: string[];
+                /** @default null */
+                budgetPerTrip: number | null;
+                /** @default [] */
+                intent: ("plan" | "publish")[];
+                /**
+                 * @default {
+                 *       "tripExpenses": true,
+                 *       "bookings": true,
+                 *       "salesAndReviews": true,
+                 *       "newsByEmail": false,
+                 *       "weeklySummary": false
+                 *     }
+                 */
+                notifications: {
+                    /** @default true */
+                    tripExpenses: boolean;
+                    /** @default true */
+                    bookings: boolean;
+                    /** @default true */
+                    salesAndReviews: boolean;
+                    /** @default false */
+                    newsByEmail: boolean;
+                    /** @default false */
+                    weeklySummary: boolean;
+                };
+                /**
+                 * @default {
+                 *       "publicProfile": true,
+                 *       "showPersonalTrips": false,
+                 *       "findableByEmail": false,
+                 *       "stripPhotoLocation": true
+                 *     }
+                 */
+                privacy: {
+                    /** @default true */
+                    publicProfile: boolean;
+                    /** @default false */
+                    showPersonalTrips: boolean;
+                    /** @default false */
+                    findableByEmail: boolean;
+                    /** @default true */
+                    stripPhotoLocation: boolean;
+                };
+            };
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ProfilePatch: {
+            username?: string;
+            name?: string;
+            bio?: string | null;
+            city?: string | null;
+            /** @enum {string} */
+            language?: "es" | "en" | "pt" | "fr" | "de" | "it";
+            /** @enum {string} */
+            currency?: "EUR" | "USD" | "GBP" | "JPY";
+            /** @enum {boolean} */
+            onboardingCompleted?: true;
+            preferences?: {
+                /** @default [] */
+                interests: string[];
+                /** @default null */
+                budgetPerTrip: number | null;
+                /** @default [] */
+                intent: ("plan" | "publish")[];
+                /**
+                 * @default {
+                 *       "tripExpenses": true,
+                 *       "bookings": true,
+                 *       "salesAndReviews": true,
+                 *       "newsByEmail": false,
+                 *       "weeklySummary": false
+                 *     }
+                 */
+                notifications: {
+                    /** @default true */
+                    tripExpenses: boolean;
+                    /** @default true */
+                    bookings: boolean;
+                    /** @default true */
+                    salesAndReviews: boolean;
+                    /** @default false */
+                    newsByEmail: boolean;
+                    /** @default false */
+                    weeklySummary: boolean;
+                };
+                /**
+                 * @default {
+                 *       "publicProfile": true,
+                 *       "showPersonalTrips": false,
+                 *       "findableByEmail": false,
+                 *       "stripPhotoLocation": true
+                 *     }
+                 */
+                privacy: {
+                    /** @default true */
+                    publicProfile: boolean;
+                    /** @default false */
+                    showPersonalTrips: boolean;
+                    /** @default false */
+                    findableByEmail: boolean;
+                    /** @default true */
+                    stripPhotoLocation: boolean;
+                };
+            };
+        };
+        PublicProfile: {
+            username: string;
+            name: string;
+            bio: string | null;
+            city: string | null;
+            counters: {
+                plans: number;
+                travelers: number;
+                trips: number;
+            };
         };
     };
     responses: never;
