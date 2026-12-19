@@ -1,0 +1,25 @@
+{
+  "name": "traveltrovel",
+  "private": true,
+  "packageManager": "pnpm@11.21.0",
+  "engines": {
+    "node": "24"
+  },
+  "scripts": {
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:int": "turbo run test:int",
+    "contracts:generate": "pnpm --filter @app/api contracts:generate",
+    "build": "turbo run build",
+    "boundaries": "node tooling/boundaries/check-repo.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@app/config": "workspace:*",
+    "prettier": "3.10.3",
+    "turbo": "2.11.17",
+    "typescript": "6.0.3"
+  }
+}

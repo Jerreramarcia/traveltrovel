@@ -1,0 +1,18 @@
+{
+  "extends": "@app/config/tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2022"],
+    "customConditions": ["react-native"],
+    "allowImportingTsExtensions": true,
+    "types": ["jest", "react-native", "expo/types"]
+  },
+  "include": [
+    "app",
+    "src",
+    "app.config.ts",
+    "jest.config.js",
+    "metro.config.js",
+    "eslint.config.js"
+  ]
+}

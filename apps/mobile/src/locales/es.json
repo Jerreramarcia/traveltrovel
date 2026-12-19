@@ -1,0 +1,21 @@
+{
+  "tabs": {
+    "discover": "Descubrir",
+    "saved": "Guardados",
+    "trips": "Mis viajes",
+    "profile": "Perfil"
+  },
+  "update": {
+    "title": "Actualiza la app",
+    "body": "Esta versión ya no es compatible. Descarga la última para seguir."
+  },
+  "status": {
+    "offline": "Sin conexión con el servidor",
+    "retry": "Reintentar",
+    "banner": "API: {{status}} · {{environment}}"
+  },
+  "config": {
+    "title": "La app no está bien configurada",
+    "body": "Revisa estas variables de entorno: {{variables}}"
+  }
+}

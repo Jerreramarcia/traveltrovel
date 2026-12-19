@@ -1,0 +1,38 @@
+{
+  "name": "@app/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "wrangler deploy --dry-run --env=\"\" --outdir dist",
+    "test:int": "vitest run --config vitest.int.config.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "contracts:generate": "tsx src/scripts/generate-openapi.ts",
+    "cf-typegen": "wrangler types --include-env=false --include-main-module=false"
+  },
+  "dependencies": {
+    "@app/contracts": "workspace:*",
+    "@app/shared": "workspace:*",
+    "@hono/zod-openapi": "1.6.4",
+    "@sentry/cloudflare": "11.28.0",
+    "drizzle-orm": "0.45.4",
+    "hono": "5.0.3",
+    "postgres": "4.3.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@app/config": "workspace:*",
+    "@types/node": "24.19.5",
+    "drizzle-kit": "0.31.11",
+    "eslint": "10.17.0",
+    "openapi-typescript": "7.13.0",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "wrangler": "4.176.0"
+  }
+}

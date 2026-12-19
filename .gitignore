@@ -1,0 +1,11 @@
+node_modules
+.turbo
+dist
+.expo
+.wrangler
+.env*
+!.env.example
+.dev.vars
+*.tsbuildinfo
+HANDOFF.md
+.superpowers/
