@@ -1,5 +1,6 @@
 // Ayudas solo para tests: dependencias de identidad en memoria y una config de prueba.
 import { createProfileIdResolver, InMemoryProfileRepository } from "./modules/perfil/index.js";
+import { InMemoryAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import type { ProfileIdResolver } from "./modules/identidad/index.js";
 import type { Config } from "./platform/config.js";
@@ -31,6 +32,7 @@ export type TestIdentidad = {
   rateLimiter: RateLimiter;
   profiles: ProfileIdResolver;
   profileRepository: InMemoryProfileRepository;
+  acceptanceRepository: InMemoryAcceptanceRepository;
   clock: { now: number };
 };
 
@@ -45,6 +47,7 @@ export function testIdentidad(): TestIdentidad {
     // El mismo resolvedor que en producción, sobre el repositorio en memoria.
     profiles: createProfileIdResolver({ repo: profileRepository, now: () => new Date(clock.now) }),
     profileRepository,
+    acceptanceRepository: new InMemoryAcceptanceRepository(),
     clock,
   };
 }

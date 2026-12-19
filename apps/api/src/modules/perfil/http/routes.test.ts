@@ -21,6 +21,7 @@ function setup() {
     rateLimiter: identidad.rateLimiter,
     profiles: identidad.profiles,
     profileRepository: identidad.profileRepository,
+    acceptanceRepository: identidad.acceptanceRepository,
     now: () => identidad.clock.now,
   });
   const repo = identidad.profileRepository;

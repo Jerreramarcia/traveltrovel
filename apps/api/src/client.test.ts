@@ -5,7 +5,8 @@ import { testConfig, testIdentidad } from "./test-support.js";
 import { InMemorySettingsRepository } from "./modules/sistema/index.js";
 
 function setup() {
-  const { auth, events, rateLimiter, profiles, profileRepository } = testIdentidad();
+  const { auth, events, rateLimiter, profiles, profileRepository, acceptanceRepository } =
+    testIdentidad();
   return createApp({
     config: testConfig(),
     settings: new InMemorySettingsRepository("0.1.0"),
@@ -16,6 +17,7 @@ function setup() {
     rateLimiter,
     profiles,
     profileRepository,
+    acceptanceRepository,
   });
 }
 

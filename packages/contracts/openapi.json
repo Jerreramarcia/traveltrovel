@@ -639,6 +639,54 @@
           "city",
           "counters"
         ]
+      },
+      "LegalDocumentsResponse": {
+        "type": "object",
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "title"
+              ]
+            }
+          }
+        },
+        "required": [
+          "documents"
+        ]
+      },
+      "AcceptLegalRequest": {
+        "type": "object",
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "minItems": 1,
+            "maxItems": 10
+          }
+        },
+        "required": [
+          "documents"
+        ]
       }
     },
     "parameters": {}
@@ -1500,6 +1548,76 @@
           },
           "404": {
             "description": "No existe o es privado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/legal/documentos": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Documentos legales vigentes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalDocumentsResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno inesperado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/legal/aceptar": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptLegalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Aceptación registrada (idempotente: repetirla no duplica ni cambia la fecha)"
+          },
+          "400": {
+            "description": "INVALID_REQUEST: documento desconocido o que no es la versión vigente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
             "content": {
               "application/json": {
                 "schema": {

@@ -5,6 +5,7 @@ import {
   type ProfileIdResolver,
 } from "./modules/identidad/index.js";
 import { registerPerfilRoutes, type ProfileRepository } from "./modules/perfil/index.js";
+import { registerLegalRoutes, type AcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
 import type { Config } from "./platform/config.js";
 import { notFound, onError } from "./platform/errors.js";
@@ -23,11 +24,13 @@ export type AppDeps = {
   rateLimiter: RateLimiter;
   profiles: ProfileIdResolver;
   profileRepository: ProfileRepository;
+  acceptanceRepository: AcceptanceRepository;
   /** Reloj en ms; solo lo sustituyen los tests. */
   now?: () => number;
 };
 
 export function createApp(deps: AppDeps): OpenAPIHono {
+  const clock = deps.now;
   const app = new OpenAPIHono({ defaultHook });
   // Esquema de seguridad de las rutas privadas (`Authorization: Bearer <accessToken>`).
   app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
@@ -58,6 +61,20 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     events: deps.events,
     logger: deps.logger,
     ...(deps.now ? { now: deps.now } : {}),
+  });
+  // Después de perfil: el perfil lo crea su handler con el nombre real, y el de legal solo
+  // lo resuelve (con pista vacía), así que no depende del orden pero así queda el nombre bueno.
+  registerLegalRoutes(app, {
+    repo: deps.acceptanceRepository,
+    auth: deps.auth,
+    events: deps.events,
+    logger: deps.logger,
+    resolveProfileId: (authId) => deps.profiles(authId, { name: "" }),
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
+    ...(clock ? { now: clock } : {}),
   });
   return app;
 }

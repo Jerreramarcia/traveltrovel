@@ -1,6 +1,7 @@
 import { createApp } from "./app.js";
 import { NeonAuthProvider } from "./modules/identidad/index.js";
 import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
+import { DrizzleAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
 import { loadConfig, type AuthConfig } from "./platform/config.js";
 import { createEventBus } from "./platform/events.js";
@@ -116,6 +117,7 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           rateLimiter: rateLimiterFor(env),
           profiles: createProfileIdResolver({ repo: profileRepository }),
           profileRepository,
+          acceptanceRepository: new DrizzleAcceptanceRepository(database.db),
         });
         const serve = () => app.fetch(request, env, ctx);
 

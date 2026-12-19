@@ -5,6 +5,7 @@ import openapiTS, { astToString, type OpenAPI3 } from "openapi-typescript";
 import { createApp } from "../app.js";
 import { InMemoryAuthProvider } from "../modules/identidad/index.js";
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
+import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
 import { createEventBus } from "../platform/events.js";
 import { InMemoryRateLimiter } from "../platform/rate-limit.js";
@@ -40,6 +41,7 @@ const app = createApp({
   rateLimiter: new InMemoryRateLimiter(),
   profiles: () => Promise.resolve("00000000-0000-4000-8000-000000000000"),
   profileRepository: new InMemoryProfileRepository(),
+  acceptanceRepository: new InMemoryAcceptanceRepository(),
 });
 
 const document = app.getOpenAPI31Document({
