@@ -4,11 +4,14 @@ import { APP_NAME } from "./src/config.ts";
 // Mismo color que `colors.background` de @app/ui (aquí no se puede importar React Native).
 const BACKGROUND = "#F3F5F4";
 
+// slug y scheme salen del nombre: en minúsculas y sin espacios.
+const SLUG = APP_NAME.toLowerCase().replace(/\s+/g, "");
+
 const config: ExpoConfig = {
   name: APP_NAME,
-  slug: "traveltrovel",
+  slug: SLUG,
   version: "0.1.0",
-  scheme: "traveltrovel",
+  scheme: SLUG,
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   userInterfaceStyle: "light",

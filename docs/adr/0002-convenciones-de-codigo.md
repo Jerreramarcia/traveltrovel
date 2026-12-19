@@ -22,5 +22,5 @@ El repo lo desarrollan una persona y agentes de IA. Sin reglas escritas, el idio
 
 ## Consecuencias
 
-- Renombrar el producto solo toca `APP_NAME` y los textos de i18n.
+- Renombrar el producto solo toca `APP_NAME` y los textos de i18n: el `slug` y el `scheme` de `app.config.ts` se derivan de `APP_NAME`.
 - Un cambio de convención requiere un ADR nuevo que sustituya a este.
