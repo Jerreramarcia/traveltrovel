@@ -30,28 +30,46 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Solo se despliega la punta de main
+        id: guard
+        run: |
+          tip=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ "$tip" != "$HEAD_SHA" ]; then
+            echo "::notice::$HEAD_SHA ya no es la punta de main ($tip): se omite el despliegue, lo hará el CI del commit más reciente"
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
       # La versión de pnpm sale de `packageManager` en el package.json raíz.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.guard.outputs.stale != 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.guard.outputs.stale != 'true'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        if: steps.guard.outputs.stale != 'true'
       - name: Migrar la base de datos de staging
         run: pnpm --filter @app/api db:migrate
+        if: steps.guard.outputs.stale != 'true'
         env:
+          # URL directa (sin pooler) de Neon, solo para migraciones. El Worker usa la URL con pooler.
           DATABASE_URL: ${{ secrets.DATABASE_URL_STAGING }}
       - name: Desplegar el Worker de staging
         run: pnpm --filter @app/api exec wrangler deploy --env staging
+        if: steps.guard.outputs.stale != 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Prueba de humo
+        if: steps.guard.outputs.stale != 'true'
         env:
           API_URL: ${{ vars.STAGING_API_URL }}
         run: |
           for attempt in 1 2 3 4 5; do
-            if curl -fsS "$API_URL/v1/sistema/estado" | jq -e '.status == "ok" and .environment == "staging"'; then
+            if curl --max-time 10 -fsS "$API_URL/v1/sistema/estado" | jq -e '.status == "ok" and .environment == "staging"'; then
               exit 0
             fi
             echo "Intento $attempt fallido, reintentando en 5 s"
@@ -73,6 +91,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: La etiqueta apunta a un commit de main
         run: |
           git fetch origin main
@@ -89,6 +108,7 @@ jobs:
       - name: Migrar la base de datos de producción
         run: pnpm --filter @app/api db:migrate
         env:
+          # URL directa (sin pooler) de Neon, solo para migraciones. El Worker usa la URL con pooler.
           DATABASE_URL: ${{ secrets.DATABASE_URL_PRODUCTION }}
       - name: Desplegar el Worker de producción
         run: pnpm --filter @app/api exec wrangler deploy --env production
@@ -100,7 +120,7 @@ jobs:
           API_URL: ${{ vars.PRODUCTION_API_URL }}
         run: |
           for attempt in 1 2 3 4 5; do
-            if curl -fsS "$API_URL/v1/sistema/estado" | jq -e '.status == "ok" and .environment == "production"'; then
+            if curl --max-time 10 -fsS "$API_URL/v1/sistema/estado" | jq -e '.status == "ok" and .environment == "production"'; then
               exit 0
             fi
             echo "Intento $attempt fallido, reintentando en 5 s"
