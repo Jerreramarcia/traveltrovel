@@ -12,11 +12,13 @@ Diseño y decisiones en `docs/` (spec en `docs/superpowers/specs/`, ADR en `docs
 
 ## Scripts de la raíz
 
-| Script              | Qué hace                                                    |
-| ------------------- | ----------------------------------------------------------- |
-| `pnpm lint`         | ESLint en todos los paquetes (`turbo run lint`)             |
-| `pnpm typecheck`    | Comprobación de tipos (`turbo run typecheck`)               |
-| `pnpm test`         | Tests unitarios (`turbo run test`)                          |
-| `pnpm test:int`     | Tests de integración, necesitan `DATABASE_URL`              |
-| `pnpm build`        | Compilación (`turbo run build`)                             |
-| `pnpm format:check` | Comprueba el formato con Prettier (`pnpm format` lo aplica) |
+| Script                    | Qué hace                                                     |
+| ------------------------- | ------------------------------------------------------------ |
+| `pnpm lint`               | ESLint en todos los paquetes (`turbo run lint`)              |
+| `pnpm typecheck`          | Comprobación de tipos (`turbo run typecheck`)                |
+| `pnpm test`               | Tests unitarios (`turbo run test`)                           |
+| `pnpm test:int`           | Tests de integración, necesitan `DATABASE_URL`               |
+| `pnpm build`              | Bundles: Worker (`wrangler --dry-run`) y app (`expo export`) |
+| `pnpm boundaries`         | Comprueba las fronteras entre capas y módulos                |
+| `pnpm contracts:generate` | Regenera el contrato OpenAPI y los tipos del cliente         |
+| `pnpm format:check`       | Comprueba el formato con Prettier (`pnpm format` lo aplica)  |
