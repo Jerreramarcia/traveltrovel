@@ -1,0 +1,12 @@
+# Flujo de Maestro: abre la app y comprueba las cuatro pestañas y el banner de staging.
+# Se ejecuta a mano contra un build de staging: `maestro test apps/mobile/e2e/pestanas.yaml`.
+# No corre en el CI (no hay dispositivo en el plan gratuito).
+appId: com.jerreramarcia.viajes
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Descubrir"
+- assertVisible: "Guardados"
+- assertVisible: "Mis viajes"
+- assertVisible: "Perfil"
+- assertVisible: "API: ok · staging"
