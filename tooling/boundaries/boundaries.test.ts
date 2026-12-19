@@ -47,6 +47,7 @@ describe("fronteras entre capas y módulos", () => {
         "platform-no-modules",
         "mobile-feature-public-api",
         "mobile-no-api",
+        "mobile-contracts-client-only",
         "no-circular",
       ]),
     );
@@ -68,6 +69,8 @@ describe("fronteras entre capas y módulos", () => {
     [`${API}/platform/bad.ts`, "platform-no-modules"],
     [`${MOBILE}/features/a/bad.ts`, "mobile-feature-public-api"],
     [`${MOBILE}/lib/bad-api.ts`, "mobile-no-api"],
+    [`${MOBILE}/lib/bad-contracts-root.ts`, "mobile-contracts-client-only"],
+    [`${MOBILE}/lib/bad-contracts-internal.ts`, "mobile-contracts-client-only"],
     [`${API}/modules/a/infrastructure/c1.ts`, "no-circular"],
   ])("%s rompe %s", (path, rule) => {
     expect(violationsFrom(result, path)).toContain(rule);
@@ -78,5 +81,7 @@ describe("fronteras entre capas y módulos", () => {
     expect(violationsFrom(result, `${API}/modules/a/infrastructure/repo.ts`)).toEqual([]);
     expect(violationsFrom(result, `${API}/platform/db.ts`)).toEqual([]);
     expect(violationsFrom(result, `${API}/modules/a/application/cross-ok.ts`)).toEqual([]);
+    // La app móvil puede importar @app/contracts/client.
+    expect(violationsFrom(result, `${MOBILE}/lib/ok-contracts-client.ts`)).toEqual([]);
   });
 });
