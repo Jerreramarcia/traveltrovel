@@ -10,7 +10,8 @@
     "ios": "expo start --ios",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "build": "expo export --platform android --output-dir dist"
   },
   "dependencies": {
     "@app/contracts": "workspace:*",
