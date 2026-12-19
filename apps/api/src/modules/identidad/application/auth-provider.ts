@@ -20,12 +20,15 @@ export type VerifiedAccessToken = {
   name?: string;
 };
 
+/** `exists`: el correo ya tenía cuenta; no se crea nada y la API responde igual que en `created`. */
+export type RegisterOutcome = { status: "created"; authId: string } | { status: "exists" };
+
 type R<T> = Promise<Result<T, AuthError>>;
 
 /** Puerto del proveedor de identidad. Solo el adaptador conoce al proveedor concreto (ADR 0003). */
 export interface AuthProvider {
   /** No revela si el correo existe: si ya existía, devuelve `ok` sin crear nada. */
-  register(input: { name: string; email: string; password: string }): R<{ authId: string }>;
+  register(input: { name: string; email: string; password: string }): R<RegisterOutcome>;
   sendVerificationCode(email: string): R<void>;
   verifyEmail(email: string, code: string): R<ProviderSession>;
   signIn(email: string, password: string): R<ProviderSession>;

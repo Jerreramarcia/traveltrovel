@@ -3,6 +3,7 @@ import { authError, type AuthError } from "../application/auth-error.js";
 import type {
   AuthProvider,
   LoginMethod,
+  RegisterOutcome,
   ProviderSession,
   VerifiedAccessToken,
 } from "../application/auth-provider.js";
@@ -71,12 +72,16 @@ export class InMemoryAuthProvider implements AuthProvider {
 
   // --- puerto ---
 
-  register(input: { name: string; email: string; password: string }) {
-    return this.guard(() => {
+  register(input: {
+    name: string;
+    email: string;
+    password: string;
+  }): Promise<Result<RegisterOutcome, AuthError>> {
+    return this.guard<RegisterOutcome>(() => {
       if (!isValidPassword(input.password)) return err(authError("WEAK_PASSWORD"));
       if (this.byEmail(input.email)) {
-        // Indistinguible del alta nueva: mismo resultado, sin crear nada.
-        return ok({ authId: this.nextId("fantasma") });
+        // No revela la existencia: el caso de uso responde igual que en un alta nueva.
+        return ok({ status: "exists" as const });
       }
       const authId = this.nextId("user");
       this.users.set(authId, {
@@ -88,7 +93,7 @@ export class InMemoryAuthProvider implements AuthProvider {
         google: false,
       });
       this.issueCode(input.email);
-      return ok({ authId });
+      return ok({ status: "created" as const, authId });
     });
   }
 

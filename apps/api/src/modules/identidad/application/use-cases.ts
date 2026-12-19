@@ -26,6 +26,8 @@ export async function registerAccount(
     password: input.password,
   });
   if (!registered.ok) return registered;
+  // Si el correo ya existía, no se publica nada y la respuesta es la misma.
+  if (registered.value.status === "exists") return ok(undefined);
   const event: AccountRegistered = {
     type: "identidad.AccountRegistered",
     occurredAt: clock(deps),

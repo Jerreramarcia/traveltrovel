@@ -72,10 +72,6 @@ export function runAuthProviderContract(
       const second = await auth.register(input);
       expect(first.ok).toBe(true);
       expect(second.ok).toBe(true);
-      if (first.ok && second.ok) {
-        expect(Object.keys(second.value)).toEqual(Object.keys(first.value));
-        expect(typeof second.value.authId).toBe("string");
-      }
     });
 
     it("6. requestPasswordReset con correo inexistente: ok", async () => {

@@ -146,3 +146,18 @@ describe("Google", () => {
     expect(published).toHaveLength(1);
   });
 });
+
+describe("registerAccount con correo existente", () => {
+  it("la segunda alta devuelve ok y no publica nada", async () => {
+    const { deps, published } = setup();
+    const input = {
+      name: "Ana",
+      email: "a@example.test",
+      password: "clave-segura-1",
+      acceptedDocuments: DOCS,
+    };
+    expect((await registerAccount(deps, input)).ok).toBe(true);
+    expect((await registerAccount(deps, input)).ok).toBe(true);
+    expect(published).toHaveLength(1);
+  });
+});

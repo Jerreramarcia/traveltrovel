@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runAuthProviderContract } from "../application/auth-provider.contract.js";
+import { runAuthProviderContract } from "../testing.js";
 import { InMemoryAuthProvider } from "./in-memory-auth-provider.js";
 
 let current = new InMemoryAuthProvider();
