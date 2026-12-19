@@ -2,14 +2,14 @@ import "../src/lib/i18n";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
 import { colors, spacing, Text } from "@app/ui";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { useFonts } from "expo-font";
 import { Slot, SplashScreen } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, View } from "react-native";
+import { AppState, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { appConfig } from "../src/config";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
@@ -20,6 +20,16 @@ void SplashScreen.preventAutoHideAsync();
 if (appConfig.ok) initSentry(appConfig.value);
 
 const queryClient = new QueryClient();
+
+// Al volver de segundo plano la app cuenta como "con foco" y se refrescan las consultas caducadas.
+focusManager.setEventListener((handleFocus) => {
+  const subscription = AppState.addEventListener("change", (state) => {
+    handleFocus(state === "active");
+  });
+  return () => {
+    subscription.remove();
+  };
+});
 
 // Sin versión conocida, '' no es una versión válida e isVersionBelow no bloquea.
 const currentVersion = Constants.expoConfig?.version ?? "";
