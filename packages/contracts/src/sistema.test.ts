@@ -19,8 +19,18 @@ describe("SystemStatusSchema", () => {
 });
 
 describe("ErrorResponseSchema", () => {
-  it("rejects a code outside the list", () => {
-    const result = ErrorResponseSchema.safeParse({ error: { code: "TEAPOT", message: "x" } });
-    expect(result.success).toBe(false);
+  it("rejects an empty code", () => {
+    expect(ErrorResponseSchema.safeParse({ error: { code: "", message: "x" } }).success).toBe(
+      false,
+    );
+  });
+
+  it("rejects a body with no code", () => {
+    expect(ErrorResponseSchema.safeParse({ error: { message: "x" } }).success).toBe(false);
+  });
+
+  it("accepts an open domain code", () => {
+    const value = { error: { code: "X", message: "m" } };
+    expect(ErrorResponseSchema.parse(value)).toEqual(value);
   });
 });

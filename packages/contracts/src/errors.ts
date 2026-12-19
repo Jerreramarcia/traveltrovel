@@ -7,7 +7,7 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 export const ErrorResponseSchema = z
   .object({
     error: z.object({
-      code: z.enum(ERROR_CODES),
+      code: z.string().min(1),
       message: z.string(),
     }),
   })
