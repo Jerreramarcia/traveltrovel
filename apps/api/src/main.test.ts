@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createApp } from "./app.js";
 import { createHandler } from "./main.js";
 import type { Logger } from "./platform/observability.js";
 
@@ -45,7 +46,8 @@ describe("Workers entry point", () => {
     const res = await main.fetch(new Request("http://x/"), env, ctx);
 
     expect(res.status).toBe(200);
-    expect(waitUntil).toEqual([closing]);
+    expect(waitUntil).toHaveLength(1);
+    expect(waitUntil[0]).toBe(closing);
   });
 
   it("returns a JSON 500 and still closes the database when the setup throws", async () => {
@@ -65,6 +67,67 @@ describe("Workers entry point", () => {
     expect(res.status).toBe(500);
     expect(JSON.parse(text)).toMatchObject({ error: { code: "INTERNAL_ERROR" } });
     expect(text).not.toContain("wiring");
-    expect(waitUntil).toEqual([closing]);
+    expect(waitUntil).toHaveLength(1);
+    expect(waitUntil[0]).toBe(closing);
+  });
+
+  it("returns a JSON 500 and does not close anything when opening the database throws", async () => {
+    const { logged, logger, ctx, waitUntil } = setup();
+    const main = createHandler({
+      logger,
+      createDb: () => {
+        throw new Error("bad url");
+      },
+    });
+
+    const res = await main.fetch(new Request("http://x/"), env, ctx);
+    const text = await res.text();
+
+    expect(res.status).toBe(500);
+    expect(JSON.parse(text)).toMatchObject({ error: { code: "INTERNAL_ERROR" } });
+    expect(text).not.toContain("bad url");
+    expect(logged.join("\n")).toContain("bad url");
+    expect(waitUntil).toHaveLength(0);
+  });
+
+  it("records a repository failure in the logs when there is no SENTRY_DSN", async () => {
+    const { logged, logger, ctx } = setup();
+    const main = createHandler({
+      logger,
+      // `db` vacío: la consulta del repositorio falla y la ruta responde 503 degradado.
+      createDb: () => ({ db: {} as never, close: () => Promise.resolve() }),
+    });
+
+    const res = await main.fetch(new Request("http://x/v1/sistema/estado"), env, ctx);
+    const text = await res.text();
+
+    expect(res.status).toBe(503);
+    expect(JSON.parse(text)).toMatchObject({ status: "degraded" });
+    const line = logged.find((l) => l.startsWith("captured error"));
+    expect(line).toBeDefined();
+    expect(line).toContain('"name":"TypeError"');
+    expect(line).toContain('"message"');
+  });
+
+  it("logs the message of an unhandled error but never returns it", async () => {
+    const { logged, logger, ctx } = setup();
+    const main = createHandler({
+      logger,
+      createDb: () => ({ db: {} as never, close: () => Promise.resolve() }),
+      createApp: (deps) => {
+        const app = createApp(deps);
+        app.get("/boom", () => {
+          throw new Error("secret detail");
+        });
+        return app;
+      },
+    });
+
+    const res = await main.fetch(new Request("http://x/boom"), env, ctx);
+    const text = await res.text();
+
+    expect(res.status).toBe(500);
+    expect(text).not.toContain("secret detail");
+    expect(logged.join("\n")).toContain("secret detail");
   });
 });

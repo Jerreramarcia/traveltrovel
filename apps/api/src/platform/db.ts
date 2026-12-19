@@ -9,3 +9,5 @@ export function createDb(databaseUrl: string): {
   const client = postgres(databaseUrl, { max: 1, prepare: false });
   return { db: drizzle(client), close: () => client.end() };
 }
+
+export type Db = ReturnType<typeof createDb>;

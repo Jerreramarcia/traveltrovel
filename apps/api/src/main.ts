@@ -1,10 +1,11 @@
 import { createApp } from "./app.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
 import { loadConfig } from "./platform/config.js";
-import { createDb } from "./platform/db.js";
+import { createDb, type Db } from "./platform/db.js";
 import {
+  composeErrorReporters,
   createConsoleLogger,
-  noopErrorReporter,
+  createLoggingErrorReporter,
   type ErrorReporter,
   type Logger,
 } from "./platform/observability.js";
@@ -43,11 +44,15 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
         return internalError();
       }
 
-      const database = openDb(config.databaseUrl);
+      // Se abre dentro del try: un `postgres()` que lance (URL mala) también acaba en el 500 JSON.
+      let database: Db | undefined;
       try {
+        database = openDb(config.databaseUrl);
+        // Sin DSN los errores quedan al menos en los logs; con DSN van a los logs y a Sentry.
+        const loggingReporter = createLoggingErrorReporter(logger);
         const errorReporter: ErrorReporter = config.sentryDsn
-          ? createSentryErrorReporter(config.environment)
-          : noopErrorReporter;
+          ? composeErrorReporters(loggingReporter, createSentryErrorReporter(config.environment))
+          : loggingReporter;
         const app = buildApp({
           config,
           settings: new DrizzleSettingsRepository(database.db),
@@ -67,10 +72,11 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
       } catch (error) {
         logger.error("request setup failed", {
           name: error instanceof Error ? error.name : typeof error,
+          message: error instanceof Error ? error.message : String(error),
         });
         return internalError();
       } finally {
-        ctx.waitUntil(database.close());
+        if (database) ctx.waitUntil(database.close());
       }
     },
   };

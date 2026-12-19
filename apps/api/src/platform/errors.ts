@@ -19,7 +19,8 @@ export function onError(deps: { errorReporter: ErrorReporter; logger: Logger }):
         name: reportError instanceof Error ? reportError.name : typeof reportError,
       });
     }
-    deps.logger.error("unhandled error", { name: err.name });
+    // El mensaje va al log (privado), nunca a la respuesta.
+    deps.logger.error("unhandled error", { name: err.name, message: err.message });
     return c.json<ErrorResponse>(
       { error: { code: "INTERNAL_ERROR", message: "Error interno" } },
       500,
