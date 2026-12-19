@@ -1,4 +1,3 @@
-import { wrapRequestHandler } from "@sentry/cloudflare/request";
 import { createApp } from "./app.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
 import { loadConfig } from "./platform/config.js";
@@ -9,7 +8,7 @@ import {
   type ErrorReporter,
   type Logger,
 } from "./platform/observability.js";
-import { createSentryErrorReporter } from "./platform/sentry-error-reporter.js";
+import { createSentryErrorReporter, withSentryRequest } from "./platform/sentry-error-reporter.js";
 
 type Handler = {
   fetch(request: Request, env: Record<string, unknown>, ctx: ExecutionContext): Promise<Response>;
@@ -58,12 +57,10 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
         const serve = () => app.fetch(request, env, ctx);
 
         return config.sentryDsn
-          ? await wrapRequestHandler(
-              {
-                options: { dsn: config.sentryDsn, environment: config.environment },
-                request,
-                context: ctx,
-              },
+          ? await withSentryRequest(
+              { dsn: config.sentryDsn, environment: config.environment },
+              request,
+              ctx,
               serve,
             )
           : await serve();

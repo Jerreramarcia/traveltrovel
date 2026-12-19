@@ -61,6 +61,9 @@ describe("fronteras entre capas y módulos", () => {
     [`${API}/modules/a/application/bad.ts`, "application-no-outer-layers"],
     [`${API}/modules/a/http/bad.ts`, "http-no-infrastructure"],
     [`${API}/modules/a/application/uses-sdk.ts`, "sdk-only-in-adapters"],
+    // drizzle-orm está instalado de verdad: el paquete resuelto no puede salir del grafo.
+    [`${API}/modules/a/domain/uses-installed-pkg.ts`, "domain-is-pure"],
+    [`${API}/modules/a/domain/uses-installed-pkg.ts`, "sdk-only-in-adapters"],
     [`${API}/modules/a/application/cross.ts`, "module-public-api"],
     [`${API}/platform/bad.ts`, "platform-no-modules"],
     [`${MOBILE}/features/a/bad.ts`, "mobile-feature-public-api"],

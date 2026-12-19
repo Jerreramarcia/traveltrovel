@@ -92,7 +92,7 @@ module.exports = {
     doNotFollow: { path: "node_modules" },
     exclude: {
       path: [
-        "(?:^|/)(node_modules|dist|\\.expo|\\.wrangler|\\.turbo|generated)/",
+        "(?:^|/)(dist|\\.expo|\\.wrangler|\\.turbo|generated)/",
         "(?:^|/)apps/mobile/(android|ios)/",
       ],
     },
