@@ -100,7 +100,7 @@ Fuera de alcance en esta fase, porque llega cuando un módulo lo necesite:
 
 ---
 
-### Tarea 1: Proveedores gratuitos verificados y cuentas creadas
+### Task 1: Proveedores gratuitos verificados y cuentas creadas
 
 **Archivos:**
 - Crear: `docs/adr/0001-infraestructura-gratuita.md`
@@ -128,7 +128,7 @@ Fuera de alcance en esta fase, porque llega cuando un módulo lo necesite:
 
 ---
 
-### Tarea 2: Monorepo base y calidad compartida
+### Task 2: Monorepo base y calidad compartida
 
 **Archivos:**
 - Crear: `package.json`, `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `tooling/*`), `turbo.json`, `.gitattributes`, `.gitignore`, `.editorconfig`, `.nvmrc` (`24`), `.npmrc`, `README.md`
@@ -149,7 +149,7 @@ Fuera de alcance en esta fase, porque llega cuando un módulo lo necesite:
 
 ---
 
-### Tarea 3: Núcleo compartido (`@app/shared`)
+### Task 3: Núcleo compartido (`@app/shared`)
 
 **Archivos:**
 - Crear: `packages/shared/src/{result.ts,domain-error.ts,version.ts,index.ts}` y `packages/shared/src/version.test.ts`, `result.test.ts`
@@ -187,7 +187,7 @@ it.each(['1.0', 'abc', '', '1.0.0-beta', ' 1.0.0'])('versión inválida %j nunca
 
 ---
 
-### Tarea 4: Fronteras comprobadas (`tooling/boundaries`)
+### Task 4: Fronteras comprobadas (`tooling/boundaries`)
 
 **Archivos:**
 - Crear: `tooling/boundaries/.dependency-cruiser.cjs`, `tooling/boundaries/boundaries.test.ts`, `tooling/boundaries/fixtures/**`
@@ -229,7 +229,7 @@ expect(violationsFrom(result, 'fixtures/apps/api/src/modules/a/domain/clean.ts')
 
 ---
 
-### Tarea 5: Contrato de `sistema` (`@app/contracts`)
+### Task 5: Contrato de `sistema` (`@app/contracts`)
 
 **Archivos:**
 - Crear: `packages/contracts/src/{errors.ts,sistema.ts,index.ts}` y `packages/contracts/src/sistema.test.ts`
@@ -253,7 +253,7 @@ expect(violationsFrom(result, 'fixtures/apps/api/src/modules/a/domain/clean.ts')
 
 ---
 
-### Tarea 6: Esqueleto de la API y módulo `sistema` con adaptador en memoria
+### Task 6: Esqueleto de la API y módulo `sistema` con adaptador en memoria
 
 **Archivos:**
 - Crear: `apps/api/src/platform/{config.ts,errors.ts,observability.ts}`, `apps/api/src/app.ts`
@@ -297,7 +297,7 @@ expect(violationsFrom(result, 'fixtures/apps/api/src/modules/a/domain/clean.ts')
 
 ---
 
-### Tarea 7: Postgres, migraciones y adaptador Drizzle
+### Task 7: Postgres, migraciones y adaptador Drizzle
 
 **Archivos:**
 - Crear: `docker-compose.yml` (servicio `postgres`, imagen `postgres:17`, puerto `5432`, base `app`, usuario y contraseña `app`), `apps/api/drizzle.config.ts`, `apps/api/src/platform/db.ts`, `apps/api/src/modules/sistema/infrastructure/{schema.ts,drizzle-settings-repository.ts}`, `apps/api/drizzle/0000_*.sql`, `apps/api/.env.example`
@@ -319,7 +319,7 @@ expect(violationsFrom(result, 'fixtures/apps/api/src/modules/a/domain/clean.ts')
 
 ---
 
-### Tarea 8: Entrada de Workers, entornos y Sentry en la API
+### Task 8: Entrada de Workers, entornos y Sentry en la API
 
 **Archivos:**
 - Crear: `apps/api/src/main.ts`, `apps/api/wrangler.jsonc`, `apps/api/src/platform/sentry-error-reporter.ts`
@@ -345,7 +345,7 @@ expect(violationsFrom(result, 'fixtures/apps/api/src/modules/a/domain/clean.ts')
 
 ---
 
-### Tarea 9: OpenAPI y cliente tipado
+### Task 9: OpenAPI y cliente tipado
 
 **Archivos:**
 - Crear: `apps/api/src/scripts/generate-openapi.ts`, `packages/contracts/openapi.json` (generado), `packages/contracts/src/generated/openapi.d.ts` (generado), `packages/contracts/src/client.ts`
@@ -367,7 +367,7 @@ expect(violationsFrom(result, 'fixtures/apps/api/src/modules/a/domain/clean.ts')
 
 ---
 
-### Tarea 10: Tokens de diseño y componentes base (`@app/ui`)
+### Task 10: Tokens de diseño y componentes base (`@app/ui`)
 
 **Archivos:**
 - Crear: `packages/ui/src/{tokens.ts,Button.tsx,Card.tsx,Text.tsx,index.ts}`, `packages/ui/jest.config.js` (preset `jest-expo`)
@@ -397,7 +397,7 @@ expect(violationsFrom(result, 'fixtures/apps/api/src/modules/a/domain/clean.ts')
 
 ---
 
-### Tarea 11: App Expo con navegación vacía, i18n, estado de la API y bloqueo por versión
+### Task 11: App Expo con navegación vacía, i18n, estado de la API y bloqueo por versión
 
 **Archivos:**
 - Crear: la app con `create-expo-app` (plantilla de Expo Router con TypeScript) en `apps/mobile`, y después reemplaza su contenido de ejemplo por:
@@ -439,7 +439,7 @@ expect(violationsFrom(result, 'fixtures/apps/api/src/modules/a/domain/clean.ts')
 
 ---
 
-### Tarea 12: CI en GitHub Actions
+### Task 12: CI en GitHub Actions
 
 **Archivos:**
 - Crear: `.github/workflows/ci.yml`
@@ -461,7 +461,7 @@ expect(violationsFrom(result, 'fixtures/apps/api/src/modules/a/domain/clean.ts')
 
 ---
 
-### Tarea 13: Despliegue en staging y prod, builds de la app y cierre de la fase
+### Task 13: Despliegue en staging y prod, builds de la app y cierre de la fase
 
 Esta tarea empieza después de que el usuario haya mergeado la PR de la tarea 12. Se trabaja en una rama nueva, `feat/fase-0-despliegue`.
 
