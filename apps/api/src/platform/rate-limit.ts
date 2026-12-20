@@ -29,7 +29,8 @@ export type RateLimitBinding = { limit(options: { key: string }): Promise<{ succ
 
 /**
  * Límite equivalente en periodos de 60 s: `max(1, ceil(limit * 60 / windowSeconds))`. Con las
- * políticas de identidad (5 por 10 min, 3 por 10 min, 20 por hora) sale 1 por 60 s en todas.
+ * políticas de identidad (5 por 10 min, 3 por 10 min, 20 por hora, 10 por 10 min) sale 1 por
+ * 60 s; `entrar` por IP (5 por 60 s) sale 5.
  */
 export function scaledLimit(limit: number, windowSeconds: number): number {
   return Math.max(1, Math.ceil((limit * 60) / windowSeconds));

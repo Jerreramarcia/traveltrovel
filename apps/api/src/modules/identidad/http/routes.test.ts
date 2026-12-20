@@ -241,7 +241,7 @@ describe("entrar", () => {
   });
 
   it("cuenta por correo e IP: otra IP o otro correo tienen su propio cupo", async () => {
-    const { post } = setup();
+    const { post, clock } = setup();
     for (let i = 0; i < 5; i++) {
       await post("/v1/identidad/entrar", { email: EMAIL, password: "mala-clave-1" });
     }
@@ -251,11 +251,42 @@ describe("entrar", () => {
       { "cf-connecting-ip": "198.51.100.9" },
     );
     expect(otherIp.status).toBe(401);
+    // Pasado el minuto del límite por IP; el del correo (10 min) sigue activo para EMAIL.
+    clock.now += 60 * 1000;
     const otherEmail = await post("/v1/identidad/entrar", {
       email: "otro@example.test",
       password: "mala-clave-1",
     });
     expect(otherEmail.status).toBe(401);
+  });
+
+  it("limita por IP: el sexto entrar en un minuto, aunque cada uno use otro correo, da 429", async () => {
+    const { post, clock } = setup();
+    for (let i = 0; i < 5; i++) {
+      const res = await post("/v1/identidad/entrar", {
+        email: `persona-${String(i)}@example.test`,
+        password: "mala-clave-1",
+      });
+      expect(res.status).toBe(401);
+    }
+    const sixth = await post("/v1/identidad/entrar", {
+      email: "persona-5@example.test",
+      password: "mala-clave-1",
+    });
+    expect(sixth.status).toBe(429);
+    expect(await errorCode(sixth)).toBe("RATE_LIMITED");
+    const otherIp = await post(
+      "/v1/identidad/entrar",
+      { email: "persona-5@example.test", password: "mala-clave-1" },
+      { "cf-connecting-ip": "198.51.100.9" },
+    );
+    expect(otherIp.status).toBe(401);
+    clock.now += 60 * 1000;
+    const later = await post("/v1/identidad/entrar", {
+      email: "persona-6@example.test",
+      password: "mala-clave-1",
+    });
+    expect(later.status).toBe(401);
   });
 
   it("503 AUTH_PROVIDER_UNAVAILABLE si el proveedor cae", async () => {

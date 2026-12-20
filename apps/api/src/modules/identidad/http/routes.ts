@@ -52,6 +52,12 @@ const ATTEMPTS = { limit: 5, windowSeconds: TEN_MINUTES };
 /** Envíos de correo: por correo y, aparte, por IP. */
 const SENDS_PER_EMAIL = { limit: 3, windowSeconds: TEN_MINUTES };
 const SENDS_PER_IP = { limit: 20, windowSeconds: ONE_HOUR };
+/**
+ * `entrar` por IP, además de por correo e IP: Neon Auth no limita por IP detrás del Worker
+ * (medido en staging, ADR 0003), así que sin esto una IP podría probar contraseñas con muchos
+ * correos distintos.
+ */
+const SIGN_INS_PER_IP = { limit: 5, windowSeconds: 60 };
 /** `salir` no lleva Bearer: por IP, para que no sea un camino libre hacia Neon. */
 const LOGOUTS_PER_IP = { limit: 10, windowSeconds: TEN_MINUTES };
 
@@ -63,6 +69,7 @@ export const IDENTIDAD_RATE_POLICIES = {
   attempts: ATTEMPTS,
   sendsPerEmail: SENDS_PER_EMAIL,
   sendsPerIp: SENDS_PER_IP,
+  signInsPerIp: SIGN_INS_PER_IP,
   logoutsPerIp: LOGOUTS_PER_IP,
 } as const;
 
@@ -167,6 +174,7 @@ export function registerIdentidadRoutes(app: OpenAPIHono, deps: IdentidadRoutesD
 
   app.openapi(loginRoute, async (c) => {
     const { email, password } = c.req.valid("json");
+    await allow(`entrar:ip:${clientIp(c)}`, SIGN_INS_PER_IP);
     await limitAttempts("entrar", email, clientIp(c));
     const session = unwrap(await useCases.signIn(useCaseDeps, email, password));
     return c.json(await toSession(session), 200);
