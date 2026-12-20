@@ -1,6 +1,12 @@
 import { formatDuration, formatMoney, formatStopTime, formatTravel } from "./format";
 
 describe("formatTravel", () => {
+  it("keeps the minutes above 3 km when asked to (Hoy)", () => {
+    expect(formatTravel({ distanceMeters: 5400, minutes: 70 }, { alwaysMinutes: true })).toBe(
+      "≈ 5,4 km · 70 min a pie",
+    );
+  });
+
   it("shows distance and minutes up to 3 km", () => {
     expect(formatTravel({ distanceMeters: 1200, minutes: 15 })).toBe("≈ 1,2 km · 15 min a pie");
   });

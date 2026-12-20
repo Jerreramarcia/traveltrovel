@@ -1,4 +1,4 @@
-import { nowAndNext, nowInZone } from "@app/shared";
+import { nowInZone } from "@app/shared";
 import { Button, colors, fonts, radius, spacing, Text } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -8,7 +8,7 @@ import type { Stop, Trip } from "./api";
 import { formatStopTime, formatTravel } from "./format";
 import { LocationPanel } from "./LocationPanel";
 import { openInMaps } from "./openInMaps";
-import { leaveInMinutes } from "./today";
+import { leaveInMinutes, pickNowAndNext } from "./today";
 import { tripPhase } from "./tripDates";
 import { useDeviceLocation } from "./useDeviceLocation";
 import { TripFrame, WithTrip } from "./ui";
@@ -75,10 +75,7 @@ function TodayDay({ stops, time }: { stops: Stop[]; time: string }) {
   // «Saltar» solo vive en este estado: el itinerario no cambia.
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
 
-  const remaining = stops.filter((stop) => !skipped.has(stop.id));
-  const { nowId, nextId } = nowAndNext(remaining, time);
-  const current = remaining.find((stop) => stop.id === nowId) ?? null;
-  const next = remaining.find((stop) => stop.id === nextId) ?? null;
+  const { current, next } = pickNowAndNext(stops, time, skipped);
 
   // Con ubicación, el traslado sale de donde está la persona; si no, de la parada anterior.
   const fromPhone = location.status === "granted" && location.coords !== null;
@@ -142,7 +139,9 @@ function TodayDay({ stops, time }: { stops: Stop[]; time: string }) {
             </NativeText>
             {travel !== null ? (
               <>
-                <NativeText style={styles.meta}>{formatTravel(travel)}</NativeText>
+                <NativeText style={styles.meta}>
+                  {formatTravel(travel, { alwaysMinutes: true })}
+                </NativeText>
                 {next.startTime !== null ? (
                   <NativeText style={styles.leave}>
                     {leaveText(

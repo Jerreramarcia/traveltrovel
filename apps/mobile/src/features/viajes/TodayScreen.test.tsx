@@ -267,6 +267,28 @@ describe("TodayScreen · acciones", () => {
   });
 });
 
+describe("TodayScreen · paradas sin hora", () => {
+  it("shows an untimed stop as «Después» without «Sal en»", async () => {
+    at("2026-10-14T04:22:00Z");
+    const free = stopFixture({ ...named(5, "Paseo libre", 35.01), startTime: null });
+    installFakeApi({
+      [route]: () =>
+        reply(
+          200,
+          tripWithStops([museo, free, te], {
+            timeZone: "Asia/Tokyo",
+            startDate: "2026-10-14",
+            endDate: "2026-10-17",
+            dayCount: 4,
+          }),
+        ),
+    });
+    await renderApp(<TodayScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Paseo libre")).toBeTruthy();
+    expect(screen.queryByText(/Sal en|Ya deberías/)).toBeNull();
+  });
+});
+
 describe("TodayScreen · privacidad", () => {
   it("never passes the phone's position to the console or to Sentry", async () => {
     mockPermission(true, true);

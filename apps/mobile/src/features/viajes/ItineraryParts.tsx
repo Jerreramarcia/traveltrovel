@@ -51,7 +51,7 @@ export function PlanTodayTabs({ onToday }: { onToday: () => void }) {
     <View accessibilityLabel={t("viajes.itinerary.tabsLabel")} style={styles.tabs}>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ selected: true }}
+        accessibilityState={{ selected: true, disabled: true }}
         style={[styles.tab, styles.tabSelected]}
       >
         <NativeText style={[styles.tabLabel, styles.tabLabelSelected]}>

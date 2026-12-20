@@ -22,18 +22,22 @@ export function formatMoney(money: Money): string {
 }
 
 /** `≈ 1,2 km · 15 min a pie`; por encima de 3 km solo `≈ 5,4 km`. */
-export function formatTravel({
-  distanceMeters,
-  minutes,
-}: {
-  distanceMeters: number;
-  minutes: number;
-}) {
+export function formatTravel(
+  {
+    distanceMeters,
+    minutes,
+  }: {
+    distanceMeters: number;
+    minutes: number;
+  },
+  /** «Hoy» usa siempre los minutos, también por encima de 3 km. */
+  { alwaysMinutes = false }: { alwaysMinutes?: boolean } = {},
+) {
   const distance =
     distanceMeters < 1000
       ? `${String(Math.round(distanceMeters / 10) * 10)} m`
       : `${withComma(String(Math.round(distanceMeters / 100) / 10))} km`;
-  return distanceMeters > WALK_MINUTES_LIMIT_METERS
+  return distanceMeters > WALK_MINUTES_LIMIT_METERS && !alwaysMinutes
     ? `≈ ${distance}`
     : `≈ ${distance} · ${String(minutes)} min a pie`;
 }
