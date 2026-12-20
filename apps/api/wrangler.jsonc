@@ -41,9 +41,8 @@
       "name": "app-api-production",
       "vars": {
         "ENVIRONMENT": "production",
-        // TODO(tarea 13): al habilitar Neon Auth en la rama production, añadir aquí
-        // NEON_AUTH_URL ("https://<endpoint>.neonauth.…/neondb/auth") y
-        // NEON_AUTH_JWKS_URL ("<NEON_AUTH_URL>/.well-known/jwks.json"). Sin ellas la API no arranca.
+        "NEON_AUTH_URL": "https://ep-late-dawn-bgie257w.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth",
+        "NEON_AUTH_JWKS_URL": "https://ep-late-dawn-bgie257w.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json",
         "AUTH_ORIGIN": "https://app-api-production.jerreramarcia.workers.dev",
       },
       // Rate Limiting de Workers (ADR 0003): aproximado y solo con periodos de 10 o 60 s. Un binding

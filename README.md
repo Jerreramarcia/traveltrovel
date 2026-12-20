@@ -90,8 +90,12 @@ Configuración necesaria en GitHub (sus valores no están en el repo):
 
 Secretos de identidad del Worker (fase 1), en `staging` y en `production`:
 
-- `AUTH_ADMIN_EMAIL` y `AUTH_ADMIN_PASSWORD`: la cuenta de servicio de Neon Auth con rol `admin` (ADR 0003). Se cargan a mano con `pnpm --filter @app/api exec wrangler secret put <NOMBRE> --env <staging|production>`.
-- `AUTH_STATE_SECRET`: clave HMAC que firma el `state` de la vuelta de Google. Se genera y se carga sin mostrarla con `node scripts/set-auth-state-secret.mjs staging` (y `production`). Sin ella la API responde 500 en todas las rutas.
+- `AUTH_ADMIN_EMAIL` y `AUTH_ADMIN_PASSWORD`: la cuenta de servicio de Neon Auth con rol `admin` (ADR 0003).
+- `AUTH_STATE_SECRET`: clave HMAC que firma el `state` de la vuelta de Google. Sin ella la API responde 500 en todas las rutas.
+
+Los tres se preparan de una vez, sin mostrar ningún valor, con `node scripts/setup-auth-secrets.mjs <staging|production> <correo-de-servicio>`: da de alta la cuenta de servicio con una contraseña aleatoria, le asigna el rol `admin` y carga los secretos en el Worker. Para rotar solo `AUTH_STATE_SECRET`: `node scripts/set-auth-state-secret.mjs <staging|production>`.
+
+Secretos del CI para el contrato de `NeonAuthProvider` (job `auth-contract`, rama `ci-auth` de Neon): `NEON_AUTH_URL_CI`, `NEON_AUTH_JWKS_URL_CI` y `DATABASE_URL_CI_AUTH`. Se cargan con `node scripts/setup-auth-secrets.mjs ci`. Sin ellos el job falla en las PRs del propio repo.
 
 Acción del usuario: configura el entorno `production` de GitHub con revisores obligatorios (Settings > Environments). Cualquiera con permiso de escritura puede subir una etiqueta `v*`, y eso despliega a producción.
 
