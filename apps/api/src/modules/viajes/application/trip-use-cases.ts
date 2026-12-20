@@ -24,7 +24,11 @@ function statusOf(trip: Trip, now: Date): TripStatus {
 }
 
 /** Carga el viaje; si no existe o no es de esa persona, el mismo 404. */
-async function loadOwned(repo: TripRepository, profileId: string, tripId: string): Promise<Trip> {
+export async function loadOwned(
+  repo: TripRepository,
+  profileId: string,
+  tripId: string,
+): Promise<Trip> {
   const trip = await repo.findById(tripId);
   if (!trip || !canAccessTrip(trip, profileId)) throw notFound();
   return trip;
@@ -127,32 +131,38 @@ export async function updateTrip(
   tripId: string,
   patch: TripPatchInput,
 ): Promise<TripDetails> {
-  const current = await loadOwned(deps.repo, profileId, tripId);
-  const startDate = patch.startDate ?? current.startDate;
-  const endDate = patch.endDate ?? current.endDate;
-  validateTripDates(startDate, endDate);
+  // Comprobar los días y guardar van en la misma transacción que las paradas nuevas leen.
+  return await deps.repo.withTransaction(async (repo) => {
+    const current = await loadOwned(repo, profileId, tripId);
+    const startDate = patch.startDate ?? current.startDate;
+    const endDate = patch.endDate ?? current.endDate;
+    validateTripDates(startDate, endDate);
 
-  const stops = await deps.repo.getStops(tripId);
-  const dayCount = daysBetween(startDate, endDate) + 1;
-  const days = [...new Set(stops.filter((s) => s.dayNumber > dayCount).map((s) => s.dayNumber))];
-  if (days.length > 0) {
-    throw new DomainError("TRIP_DAYS_HAVE_STOPS", "Hay paradas en los días que se quitarían", 409, {
-      days: days.sort((a, b) => a - b),
-    });
-  }
+    const stops = await repo.getStops(tripId);
+    const dayCount = daysBetween(startDate, endDate) + 1;
+    const days = [...new Set(stops.filter((s) => s.dayNumber > dayCount).map((s) => s.dayNumber))];
+    if (days.length > 0) {
+      throw new DomainError(
+        "TRIP_DAYS_HAVE_STOPS",
+        "Hay paradas en los días que se quitarían",
+        409,
+        { days: days.sort((a, b) => a - b) },
+      );
+    }
 
-  const destination = patch.destination ?? current.destination;
-  const updated: Trip = {
-    ...current,
-    name: patch.name ?? current.name,
-    destination,
-    timeZone: patch.destination ? deps.timeZones.zoneAt(destination) : current.timeZone,
-    startDate,
-    endDate,
-    updatedAt: deps.now(),
-  };
-  if (!(await deps.repo.update(updated))) throw notFound();
-  return { trip: updated, status: statusOf(updated, deps.now()), stops };
+    const destination = patch.destination ?? current.destination;
+    const updated: Trip = {
+      ...current,
+      name: patch.name ?? current.name,
+      destination,
+      timeZone: patch.destination ? deps.timeZones.zoneAt(destination) : current.timeZone,
+      startDate,
+      endDate,
+      updatedAt: deps.now(),
+    };
+    if (!(await repo.update(updated))) throw notFound();
+    return { trip: updated, status: statusOf(updated, deps.now()), stops };
+  });
 }
 
 async function setArchived(

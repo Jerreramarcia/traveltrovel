@@ -169,6 +169,15 @@ export class DrizzleTripRepository implements TripRepository {
     return rows.map(toStop);
   }
 
+  async stopExists(stopId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: stops.id })
+      .from(stops)
+      .where(eq(stops.id, stopId))
+      .limit(1);
+    return rows.length > 0;
+  }
+
   async replaceDayStops(tripId: string, dayNumbers: number[], input: Stop[]): Promise<void> {
     for (const stop of input) {
       if (stop.tripId !== tripId || !dayNumbers.includes(stop.dayNumber)) {

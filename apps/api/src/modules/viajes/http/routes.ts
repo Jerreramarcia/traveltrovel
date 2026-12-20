@@ -1,9 +1,13 @@
 import {
   archiveTripRoute,
+  createStopRoute,
   createTripRoute,
+  deleteStopRoute,
   deleteTripRoute,
   getTripRoute,
   listTripsRoute,
+  moveStopRoute,
+  patchStopRoute,
   patchTripRoute,
   reopenTripRoute,
   type Trip as TripResponse,
@@ -15,10 +19,11 @@ import { requireAuth, type AuthenticatedUser } from "../../../platform/auth-midd
 import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { AccountDeleted, AuthProvider } from "../../identidad/index.js";
-import type { TimeZoneLookup } from "../../lugares/index.js";
+import type { TimeZoneLookup, TravelTimeEstimator } from "../../lugares/index.js";
 import { currentProfile, requireProfile, type EnsureProfileDeps } from "../../perfil/index.js";
 import type { Stop } from "../domain/trip.js";
 import { registerTripExport } from "../application/trip-export.js";
+import { addStop, deleteStop, moveStopTo, updateStop } from "../application/stop-use-cases.js";
 import type { TripRepository } from "../application/trip-repository.js";
 import {
   archiveTrip,
@@ -35,6 +40,8 @@ import {
 export type ViajesRoutesDeps = {
   repo: TripRepository;
   timeZones: TimeZoneLookup;
+  /** Calcula el traslado entre paradas consecutivas. */
+  estimator: TravelTimeEstimator;
   auth: AuthProvider;
   events: EventBus;
   /** Aquí registra `viajes` su sección de la descarga de datos. */
@@ -91,6 +98,7 @@ export function registerViajesRoutes(app: OpenAPIHono, deps: ViajesRoutesDeps): 
   const useCaseDeps = {
     repo: deps.repo,
     timeZones: deps.timeZones,
+    estimator: deps.estimator,
     now: deps.now ?? (() => new Date()),
   };
 
@@ -152,5 +160,31 @@ export function registerViajesRoutes(app: OpenAPIHono, deps: ViajesRoutesDeps): 
   app.openapi(reopenTripRoute, async (c) => {
     const { tripId } = c.req.valid("param");
     return c.json(tripOf(await reopenTrip(useCaseDeps, currentProfile(c).id, tripId)), 200);
+  });
+
+  app.openapi(createStopRoute, async (c) => {
+    const { tripId } = c.req.valid("param");
+    const input = c.req.valid("json");
+    return c.json(tripOf(await addStop(useCaseDeps, currentProfile(c).id, tripId, input)), 201);
+  });
+
+  app.openapi(patchStopRoute, async (c) => {
+    const { tripId, stopId } = c.req.valid("param");
+    const patch = c.req.valid("json");
+    const details = await updateStop(useCaseDeps, currentProfile(c).id, tripId, stopId, patch);
+    return c.json(tripOf(details), 200);
+  });
+
+  app.openapi(deleteStopRoute, async (c) => {
+    const { tripId, stopId } = c.req.valid("param");
+    const details = await deleteStop(useCaseDeps, currentProfile(c).id, tripId, stopId);
+    return c.json(tripOf(details), 200);
+  });
+
+  app.openapi(moveStopRoute, async (c) => {
+    const { tripId, stopId } = c.req.valid("param");
+    const target = c.req.valid("json");
+    const details = await moveStopTo(useCaseDeps, currentProfile(c).id, tripId, stopId, target);
+    return c.json(tripOf(details), 200);
   });
 }

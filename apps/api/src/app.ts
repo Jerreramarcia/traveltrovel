@@ -107,6 +107,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
     timeZones: deps.timeZones,
+    estimator: deps.travelEstimator,
     auth: deps.auth,
     events: deps.events,
     dataExport,

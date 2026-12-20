@@ -48,6 +48,10 @@ export class InMemoryTripRepository implements TripRepository {
     return Promise.resolve(this.stopsOf(tripId));
   }
 
+  stopExists(stopId: string): Promise<boolean> {
+    return Promise.resolve(this.state.stops.has(stopId));
+  }
+
   replaceDayStops(tripId: string, dayNumbers: number[], stops: Stop[]): Promise<void> {
     for (const stop of stops) {
       if (stop.tripId !== tripId || !dayNumbers.includes(stop.dayNumber)) {

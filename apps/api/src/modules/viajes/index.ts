@@ -11,6 +11,14 @@ export {
   updateTrip,
   type TripDeps,
 } from "./application/trip-use-cases.js";
+export {
+  addStop,
+  deleteStop,
+  moveStopTo,
+  updateStop,
+  withTravel,
+  type StopDeps,
+} from "./application/stop-use-cases.js";
 export { registerViajesRoutes, type ViajesRoutesDeps } from "./http/routes.js";
 export { InMemoryTripRepository } from "./infrastructure/in-memory-trip-repository.js";
 export { DrizzleTripRepository } from "./infrastructure/drizzle-trip-repository.js";

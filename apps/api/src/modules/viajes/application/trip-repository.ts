@@ -13,6 +13,8 @@ export interface TripRepository {
   deleteByOwner(ownerProfileId: string): Promise<number>;
   /** Por día y posición ascendentes. */
   getStops(tripId: string): Promise<Stop[]>;
+  /** Si hay una parada con ese id en cualquier viaje (para distinguir un reintento de un choque de id). */
+  stopExists(stopId: string): Promise<boolean>;
   /**
    * Sustituye de forma atómica las paradas de `dayNumbers` por `stops`; las de otros días no
    * se tocan. Cada parada debe ser del viaje y de uno de esos días (si no, lanza `Error`).

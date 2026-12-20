@@ -252,6 +252,18 @@ export function describeTripRepositoryContract(
       expect((await repo.getStops(trip.id))[0]?.estimatedCost).toEqual(stop.estimatedCost);
     });
 
+    it("tells whether a stop id exists in any trip", async () => {
+      const { repo } = await create();
+      const trip = newTrip();
+      await repo.insert(trip);
+      const stop = newStop(trip.id, 1, 0);
+      expect(await repo.stopExists(stop.id)).toBe(false);
+      await repo.replaceDayStops(trip.id, [1], [stop]);
+      expect(await repo.stopExists(stop.id)).toBe(true);
+      await repo.replaceDayStops(trip.id, [1], []);
+      expect(await repo.stopExists(stop.id)).toBe(false);
+    });
+
     it("rejects a stop of another trip or day, and changes nothing", async () => {
       const { repo } = await create();
       const trip = newTrip();
