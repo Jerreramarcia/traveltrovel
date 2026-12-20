@@ -47,6 +47,7 @@ async function pickDate(label: "Inicio" | "Fin", iso: string) {
 
 async function chooseDestination(text = "Kioto") {
   await fireEvent.changeText(screen.getByLabelText("Destino"), text);
+  await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
   await fireEvent.press(await screen.findByRole("button", { name: /Kioto, Japón/ }));
 }
 
@@ -74,18 +75,50 @@ describe("TripFormScreen (crear)", () => {
     expect(await screen.findByText("Un viaje dura 90 días como máximo")).toBeTruthy();
   });
 
-  it("searches after 3 characters and shows the attribution", async () => {
+  it("shows the attribution and does not search while typing", async () => {
     const calls = installFakeApi({ "GET /v1/lugares/buscar": places });
     await renderApp(<TripFormScreen />);
-    expect(screen.getByText("© OpenStreetMap · Búsqueda: Photon")).toBeTruthy();
+    expect(screen.getByText("© OpenStreetMap · Búsqueda: Nominatim")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Destino"), "Ki");
+    await fireEvent.changeText(screen.getByLabelText("Destino"), "Kioto");
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 450);
     });
     expect(callOf(calls, "GET /v1/lugares/buscar")).toBeUndefined();
+  });
+
+  it("searches once on «Buscar», keeps the results while typing and does not search under 3 characters", async () => {
+    const calls = installFakeApi({ "GET /v1/lugares/buscar": places });
+    await renderApp(<TripFormScreen />);
+    const searches = () => calls.filter((c) => c.key === "GET /v1/lugares/buscar");
+    await fireEvent.changeText(screen.getByLabelText("Destino"), "Ki");
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
+    expect(searches()).toHaveLength(0);
     await fireEvent.changeText(screen.getByLabelText("Destino"), "Kioto");
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
     expect(await screen.findByRole("button", { name: /Kioto, Japón/ })).toBeTruthy();
-    expect(callOf(calls, "GET /v1/lugares/buscar")?.search).toContain("q=Kioto");
+    expect(searches()).toHaveLength(1);
+    expect(searches()[0]?.search).toContain("q=Kioto");
+    // Teclear después no lanza peticiones y los resultados siguen ahí.
+    await fireEvent.changeText(screen.getByLabelText("Destino"), "Kioto cen");
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 450);
+    });
+    expect(searches()).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Kioto, Japón/ })).toBeTruthy();
+    // Vaciar el texto limpia los resultados.
+    await fireEvent.changeText(screen.getByLabelText("Destino"), "");
+    expect(screen.queryByRole("button", { name: /Kioto, Japón/ })).toBeNull();
+  });
+
+  it("also searches when pressing Intro on the keyboard", async () => {
+    const calls = installFakeApi({ "GET /v1/lugares/buscar": places });
+    await renderApp(<TripFormScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Destino"), "Kioto");
+    expect(callOf(calls, "GET /v1/lugares/buscar")).toBeUndefined();
+    await fireEvent(screen.getByLabelText("Destino"), "submitEditing");
+    expect(await screen.findByRole("button", { name: /Kioto, Japón/ })).toBeTruthy();
+    expect(screen.getByLabelText("Destino").props.returnKeyType).toBe("search");
   });
 
   it("creates the trip with a client id and opens its itinerary", async () => {

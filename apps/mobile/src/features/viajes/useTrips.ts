@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
 import {
@@ -151,32 +151,21 @@ export function useDeleteTrip(tripId: string) {
   }, [queryClient, tripId]);
 }
 
-const SEARCH_DELAY_MS = 300;
-const SEARCH_MIN_CHARS = 3;
+/** Mínimo de caracteres para buscar un sitio. */
+export const SEARCH_MIN_CHARS = 3;
 
 /**
- * Búsqueda de sitios: espera 300 ms tras la última tecla y no busca con menos de 3 caracteres.
- * Lo buscado y `near` no se guardan ni se registran; la caché vive solo en memoria.
+ * Búsqueda de sitios del término ya enviado (al pulsar «Buscar» o Intro): nunca mientras se
+ * escribe, porque la política de Nominatim no admite autocompletado. Un término vacío o de menos
+ * de 3 caracteres no busca. Lo buscado y `near` no se guardan ni se registran; la caché vive solo
+ * en memoria.
  */
-export function useSearchPlaces(query: string, near?: { lat: number; lng: number }) {
+export function useSearchPlaces(submitted: string, near?: { lat: number; lng: number }) {
   const { status } = useSession();
-  const [term, setTerm] = useState("");
-  const trimmed = query.trim();
-  useEffect(() => {
-    if (trimmed.length < SEARCH_MIN_CHARS) {
-      setTerm("");
-      return;
-    }
-    const timer = setTimeout(() => {
-      setTerm(trimmed);
-    }, SEARCH_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [trimmed]);
+  const term = submitted.trim();
   return useQuery({
     queryKey: ["lugares", "buscar", term, near?.lat, near?.lng],
-    enabled: status === "signedIn" && term !== "",
+    enabled: status === "signedIn" && term.length >= SEARCH_MIN_CHARS,
     staleTime: 60_000,
     queryFn: async (): Promise<Place[]> => unwrap(await searchPlaces(term, near)).places,
   });

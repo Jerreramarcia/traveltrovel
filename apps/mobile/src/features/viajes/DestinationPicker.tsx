@@ -1,10 +1,10 @@
-import { colors, fonts, radius, spacing } from "@app/ui";
+import { Button, colors, fonts, radius, spacing } from "@app/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, TextAction, TextField } from "../identidad";
 import type { Place } from "./api";
-import { ApiFailure, useSearchPlaces } from "./useTrips";
+import { ApiFailure, SEARCH_MIN_CHARS, useSearchPlaces } from "./useTrips";
 
 type DestinationPickerProps = {
   value: Place | undefined;
@@ -18,7 +18,40 @@ type DestinationPickerProps = {
   hint?: string;
 };
 
-/** Un sitio buscado por nombre, con la atribución obligatoria de OpenStreetMap y Photon. */
+/**
+ * Texto escrito y término enviado. La búsqueda solo se lanza al enviar (botón «Buscar» o Intro),
+ * nunca al teclear: la política de Nominatim no admite autocompletado. Los resultados se quedan
+ * hasta el siguiente envío o hasta vaciar el texto.
+ */
+export function useSubmittedSearch() {
+  const [text, setText] = useState("");
+  const [submitted, setSubmitted] = useState("");
+  const canSubmit = text.trim().length >= SEARCH_MIN_CHARS;
+  return {
+    text,
+    submitted,
+    canSubmit,
+    onChangeText: (value: string) => {
+      setText(value);
+      if (value.trim() === "") setSubmitted("");
+    },
+    submit: () => {
+      if (canSubmit) setSubmitted(text.trim());
+    },
+    reset: () => {
+      setText("");
+      setSubmitted("");
+    },
+  };
+}
+
+/** Botón «Buscar» de la búsqueda de sitios. */
+export function SearchButton({ onPress, disabled }: { onPress: () => void; disabled: boolean }) {
+  const { t } = useTranslation();
+  return <Button label={t("viajes.picker.submit")} disabled={disabled} onPress={onPress} />;
+}
+
+/** Un sitio buscado por nombre, con la atribución obligatoria de OpenStreetMap y Nominatim. */
 export function DestinationPicker({
   value,
   onChange,
@@ -29,7 +62,7 @@ export function DestinationPicker({
 }: DestinationPickerProps) {
   const { t } = useTranslation();
   const fieldLabel = label ?? t("viajes.form.destination");
-  const [text, setText] = useState("");
+  const search = useSubmittedSearch();
 
   if (value !== undefined) {
     return (
@@ -58,15 +91,18 @@ export function DestinationPicker({
       <TextField
         label={fieldLabel}
         hint={hint ?? t("viajes.picker.search")}
-        value={text}
-        onChangeText={setText}
+        value={search.text}
+        onChangeText={search.onChangeText}
+        returnKeyType="search"
+        onSubmitEditing={search.submit}
         error={error}
       />
+      <SearchButton onPress={search.submit} disabled={!search.canSubmit} />
       <SearchResults
-        query={text}
+        term={search.submitted}
         {...(near === undefined ? {} : { near })}
         onPick={(place) => {
-          setText("");
+          search.reset();
           onChange(place);
         }}
       />
@@ -74,21 +110,21 @@ export function DestinationPicker({
   );
 }
 
-/** Resultados de buscar `query` (desde 3 caracteres) con la atribución obligatoria. */
+/** Resultados de buscar el término ya enviado (desde 3 caracteres) con la atribución obligatoria. */
 export function SearchResults({
-  query,
+  term,
   near,
   onPick,
 }: {
-  query: string;
+  term: string;
   near?: { lat: number; lng: number };
   onPick: (place: Place) => void;
 }) {
   const { t } = useTranslation();
-  const search = useSearchPlaces(query, near);
+  const search = useSearchPlaces(term, near);
   return (
     <>
-      {query.trim().length >= 3 ? (
+      {term.trim().length >= SEARCH_MIN_CHARS ? (
         <View style={styles.results}>
           {search.isError ? (
             <FieldError message={t(failureKey(search.error))} />

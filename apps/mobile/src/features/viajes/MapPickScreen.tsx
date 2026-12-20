@@ -75,7 +75,7 @@ function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Poin
   const confirm = async () => {
     setBusy(true);
     setError(null);
-    // Las coordenadas del pin solo viajan a nuestra API; no se guardan ni se registran. Si Photon
+    // Las coordenadas del pin solo viajan a nuestra API; no se guardan ni se registran. Si el geocodificador
     // no sabe nada ahí, el servidor devuelve un sitio con las coordenadas como nombre (`source: map`).
     const result = await reversePlace(pin.lat, pin.lng);
     setBusy(false);

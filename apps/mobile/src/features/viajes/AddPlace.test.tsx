@@ -55,8 +55,9 @@ describe("AddPlaceScreen", () => {
     });
     await renderApp(<AddPlaceScreen tripId={TRIP_ID} day={1} />);
     await fireEvent.changeText(await screen.findByLabelText("Sitio"), "Fushimi");
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
     const result = await screen.findByRole("button", { name: /Fushimi Inari, Fushimi, Kioto/ });
-    expect(screen.getByText("© OpenStreetMap · Búsqueda: Photon")).toBeTruthy();
+    expect(screen.getByText("© OpenStreetMap · Búsqueda: Nominatim")).toBeTruthy();
     await fireEvent.press(result);
 
     await fireEvent.press(screen.getByRole("tab", { name: "Día 2" }));
@@ -86,6 +87,7 @@ describe("AddPlaceScreen", () => {
     });
     await renderApp(<AddPlaceScreen tripId={TRIP_ID} day={3} />);
     await fireEvent.changeText(await screen.findByLabelText("Sitio"), "Kioto");
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
     await fireEvent.press(await screen.findByRole("button", { name: /Kioto, Japón/ }));
     expect(screen.getByRole("tab", { name: "Día 3" }).props.accessibilityState).toMatchObject({
       selected: true,
@@ -105,6 +107,7 @@ describe("AddPlaceScreen", () => {
     });
     await renderApp(<AddPlaceScreen tripId={TRIP_ID} day={1} />);
     await fireEvent.changeText(await screen.findByLabelText("Sitio"), "Kioto");
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
     await fireEvent.press(await screen.findByRole("button", { name: /Kioto, Japón/ }));
     await waitFor(() => {
       expect(screen.getByRole("radio", { name: "JPY" }).props.accessibilityState).toMatchObject({
@@ -137,6 +140,7 @@ describe("AddPlaceScreen", () => {
     });
     await renderApp(<AddPlaceScreen tripId={TRIP_ID} day={1} />);
     await fireEvent.changeText(await screen.findByLabelText("Sitio"), "Kioto");
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
     await fireEvent.press(await screen.findByRole("button", { name: /Kioto, Japón/ }));
     await fireEvent.press(screen.getByRole("button", { name: "Añadir parada" }));
     expect(
@@ -184,8 +188,9 @@ describe("PasteLinkScreen", () => {
       await screen.findByLabelText("Dirección o enlace"),
       "Fukakusa Yabunouchicho, Kioto",
     );
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
     const result = await screen.findByRole("button", { name: /Fushimi Inari Taisha/ });
-    expect(screen.getByText("© OpenStreetMap · Búsqueda: Photon")).toBeTruthy();
+    expect(screen.getByText("© OpenStreetMap · Búsqueda: Nominatim")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Buscar sitio" })).toBeNull();
     await fireEvent.press(result);
     await fireEvent.press(await screen.findByRole("button", { name: "Añadir parada" }));
@@ -195,6 +200,23 @@ describe("PasteLinkScreen", () => {
       });
     });
     expect(callOf(calls, "POST /v1/lugares/enlace")).toBeUndefined();
+  });
+
+  it("does not search a written address while typing; Intro submits it", async () => {
+    const calls = installFakeApi({
+      [tripRoute]: () => reply(200, base()),
+      "GET /v1/lugares/buscar": () => reply(200, { places: [fushimi] }),
+    });
+    await renderApp(<PasteLinkScreen tripId={TRIP_ID} day={1} />);
+    const field = await screen.findByLabelText("Dirección o enlace");
+    await fireEvent.changeText(field, "Fukakusa");
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 450);
+    });
+    expect(callOf(calls, "GET /v1/lugares/buscar")).toBeUndefined();
+    await fireEvent(field, "submitEditing");
+    expect(await screen.findByRole("button", { name: /Fushimi Inari Taisha/ })).toBeTruthy();
+    expect(calls.filter((c) => c.key === "GET /v1/lugares/buscar")).toHaveLength(1);
   });
 
   it("reads the clipboard only when «Pegar del portapapeles» is pressed", async () => {

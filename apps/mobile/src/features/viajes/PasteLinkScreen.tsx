@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, TextAction, TextField } from "../identidad";
 import { resolvePlaceLink, type Place, type Trip } from "./api";
-import { SearchResults } from "./DestinationPicker";
+import { SearchButton, SearchResults, useSubmittedSearch } from "./DestinationPicker";
 import { StopForm } from "./StopForm";
 import { PlaceCard, TripFrame, WithTrip } from "./ui";
 
@@ -20,7 +20,8 @@ export function PasteLinkScreen({ tripId, day }: { tripId: string; day: number }
 function PasteLink({ trip, day }: { trip: Trip; day: number }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const [text, setText] = useState("");
+  const { text, submitted, canSubmit, onChangeText, submit } = useSubmittedSearch();
+  const setText = onChangeText;
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<Place | null>(null);
   const [chosen, setChosen] = useState<Place | null>(null);
@@ -86,6 +87,11 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
               setFound(null);
               setFailure(null);
             }}
+            returnKeyType="search"
+            onSubmitEditing={() => {
+              if (isLink) void search();
+              else submit();
+            }}
             autoCapitalize="none"
           />
           <TextAction
@@ -103,11 +109,14 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
               }}
             />
           ) : (
-            <SearchResults
-              query={text}
-              near={{ lat: trip.destination.lat, lng: trip.destination.lng }}
-              onPick={setChosen}
-            />
+            <>
+              <SearchButton onPress={submit} disabled={!canSubmit} />
+              <SearchResults
+                term={submitted}
+                near={{ lat: trip.destination.lat, lng: trip.destination.lng }}
+                onPick={setChosen}
+              />
+            </>
           )}
           {failure !== null ? <FieldError message={t(`viajes.pasteLink.${failure}`)} /> : null}
           {failure === "unrecognized" ? (

@@ -49,6 +49,7 @@ describe("app query client", () => {
     });
     await renderApp(<AddPlaceScreen tripId={TRIP_ID} day={1} />, createQueryClient());
     await fireEvent.changeText(await screen.findByLabelText("Sitio"), "Fushimi");
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
     expect(await screen.findByText(/no está disponible ahora/)).toBeTruthy();
     expect(calls.filter((c) => c.key === "GET /v1/lugares/buscar")).toHaveLength(1);
   });

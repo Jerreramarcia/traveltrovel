@@ -17,6 +17,8 @@ type TextFieldProps = {
   keyboardType?: "default" | "email-address" | "numeric";
   autoCapitalize?: "none" | "sentences";
   multiline?: boolean;
+  returnKeyType?: "default" | "search" | "done";
+  onSubmitEditing?: () => void;
   autoComplete?: "email" | "password" | "new-password" | "name" | "off";
   textContentType?: "emailAddress" | "password" | "newPassword" | "name" | "none";
 };
