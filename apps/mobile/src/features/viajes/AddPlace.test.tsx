@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import * as Location from "expo-location";
 import "../../lib/i18n";
-import { profileFixture } from "../perfil/testing";
 import { apiError, installFakeApi, reply, type RecordedCall } from "../../lib/testing";
 import { AddPlaceScreen } from "./AddPlaceScreen";
 import { MapPickScreen } from "./MapPickScreen";
@@ -100,7 +99,7 @@ describe("AddPlaceScreen", () => {
   it("defaults the cost currency to the profile's and posts the cost in that currency", async () => {
     const calls = installFakeApi({
       [tripRoute]: () => reply(200, base()),
-      "GET /v1/perfil/yo": () => reply(200, profileFixture({ currency: "JPY" })),
+      "GET /v1/perfil/yo": () => reply(200, { currency: "JPY" }),
       "GET /v1/lugares/buscar": () => reply(200, { places: [placeFixture()] }),
       [addRoute]: () => reply(201, added()),
     });
