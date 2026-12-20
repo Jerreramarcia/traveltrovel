@@ -1,11 +1,13 @@
 import { createApp } from "./app.js";
 import {
   LinkMapResolver,
+  LocalTimeZoneLookup,
   PhotonGeocoding,
   StraightLineEstimator,
 } from "./modules/lugares/index.js";
 import { NeonAuthProvider } from "./modules/identidad/index.js";
 import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
+import { DrizzleTripRepository } from "./modules/viajes/index.js";
 import { DrizzleAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
 import { loadConfig, type AuthConfig } from "./platform/config.js";
@@ -144,6 +146,8 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           geocoding,
           mapLinks: new LinkMapResolver({ fetch: (input, init) => fetch(input, init), geocoding }),
           travelEstimator: new StraightLineEstimator(),
+          tripRepository: new DrizzleTripRepository(database.db),
+          timeZones: new LocalTimeZoneLookup(),
         });
         const serve = () => app.fetch(request, env, ctx);
 

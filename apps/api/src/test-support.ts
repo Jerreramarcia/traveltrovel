@@ -2,13 +2,16 @@
 import {
   InMemoryGeocoding,
   LinkMapResolver,
+  LocalTimeZoneLookup,
   StraightLineEstimator,
   type Geocoding,
   type MapLinkResolver,
+  type TimeZoneLookup,
   type TravelTimeEstimator,
 } from "./modules/lugares/index.js";
 import { createProfileIdResolver, InMemoryProfileRepository } from "./modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "./modules/soporte-legal/index.js";
+import { InMemoryTripRepository } from "./modules/viajes/index.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import type { ProfileIdResolver } from "./modules/identidad/index.js";
 import type { Config } from "./platform/config.js";
@@ -45,6 +48,8 @@ export type TestIdentidad = {
   geocoding: Geocoding;
   mapLinks: MapLinkResolver;
   travelEstimator: TravelTimeEstimator;
+  tripRepository: InMemoryTripRepository;
+  timeZones: TimeZoneLookup;
   clock: { now: number };
 };
 
@@ -68,6 +73,8 @@ export function testIdentidad(): TestIdentidad {
       geocoding,
     }),
     travelEstimator: new StraightLineEstimator(),
+    tripRepository: new InMemoryTripRepository(),
+    timeZones: new LocalTimeZoneLookup(),
     clock,
   };
 }

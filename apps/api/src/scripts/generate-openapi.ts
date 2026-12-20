@@ -7,8 +7,10 @@ import { InMemoryAuthProvider } from "../modules/identidad/index.js";
 import {
   InMemoryGeocoding,
   LinkMapResolver,
+  LocalTimeZoneLookup,
   StraightLineEstimator,
 } from "../modules/lugares/index.js";
+import { InMemoryTripRepository } from "../modules/viajes/index.js";
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
@@ -53,6 +55,8 @@ const app = createApp({
   geocoding,
   mapLinks: new LinkMapResolver({ fetch, geocoding }),
   travelEstimator: new StraightLineEstimator(),
+  tripRepository: new InMemoryTripRepository(),
+  timeZones: new LocalTimeZoneLookup(),
 });
 
 const document = app.getOpenAPI31Document({

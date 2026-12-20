@@ -6,6 +6,8 @@ export class DomainError extends Error {
     message: string,
     /** Estado HTTP con el que la API responde a este error; 400 por defecto. */
     readonly status: DomainErrorStatus = 400,
+    /** Datos extra para el cliente, que salen en `error.details` de la respuesta. */
+    readonly details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "DomainError";

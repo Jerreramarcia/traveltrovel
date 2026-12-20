@@ -21,6 +21,8 @@ function identidadDeps() {
     geocoding: identidad.geocoding,
     mapLinks: identidad.mapLinks,
     travelEstimator: identidad.travelEstimator,
+    tripRepository: identidad.tripRepository,
+    timeZones: identidad.timeZones,
   };
 }
 
@@ -102,6 +104,16 @@ describe("error handling", () => {
     const res = await app.request("/__test/boom");
     expect(res.status).toBe(500);
     expect(ErrorResponseSchema.parse(await res.json()).error.code).toBe("INTERNAL_ERROR");
+  });
+
+  it("sends the details of a DomainError in error.details", async () => {
+    const { app } = setup();
+    app.get("/__test/details", () => {
+      throw new DomainError("X", "m", 409, { days: [4] });
+    });
+    const res = await app.request("/__test/details");
+    expect(res.status).toBe(409);
+    expect(ErrorResponseSchema.parse(await res.json()).error.details).toEqual({ days: [4] });
   });
 
   it("maps a DomainError to 400 with its code and does not report it", async () => {

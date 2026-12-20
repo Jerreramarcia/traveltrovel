@@ -20,6 +20,8 @@ function setup() {
     geocoding: identidad.geocoding,
     mapLinks: identidad.mapLinks,
     travelEstimator: identidad.travelEstimator,
+    tripRepository: identidad.tripRepository,
+    timeZones: identidad.timeZones,
   });
 }
 

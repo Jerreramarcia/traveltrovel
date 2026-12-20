@@ -74,6 +74,8 @@ export const DataExportSchema = z
       email: EmailSchema,
       loginMethods: z.array(z.enum(["password", "google"])),
     }),
+    // Viajes con sus paradas, tal como los guarda la API (objetos abiertos: no es un contrato de lectura).
+    viajes: z.object({ trips: z.array(z.record(z.string(), z.unknown())) }).optional(),
   })
   .openapi("DataExport");
 export type DataExport = z.infer<typeof DataExportSchema>;

@@ -45,6 +45,8 @@ function setup(options: SetupOptions = {}) {
     geocoding,
     mapLinks: options.links ?? new LinkMapResolver({ fetch: neverFetch, geocoding }),
     travelEstimator: options.estimator ?? new StraightLineEstimator(),
+    tripRepository: identidad.tripRepository,
+    timeZones: identidad.timeZones,
     now: () => identidad.clock.now,
   });
 

@@ -8,8 +8,10 @@ import {
   registerLugaresRoutes,
   type Geocoding,
   type MapLinkResolver,
+  type TimeZoneLookup,
   type TravelTimeEstimator,
 } from "./modules/lugares/index.js";
+import { registerViajesRoutes, type TripRepository } from "./modules/viajes/index.js";
 import { registerPerfilRoutes, type ProfileRepository } from "./modules/perfil/index.js";
 import { registerLegalRoutes, type AcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
@@ -35,6 +37,8 @@ export type AppDeps = {
   geocoding: Geocoding;
   mapLinks: MapLinkResolver;
   travelEstimator: TravelTimeEstimator;
+  tripRepository: TripRepository;
+  timeZones: TimeZoneLookup;
   /** Reloj en ms; solo lo sustituyen los tests. */
   now?: () => number;
 };
@@ -99,6 +103,18 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       repo: deps.profileRepository,
       ...(clock ? { now: () => new Date(clock()) } : {}),
     },
+  });
+  registerViajesRoutes(app, {
+    repo: deps.tripRepository,
+    timeZones: deps.timeZones,
+    auth: deps.auth,
+    events: deps.events,
+    dataExport,
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
+    ...(clock ? { now: () => new Date(clock()) } : {}),
   });
   return app;
 }
