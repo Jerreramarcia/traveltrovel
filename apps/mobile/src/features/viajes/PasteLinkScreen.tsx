@@ -1,10 +1,12 @@
 import { Button, colors, fonts, spacing } from "@app/ui";
+import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, TextAction, TextField } from "../identidad";
 import { resolvePlaceLink, type Place, type Trip } from "./api";
+import { SearchResults } from "./DestinationPicker";
 import { StopForm } from "./StopForm";
 import { PlaceCard, TripFrame, WithTrip } from "./ui";
 
@@ -24,6 +26,8 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
   const [chosen, setChosen] = useState<Place | null>(null);
   const [failure, setFailure] = useState<Outcome | null>(null);
   const base = `/viajes/${trip.id}`;
+  // Un enlace va a `enlace`; una dirección o un nombre escritos, a la búsqueda de sitios.
+  const isLink = /^https?:\/\//i.test(text.trim());
   const initialDay = Math.min(Math.max(day, 1), trip.dayCount);
 
   const search = async () => {
@@ -36,6 +40,14 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
     if (result.ok) setFound(result.data.place);
     else if (result.code === "PLACE_LINK_UNRECOGNIZED") setFailure("unrecognized");
     else setFailure(result.status === 429 ? "rateLimited" : "unavailable");
+  };
+
+  // Solo se lee el portapapeles cuando la persona pulsa el botón.
+  const paste = async () => {
+    const pasted = await Clipboard.getStringAsync();
+    setText(pasted.trim());
+    setFound(null);
+    setFailure(null);
   };
 
   const adjustOnMap = (place?: Place) => {
@@ -76,13 +88,27 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
             }}
             autoCapitalize="none"
           />
-          <Button
-            label={t(busy ? "viajes.pasteLink.searching" : "viajes.pasteLink.search")}
-            disabled={busy || text.trim() === ""}
+          <TextAction
+            label={t("viajes.pasteLink.paste")}
             onPress={() => {
-              void search();
+              void paste();
             }}
           />
+          {isLink ? (
+            <Button
+              label={t(busy ? "viajes.pasteLink.searching" : "viajes.pasteLink.search")}
+              disabled={busy}
+              onPress={() => {
+                void search();
+              }}
+            />
+          ) : (
+            <SearchResults
+              query={text}
+              near={{ lat: trip.destination.lat, lng: trip.destination.lng }}
+              onPick={setChosen}
+            />
+          )}
           {failure !== null ? <FieldError message={t(`viajes.pasteLink.${failure}`)} /> : null}
           {failure === "unrecognized" ? (
             <TextAction

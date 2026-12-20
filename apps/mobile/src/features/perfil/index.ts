@@ -14,3 +14,4 @@ export { OnboardingScreen } from "./OnboardingScreen";
 export { PrivacyScreen } from "./PrivacyScreen";
 export { SettingsScreen } from "./SettingsScreen";
 export { PrivateScreen } from "./ui";
+export { useProfile } from "./useProfile";

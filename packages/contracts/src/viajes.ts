@@ -1,17 +1,14 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ErrorResponseSchema } from "./errors.js";
 import { PlaceSchema, TravelSchema } from "./lugares.js";
-import { MoneySchema } from "./schemas.js";
+import { StopFieldsSchema } from "./schemas.js";
 
 // Fecha `YYYY-MM-DD` real (rechaza "2026-02-30") y hora `HH:mm` de 24 h.
 const DateSchema = z.iso.date();
-const TimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 export const TRIP_STATUSES = ["upcoming", "ongoing", "past"] as const;
 
 const TripNameSchema = z.string().trim().min(1).max(80);
-const DurationSchema = z.number().int().min(1).max(1440);
-const NotesSchema = z.string().max(1000);
 const DayNumberSchema = z.number().int().min(1);
 
 export const StopSchema = z
@@ -20,10 +17,7 @@ export const StopSchema = z
     dayNumber: DayNumberSchema,
     position: z.number().int().min(0),
     place: PlaceSchema,
-    startTime: TimeSchema.nullable(),
-    durationMinutes: DurationSchema.nullable(),
-    estimatedCost: MoneySchema.nullable(),
-    notes: NotesSchema.nullable(),
+    ...StopFieldsSchema.shape,
     travelFromPrevious: z.union([TravelSchema, z.null()]),
   })
   .openapi("Stop");
@@ -82,21 +76,15 @@ export const TripPatchSchema = TripFieldsSchema.partial()
   .openapi("TripPatch");
 export type TripPatch = z.infer<typeof TripPatchSchema>;
 
-const StopFieldsSchema = z.object({
-  place: PlaceSchema,
-  startTime: TimeSchema.nullable(),
-  durationMinutes: DurationSchema.nullable(),
-  estimatedCost: MoneySchema.nullable(),
-  notes: NotesSchema.nullable(),
-});
+const StopCreateFieldsSchema = z.object({ place: PlaceSchema, ...StopFieldsSchema.shape });
 
-export const StopCreateSchema = StopFieldsSchema.partial()
+export const StopCreateSchema = StopCreateFieldsSchema.partial()
   .required({ place: true })
   .extend({ id: z.uuid().optional(), dayNumber: DayNumberSchema })
   .openapi("StopCreate");
 export type StopCreate = z.infer<typeof StopCreateSchema>;
 
-export const StopPatchSchema = StopFieldsSchema.partial().openapi("StopPatch");
+export const StopPatchSchema = StopCreateFieldsSchema.partial().openapi("StopPatch");
 export type StopPatch = z.infer<typeof StopPatchSchema>;
 
 export const StopMoveSchema = z

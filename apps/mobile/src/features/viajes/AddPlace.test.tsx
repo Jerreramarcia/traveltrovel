@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import * as Clipboard from "expo-clipboard";
 import * as Location from "expo-location";
 import "../../lib/i18n";
+import { profileFixture } from "../perfil/testing";
 import { apiError, installFakeApi, reply, type RecordedCall } from "../../lib/testing";
 import { AddPlaceScreen } from "./AddPlaceScreen";
 import { MapPickScreen } from "./MapPickScreen";
@@ -95,6 +97,30 @@ describe("AddPlaceScreen", () => {
     expect(callOf(calls, addRoute)).toBeUndefined();
   });
 
+  it("defaults the cost currency to the profile's and posts the cost in that currency", async () => {
+    const calls = installFakeApi({
+      [tripRoute]: () => reply(200, base()),
+      "GET /v1/perfil/yo": () => reply(200, profileFixture({ currency: "JPY" })),
+      "GET /v1/lugares/buscar": () => reply(200, { places: [placeFixture()] }),
+      [addRoute]: () => reply(201, added()),
+    });
+    await renderApp(<AddPlaceScreen tripId={TRIP_ID} day={1} />);
+    await fireEvent.changeText(await screen.findByLabelText("Sitio"), "Kioto");
+    await fireEvent.press(await screen.findByRole("button", { name: /Kioto, Japón/ }));
+    await waitFor(() => {
+      expect(screen.getByRole("radio", { name: "JPY" }).props.accessibilityState).toMatchObject({
+        checked: true,
+      });
+    });
+    await fireEvent.changeText(screen.getByLabelText("Coste aproximado"), "3000");
+    await fireEvent.press(screen.getByRole("button", { name: "Añadir parada" }));
+    await waitFor(() => {
+      expect(callOf(calls, addRoute)?.body).toMatchObject({
+        estimatedCost: { amountMinor: 3000, currency: "JPY" },
+      });
+    });
+  });
+
   it("offers the map and the link as other ways to add a place", async () => {
     installFakeApi({ [tripRoute]: () => reply(200, base()) });
     await renderApp(<AddPlaceScreen tripId={TRIP_ID} day={2} />);
@@ -131,7 +157,7 @@ describe("PasteLinkScreen", () => {
       [addRoute]: () => reply(201, added()),
     });
     await renderApp(<PasteLinkScreen tripId={TRIP_ID} day={1} />);
-    await fireEvent.changeText(await screen.findByLabelText("Enlace"), link);
+    await fireEvent.changeText(await screen.findByLabelText("Dirección o enlace"), link);
     await fireEvent.press(screen.getByRole("button", { name: "Buscar sitio" }));
     expect(await screen.findByText("Hemos encontrado")).toBeTruthy();
     expect(screen.getByText("Fushimi Inari Taisha")).toBeTruthy();
@@ -147,13 +173,51 @@ describe("PasteLinkScreen", () => {
     });
   });
 
+  it("searches a written address with `buscar` (not `enlace`) and adds the picked result", async () => {
+    const calls = installFakeApi({
+      [tripRoute]: () => reply(200, base()),
+      "GET /v1/lugares/buscar": () => reply(200, { places: [fushimi] }),
+      "POST /v1/lugares/enlace": () => apiError(400, "PLACE_LINK_UNRECOGNIZED"),
+      [addRoute]: () => reply(201, added()),
+    });
+    await renderApp(<PasteLinkScreen tripId={TRIP_ID} day={1} />);
+    await fireEvent.changeText(
+      await screen.findByLabelText("Dirección o enlace"),
+      "Fukakusa Yabunouchicho, Kioto",
+    );
+    const result = await screen.findByRole("button", { name: /Fushimi Inari Taisha/ });
+    expect(screen.getByText("© OpenStreetMap · Búsqueda: Photon")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Buscar sitio" })).toBeNull();
+    await fireEvent.press(result);
+    await fireEvent.press(await screen.findByRole("button", { name: "Añadir parada" }));
+    await waitFor(() => {
+      expect(callOf(calls, addRoute)?.body).toMatchObject({
+        place: { name: "Fushimi Inari Taisha" },
+      });
+    });
+    expect(callOf(calls, "POST /v1/lugares/enlace")).toBeUndefined();
+  });
+
+  it("reads the clipboard only when «Pegar del portapapeles» is pressed", async () => {
+    jest.mocked(Clipboard.getStringAsync).mockResolvedValueOnce(`  ${link}  `);
+    installFakeApi({ [tripRoute]: () => reply(200, base()) });
+    await renderApp(<PasteLinkScreen tripId={TRIP_ID} day={1} />);
+    const field = await screen.findByLabelText("Dirección o enlace");
+    expect(Clipboard.getStringAsync).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Pegar del portapapeles" }));
+    await waitFor(() => {
+      expect(field.props.value).toBe(link);
+    });
+    expect(screen.getByRole("button", { name: "Buscar sitio" })).toBeTruthy();
+  });
+
   it("lets the person adjust a found place on the map", async () => {
     installFakeApi({
       [tripRoute]: () => reply(200, base()),
       "POST /v1/lugares/enlace": () => reply(200, { place: fushimi }),
     });
     await renderApp(<PasteLinkScreen tripId={TRIP_ID} day={2} />);
-    await fireEvent.changeText(await screen.findByLabelText("Enlace"), link);
+    await fireEvent.changeText(await screen.findByLabelText("Dirección o enlace"), link);
     await fireEvent.press(screen.getByRole("button", { name: "Buscar sitio" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Ajustar en el mapa" }));
     expect(mockRouter.push).toHaveBeenCalledWith(
@@ -167,7 +231,10 @@ describe("PasteLinkScreen", () => {
       "POST /v1/lugares/enlace": () => apiError(400, "PLACE_LINK_UNRECOGNIZED"),
     });
     await renderApp(<PasteLinkScreen tripId={TRIP_ID} day={1} />);
-    await fireEvent.changeText(await screen.findByLabelText("Enlace"), "https://example.com/x");
+    await fireEvent.changeText(
+      await screen.findByLabelText("Dirección o enlace"),
+      "https://example.com/x",
+    );
     await fireEvent.press(screen.getByRole("button", { name: "Buscar sitio" }));
     expect(await screen.findByText(/No hemos reconocido ese enlace/)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Ajustar en el mapa" }));
@@ -180,7 +247,7 @@ describe("PasteLinkScreen", () => {
       "POST /v1/lugares/enlace": () => apiError(503, "PLACES_UNAVAILABLE"),
     });
     await renderApp(<PasteLinkScreen tripId={TRIP_ID} day={1} />);
-    await fireEvent.changeText(await screen.findByLabelText("Enlace"), link);
+    await fireEvent.changeText(await screen.findByLabelText("Dirección o enlace"), link);
     await fireEvent.press(screen.getByRole("button", { name: "Buscar sitio" }));
     expect(await screen.findByText(/no está disponible ahora/)).toBeTruthy();
   });
@@ -227,6 +294,29 @@ describe("MapPickScreen", () => {
     await waitFor(() => {
       expect(callOf(calls, addRoute)?.body).toMatchObject({ place: { source: "map" } });
     });
+  });
+
+  it("after «Cambiar» confirms the point under the reopened map, not the earlier one", async () => {
+    const calls = installFakeApi({
+      [tripRoute]: () => reply(200, base()),
+      "GET /v1/lugares/inverso": () => reply(200, { place: fushimi }),
+    });
+    await renderApp(<MapPickScreen tripId={TRIP_ID} day={1} />);
+    await fireEvent(await screen.findByTestId("map-view"), "regionChangeComplete", {
+      latitude: 34.9671,
+      longitude: 135.7727,
+      latitudeDelta: 0.01,
+      longitudeDelta: 0.01,
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Confirmar ubicación" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Cambiar" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar ubicación" }));
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === "GET /v1/lugares/inverso")).toHaveLength(2);
+    });
+    expect(calls.filter((c) => c.key === "GET /v1/lugares/inverso")[1]?.search).toBe(
+      "?lat=35.0116&lng=135.7681",
+    );
   });
 
   it("tells the person when there is no place at the pin", async () => {

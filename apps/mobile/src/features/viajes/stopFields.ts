@@ -1,7 +1,5 @@
+import { StopFieldsSchema } from "@app/contracts/schemas";
 import { MINOR_UNITS, type Currency, type Money } from "@app/shared";
-
-const MAX_COST_MINOR = 100_000_000;
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export type StopFieldsInput = {
   startTime: string;
@@ -33,32 +31,42 @@ function parseCost(text: string, currency: Currency): number | null {
   const [, whole = "", fraction = ""] = match;
   if (fraction.length > decimals) return null;
   const minor = Number(whole + fraction.padEnd(decimals, "0"));
-  return Number.isSafeInteger(minor) && minor <= MAX_COST_MINOR ? minor : null;
+  return Number.isSafeInteger(minor) ? minor : null;
 }
 
-/** Valida los campos de texto de una parada y los deja como los espera la API (vacío = null). */
+const FIELD_OF = {
+  startTime: "startTime",
+  durationMinutes: "duration",
+  estimatedCost: "cost",
+  notes: "notes",
+} as const;
+
+/**
+ * Pasa los campos de texto a lo que espera la API (vacío = null) y los valida con el esquema del
+ * contrato (`StopFieldsSchema`), así las reglas del formulario no se separan de las de la API.
+ */
 export function parseStopFields(input: StopFieldsInput): ParsedStopFields {
-  const errors: Partial<Record<StopFieldName, true>> = {};
   const startTime = input.startTime.trim();
   const duration = input.duration.trim();
   const cost = input.cost.trim();
   const notes = input.notes.trim();
 
-  if (startTime !== "" && !TIME.test(startTime)) errors.startTime = true;
-  const minutes = duration === "" ? null : /^\d+$/.test(duration) ? Number(duration) : NaN;
-  if (minutes !== null && !(minutes >= 1 && minutes <= 1440)) errors.duration = true;
   const amountMinor = cost === "" ? null : parseCost(cost, input.currency);
-  if (cost !== "" && amountMinor === null) errors.cost = true;
-  if (notes.length > 1000) errors.notes = true;
-
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return {
-    ok: true,
-    value: {
-      startTime: startTime === "" ? null : startTime,
-      durationMinutes: minutes,
-      estimatedCost: amountMinor === null ? null : { amountMinor, currency: input.currency },
-      notes: notes === "" ? null : notes,
-    },
+  const candidate = {
+    startTime: startTime === "" ? null : startTime,
+    durationMinutes: duration === "" ? null : /^\d+$/.test(duration) ? Number(duration) : NaN,
+    estimatedCost:
+      cost === "" ? null : { amountMinor: amountMinor ?? Number.NaN, currency: input.currency },
+    notes: notes === "" ? null : notes,
   };
+  const checked = StopFieldsSchema.safeParse(candidate);
+  if (!checked.success) {
+    const errors: Partial<Record<StopFieldName, true>> = {};
+    for (const issue of checked.error.issues) {
+      const key = issue.path[0] as keyof typeof FIELD_OF;
+      errors[FIELD_OF[key]] = true;
+    }
+    return { ok: false, errors };
+  }
+  return { ok: true, value: checked.data };
 }

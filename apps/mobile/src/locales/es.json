@@ -443,6 +443,8 @@
       "done": "Listo",
       "addStop": "Añadir parada",
       "reorder": "Reordenar",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
       "moveError": "No hemos podido mover la parada. Inténtalo de nuevo."
     },
     "addPlace": {
@@ -499,9 +501,9 @@
       "howToEnable": "Cómo activarla"
     },
     "pasteLink": {
-      "title": "Pegar un enlace",
-      "subtitle": "Vale un enlace de Google Maps o de Apple Maps.",
-      "field": "Enlace",
+      "title": "Pegar una dirección o un enlace",
+      "subtitle": "Vale una dirección escrita o un enlace de Google Maps o de Apple Maps.",
+      "field": "Dirección o enlace",
       "search": "Buscar sitio",
       "searching": "Buscando…",
       "found": "Hemos encontrado",
@@ -511,7 +513,8 @@
       "unrecognized": "No hemos reconocido ese enlace. Prueba con un enlace de Google Maps o de Apple Maps, o ajusta el sitio en el mapa.",
       "unavailable": "La búsqueda no está disponible ahora. Inténtalo en unos segundos.",
       "rateLimited": "Demasiadas búsquedas seguidas. Espera un momento.",
-      "back": "Volver"
+      "back": "Volver",
+      "paste": "Pegar del portapapeles"
     },
     "stop": {
       "title": "Parada",

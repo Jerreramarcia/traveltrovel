@@ -1,6 +1,6 @@
 import { Button, colors, fonts, spacing, Text } from "@app/ui";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import DraggableFlatList from "react-native-draggable-flatlist";
@@ -27,19 +27,25 @@ function Editor({ trip }: { trip: Trip }) {
   const stops = trip.days.find((d) => d.dayNumber === day)?.stops ?? [];
   const base = `/viajes/${trip.id}`;
 
+  // Movimientos en vuelo: mientras haya alguno no se cambia de día ni se pinta otro orden que el provisional.
+  const pending = useRef(0);
+  const current = dragged ?? stops;
+
   const drop = async (from: number, to: number) => {
-    const stop = stops[from];
-    if (stop === undefined || from === to) return;
+    const stop = current[from];
+    if (stop === undefined || from === to || to < 0 || to >= current.length) return;
     setError(false);
-    const next = [...stops];
+    const next = [...current];
     next.splice(from, 1);
     next.splice(to, 0, stop);
     setDragged(next);
+    pending.current += 1;
     // `to` es el índice final en el día, justo lo que espera la API; ella decide si la parada
-    // conserva su hora.
+    // conserva su hora. Los movimientos salen en orden y el servidor los aplica en orden.
     const result = await move(stop.id, { dayNumber: day, index: to });
-    setDragged(null);
+    pending.current -= 1;
     if (!result.ok) setError(true);
+    if (pending.current === 0) setDragged(null);
   };
 
   return (
@@ -59,17 +65,23 @@ function Editor({ trip }: { trip: Trip }) {
         />
       </View>
       <Text variant="secondary">{t("viajes.itinerary.editLead")}</Text>
-      <DayTabs dayCount={trip.dayCount} selected={day} onSelect={setDay} />
+      <DayTabs
+        dayCount={trip.dayCount}
+        selected={day}
+        onSelect={(next) => {
+          if (pending.current === 0) setDay(next);
+        }}
+      />
       {error ? <FieldError message={t("viajes.itinerary.moveError")} /> : null}
       <DraggableFlatList
         containerStyle={styles.list}
         contentContainerStyle={styles.listContent}
-        data={dragged ?? stops}
+        data={current}
         keyExtractor={(stop) => stop.id}
         onDragEnd={({ from, to }) => {
           void drop(from, to);
         }}
-        renderItem={({ item, drag }) => (
+        renderItem={({ item, drag, getIndex }) => (
           <StopRow
             stop={item}
             onPress={() => {
@@ -80,6 +92,16 @@ function Editor({ trip }: { trip: Trip }) {
                 accessibilityRole="button"
                 accessibilityLabel={t("viajes.itinerary.reorder")}
                 onPressIn={drag}
+                accessibilityActions={[
+                  { name: "moveUp", label: t("viajes.itinerary.moveUp") },
+                  { name: "moveDown", label: t("viajes.itinerary.moveDown") },
+                ]}
+                onAccessibilityAction={(event) => {
+                  const index = getIndex() ?? 0;
+                  const name = event.nativeEvent.actionName;
+                  if (name === "moveUp") void drop(index, index - 1);
+                  if (name === "moveDown") void drop(index, index + 1);
+                }}
                 hitSlop={8}
                 style={styles.handle}
               >

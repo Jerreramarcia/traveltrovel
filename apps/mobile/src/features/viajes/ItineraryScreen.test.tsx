@@ -140,6 +140,76 @@ describe("ItineraryEditScreen", () => {
     expect(labels[0]).toMatch(/^11:00, Paseo/);
   });
 
+  it("applies a second drop to the order the person sees while the first move is pending", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const final = tripWithStops([paseo, museo, cafe, dayTwo], {
+      dayCount: 3,
+      startDate: dayFromToday(5),
+      endDate: dayFromToday(7),
+      status: "upcoming",
+    });
+    const moves = installFakeApi({
+      [route]: () => reply(200, trip()),
+      // La primera respuesta no llega hasta `release`: la segunda suelta ocurre con ella en vuelo.
+      [`POST /v1/viajes/${TRIP_ID}/paradas/${A}/mover`]: async () => {
+        await gate;
+        return reply(200, final);
+      },
+      [`POST /v1/viajes/${TRIP_ID}/paradas/${B}/mover`]: () => reply(200, final),
+    });
+    await renderApp(<ItineraryEditScreen tripId={TRIP_ID} />);
+    const list = await screen.findByTestId("draggable-list");
+    // Café (0) -> final; luego, en el orden provisional [Paseo, Museo, Café], Paseo (0) -> 1.
+    await fireEvent(list, "dragEnd", { from: 0, to: 2, data: [] });
+    await fireEvent(list, "dragEnd", { from: 0, to: 1, data: [] });
+    await waitFor(() => {
+      expect(moves.filter((c) => c.key.endsWith("/mover"))).toHaveLength(2);
+    });
+    release();
+    const [first, second] = moves.filter((c) => c.key.endsWith("/mover"));
+    expect(first).toMatchObject({
+      key: `POST /v1/viajes/${TRIP_ID}/paradas/${A}/mover`,
+      body: { dayNumber: 1, index: 2 },
+    });
+    // El segundo toma la parada del orden mostrado (Paseo), no la de la posición 0 del servidor (Café).
+    expect(second).toMatchObject({
+      key: `POST /v1/viajes/${TRIP_ID}/paradas/${B}/mover`,
+      body: { dayNumber: 1, index: 1 },
+    });
+  });
+
+  it("moves a stop with the «Subir» and «Bajar» accessibility actions and ignores the edges", async () => {
+    const calls = installFakeApi({
+      [route]: () => reply(200, trip()),
+      [`POST /v1/viajes/${TRIP_ID}/paradas/${B}/mover`]: () => reply(200, trip()),
+    });
+    await renderApp(<ItineraryEditScreen tripId={TRIP_ID} />);
+    const handles = await screen.findAllByRole("button", { name: "Reordenar" });
+    expect(handles[1]?.props.accessibilityActions).toEqual([
+      { name: "moveUp", label: "Subir" },
+      { name: "moveDown", label: "Bajar" },
+    ]);
+    await fireEvent(handles[0] as never, "accessibilityAction", {
+      nativeEvent: { actionName: "moveUp" },
+    });
+    await fireEvent(handles[2] as never, "accessibilityAction", {
+      nativeEvent: { actionName: "moveDown" },
+    });
+    expect(calls.filter((c) => c.key.endsWith("/mover"))).toHaveLength(0);
+    await fireEvent(handles[1] as never, "accessibilityAction", {
+      nativeEvent: { actionName: "moveUp" },
+    });
+    await waitFor(() => {
+      expect(calls.find((c) => c.key.endsWith(`/${B}/mover`))?.body).toEqual({
+        dayNumber: 1,
+        index: 0,
+      });
+    });
+  });
+
   it("does not call the API when a stop is dropped where it was", async () => {
     const calls = installFakeApi({ [route]: () => reply(200, trip()) });
     await renderApp(<ItineraryEditScreen tripId={TRIP_ID} />);

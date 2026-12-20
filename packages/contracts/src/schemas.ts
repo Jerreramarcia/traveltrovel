@@ -39,6 +39,18 @@ export const MoneySchema = z.object({
 });
 export type Money = z.infer<typeof MoneySchema>;
 
+// Campos editables de una parada, en zod puro: la app los usa para validar su formulario con las
+// mismas reglas que la API (la parte con `place` y los esquemas OpenAPI viven en viajes.ts).
+export const StopTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const StopDurationSchema = z.number().int().min(1).max(1440);
+export const StopNotesSchema = z.string().max(1000);
+export const StopFieldsSchema = z.object({
+  startTime: StopTimeSchema.nullable(),
+  durationMinutes: StopDurationSchema.nullable(),
+  estimatedCost: MoneySchema.nullable(),
+  notes: StopNotesSchema.nullable(),
+});
+
 export const INTENTS = ["plan", "publish"] as const;
 
 export const NotificationsSchema = z.object({

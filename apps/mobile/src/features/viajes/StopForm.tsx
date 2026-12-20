@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, TextField } from "../identidad";
+import { useProfile } from "../perfil";
 import type { Place, Stop, StopPatch, Trip } from "./api";
 import { formatAmount } from "./format";
 import { DayTabs } from "./ItineraryParts";
@@ -35,7 +36,12 @@ export function StopForm(props: StopFormProps) {
   const [cost, setCost] = useState(
     stop?.estimatedCost === null || stop === undefined ? "" : formatAmount(stop.estimatedCost),
   );
-  const [currency, setCurrency] = useState<Currency>(stop?.estimatedCost?.currency ?? "EUR");
+  // Divisa por omisión: la del perfil (si aún no ha cargado, EUR) mientras la persona no elija otra.
+  const profile = useProfile();
+  const [chosenCurrency, setCurrency] = useState<Currency | null>(
+    stop?.estimatedCost?.currency ?? null,
+  );
+  const currency = chosenCurrency ?? profile.data?.currency ?? "EUR";
   const [notes, setNotes] = useState(stop?.notes ?? "");
   const [errors, setErrors] = useState<Partial<Record<StopFieldName, true>>>({});
   const [failed, setFailed] = useState(false);

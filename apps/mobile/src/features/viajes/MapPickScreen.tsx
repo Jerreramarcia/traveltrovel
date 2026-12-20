@@ -90,6 +90,8 @@ function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Poin
         <TextAction
           label={t("viajes.mapPick.change")}
           onPress={() => {
+            // El mapa se vuelve a abrir en `start`: el pin parte de ahí, no del punto ya confirmado.
+            setPin(start);
             setPlace(null);
           }}
         />

@@ -30,7 +30,6 @@ export function DestinationPicker({
   const { t } = useTranslation();
   const fieldLabel = label ?? t("viajes.form.destination");
   const [text, setText] = useState("");
-  const search = useSearchPlaces(text, near);
 
   if (value !== undefined) {
     return (
@@ -54,7 +53,6 @@ export function DestinationPicker({
     );
   }
 
-  const searching = text.trim().length >= 3;
   return (
     <View style={styles.field}>
       <TextField
@@ -64,7 +62,33 @@ export function DestinationPicker({
         onChangeText={setText}
         error={error}
       />
-      {searching ? (
+      <SearchResults
+        query={text}
+        {...(near === undefined ? {} : { near })}
+        onPick={(place) => {
+          setText("");
+          onChange(place);
+        }}
+      />
+    </View>
+  );
+}
+
+/** Resultados de buscar `query` (desde 3 caracteres) con la atribución obligatoria. */
+export function SearchResults({
+  query,
+  near,
+  onPick,
+}: {
+  query: string;
+  near?: { lat: number; lng: number };
+  onPick: (place: Place) => void;
+}) {
+  const { t } = useTranslation();
+  const search = useSearchPlaces(query, near);
+  return (
+    <>
+      {query.trim().length >= 3 ? (
         <View style={styles.results}>
           {search.isError ? (
             <FieldError message={t(failureKey(search.error))} />
@@ -83,8 +107,7 @@ export function DestinationPicker({
                     : [place.name, place.address].filter(Boolean).join(", ")
                 }
                 onPress={() => {
-                  setText("");
-                  onChange(place);
+                  onPick(place);
                 }}
                 style={styles.result}
               >
@@ -98,7 +121,7 @@ export function DestinationPicker({
         </View>
       ) : null}
       <NativeText style={styles.attribution}>{t("viajes.picker.attribution")}</NativeText>
-    </View>
+    </>
   );
 }
 

@@ -60,3 +60,5 @@ jest.mock("expo-location", () => ({
     Promise.resolve({ coords: { latitude: 0, longitude: 0 } }),
   ),
 }));
+
+jest.mock("expo-clipboard", () => ({ getStringAsync: jest.fn(() => Promise.resolve("")) }));
