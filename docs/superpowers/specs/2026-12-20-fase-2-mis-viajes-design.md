@@ -166,7 +166,7 @@ Sin tablas propias en esta fase: la parada guarda una copia del sitio, así que 
 - «Ahora» en Hoy: la parada con hora cuyo intervalo contiene la hora actual del destino. El intervalo va de su hora a su hora más la duración; sin duración, hasta la hora de la siguiente parada con hora (o el fin del día). Una parada sin hora nunca es «Ahora». Antes de la primera parada no hay «Ahora»: se muestra la siguiente.
 - Traslado desde un punto cualquiera: `GET` de `lugares` con origen y destino en coordenadas, para «Sal en X min» desde la ubicación actual. No guarda nada.
 - Coste del día: suma por moneda («≈ 86 € + ≈ 3.000 ¥»), sin convertir (no hay tipos de cambio hasta la fase 4).
-- Reordenar y mover entre días: la API recibe el orden completo de los días afectados en una sola operación atómica y recalcula sus traslados.
+- Reordenar y mover entre días: una sola operación atómica «mover parada» (parada, día de destino, posición) que aplica la regla del orden y recalcula los traslados de los días afectados.
 - Crear con un `id` que ya existe: si es del mismo dueño, responde el viaje existente (idempotente, útil para reintentos y el futuro modo sin conexión); si no, `409 ID_CONFLICT` sin revelar nada más.
 - «Saltar» en Hoy no se guarda en la API: es estado local del día.
 - Viajes archivados: no aparecen en Todos, Próximos ni Pasados; solo en Archivados.
