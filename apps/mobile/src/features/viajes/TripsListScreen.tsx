@@ -10,15 +10,15 @@ import { TripsEmptyState } from "./TripsEmptyState";
 import { QueryFailure } from "./ui";
 import { useTrips } from "./useTrips";
 
-type Tab = "upcoming" | "past" | "archived";
-const TABS: readonly Tab[] = ["upcoming", "past", "archived"];
+type Tab = "all" | "upcoming" | "past" | "archived";
+const TABS: readonly Tab[] = ["all", "upcoming", "past", "archived"];
 
 /** Mis viajes: En curso y próximos, pasados y archivados, cada uno en su pestaña. */
 export function TripsListScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const query = useTrips();
-  const [tab, setTab] = useState<Tab>("upcoming");
+  const [tab, setTab] = useState<Tab>("all");
 
   if (query.data === undefined) {
     return query.isError ? (
@@ -71,17 +71,7 @@ export function TripsListScreen() {
             ))}
           </View>
           <ScrollView contentContainerStyle={styles.list}>
-            {groups[tab].length === 0 ? (
-              <Text variant="secondary">
-                {t(
-                  tab === "upcoming"
-                    ? "viajes.list.emptyUpcoming"
-                    : tab === "past"
-                      ? "viajes.list.emptyPast"
-                      : "viajes.list.emptyArchived",
-                )}
-              </Text>
-            ) : null}
+            {groups[tab].length === 0 ? <Text variant="secondary">{t(EMPTY_KEY[tab])}</Text> : null}
             {groups[tab].map((trip) => (
               <TripCard
                 key={trip.id}
@@ -98,6 +88,13 @@ export function TripsListScreen() {
     </View>
   );
 }
+
+const EMPTY_KEY = {
+  all: "viajes.list.emptyAll",
+  upcoming: "viajes.list.emptyUpcoming",
+  past: "viajes.list.emptyPast",
+  archived: "viajes.list.emptyArchived",
+} as const;
 
 function groupTrips(trips: TripSummary[], now: Date): Record<Tab, TripSummary[]> {
   const upcoming: { trip: TripSummary; ongoing: boolean }[] = [];
@@ -117,9 +114,13 @@ function groupTrips(trips: TripSummary[], now: Date): Record<Tab, TripSummary[]>
       Number(b.ongoing) - Number(a.ongoing) || a.trip.startDate.localeCompare(b.trip.startDate),
   );
   const newestFirst = (a: TripSummary, b: TripSummary) => b.endDate.localeCompare(a.endDate);
+  const current = upcoming.map((entry) => entry.trip);
+  const finished = past.sort(newestFirst);
   return {
-    upcoming: upcoming.map((entry) => entry.trip),
-    past: past.sort(newestFirst),
+    // Sin archivados: en curso, próximos y, al final, los pasados.
+    all: [...current, ...finished],
+    upcoming: current,
+    past: finished,
     archived: archived.sort(newestFirst),
   };
 }

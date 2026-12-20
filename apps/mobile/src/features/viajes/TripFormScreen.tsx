@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { FieldError, FormTextField } from "../identidad";
 import type { Place, Trip, TripPatch } from "./api";
+import { DateField } from "./DateField";
 import { DestinationPicker } from "./DestinationPicker";
 import { listDays } from "./tripDates";
 import { TripFrame, WithTrip } from "./ui";
@@ -79,6 +80,7 @@ function TripForm({ trip }: { trip?: Trip }) {
   const {
     control,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<Input, unknown, Output>({
     resolver: zodResolver(schema),
@@ -89,6 +91,7 @@ function TripForm({ trip }: { trip?: Trip }) {
       endDate: trip?.endDate ?? "",
     },
   });
+  const startDate = watch("startDate");
   const message = (error: { message?: string } | undefined) =>
     error?.message === undefined ? undefined : t(`viajes.form.${error.message as "nameInvalid"}`);
 
@@ -155,21 +158,32 @@ function TripForm({ trip }: { trip?: Trip }) {
           />
         )}
       />
-      <FormTextField
+      <Controller
         control={control}
         name="startDate"
-        label={t("viajes.form.start")}
-        hint={t("viajes.form.dateHint")}
-        autoCapitalize="none"
-        errorMessage={message(errors.startDate)}
+        render={({ field }) => (
+          <DateField
+            label={t("viajes.form.start")}
+            placeholder={t("viajes.form.pickDate")}
+            value={field.value}
+            onChange={field.onChange}
+            error={message(errors.startDate)}
+          />
+        )}
       />
-      <FormTextField
+      <Controller
         control={control}
         name="endDate"
-        label={t("viajes.form.end")}
-        hint={t("viajes.form.dateHint")}
-        autoCapitalize="none"
-        errorMessage={message(errors.endDate)}
+        render={({ field }) => (
+          <DateField
+            label={t("viajes.form.end")}
+            placeholder={t("viajes.form.pickDate")}
+            value={field.value}
+            onChange={field.onChange}
+            minimum={startDate}
+            error={message(errors.endDate)}
+          />
+        )}
       />
       {formError !== null ? <FieldError message={formError} /> : null}
       <Button

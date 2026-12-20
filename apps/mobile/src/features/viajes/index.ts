@@ -19,3 +19,4 @@ export {
   useUpdateTrip,
 } from "./useTrips";
 export type { Place, Trip, TripSummary } from "./api";
+export { TripsCacheReset } from "./TripsCacheReset";

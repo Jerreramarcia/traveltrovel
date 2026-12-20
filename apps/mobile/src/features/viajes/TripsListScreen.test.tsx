@@ -59,16 +59,19 @@ describe("TripsListScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/viajes/nuevo");
   });
 
-  it("lists ongoing first, then upcoming with «Faltan N días»; past and archived are in their tabs", async () => {
+  it("shows Todos by default (ongoing, upcoming, then past; no archived) and filters by tab", async () => {
     installFakeApi({
       "GET /v1/viajes": () => reply(200, { trips: [archived, past, upcoming, ongoing] }),
     });
     await renderApp(<TripsListScreen />);
     await screen.findByText("Kioto");
-    expect(cardNames()).toEqual(["Kioto", "Lisboa"]);
+    expect(cardNames()).toEqual(["Kioto", "Lisboa", "Oporto"]);
     expect(screen.getByText("En curso · día 2 de 4")).toBeTruthy();
     expect(screen.getByText("Faltan 58 días")).toBeTruthy();
-    expect(screen.queryByText("Oporto")).toBeNull();
+    expect(screen.queryByText("Roma")).toBeNull();
+
+    await fireEvent.press(screen.getByRole("tab", { name: "Próximos" }));
+    expect(cardNames()).toEqual(["Kioto", "Lisboa"]);
 
     await fireEvent.press(screen.getByRole("tab", { name: "Pasados" }));
     expect(cardNames()).toEqual(["Oporto"]);

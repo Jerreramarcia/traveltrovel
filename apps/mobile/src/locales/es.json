@@ -316,13 +316,15 @@
       "signedOutBody": "Entra para crear tus viajes y tener tu itinerario siempre a mano.",
       "signIn": "Entrar o crear cuenta",
       "tabs": {
+        "all": "Todos",
         "upcoming": "Próximos",
         "past": "Pasados",
         "archived": "Archivados"
       },
       "emptyUpcoming": "No tienes viajes próximos.",
       "emptyPast": "Aún no tienes viajes pasados.",
-      "emptyArchived": "No tienes viajes archivados."
+      "emptyArchived": "No tienes viajes archivados.",
+      "emptyAll": "No tienes viajes."
     },
     "empty": {
       "title": "Aún no tienes viajes",
@@ -351,17 +353,17 @@
       "destination": "Destino",
       "start": "Inicio",
       "end": "Fin",
-      "dateHint": "AAAA-MM-DD",
       "submit": "Guardar viaje",
       "nameInvalid": "Escribe un nombre de hasta 80 caracteres",
       "destinationRequired": "Elige un destino",
-      "dateInvalid": "Escribe la fecha como AAAA-MM-DD",
+      "dateInvalid": "Elige una fecha",
       "endBeforeStart": "La fecha de fin no puede ser anterior a la de inicio",
       "tooLong": "Un viaje dura 90 días como máximo",
       "saveError": "No hemos podido guardar el viaje. Inténtalo de nuevo.",
       "daysHaveStops_one": "Hay paradas en el día {{days}}. Muévelas o elimínalas antes de acortar el viaje.",
       "daysHaveStops_other": "Hay paradas en los días {{days}}. Muévelas o elimínalas antes de acortar el viaje.",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "pickDate": "Elige una fecha"
     },
     "picker": {
       "search": "Busca una ciudad o un sitio",
