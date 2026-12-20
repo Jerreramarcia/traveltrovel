@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { AuthScreen, TextAction } from "../identidad";
 import { StateScreen } from "../sistema";
-import type { Trip } from "./api";
+import type { Place, Trip } from "./api";
 import { ApiFailure, useTrip } from "./useTrips";
 
 // El tema de @app/ui aún no tiene color de peligro: se define aquí hasta que lo tenga.
@@ -112,7 +112,27 @@ export function ActionRow({
   );
 }
 
+/** Nombre y dirección de un sitio ya elegido. */
+export function PlaceCard({ place }: { place: Place }) {
+  return (
+    <View style={styles.placeCard}>
+      <NativeText style={styles.rowTitle}>{place.name}</NativeText>
+      {place.address !== null ? (
+        <NativeText style={styles.rowBody}>{place.address}</NativeText>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  placeCard: {
+    gap: 2,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.accentLight,
+  },
   row: {
     minHeight: 56,
     flexDirection: "row",

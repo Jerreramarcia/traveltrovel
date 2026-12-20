@@ -80,11 +80,11 @@ describe("TripsListScreen", () => {
     expect(cardNames()).toEqual(["Roma"]);
   });
 
-  it("opens the trip's ficha when tapping a card", async () => {
+  it("opens the trip's itinerary when tapping a card", async () => {
     installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [ongoing] }) });
     await renderApp(<TripsListScreen />);
     await fireEvent.press(await screen.findByTestId("trip-card"));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${ongoing.id}/ficha`);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${ongoing.id}`);
   });
 
   it("goes to «Nuevo viaje» from the header button", async () => {

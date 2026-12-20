@@ -10,6 +10,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { AppState, StyleSheet, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { appConfig } from "../src/config";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
@@ -58,28 +59,30 @@ export default function RootLayout() {
   if (!fontsReady) return null;
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <StatusBar style="dark" />
-      <SafeAreaView style={styles.root} edges={["top"]}>
-        {appConfig.ok ? (
-          <>
-            <ApiStatusBanner environment={appConfig.value.environment} />
-            <UpdateGate currentVersion={currentVersion}>
-              <SessionProvider>
-                <TripsCacheReset />
-                <GoogleTermsGate>
-                  <OnboardingGate>
-                    <Slot />
-                  </OnboardingGate>
-                </GoogleTermsGate>
-              </SessionProvider>
-            </UpdateGate>
-          </>
-        ) : (
-          <ConfigError variables={appConfig.error} />
-        )}
-      </SafeAreaView>
-    </QueryClientProvider>
+    <GestureHandlerRootView style={styles.gesture}>
+      <QueryClientProvider client={queryClient}>
+        <StatusBar style="dark" />
+        <SafeAreaView style={styles.root} edges={["top"]}>
+          {appConfig.ok ? (
+            <>
+              <ApiStatusBanner environment={appConfig.value.environment} />
+              <UpdateGate currentVersion={currentVersion}>
+                <SessionProvider>
+                  <TripsCacheReset />
+                  <GoogleTermsGate>
+                    <OnboardingGate>
+                      <Slot />
+                    </OnboardingGate>
+                  </GoogleTermsGate>
+                </SessionProvider>
+              </UpdateGate>
+            </>
+          ) : (
+            <ConfigError variables={appConfig.error} />
+          )}
+        </SafeAreaView>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -94,6 +97,7 @@ function ConfigError({ variables }: { variables: string[] }) {
 }
 
 const styles = StyleSheet.create({
+  gesture: { flex: 1 },
   root: { flex: 1, backgroundColor: colors.background },
   configError: { flex: 1, justifyContent: "center", gap: spacing.md, padding: spacing.xl },
 });

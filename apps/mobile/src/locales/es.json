@@ -428,6 +428,107 @@
       "title": "Viaje eliminado",
       "body": "{{name}} se ha borrado.",
       "toTrips": "Ir a Mis viajes"
+    },
+    "itinerary": {
+      "title": "Itinerario",
+      "day": "Día {{day}}",
+      "edit": "Editar itinerario",
+      "ficha": "Ficha del viaje",
+      "back": "Volver",
+      "emptyDay": "Este día aún no tiene paradas.",
+      "free": "gratis",
+      "approx": "≈ {{amount}}",
+      "editTitle": "Mi itinerario",
+      "editLead": "Añade paradas y ordénalas arrastrando.",
+      "done": "Listo",
+      "addStop": "Añadir parada",
+      "reorder": "Reordenar",
+      "moveError": "No hemos podido mover la parada. Inténtalo de nuevo."
+    },
+    "addPlace": {
+      "title": "Añadir sitio",
+      "subtitle": "Busca el sitio, elígelo en el mapa o pega un enlace.",
+      "search": "Sitio",
+      "searchHint": "Escribe al menos 3 letras",
+      "map": "Elegir en el mapa",
+      "mapBody": "Mueve el mapa hasta poner el pin en el sitio",
+      "link": "Pegar un enlace",
+      "linkBody": "Un enlace de Google Maps o de Apple Maps",
+      "back": "Volver"
+    },
+    "stopForm": {
+      "day": "Añadir a",
+      "time": "Hora",
+      "timeHint": "HH:mm. Déjala vacía si aún no la sabes.",
+      "duration": "Duración (minutos)",
+      "cost": "Coste aproximado",
+      "notes": "Notas",
+      "add": "Añadir parada",
+      "save": "Guardar cambios",
+      "cancel": "Cancelar",
+      "saveError": "No hemos podido guardar la parada. Inténtalo de nuevo.",
+      "errors": {
+        "startTime": "Escribe la hora como HH:mm, por ejemplo 09:30",
+        "duration": "Escribe los minutos, de 1 a 1440",
+        "cost": "Escribe un importe válido, por ejemplo 12,50",
+        "notes": "Hasta 1000 caracteres"
+      }
+    },
+    "mapPick": {
+      "title": "Elegir en el mapa",
+      "subtitle": "Mueve el mapa para ajustar el pin.",
+      "pin": "Parada en el pin",
+      "confirm": "Confirmar ubicación",
+      "confirming": "Buscando el sitio…",
+      "chosen": "Sitio elegido",
+      "change": "Cambiar",
+      "noPlace": "No hay ningún sitio en ese punto. Mueve el pin e inténtalo de nuevo.",
+      "unavailable": "No hemos podido buscar el sitio. Inténtalo de nuevo en unos segundos.",
+      "useLocation": "Usar mi ubicación",
+      "back": "Volver"
+    },
+    "location": {
+      "title": "Ubicación",
+      "explainTitle": "Centrar el mapa donde estás",
+      "explainBody": "Solo se usa mientras tienes la app abierta. No la guardamos ni la compartimos.",
+      "allow": "Permitir ubicación",
+      "notNow": "Ahora no",
+      "deniedTitle": "Sin ubicación, sin problema",
+      "deniedBody": "Puedes elegir el sitio moviendo el mapa. Si cambias de idea, actívala en los ajustes del móvil.",
+      "continueWithout": "Seguir sin ubicación",
+      "howToEnable": "Cómo activarla"
+    },
+    "pasteLink": {
+      "title": "Pegar un enlace",
+      "subtitle": "Vale un enlace de Google Maps o de Apple Maps.",
+      "field": "Enlace",
+      "search": "Buscar sitio",
+      "searching": "Buscando…",
+      "found": "Hemos encontrado",
+      "notThis": "¿No es este?",
+      "adjust": "Ajustar en el mapa",
+      "use": "Usar este sitio",
+      "unrecognized": "No hemos reconocido ese enlace. Prueba con un enlace de Google Maps o de Apple Maps, o ajusta el sitio en el mapa.",
+      "unavailable": "La búsqueda no está disponible ahora. Inténtalo en unos segundos.",
+      "rateLimited": "Demasiadas búsquedas seguidas. Espera un momento.",
+      "back": "Volver"
+    },
+    "stop": {
+      "title": "Parada",
+      "position": "Día {{day}} · Parada {{index}} de {{total}}",
+      "openInMaps": "Abrir en Mapas",
+      "openError": "No hemos podido abrir la app de mapas.",
+      "edit": "Editar parada",
+      "moveDay": "Mover a otro día",
+      "delete": "Eliminar parada",
+      "deleteQuestion": "¿Eliminar esta parada?",
+      "deleteConfirm": "Sí, eliminar",
+      "deleteCancel": "Cancelar",
+      "deleteError": "No hemos podido eliminar la parada. Inténtalo de nuevo.",
+      "moveError": "No hemos podido mover la parada. Inténtalo de nuevo.",
+      "notFoundTitle": "Esta parada no existe",
+      "notFoundBody": "Puede que la hayas eliminado.",
+      "back": "Volver"
     }
   }
 }

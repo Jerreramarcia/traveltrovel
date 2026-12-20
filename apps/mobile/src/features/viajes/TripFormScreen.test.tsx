@@ -88,7 +88,7 @@ describe("TripFormScreen (crear)", () => {
     expect(callOf(calls, "GET /v1/lugares/buscar")?.search).toContain("q=Kioto");
   });
 
-  it("creates the trip with a client id and opens its ficha", async () => {
+  it("creates the trip with a client id and opens its itinerary", async () => {
     const calls = installFakeApi({
       "GET /v1/lugares/buscar": places,
       "POST /v1/viajes": () => reply(201, tripFixture()),
@@ -100,7 +100,7 @@ describe("TripFormScreen (crear)", () => {
     await pickDate("Fin", "2026-10-17");
     await fireEvent.press(save());
     await waitFor(() => {
-      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/ficha`);
+      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_ID}`);
     });
     const body = callOf(calls, "POST /v1/viajes")?.body as { id: string };
     expect(body).toMatchObject({

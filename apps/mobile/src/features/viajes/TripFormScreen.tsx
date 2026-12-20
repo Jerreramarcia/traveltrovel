@@ -103,9 +103,9 @@ function TripForm({ trip }: { trip?: Trip }) {
         setFormError(t("viajes.form.saveError"));
         return;
       }
-      // Sale de «Nuevo viaje»: atrás desde la ficha vuelve a Mis viajes.
+      // Sale de «Nuevo viaje»: atrás desde el itinerario vuelve a Mis viajes.
       if (router.canDismiss()) router.dismissAll();
-      router.replace(`/viajes/${result.data.id}/ficha`);
+      router.replace(`/viajes/${result.data.id}`);
       return;
     }
     // Solo lo que cambió: mover el viaje sin tocar el destino no lo manda.

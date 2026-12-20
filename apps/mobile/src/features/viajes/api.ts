@@ -59,3 +59,63 @@ export const searchPlaces = async (q: string, near?: { lat: number; lng: number 
         params: { query: { q, ...(near === undefined ? {} : near) } },
       }),
   );
+
+export type StopCreate = NonNullable<
+  paths["/v1/viajes/{tripId}/paradas"]["post"]["requestBody"]
+>["content"]["application/json"];
+export type StopPatch = NonNullable<
+  paths["/v1/viajes/{tripId}/paradas/{stopId}"]["patch"]["requestBody"]
+>["content"]["application/json"];
+export type StopMove = NonNullable<
+  paths["/v1/viajes/{tripId}/paradas/{stopId}/mover"]["post"]["requestBody"]
+>["content"]["application/json"];
+
+const stopParams = (tripId: string, stopId: string) => ({ params: { path: { tripId, stopId } } });
+
+// Toda operación sobre paradas devuelve el viaje entero.
+// El 201 y el reintento con el mismo `id` devuelven lo mismo.
+export const addStop = async (tripId: string, body: StopCreate) =>
+  await guarded(
+    async () =>
+      await getApiClient().POST("/v1/viajes/{tripId}/paradas", { ...params(tripId), body }),
+  );
+
+export const patchStop = async (tripId: string, stopId: string, body: StopPatch) =>
+  await guarded(
+    async () =>
+      await getApiClient().PATCH("/v1/viajes/{tripId}/paradas/{stopId}", {
+        ...stopParams(tripId, stopId),
+        body,
+      }),
+  );
+
+export const deleteStop = async (tripId: string, stopId: string) =>
+  await guarded(
+    async () =>
+      await getApiClient().DELETE(
+        "/v1/viajes/{tripId}/paradas/{stopId}",
+        stopParams(tripId, stopId),
+      ),
+  );
+
+export const moveStop = async (tripId: string, stopId: string, body: StopMove) =>
+  await guarded(
+    async () =>
+      await getApiClient().POST("/v1/viajes/{tripId}/paradas/{stopId}/mover", {
+        ...stopParams(tripId, stopId),
+        body,
+      }),
+  );
+
+/** Sitio en un punto del mapa. Las coordenadas no se guardan ni se registran. */
+export const reversePlace = async (lat: number, lng: number) =>
+  await guarded<{ place: Place }>(
+    async () =>
+      await getApiClient().GET("/v1/lugares/inverso", { params: { query: { lat, lng } } }),
+  );
+
+/** Sitio al que apunta un enlace de Google o Apple Maps (400 `PLACE_LINK_UNRECOGNIZED` si no). */
+export const resolvePlaceLink = async (text: string) =>
+  await guarded<{ place: Place }>(
+    async () => await getApiClient().POST("/v1/lugares/enlace", { body: { text } }),
+  );

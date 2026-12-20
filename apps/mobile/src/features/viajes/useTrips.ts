@@ -3,15 +3,22 @@ import { useCallback, useEffect, useState } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
 import {
+  addStop,
   archiveTrip,
   createTrip,
+  deleteStop,
   deleteTrip,
   getTrip,
   listTrips,
+  moveStop,
+  patchStop,
   patchTrip,
   reopenTrip,
   searchPlaces,
   type Place,
+  type StopCreate,
+  type StopMove,
+  type StopPatch,
   type Trip,
   type TripPatch,
   type TripSummary,
@@ -96,6 +103,34 @@ export function useArchiveTrip(tripId: string) {
 
 export function useReopenTrip(tripId: string) {
   const call = useCallback(async () => await reopenTrip(tripId), [tripId]);
+  return useTripMutation(call);
+}
+
+/** Añade una parada; el `id` de `body` lo pone quien llama, así repetir el envío no la duplica. */
+export function useAddStop(tripId: string) {
+  const call = useCallback(async (body: StopCreate) => await addStop(tripId, body), [tripId]);
+  return useTripMutation(call);
+}
+
+export function useUpdateStop(tripId: string) {
+  const call = useCallback(
+    async (stopId: string, patch: StopPatch) => await patchStop(tripId, stopId, patch),
+    [tripId],
+  );
+  return useTripMutation(call);
+}
+
+export function useDeleteStop(tripId: string) {
+  const call = useCallback(async (stopId: string) => await deleteStop(tripId, stopId), [tripId]);
+  return useTripMutation(call);
+}
+
+/** `index` es el índice FINAL en el día de destino; el servidor decide si la parada conserva su hora. */
+export function useMoveStop(tripId: string) {
+  const call = useCallback(
+    async (stopId: string, move: StopMove) => await moveStop(tripId, stopId, move),
+    [tripId],
+  );
   return useTripMutation(call);
 }
 

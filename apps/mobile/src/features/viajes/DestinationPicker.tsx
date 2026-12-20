@@ -11,20 +11,31 @@ type DestinationPickerProps = {
   onChange: (place: Place | undefined) => void;
   /** Mensaje de error ya traducido (p. ej. «Elige un destino»). */
   error?: string | undefined;
-  /** Sesga la búsqueda hacia un punto (la tarea 9 la usa al añadir paradas). */
+  /** Sesga la búsqueda hacia un punto (al añadir paradas, el destino del viaje). */
   near?: { lat: number; lng: number };
+  /** Nombre del campo; por omisión «Destino». */
+  label?: string;
+  hint?: string;
 };
 
 /** Un sitio buscado por nombre, con la atribución obligatoria de OpenStreetMap y Photon. */
-export function DestinationPicker({ value, onChange, error, near }: DestinationPickerProps) {
+export function DestinationPicker({
+  value,
+  onChange,
+  error,
+  near,
+  label,
+  hint,
+}: DestinationPickerProps) {
   const { t } = useTranslation();
+  const fieldLabel = label ?? t("viajes.form.destination");
   const [text, setText] = useState("");
   const search = useSearchPlaces(text, near);
 
   if (value !== undefined) {
     return (
       <View style={styles.field}>
-        <NativeText style={styles.label}>{t("viajes.form.destination")}</NativeText>
+        <NativeText style={styles.label}>{fieldLabel}</NativeText>
         <View style={styles.chosen}>
           <View style={styles.rowText}>
             <NativeText style={styles.placeName}>{value.name}</NativeText>
@@ -47,8 +58,8 @@ export function DestinationPicker({ value, onChange, error, near }: DestinationP
   return (
     <View style={styles.field}>
       <TextField
-        label={t("viajes.form.destination")}
-        hint={t("viajes.picker.search")}
+        label={fieldLabel}
+        hint={hint ?? t("viajes.picker.search")}
         value={text}
         onChangeText={setText}
         error={error}

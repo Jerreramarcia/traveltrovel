@@ -77,8 +77,7 @@ export function TripsListScreen() {
                 key={trip.id}
                 trip={trip}
                 onPress={() => {
-                  // La tarea 9 cambia este destino por el itinerario del viaje.
-                  router.push(`/viajes/${trip.id}/ficha`);
+                  router.push(`/viajes/${trip.id}`);
                 }}
               />
             ))}
