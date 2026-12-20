@@ -294,5 +294,138 @@
     "title": "Tu cuenta se ha eliminado",
     "body": "Hemos borrado tus datos personales. Gracias por haber viajado con nosotros.",
     "home": "Volver al inicio"
+  },
+  "state": {
+    "errorBadge": "Error",
+    "errorTitle": "Algo ha fallado",
+    "errorBody": "No ha sido culpa tuya. Inténtalo de nuevo en unos segundos.",
+    "offlineTitle": "Sin conexión",
+    "offlineBody": "Comprueba tu conexión e inténtalo de nuevo.",
+    "successBadge": "Listo",
+    "successTitle": "¡Hecho!",
+    "successBody": "Tus cambios se han guardado.",
+    "loading": "Cargando…",
+    "retry": "Reintentar",
+    "continue": "Continuar",
+    "home": "Volver al inicio"
+  },
+  "viajes": {
+    "list": {
+      "title": "Mis viajes",
+      "newTrip": "Nuevo viaje",
+      "signedOutBody": "Entra para crear tus viajes y tener tu itinerario siempre a mano.",
+      "signIn": "Entrar o crear cuenta",
+      "tabs": {
+        "upcoming": "Próximos",
+        "past": "Pasados",
+        "archived": "Archivados"
+      },
+      "emptyUpcoming": "No tienes viajes próximos.",
+      "emptyPast": "Aún no tienes viajes pasados.",
+      "emptyArchived": "No tienes viajes archivados."
+    },
+    "empty": {
+      "title": "Aún no tienes viajes",
+      "body": "Añade uno que vas a hacer o que ya hiciste y ten tu itinerario a mano.",
+      "add": "Añadir un viaje"
+    },
+    "status": {
+      "ongoing": "En curso",
+      "ongoingDay": "En curso · día {{day}} de {{total}}",
+      "past": "Pasado",
+      "inDays_one": "Falta {{count}} día",
+      "inDays_other": "Faltan {{count}} días",
+      "archived": "Archivado"
+    },
+    "new": {
+      "title": "Nuevo viaje",
+      "question": "¿Qué quieres hacer?",
+      "own": "Añadir mi propio viaje",
+      "ownBody": "Para uno que vas a hacer o que ya hiciste: crea el itinerario día a día.",
+      "back": "Volver"
+    },
+    "form": {
+      "createTitle": "Nuevo viaje",
+      "editTitle": "Editar viaje",
+      "name": "Nombre del viaje",
+      "destination": "Destino",
+      "start": "Inicio",
+      "end": "Fin",
+      "dateHint": "AAAA-MM-DD",
+      "submit": "Guardar viaje",
+      "nameInvalid": "Escribe un nombre de hasta 80 caracteres",
+      "destinationRequired": "Elige un destino",
+      "dateInvalid": "Escribe la fecha como AAAA-MM-DD",
+      "endBeforeStart": "La fecha de fin no puede ser anterior a la de inicio",
+      "tooLong": "Un viaje dura 90 días como máximo",
+      "saveError": "No hemos podido guardar el viaje. Inténtalo de nuevo.",
+      "daysHaveStops_one": "Hay paradas en el día {{days}}. Muévelas o elimínalas antes de acortar el viaje.",
+      "daysHaveStops_other": "Hay paradas en los días {{days}}. Muévelas o elimínalas antes de acortar el viaje.",
+      "cancel": "Cancelar"
+    },
+    "picker": {
+      "search": "Busca una ciudad o un sitio",
+      "change": "Cambiar",
+      "attribution": "© OpenStreetMap · Búsqueda: Photon",
+      "searching": "Buscando…",
+      "none": "Sin resultados",
+      "rateLimited": "Demasiadas búsquedas seguidas. Espera un momento.",
+      "unavailable": "La búsqueda no está disponible ahora. Inténtalo en unos segundos."
+    },
+    "details": {
+      "title": "Ficha del viaje",
+      "edit": "Editar",
+      "nights_one": "{{count}} noche",
+      "nights_other": "{{count}} noches",
+      "stops_one": "{{count}} parada",
+      "stops_other": "{{count}} paradas",
+      "datesAndDestination": "Fechas y destino",
+      "archive": "Archivar viaje",
+      "archiveBody": "Sale de la lista; no se borra nada",
+      "reopen": "Reabrir viaje",
+      "reopenBody": "Vuelve a tu lista de viajes",
+      "delete": "Eliminar viaje",
+      "deleteBody": "Se borra y no se puede deshacer",
+      "notFoundTitle": "Este viaje no existe",
+      "notFoundBody": "Puede que lo hayas eliminado.",
+      "reopenError": "No hemos podido reabrir el viaje. Inténtalo de nuevo.",
+      "back": "Volver"
+    },
+    "archive": {
+      "title": "Archivar viaje",
+      "question": "¿Archivar «{{name}}»?",
+      "lead": "Dejas de verlo en tu lista de viajes, pero no pierdes nada.",
+      "item1": "Pasa a «Archivados» dentro de Mis viajes.",
+      "item2": "Se conservan el itinerario y sus paradas.",
+      "item3": "Puedes reabrirlo cuando quieras.",
+      "submit": "Archivar viaje",
+      "cancel": "Cancelar",
+      "error": "No hemos podido archivar el viaje. Inténtalo de nuevo."
+    },
+    "archived": {
+      "title": "Viaje archivado",
+      "body": "{{name}} está en «Archivados», dentro de Mis viajes. Puedes reabrirlo cuando quieras.",
+      "toTrips": "Ir a Mis viajes",
+      "undo": "Deshacer",
+      "undoError": "No hemos podido deshacerlo. Inténtalo de nuevo."
+    },
+    "remove": {
+      "title": "Eliminar viaje",
+      "question": "¿Eliminar «{{name}}»?",
+      "lead": "Se borra y no se puede deshacer.",
+      "item1": "Desaparecen el itinerario, las paradas y las notas.",
+      "acknowledge": "Entiendo que no se puede recuperar.",
+      "prefer": "¿Prefieres conservarlo?",
+      "archiveInstead": "Archívalo",
+      "insteadSuffix": "en su lugar.",
+      "submit": "Eliminar viaje",
+      "cancel": "Cancelar",
+      "error": "No hemos podido eliminar el viaje. Inténtalo de nuevo."
+    },
+    "deleted": {
+      "title": "Viaje eliminado",
+      "body": "{{name}} se ha borrado.",
+      "toTrips": "Ir a Mis viajes"
+    }
   }
 }

@@ -1,16 +1,33 @@
-import { colors, spacing, Text } from "@app/ui";
+import { Button, colors, spacing, Text } from "@app/ui";
+import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
+import { useSession } from "../../src/features/identidad";
+import { TripsListScreen } from "../../src/features/viajes";
 
 export default function TripsScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
+  const { status } = useSession();
   return (
     <View style={styles.screen}>
-      <Text variant="heading">{t("tabs.trips")}</Text>
+      {status === "signedOut" ? (
+        <>
+          <Text variant="heading">{t("viajes.list.title")}</Text>
+          <Text variant="secondary">{t("viajes.list.signedOutBody")}</Text>
+          <Button
+            label={t("viajes.list.signIn")}
+            onPress={() => {
+              router.push("/entrar");
+            }}
+          />
+        </>
+      ) : null}
+      {status === "signedIn" ? <TripsListScreen /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: spacing.xl, backgroundColor: colors.background },
+  screen: { flex: 1, padding: spacing.xl, gap: spacing.lg, backgroundColor: colors.background },
 });

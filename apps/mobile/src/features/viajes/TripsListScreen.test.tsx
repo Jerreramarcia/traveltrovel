@@ -1,0 +1,120 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import "../../lib/i18n";
+import { installFakeApi, reply } from "../../lib/testing";
+import { dayFromToday, renderApp, summaryFixture } from "./testing";
+import { TripsListScreen } from "./TripsListScreen";
+
+jest.mock("../../lib/api");
+jest.mock("expo-secure-store", () =>
+  jest
+    .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
+    .secureStoreMock(),
+);
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+const ongoing = summaryFixture({ id: "0190a000-0000-7000-8000-00000000000a", name: "Kioto" });
+const upcoming = summaryFixture({
+  id: "0190a000-0000-7000-8000-00000000000b",
+  name: "Lisboa",
+  startDate: dayFromToday(58),
+  endDate: dayFromToday(60),
+  status: "upcoming",
+  dayCount: 3,
+});
+const past = summaryFixture({
+  id: "0190a000-0000-7000-8000-00000000000c",
+  name: "Oporto",
+  startDate: dayFromToday(-40),
+  endDate: dayFromToday(-38),
+  status: "past",
+  dayCount: 3,
+});
+const archived = summaryFixture({
+  id: "0190a000-0000-7000-8000-00000000000d",
+  name: "Roma",
+  startDate: dayFromToday(-300),
+  endDate: dayFromToday(-298),
+  status: "past",
+  archived: true,
+  dayCount: 3,
+});
+
+const cardNames = () =>
+  screen
+    .queryAllByTestId("trip-card")
+    .map((card) => within(card).getAllByText(/\S/)[0]?.props.children as string);
+
+describe("TripsListScreen", () => {
+  it("shows the first-time screen with «Añadir un viaje» and no planning", async () => {
+    installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [] }) });
+    await renderApp(<TripsListScreen />);
+    expect(await screen.findByText("Aún no tienes viajes")).toBeTruthy();
+    expect(screen.queryByText(/Planificar un viaje/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Añadir un viaje" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/viajes/nuevo");
+  });
+
+  it("lists ongoing first, then upcoming with «Faltan N días»; past and archived are in their tabs", async () => {
+    installFakeApi({
+      "GET /v1/viajes": () => reply(200, { trips: [archived, past, upcoming, ongoing] }),
+    });
+    await renderApp(<TripsListScreen />);
+    await screen.findByText("Kioto");
+    expect(cardNames()).toEqual(["Kioto", "Lisboa"]);
+    expect(screen.getByText("En curso · día 2 de 4")).toBeTruthy();
+    expect(screen.getByText("Faltan 58 días")).toBeTruthy();
+    expect(screen.queryByText("Oporto")).toBeNull();
+
+    await fireEvent.press(screen.getByRole("tab", { name: "Pasados" }));
+    expect(cardNames()).toEqual(["Oporto"]);
+
+    await fireEvent.press(screen.getByRole("tab", { name: "Archivados" }));
+    expect(cardNames()).toEqual(["Roma"]);
+  });
+
+  it("opens the trip's ficha when tapping a card", async () => {
+    installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [ongoing] }) });
+    await renderApp(<TripsListScreen />);
+    await fireEvent.press(await screen.findByTestId("trip-card"));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${ongoing.id}/ficha`);
+  });
+
+  it("goes to «Nuevo viaje» from the header button", async () => {
+    installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [ongoing] }) });
+    await renderApp(<TripsListScreen />);
+    await screen.findByText("Kioto");
+    await fireEvent.press(screen.getByRole("button", { name: "Nuevo viaje" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/viajes/nuevo");
+  });
+
+  it("shows an error state with «Reintentar» on 503 and recovers", async () => {
+    let up = false;
+    installFakeApi({
+      "GET /v1/viajes": () =>
+        up ? reply(200, { trips: [ongoing] }) : reply(503, { error: { code: "X", message: "" } }),
+    });
+    await renderApp(<TripsListScreen />);
+    expect(await screen.findByText("Algo ha fallado")).toBeTruthy();
+    up = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Kioto")).toBeTruthy();
+  });
+
+  it("shows the offline state with «Reintentar» when there is no network", async () => {
+    installFakeApi({
+      "GET /v1/viajes": () => {
+        throw new TypeError("Network request failed");
+      },
+    });
+    await renderApp(<TripsListScreen />);
+    expect(await screen.findByText("Sin conexión")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+    });
+  });
+});
