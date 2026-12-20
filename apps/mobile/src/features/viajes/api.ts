@@ -15,8 +15,9 @@ export type TripPatch = NonNullable<
   paths["/v1/viajes/{tripId}"]["patch"]["requestBody"]
 >["content"]["application/json"];
 
-/** Lo que devuelve el cliente tipado (la ruta anida `Record<string, never>` en `travelFromPrevious`). */
-export type Trip = Extract<Awaited<ReturnType<typeof getTrip>>, { ok: true }>["data"];
+export type Trip =
+  paths["/v1/viajes/{tripId}"]["get"]["responses"][200]["content"]["application/json"];
+export type Stop = Trip["days"][number]["stops"][number];
 
 const params = (tripId: string) => ({ params: { path: { tripId } } });
 

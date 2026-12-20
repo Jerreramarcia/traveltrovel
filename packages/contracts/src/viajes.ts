@@ -24,7 +24,7 @@ export const StopSchema = z
     durationMinutes: DurationSchema.nullable(),
     estimatedCost: MoneySchema.nullable(),
     notes: NotesSchema.nullable(),
-    travelFromPrevious: TravelSchema.nullable(),
+    travelFromPrevious: z.union([TravelSchema, z.null()]),
   })
   .openapi("Stop");
 export type Stop = z.infer<typeof StopSchema>;

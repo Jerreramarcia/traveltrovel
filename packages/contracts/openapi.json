@@ -1178,15 +1178,12 @@
             "maxLength": 1000
           },
           "travelFromPrevious": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/Travel"
               },
               {
-                "type": [
-                  "object",
-                  "null"
-                ]
+                "type": "null"
               }
             ]
           }

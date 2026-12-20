@@ -2509,7 +2509,7 @@ export interface components {
                 currency: "EUR" | "USD" | "GBP" | "JPY";
             } | null;
             notes: string | null;
-            travelFromPrevious: components["schemas"]["Travel"] & (Record<string, never> | null);
+            travelFromPrevious: components["schemas"]["Travel"] | null;
         };
         TripCreate: {
             name: string;
