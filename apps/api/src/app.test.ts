@@ -10,9 +10,18 @@ import type { ErrorReporter, Logger } from "./platform/observability.js";
 const CONFIG: Config = testConfig();
 
 function identidadDeps() {
-  const { auth, events, rateLimiter, profiles, profileRepository, acceptanceRepository } =
-    testIdentidad();
-  return { auth, events, rateLimiter, profiles, profileRepository, acceptanceRepository };
+  const identidad = testIdentidad();
+  return {
+    auth: identidad.auth,
+    events: identidad.events,
+    rateLimiter: identidad.rateLimiter,
+    profiles: identidad.profiles,
+    profileRepository: identidad.profileRepository,
+    acceptanceRepository: identidad.acceptanceRepository,
+    geocoding: identidad.geocoding,
+    mapLinks: identidad.mapLinks,
+    travelEstimator: identidad.travelEstimator,
+  };
 }
 
 function setup(minAppVersion: string | null = "0.1.0") {

@@ -1,4 +1,9 @@
 import { createApp } from "./app.js";
+import {
+  LinkMapResolver,
+  PhotonGeocoding,
+  StraightLineEstimator,
+} from "./modules/lugares/index.js";
 import { NeonAuthProvider } from "./modules/identidad/index.js";
 import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
 import { DrizzleAcceptanceRepository } from "./modules/soporte-legal/index.js";
@@ -18,7 +23,11 @@ import {
   type ErrorReporter,
   type Logger,
 } from "./platform/observability.js";
+import { API_VERSION } from "./platform/version.js";
 import { createSentryErrorReporter, withSentryRequest } from "./platform/sentry-error-reporter.js";
+
+/** Photon es un servicio público de uso justo: si no responde en 4 s, la búsqueda falla. */
+const PHOTON_TIMEOUT_MS = 4000;
 
 type Handler = {
   fetch(request: Request, env: Record<string, unknown>, ctx: ExecutionContext): Promise<Response>;
@@ -53,11 +62,13 @@ function authProviderFor(config: AuthConfig): NeonAuthProvider {
 
 /**
  * Bindings `ratelimits` de wrangler.jsonc, uno por límite escalado (`scaledLimit`): 1 por 60 s
- * para casi todas las políticas y 5 por 60 s para `entrar` por IP.
+ * para casi todas las políticas de identidad, 5 por 60 s para `entrar` por IP y 30 por 60 s
+ * para las búsquedas de `lugares`.
  */
 export const RATE_LIMIT_BINDINGS = [
   { limit: 1, name: "RATE_LIMIT_1" },
   { limit: 5, name: "RATE_LIMIT_5" },
+  { limit: 30, name: "RATE_LIMIT_30" },
 ] as const;
 
 let rateLimiterMemo: { bindings: RateLimitBinding[]; limiter: RateLimiter } | undefined;
@@ -113,6 +124,12 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
         // El repositorio usa la conexión de esta petición (en Workers no se comparte entre
         // peticiones), así que el resolvedor, que no guarda nada, se arma aquí y no por isolate.
         const profileRepository = new DrizzleProfileRepository(database.db);
+        const geocoding = new PhotonGeocoding({
+          baseUrl: config.photonUrl,
+          fetch: (input, init) => fetch(input, init),
+          userAgent: `TravelTrovel/${API_VERSION}`,
+          timeoutMs: PHOTON_TIMEOUT_MS,
+        });
         const app = buildApp({
           config,
           settings: new DrizzleSettingsRepository(database.db),
@@ -124,6 +141,9 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           profiles: createProfileIdResolver({ repo: profileRepository }),
           profileRepository,
           acceptanceRepository: new DrizzleAcceptanceRepository(database.db),
+          geocoding,
+          mapLinks: new LinkMapResolver({ fetch: (input, init) => fetch(input, init), geocoding }),
+          travelEstimator: new StraightLineEstimator(),
         });
         const serve = () => app.fetch(request, env, ctx);
 

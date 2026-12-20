@@ -24,13 +24,24 @@ export const TravelSchema = z
   .openapi("Travel");
 export type Travel = z.infer<typeof TravelSchema>;
 
-const LatSchema = z.coerce.number().min(-90).max(90);
-const LngSchema = z.coerce.number().min(-180).max(180);
+// `z.coerce.number()` convierte "" en 0, y `?lat=` acabaría siendo (0, 0): un valor vacío cuenta
+// como ausente (falla si es obligatorio) en vez de como cero.
+const emptyIsAbsent = (value: unknown) => (value === "" ? undefined : value);
+const LatSchema = z.preprocess(emptyIsAbsent, z.coerce.number().min(-90).max(90));
+const LngSchema = z.preprocess(emptyIsAbsent, z.coerce.number().min(-180).max(180));
+const OptionalLatSchema = z.preprocess(
+  emptyIsAbsent,
+  z.coerce.number().min(-90).max(90).optional(),
+);
+const OptionalLngSchema = z.preprocess(
+  emptyIsAbsent,
+  z.coerce.number().min(-180).max(180).optional(),
+);
 
 export const PlaceSearchQuerySchema = z.object({
   q: z.string().trim().min(3).max(200),
-  lat: LatSchema.optional(),
-  lng: LngSchema.optional(),
+  lat: OptionalLatSchema,
+  lng: OptionalLngSchema,
   limit: z.coerce.number().int().min(1).max(10).default(8),
 });
 

@@ -24,6 +24,9 @@ function setup() {
     profiles: identidad.profiles,
     profileRepository: identidad.profileRepository,
     acceptanceRepository: identidad.acceptanceRepository,
+    geocoding: identidad.geocoding,
+    mapLinks: identidad.mapLinks,
+    travelEstimator: identidad.travelEstimator,
     now: () => identidad.clock.now,
   });
   const call = async (

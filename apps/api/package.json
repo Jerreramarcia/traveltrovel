@@ -12,6 +12,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "contracts:generate": "tsx src/scripts/generate-openapi.ts",
+    "smoke:photon": "tsx src/scripts/smoke-photon.ts",
     "cf-typegen": "wrangler types --include-env=false --include-main-module=false"
   },
   "dependencies": {

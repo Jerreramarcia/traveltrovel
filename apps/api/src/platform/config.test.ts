@@ -9,7 +9,12 @@ const AUTH_ENV = {
   AUTH_ADMIN_PASSWORD: "clave-admin-1",
   AUTH_STATE_SECRET: "0123456789abcdef0123456789abcdef",
 };
-const BASE_ENV = { DATABASE_URL: "postgresql://u:p@h/db", ENVIRONMENT: "staging", ...AUTH_ENV };
+const BASE_ENV = {
+  DATABASE_URL: "postgresql://u:p@h/db",
+  ENVIRONMENT: "staging",
+  PHOTON_URL: "https://photon.test",
+  ...AUTH_ENV,
+};
 
 describe("loadConfig", () => {
   it("names every missing variable", () => {
@@ -30,6 +35,7 @@ describe("loadConfig", () => {
       environment: "staging",
       databaseUrl: "postgresql://u:p@h/db",
       sentryDsn: undefined,
+      photonUrl: "https://photon.test",
       auth: {
         url: AUTH_ENV.NEON_AUTH_URL,
         jwksUrl: AUTH_ENV.NEON_AUTH_JWKS_URL,
@@ -51,6 +57,16 @@ describe("loadConfig", () => {
       return "";
     })();
     for (const name of Object.keys(AUTH_ENV)) expect(message).toContain(name);
+  });
+
+  it("requires PHOTON_URL to be an https URL", () => {
+    const withoutUrl: Record<string, string> = { ...BASE_ENV };
+    delete withoutUrl.PHOTON_URL;
+    expect(() => loadConfig(withoutUrl)).toThrow(/PHOTON_URL/);
+    expect(() => loadConfig({ ...BASE_ENV, PHOTON_URL: "http://photon.test" })).toThrow(
+      /PHOTON_URL/,
+    );
+    expect(() => loadConfig({ ...BASE_ENV, PHOTON_URL: "no-es-url" })).toThrow(/PHOTON_URL/);
   });
 
   it("rejects a non-https auth URL", () => {

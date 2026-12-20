@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MINOR_UNITS, type Currency as SharedCurrency } from "@app/shared";
 import { ERROR_CODES, ErrorResponseSchema } from "./errors.js";
-import { PlaceSchema, PlaceSearchQuerySchema, TravelSchema } from "./lugares.js";
+import {
+  PlaceSchema,
+  PlaceSearchQuerySchema,
+  ReversePlaceQuerySchema,
+  TravelQuerySchema,
+  TravelSchema,
+} from "./lugares.js";
 import { CURRENCIES, type Currency } from "./schemas.js";
 import { StopCreateSchema, StopPatchSchema, TripCreateSchema, TripPatchSchema } from "./viajes.js";
 
@@ -138,6 +144,25 @@ describe("PlaceSearchQuerySchema", () => {
     expect(PlaceSearchQuerySchema.safeParse({ q: "x".repeat(201) }).success).toBe(false);
     expect(PlaceSearchQuerySchema.safeParse({ q: "abc", limit: "0" }).success).toBe(false);
     expect(PlaceSearchQuerySchema.safeParse({ q: "abc", limit: "11" }).success).toBe(false);
+  });
+});
+
+describe("empty coordinate query params", () => {
+  it("treats an empty optional lat or lng of buscar as absent", () => {
+    expect(PlaceSearchQuerySchema.parse({ q: "museo", lat: "", lng: "" })).toEqual({
+      q: "museo",
+      limit: 8,
+    });
+  });
+
+  it("rejects an empty required coordinate instead of turning it into 0", () => {
+    expect(ReversePlaceQuerySchema.safeParse({ lat: "", lng: "3" }).success).toBe(false);
+    expect(ReversePlaceQuerySchema.safeParse({ lat: "3", lng: "" }).success).toBe(false);
+    const travel = { fromLat: "1", fromLng: "2", toLat: "3", toLng: "4" };
+    expect(TravelQuerySchema.safeParse(travel).success).toBe(true);
+    for (const key of Object.keys(travel)) {
+      expect(TravelQuerySchema.safeParse({ ...travel, [key]: "" }).success).toBe(false);
+    }
   });
 });
 

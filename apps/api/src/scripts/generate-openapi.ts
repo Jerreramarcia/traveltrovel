@@ -4,6 +4,11 @@ import { fileURLToPath } from "node:url";
 import openapiTS, { astToString, type OpenAPI3 } from "openapi-typescript";
 import { createApp } from "../app.js";
 import { InMemoryAuthProvider } from "../modules/identidad/index.js";
+import {
+  InMemoryGeocoding,
+  LinkMapResolver,
+  StraightLineEstimator,
+} from "../modules/lugares/index.js";
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
@@ -18,12 +23,15 @@ const contractsDir = resolve(
 const jsonPath = resolve(contractsDir, "openapi.json");
 const typesPath = resolve(contractsDir, "src/generated/openapi.d.ts");
 
+const geocoding = new InMemoryGeocoding();
+
 // App con dependencias en memoria y config mínima: el documento no depende de nada real.
 const app = createApp({
   config: {
     environment: "local",
     databaseUrl: "postgres://generate/openapi",
     sentryDsn: undefined,
+    photonUrl: "https://photon.invalid",
     auth: {
       url: "https://auth.invalid/neondb/auth",
       jwksUrl: "https://auth.invalid/neondb/auth/.well-known/jwks.json",
@@ -42,6 +50,9 @@ const app = createApp({
   profiles: () => Promise.resolve("00000000-0000-4000-8000-000000000000"),
   profileRepository: new InMemoryProfileRepository(),
   acceptanceRepository: new InMemoryAcceptanceRepository(),
+  geocoding,
+  mapLinks: new LinkMapResolver({ fetch, geocoding }),
+  travelEstimator: new StraightLineEstimator(),
 });
 
 const document = app.getOpenAPI31Document({

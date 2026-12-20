@@ -9,3 +9,10 @@ export {
 export { StraightLineEstimator } from "./infrastructure/straight-line-estimator.js";
 export { LocalTimeZoneLookup } from "./infrastructure/tz-lookup.js";
 export { InMemoryGeocoding } from "./infrastructure/in-memory-geocoding.js";
+export { PhotonGeocoding } from "./infrastructure/photon/photon-geocoding.js";
+export { LinkMapResolver } from "./infrastructure/map-links.js";
+export {
+  registerLugaresRoutes,
+  LUGARES_RATE_POLICIES,
+  type LugaresRoutesDeps,
+} from "./http/routes.js";

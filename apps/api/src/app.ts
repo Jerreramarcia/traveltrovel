@@ -4,6 +4,12 @@ import {
   type AuthProvider,
   type ProfileIdResolver,
 } from "./modules/identidad/index.js";
+import {
+  registerLugaresRoutes,
+  type Geocoding,
+  type MapLinkResolver,
+  type TravelTimeEstimator,
+} from "./modules/lugares/index.js";
 import { registerPerfilRoutes, type ProfileRepository } from "./modules/perfil/index.js";
 import { registerLegalRoutes, type AcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
@@ -26,6 +32,9 @@ export type AppDeps = {
   profiles: ProfileIdResolver;
   profileRepository: ProfileRepository;
   acceptanceRepository: AcceptanceRepository;
+  geocoding: Geocoding;
+  mapLinks: MapLinkResolver;
+  travelEstimator: TravelTimeEstimator;
   /** Reloj en ms; solo lo sustituyen los tests. */
   now?: () => number;
 };
@@ -79,6 +88,17 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       ...(clock ? { now: () => new Date(clock()) } : {}),
     },
     ...(clock ? { now: clock } : {}),
+  });
+  registerLugaresRoutes(app, {
+    geocoding: deps.geocoding,
+    links: deps.mapLinks,
+    estimator: deps.travelEstimator,
+    rateLimiter: deps.rateLimiter,
+    auth: deps.auth,
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
   });
   return app;
 }
