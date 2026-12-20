@@ -146,6 +146,10 @@ describe("DELETE /v1/perfil/yo", () => {
       published.push(e);
       return Promise.resolve();
     });
+    await call("PATCH", "/v1/perfil/yo", {
+      token: session.accessToken,
+      body: { preferences: { privacy: { publicProfile: true } } },
+    });
     expect((await call("GET", "/v1/perfil/ana")).status).toBe(200);
 
     const res = await call("DELETE", "/v1/perfil/yo", {

@@ -1385,14 +1385,14 @@ export interface components {
                 };
                 /**
                  * @default {
-                 *       "publicProfile": true,
+                 *       "publicProfile": false,
                  *       "showPersonalTrips": false,
                  *       "findableByEmail": false,
                  *       "stripPhotoLocation": true
                  *     }
                  */
                 privacy: {
-                    /** @default true */
+                    /** @default false */
                     publicProfile: boolean;
                     /** @default false */
                     showPersonalTrips: boolean;
@@ -1469,14 +1469,14 @@ export interface components {
                 };
                 /**
                  * @default {
-                 *       "publicProfile": true,
+                 *       "publicProfile": false,
                  *       "showPersonalTrips": false,
                  *       "findableByEmail": false,
                  *       "stripPhotoLocation": true
                  *     }
                  */
                 privacy: {
-                    /** @default true */
+                    /** @default false */
                     publicProfile: boolean;
                     /** @default false */
                     showPersonalTrips: boolean;

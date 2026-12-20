@@ -53,7 +53,18 @@ const ATTEMPTS = { limit: 5, windowSeconds: TEN_MINUTES };
 const SENDS_PER_EMAIL = { limit: 3, windowSeconds: TEN_MINUTES };
 const SENDS_PER_IP = { limit: 20, windowSeconds: ONE_HOUR };
 /** `salir` no lleva Bearer: por IP, para que no sea un camino libre hacia Neon. */
-const LOGOUTS_PER_IP = { limit: 30, windowSeconds: TEN_MINUTES };
+const LOGOUTS_PER_IP = { limit: 10, windowSeconds: TEN_MINUTES };
+
+/**
+ * Todas las políticas en uso. Cada una debe escalar (`scaledLimit`) a un binding de Workers que
+ * exista (`RATE_LIMIT_BINDINGS` en `main.ts`): si no, el adaptador lanza en cada petición.
+ */
+export const IDENTIDAD_RATE_POLICIES = {
+  attempts: ATTEMPTS,
+  sendsPerEmail: SENDS_PER_EMAIL,
+  sendsPerIp: SENDS_PER_IP,
+  logoutsPerIp: LOGOUTS_PER_IP,
+} as const;
 
 /** Lanza el error del puerto como `DomainError` (lo traduce `onError`) o devuelve el valor. */
 function unwrap<T>(result: Result<T, AuthError>): T {

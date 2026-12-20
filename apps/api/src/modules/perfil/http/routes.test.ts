@@ -1,7 +1,13 @@
-import { ProfileSchema, PublicProfileSchema, SessionSchema } from "@app/contracts";
+import {
+  PreferencesSchema,
+  ProfileSchema,
+  PublicProfileSchema,
+  SessionSchema,
+} from "@app/contracts";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../app.js";
 import { InMemorySettingsRepository } from "../../sistema/index.js";
+import { defaultPreferences } from "../domain/profile.js";
 import { testConfig, testIdentidad } from "../../../test-support.js";
 
 const EMAIL = "ana@example.test";
@@ -164,6 +170,13 @@ describe("requireProfile", () => {
   });
 });
 
+describe("preferencias por defecto", () => {
+  it("el dominio y el contrato dan las mismas, con el perfil privado", () => {
+    expect(defaultPreferences()).toEqual(PreferencesSchema.parse({}));
+    expect(defaultPreferences().privacy.publicProfile).toBe(false);
+  });
+});
+
 describe("PATCH /v1/perfil/yo", () => {
   it("actualiza los campos y marca el onboarding una sola vez", async () => {
     const { call, signUp, clock } = setup();
@@ -230,7 +243,7 @@ describe("PATCH /v1/perfil/yo", () => {
     });
     const { preferences } = ProfileSchema.parse(await res.json());
     expect(preferences.privacy).toEqual({
-      publicProfile: true,
+      publicProfile: false,
       showPersonalTrips: false,
       findableByEmail: true,
       stripPhotoLocation: true,
@@ -289,7 +302,10 @@ describe("GET /v1/perfil/{username}", () => {
   it("devuelve el perfil público con los contadores a 0 y sin datos privados", async () => {
     const { call, signUp } = setup();
     const { accessToken: token } = await signUp("a@example.test", "Juanma");
-    await call("PATCH", "/v1/perfil/yo", { token, body: { bio: "Hola", city: "Sevilla" } });
+    await call("PATCH", "/v1/perfil/yo", {
+      token,
+      body: { bio: "Hola", city: "Sevilla", preferences: { privacy: { publicProfile: true } } },
+    });
     const res = await call("GET", "/v1/perfil/Juanma");
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -308,6 +324,17 @@ describe("GET /v1/perfil/{username}", () => {
     const res = await call("GET", "/v1/perfil/nadie");
     expect(res.status).toBe(404);
     expect((await errorBody(res)).error.code).toBe("NOT_FOUND");
+  });
+
+  it("un perfil recién creado es privado por defecto (404) hasta que lo hace público", async () => {
+    const { call, signUp } = setup();
+    const { accessToken: token } = await signUp("a@example.test", "Juanma");
+    expect((await call("GET", "/v1/perfil/juanma")).status).toBe(404);
+    await call("PATCH", "/v1/perfil/yo", {
+      token,
+      body: { preferences: { privacy: { publicProfile: true } } },
+    });
+    expect((await call("GET", "/v1/perfil/juanma")).status).toBe(200);
   });
 
   it("responde 404 si el perfil es privado", async () => {

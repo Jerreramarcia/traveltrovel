@@ -43,7 +43,7 @@ export const NotificationsSchema = z.object({
 });
 
 export const PrivacySchema = z.object({
-  publicProfile: z.boolean().default(true),
+  publicProfile: z.boolean().default(false),
   showPersonalTrips: z.boolean().default(false),
   findableByEmail: z.boolean().default(false),
   stripPhotoLocation: z.boolean().default(true),

@@ -32,7 +32,7 @@ export function profileFixture(overrides: Partial<Profile> = {}): Profile {
         weeklySummary: false,
       },
       privacy: {
-        publicProfile: true,
+        publicProfile: false,
         showPersonalTrips: false,
         findableByEmail: false,
         stripPhotoLocation: true,

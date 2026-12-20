@@ -63,7 +63,7 @@ describe("PreferencesSchema", () => {
         weeklySummary: false,
       },
       privacy: {
-        publicProfile: true,
+        publicProfile: false,
         showPersonalTrips: false,
         findableByEmail: false,
         stripPhotoLocation: true,

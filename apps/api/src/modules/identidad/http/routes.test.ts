@@ -322,10 +322,10 @@ describe("salir", () => {
     expect(await res.text()).toBe("");
   });
 
-  it("limita por IP: el intento 31 en 10 minutos da 429 RATE_LIMITED", async () => {
+  it("limita por IP: el intento 11 en 10 minutos da 429 RATE_LIMITED", async () => {
     const { post } = setup();
     const headers = { "x-refresh-token": "basura" };
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 10; i++) {
       expect((await post("/v1/identidad/salir", undefined, headers)).status).toBe(204);
     }
     const res = await post("/v1/identidad/salir", undefined, headers);

@@ -11,7 +11,8 @@ function dirtyEvent() {
       values: [
         {
           type: "DrizzleQueryError",
-          value: 'Failed query: insert into "x" values ($1) params: ana@example.com,hunter2-password',
+          value:
+            'Failed query: insert into "x" values ($1) params: ana@example.com,hunter2-password',
         },
         { type: "Error", value: "causa: ana@example.com" },
       ],
