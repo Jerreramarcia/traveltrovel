@@ -44,6 +44,32 @@ export function DayTabs({
   );
 }
 
+/** «Plan» (esta pantalla) y «Hoy»: solo se ofrece mientras el viaje está en curso. */
+export function PlanTodayTabs({ onToday }: { onToday: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <View accessibilityLabel={t("viajes.itinerary.tabsLabel")} style={styles.tabs}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: true }}
+        style={[styles.tab, styles.tabSelected]}
+      >
+        <NativeText style={[styles.tabLabel, styles.tabLabelSelected]}>
+          {t("viajes.itinerary.tabPlan")}
+        </NativeText>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: false }}
+        onPress={onToday}
+        style={styles.tab}
+      >
+        <NativeText style={styles.tabLabel}>{t("viajes.itinerary.tabToday")}</NativeText>
+      </Pressable>
+    </View>
+  );
+}
+
 /** `1 h · ≈ 6 €`, `2 h · gratis`: lo que se sabe de la parada además de su hora. */
 export function useStopMeta() {
   const { t } = useTranslation();

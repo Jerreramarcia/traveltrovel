@@ -445,7 +445,31 @@
       "reorder": "Reordenar",
       "moveUp": "Subir",
       "moveDown": "Bajar",
-      "moveError": "No hemos podido mover la parada. Inténtalo de nuevo."
+      "moveError": "No hemos podido mover la parada. Inténtalo de nuevo.",
+      "tabsLabel": "Vista del viaje",
+      "tabPlan": "Plan",
+      "tabToday": "Hoy",
+      "viewTimeline": "Ver el timeline del día"
+    },
+    "timeline": {
+      "budget": "Presupuesto del día",
+      "back": "Volver al itinerario"
+    },
+    "today": {
+      "title": "Hoy",
+      "subtitle": "{{trip}} · Día {{day}}",
+      "now": "Ahora · {{time}}",
+      "nothingNow": "No hay ninguna parada ahora mismo.",
+      "next": "Después",
+      "nothingNext": "No quedan más paradas hoy.",
+      "leaveIn": "Sal en {{minutes}} min para llegar a las {{time}}",
+      "leaveNow": "Es hora de salir para llegar a las {{time}}",
+      "late": "Ya deberías haber salido",
+      "openMaps": "Abrir en Mapas",
+      "skip": "Saltar",
+      "notOngoingTitle": "«Hoy» empieza con el viaje",
+      "notOngoingBody": "Aquí verás qué toca ahora y qué viene después, con la hora de {{place}}.",
+      "back": "Volver al itinerario"
     },
     "addPlace": {
       "title": "Añadir sitio",
@@ -498,7 +522,14 @@
       "deniedTitle": "Sin ubicación, sin problema",
       "deniedBody": "Puedes elegir el sitio moviendo el mapa. Si cambias de idea, actívala en los ajustes del móvil.",
       "continueWithout": "Seguir sin ubicación",
-      "howToEnable": "Cómo activarla"
+      "howToEnable": "Cómo activarla",
+      "today": {
+        "explainTitle": "Cuánto falta para la siguiente parada",
+        "explainBody": "Con tu ubicación, «Hoy» calcula el traslado desde donde estás. Solo se usa mientras tienes la app abierta. No la guardamos ni la compartimos.",
+        "deniedTitle": "Sin ubicación, sin problema",
+        "deniedBody": "Puedes usar «Hoy» igualmente: calcularemos el traslado desde la parada anterior. Si cambias de idea, actívala en los ajustes del móvil.",
+        "howToEnable": "Abrir Ajustes"
+      }
     },
     "pasteLink": {
       "title": "Pegar una dirección o un enlace",

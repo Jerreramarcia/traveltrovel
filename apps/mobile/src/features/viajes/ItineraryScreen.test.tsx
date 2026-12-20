@@ -111,6 +111,32 @@ describe("ItineraryScreen (lectura)", () => {
   });
 });
 
+describe("ItineraryScreen · Plan y Hoy", () => {
+  it("offers «Hoy» only while the trip is ongoing and opens it", async () => {
+    installFakeApi({
+      [route]: () => reply(200, tripWithStops([cafe], { dayCount: 3, status: "ongoing" })),
+    });
+    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Hoy" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/hoy`);
+  });
+
+  it("does not offer «Hoy» before the trip starts", async () => {
+    installFakeApi({ [route]: () => reply(200, trip()) });
+    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
+    await screen.findAllByRole("tab");
+    expect(screen.queryByRole("button", { name: "Hoy" })).toBeNull();
+  });
+
+  it("opens the timeline of the selected day", async () => {
+    installFakeApi({ [route]: () => reply(200, trip()) });
+    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Día 2" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ver el timeline del día" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/dia/2`);
+  });
+});
+
 describe("ItineraryEditScreen", () => {
   const moveRoute = `POST /v1/viajes/${TRIP_ID}/paradas/${A}/mover`;
   const find = (calls: RecordedCall[], key: string) => calls.find((c) => c.key === key);

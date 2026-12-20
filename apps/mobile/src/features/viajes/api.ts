@@ -119,3 +119,20 @@ export const resolvePlaceLink = async (text: string) =>
   await guarded<{ place: Place }>(
     async () => await getApiClient().POST("/v1/lugares/enlace", { body: { text } }),
   );
+
+export type Travel = NonNullable<Stop["travelFromPrevious"]>;
+
+/**
+ * Traslado a pie entre dos puntos. Las coordenadas (pueden ser las del teléfono) solo viajan a
+ * nuestra API: no se guardan ni se registran.
+ */
+export const getTravel = async (
+  from: { lat: number; lng: number },
+  to: { lat: number; lng: number },
+) =>
+  await guarded<Travel>(
+    async () =>
+      await getApiClient().GET("/v1/lugares/traslado", {
+        params: { query: { fromLat: from.lat, fromLng: from.lng, toLat: to.lat, toLng: to.lng } },
+      }),
+  );

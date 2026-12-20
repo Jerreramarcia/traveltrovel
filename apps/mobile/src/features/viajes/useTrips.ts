@@ -9,6 +9,7 @@ import {
   deleteStop,
   deleteTrip,
   getTrip,
+  getTravel,
   listTrips,
   moveStop,
   patchStop,
@@ -16,6 +17,7 @@ import {
   reopenTrip,
   searchPlaces,
   type Place,
+  type Travel,
   type StopCreate,
   type StopMove,
   type StopPatch,
@@ -177,5 +179,27 @@ export function useSearchPlaces(query: string, near?: { lat: number; lng: number
     enabled: status === "signedIn" && term !== "",
     staleTime: 60_000,
     queryFn: async (): Promise<Place[]> => unwrap(await searchPlaces(term, near)).places,
+  });
+}
+
+/**
+ * Traslado a pie de `from` a `to`; sin consulta mientras falte alguno. `from` puede ser la ubicación
+ * del teléfono: ya llega redondeada, la clave vive solo en memoria y se descarta al minuto.
+ */
+export function useTravel(
+  from: { lat: number; lng: number } | null,
+  to: { lat: number; lng: number } | null,
+) {
+  const { status } = useSession();
+  return useQuery({
+    queryKey: ["lugares", "traslado", from?.lat, from?.lng, to?.lat, to?.lng],
+    enabled: status === "signedIn" && from !== null && to !== null,
+    staleTime: 60_000,
+    gcTime: 60_000,
+    retry: false,
+    queryFn: async (): Promise<Travel> => {
+      if (from === null || to === null) throw new ApiFailure({ status: 400 });
+      return unwrap(await getTravel(from, to));
+    },
   });
 }

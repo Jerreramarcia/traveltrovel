@@ -8,6 +8,8 @@ export { MapPickScreen } from "./MapPickScreen";
 export { NewTripScreen } from "./NewTripScreen";
 export { PasteLinkScreen } from "./PasteLinkScreen";
 export { StopCardScreen } from "./StopCardScreen";
+export { TimelineScreen } from "./TimelineScreen";
+export { TodayScreen } from "./TodayScreen";
 export { TripArchivedScreen } from "./TripArchivedScreen";
 export { TripDeletedScreen } from "./TripDeletedScreen";
 export { TripDetailsScreen } from "./TripDetailsScreen";
