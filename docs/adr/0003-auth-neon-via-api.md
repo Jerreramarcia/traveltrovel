@@ -104,8 +104,8 @@ Los otros errores de Neon se traducen a `AuthError` en el adaptador. Un timeout 
 
 Neon limita las entradas por IP: unas **5 llamadas a `/sign-in/email` cada 10 s**. A partir de ahí responde 429 con `x-retry-after` (segundos). El adaptador lo traduce a `RATE_LIMITED`.
 
-- Desde el Worker todas las entradas salen de la IP de Cloudflare. Si Neon cuenta por esa IP, todas las personas comparten el límite.
-- **Pendiente de comprobar en la tarea 13:** si Neon respeta `X-Forwarded-For` (o similar) para contar por la IP real de cada persona.
+- **Medido en la tarea 13 (2026-12-20, staging):** detrás del Worker, Neon **no** aplica ese límite. 22 entradas con correos distintos, 12 de ellas en paralelo en menos de 1 s, dieron todas 401 y ninguna 429. Las personas no comparten un límite común, pero Neon tampoco frena a una IP que prueba contraseñas con muchos correos.
+- Por eso `entrar` tiene además un límite propio por IP (`entrar:ip:<ip>`, 5 por 60 s), aparte del de correo e IP.
 - Para no gastar el límite, la sesión de la cuenta de servicio se guarda en la instancia del adaptador (una por isolate) y se reutiliza. Solo se vuelve a entrar cuando Neon responde 401 a esa sesión, y entonces se repite la llamada una vez.
 - Los tests contra `ci-auth` reintentan los 429 tras `x-retry-after`.
 
@@ -132,7 +132,7 @@ Este cambio de forma (`iniciar` devuelve JSON y `canjear` recibe el challenge) s
 
 **`isNewUser`:** Neon no lo devuelve en el canje. El adaptador lo calcula así: el usuario es nuevo si su `createdAt` y el `createdAt` de la sesión distan menos de 60 s.
 
-**Pendiente de comprobar en la tarea 13:** qué hace Neon cuando entra con Google un correo que ya tiene cuenta con contraseña. Según el spec §7.7, solo se enlaza si el correo estaba verificado; si no, el adaptador devuelve `GOOGLE_EMAIL_CONFLICT`.
+**Comprobado en la tarea 13 (2026-12-20, iPhone contra staging):** cuando entra con Google un correo que ya tiene cuenta con contraseña verificada, Neon enlaza Google a esa cuenta y la persona entra en el mismo perfil, con sus datos. Según el spec §7.7, si el correo no estaba verificado el adaptador devuelve `GOOGLE_EMAIL_CONFLICT`.
 
 ### Borrar un usuario desde el servidor
 
@@ -182,7 +182,7 @@ El máximo es 7 ms, por debajo del límite de 10 ms. El tiempo total (wall time)
 - Se usa como `RateLimiter` contra abusos gruesos.
 - Los periodos admitidos son 10 o 60 s, así que los límites del plan («por cada 10 minutos», «por hora») se aproximan con periodos de 60 s.
 - Los reintentos de un código los limita además Neon por su cuenta.
-- **Decisión de escala:** cada política se convierte a su equivalente en periodos de 60 s con `max(1, ceil(limit * 60 / windowSeconds))`. Las tres (5 por 10 min, 3 por 10 min y 20 por hora) salen en 1 por 60 s, así que hay un solo binding (`RATE_LIMIT_1`, límite 1, periodo 60) y las políticas se distinguen por la clave, que lleva el nombre de la ruta. El adaptador en memoria de los tests respeta la ventana exacta.
+- **Decisión de escala:** cada política se convierte a su equivalente en periodos de 60 s con `max(1, ceil(limit * 60 / windowSeconds))`. Casi todas (5 por 10 min, 3 por 10 min, 20 por hora y `salir` con 10 por 10 min) salen en 1 por 60 s y usan el binding `RATE_LIMIT_1` (límite 1, periodo 60). `entrar` por IP (5 por 60 s) usa `RATE_LIMIT_5` (límite 5, periodo 60). Las políticas se distinguen por la clave, que lleva el nombre de la ruta, y un test comprueba que cada política tiene su binding. El adaptador en memoria de los tests respeta la ventana exacta.
 - **Consecuencia:** la resolución del binding es de 1 por 60 s y es aproximado, así que el límite efectivo es más laxo que el de la política (unos 10 por 10 min nominales para los intentos), y un reintento legítimo dentro de los 60 s puede recibir 429. Es una defensa contra abusos gruesos, no un límite exacto.
 
 ## Alternativas descartadas
