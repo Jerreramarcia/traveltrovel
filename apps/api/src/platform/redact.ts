@@ -6,6 +6,7 @@ const SENSITIVE_KEYS = new Set([
   "authorization",
   "cookie",
   "verifier",
+  "x-refresh-token",
 ]);
 
 const EMAIL = /[^\s@,;:'"<>()]+@[^\s@,;:'"<>()]+\.[^\s@,;:'"<>()]+/g;

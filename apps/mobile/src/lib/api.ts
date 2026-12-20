@@ -123,15 +123,18 @@ export function createAuthedClient(baseUrl: string, options: ApiClientOptions = 
   return Object.assign(client, { changePassword });
 }
 
-/** `salir` con los tokens que se van a descartar. Sin renovación y sin propagar errores. */
+/**
+ * `salir` con el token de renovación que se va a descartar: sin Bearer (el token de acceso puede
+ * haber caducado), sin renovación y sin propagar errores. Sin token de renovación no hace nada.
+ */
 export async function revokeSession(
   baseUrl: string,
   session: StoredSession,
   options: ApiClientOptions = {},
 ): Promise<void> {
+  if (!session.refreshToken) return;
   try {
     await createApiClient(baseUrl, options).POST("/v1/identidad/salir", {
-      headers: { Authorization: `Bearer ${session.accessToken}` },
       params: { header: { "x-refresh-token": session.refreshToken } },
     });
   } catch {

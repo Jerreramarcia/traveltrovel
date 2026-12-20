@@ -129,7 +129,7 @@ export async function exchangeGoogle(
     type: "identidad.AccountRegistered",
     occurredAt: clock(deps),
     authId: session.value.authId,
-    name: token.value.name ?? token.value.email.split("@")[0] ?? token.value.email,
+    name: token.value.name ?? "",
     email: token.value.email,
     acceptedDocuments: [],
   };

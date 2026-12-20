@@ -1187,28 +1187,43 @@
     },
     "/v1/identidad/salir": {
       "post": {
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1
             },
-            "required": false,
+            "required": true,
             "name": "x-refresh-token",
             "in": "header"
           }
         ],
         "responses": {
           "204": {
-            "description": "Sesión cerrada"
+            "description": "Sesión cerrada (o ya no existía)"
           },
-          "401": {
-            "description": "Sin sesión válida",
+          "400": {
+            "description": "Petición o código inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AUTH_PROVIDER_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {

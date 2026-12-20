@@ -225,7 +225,8 @@ export class InMemoryAuthProvider implements AuthProvider {
       const authId = this.nextId("user");
       const user: User = {
         authId,
-        name: email.split("@")[0] ?? email,
+        // Google sin «name»: nada se deriva del correo (R-T7d); `ensureProfile` pone «Viajero».
+        name: "",
         email,
         password: null,
         verified: true,

@@ -408,23 +408,41 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    "x-refresh-token"?: string;
+                header: {
+                    "x-refresh-token": string;
                 };
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Sesión cerrada */
+                /** @description Sesión cerrada (o ya no existía) */
                 204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description Sin sesión válida */
-                401: {
+                /** @description Petición o código inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description AUTH_PROVIDER_UNAVAILABLE */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };

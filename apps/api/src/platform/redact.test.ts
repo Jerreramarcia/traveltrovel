@@ -21,6 +21,8 @@ describe("redact", () => {
       "authorization",
       "cookie",
       "verifier",
+      "x-refresh-token",
+      "X-Refresh-Token",
     ];
     const out = redact(Object.fromEntries(keys.map((k) => [k, "secret"]))) as Record<
       string,

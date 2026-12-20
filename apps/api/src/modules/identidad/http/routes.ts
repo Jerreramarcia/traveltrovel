@@ -52,6 +52,8 @@ const ATTEMPTS = { limit: 5, windowSeconds: TEN_MINUTES };
 /** Envíos de correo: por correo y, aparte, por IP. */
 const SENDS_PER_EMAIL = { limit: 3, windowSeconds: TEN_MINUTES };
 const SENDS_PER_IP = { limit: 20, windowSeconds: ONE_HOUR };
+/** `salir` no lleva Bearer: por IP, para que no sea un camino libre hacia Neon. */
+const LOGOUTS_PER_IP = { limit: 30, windowSeconds: TEN_MINUTES };
 
 /** Lanza el error del puerto como `DomainError` (lo traduce `onError`) o devuelve el valor. */
 function unwrap<T>(result: Result<T, AuthError>): T {
@@ -89,7 +91,7 @@ export function registerIdentidadRoutes(app: OpenAPIHono, deps: IdentidadRoutesD
   // La app solo ve su `profileId`; el id del proveedor no sale de aquí.
   async function toSession(session: ProviderSession): Promise<Session> {
     const token = await deps.auth.verifyAccessToken(session.accessToken);
-    const name = token.ok ? (token.value.name ?? token.value.email.split("@")[0] ?? "") : "";
+    const name = token.ok ? (token.value.name ?? "") : "";
     const id = await deps.profiles(session.authId, { name });
     return {
       accessToken: session.accessToken,
@@ -126,7 +128,6 @@ export function registerIdentidadRoutes(app: OpenAPIHono, deps: IdentidadRoutesD
       : null;
   };
   const auth = requireAuth(verify);
-  app.use("/v1/identidad/salir", auth);
   app.use("/v1/identidad/cambiar-clave", auth);
   app.use("/v1/identidad/cuentas", auth);
   app.use("/v1/identidad/cuentas/google", auth);
@@ -167,8 +168,10 @@ export function registerIdentidadRoutes(app: OpenAPIHono, deps: IdentidadRoutesD
   });
 
   app.openapi(logoutRoute, async (c) => {
-    const refreshToken = c.req.valid("header")["x-refresh-token"];
-    if (refreshToken) unwrap(await useCases.signOut(useCaseDeps, refreshToken));
+    await allow(`salir:ip:${clientIp(c)}`, LOGOUTS_PER_IP);
+    // Cerrar con un token inválido es inofensivo: el proveedor lo da por cerrado y se responde 204
+    // igual. Solo una caída del proveedor es 503.
+    unwrap(await useCases.signOut(useCaseDeps, c.req.valid("header")["x-refresh-token"]));
     return c.body(null, 204);
   });
 

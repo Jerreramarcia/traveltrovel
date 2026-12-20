@@ -57,6 +57,17 @@ Cada petición a Neon lleva `Origin`. Sin ella, Neon la rechaza.
   - Claims: `sub` (id del usuario en Neon, nuestro `authId`), `email`, `emailVerified`, `name`, `role`, `banned`, `banReason`, `banExpires`, `createdAt`, `updatedAt`, `id`, `iat`, `exp`.
 - **Renovar:** es la misma llamada `GET /token` con la cookie. Si la sesión ya no vale → 401 `UNAUTHORIZED`.
 
+### Cabecera `X-Refresh-Token`
+
+El `refreshToken` (la cookie de sesión de Neon) identifica la sesión, y el token de acceso no. Por eso viaja en la cabecera `X-Refresh-Token` en dos rutas:
+
+| Ruta | Bearer | `X-Refresh-Token` | Por qué |
+| --- | --- | --- | --- |
+| `POST /v1/identidad/salir` | no | **obligatoria** (400 `INVALID_REQUEST` si falta) | Tiene que poder revocar la sesión de Neon con el token de acceso ya caducado (dura 15 min). Con un token inválido responde igual 204, así que no filtra nada. Al no tener auth, se limita por IP (`salir:ip:<ip>`, 30 cada 10 min) con el mismo `RateLimiter` que el resto. |
+| `POST /v1/identidad/cambiar-clave` | sí | **obligatoria** | Neon cambia la contraseña con la sesión del propio usuario y devuelve una sesión nueva. La API comprueba que el token pertenece al `authId` del Bearer. |
+
+`X-Refresh-Token` es un secreto: `redact` lo oculta, y ni los logs ni Sentry lo reciben.
+
 ### Rutas por operación de `AuthProvider`
 
 Todas son relativas a la base de auth, con cuerpo JSON.

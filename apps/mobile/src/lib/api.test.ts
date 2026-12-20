@@ -243,17 +243,23 @@ describe("changePassword without network", () => {
 });
 
 describe("revokeSession", () => {
-  it("calls salir with the Bearer and the refresh token, without renewing", async () => {
+  it("calls salir with only the refresh token (no Bearer), without renewing", async () => {
     const server = fakeServer(() => new Response(null, { status: 401 }));
     await revokeSession(BASE, sessionOf(1), { fetch: server.fetchFn });
     expect(server.calls).toEqual([
       {
         path: "/v1/identidad/salir",
         method: "POST",
-        auth: "Bearer access-1",
+        auth: null,
         refresh: "refresh-1",
       },
     ]);
+  });
+
+  it("does nothing when there is no refresh token", async () => {
+    const server = fakeServer(() => new Response(null, { status: 204 }));
+    await revokeSession(BASE, { ...sessionOf(1), refreshToken: "" }, { fetch: server.fetchFn });
+    expect(server.calls).toEqual([]);
   });
 
   it("swallows network errors", async () => {

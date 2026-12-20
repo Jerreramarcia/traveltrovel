@@ -284,11 +284,10 @@ describe("renovar", () => {
 });
 
 describe("salir", () => {
-  it("con Bearer cierra la sesión (204) y el refreshToken deja de valer", async () => {
-    const { post, signUp, bearer } = setup();
+  it("sin Bearer, con el token de renovación, cierra la sesión (204) y deja de valer", async () => {
+    const { post, signUp } = setup();
     const session = await signUp();
     const res = await post("/v1/identidad/salir", undefined, {
-      ...bearer(session.accessToken),
       "x-refresh-token": session.refreshToken,
     });
     expect(res.status).toBe(204);
@@ -296,9 +295,42 @@ describe("salir", () => {
     expect(again.status).toBe(401);
   });
 
-  it("sin Bearer, 401 UNAUTHENTICATED", async () => {
+  it("con un Bearer caducado o basura también cierra: el token de renovación identifica la sesión", async () => {
+    const { post, signUp, bearer } = setup();
+    const session = await signUp();
+    const res = await post("/v1/identidad/salir", undefined, {
+      ...bearer("caducado"),
+      "x-refresh-token": session.refreshToken,
+    });
+    expect(res.status).toBe(204);
+    expect(
+      (await post("/v1/identidad/renovar", { refreshToken: session.refreshToken })).status,
+    ).toBe(401);
+  });
+
+  it("sin x-refresh-token, 400 INVALID_REQUEST", async () => {
     const { post } = setup();
-    expect((await post("/v1/identidad/salir")).status).toBe(401);
+    const res = await post("/v1/identidad/salir");
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe("INVALID_REQUEST");
+  });
+
+  it("con un token inválido responde 204 igual, sin filtrar nada", async () => {
+    const { post } = setup();
+    const res = await post("/v1/identidad/salir", undefined, { "x-refresh-token": "basura" });
+    expect(res.status).toBe(204);
+    expect(await res.text()).toBe("");
+  });
+
+  it("limita por IP: el intento 31 en 10 minutos da 429 RATE_LIMITED", async () => {
+    const { post } = setup();
+    const headers = { "x-refresh-token": "basura" };
+    for (let i = 0; i < 30; i++) {
+      expect((await post("/v1/identidad/salir", undefined, headers)).status).toBe(204);
+    }
+    const res = await post("/v1/identidad/salir", undefined, headers);
+    expect(res.status).toBe(429);
+    expect(await errorCode(res)).toBe("RATE_LIMITED");
   });
 });
 
@@ -572,6 +604,23 @@ describe("google", () => {
     const session = SessionSchema.parse(await res.json());
     expect(session.isNewUser).toBe(true);
     expect(ctx.published).toHaveLength(1);
+  });
+
+  it("Google sin claim de nombre: el perfil sale como Viajero y nada se toma del correo", async () => {
+    const ctx = setup();
+    const { challenge } = await (await startGoogle(ctx)).json<{ challenge: string }>();
+    const res = await ctx.post("/v1/identidad/google/canjear", {
+      verifier: "google:lucia@example.test",
+      challenge,
+    });
+    const session = SessionSchema.parse(await res.json());
+    expect(ctx.published[0]).toMatchObject({ name: "" });
+    const me = await ctx.call("GET", "/v1/perfil/yo", {
+      headers: { authorization: `Bearer ${session.accessToken}` },
+    });
+    const profile = await me.json<{ name: string; username: string }>();
+    expect(profile.name).toBe("Viajero");
+    expect(profile.username).toBe("viajero");
   });
 
   it("canjear con un challenge desconocido da 401 y con conflicto de correo, 409", async () => {
