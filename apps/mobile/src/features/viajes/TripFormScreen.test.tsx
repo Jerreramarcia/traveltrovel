@@ -111,6 +111,25 @@ describe("TripFormScreen (crear)", () => {
     expect(screen.queryByRole("button", { name: /Kioto, Japón/ })).toBeNull();
   });
 
+  it("repeats the same search when «Buscar» is pressed again after an error", async () => {
+    let attempt = 0;
+    const calls = installFakeApi({
+      "GET /v1/lugares/buscar": () => {
+        attempt += 1;
+        return attempt === 1
+          ? reply(503, { error: { code: "PLACES_UNAVAILABLE" } })
+          : reply(200, { places: [placeFixture()] });
+      },
+    });
+    await renderApp(<TripFormScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Destino"), "Kioto");
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
+    expect(await screen.findByText(/no está disponible ahora/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
+    expect(await screen.findByRole("button", { name: /Kioto, Japón/ })).toBeTruthy();
+    expect(calls.filter((c) => c.key === "GET /v1/lugares/buscar")).toHaveLength(2);
+  });
+
   it("also searches when pressing Intro on the keyboard", async () => {
     const calls = installFakeApi({ "GET /v1/lugares/buscar": places });
     await renderApp(<TripFormScreen />);

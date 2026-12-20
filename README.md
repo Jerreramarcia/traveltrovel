@@ -107,7 +107,7 @@ Búsqueda de sitios (fase 2, ADR 0004):
 
 - `GEOCODER_URL`: URL https de Nominatim (`https://nominatim.openstreetmap.org`, sin cuenta ni clave). Es una variable de `apps/api/wrangler.jsonc`, no un secreto: no va en `.dev.vars` ni se carga con `wrangler secret`. Para otra instancia, cámbiala en `wrangler.jsonc`.
 - Binding `RATE_LIMIT_30` (30 peticiones por minuto): límite por persona de `buscar`, `inverso` y `enlace`. Está en `wrangler.jsonc`, en los tres entornos, y no necesita ninguna acción.
-- Binding `RATE_LIMIT_GEOCODER` (60 por minuto, clave global fija): tope de todo el servicio hacia Nominatim, para cumplir su política de ~1 petición por segundo. También en `wrangler.jsonc`, en los tres entornos (namespace 1004, 2004 y 3004); sin él, la API no arranca la petición.
+- Binding `RATE_LIMIT_GEOCODER` (10 por 10 s, clave global fija): tope de todo el servicio hacia Nominatim, para cumplir su política de ~1 petición por segundo. También en `wrangler.jsonc`, en los tres entornos (namespace 1004, 2004 y 3004); sin él, la API no arranca la petición.
 
 Acción del usuario: configura el entorno `production` de GitHub con revisores obligatorios (Settings > Environments). Cualquiera con permiso de escritura puede subir una etiqueta `v*`, y eso despliega a producción.
 

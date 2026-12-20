@@ -82,13 +82,13 @@ La política (https://operations.osmfoundation.org/policies/nominatim/) pide, en
 
 | Regla | Cómo se cumple |
 | --- | --- |
-| Máximo ~1 petición por segundo en total | Binding `RATE_LIMIT_GEOCODER` (60 por 60 s, clave global fija `geocoder`), consultado antes de cada llamada real. Si se agota, `PlacesUnavailableError`: la API responde 503 y la app dice «inténtalo en unos segundos». Es un límite aproximado por ubicación de Workers (ADR 0003). |
+| Máximo ~1 petición por segundo en total | Binding `RATE_LIMIT_GEOCODER` (10 por 10 s, clave global fija `geocoder`: las ráfagas quedan más cerca de 1 por segundo), consultado antes de cada llamada real. Si se agota, `PlacesUnavailableError`: la API responde 503 y la app dice «inténtalo en unos segundos». Es un límite aproximado por ubicación de Workers (ADR 0003). |
 | `User-Agent` que identifique la app | `TravelTrovel/<versión de la API> (+https://github.com/Jerreramarcia/traveltrovel)`: nombre de la app y una URL pública de contacto, sin datos personales. |
-| Cachear los resultados | Los resultados correctos de búsqueda y de inverso se guardan 24 h en la Cache API de Workers (`caches.default`), con una URL sintética hecha de la consulta normalizada y sus parámetros. Un acierto de caché no consume el límite global. Sin `caches` (Node, tests) no hay caché. |
+| Cachear los resultados | Solo las **búsquedas por texto** con resultado correcto se guardan 24 h, en dos capas que se miran antes que el límite global: una LRU en memoria del isolate (unas 200 entradas) y la Cache API de Workers (`caches.default`), con una URL sintética hecha de la consulta normalizada y sus parámetros. La LRU sigue funcionando aunque la Cache API no haga nada (posible en `workers.dev`). Un acierto de caché no consume el límite global. El inverso **no se cachea** (ver Privacidad). |
 | Sin autocompletado | La app busca solo al pulsar «Buscar» o Intro (3 caracteres como mínimo), nunca mientras se escribe. El debounce de 300 ms desapareció. |
 | Atribución | «© OpenStreetMap · Búsqueda: Nominatim» junto a los resultados. |
 
-Además: no se envía `Accept-Language` (los nombres siguen siendo locales, como con `lang=default` de Photon), el sesgo hacia el destino usa `viewbox` de ±1° con `bounded=0` y la posición de sesgo se redondea a 2 decimales (~1 km), y un elemento malformado de la respuesta se omite sin tumbar el resto.
+Además: no se envía `Accept-Language` (los nombres siguen siendo locales, como con `lang=default` de Photon), el sesgo hacia el destino usa `viewbox` de ±1° con `bounded=0` la posición de sesgo se redondea a 2 decimales (~1 km), la caja del `viewbox` se recorta a ±90° de latitud y ±180° de longitud, y un elemento malformado de la respuesta se omite sin tumbar el resto.
 
 ### Photon sigue como adaptador intercambiable
 
@@ -96,4 +96,4 @@ Además: no se envía `Accept-Language` (los nombres siguen siendo locales, como
 
 ### Privacidad
 
-Sigue igual, con un matiz: la consulta de búsqueda y las coordenadas del inverso llegan a Nominatim (como antes a Photon) y, en la caché de Workers, quedan en la clave de una URL sintética durante 24 h dentro de la infraestructura de Cloudflare, sin identificar a la persona (la clave no lleva perfil ni sesión). La posición de sesgo se redondea. La app sigue sin enviar nunca la posición del teléfono en `GET /buscar`, y el inverso sigue llevando las coordenadas en el cuerpo del POST.
+Sigue igual, con un matiz: la consulta de búsqueda llega a Nominatim (como antes a Photon) y, en la LRU del isolate y en la caché de Workers, queda en la clave de una URL sintética durante 24 h, sin identificar a la persona (la clave no lleva perfil ni sesión). **El inverso no se cachea**: su punto puede ser la ubicación del teléfono (el pin de «Elegir en el mapa»), y la ubicación de la persona nunca se guarda (spec §4); las coordenadas solo viajan a Nominatim en esa petición. La posición de sesgo de la búsqueda se redondea. La app sigue sin enviar nunca la posición del teléfono en `GET /buscar`, y el inverso sigue llevando las coordenadas en el cuerpo del POST.

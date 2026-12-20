@@ -2,6 +2,7 @@ import { createApp } from "./app.js";
 import {
   LinkMapResolver,
   LocalTimeZoneLookup,
+  LruGeocodingCache,
   NominatimGeocoding,
   createWorkersGeocodingCache,
   createWorkersRequestGate,
@@ -27,17 +28,14 @@ import {
   type ErrorReporter,
   type Logger,
 } from "./platform/observability.js";
-import { API_VERSION } from "./platform/version.js";
+import { GEOCODER_USER_AGENT } from "./platform/version.js";
 import { createSentryErrorReporter, withSentryRequest } from "./platform/sentry-error-reporter.js";
 
 /** Nominatim es un servicio público de uso justo: si no responde en 4 s, la búsqueda falla. */
 const GEOCODER_TIMEOUT_MS = 4000;
 
-/**
- * Identifica la app ante Nominatim (su política lo exige), con un contacto público y sin datos
- * personales.
- */
-const GEOCODER_USER_AGENT = `TravelTrovel/${API_VERSION} (+https://github.com/Jerreramarcia/traveltrovel)`;
+/** Una sola por isolate: sobrevive entre peticiones (la `Geocoding` se arma en cada una). */
+const searchMemory = new LruGeocodingCache(200, 24 * 60 * 60);
 
 type Handler = {
   fetch(request: Request, env: Record<string, unknown>, ctx: ExecutionContext): Promise<Response>;
@@ -144,6 +142,7 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           userAgent: GEOCODER_USER_AGENT,
           timeoutMs: GEOCODER_TIMEOUT_MS,
           gate: createWorkersRequestGate(geocoderBinding),
+          memory: searchMemory,
           ...(cache ? { cache } : {}),
         });
         const app = buildApp({

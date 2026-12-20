@@ -16,6 +16,40 @@ export interface GeocodingCache {
   put(key: string, value: string, ttlSeconds: number): Promise<void>;
 }
 
+/**
+ * Caché en memoria del isolate, con caducidad y un máximo de entradas (se descarta la menos
+ * usada). Solo guarda búsquedas por texto. Es la primera capa: sigue funcionando aunque la Cache
+ * API de Workers no haga nada (p. ej. en `workers.dev`).
+ */
+export class LruGeocodingCache implements GeocodingCache {
+  private readonly entries = new Map<string, { value: string; expiresAt: number }>();
+  constructor(
+    private readonly maxEntries: number,
+    private readonly ttlSeconds: number,
+    private readonly now: () => number = () => Date.now(),
+  ) {}
+
+  get(key: string): Promise<string | undefined> {
+    const entry = this.entries.get(key);
+    if (!entry) return Promise.resolve(undefined);
+    this.entries.delete(key);
+    if (entry.expiresAt <= this.now()) return Promise.resolve(undefined);
+    this.entries.set(key, entry);
+    return Promise.resolve(entry.value);
+  }
+
+  put(key: string, value: string): Promise<void> {
+    this.entries.delete(key);
+    this.entries.set(key, { value, expiresAt: this.now() + this.ttlSeconds * 1000 });
+    while (this.entries.size > this.maxEntries) {
+      const oldest = this.entries.keys().next();
+      if (oldest.done) break;
+      this.entries.delete(oldest.value);
+    }
+    return Promise.resolve();
+  }
+}
+
 /** Caché en memoria, para tests. */
 export class InMemoryGeocodingCache implements GeocodingCache {
   private readonly entries = new Map<string, string>();
@@ -36,7 +70,9 @@ export type NominatimGeocodingOptions = {
   timeoutMs: number;
   /** Se consulta antes de cada llamada real al proveedor, nunca en un acierto de caché. */
   gate: RequestGate;
-  /** Sin caché (p. ej. en Node) cada consulta va al proveedor. */
+  /** Caché del isolate (LRU), se mira primero. Solo búsquedas por texto. */
+  memory?: GeocodingCache;
+  /** Caché compartida (Cache API de Workers). Solo búsquedas por texto: nunca la ubicación. */
   cache?: GeocodingCache;
 };
 
@@ -70,7 +106,6 @@ const PlaceSchema = z.object({
   ref: z.string().nullable(),
 });
 const CachedSearchSchema = z.array(PlaceSchema);
-const CachedReverseSchema = PlaceSchema.nullable();
 
 const joinNonEmpty = (parts: Array<string | undefined>, separator: string) =>
   parts
@@ -135,10 +170,11 @@ export class NominatimGeocoding implements Geocoding {
     };
     if (near) {
       const d = VIEWBOX_DEGREES;
-      params.set(
-        "viewbox",
-        [near.lng - d, near.lat + d, near.lng + d, near.lat - d].map(String).join(","),
-      );
+      const west = Math.max(near.lng - d, -180);
+      const east = Math.min(near.lng + d, 180);
+      const north = Math.min(near.lat + d, 90);
+      const south = Math.max(near.lat - d, -90);
+      params.set("viewbox", [west, north, east, south].map(String).join(","));
       params.set("bounded", "0");
     }
     const key = `search?${new URLSearchParams({
@@ -167,35 +203,40 @@ export class NominatimGeocoding implements Geocoding {
       zoom: "18",
       addressdetails: "1",
     });
-    const key = `reverse?lat=${String(at.lat)}&lon=${String(at.lng)}`;
-    const cached = await this.cacheGet(key, CachedReverseSchema);
-    if (cached !== undefined) return cached;
-    const place = await this.call("/reverse", params, async (response) => {
+    // Sin caché: el punto puede ser la ubicación de la persona y no se guarda (spec §4).
+    return await this.call("/reverse", params, async (response) => {
       const parsed = ReverseSchema.parse(await response.json());
       return "error" in parsed ? null : toPlace(parsed);
     });
-    await this.cachePut(key, place);
-    return place;
   }
 
+  /** Primero la caché del isolate, luego la compartida; un acierto compartido rellena la primera. */
   private async cacheGet<T>(key: string, schema: z.ZodType<T>): Promise<T | undefined> {
-    const { cache } = this.options;
-    if (!cache) return undefined;
-    try {
-      const raw = await cache.get(key);
-      if (raw === undefined) return undefined;
-      const parsed = schema.safeParse(JSON.parse(raw));
-      return parsed.success ? parsed.data : undefined;
-    } catch {
-      return undefined;
+    const { memory, cache } = this.options;
+    for (const layer of [memory, cache]) {
+      if (!layer) continue;
+      try {
+        const raw = await layer.get(key);
+        if (raw === undefined) continue;
+        const parsed = schema.safeParse(JSON.parse(raw));
+        if (!parsed.success) continue;
+        if (layer === cache) await memory?.put(key, raw, CACHE_TTL_SECONDS).catch(() => undefined);
+        return parsed.data;
+      } catch {
+        // Una caché caída no debe tumbar la búsqueda.
+      }
     }
+    return undefined;
   }
 
   private async cachePut(key: string, value: unknown): Promise<void> {
-    try {
-      await this.options.cache?.put(key, JSON.stringify(value), CACHE_TTL_SECONDS);
-    } catch {
-      // Una caché caída no debe tumbar la búsqueda.
+    const raw = JSON.stringify(value);
+    for (const layer of [this.options.memory, this.options.cache]) {
+      try {
+        await layer?.put(key, raw, CACHE_TTL_SECONDS);
+      } catch {
+        // Una caché caída no debe tumbar la búsqueda.
+      }
     }
   }
 

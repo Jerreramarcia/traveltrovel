@@ -6,7 +6,7 @@ const GLOBAL_KEY = "geocoder";
 /** Host sintético: la clave de la caché es una URL, pero nunca se pide. */
 const CACHE_ORIGIN = "https://geocoder-cache.internal/";
 
-/** Puerta sobre el binding `RATE_LIMIT_GEOCODER` de Workers (60 por 60 s, global). */
+/** Puerta sobre el binding `RATE_LIMIT_GEOCODER` de Workers (10 por 10 s, global). */
 export function createWorkersRequestGate(binding: RateLimitBinding): RequestGate {
   return {
     async tryAcquire() {

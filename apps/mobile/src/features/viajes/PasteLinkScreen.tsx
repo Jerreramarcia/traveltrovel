@@ -20,8 +20,14 @@ export function PasteLinkScreen({ tripId, day }: { tripId: string; day: number }
 function PasteLink({ trip, day }: { trip: Trip; day: number }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { text, submitted, canSubmit, onChangeText, submit } = useSubmittedSearch();
-  const setText = onChangeText;
+  const {
+    text,
+    submitted,
+    query,
+    canSubmit,
+    onChangeText: setText,
+    submit,
+  } = useSubmittedSearch({ lat: trip.destination.lat, lng: trip.destination.lng });
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<Place | null>(null);
   const [chosen, setChosen] = useState<Place | null>(null);
@@ -111,11 +117,7 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
           ) : (
             <>
               <SearchButton onPress={submit} disabled={!canSubmit} />
-              <SearchResults
-                term={submitted}
-                near={{ lat: trip.destination.lat, lng: trip.destination.lng }}
-                onPick={setChosen}
-              />
+              <SearchResults term={submitted} search={query} onPick={setChosen} />
             </>
           )}
           {failure !== null ? <FieldError message={t(`viajes.pasteLink.${failure}`)} /> : null}

@@ -26,6 +26,7 @@ appId: com.jerreramarcia.viajes
 - hideKeyboard
 - tapOn: "Busca una ciudad o un sitio"
 - inputText: "Kioto"
+- pressKey: Enter
 - assertVisible: "© OpenStreetMap · Búsqueda: Nominatim"
 - tapOn: "Kioto.*"
 - tapOn: "Inicio.*"
@@ -41,6 +42,7 @@ appId: com.jerreramarcia.viajes
 - assertVisible: "Añadir sitio"
 - tapOn: "Sitio"
 - inputText: "Fushimi Inari"
+- pressKey: Enter
 - assertVisible: "© OpenStreetMap · Búsqueda: Nominatim"
 - tapOn: "Fushimi Inari.*"
 - tapOn: "Añadir parada"

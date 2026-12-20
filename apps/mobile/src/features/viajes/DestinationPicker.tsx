@@ -1,4 +1,5 @@
 import { Button, colors, fonts, radius, spacing } from "@app/ui";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
@@ -23,20 +24,26 @@ type DestinationPickerProps = {
  * nunca al teclear: la política de Nominatim no admite autocompletado. Los resultados se quedan
  * hasta el siguiente envío o hasta vaciar el texto.
  */
-export function useSubmittedSearch() {
+export function useSubmittedSearch(near?: { lat: number; lng: number }) {
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState("");
+  const query = useSearchPlaces(submitted, near);
   const canSubmit = text.trim().length >= SEARCH_MIN_CHARS;
   return {
     text,
     submitted,
+    query,
     canSubmit,
     onChangeText: (value: string) => {
       setText(value);
       if (value.trim() === "") setSubmitted("");
     },
     submit: () => {
-      if (canSubmit) setSubmitted(text.trim());
+      if (!canSubmit) return;
+      const term = text.trim();
+      // El mismo término tras un error no cambia la clave de la consulta: se repite a mano.
+      if (term === submitted && query.isError) void query.refetch();
+      else setSubmitted(term);
     },
     reset: () => {
       setText("");
@@ -62,7 +69,7 @@ export function DestinationPicker({
 }: DestinationPickerProps) {
   const { t } = useTranslation();
   const fieldLabel = label ?? t("viajes.form.destination");
-  const search = useSubmittedSearch();
+  const search = useSubmittedSearch(near);
 
   if (value !== undefined) {
     return (
@@ -100,7 +107,7 @@ export function DestinationPicker({
       <SearchButton onPress={search.submit} disabled={!search.canSubmit} />
       <SearchResults
         term={search.submitted}
-        {...(near === undefined ? {} : { near })}
+        search={search.query}
         onPick={(place) => {
           search.reset();
           onChange(place);
@@ -113,15 +120,14 @@ export function DestinationPicker({
 /** Resultados de buscar el término ya enviado (desde 3 caracteres) con la atribución obligatoria. */
 export function SearchResults({
   term,
-  near,
+  search,
   onPick,
 }: {
   term: string;
-  near?: { lat: number; lng: number };
+  search: UseQueryResult<Place[]>;
   onPick: (place: Place) => void;
 }) {
   const { t } = useTranslation();
-  const search = useSearchPlaces(term, near);
   return (
     <>
       {term.trim().length >= SEARCH_MIN_CHARS ? (

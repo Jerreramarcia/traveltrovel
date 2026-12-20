@@ -219,6 +219,26 @@ describe("PasteLinkScreen", () => {
     expect(calls.filter((c) => c.key === "GET /v1/lugares/buscar")).toHaveLength(1);
   });
 
+  it("repeats a written-address search when «Buscar» is pressed again after an error", async () => {
+    let attempt = 0;
+    const calls = installFakeApi({
+      [tripRoute]: () => reply(200, base()),
+      "GET /v1/lugares/buscar": () => {
+        attempt += 1;
+        return attempt === 1
+          ? reply(503, { error: { code: "PLACES_UNAVAILABLE" } })
+          : reply(200, { places: [fushimi] });
+      },
+    });
+    await renderApp(<PasteLinkScreen tripId={TRIP_ID} day={1} />);
+    await fireEvent.changeText(await screen.findByLabelText("Dirección o enlace"), "Fukakusa");
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
+    expect(await screen.findByText(/no está disponible ahora/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Buscar" }));
+    expect(await screen.findByRole("button", { name: /Fushimi Inari Taisha/ })).toBeTruthy();
+    expect(calls.filter((c) => c.key === "GET /v1/lugares/buscar")).toHaveLength(2);
+  });
+
   it("reads the clipboard only when «Pegar del portapapeles» is pressed", async () => {
     jest.mocked(Clipboard.getStringAsync).mockResolvedValueOnce(`  ${link}  `);
     installFakeApi({ [tripRoute]: () => reply(200, base()) });

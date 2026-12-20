@@ -7,6 +7,7 @@ import reverseFixture from "./fixtures/reverse-fushimi.json";
 import reverseEmptyFixture from "./fixtures/reverse-empty.json";
 import {
   InMemoryGeocodingCache,
+  LruGeocodingCache,
   NominatimGeocoding,
   type GeocodingCache,
   type RequestGate,
@@ -56,7 +57,12 @@ const open: RequestGate = { tryAcquire: () => Promise.resolve(true) };
 
 const make = (
   fetchImpl: typeof fetch,
-  extra: { timeoutMs?: number; gate?: RequestGate; cache?: GeocodingCache } = {},
+  extra: {
+    timeoutMs?: number;
+    gate?: RequestGate;
+    cache?: GeocodingCache;
+    memory?: GeocodingCache;
+  } = {},
 ) =>
   new NominatimGeocoding({
     baseUrl: BASE_URL,
@@ -65,6 +71,7 @@ const make = (
     timeoutMs: extra.timeoutMs ?? 4000,
     gate: extra.gate ?? open,
     ...(extra.cache ? { cache: extra.cache } : {}),
+    ...(extra.memory ? { memory: extra.memory } : {}),
   });
 
 describeGeocodingContract("Nominatim", () => make(fixtureFetch()));
@@ -127,6 +134,17 @@ describe("NominatimGeocoding", () => {
     const headers = new Headers(init?.headers);
     expect(headers.get("user-agent")).toBe(USER_AGENT);
     expect(headers.has("accept-language")).toBe(false);
+  });
+
+  it.each([
+    [{ lat: 89.5, lng: 0 }, "-1,90,1,88.5"],
+    [{ lat: -89.5, lng: 0 }, "-1,-88.5,1,-90"],
+    [{ lat: 0, lng: 179.8 }, "178.8,1,180,-1"],
+    [{ lat: 0, lng: -179.8 }, "-180,1,-178.8,-1"],
+  ])("clamps the viewbox to valid coordinates near %j", async (near, viewbox) => {
+    const calls: Call[] = [];
+    await make(fixtureFetch(calls)).search("x", { limit: 1, near });
+    expect((calls[0] as Call).url.searchParams.get("viewbox")).toBe(viewbox);
   });
 
   it("omits the viewbox without near", async () => {
@@ -232,14 +250,50 @@ describe("NominatimGeocoding", () => {
       expect(calls).toHaveLength(3);
     });
 
-    it("caches reverse results, including nothing found", async () => {
+    it("never caches reverse: the point may be the person's location", async () => {
       const calls: Call[] = [];
-      const geocoding = make(fixtureFetch(calls), { cache: new InMemoryGeocodingCache() });
+      const cache = new InMemoryGeocodingCache();
+      const memory = new InMemoryGeocodingCache();
+      const geocoding = make(fixtureFetch(calls), { cache, memory });
       await geocoding.reverse({ lat: 34.9671, lng: 135.7727 });
-      expect((await geocoding.reverse({ lat: 34.9671, lng: 135.7727 }))?.name).toBe("楼門");
-      await geocoding.reverse({ lat: 1, lng: 1 });
-      expect(await geocoding.reverse({ lat: 1, lng: 1 })).toBeNull();
+      await geocoding.reverse({ lat: 34.9671, lng: 135.7727 });
       expect(calls).toHaveLength(2);
+      expect(await cache.get("reverse?lat=34.9671&lon=135.7727")).toBeUndefined();
+      expect(await memory.get("reverse?lat=34.9671&lon=135.7727")).toBeUndefined();
+    });
+
+    it("serves a search from the in-isolate memory first, without the gate, the shared cache or fetch", async () => {
+      const calls: Call[] = [];
+      const gate = countingGate();
+      const memory = new LruGeocodingCache(10, 60);
+      const shared = new InMemoryGeocodingCache();
+      const first = await make(fixtureFetch(calls), { gate, memory, cache: shared }).search(
+        "fushimi",
+        { limit: 3 },
+      );
+      // Otra instancia con una caché compartida que falla: responde solo la memoria.
+      const broken: GeocodingCache = {
+        get: () => Promise.reject(new Error("down")),
+        put: () => Promise.reject(new Error("down")),
+      };
+      const second = await make(fixtureFetch(calls), { gate, memory, cache: broken }).search(
+        "fushimi",
+        { limit: 3 },
+      );
+      expect(second).toEqual(first);
+      expect(calls).toHaveLength(1);
+      expect(gate.count).toBe(1);
+    });
+
+    it("fills the memory from a shared-cache hit", async () => {
+      const calls: Call[] = [];
+      const shared = new InMemoryGeocodingCache();
+      const warm = make(fixtureFetch(calls), { cache: shared });
+      await warm.search("fushimi", { limit: 3 });
+      const memory = new LruGeocodingCache(10, 60);
+      await make(fixtureFetch(calls), { memory, cache: shared }).search("fushimi", { limit: 3 });
+      expect(await memory.get("search?q=fushimi&limit=3")).toBeDefined();
+      expect(calls).toHaveLength(1);
     });
 
     it("does not cache failures", async () => {
@@ -264,5 +318,28 @@ describe("NominatimGeocoding", () => {
       const places = await make(fixtureFetch(), { cache: broken }).search("fushimi", { limit: 3 });
       expect(places).toHaveLength(2);
     });
+  });
+});
+
+describe("LruGeocodingCache", () => {
+  it("evicts the least recently used entry beyond the maximum", async () => {
+    const lru = new LruGeocodingCache(2, 60);
+    await lru.put("a", "1");
+    await lru.put("b", "2");
+    await lru.get("a");
+    await lru.put("c", "3");
+    expect(await lru.get("b")).toBeUndefined();
+    expect(await lru.get("a")).toBe("1");
+    expect(await lru.get("c")).toBe("3");
+  });
+
+  it("expires entries after the TTL", async () => {
+    let now = 0;
+    const lru = new LruGeocodingCache(5, 60, () => now);
+    await lru.put("a", "1");
+    now = 59_000;
+    expect(await lru.get("a")).toBe("1");
+    now = 61_000;
+    expect(await lru.get("a")).toBeUndefined();
   });
 });

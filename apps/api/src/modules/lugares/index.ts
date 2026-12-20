@@ -13,6 +13,7 @@ export { PhotonGeocoding } from "./infrastructure/photon/photon-geocoding.js";
 export {
   NominatimGeocoding,
   InMemoryGeocodingCache,
+  LruGeocodingCache,
   type GeocodingCache,
   type RequestGate,
 } from "./infrastructure/nominatim/nominatim-geocoding.js";
