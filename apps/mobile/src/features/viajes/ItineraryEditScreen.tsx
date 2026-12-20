@@ -41,7 +41,9 @@ function Editor({ trip }: { trip: Trip }) {
     setDragged(next);
     pending.current += 1;
     // `to` es el índice final en el día, justo lo que espera la API; ella decide si la parada
-    // conserva su hora. Los movimientos salen en orden y el servidor los aplica en orden.
+    // conserva su hora. Los movimientos salen en paralelo y el servidor puede aplicarlos en
+    // cualquier orden: la vista (`dragged`) se mantiene hasta la última respuesta, y entonces se
+    // corrige sola con el itinerario que devuelve el servidor.
     const result = await move(stop.id, { dayNumber: day, index: to });
     pending.current -= 1;
     if (!result.ok) setError(true);

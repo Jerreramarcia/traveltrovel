@@ -31,4 +31,5 @@ export {
   useUpdateTrip,
 } from "./useTrips";
 export type { Place, Stop, Trip, TripSummary } from "./api";
+export { createQueryClient } from "./queryClient";
 export { TripsCacheReset } from "./TripsCacheReset";

@@ -32,27 +32,31 @@ Por decisión del usuario, como en la fase 1, esta fase no lleva evidencias grá
 - [ ] Tests de integración de `viajes` con Postgres real (crear, editar, acortar fechas, reordenar, archivar, reabrir, eliminar, acceso ajeno).
   - Job `ci`: PENDIENTE de la PR (rellenar el enlace).
 - [x] Ningún log contiene coordenadas de la ubicación de la persona.
-  - `redact.ts` en la API y `sentry-scrub.ts` en la app quitan la query y el fragmento de las URL. Detalle en el ADR 0004.
+  - Las coordenadas de la persona van en el cuerpo de un POST (`inverso`, `traslado`), nunca en la URL, porque Cloudflare registra la URL entera antes de que corra nuestro código. Como segunda capa, `redact.ts` en la API y `sentry-scrub.ts` en la app quitan la query y el fragmento de las URL. Detalle en el ADR 0004.
 - [ ] Flujo de Maestro de viajes.
   - Escrito: `apps/mobile/e2e/viajes.yaml`. Las credenciales llegan por variables, nunca en el repo.
   - Ejecución: APLAZADA, como en las fases 0 y 1, porque no hay un Android físico.
 
-### Recuento de `pnpm test` (raíz, 2026-12-20, en verde)
+### Recuento de `pnpm test` (raíz, 2026-12-20, tras la revisión final, en verde)
 
 | Paquete | Tests |
 | --- | --- |
-| `@app/api` | 441 (46 archivos) |
-| `@app/mobile` | 262 |
-| `@app/contracts` | 50 |
+| `@app/api` | 446 (46 archivos) |
+| `@app/mobile` | 271 |
+| `@app/contracts` | 52 |
 | `@app/shared` | 32 |
 | `@app/boundaries` | 17 |
 | `@app/ui` | 6 |
 
-Esos tests no incluyen los de integración (`pnpm test:int`, necesitan Postgres) ni el contrato de Neon Auth.
+Esos tests no incluyen los de integración (`pnpm test:int`, necesitan Postgres) ni el contrato de Neon Auth. `pnpm --filter @app/api test:int` contra un Postgres 18 local y desechable: 52 tests en verde (6 archivos), incluidos archivar y reabrir un viaje (`trip-use-cases.int.test.ts`).
 
 ### CI
 
-- [ ] `ci` en verde en la PR: PENDIENTE (rellenar el enlace tras abrirla). `auth-contract` se salta si la PR no toca `identidad`.
+- [ ] `ci` en verde en la PR: PENDIENTE (rellenar el enlace tras abrirla). `auth-contract` SÍ correrá: la rama toca `apps/api/src/modules/identidad/http/routes.test.ts`.
+
+### Tamaño del bundle
+
+- [x] `pnpm --filter @app/api build` (`wrangler deploy --dry-run --outdir dist`, sin desplegar): Total Upload 1931.68 KiB / gzip 396.90 KiB (2026-12-20).
 
 ### Photon real
 

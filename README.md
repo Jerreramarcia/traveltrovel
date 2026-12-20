@@ -121,4 +121,4 @@ eas build --profile staging --platform android
 
 Los flujos de Maestro de `apps/mobile/e2e/` se ejecutan a mano contra un dispositivo y no corren en el CI: `maestro test apps/mobile/e2e/pestanas.yaml` y, con un usuario de staging ya verificado, `maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> apps/mobile/e2e/cuenta.yaml`. El de la fase 2 (crear viaje, añadir parada, archivar y reabrir) se ejecuta igual con `apps/mobile/e2e/viajes.yaml`.
 
-El estado de la fase está en `docs/fases/fase-0-checklist.md`.
+El estado de la fase en curso (fase 2, «Mis viajes») está en `docs/fases/fase-2-checklist.md`.

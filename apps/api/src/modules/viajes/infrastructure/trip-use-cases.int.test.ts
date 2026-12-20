@@ -6,7 +6,15 @@ import { LocalTimeZoneLookup } from "../../lugares/index.js";
 import { DrizzleTripRepository } from "./drizzle-trip-repository.js";
 import { trips } from "./schema.js";
 import type { Stop } from "../domain/trip.js";
-import { createTrip, deleteTrip, getTrip, updateTrip } from "../application/trip-use-cases.js";
+import {
+  archiveTrip,
+  createTrip,
+  deleteTrip,
+  getTrip,
+  listTrips,
+  reopenTrip,
+  updateTrip,
+} from "../application/trip-use-cases.js";
 import { TEST_ID_PREFIX } from "../application/trip-repository.contract.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -83,6 +91,60 @@ describe("trip use cases on Postgres", () => {
       endDate: "2026-10-23",
     });
     expect(moved.stops.map((s) => [s.id, s.dayNumber])).toEqual([[stop.id, 4]]);
+  });
+
+  it("archives and reopens: keeps the stops and the status, and is idempotent", async () => {
+    const tripId = id(40);
+    await createTrip(deps, OWNER, { ...INPUT, id: tripId });
+    const stop: Stop = {
+      id: id(41),
+      tripId,
+      dayNumber: 2,
+      position: 0,
+      place: { ...KYOTO, name: "Fushimi Inari", source: "map" },
+      startTime: "09:00",
+      durationMinutes: 60,
+      estimatedCost: null,
+      notes: null,
+      travelFromPrevious: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    await repo.replaceDayStops(tripId, [2], [stop]);
+    const before = await getTrip(deps, OWNER, tripId);
+    expect(before.trip.archivedAt).toBeNull();
+
+    const archived = await archiveTrip(deps, OWNER, tripId);
+    expect(archived.trip.archivedAt).toEqual(NOW);
+    expect(archived.status).toBe(before.status);
+    expect(archived.stops.map((s) => s.id)).toEqual([stop.id]);
+    expect((await repo.findById(tripId))?.archivedAt).toEqual(NOW);
+    const listed = (await listTrips(deps, OWNER)).find((o) => o.trip.id === tripId);
+    expect(listed).toMatchObject({ stopCount: 1 });
+    expect(listed?.trip.archivedAt).toEqual(NOW);
+
+    // Archivar otra vez no toca nada: `archivedAt` conserva la fecha original.
+    const later = { ...deps, now: () => new Date("2026-09-02T10:00:00.000Z") };
+    const again = await archiveTrip(later, OWNER, tripId);
+    expect(again.trip.archivedAt).toEqual(NOW);
+    expect((await repo.findById(tripId))?.updatedAt).toEqual(NOW);
+
+    const reopened = await reopenTrip(later, OWNER, tripId);
+    expect(reopened.trip.archivedAt).toBeNull();
+    expect(reopened.status).toBe(before.status);
+    expect(reopened.stops.map((s) => s.id)).toEqual([stop.id]);
+    expect((await repo.findById(tripId))?.archivedAt).toBeNull();
+    // Reabrir un viaje que no está archivado tampoco falla.
+    expect((await reopenTrip(later, OWNER, tripId)).trip.archivedAt).toBeNull();
+  });
+
+  it("answers NOT_FOUND when archiving or reopening another owner's or a missing trip", async () => {
+    const tripId = id(50);
+    await createTrip(deps, OWNER, { ...INPUT, id: tripId });
+    await expect(archiveTrip(deps, OTHER, tripId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(reopenTrip(deps, OTHER, tripId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(archiveTrip(deps, OWNER, id(59))).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect((await repo.findById(tripId))?.archivedAt).toBeNull();
   });
 
   it("answers NOT_FOUND for another owner's trip and deletes the stops with the trip", async () => {

@@ -2,7 +2,7 @@ import "../src/lib/i18n";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
 import { colors, spacing, Text } from "@app/ui";
-import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { useFonts } from "expo-font";
 import { Slot, SplashScreen } from "expo-router";
@@ -15,7 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { appConfig } from "../src/config";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
 import { OnboardingGate } from "../src/features/perfil";
-import { TripsCacheReset } from "../src/features/viajes";
+import { createQueryClient, TripsCacheReset } from "../src/features/viajes";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
 import { restoreLanguage } from "../src/lib/language";
 import { initSentry } from "../src/lib/sentry";
@@ -24,7 +24,7 @@ void SplashScreen.preventAutoHideAsync();
 
 if (appConfig.ok) initSentry(appConfig.value);
 
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 
 // Al volver de segundo plano la app cuenta como "con foco" y se refrescan las consultas caducadas.
 focusManager.setEventListener((handleFocus) => {

@@ -118,7 +118,6 @@ export function registerViajesRoutes(app: OpenAPIHono, deps: ViajesRoutesDeps): 
         }
       : null;
   };
-  app.use("/v1/viajes", requireAuth(verify), requireProfile(deps.profileDeps));
   app.use("/v1/viajes/*", requireAuth(verify), requireProfile(deps.profileDeps));
 
   app.openapi(listTripsRoute, async (c) => {

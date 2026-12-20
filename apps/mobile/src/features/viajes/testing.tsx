@@ -93,11 +93,16 @@ export function tripWithStops(stops: Stop[], overrides: Partial<TripSummary> = {
   };
 }
 
-/** Pinta `ui` con la sesión guardada, `SessionProvider` y react-query (sin reintentos). */
-export async function renderApp(ui: ReactElement) {
+/**
+ * Pinta `ui` con la sesión guardada, `SessionProvider` y react-query (sin reintentos, salvo que
+ * se pase el cliente de la app, `createQueryClient()`).
+ */
+export async function renderApp(
+  ui: ReactElement,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   await sessionStore.clear();
   await sessionStore.save(sessionFixture());
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = await render(
     <QueryClientProvider client={client}>
       <SessionProvider>{ui}</SessionProvider>

@@ -219,4 +219,32 @@ describe("deleteAccount", () => {
     expect(seen).toEqual([]);
     expect((await repo.findByAuthId("auth-1"))?.deletedAt).toBeNull();
   });
+
+  it("still succeeds when a subscriber fails, and logs the profile id without personal data", async () => {
+    const { repo } = await setup();
+    const events = createEventBus();
+    events.subscribe("identidad.AccountDeleted", () =>
+      Promise.reject(new TypeError("secret detail ana@example.test")),
+    );
+    const logged: { message: string; fields: unknown }[] = [];
+    const result = await deleteAccount(
+      {
+        repo,
+        events,
+        now: () => NOW,
+        logger: { error: (message, fields) => void logged.push({ message, fields }) },
+        deleteIdentity: () => Promise.resolve(ok(undefined)),
+      },
+      { ...input, confirmation: "ELIMINAR" },
+    );
+    expect(result.ok).toBe(true);
+    expect((await repo.findByAuthId("auth-1"))?.deletedAt).toEqual(NOW);
+    expect(logged).toEqual([
+      {
+        message: "AccountDeleted subscriber failed",
+        fields: { profileId: ID, name: "TypeError" },
+      },
+    ]);
+    expect(JSON.stringify(logged)).not.toMatch(/ana|secret|auth-1/);
+  });
 });
