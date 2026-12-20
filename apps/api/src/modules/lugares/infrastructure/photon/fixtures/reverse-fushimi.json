@@ -1,0 +1,26 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 105449733,
+        "osm_key": "tourism",
+        "osm_value": "attraction",
+        "type": "house",
+        "name": "楼門",
+        "street": "表参道",
+        "locality": "深草稲荷御前町",
+        "district": "伏見区",
+        "city": "京都市",
+        "state": "京都府",
+        "country": "日本",
+        "postcode": "612-0807",
+        "countrycode": "JP",
+        "extent": [135.7725839, 34.9672646, 135.7727197, 34.9669989]
+      },
+      "geometry": { "type": "Point", "coordinates": [135.7726517, 34.9671321] }
+    }
+  ]
+}

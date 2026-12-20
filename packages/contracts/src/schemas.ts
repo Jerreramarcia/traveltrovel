@@ -32,6 +32,25 @@ export const CURRENCIES = ["EUR", "USD", "GBP", "JPY"] as const;
 export const CurrencySchema = z.enum(CURRENCIES);
 export type Currency = z.infer<typeof CurrencySchema>;
 
+/** Importe en unidades menores de la divisa (céntimos, o yenes enteros). Tope: 100 000 000. */
+export const MoneySchema = z.object({
+  amountMinor: z.number().int().min(0).max(100_000_000),
+  currency: CurrencySchema,
+});
+export type Money = z.infer<typeof MoneySchema>;
+
+// Campos editables de una parada, en zod puro: la app los usa para validar su formulario con las
+// mismas reglas que la API (la parte con `place` y los esquemas OpenAPI viven en viajes.ts).
+export const StopTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const StopDurationSchema = z.number().int().min(1).max(1440);
+export const StopNotesSchema = z.string().max(1000);
+export const StopFieldsSchema = z.object({
+  startTime: StopTimeSchema.nullable(),
+  durationMinutes: StopDurationSchema.nullable(),
+  estimatedCost: MoneySchema.nullable(),
+  notes: StopNotesSchema.nullable(),
+});
+
 export const INTENTS = ["plan", "publish"] as const;
 
 export const NotificationsSchema = z.object({

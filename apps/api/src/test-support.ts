@@ -1,6 +1,17 @@
 // Ayudas solo para tests: dependencias de identidad en memoria y una config de prueba.
+import {
+  InMemoryGeocoding,
+  LinkMapResolver,
+  LocalTimeZoneLookup,
+  StraightLineEstimator,
+  type Geocoding,
+  type MapLinkResolver,
+  type TimeZoneLookup,
+  type TravelTimeEstimator,
+} from "./modules/lugares/index.js";
 import { createProfileIdResolver, InMemoryProfileRepository } from "./modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "./modules/soporte-legal/index.js";
+import { InMemoryTripRepository } from "./modules/viajes/index.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import type { ProfileIdResolver } from "./modules/identidad/index.js";
 import type { Config } from "./platform/config.js";
@@ -14,6 +25,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     environment: "local",
     databaseUrl: "postgres://x/y",
     sentryDsn: undefined,
+    photonUrl: "https://photon.test",
     auth: {
       url: "https://ep-x.neonauth.test/neondb/auth",
       jwksUrl: "https://ep-x.neonauth.test/neondb/auth/.well-known/jwks.json",
@@ -33,6 +45,11 @@ export type TestIdentidad = {
   profiles: ProfileIdResolver;
   profileRepository: InMemoryProfileRepository;
   acceptanceRepository: InMemoryAcceptanceRepository;
+  geocoding: Geocoding;
+  mapLinks: MapLinkResolver;
+  travelEstimator: TravelTimeEstimator;
+  tripRepository: InMemoryTripRepository;
+  timeZones: TimeZoneLookup;
   clock: { now: number };
 };
 
@@ -40,6 +57,7 @@ export type TestIdentidad = {
 export function testIdentidad(): TestIdentidad {
   const clock = { now: Date.parse("2026-12-19T10:00:00Z") };
   const profileRepository = new InMemoryProfileRepository();
+  const geocoding = new InMemoryGeocoding();
   return {
     auth: new InMemoryAuthProvider(() => new Date(clock.now)),
     events: createEventBus(),
@@ -48,6 +66,15 @@ export function testIdentidad(): TestIdentidad {
     profiles: createProfileIdResolver({ repo: profileRepository, now: () => new Date(clock.now) }),
     profileRepository,
     acceptanceRepository: new InMemoryAcceptanceRepository(),
+    geocoding,
+    // Sin red en los tests: los enlaces cortos fallan, los largos se leen sin pedirlos.
+    mapLinks: new LinkMapResolver({
+      fetch: () => Promise.reject(new Error("sin red en los tests")),
+      geocoding,
+    }),
+    travelEstimator: new StraightLineEstimator(),
+    tripRepository: new InMemoryTripRepository(),
+    timeZones: new LocalTimeZoneLookup(),
     clock,
   };
 }

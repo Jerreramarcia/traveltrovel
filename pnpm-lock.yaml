@@ -32,6 +32,9 @@ importers:
       '@hono/zod-openapi':
         specifier: 1.6.4
         version: 1.6.4(hono@5.0.3)(zod@4.6.7)
+      '@photostructure/tz-lookup':
+        specifier: 11.8.0
+        version: 11.8.0
       '@sentry/cloudflare':
         specifier: 11.28.0
         version: 11.28.0(@cloudflare/workers-types@5.20261216.1)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(wrangler@4.176.0(@types/node@24.19.5)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(jsdom@26.1.0(supports-color@10.2.2))(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))))
@@ -99,45 +102,54 @@ importers:
       '@hookform/resolvers':
         specifier: 7.0.22
         version: 7.0.22(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.0))(zod@4.6.7)
+      '@react-native-community/datetimepicker':
+        specifier: 9.2.1
+        version: 9.2.1(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       '@sentry/react-native':
         specifier: 8.28.1
-        version: 8.28.1(@babel/core@7.29.20(supports-color@10.2.2))(@expo/config-types@58.0.3)(@expo/config@58.0.13(supports-color@10.2.2)(typescript@6.0.3))(@expo/env@2.6.0(supports-color@10.2.2))(dotenv@17.4.2)(expo-router@58.1.1)(expo@58.1.4)(metro-config@0.88.2(supports-color@10.2.2))(metro-resolver@0.88.2)(metro@0.88.2(supports-color@10.2.2))(open@8.4.2)(promise@8.3.0)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
+        version: 8.28.1(@babel/core@7.29.20(supports-color@10.2.2))(@expo/config-types@58.0.3)(@expo/config@58.0.13(supports-color@10.2.2)(typescript@6.0.3))(@expo/env@2.6.0(supports-color@10.2.2))(dotenv@17.4.2)(expo-router@58.1.1)(expo@58.1.4)(metro-config@0.88.2(supports-color@10.2.2))(metro-resolver@0.88.2)(metro@0.88.2(supports-color@10.2.2))(open@8.4.2)(promise@8.3.0)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
       '@tanstack/react-query':
         specifier: 5.108.8
         version: 5.108.8(@types/react@19.3.4)(react@19.3.0)
       expo:
         specifier: 58.1.4
-        version: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+        version: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo-clipboard:
+        specifier: 58.0.4
+        version: 58.0.4(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       expo-constants:
         specifier: 58.0.16
-        version: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
+        version: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       expo-file-system:
         specifier: 58.0.18
-        version: 58.0.18(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))
+        version: 58.0.18(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))
       expo-font:
         specifier: 58.0.12
-        version: 58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+        version: 58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       expo-linking:
         specifier: 58.0.17
-        version: 58.0.17(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+        version: 58.0.17(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo-location:
+        specifier: 58.0.24
+        version: 58.0.24(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       expo-router:
         specifier: 58.1.1
-        version: 58.1.1(0f9af1d6c5291e9407f2b8f423e73018)
+        version: 58.1.1(2f0fecaf12ef5c4010d7f73c56de3b58)
       expo-secure-store:
         specifier: 58.0.4
         version: 58.0.4(expo@58.1.4)
       expo-sharing:
         specifier: 58.0.24
-        version: 58.0.24(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+        version: 58.0.24(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       expo-splash-screen:
         specifier: 58.0.15
         version: 58.0.15(expo@58.1.4)(supports-color@10.2.2)(typescript@6.0.3)
       expo-status-bar:
         specifier: 58.0.6
-        version: 58.0.6(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+        version: 58.0.6(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       expo-web-browser:
         specifier: 58.1.0
-        version: 58.1.0(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))
+        version: 58.1.0(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))
       i18next:
         specifier: 27.2.15
         version: 27.2.15(typescript@6.0.3)
@@ -152,13 +164,28 @@ importers:
         version: 18.0.3(@types/react@19.3.4)(i18next@27.2.15(typescript@6.0.3))(react@19.3.0)(typescript@6.0.3)
       react-native:
         specifier: 0.88.2
-        version: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+        version: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native-draggable-flatlist:
+        specifier: 4.0.3
+        version: 4.0.3(a31205b86b576f8b0bd52104c7ffad16)
+      react-native-gesture-handler:
+        specifier: 3.3.0
+        version: 3.3.0(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-native-maps:
+        specifier: 1.29.11
+        version: 1.29.11(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-native-reanimated:
+        specifier: 4.7.1
+        version: 4.7.1(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       react-native-safe-area-context:
         specifier: 5.11.1
-        version: 5.11.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+        version: 5.11.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       react-native-screens:
         specifier: 4.31.0
-        version: 4.31.0(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+        version: 4.31.0(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-native-worklets:
+        specifier: 0.13.3
+        version: 0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -171,7 +198,7 @@ importers:
         version: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
       '@testing-library/react-native':
         specifier: 14.1.1
-        version: 14.1.1(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(test-renderer@1.3.3(@types/react@19.3.4)(react@19.3.0))
+        version: 14.1.1(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(test-renderer@1.3.3(@types/react@19.3.4)(react@19.3.0))
       '@types/jest':
         specifier: 30.0.0
         version: 30.0.0
@@ -186,7 +213,7 @@ importers:
         version: 30.5.2(@types/node@24.19.5)(supports-color@10.2.2)
       jest-expo:
         specifier: 58.0.17
-        version: 58.0.17(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/jest-preset@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(@types/react@19.3.4)(expo@58.1.4)(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
+        version: 58.0.17(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/jest-preset@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(@types/react@19.3.4)(expo@58.1.4)(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
       test-renderer:
         specifier: 1.3.3
         version: 1.3.3(@types/react@19.3.4)(react@19.3.0)
@@ -234,6 +261,9 @@ importers:
       '@app/config':
         specifier: workspace:*
         version: link:../config
+      '@app/shared':
+        specifier: workspace:*
+        version: link:../shared
       eslint:
         specifier: 10.17.0
         version: 10.17.0(supports-color@10.2.2)
@@ -269,7 +299,7 @@ importers:
         version: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
       '@testing-library/react-native':
         specifier: 14.1.1
-        version: 14.1.1(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(test-renderer@1.3.3(@types/react@19.3.4)(react@19.3.0))
+        version: 14.1.1(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(test-renderer@1.3.3(@types/react@19.3.4)(react@19.3.0))
       '@types/jest':
         specifier: 30.0.0
         version: 30.0.0
@@ -281,19 +311,19 @@ importers:
         version: 10.17.0(supports-color@10.2.2)
       expo:
         specifier: 58.1.4
-        version: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+        version: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       jest:
         specifier: 30.5.2
         version: 30.5.2(@types/node@24.19.5)(supports-color@10.2.2)
       jest-expo:
         specifier: 58.0.17
-        version: 58.0.17(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/jest-preset@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(@types/react@19.3.4)(expo@58.1.4)(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
+        version: 58.0.17(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/jest-preset@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(@types/react@19.3.4)(expo@58.1.4)(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
       react:
         specifier: 19.3.0
         version: 19.3.0
       react-native:
         specifier: 0.88.2
-        version: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+        version: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
       test-renderer:
         specifier: 1.3.3
         version: 1.3.3(@types/react@19.3.4)(react@19.3.0)
@@ -740,6 +770,12 @@ packages:
     peerDependencies:
       '@babel/core': ^7.0.0-0
 
+  '@babel/plugin-transform-regenerator@7.29.20':
+    resolution: {integrity: sha512-B6MTDbHfw5F3dEHldAQkziR+YJxnYzBGvbf4BoYMo+f/Vr8uih9HdcjkPwbJ/FV/I47C78AaJ/1Utjgj9hEqMw==}
+    engines: {node: '>=6.9.0'}
+    peerDependencies:
+      '@babel/core': ^7.0.0-0
+
   '@babel/plugin-transform-runtime@7.29.20':
     resolution: {integrity: sha512-fbd04t2rz7QvtbQNza2IlJJ3IAMGBHEFE5usGcajwVCjkhyM6aoui/oZXE7QWYGN0gaGZe/zIRUnYBH7HZmk+g==}
     engines: {node: '>=6.9.0'}
@@ -760,12 +796,6 @@ packages:
 
   '@babel/plugin-transform-typescript@7.29.20':
     resolution: {integrity: sha512-GTkD4ShHQNGwuwe/KkjzSnOltZskw77UuLhjTB3VZoyf4wWuHGqw2ON9ERG3P6Guo/78aBoYxMeZNntcfIGo4g==}
-    engines: {node: '>=6.9.0'}
-    peerDependencies:
-      '@babel/core': ^7.0.0-0
-
-  '@babel/plugin-transform-unicode-property-regex@7.29.17':
-    resolution: {integrity: sha512-EOLDjq6FzuPVbfoJO2ad9PmegP5lfJ/O6Fi3l2ZK4qaUZeIaz6Qas51w3CMTYcZrZMnOuhNFGdr3J90qUBlxgQ==}
     engines: {node: '>=6.9.0'}
     peerDependencies:
       '@babel/core': ^7.0.0-0
@@ -2310,6 +2340,9 @@ packages:
     resolution: {integrity: sha512-7FNeNl8NCE7aINx7WXiKQrPYZWC/hvrTsmk6zmxbI7LTXE7hVek/n8AfVgpe2y82zl3w0HvCHN0bVKMBoJcC0w==}
     engines: {node: '>= 10.0.0'}
 
+  '@photostructure/tz-lookup@11.8.0':
+    resolution: {integrity: sha512-RvTkAjjWAfgvoaHVXugwi9XOw4rwyrL8wuqox4PwRLW9FZwpmPhNUY31MgY7k5avK6sbD9S7i1/rUtM4A310/g==}
+
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
     engines: {node: '>=14'}
@@ -2499,6 +2532,19 @@ packages:
       react-dom:
         optional: true
 
+  '@react-native-community/datetimepicker@9.2.1':
+    resolution: {integrity: sha512-P2dir8EcPYuS6g7N/E4jImugB99h2+e1kzNX6Ihg+2T2v5IZ5dB+4afLisG6rdua4YZ1mADYCZ2iqI34sPjIKA==}
+    peerDependencies:
+      expo: '>=52.0.0'
+      react: '*'
+      react-native: '*'
+      react-native-windows: '*'
+    peerDependenciesMeta:
+      expo:
+        optional: true
+      react-native-windows:
+        optional: true
+
   '@react-native/asset-utils@0.88.2':
     resolution: {integrity: sha512-pgCxATgFs5rR7f61ZluwEIW4WDc3qH9HlFqY9NxBO02SgoO9pfhMG/RmDu3TlVLprsfXGLb5hStbd2VEnnARCg==}
     engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
@@ -2507,24 +2553,14 @@ packages:
     resolution: {integrity: sha512-YtJCKfzFnGKOAGRrJhNTvs/eRlD+Fs8TIB74mWl9ZWWdM6rrfebaYb/PtNvqK8ZpwvBpJk9UROw3HCNup9UFYg==}
     engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
 
-  '@react-native/babel-plugin-codegen@0.89.1':
-    resolution: {integrity: sha512-35x6vUrZ2auj2mYh0FU6TOY/efxg8CNMsafP2DxMaDCjKezuV8GSkhmxk8TNi1w6ZMSxUF/lu+BID0XNPykkSg==}
-    engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
-
-  '@react-native/babel-preset@0.89.1':
-    resolution: {integrity: sha512-jco5gkH1Xyk2URxCU3YeYGsh6hvAzdJqzouYe10w2LhGKFnqT3R7Dj+Pcm40WQBtnF0Yp6vJHYnQZEjYuc2maQ==}
+  '@react-native/babel-preset@0.88.2':
+    resolution: {integrity: sha512-8U8aNrgK4xSZK+Ci4pJx9DYdfRUId0qTBchLUrsO5btKzkKQsisR2twDgxmP6j/DL5QtT21HlY4QtR6aQG8fSg==}
     engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
     peerDependencies:
       '@babel/core': '*'
 
   '@react-native/codegen@0.88.2':
     resolution: {integrity: sha512-ghUtN8yszpUdMQD05veBTPC1uk0mdACAL16XPcKO4HbDgaZPxMD02jPobxDGaoQEbA2o1SjTqABh7Z0qs1zQCg==}
-    engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
-    peerDependencies:
-      '@babel/core': '*'
-
-  '@react-native/codegen@0.89.1':
-    resolution: {integrity: sha512-nzh/qzrnvul7fX0SvkoquZPgeyQ41MXjGE+wqoysqZxwSBJFNItdjMK1aDkFfpVjB9ejKxHqmvswt+830j7nLg==}
     engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
     peerDependencies:
       '@babel/core': '*'
@@ -2567,18 +2603,14 @@ packages:
     resolution: {integrity: sha512-qdmrWtqwbywTUUUkIOGNYWQm/ZAGdpMEQVCjY4oBlvPdaF8SLxKhvqTX8jpPUTcJ2C6WIhDkmLEn66J0aaeBBA==}
     engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
 
-  '@react-native/js-polyfills@0.89.1':
-    resolution: {integrity: sha512-DVj4N9361vSykPyoXwJ84fVmvsOB3b/5G9dhkZYXbg7u9OCW9YrpOCW5ElrF5Wwfx0Tm6Xij5ajFnAq6HDUFbw==}
-    engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
-
-  '@react-native/metro-babel-transformer@0.89.1':
-    resolution: {integrity: sha512-rVzmGANmUIcAAo2yQ6wyTlESicKsv1Dbx1ILbgaHsprMU3sjGBrnX+x3mg4h0vpCl0vxVLjFeuHnt/KyGBGgUg==}
+  '@react-native/metro-babel-transformer@0.88.2':
+    resolution: {integrity: sha512-KEMkhUJwLvDTjPY8MQaa0Zr8KBMGjlAXCjHSvA+VXT8U+9IXmjhCqc49f2slVxToL70le82XI9Nq8yso8uAgZg==}
     engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
     peerDependencies:
       '@babel/core': '*'
 
-  '@react-native/metro-config@0.89.1':
-    resolution: {integrity: sha512-2yJXW69aoE7+0H41btankjGg0ji7IME7g5jCOU8XGHUnJHT9o2yH/FtYF0h3W1qlDkbZxEoXQ1NjSN+NMPgaIQ==}
+  '@react-native/metro-config@0.88.2':
+    resolution: {integrity: sha512-ZCJX8cHVVfGJupWhLVSjd5mGLfVvBGmuA17d+oa0/vpiPJkeUHcV+aoWq0cMcbI6F+SQBP4BW8lgWUpDPiyzrQ==}
     engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
 
   '@react-native/normalize-colors@0.88.1':
@@ -3077,6 +3109,9 @@ packages:
 
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
+
+  '@types/geojson@7946.0.16':
+    resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
 
   '@types/graceful-fs@4.1.9':
     resolution: {integrity: sha512-olP3sd1qOEe5dXTSaFvQG+02VdRXcdytWLAZsAq1PecU8uqQAhkrnbli7DagjtXKW/Bl7YJbUsa8MPcuc8LHEQ==}
@@ -4166,6 +4201,13 @@ packages:
       react: '*'
       react-native: '*'
 
+  expo-clipboard@58.0.4:
+    resolution: {integrity: sha512-b2eEJMwdWXLTrmrkg/otsmL2OV6s9D90tytSNBsY87UswrWf6JwxcB2OaWegyUWD9XnvtBVNeVK7lej0zZh+5A==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
+
   expo-constants@58.0.16:
     resolution: {integrity: sha512-sVETnE1ktBMclc2Ve3qNrHhOCCio75a9JdghnJYGbqblmKfrrfE+lO9K4g9kNtmslIBLTK9Dyty6PbubkXs3Yw==}
     peerDependencies:
@@ -4204,6 +4246,17 @@ packages:
       expo: '*'
       react: '*'
       react-native: '*'
+
+  expo-location@58.0.24:
+    resolution: {integrity: sha512-kFKAvaIeG2GFFyaGrg+V0S5zBtUZ/GAEmDPWds9vKHW4HoR7mIinzNA2w7DWe0oQB6xmi7cd5IKqdqQ63/54zA==}
+    peerDependencies:
+      expo: '*'
+      expo-task-manager: '*'
+      react: '*'
+      react-native: '*'
+    peerDependenciesMeta:
+      expo-task-manager:
+        optional: true
 
   expo-modules-autolinking@58.1.0:
     resolution: {integrity: sha512-JAegkS+nC4LVEgKMHAnpWhUxs1BYHHaTJnncVW2EQION1bVz0y8/wEglAeGV+oq4BNS1V7s8zCMTZU0hMi28bA==}
@@ -5679,6 +5732,13 @@ packages:
   react-is@19.3.1:
     resolution: {integrity: sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q==}
 
+  react-native-draggable-flatlist@4.0.3:
+    resolution: {integrity: sha512-2F4x5BFieWdGq9SetD2nSAR7s7oQCSgNllYgERRXXtNfSOuAGAVbDb/3H3lP0y5f7rEyNwabKorZAD/SyyNbDw==}
+    peerDependencies:
+      react-native: '>=0.64.0'
+      react-native-gesture-handler: '>=2.0.0'
+      react-native-reanimated: '>=2.8.0'
+
   react-native-drawer-layout@4.2.14:
     resolution: {integrity: sha512-T9MQp6aqUiA/qSyScJIcvqE2rQ7neX12SV6Z5tCeDOZWp127qjpUObN/3jkORwzrBDNZnA0k0PTKOkSczkE5YA==}
     peerDependencies:
@@ -5687,8 +5747,8 @@ packages:
       react-native-gesture-handler: '>= 2.0.0'
       react-native-reanimated: '>= 2.0.0'
 
-  react-native-gesture-handler@3.5.1:
-    resolution: {integrity: sha512-2zkQx6LSoYX8Bvw/TM+E5VoCjrH6i7xaaZoK8lASinZy57JbGFf6UYNjwt/57crefvGoqwX5oXIZiHeZ4QlAqg==}
+  react-native-gesture-handler@3.3.0:
+    resolution: {integrity: sha512-ZCTlJ09nE3GPbm7J74lvwpxmx1TQ/7MDlHZNLARVYTN82k21mJUJ7BmI9eWjEi8eevHiAudI5O1Cpnt0rJfoJA==}
     peerDependencies:
       react: '*'
       react-native: '*'
@@ -5699,12 +5759,23 @@ packages:
       react: '*'
       react-native: '*'
 
-  react-native-reanimated@4.8.1:
-    resolution: {integrity: sha512-QIyIixleMgdbM7+ZuEUlh6YPmfkszFxJ5TN14jXVNoqI6U5tgdH2AirTldnaMvYO/DUTLoySSL7FYxuFAPqElA==}
+  react-native-maps@1.29.11:
+    resolution: {integrity: sha512-fZNc6AINuPdHS2puudanNPd9ZMPPuerTHfy9HU6LbpOD+kB03SuOZRbOEYIOE2eSuUPYwLHvU8ys1RcSIxLYhA==}
+    engines: {node: '>= 20.19.4'}
+    peerDependencies:
+      react: '>= 18.3.1'
+      react-native: '>= 0.76.0'
+      react-native-web: '>= 0.11'
+    peerDependenciesMeta:
+      react-native-web:
+        optional: true
+
+  react-native-reanimated@4.7.1:
+    resolution: {integrity: sha512-HviDFSZ6V4KTRsrLS6hRbBJ4j63l/L8a5az0EoWdJwaMLYnBNyYISTDxwXpEYkMbAbLzCMCviIdiOxXHYQWcNA==}
     peerDependencies:
       react: '*'
-      react-native: 0.87 - 0.89
-      react-native-worklets: 0.14.x
+      react-native: 0.86 - 0.88
+      react-native-worklets: 0.13.x
 
   react-native-safe-area-context@5.11.1:
     resolution: {integrity: sha512-yCltXXwhwp42vMqfhAsH5BWgAysbLNgwfn3PDwNpOn/CgwfM+eMWgScZIbHbMzJYNLi5bKJEOIUEG4RwKNiECA==}
@@ -5717,6 +5788,14 @@ packages:
     peerDependencies:
       react: '*'
       react-native: '*'
+
+  react-native-worklets@0.13.3:
+    resolution: {integrity: sha512-lda2bL9pj2QMjssucCsB8W0D2+cRLwe1I8KFKWGklgBTxyQBD9m4uHC8OIGngKw5mVso4DAFF26tMRvOSRDk+Q==}
+    peerDependencies:
+      '@babel/core': '*'
+      '@react-native/metro-config': '*'
+      react: '*'
+      react-native: 0.86 - 0.88
 
   react-native-worklets@0.14.2:
     resolution: {integrity: sha512-BQql/FhHiL0SsbwGd9y2lU0uk5ijDiGWcyIxSCAjVgWigRY5vHIPe5QHDN6BYiS4uu9rEk8BJahVUDBZrW4Bsw==}
@@ -7038,6 +7117,14 @@ snapshots:
       '@babel/helper-annotate-as-pure': 7.29.17
       '@babel/helper-plugin-utils': 7.29.17
 
+  '@babel/plugin-transform-regenerator@7.29.20(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)':
+    dependencies:
+      '@babel/core': 7.29.20(supports-color@10.2.2)
+      '@babel/helper-plugin-utils': 7.29.17
+      '@babel/traverse': 7.29.20(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - supports-color
+
   '@babel/plugin-transform-runtime@7.29.20(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
       '@babel/core': 7.29.20(supports-color@10.2.2)
@@ -7070,12 +7157,6 @@ snapshots:
       '@babel/plugin-syntax-typescript': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
     transitivePeerDependencies:
       - supports-color
-
-  '@babel/plugin-transform-unicode-property-regex@7.29.17(@babel/core@7.29.20(supports-color@10.2.2))':
-    dependencies:
-      '@babel/core': 7.29.20(supports-color@10.2.2)
-      '@babel/helper-create-regexp-features-plugin': 7.29.20(@babel/core@7.29.20(supports-color@10.2.2))
-      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-transform-unicode-regex@7.29.17(@babel/core@7.29.20(supports-color@10.2.2))':
     dependencies:
@@ -7468,7 +7549,7 @@ snapshots:
 
   '@expo-google-fonts/space-grotesk@0.4.1': {}
 
-  '@expo/cli@58.1.26(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(expo-router@58.1.1)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)':
+  '@expo/cli@58.1.26(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(expo-router@58.1.1)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)':
     dependencies:
       2g: 1.0.1(typescript@6.0.3)
       '@expo/code-signing-certificates': 0.0.7
@@ -7479,7 +7560,7 @@ snapshots:
       '@expo/image-utils': 0.12.7(supports-color@10.2.2)(typescript@6.0.3)
       '@expo/inline-modules': 0.2.11(supports-color@10.2.2)(typescript@6.0.3)
       '@expo/json-file': 11.2.1
-      '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       '@expo/log-box-utils': 58.0.2
       '@expo/metro': 58.1.1(supports-color@10.2.2)
       '@expo/metro-config': 58.0.28(expo@58.1.4)(supports-color@10.2.2)(typescript@6.0.3)
@@ -7490,7 +7571,7 @@ snapshots:
       '@expo/plist': 0.10.2
       '@expo/prebuild-config': 58.0.21(supports-color@10.2.2)(typescript@6.0.3)
       '@expo/require-utils': 58.0.6(supports-color@10.2.2)(typescript@6.0.3)
-      '@expo/router-server': 58.0.28(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(expo-router@58.1.1)(expo-server@58.1.2)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)(supports-color@10.2.2)
+      '@expo/router-server': 58.0.28(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(expo-router@58.1.1)(expo-server@58.1.2)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)(supports-color@10.2.2)
       '@expo/schema-utils': 58.0.3
       '@expo/spawn-async': 1.8.0
       '@expo/ws-tunnel': 2.1.2(typescript@6.0.3)(ws@8.23.1)
@@ -7508,7 +7589,7 @@ snapshots:
       compression: 1.8.2(supports-color@10.2.2)
       connect: 3.7.0(supports-color@10.2.2)
       dnssd-advertise: 1.1.6
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       expo-server: 58.1.2
       fetch-nodeshim: 0.4.12
       lan-network: 0.2.1
@@ -7533,8 +7614,8 @@ snapshots:
       wrap-ansi: 7.0.0
       ws: 8.23.1
     optionalDependencies:
-      expo-router: 58.1.1(0f9af1d6c5291e9407f2b8f423e73018)
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      expo-router: 58.1.1(2f0fecaf12ef5c4010d7f73c56de3b58)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
     transitivePeerDependencies:
       - '@expo/dom-webview'
       - '@expo/metro-runtime'
@@ -7593,19 +7674,19 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@expo/devtools@58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
+  '@expo/devtools@58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
     dependencies:
       chalk: 4.1.2
     optionalDependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
 
-  '@expo/dom-webview@58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
+  '@expo/dom-webview@58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
     dependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
 
   '@expo/env@2.6.0(supports-color@10.2.2)':
     dependencies:
@@ -7662,16 +7743,16 @@ snapshots:
 
   '@expo/log-box-utils@58.0.2': {}
 
-  '@expo/log-box@58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
+  '@expo/log-box@58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
     dependencies:
-      '@expo/dom-webview': 58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/dom-webview': 58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       '@expo/log-box-utils': 58.0.2
       anser: 1.4.10
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
       stacktrace-parser: 0.1.11
     optionalDependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
 
   '@expo/metro-config@58.0.28(expo@58.1.4)(supports-color@10.2.2)(typescript@6.0.3)':
     dependencies:
@@ -7703,7 +7784,7 @@ snapshots:
       resolve-from: 5.0.0
       tinyglobby: 0.2.17
     optionalDependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -7721,14 +7802,14 @@ snapshots:
       - supports-color
       - typescript
 
-  '@expo/metro-runtime@58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
+  '@expo/metro-runtime@58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
     dependencies:
-      '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       anser: 1.4.10
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       pretty-format: 29.7.0
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
       stacktrace-parser: 0.1.11
       whatwg-fetch: 3.6.20
     optionalDependencies:
@@ -7813,17 +7894,17 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@expo/router-server@58.0.28(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(expo-router@58.1.1)(expo-server@58.1.2)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)(supports-color@10.2.2)':
+  '@expo/router-server@58.0.28(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(expo-router@58.1.1)(expo-server@58.1.2)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)(supports-color@10.2.2)':
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
-      expo-constants: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
-      expo-font: 58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo-constants: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
+      expo-font: 58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       expo-server: 58.1.2
       react: 19.3.0
     optionalDependencies:
-      '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
-      expo-router: 58.1.1(0f9af1d6c5291e9407f2b8f423e73018)
+      '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      expo-router: 58.1.1(2f0fecaf12ef5c4010d7f73c56de3b58)
       react-dom: 19.3.1(react@19.3.0)
     transitivePeerDependencies:
       - supports-color
@@ -8446,6 +8527,8 @@ snapshots:
       '@parcel/watcher-win32-arm64': 2.6.0
       '@parcel/watcher-win32-x64': 2.6.0
 
+  '@photostructure/tz-lookup@11.8.0': {}
+
   '@pkgjs/parseargs@0.11.0':
     optional: true
 
@@ -8604,6 +8687,14 @@ snapshots:
       react: 19.3.0
       react-dom: 19.3.1(react@19.3.0)
 
+  '@react-native-community/datetimepicker@9.2.1(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
+    dependencies:
+      invariant: 2.2.4
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+    optionalDependencies:
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+
   '@react-native/asset-utils@0.88.2': {}
 
   '@react-native/babel-plugin-codegen@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)':
@@ -8614,15 +8705,7 @@ snapshots:
       - '@babel/core'
       - supports-color
 
-  '@react-native/babel-plugin-codegen@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)':
-    dependencies:
-      '@babel/traverse': 7.29.20(supports-color@10.2.2)
-      '@react-native/codegen': 0.89.1(@babel/core@7.29.20(supports-color@10.2.2))
-    transitivePeerDependencies:
-      - '@babel/core'
-      - supports-color
-
-  '@react-native/babel-preset@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)':
+  '@react-native/babel-preset@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
       '@babel/core': 7.29.20(supports-color@10.2.2)
       '@babel/plugin-proposal-export-default-from': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
@@ -8637,21 +8720,25 @@ snapshots:
       '@babel/plugin-transform-classes': 7.29.20(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/plugin-transform-destructuring': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/plugin-transform-flow-strip-types': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
+      '@babel/plugin-transform-for-of': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/plugin-transform-modules-commonjs': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/plugin-transform-named-capturing-groups-regex': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
+      '@babel/plugin-transform-nullish-coalescing-operator': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
+      '@babel/plugin-transform-optional-catch-binding': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
+      '@babel/plugin-transform-optional-chaining': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/plugin-transform-private-methods': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/plugin-transform-private-property-in-object': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/plugin-transform-react-display-name': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
       '@babel/plugin-transform-react-jsx': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/plugin-transform-react-jsx-self': 7.29.7(@babel/core@7.29.20(supports-color@10.2.2))
       '@babel/plugin-transform-react-jsx-source': 7.29.7(@babel/core@7.29.20(supports-color@10.2.2))
+      '@babel/plugin-transform-regenerator': 7.29.20(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/plugin-transform-runtime': 7.29.20(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/plugin-transform-typescript': 7.29.20(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
-      '@babel/plugin-transform-unicode-property-regex': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
       '@babel/plugin-transform-unicode-regex': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
-      '@react-native/babel-plugin-codegen': 0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
+      '@react-native/babel-plugin-codegen': 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       babel-plugin-transform-flow-enums: 0.0.2(@babel/core@7.29.20(supports-color@10.2.2))
-      flow-parser: 0.336.0
+      flow-parser: 0.327.0
       react-refresh: 0.14.2
     transitivePeerDependencies:
       - supports-color
@@ -8666,17 +8753,7 @@ snapshots:
       tinyglobby: 0.2.17
       yargs: 17.7.3
 
-  '@react-native/codegen@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))':
-    dependencies:
-      '@babel/core': 7.29.20(supports-color@10.2.2)
-      '@babel/parser': 7.29.20
-      flow-parser: 0.336.0
-      invariant: 2.2.4
-      nullthrows: 1.1.1
-      tinyglobby: 0.2.17
-      yargs: 17.7.3
-
-  '@react-native/community-cli-plugin@0.88.2(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)':
+  '@react-native/community-cli-plugin@0.88.2(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
       '@react-native/asset-utils': 0.88.2
       '@react-native/dev-middleware': 0.88.2(supports-color@10.2.2)
@@ -8686,7 +8763,7 @@ snapshots:
       metro: 0.87.4(supports-color@10.2.2)
       semver: 7.8.6
     optionalDependencies:
-      '@react-native/metro-config': 0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
+      '@react-native/metro-config': 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -8735,22 +8812,21 @@ snapshots:
 
   '@react-native/js-polyfills@0.88.2': {}
 
-  '@react-native/js-polyfills@0.89.1': {}
-
-  '@react-native/metro-babel-transformer@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)':
+  '@react-native/metro-babel-transformer@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
       '@babel/core': 7.29.20(supports-color@10.2.2)
-      '@react-native/babel-preset': 0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
-      flow-parser: 0.336.0
+      '@react-native/babel-preset': 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
+      flow-parser: 0.327.0
       nullthrows: 1.1.1
     transitivePeerDependencies:
       - supports-color
 
-  '@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)':
+  '@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
-      '@react-native/js-polyfills': 0.89.1
-      '@react-native/metro-babel-transformer': 0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
-      metro-config: 0.88.2(supports-color@10.2.2)
+      '@react-native/js-polyfills': 0.88.2
+      '@react-native/metro-babel-transformer': 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
+      metro-config: 0.87.4(supports-color@10.2.2)
+      metro-runtime: 0.87.4
     transitivePeerDependencies:
       - '@babel/core'
       - bufferutil
@@ -8761,12 +8837,12 @@ snapshots:
 
   '@react-native/normalize-colors@0.88.2': {}
 
-  '@react-native/virtualized-lists@0.88.2(@types/react@19.3.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
+  '@react-native/virtualized-lists@0.88.2(@types/react@19.3.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
     dependencies:
       invariant: 2.2.4
       nullthrows: 1.1.1
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
     optionalDependencies:
       '@types/react': 19.3.4
 
@@ -9010,7 +9086,7 @@ snapshots:
       '@sentry/conventions': 0.38.0
       '@sentry/core': 11.28.0
 
-  '@sentry/react-native@8.28.1(@babel/core@7.29.20(supports-color@10.2.2))(@expo/config-types@58.0.3)(@expo/config@58.0.13(supports-color@10.2.2)(typescript@6.0.3))(@expo/env@2.6.0(supports-color@10.2.2))(dotenv@17.4.2)(expo-router@58.1.1)(expo@58.1.4)(metro-config@0.88.2(supports-color@10.2.2))(metro-resolver@0.88.2)(metro@0.88.2(supports-color@10.2.2))(open@8.4.2)(promise@8.3.0)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)':
+  '@sentry/react-native@8.28.1(@babel/core@7.29.20(supports-color@10.2.2))(@expo/config-types@58.0.3)(@expo/config@58.0.13(supports-color@10.2.2)(typescript@6.0.3))(@expo/env@2.6.0(supports-color@10.2.2))(dotenv@17.4.2)(expo-router@58.1.1)(expo@58.1.4)(metro-config@0.88.2(supports-color@10.2.2))(metro-resolver@0.88.2)(metro@0.88.2(supports-color@10.2.2))(open@8.4.2)(promise@8.3.0)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)':
     dependencies:
       '@sentry/browser': 10.75.2
       '@sentry/bundler-plugins': 10.75.2(supports-color@10.2.2)
@@ -9019,15 +9095,15 @@ snapshots:
       '@sentry/expo-upload-sourcemaps': 8.28.1(@expo/env@2.6.0(supports-color@10.2.2))(dotenv@17.4.2)
       '@sentry/react': 10.75.2(react@19.3.0)
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
     optionalDependencies:
       '@babel/core': 7.29.20(supports-color@10.2.2)
       '@expo/config': 58.0.13(supports-color@10.2.2)(typescript@6.0.3)
       '@expo/config-types': 58.0.3
       '@expo/env': 2.6.0(supports-color@10.2.2)
       dotenv: 17.4.2
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
-      expo-router: 58.1.1(0f9af1d6c5291e9407f2b8f423e73018)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo-router: 58.1.1(2f0fecaf12ef5c4010d7f73c56de3b58)
       metro: 0.88.2(supports-color@10.2.2)
       metro-config: 0.88.2(supports-color@10.2.2)
       metro-resolver: 0.88.2
@@ -9093,13 +9169,13 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  '@testing-library/react-native@14.1.1(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(test-renderer@1.3.3(@types/react@19.3.4)(react@19.3.0))':
+  '@testing-library/react-native@14.1.1(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(test-renderer@1.3.3(@types/react@19.3.4)(react@19.3.0))':
     dependencies:
       jest-matcher-utils: 30.5.2
       picocolors: 1.1.1
       pretty-format: 30.5.1
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
       redent: 3.0.0
       test-renderer: 1.3.3(@types/react@19.3.4)(react@19.3.0)
     optionalDependencies:
@@ -9156,6 +9232,8 @@ snapshots:
   '@types/deep-eql@4.0.2': {}
 
   '@types/estree@1.0.11': {}
+
+  '@types/geojson@7946.0.16': {}
 
   '@types/graceful-fs@4.1.9':
     dependencies:
@@ -9681,7 +9759,7 @@ snapshots:
       react-refresh: 0.14.2
     optionalDependencies:
       '@babel/runtime': 7.29.20
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@babel/core'
       - supports-color
@@ -10250,56 +10328,72 @@ snapshots:
       jest-mock: 30.5.2
       jest-util: 30.5.1
 
-  expo-asset@58.0.21(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3):
+  expo-asset@58.0.21(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3):
     dependencies:
       '@expo/image-utils': 0.12.7(supports-color@10.2.2)(typescript@6.0.3)
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
-      expo-constants: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo-constants: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
       - typescript
 
-  expo-constants@58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3):
+  expo-clipboard@58.0.4(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+    dependencies:
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+
+  expo-constants@58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3):
     dependencies:
       '@expo/env': 2.6.0(supports-color@10.2.2)
       '@expo/require-utils': 58.0.6(supports-color@10.2.2)(typescript@6.0.3)
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
       - typescript
 
-  expo-file-system@58.0.18(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)):
+  expo-file-system@58.0.18(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)):
     dependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
 
-  expo-font@58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+  expo-font@58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
 
-  expo-glass-effect@58.0.6(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+  expo-glass-effect@58.0.6(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
 
   expo-keep-awake@58.0.4(expo@58.1.4)(react@19.3.0):
     dependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       react: 19.3.0
 
-  expo-linking@58.0.17(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3):
+  expo-linking@58.0.17(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3):
     dependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
-      expo-constants: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo-constants: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       invariant: 2.2.4
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
+
+  expo-location@58.0.24(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3):
+    dependencies:
+      '@expo/image-utils': 0.12.7(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
       - typescript
@@ -10320,19 +10414,29 @@ snapshots:
       '@babel/parser': 7.29.20
       arg: 5.0.2
 
-  expo-modules-core@58.2.3(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+  expo-modules-core@58.2.3(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
-      expo-modules-jsi: 58.0.24(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))
+      expo-modules-jsi: 58.0.24(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))
       expo-modules-macros: 0.33.0
       invariant: 2.2.4
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
     optionalDependencies:
-      react-native-worklets: 0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
+      react-native-worklets: 0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
 
-  expo-modules-jsi@58.0.24(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)):
+  expo-modules-core@58.2.3(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      expo-modules-jsi: 58.0.24(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))
+      expo-modules-macros: 0.33.0
+      invariant: 2.2.4
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+    optionalDependencies:
+      react-native-worklets: 0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
+
+  expo-modules-jsi@58.0.24(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)):
+    dependencies:
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
 
   expo-modules-macros@0.33.0:
     optionalDependencies:
@@ -10341,56 +10445,56 @@ snapshots:
       '@expo/modules-macros-win32-arm64': 0.33.0
       '@expo/modules-macros-win32-x64': 0.33.0
 
-  expo-router@58.1.1(0f9af1d6c5291e9407f2b8f423e73018):
+  expo-router@58.1.1(2f0fecaf12ef5c4010d7f73c56de3b58):
     dependencies:
-      '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
-      '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       '@expo/schema-utils': 58.0.3
       '@radix-ui/react-slot': 1.5.4(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
       '@radix-ui/react-tabs': 1.2.6(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
       '@react-native/normalize-colors': 0.88.2
       client-only: 0.0.1
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
-      expo-constants: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
-      expo-glass-effect: 58.0.6(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
-      expo-linking: 58.0.17(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo-constants: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
+      expo-glass-effect: 58.0.6(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      expo-linking: 58.0.17(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       expo-server: 58.1.2
-      expo-status-bar: 58.0.6(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      expo-status-bar: 58.0.6(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       nanoid: 3.3.20
       react: 19.3.0
       react-fast-compare: 3.2.4
       react-is: 19.3.1
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
-      react-native-drawer-layout: 4.2.14(ba2190baab6b150894bf635bbad579f3)
-      react-native-safe-area-context: 5.11.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
-      react-native-screens: 4.31.0(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native-drawer-layout: 4.2.14(8034773742dd899a61d050013bf1cef7)
+      react-native-safe-area-context: 5.11.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-native-screens: 4.31.0(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       server-only: 0.0.1
       sf-symbols-typescript: 2.2.0
       standard-navigation: 0.0.5
     optionalDependencies:
-      '@testing-library/react-native': 14.1.1(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(test-renderer@1.3.3(@types/react@19.3.4)(react@19.3.0))
+      '@testing-library/react-native': 14.1.1(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(test-renderer@1.3.3(@types/react@19.3.4)(react@19.3.0))
       react-dom: 19.3.1(react@19.3.0)
-      react-native-gesture-handler: 3.5.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
-      react-native-reanimated: 4.8.1(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
-      react-native-worklets: 0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
+      react-native-gesture-handler: 3.3.0(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-native-reanimated: 4.7.1(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-native-worklets: 0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
     transitivePeerDependencies:
       - '@types/react'
       - '@types/react-dom'
 
   expo-secure-store@58.0.4(expo@58.1.4):
     dependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
 
   expo-server@58.1.2: {}
 
-  expo-sharing@58.0.24(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3):
+  expo-sharing@58.0.24(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3):
     dependencies:
       '@expo/config-plugins': 58.0.14(supports-color@10.2.2)(typescript@6.0.3)
       '@expo/config-types': 58.0.3
       '@expo/plist': 0.10.2
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
       - typescript
@@ -10399,54 +10503,98 @@ snapshots:
     dependencies:
       '@expo/config-plugins': 58.0.14(supports-color@10.2.2)(typescript@6.0.3)
       '@expo/image-utils': 0.12.7(supports-color@10.2.2)(typescript@6.0.3)
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       xml2js: 0.6.0
     transitivePeerDependencies:
       - supports-color
       - typescript
 
-  expo-status-bar@58.0.6(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+  expo-status-bar@58.0.6(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
 
-  expo-web-browser@58.1.0(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)):
+  expo-web-browser@58.1.0(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)):
     dependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
 
-  expo@58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3):
+  expo@58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3):
     dependencies:
       '@babel/runtime': 7.29.20
-      '@expo/cli': 58.1.26(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(expo-router@58.1.1)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      '@expo/cli': 58.1.26(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(expo-router@58.1.1)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       '@expo/config': 58.0.13(supports-color@10.2.2)(typescript@6.0.3)
       '@expo/config-plugins': 58.0.14(supports-color@10.2.2)(typescript@6.0.3)
-      '@expo/devtools': 58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/devtools': 58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       '@expo/fingerprint': 0.22.0(supports-color@10.2.2)
       '@expo/local-build-cache-provider': 58.0.13(supports-color@10.2.2)(typescript@6.0.3)
-      '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       '@expo/log-box-utils': 58.0.2
       '@expo/metro': 58.1.1(supports-color@10.2.2)
       '@expo/metro-config': 58.0.28(expo@58.1.4)(supports-color@10.2.2)(typescript@6.0.3)
       '@ungap/structured-clone': 1.4.0
       babel-preset-expo: 58.0.31(@babel/core@7.29.20(supports-color@10.2.2))(@babel/runtime@7.29.20)(expo@58.1.4)(react-refresh@0.14.2)(supports-color@10.2.2)
-      expo-asset: 58.0.21(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
-      expo-constants: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
-      expo-file-system: 58.0.18(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))
-      expo-font: 58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      expo-asset: 58.0.21(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo-constants: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
+      expo-file-system: 58.0.18(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))
+      expo-font: 58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       expo-keep-awake: 58.0.4(expo@58.1.4)(react@19.3.0)
       expo-modules-autolinking: 58.1.0(supports-color@10.2.2)(typescript@6.0.3)
       expo-modules-cli: 0.5.0
-      expo-modules-core: 58.2.3(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      expo-modules-core: 58.2.3(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       pretty-format: 29.7.0
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
       react-refresh: 0.14.2
       whatwg-url-minimum: 0.2.0
     optionalDependencies:
-      '@expo/dom-webview': 58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
-      '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/dom-webview': 58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-dom: 19.3.1(react@19.3.0)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - bufferutil
+      - expo-mcp
+      - expo-router
+      - expo-widgets
+      - react-native-worklets
+      - react-server-dom-webpack
+      - supports-color
+      - typescript
+      - utf-8-validate
+
+  expo@58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3):
+    dependencies:
+      '@babel/runtime': 7.29.20
+      '@expo/cli': 58.1.26(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(expo-router@58.1.1)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      '@expo/config': 58.0.13(supports-color@10.2.2)(typescript@6.0.3)
+      '@expo/config-plugins': 58.0.14(supports-color@10.2.2)(typescript@6.0.3)
+      '@expo/devtools': 58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/fingerprint': 0.22.0(supports-color@10.2.2)
+      '@expo/local-build-cache-provider': 58.0.13(supports-color@10.2.2)(typescript@6.0.3)
+      '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/log-box-utils': 58.0.2
+      '@expo/metro': 58.1.1(supports-color@10.2.2)
+      '@expo/metro-config': 58.0.28(expo@58.1.4)(supports-color@10.2.2)(typescript@6.0.3)
+      '@ungap/structured-clone': 1.4.0
+      babel-preset-expo: 58.0.31(@babel/core@7.29.20(supports-color@10.2.2))(@babel/runtime@7.29.20)(expo@58.1.4)(react-refresh@0.14.2)(supports-color@10.2.2)
+      expo-asset: 58.0.21(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo-constants: 58.0.16(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
+      expo-file-system: 58.0.18(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))
+      expo-font: 58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      expo-keep-awake: 58.0.4(expo@58.1.4)(react@19.3.0)
+      expo-modules-autolinking: 58.1.0(supports-color@10.2.2)(typescript@6.0.3)
+      expo-modules-cli: 0.5.0
+      expo-modules-core: 58.2.3(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      pretty-format: 29.7.0
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-refresh: 0.14.2
+      whatwg-url-minimum: 0.2.0
+    optionalDependencies:
+      '@expo/dom-webview': 58.0.2(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       react-dom: 19.3.1(react@19.3.0)
     transitivePeerDependencies:
       - '@babel/core'
@@ -10970,7 +11118,7 @@ snapshots:
       jest-util: 30.5.1
       jest-validate: 30.5.1
 
-  jest-expo@58.0.17(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/jest-preset@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(@types/react@19.3.4)(expo@58.1.4)(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2):
+  jest-expo@58.0.17(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/jest-preset@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(@types/react@19.3.4)(expo@58.1.4)(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2):
     dependencies:
       '@jest/create-cache-key-function': 30.5.1
       '@jest/globals': 30.5.2(supports-color@10.2.2)
@@ -10985,12 +11133,12 @@ snapshots:
       jest-watch-typeahead: 3.0.1(jest@30.5.2(@types/node@24.19.5)(supports-color@10.2.2))
       json5: 2.2.3
       lodash: 4.18.1
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
       server-only: 0.0.1
       stacktrace-js: 2.0.2
       test-renderer: 1.3.0(@types/react@19.3.4)(react@19.3.0)
     optionalDependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
+      expo: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@babel/core'
       - '@types/react'
@@ -12212,47 +12360,88 @@ snapshots:
 
   react-is@19.3.1: {}
 
-  react-native-drawer-layout@4.2.14(ba2190baab6b150894bf635bbad579f3):
+  react-native-draggable-flatlist@4.0.3(a31205b86b576f8b0bd52104c7ffad16):
+    dependencies:
+      '@babel/preset-typescript': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native-gesture-handler: 3.3.0(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-native-reanimated: 4.7.1(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - supports-color
+
+  react-native-drawer-layout@4.2.14(8034773742dd899a61d050013bf1cef7):
     dependencies:
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
-      react-native-gesture-handler: 3.5.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
-      react-native-reanimated: 4.8.1(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native-gesture-handler: 3.3.0(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-native-reanimated: 4.7.1(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       use-latest-callback: 0.2.6(react@19.3.0)
 
-  react-native-gesture-handler@3.5.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+  react-native-gesture-handler@3.3.0(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
       '@types/react-test-renderer': 19.3.1
       invariant: 2.2.4
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
 
-  react-native-is-edge-to-edge@1.3.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+  react-native-is-edge-to-edge@1.3.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
 
-  react-native-reanimated@4.8.1(react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+  react-native-maps@1.29.11(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+    dependencies:
+      '@types/geojson': 7946.0.16
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+
+  react-native-reanimated@4.7.1(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
-      react-native-is-edge-to-edge: 1.3.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
-      react-native-worklets: 0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native-is-edge-to-edge: 1.3.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      react-native-worklets: 0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
       semver: 7.8.6
 
-  react-native-safe-area-context@5.11.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+  react-native-safe-area-context@5.11.1(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
 
-  react-native-screens@4.31.0(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+  react-native-screens@4.31.0(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-freeze: 1.0.4(react@19.3.0)
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
       warn-once: 0.1.1
 
-  react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2):
+  react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2):
+    dependencies:
+      '@babel/core': 7.29.20(supports-color@10.2.2)
+      '@babel/generator': 7.29.20
+      '@babel/plugin-transform-arrow-functions': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
+      '@babel/plugin-transform-class-properties': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
+      '@babel/plugin-transform-classes': 7.29.20(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
+      '@babel/plugin-transform-nullish-coalescing-operator': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
+      '@babel/plugin-transform-optional-chaining': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
+      '@babel/plugin-transform-shorthand-properties': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
+      '@babel/plugin-transform-template-literals': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
+      '@babel/plugin-transform-unicode-regex': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))
+      '@babel/preset-typescript': 7.29.17(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
+      '@babel/traverse': 7.29.20(supports-color@10.2.2)
+      '@babel/types': 7.29.20
+      '@jridgewell/remapping': 2.3.5
+      '@react-native/metro-config': 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
+      convert-source-map: 2.0.0
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      semver: 7.8.6
+      whatwg-fetch: 3.6.20
+    transitivePeerDependencies:
+      - supports-color
+
+  react-native-worklets@0.14.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2):
     dependencies:
       '@babel/core': 7.29.20(supports-color@10.2.2)
       '@babel/generator': 7.29.20
@@ -12269,23 +12458,24 @@ snapshots:
       '@babel/types': 7.29.20
       '@jridgewell/sourcemap-codec': 1.6.0
       '@jridgewell/trace-mapping': 0.3.31
-      '@react-native/metro-config': 0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
+      '@react-native/metro-config': 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2)
       convert-source-map: 2.0.0
       react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
+      react-native: 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2)
       semver: 7.8.6
       whatwg-fetch: 3.6.20
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
-  react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2):
+  react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2):
     dependencies:
       '@react-native/asset-utils': 0.88.2
       '@react-native/codegen': 0.88.2(@babel/core@7.29.20(supports-color@10.2.2))
-      '@react-native/community-cli-plugin': 0.88.2(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)
+      '@react-native/community-cli-plugin': 0.88.2(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)
       '@react-native/gradle-plugin': 0.88.2
       '@react-native/normalize-colors': 0.88.2
-      '@react-native/virtualized-lists': 0.88.2(@types/react@19.3.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.89.1(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+      '@react-native/virtualized-lists': 0.88.2(@types/react@19.3.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       anser: 1.4.10
       ansi-regex: 5.0.1
       base64-js: 1.5.1

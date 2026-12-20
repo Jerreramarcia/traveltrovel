@@ -19,6 +19,8 @@ export type Config = {
   environment: Environment;
   databaseUrl: string;
   sentryDsn: string | undefined;
+  /** Base de Photon, el proveedor de búsqueda de sitios (solo la conoce su adaptador). */
+  photonUrl: string;
   auth: AuthConfig;
 };
 
@@ -33,6 +35,7 @@ const EnvSchema = z
     // `vars` de wrangler.jsonc por entorno.
     NEON_AUTH_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
     NEON_AUTH_JWKS_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
+    PHOTON_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
     AUTH_ORIGIN: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
     // Secretos (`wrangler secret put`). Los mensajes de zod no incluyen el valor.
     AUTH_ADMIN_EMAIL: z.email({ error: "debe ser un correo" }),
@@ -63,6 +66,7 @@ export function loadConfig(env: Record<string, unknown>): Config {
     environment: data.ENVIRONMENT,
     databaseUrl: data.DATABASE_URL,
     sentryDsn: data.SENTRY_DSN,
+    photonUrl: data.PHOTON_URL,
     auth: {
       url: data.NEON_AUTH_URL,
       jwksUrl: data.NEON_AUTH_JWKS_URL,

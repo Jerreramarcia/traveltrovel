@@ -44,6 +44,26 @@ describe("scrubSentryEvent", () => {
   });
 });
 
+describe("scrubSentryEvent and the person's location", () => {
+  it("drops the query string from request.url and from breadcrumb URLs", () => {
+    const out = scrubSentryEvent({
+      request: {
+        url: "https://api.test/v1/lugares/traslado?fromLat=34.9671&fromLng=135.7727&toLat=1&toLng=2",
+      },
+      breadcrumbs: [
+        {
+          category: "fetch",
+          data: { url: "https://photon.test/api?q=x&lat=34.9671&lon=135.7727" },
+        },
+      ],
+    });
+    const json = JSON.stringify(out);
+    expect(json).not.toMatch(/34\.9671|135\.7727|fromLat|lat=/);
+    expect(out.request.url).toBe("https://api.test/v1/lugares/traslado");
+    expect(out.breadcrumbs[0]?.data.url).toBe("https://photon.test/api");
+  });
+});
+
 describe("sentryOptions", () => {
   it("turns off bodies, headers, cookies, IP and query params, and scrubs in beforeSend", () => {
     const options = sentryOptions("https://k@o.ingest.sentry.io/1", "production");

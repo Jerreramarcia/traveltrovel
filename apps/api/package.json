@@ -12,12 +12,14 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "contracts:generate": "tsx src/scripts/generate-openapi.ts",
+    "smoke:photon": "tsx src/scripts/smoke-photon.ts",
     "cf-typegen": "wrangler types --include-env=false --include-main-module=false"
   },
   "dependencies": {
     "@app/contracts": "workspace:*",
     "@app/shared": "workspace:*",
     "@hono/zod-openapi": "1.6.4",
+    "@photostructure/tz-lookup": "11.8.0",
     "@sentry/cloudflare": "11.28.0",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.3",

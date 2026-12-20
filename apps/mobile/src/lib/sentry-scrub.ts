@@ -16,7 +16,10 @@ export function scrubEvent<T extends ErrorEvent>(event: T): T {
   return event;
 }
 
-/** Quita de una miga de pan las cabeceras con tokens. */
+/** Sin query ni fragmento: pueden llevar coordenadas (traslado, búsqueda, sitio inverso). */
+const stripUrl = (url: string) => url.replace(/[?#].*$/s, "");
+
+/** Quita de una miga de pan las cabeceras con tokens y la query y el fragmento de su URL. */
 export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
   const data = breadcrumb.data;
   if (data === undefined) return breadcrumb;
@@ -27,5 +30,8 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
       cleaned[key] = stripSensitive(value as Record<string, string>);
     }
   }
+  if (typeof cleaned["url"] === "string") cleaned["url"] = stripUrl(cleaned["url"]);
+  delete cleaned["http.query"];
+  delete cleaned["http.fragment"];
   return { ...breadcrumb, data: cleaned };
 }

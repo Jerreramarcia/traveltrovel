@@ -11,9 +11,11 @@ const SENSITIVE_KEYS = new Set([
 
 const EMAIL = /[^\s@,;:'"<>()]+@[^\s@,;:'"<>()]+\.[^\s@,;:'"<>()]+/g;
 const QUERY_PARAMS = /\s*params:[\s\S]*$/;
+/** Consulta y fragmento de una URL: pueden llevar la ubicación de la persona (`/lugares/traslado`). */
+const URL_QUERY = /(https?:\/\/[^\s?#]*)[?#][^\s]*/g;
 
 function redactString(value: string): string {
-  return value.replace(QUERY_PARAMS, "").replace(EMAIL, "«email»");
+  return value.replace(QUERY_PARAMS, "").replace(URL_QUERY, "$1").replace(EMAIL, "«email»");
 }
 
 function walk(value: unknown, seen: WeakSet<object>): unknown {
@@ -36,7 +38,7 @@ function walk(value: unknown, seen: WeakSet<object>): unknown {
 }
 
 /**
- * Copia profunda sin datos personales: correos a `«email»`, claves sensibles a `«redacted»`
+ * Copia profunda sin datos personales: correos a `«email»`, URLs sin su consulta (`?…`), claves sensibles a `«redacted»`
  * y, en mensajes de error, sin el sufijo `params: …` de las consultas SQL fallidas.
  */
 export function redact(value: unknown): unknown {

@@ -52,6 +52,7 @@ describe("DataExportSchema", () => {
       "generatedAt",
       "preferences",
       "profile",
+      "viajes",
     ]);
   });
 });

@@ -12,6 +12,7 @@
     "src",
     "app.config.ts",
     "jest.config.js",
+    "jest.setup.tsx",
     "metro.config.js",
     "eslint.config.js"
   ]

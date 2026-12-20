@@ -1,0 +1,123 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import "../../lib/i18n";
+import { installFakeApi, reply, type RecordedCall } from "../../lib/testing";
+import { openInMaps } from "./openInMaps";
+import { renderApp, stopFixture, TRIP_ID, tripWithStops } from "./testing";
+import { StopCardScreen } from "./StopCardScreen";
+
+jest.mock("../../lib/api");
+jest.mock("./openInMaps", () => ({ openInMaps: jest.fn(() => Promise.resolve()) }));
+jest.mock("expo-secure-store", () =>
+  jest
+    .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
+    .secureStoreMock(),
+);
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  canDismiss: jest.fn(() => true),
+  dismissAll: jest.fn(),
+  dismissTo: jest.fn(),
+};
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+const STOP = "0190a000-0000-7000-8000-0000000000a1";
+const OTHER = "0190a000-0000-7000-8000-0000000000a2";
+const stop = stopFixture({
+  id: STOP,
+  startTime: "15:30",
+  durationMinutes: 75,
+  estimatedCost: { amountMinor: 3500, currency: "EUR" },
+  notes: "Reserva con antelación",
+  place: { ...stopFixture().place, name: "Ceremonia del té en Gion" },
+});
+const other = stopFixture({ id: OTHER, startTime: "18:30" });
+const trip = () => tripWithStops([stop, other], { dayCount: 3 });
+const tripRoute = `GET /v1/viajes/${TRIP_ID}`;
+const stopRoute = `${TRIP_ID}/paradas/${STOP}`;
+const callOf = (calls: RecordedCall[], key: string) => calls.find((c) => c.key === key);
+
+describe("StopCardScreen", () => {
+  it("shows the stop with its day, time range, duration, cost and notes", async () => {
+    installFakeApi({ [tripRoute]: () => reply(200, trip()) });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    expect(await screen.findByText("Ceremonia del té en Gion")).toBeTruthy();
+    expect(screen.getByText("Día 1 · Parada 1 de 2")).toBeTruthy();
+    expect(screen.getByText("15:30 – 16:45")).toBeTruthy();
+    expect(screen.getByText("1 h 15")).toBeTruthy();
+    expect(screen.getByText("≈ 35 €")).toBeTruthy();
+    expect(screen.getByText("Reserva con antelación")).toBeTruthy();
+  });
+
+  it("opens the stop in the maps app with its coordinates", async () => {
+    installFakeApi({ [tripRoute]: () => reply(200, trip()) });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Abrir en Mapas" }));
+    expect(openInMaps).toHaveBeenCalledWith({
+      name: "Ceremonia del té en Gion",
+      lat: 34.9671,
+      lng: 135.7727,
+    });
+  });
+
+  it("edits only what changed", async () => {
+    const calls = installFakeApi({
+      [tripRoute]: () => reply(200, trip()),
+      [`PATCH /v1/viajes/${stopRoute}`]: () =>
+        reply(200, tripWithStops([{ ...stop, startTime: "11:00" }, other], { dayCount: 3 })),
+    });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Editar parada" }));
+    await fireEvent.changeText(screen.getByLabelText("Hora"), "11:00");
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => {
+      expect(callOf(calls, `PATCH /v1/viajes/${stopRoute}`)?.body).toEqual({ startTime: "11:00" });
+    });
+    expect(await screen.findByText("11:00 – 12:15")).toBeTruthy();
+  });
+
+  it("moves the stop to another day, at the end of it", async () => {
+    const calls = installFakeApi({
+      [tripRoute]: () => reply(200, trip()),
+      [`POST /v1/viajes/${stopRoute}/mover`]: () =>
+        reply(200, tripWithStops([{ ...stop, dayNumber: 2 }, other], { dayCount: 3 })),
+    });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Día 2" }));
+    await waitFor(() => {
+      expect(callOf(calls, `POST /v1/viajes/${stopRoute}/mover`)?.body).toEqual({
+        dayNumber: 2,
+        index: 0,
+      });
+    });
+    expect(await screen.findByText("Día 2 · Parada 1 de 1")).toBeTruthy();
+  });
+
+  it("asks before deleting and goes back after deleting", async () => {
+    const calls = installFakeApi({
+      [tripRoute]: () => reply(200, trip()),
+      [`DELETE /v1/viajes/${stopRoute}`]: () => reply(200, tripWithStops([other], { dayCount: 3 })),
+    });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Eliminar parada" }));
+    expect(callOf(calls, `DELETE /v1/viajes/${stopRoute}`)).toBeUndefined();
+    await fireEvent.press(screen.getByRole("button", { name: "Sí, eliminar" }));
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect(callOf(calls, `DELETE /v1/viajes/${stopRoute}`)).toBeDefined();
+  });
+
+  it("says the stop does not exist when it is not in the trip", async () => {
+    installFakeApi({ [tripRoute]: () => reply(200, trip()) });
+    await renderApp(
+      <StopCardScreen tripId={TRIP_ID} stopId="0190a000-0000-7000-8000-0000000000ff" />,
+    );
+    expect(await screen.findByText("Esta parada no existe")).toBeTruthy();
+  });
+});

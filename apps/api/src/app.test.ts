@@ -10,9 +10,20 @@ import type { ErrorReporter, Logger } from "./platform/observability.js";
 const CONFIG: Config = testConfig();
 
 function identidadDeps() {
-  const { auth, events, rateLimiter, profiles, profileRepository, acceptanceRepository } =
-    testIdentidad();
-  return { auth, events, rateLimiter, profiles, profileRepository, acceptanceRepository };
+  const identidad = testIdentidad();
+  return {
+    auth: identidad.auth,
+    events: identidad.events,
+    rateLimiter: identidad.rateLimiter,
+    profiles: identidad.profiles,
+    profileRepository: identidad.profileRepository,
+    acceptanceRepository: identidad.acceptanceRepository,
+    geocoding: identidad.geocoding,
+    mapLinks: identidad.mapLinks,
+    travelEstimator: identidad.travelEstimator,
+    tripRepository: identidad.tripRepository,
+    timeZones: identidad.timeZones,
+  };
 }
 
 function setup(minAppVersion: string | null = "0.1.0") {
@@ -93,6 +104,16 @@ describe("error handling", () => {
     const res = await app.request("/__test/boom");
     expect(res.status).toBe(500);
     expect(ErrorResponseSchema.parse(await res.json()).error.code).toBe("INTERNAL_ERROR");
+  });
+
+  it("sends the details of a DomainError in error.details", async () => {
+    const { app } = setup();
+    app.get("/__test/details", () => {
+      throw new DomainError("X", "m", 409, { days: [4] });
+    });
+    const res = await app.request("/__test/details");
+    expect(res.status).toBe(409);
+    expect(ErrorResponseSchema.parse(await res.json()).error.details).toEqual({ days: [4] });
   });
 
   it("maps a DomainError to 400 with its code and does not report it", async () => {

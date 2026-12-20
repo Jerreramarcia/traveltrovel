@@ -33,6 +33,8 @@ export type DataExportResult = {
   preferences: Preferences;
   acceptances: AcceptancesSection["acceptances"];
   account: AccountInfo;
+  /** Sección de `viajes`, si el módulo está montado. */
+  viajes?: { trips: Record<string, unknown>[] };
 };
 
 export type ExportDataDeps = {
@@ -78,6 +80,7 @@ export async function exportData(
   const sections = await deps.registry.collect(ctx);
   const perfil = sections["perfil"] as ProfileSection | undefined;
   const legal = sections["legal"] as AcceptancesSection | undefined;
+  const viajes = sections["viajes"] as DataExportResult["viajes"];
   if (!perfil || !legal) throw new Error("data export: missing section");
   return ok({
     generatedAt: (deps.now ?? (() => new Date()))().toISOString(),
@@ -85,5 +88,6 @@ export async function exportData(
     preferences: perfil.preferences,
     acceptances: legal.acceptances,
     account: account.value,
+    ...(viajes && { viajes }),
   });
 }

@@ -22,6 +22,13 @@
       "when": 1797718985106,
       "tag": "0002_silent_squirrel_girl",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797789752551,
+      "tag": "0003_stormy_lizard",
+      "breakpoints": true
     }
   ]
 }

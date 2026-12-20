@@ -23,6 +23,12 @@ Diseño y decisiones en `docs/` (spec en `docs/superpowers/specs/`, ADR en `docs
 | `pnpm contracts:generate` | Regenera el contrato OpenAPI y los tipos del cliente         |
 | `pnpm format:check`       | Comprueba el formato con Prettier (`pnpm format` lo aplica)  |
 
+Script del paquete de la API (no corre en el CI):
+
+| Script                                | Qué hace                                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------- |
+| `pnpm --filter @app/api smoke:photon` | Una búsqueda contra Photon real (`PHOTON_URL`); falla si no hay resultados (ADR 0004) |
+
 ## Arrancar en local
 
 1. Instala dependencias: `pnpm install`.
@@ -97,6 +103,11 @@ Los tres se preparan de una vez, sin mostrar ningún valor, con `node scripts/se
 
 Secretos del CI para el contrato de `NeonAuthProvider` (job `auth-contract`, rama `ci-auth` de Neon): `NEON_AUTH_URL_CI`, `NEON_AUTH_JWKS_URL_CI` y `DATABASE_URL_CI_AUTH`. Se cargan con `node scripts/setup-auth-secrets.mjs ci`. Sin ellos el job falla en las PRs del propio repo.
 
+Búsqueda de sitios (fase 2, ADR 0004):
+
+- `PHOTON_URL`: URL https de Photon (`https://photon.komoot.io`, sin cuenta ni clave). Es una variable de `apps/api/wrangler.jsonc`, no un secreto: no va en `.dev.vars` ni se carga con `wrangler secret`. Para otra instancia de Photon, cámbiala en `wrangler.jsonc`.
+- Binding `RATE_LIMIT_30` (30 peticiones por minuto): límite por persona de `buscar`, `inverso` y `enlace`. Está en `wrangler.jsonc`, en los tres entornos, y no necesita ninguna acción.
+
 Acción del usuario: configura el entorno `production` de GitHub con revisores obligatorios (Settings > Environments). Cualquiera con permiso de escritura puede subir una etiqueta `v*`, y eso despliega a producción.
 
 ### Builds de la app (EAS)
@@ -108,6 +119,6 @@ cd apps/mobile
 eas build --profile staging --platform android
 ```
 
-Los flujos de Maestro de `apps/mobile/e2e/` se ejecutan a mano contra un dispositivo y no corren en el CI: `maestro test apps/mobile/e2e/pestanas.yaml` y, con un usuario de staging ya verificado, `maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> apps/mobile/e2e/cuenta.yaml`.
+Los flujos de Maestro de `apps/mobile/e2e/` se ejecutan a mano contra un dispositivo y no corren en el CI: `maestro test apps/mobile/e2e/pestanas.yaml` y, con un usuario de staging ya verificado, `maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> apps/mobile/e2e/cuenta.yaml`. El de la fase 2 (crear viaje, añadir parada, archivar y reabrir) se ejecuta igual con `apps/mobile/e2e/viajes.yaml`.
 
-El estado de la fase está en `docs/fases/fase-0-checklist.md`.
+El estado de la fase en curso (fase 2, «Mis viajes») está en `docs/fases/fase-2-checklist.md`.

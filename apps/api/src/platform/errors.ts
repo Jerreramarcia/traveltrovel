@@ -19,7 +19,16 @@ const HTTP_ERRORS: Record<number, { code: ErrorCode; message: string }> = {
 export function onError(deps: { errorReporter: ErrorReporter; logger: Logger }): ErrorHandler {
   return (err, c) => {
     if (err instanceof DomainError) {
-      return c.json<ErrorResponse>({ error: { code: err.code, message: err.message } }, err.status);
+      return c.json<ErrorResponse>(
+        {
+          error: {
+            code: err.code,
+            message: err.message,
+            ...(err.details && { details: err.details }),
+          },
+        },
+        err.status,
+      );
     }
     // El motivo original de una HTTPException no se filtra: solo el código genérico.
     const mapped = err instanceof HTTPException ? HTTP_ERRORS[err.status] : undefined;

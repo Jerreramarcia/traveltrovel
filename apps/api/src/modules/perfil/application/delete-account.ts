@@ -62,6 +62,7 @@ export async function deleteAccount(
   } catch (error) {
     // La cuenta ya está borrada: un suscriptor roto no debe hacer creer a la persona que falló.
     deps.logger?.error("AccountDeleted subscriber failed", {
+      profileId: input.profileId,
       name: error instanceof Error ? error.name : typeof error,
     });
   }

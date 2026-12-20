@@ -1,0 +1,193 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import "../../lib/i18n";
+import { installFakeApi, reply, type RecordedCall } from "../../lib/testing";
+import { placeFixture, renderApp, TRIP_ID, tripFixture } from "./testing";
+import { TripFormScreen } from "./TripFormScreen";
+
+jest.mock("../../lib/api");
+jest.mock("expo-secure-store", () =>
+  jest
+    .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
+    .secureStoreMock(),
+);
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  canDismiss: jest.fn(() => true),
+  dismissAll: jest.fn(),
+};
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+// El selector nativo se sustituye por una vista que dispara `onValueChange` con la fecha pedida.
+jest.mock("@react-native-community/datetimepicker", () => {
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    __esModule: true,
+    default: (props: object) => <View {...props} />,
+    DateTimePickerAndroid: { open: jest.fn() },
+  };
+});
+
+const save = () => screen.getByRole("button", { name: "Guardar viaje" });
+const callOf = (calls: RecordedCall[], key: string) => calls.find((c) => c.key === key);
+
+/** Abre el selector del campo, elige `iso` y lo cierra. */
+async function pickDate(label: "Inicio" | "Fin", iso: string) {
+  const field = screen.getByRole("button", { name: new RegExp(`^${label},`) });
+  await fireEvent.press(field);
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  await fireEvent(screen.getByTestId("date-picker"), "valueChange", {}, new Date(y, m - 1, d, 12));
+  await fireEvent.press(field);
+}
+
+async function chooseDestination(text = "Kioto") {
+  await fireEvent.changeText(screen.getByLabelText("Destino"), text);
+  await fireEvent.press(await screen.findByRole("button", { name: /Kioto, Japón/ }));
+}
+
+describe("TripFormScreen (crear)", () => {
+  const places = () => reply(200, { places: [placeFixture()] });
+
+  it("shows field errors for an empty name, no destination and an end before the start", async () => {
+    const calls = installFakeApi({});
+    await renderApp(<TripFormScreen />);
+    await pickDate("Inicio", "2026-10-17");
+    await pickDate("Fin", "2026-10-14");
+    await fireEvent.press(save());
+    expect(await screen.findByText("Escribe un nombre de hasta 80 caracteres")).toBeTruthy();
+    expect(screen.getByText("Elige un destino")).toBeTruthy();
+    expect(screen.getByText("La fecha de fin no puede ser anterior a la de inicio")).toBeTruthy();
+    expect(callOf(calls, "POST /v1/viajes")).toBeUndefined();
+  });
+
+  it("rejects trips longer than 90 days", async () => {
+    installFakeApi({});
+    await renderApp(<TripFormScreen />);
+    await pickDate("Inicio", "2026-10-01");
+    await pickDate("Fin", "2027-03-01");
+    await fireEvent.press(save());
+    expect(await screen.findByText("Un viaje dura 90 días como máximo")).toBeTruthy();
+  });
+
+  it("searches after 3 characters and shows the attribution", async () => {
+    const calls = installFakeApi({ "GET /v1/lugares/buscar": places });
+    await renderApp(<TripFormScreen />);
+    expect(screen.getByText("© OpenStreetMap · Búsqueda: Photon")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Destino"), "Ki");
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 450);
+    });
+    expect(callOf(calls, "GET /v1/lugares/buscar")).toBeUndefined();
+    await fireEvent.changeText(screen.getByLabelText("Destino"), "Kioto");
+    expect(await screen.findByRole("button", { name: /Kioto, Japón/ })).toBeTruthy();
+    expect(callOf(calls, "GET /v1/lugares/buscar")?.search).toContain("q=Kioto");
+  });
+
+  it("creates the trip with a client id and opens its itinerary", async () => {
+    const calls = installFakeApi({
+      "GET /v1/lugares/buscar": places,
+      "POST /v1/viajes": () => reply(201, tripFixture()),
+    });
+    await renderApp(<TripFormScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Nombre del viaje"), "  Kioto en otoño ");
+    await chooseDestination();
+    await pickDate("Inicio", "2026-10-14");
+    await pickDate("Fin", "2026-10-17");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_ID}`);
+    });
+    const body = callOf(calls, "POST /v1/viajes")?.body as { id: string };
+    expect(body).toMatchObject({
+      name: "Kioto en otoño",
+      destination: placeFixture(),
+      startDate: "2026-10-14",
+      endDate: "2026-10-17",
+    });
+    expect(body.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  });
+
+  it("retries with the same id after a failure", async () => {
+    let attempts = 0;
+    const calls = installFakeApi({
+      "GET /v1/lugares/buscar": places,
+      "POST /v1/viajes": () =>
+        ++attempts === 1
+          ? reply(503, { error: { code: "X", message: "" } })
+          : reply(201, tripFixture()),
+    });
+    await renderApp(<TripFormScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Nombre del viaje"), "Kioto");
+    await chooseDestination();
+    await pickDate("Inicio", "2026-10-14");
+    await pickDate("Fin", "2026-10-17");
+    await fireEvent.press(save());
+    expect(await screen.findByText(/No hemos podido guardar el viaje/)).toBeTruthy();
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalled();
+    });
+    const ids = calls
+      .filter((c) => c.key === "POST /v1/viajes")
+      .map((c) => (c.body as { id: string }).id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+  });
+});
+
+describe("TripFormScreen (editar)", () => {
+  async function openEdit(routes: Record<string, () => Response> = {}) {
+    const calls = installFakeApi({
+      [`GET /v1/viajes/${TRIP_ID}`]: () =>
+        reply(200, tripFixture({ startDate: "2026-10-14", endDate: "2026-10-17" })),
+      ...routes,
+    });
+    await renderApp(<TripFormScreen tripId={TRIP_ID} />);
+    await screen.findByRole("button", { name: "Fin, 17 oct 2026" });
+    return calls;
+  }
+
+  it("names the days that have stops when shortening is refused (409)", async () => {
+    await openEdit({
+      [`PATCH /v1/viajes/${TRIP_ID}`]: () =>
+        reply(409, {
+          error: { code: "TRIP_DAYS_HAVE_STOPS", message: "", details: { days: [3, 4] } },
+        }),
+    });
+    await pickDate("Fin", "2026-10-15");
+    await fireEvent.press(save());
+    expect(await screen.findByText(/Hay paradas en los días 3 y 4/)).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it("names a single day in the singular", async () => {
+    await openEdit({
+      [`PATCH /v1/viajes/${TRIP_ID}`]: () =>
+        reply(409, {
+          error: { code: "TRIP_DAYS_HAVE_STOPS", message: "", details: { days: [4] } },
+        }),
+    });
+    await pickDate("Fin", "2026-10-16");
+    await fireEvent.press(save());
+    expect(await screen.findByText(/Hay paradas en el día 4/)).toBeTruthy();
+  });
+
+  it("sends only what changed and goes back", async () => {
+    const calls = await openEdit({
+      [`PATCH /v1/viajes/${TRIP_ID}`]: () => reply(200, tripFixture({ name: "Nuevo nombre" })),
+    });
+    await fireEvent.changeText(screen.getByLabelText("Nombre del viaje"), "Nuevo nombre");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect(callOf(calls, `PATCH /v1/viajes/${TRIP_ID}`)?.body).toEqual({ name: "Nuevo nombre" });
+  });
+});

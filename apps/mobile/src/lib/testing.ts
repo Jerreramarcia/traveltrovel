@@ -34,7 +34,9 @@ export function sessionFixture(overrides: Partial<StoredSession> = {}): StoredSe
  * Falso servidor tras el cliente tipado real: las rutas se indican como `"POST /v1/..."`.
  * `routes` se puede modificar entre llamadas; `calls` guarda todo lo que se pidió.
  */
-export function installFakeApi(routes: Record<string, () => Response>): RecordedCall[] {
+export function installFakeApi(
+  routes: Record<string, () => Response | Promise<Response>>,
+): RecordedCall[] {
   const calls: RecordedCall[] = [];
   const client = createApiClient("http://api.test", {
     fetch: async (request) => {
@@ -47,7 +49,7 @@ export function installFakeApi(routes: Record<string, () => Response>): Recorded
         auth: request.headers.get("authorization"),
         search: url.search,
       });
-      return routes[key]?.() ?? reply(404, { error: { code: "NOT_FOUND", message: "" } });
+      return (await routes[key]?.()) ?? reply(404, { error: { code: "NOT_FOUND", message: "" } });
     },
   });
   jest.mocked(getApiClient).mockReturnValue(client);

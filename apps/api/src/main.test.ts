@@ -20,12 +20,14 @@ const env = {
   NEON_AUTH_URL: "https://ep-x.neonauth.test/neondb/auth",
   NEON_AUTH_JWKS_URL: "https://ep-x.neonauth.test/neondb/auth/.well-known/jwks.json",
   AUTH_ORIGIN: "https://api.test",
+  PHOTON_URL: "https://photon.test",
   AUTH_ADMIN_EMAIL: "admin@example.test",
   AUTH_ADMIN_PASSWORD: "clave-admin-1",
   AUTH_STATE_SECRET: "0123456789abcdef0123456789abcdef",
   // Bindings de Rate Limiting de Workers simulados.
   RATE_LIMIT_1: { limit: () => Promise.resolve({ success: true }) },
   RATE_LIMIT_5: { limit: () => Promise.resolve({ success: true }) },
+  RATE_LIMIT_30: { limit: () => Promise.resolve({ success: true }) },
 };
 
 describe("Workers entry point", () => {

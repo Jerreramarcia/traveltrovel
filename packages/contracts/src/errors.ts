@@ -15,6 +15,10 @@ export const ERROR_CODES = [
   "LAST_LOGIN_METHOD",
   "GOOGLE_EMAIL_CONFLICT",
   "AUTH_PROVIDER_UNAVAILABLE",
+  "TRIP_DAYS_HAVE_STOPS",
+  "ID_CONFLICT",
+  "PLACES_UNAVAILABLE",
+  "PLACE_LINK_UNRECOGNIZED",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -24,6 +28,7 @@ export const ErrorResponseSchema = z
     error: z.object({
       code: z.string().min(1),
       message: z.string(),
+      details: z.record(z.string(), z.unknown()).optional(),
     }),
   })
   .openapi("ErrorResponse");

@@ -2,7 +2,7 @@ import "../src/lib/i18n";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
 import { colors, spacing, Text } from "@app/ui";
-import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { useFonts } from "expo-font";
 import { Slot, SplashScreen } from "expo-router";
@@ -10,10 +10,12 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { AppState, StyleSheet, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { appConfig } from "../src/config";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
 import { OnboardingGate } from "../src/features/perfil";
+import { createQueryClient, TripsCacheReset } from "../src/features/viajes";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
 import { restoreLanguage } from "../src/lib/language";
 import { initSentry } from "../src/lib/sentry";
@@ -22,7 +24,7 @@ void SplashScreen.preventAutoHideAsync();
 
 if (appConfig.ok) initSentry(appConfig.value);
 
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 
 // Al volver de segundo plano la app cuenta como "con foco" y se refrescan las consultas caducadas.
 focusManager.setEventListener((handleFocus) => {
@@ -57,27 +59,30 @@ export default function RootLayout() {
   if (!fontsReady) return null;
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <StatusBar style="dark" />
-      <SafeAreaView style={styles.root} edges={["top"]}>
-        {appConfig.ok ? (
-          <>
-            <ApiStatusBanner environment={appConfig.value.environment} />
-            <UpdateGate currentVersion={currentVersion}>
-              <SessionProvider>
-                <GoogleTermsGate>
-                  <OnboardingGate>
-                    <Slot />
-                  </OnboardingGate>
-                </GoogleTermsGate>
-              </SessionProvider>
-            </UpdateGate>
-          </>
-        ) : (
-          <ConfigError variables={appConfig.error} />
-        )}
-      </SafeAreaView>
-    </QueryClientProvider>
+    <GestureHandlerRootView style={styles.gesture}>
+      <QueryClientProvider client={queryClient}>
+        <StatusBar style="dark" />
+        <SafeAreaView style={styles.root} edges={["top"]}>
+          {appConfig.ok ? (
+            <>
+              <ApiStatusBanner environment={appConfig.value.environment} />
+              <UpdateGate currentVersion={currentVersion}>
+                <SessionProvider>
+                  <TripsCacheReset />
+                  <GoogleTermsGate>
+                    <OnboardingGate>
+                      <Slot />
+                    </OnboardingGate>
+                  </GoogleTermsGate>
+                </SessionProvider>
+              </UpdateGate>
+            </>
+          ) : (
+            <ConfigError variables={appConfig.error} />
+          )}
+        </SafeAreaView>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -92,6 +97,7 @@ function ConfigError({ variables }: { variables: string[] }) {
 }
 
 const styles = StyleSheet.create({
+  gesture: { flex: 1 },
   root: { flex: 1, backgroundColor: colors.background },
   configError: { flex: 1, justifyContent: "center", gap: spacing.md, padding: spacing.xl },
 });

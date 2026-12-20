@@ -1,0 +1,64 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 96291583,
+        "osm_key": "landuse",
+        "osm_value": "religious",
+        "type": "other",
+        "name": "伏見稲荷大社",
+        "district": "伏見区",
+        "city": "京都市",
+        "state": "京都府",
+        "country": "日本",
+        "postcode": "612-0882",
+        "countrycode": "JP",
+        "extent": [135.7709778, 34.9713882, 135.7878962, 34.9636974]
+      },
+      "geometry": { "type": "Point", "coordinates": [135.7797101, 34.9675192] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 2656063038,
+        "osm_key": "information",
+        "osm_value": "map",
+        "type": "house",
+        "name": "伏見稲荷大社 境内案内図",
+        "street": "十石橋",
+        "locality": "深草開土口町",
+        "district": "伏見区",
+        "city": "京都市",
+        "state": "京都府",
+        "country": "日本",
+        "postcode": "612-0807",
+        "countrycode": "JP"
+      },
+      "geometry": { "type": "Point", "coordinates": [135.7737731, 34.9672545] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 4918216766,
+        "osm_key": "railway",
+        "osm_value": "station",
+        "type": "house",
+        "name": "伏見稲荷",
+        "street": "稲荷停車場線",
+        "locality": "深草一ノ坪町",
+        "district": "伏見区",
+        "city": "京都市",
+        "state": "京都府",
+        "country": "日本",
+        "postcode": "612-0007",
+        "countrycode": "JP"
+      },
+      "geometry": { "type": "Point", "coordinates": [135.7692574, 34.9688922] }
+    }
+  ]
+}
