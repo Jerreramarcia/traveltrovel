@@ -1287,6 +1287,9 @@ export interface components {
             error: {
                 code: string;
                 message: string;
+                details?: {
+                    [key: string]: unknown;
+                };
             };
         };
         RegisterRequest: {

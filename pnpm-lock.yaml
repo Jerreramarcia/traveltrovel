@@ -234,6 +234,9 @@ importers:
       '@app/config':
         specifier: workspace:*
         version: link:../config
+      '@app/shared':
+        specifier: workspace:*
+        version: link:../shared
       eslint:
         specifier: 10.17.0
         version: 10.17.0(supports-color@10.2.2)

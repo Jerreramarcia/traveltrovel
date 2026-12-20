@@ -32,6 +32,13 @@ export const CURRENCIES = ["EUR", "USD", "GBP", "JPY"] as const;
 export const CurrencySchema = z.enum(CURRENCIES);
 export type Currency = z.infer<typeof CurrencySchema>;
 
+/** Importe en unidades menores de la divisa (céntimos, o yenes enteros). Tope: 100 000 000. */
+export const MoneySchema = z.object({
+  amountMinor: z.number().int().min(0).max(100_000_000),
+  currency: CurrencySchema,
+});
+export type Money = z.infer<typeof MoneySchema>;
+
 export const INTENTS = ["plan", "publish"] as const;
 
 export const NotificationsSchema = z.object({
