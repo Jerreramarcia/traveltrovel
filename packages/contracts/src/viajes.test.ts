@@ -155,6 +155,11 @@ describe("empty coordinate query params", () => {
     });
   });
 
+  it("treats blank (whitespace) coordinates like empty ones", () => {
+    expect(PlaceSearchQuerySchema.parse({ q: "museo", lat: " ", lng: "  " }).lat).toBeUndefined();
+    expect(ReversePlaceQuerySchema.safeParse({ lat: " ", lng: "3" }).success).toBe(false);
+  });
+
   it("rejects an empty required coordinate instead of turning it into 0", () => {
     expect(ReversePlaceQuerySchema.safeParse({ lat: "", lng: "3" }).success).toBe(false);
     expect(ReversePlaceQuerySchema.safeParse({ lat: "3", lng: "" }).success).toBe(false);

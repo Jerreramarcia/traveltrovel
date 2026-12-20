@@ -24,19 +24,29 @@ export const TravelSchema = z
   .openapi("Travel");
 export type Travel = z.infer<typeof TravelSchema>;
 
-// `z.coerce.number()` convierte "" en 0, y `?lat=` acabaría siendo (0, 0): un valor vacío cuenta
-// como ausente (falla si es obligatorio) en vez de como cero.
-const emptyIsAbsent = (value: unknown) => (value === "" ? undefined : value);
-const LatSchema = z.preprocess(emptyIsAbsent, z.coerce.number().min(-90).max(90));
-const LngSchema = z.preprocess(emptyIsAbsent, z.coerce.number().min(-180).max(180));
-const OptionalLatSchema = z.preprocess(
-  emptyIsAbsent,
-  z.coerce.number().min(-90).max(90).optional(),
-);
-const OptionalLngSchema = z.preprocess(
-  emptyIsAbsent,
-  z.coerce.number().min(-180).max(180).optional(),
-);
+// `z.coerce.number()` convierte "" y " " en 0, y `?lat=` acabaría siendo (0, 0). Se exige texto
+// no vacío (tras `trim`) antes de convertir; `.openapi` mantiene el tipo documentado como número.
+const coordinate = (limit: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .transform(Number)
+    .pipe(z.number().min(-limit).max(limit))
+    .openapi({ type: "number" });
+// Solo en `buscar`: un valor vacío cuenta como ausente.
+const optionalCoordinate = (limit: number) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? undefined : Number(value)))
+    .pipe(z.number().min(-limit).max(limit).optional())
+    .optional()
+    .openapi({ type: "number" });
+const LatSchema = coordinate(90);
+const LngSchema = coordinate(180);
+const OptionalLatSchema = optionalCoordinate(90);
+const OptionalLngSchema = optionalCoordinate(180);
 
 export const PlaceSearchQuerySchema = z.object({
   q: z.string().trim().min(3).max(200),

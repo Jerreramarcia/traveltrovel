@@ -2049,12 +2049,7 @@
           },
           {
             "schema": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": -90,
-              "maximum": 90
+              "type": "number"
             },
             "required": false,
             "name": "lat",
@@ -2062,12 +2057,7 @@
           },
           {
             "schema": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": -180,
-              "maximum": 180
+              "type": "number"
             },
             "required": false,
             "name": "lng",
@@ -2149,27 +2139,17 @@
         "parameters": [
           {
             "schema": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": -90,
-              "maximum": 90
+              "type": "number"
             },
-            "required": false,
+            "required": true,
             "name": "lat",
             "in": "query"
           },
           {
             "schema": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": -180,
-              "maximum": 180
+              "type": "number"
             },
-            "required": false,
+            "required": true,
             "name": "lng",
             "in": "query"
           }
@@ -2319,53 +2299,33 @@
         "parameters": [
           {
             "schema": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": -90,
-              "maximum": 90
+              "type": "number"
             },
-            "required": false,
+            "required": true,
             "name": "fromLat",
             "in": "query"
           },
           {
             "schema": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": -180,
-              "maximum": 180
+              "type": "number"
             },
-            "required": false,
+            "required": true,
             "name": "fromLng",
             "in": "query"
           },
           {
             "schema": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": -90,
-              "maximum": 90
+              "type": "number"
             },
-            "required": false,
+            "required": true,
             "name": "toLat",
             "in": "query"
           },
           {
             "schema": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": -180,
-              "maximum": 180
+              "type": "number"
             },
-            "required": false,
+            "required": true,
             "name": "toLng",
             "in": "query"
           }

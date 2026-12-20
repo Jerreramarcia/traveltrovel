@@ -262,3 +262,32 @@ describe("GET /v1/lugares/traslado", () => {
     expect(bad.captured).toHaveLength(1);
   });
 });
+
+describe("OpenAPI document", () => {
+  type Param = { name: string; required?: boolean; schema: { type?: unknown } };
+  const paramsOf = (path: string): Param[] => {
+    const { app } = setup();
+    const doc = app.getOpenAPI31Document({ openapi: "3.1.0", info: { title: "t", version: "1" } });
+    return (doc.paths?.[path]?.get?.parameters ?? []) as Param[];
+  };
+
+  it("marks the coordinates of inverso and traslado as required plain numbers", () => {
+    const reverse = paramsOf("/v1/lugares/inverso");
+    const travel = paramsOf("/v1/lugares/traslado");
+    expect(reverse.map((p) => p.name)).toEqual(["lat", "lng"]);
+    expect(travel.map((p) => p.name)).toEqual(["fromLat", "fromLng", "toLat", "toLng"]);
+    for (const p of [...reverse, ...travel]) {
+      expect(p.required, p.name).toBe(true);
+      expect(p.schema.type, p.name).toBe("number");
+    }
+  });
+
+  it("marks the lat and lng of buscar as optional plain numbers", () => {
+    const params = paramsOf("/v1/lugares/buscar").filter((p) => /^l(at|ng)$/.test(p.name));
+    expect(params).toHaveLength(2);
+    for (const p of params) {
+      expect(p.required, p.name).toBe(false);
+      expect(p.schema.type, p.name).toBe("number");
+    }
+  });
+});

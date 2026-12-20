@@ -1283,8 +1283,8 @@ export interface paths {
             parameters: {
                 query: {
                     q: string;
-                    lat?: number | null;
-                    lng?: number | null;
+                    lat?: number;
+                    lng?: number;
                     limit?: number;
                 };
                 header?: never;
@@ -1357,9 +1357,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: {
-                    lat?: number | null;
-                    lng?: number | null;
+                query: {
+                    lat: number;
+                    lng: number;
                 };
                 header?: never;
                 path?: never;
@@ -1515,11 +1515,11 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: {
-                    fromLat?: number | null;
-                    fromLng?: number | null;
-                    toLat?: number | null;
-                    toLng?: number | null;
+                query: {
+                    fromLat: number;
+                    fromLng: number;
+                    toLat: number;
+                    toLng: number;
                 };
                 header?: never;
                 path?: never;
