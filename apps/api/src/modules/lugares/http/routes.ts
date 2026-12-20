@@ -10,6 +10,7 @@ import { currentProfile, requireProfile, type EnsureProfileDeps } from "../../pe
 import { requireAuth, type AuthenticatedUser } from "../../../platform/auth-middleware.js";
 import type { RateLimiter } from "../../../platform/rate-limit.js";
 import type { AuthProvider } from "../../identidad/index.js";
+import { placeAtPoint, type Place } from "../domain/place.js";
 import {
   PlacesUnavailableError,
   type Geocoding,
@@ -77,10 +78,23 @@ export function registerLugaresRoutes(app: OpenAPIHono, deps: LugaresRoutesDeps)
 
   app.openapi(reversePlaceRoute, async (c) => {
     await allowSearch(currentProfile(c).id);
-    const { lat, lng } = c.req.valid("query");
-    const place = await guarded(() => deps.geocoding.reverse({ lat, lng }));
-    if (!place) throw new DomainError("NOT_FOUND", "No hay ningún sitio ahí", 404);
-    return c.json({ place }, 200);
+    const { lat, lng } = c.req.valid("json");
+    // «Elegir en el mapa» es el respaldo de la búsqueda (spec §7.3): si el proveedor no está o no
+    // conoce el punto, el sitio se nombra con sus coordenadas, como al pegar un enlace.
+    let named: Place | null = null;
+    try {
+      named = await deps.geocoding.reverse({ lat, lng });
+    } catch (error) {
+      if (!(error instanceof PlacesUnavailableError)) throw error;
+    }
+    return c.json(
+      {
+        place: named
+          ? { ...named, source: "map" as const }
+          : placeAtPoint({ lat, lng }, "map", null),
+      },
+      200,
+    );
   });
 
   app.openapi(resolvePlaceLinkRoute, async (c) => {
@@ -95,7 +109,7 @@ export function registerLugaresRoutes(app: OpenAPIHono, deps: LugaresRoutesDeps)
 
   // Sin límite y sin registro: lleva la ubicación de la persona, que se usa y se olvida.
   app.openapi(travelBetweenRoute, async (c) => {
-    const { fromLat, fromLng, toLat, toLng } = c.req.valid("query");
+    const { fromLat, fromLng, toLat, toLng } = c.req.valid("json");
     const travel = await deps.estimator.estimate(
       { lat: fromLat, lng: fromLng },
       { lat: toLat, lng: toLng },

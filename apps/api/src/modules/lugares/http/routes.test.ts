@@ -84,16 +84,18 @@ const failing: Geocoding = {
 describe("authentication", () => {
   it("answers 401 without a token on every route", async () => {
     const { get, post } = setup();
-    for (const path of [
-      "/v1/lugares/buscar?q=plaza",
-      "/v1/lugares/inverso?lat=40.4&lng=-3.7",
-      "/v1/lugares/traslado?fromLat=1&fromLng=2&toLat=3&toLng=4",
-    ]) {
-      const res = await get(path);
-      expect(res.status, path).toBe(401);
-      expect(await errorCode(res)).toBe("UNAUTHENTICATED");
+    const res = await get("/v1/lugares/buscar?q=plaza");
+    expect(res.status).toBe(401);
+    expect(await errorCode(res)).toBe("UNAUTHENTICATED");
+    for (const [path, body] of [
+      ["/v1/lugares/inverso", { lat: 40.4, lng: -3.7 }],
+      ["/v1/lugares/traslado", { fromLat: 1, fromLng: 2, toLat: 3, toLng: 4 }],
+      ["/v1/lugares/enlace", { text: GOOGLE_LINK }],
+    ] as const) {
+      const denied = await post(path, body);
+      expect(denied.status, path).toBe(401);
+      expect(await errorCode(denied)).toBe("UNAUTHENTICATED");
     }
-    expect((await post("/v1/lugares/enlace", { text: GOOGLE_LINK })).status).toBe(401);
   });
 });
 
@@ -145,30 +147,71 @@ describe("GET /v1/lugares/buscar", () => {
   });
 });
 
-describe("GET /v1/lugares/inverso", () => {
-  it("returns the place at the point, or 404 when there is none", async () => {
-    const { get, token } = setup();
-    const t = await token();
-    const found = await get("/v1/lugares/inverso?lat=40.4169&lng=-3.70345", t);
+describe("POST /v1/lugares/inverso", () => {
+  const inverso = "/v1/lugares/inverso";
+
+  it("returns the place at the point as a map place", async () => {
+    const { post, token } = setup();
+    const found = await post(inverso, { lat: 40.4169, lng: -3.70345 }, await token());
     expect(found.status).toBe(200);
     const body = await found.json<{ place: unknown }>();
-    expect(PlaceSchema.parse(body.place).name).toBe("Puerta del Sol");
-    const none = await get("/v1/lugares/inverso?lat=10&lng=10", t);
-    expect(none.status).toBe(404);
-    expect(await errorCode(none)).toBe("NOT_FOUND");
+    expect(PlaceSchema.parse(body.place)).toMatchObject({
+      name: "Puerta del Sol",
+      source: "map",
+    });
   });
 
-  it("rejects an empty coordinate with 400 instead of using 0", async () => {
+  it("answers with the coordinates as the name when nothing is known at the point", async () => {
+    const { post, token } = setup();
+    const res = await post(inverso, { lat: 10, lng: 10.123456 }, await token());
+    expect(res.status).toBe(200);
+    const body = await res.json<{ place: unknown }>();
+    expect(PlaceSchema.parse(body.place)).toEqual({
+      name: "10.00000, 10.12346",
+      address: null,
+      lat: 10,
+      lng: 10.123456,
+      source: "map",
+      ref: null,
+    });
+  });
+
+  it("answers with the coordinates as the name when the provider is down, never 503", async () => {
+    const { post, token } = setup({ geocoding: failing });
+    const res = await post(inverso, { lat: 40.4, lng: -3.7 }, await token());
+    expect(res.status).toBe(200);
+    const body = await res.json<{ place: unknown }>();
+    expect(PlaceSchema.parse(body.place)).toMatchObject({
+      name: "40.40000, -3.70000",
+      lat: 40.4,
+      lng: -3.7,
+      source: "map",
+    });
+  });
+
+  it("still lets unexpected errors through as 500", async () => {
+    const geocoding: Geocoding = { ...failing, reverse: () => Promise.reject(new Error("boom")) };
+    const { post, token } = setup({ geocoding });
+    expect((await post(inverso, { lat: 40.4, lng: -3.7 }, await token())).status).toBe(500);
+  });
+
+  it("rejects a missing, empty or out-of-range coordinate with 400 instead of using 0", async () => {
+    const { post, token } = setup();
+    const t = await token();
+    for (const body of [
+      { lng: -3.7 },
+      { lat: "", lng: -3.7 },
+      { lat: null, lng: -3.7 },
+      { lat: 91, lng: 0 },
+      { lat: 0, lng: -181 },
+    ]) {
+      expect((await post(inverso, body, t)).status, JSON.stringify(body)).toBe(400);
+    }
+  });
+
+  it("is no longer served over GET, so a position never travels in a URL", async () => {
     const { get, token } = setup();
-    const res = await get("/v1/lugares/inverso?lat=&lng=-3.7", await token());
-    expect(res.status).toBe(400);
-  });
-
-  it("answers 503 when the provider is down", async () => {
-    const { get, token } = setup({ geocoding: failing });
-    const res = await get("/v1/lugares/inverso?lat=40.4&lng=-3.7", await token());
-    expect(res.status).toBe(503);
-    expect(await errorCode(res)).toBe("PLACES_UNAVAILABLE");
+    expect((await get("/v1/lugares/inverso?lat=40.4&lng=-3.7", await token())).status).toBe(404);
   });
 });
 
@@ -225,29 +268,46 @@ describe("rate limit: 30 per 60 s per profile on buscar, inverso and enlace", ()
     const t = await token();
     for (let i = 0; i < 10; i++) {
       await get("/v1/lugares/buscar?q=plaza", t);
-      await get("/v1/lugares/inverso?lat=40.4&lng=-3.7", t);
+      await post("/v1/lugares/inverso", { lat: 40.4, lng: -3.7 }, t);
       await post("/v1/lugares/enlace", { text: GOOGLE_LINK }, t);
     }
-    expect((await get("/v1/lugares/inverso?lat=40.4&lng=-3.7", t)).status).toBe(429);
+    const blocked = await post("/v1/lugares/inverso", { lat: 40.4, lng: -3.7 }, t);
+    expect(blocked.status).toBe(429);
+    expect(await errorCode(blocked)).toBe("RATE_LIMITED");
   });
 });
 
-describe("GET /v1/lugares/traslado", () => {
-  const url = "/v1/lugares/traslado?fromLat=40.4169&fromLng=-3.70345&toLat=40.41553&toLng=-3.70742";
+describe("POST /v1/lugares/traslado", () => {
+  const path = "/v1/lugares/traslado";
+  const body = { fromLat: 40.4169, fromLng: -3.70345, toLat: 40.41553, toLng: -3.70742 };
 
   it("estimates the walk and has no rate limit", async () => {
-    const { get, token } = setup();
+    const { post, token } = setup();
     const t = await token();
-    const res = await get(url, t);
+    const res = await post(path, body, t);
     expect(res.status).toBe(200);
     expect(TravelSchema.parse(await res.json())).toMatchObject({ mode: "walk" });
-    for (let i = 0; i < 40; i++) expect((await get(url, t)).status).toBe(200);
+    for (let i = 0; i < 40; i++) expect((await post(path, body, t)).status).toBe(200);
   });
 
-  it("rejects an empty coordinate with 400 instead of using 0", async () => {
+  it("rejects a missing, empty or out-of-range coordinate with 400 instead of using 0", async () => {
+    const { post, token } = setup();
+    const t = await token();
+    const missing = { fromLng: body.fromLng, toLat: body.toLat, toLng: body.toLng };
+    for (const bad of [
+      missing,
+      { ...body, fromLat: "" },
+      { ...body, toLng: 181 },
+      { ...body, toLat: -91 },
+    ]) {
+      expect((await post(path, bad, t)).status, JSON.stringify(bad)).toBe(400);
+    }
+  });
+
+  it("is no longer served over GET, so a position never travels in a URL", async () => {
     const { get, token } = setup();
-    const res = await get(url.replace("fromLat=40.4169", "fromLat="), await token());
-    expect(res.status).toBe(400);
+    const url = "/v1/lugares/traslado?fromLat=40.4&fromLng=-3.7&toLat=40.5&toLng=-3.6";
+    expect((await get(url, await token())).status).toBe(404);
   });
 
   it("never sends the coordinates to the logger or the error reporter", async () => {
@@ -256,8 +316,8 @@ describe("GET /v1/lugares/traslado", () => {
     const bad = setup({ estimator: boom });
     for (const s of [ok, bad]) {
       const t = await s.token();
-      await s.get(url, t);
-      await s.get(url.replace("toLng=-3.70742", "toLng=xx"), t);
+      await s.post(path, body, t);
+      await s.post(path, { ...body, toLng: "xx" }, t);
     }
     const everything = JSON.stringify([ok.logged, ok.captured, bad.logged, bad.captured]);
     expect(everything).not.toMatch(/40\.4169|3\.70345|40\.41553|3\.70742|fromLat/);
@@ -267,20 +327,17 @@ describe("GET /v1/lugares/traslado", () => {
 
 describe("OpenAPI document", () => {
   type Param = { name: string; required?: boolean; schema: { type?: unknown } };
-  const paramsOf = (path: string): Param[] => {
-    const { app } = setup();
-    const doc = app.getOpenAPI31Document({ openapi: "3.1.0", info: { title: "t", version: "1" } });
-    return (doc.paths?.[path]?.get?.parameters ?? []) as Param[];
-  };
+  const doc = () =>
+    setup().app.getOpenAPI31Document({ openapi: "3.1.0", info: { title: "t", version: "1" } });
+  const paramsOf = (path: string): Param[] =>
+    (doc().paths?.[path]?.get?.parameters ?? []) as Param[];
 
-  it("marks the coordinates of inverso and traslado as required plain numbers", () => {
-    const reverse = paramsOf("/v1/lugares/inverso");
-    const travel = paramsOf("/v1/lugares/traslado");
-    expect(reverse.map((p) => p.name)).toEqual(["lat", "lng"]);
-    expect(travel.map((p) => p.name)).toEqual(["fromLat", "fromLng", "toLat", "toLng"]);
-    for (const p of [...reverse, ...travel]) {
-      expect(p.required, p.name).toBe(true);
-      expect(p.schema.type, p.name).toBe("number");
+  it("takes the coordinates of inverso and traslado in a POST body, never in the URL", () => {
+    for (const path of ["/v1/lugares/inverso", "/v1/lugares/traslado"]) {
+      const item = doc().paths?.[path];
+      expect(item?.get, path).toBeUndefined();
+      expect(item?.post?.parameters ?? [], path).toEqual([]);
+      expect(item?.post?.requestBody, path).toBeDefined();
     }
   });
 

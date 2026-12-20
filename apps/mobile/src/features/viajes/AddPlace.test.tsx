@@ -275,7 +275,7 @@ describe("MapPickScreen", () => {
   it("confirms the pin with `inverso` and uses the result as a map place", async () => {
     const calls = installFakeApi({
       [tripRoute]: () => reply(200, base()),
-      "GET /v1/lugares/inverso": () => reply(200, { place: { ...fushimi, source: "search" } }),
+      "POST /v1/lugares/inverso": () => reply(200, { place: { ...fushimi, source: "map" } }),
       [addRoute]: () => reply(201, added()),
     });
     await renderApp(<MapPickScreen tripId={TRIP_ID} day={1} />);
@@ -287,7 +287,9 @@ describe("MapPickScreen", () => {
     });
     await fireEvent.press(screen.getByRole("button", { name: "Confirmar ubicación" }));
     expect(await screen.findByText("Fushimi Inari Taisha")).toBeTruthy();
-    expect(callOf(calls, "GET /v1/lugares/inverso")?.search).toBe("?lat=34.9671&lng=135.7727");
+    const reverse = callOf(calls, "POST /v1/lugares/inverso");
+    expect(reverse?.search).toBe("");
+    expect(reverse?.body).toEqual({ lat: 34.9671, lng: 135.7727 });
 
     await fireEvent.press(screen.getByRole("button", { name: "Añadir parada" }));
     await waitFor(() => {
@@ -298,7 +300,7 @@ describe("MapPickScreen", () => {
   it("after «Cambiar» confirms the point under the reopened map, not the earlier one", async () => {
     const calls = installFakeApi({
       [tripRoute]: () => reply(200, base()),
-      "GET /v1/lugares/inverso": () => reply(200, { place: fushimi }),
+      "POST /v1/lugares/inverso": () => reply(200, { place: fushimi }),
     });
     await renderApp(<MapPickScreen tripId={TRIP_ID} day={1} />);
     await fireEvent(await screen.findByTestId("map-view"), "regionChangeComplete", {
@@ -311,21 +313,57 @@ describe("MapPickScreen", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Cambiar" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Confirmar ubicación" }));
     await waitFor(() => {
-      expect(calls.filter((c) => c.key === "GET /v1/lugares/inverso")).toHaveLength(2);
+      expect(calls.filter((c) => c.key === "POST /v1/lugares/inverso")).toHaveLength(2);
     });
-    expect(calls.filter((c) => c.key === "GET /v1/lugares/inverso")[1]?.search).toBe(
-      "?lat=35.0116&lng=135.7681",
-    );
+    expect(calls.filter((c) => c.key === "POST /v1/lugares/inverso")[1]?.body).toEqual({
+      lat: 35.0116,
+      lng: 135.7681,
+    });
   });
 
-  it("tells the person when there is no place at the pin", async () => {
-    installFakeApi({
+  it("keeps a point the server could only name by its coordinates, as a map place", async () => {
+    const calls = installFakeApi({
       [tripRoute]: () => reply(200, base()),
-      "GET /v1/lugares/inverso": () => apiError(404, "NOT_FOUND"),
+      "POST /v1/lugares/inverso": () =>
+        reply(200, {
+          place: {
+            ...fushimi,
+            name: "10.00000, 10.00000",
+            address: null,
+            ref: null,
+            source: "map",
+          },
+        }),
+      [addRoute]: () => reply(201, added()),
     });
     await renderApp(<MapPickScreen tripId={TRIP_ID} day={1} />);
     await fireEvent.press(await screen.findByRole("button", { name: "Confirmar ubicación" }));
-    expect(await screen.findByText(/No hay ningún sitio en ese punto/)).toBeTruthy();
+    expect(await screen.findByText("10.00000, 10.00000")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Añadir parada" }));
+    await waitFor(() => {
+      expect(callOf(calls, addRoute)?.body).toMatchObject({ place: { source: "map" } });
+    });
+  });
+
+  it("tells the person to wait when the search is rate-limited", async () => {
+    installFakeApi({
+      [tripRoute]: () => reply(200, base()),
+      "POST /v1/lugares/inverso": () => apiError(429, "RATE_LIMITED"),
+    });
+    await renderApp(<MapPickScreen tripId={TRIP_ID} day={1} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar ubicación" }));
+    expect(await screen.findByText(/Demasiadas búsquedas seguidas/)).toBeTruthy();
+    expect(screen.queryByText(/No hemos podido buscar el sitio/)).toBeNull();
+  });
+
+  it("says the search failed when the server does", async () => {
+    installFakeApi({
+      [tripRoute]: () => reply(200, base()),
+      "POST /v1/lugares/inverso": () => apiError(503, "PLACES_UNAVAILABLE"),
+    });
+    await renderApp(<MapPickScreen tripId={TRIP_ID} day={1} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar ubicación" }));
+    expect(await screen.findByText(/No hemos podido buscar el sitio/)).toBeTruthy();
   });
 
   it("asks for location only when the person asks, and centres the map on them if granted", async () => {
@@ -345,6 +383,36 @@ describe("MapPickScreen", () => {
       expect(Location.getCurrentPositionAsync).toHaveBeenCalled();
     });
     expect(screen.queryByText(/No la guardamos ni la compartimos/)).toBeNull();
+  });
+
+  it("rounds the phone's position to 3 decimals before it centres the map or is sent", async () => {
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
+      granted: true,
+      canAskAgain: true,
+    } as Location.LocationPermissionResponse);
+    jest.mocked(Location.getCurrentPositionAsync).mockResolvedValueOnce({
+      coords: { latitude: 35.123456, longitude: 135.876543 },
+    } as Location.LocationObject);
+    const calls = installFakeApi({
+      [tripRoute]: () => reply(200, base()),
+      "POST /v1/lugares/inverso": () => reply(200, { place: fushimi }),
+    });
+    await renderApp(<MapPickScreen tripId={TRIP_ID} day={1} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Usar mi ubicación" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Permitir ubicación" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("map-view").props.initialRegion).toMatchObject({
+        latitude: 35.123,
+        longitude: 135.877,
+      });
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Confirmar ubicación" }));
+    await waitFor(() => {
+      expect(callOf(calls, "POST /v1/lugares/inverso")?.body).toEqual({
+        lat: 35.123,
+        lng: 135.877,
+      });
+    });
   });
 
   it("keeps working without location when the permission is denied", async () => {

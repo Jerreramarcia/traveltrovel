@@ -4,8 +4,8 @@ import { ERROR_CODES, ErrorResponseSchema } from "./errors.js";
 import {
   PlaceSchema,
   PlaceSearchQuerySchema,
-  ReversePlaceQuerySchema,
-  TravelQuerySchema,
+  ReversePlaceRequestSchema,
+  TravelRequestSchema,
   TravelSchema,
 } from "./lugares.js";
 import { CURRENCIES, type Currency } from "./schemas.js";
@@ -155,18 +155,43 @@ describe("empty coordinate query params", () => {
     });
   });
 
-  it("treats blank (whitespace) coordinates like empty ones", () => {
+  it("treats blank (whitespace) coordinates of buscar like empty ones", () => {
     expect(PlaceSearchQuerySchema.parse({ q: "museo", lat: " ", lng: "  " }).lat).toBeUndefined();
-    expect(ReversePlaceQuerySchema.safeParse({ lat: " ", lng: "3" }).success).toBe(false);
   });
 
-  it("rejects an empty required coordinate instead of turning it into 0", () => {
-    expect(ReversePlaceQuerySchema.safeParse({ lat: "", lng: "3" }).success).toBe(false);
-    expect(ReversePlaceQuerySchema.safeParse({ lat: "3", lng: "" }).success).toBe(false);
-    const travel = { fromLat: "1", fromLng: "2", toLat: "3", toLng: "4" };
-    expect(TravelQuerySchema.safeParse(travel).success).toBe(true);
+  it("rejects a blank or textual coordinate of the optional pair of buscar", () => {
+    expect(PlaceSearchQuerySchema.safeParse({ q: "museo", lat: "x", lng: "3" }).success).toBe(
+      false,
+    );
+    expect(PlaceSearchQuerySchema.safeParse({ q: "museo", lat: "91", lng: "3" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("coordinates in a POST body", () => {
+  it("accepts numbers in range and rejects missing, empty, textual or out-of-range values", () => {
+    expect(ReversePlaceRequestSchema.safeParse({ lat: 90, lng: -180 }).success).toBe(true);
+    for (const body of [
+      { lng: 3 },
+      { lat: "", lng: 3 },
+      { lat: " ", lng: 3 },
+      { lat: "3", lng: 3 },
+      { lat: null, lng: 3 },
+      { lat: 90.1, lng: 3 },
+      { lat: 3, lng: -180.1 },
+    ]) {
+      expect(ReversePlaceRequestSchema.safeParse(body).success).toBe(false);
+    }
+  });
+
+  it("requires the four numbers of traslado, in range", () => {
+    const travel = { fromLat: 1, fromLng: 2, toLat: 3, toLng: 4 };
+    expect(TravelRequestSchema.safeParse(travel).success).toBe(true);
     for (const key of Object.keys(travel)) {
-      expect(TravelQuerySchema.safeParse({ ...travel, [key]: "" }).success).toBe(false);
+      expect(TravelRequestSchema.safeParse({ ...travel, [key]: "" }).success).toBe(false);
+      expect(TravelRequestSchema.safeParse({ ...travel, [key]: null }).success).toBe(false);
+      expect(TravelRequestSchema.safeParse({ ...travel, [key]: 181 }).success).toBe(false);
     }
   });
 });

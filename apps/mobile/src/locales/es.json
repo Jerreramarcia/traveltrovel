@@ -508,7 +508,7 @@
       "confirming": "Buscando el sitio…",
       "chosen": "Sitio elegido",
       "change": "Cambiar",
-      "noPlace": "No hay ningún sitio en ese punto. Mueve el pin e inténtalo de nuevo.",
+      "rateLimited": "Demasiadas búsquedas seguidas. Espera un momento.",
       "unavailable": "No hemos podido buscar el sitio. Inténtalo de nuevo en unos segundos.",
       "useLocation": "Usar mi ubicación",
       "back": "Volver"

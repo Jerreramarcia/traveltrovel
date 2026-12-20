@@ -1355,19 +1355,22 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: {
+        get?: never;
+        put?: never;
+        post: {
             parameters: {
-                query: {
-                    lat: number;
-                    lng: number;
-                };
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReversePlaceRequest"];
+                };
+            };
             responses: {
-                /** @description Sitio en esas coordenadas */
+                /** @description Sitio en esas coordenadas; si el proveedor no está o no conoce el punto, un sitio con nombre de coordenadas (`source: map`) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1394,15 +1397,6 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description No hay ningún sitio ahí */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
                 /** @description RATE_LIMITED */
                 429: {
                     headers: {
@@ -1412,19 +1406,8 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description PLACES_UNAVAILABLE */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1513,19 +1496,20 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: {
+        get?: never;
+        put?: never;
+        post: {
             parameters: {
-                query: {
-                    fromLat: number;
-                    fromLng: number;
-                    toLat: number;
-                    toLng: number;
-                };
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TravelRequest"];
+                };
+            };
             responses: {
                 /** @description Traslado a pie estimado entre dos puntos */
                 200: {
@@ -1556,8 +1540,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2458,6 +2440,10 @@ export interface components {
         PlaceResult: {
             place: components["schemas"]["Place"];
         };
+        ReversePlaceRequest: {
+            lat: number;
+            lng: number;
+        };
         PlaceLinkRequest: {
             text: string;
         };
@@ -2467,6 +2453,12 @@ export interface components {
             /** @enum {string} */
             mode: "walk";
             estimator: string;
+        };
+        TravelRequest: {
+            fromLat: number;
+            fromLng: number;
+            toLat: number;
+            toLng: number;
         };
         TripList: {
             trips: components["schemas"]["TripSummary"][];

@@ -953,6 +953,25 @@
           "place"
         ]
       },
+      "ReversePlaceRequest": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ]
+      },
       "PlaceLinkRequest": {
         "type": "object",
         "properties": {
@@ -993,6 +1012,37 @@
           "minutes",
           "mode",
           "estimator"
+        ]
+      },
+      "TravelRequest": {
+        "type": "object",
+        "properties": {
+          "fromLat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "fromLng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "toLat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "toLng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "fromLat",
+          "fromLng",
+          "toLat",
+          "toLng"
         ]
       },
       "TripList": {
@@ -2543,33 +2593,25 @@
       }
     },
     "/v1/lugares/inverso": {
-      "get": {
+      "post": {
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "number"
-            },
-            "required": true,
-            "name": "lat",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "number"
-            },
-            "required": true,
-            "name": "lng",
-            "in": "query"
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversePlaceRequest"
+              }
+            }
           }
-        ],
+        },
         "responses": {
           "200": {
-            "description": "Sitio en esas coordenadas",
+            "description": "Sitio en esas coordenadas; si el proveedor no está o no conoce el punto, un sitio con nombre de coordenadas (`source: map`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2598,28 +2640,8 @@
               }
             }
           },
-          "404": {
-            "description": "No hay ningún sitio ahí",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
           "429": {
             "description": "RATE_LIMITED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "PLACES_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -2703,46 +2725,22 @@
       }
     },
     "/v1/lugares/traslado": {
-      "get": {
+      "post": {
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "number"
-            },
-            "required": true,
-            "name": "fromLat",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "number"
-            },
-            "required": true,
-            "name": "fromLng",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "number"
-            },
-            "required": true,
-            "name": "toLat",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "number"
-            },
-            "required": true,
-            "name": "toLng",
-            "in": "query"
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TravelRequest"
+              }
+            }
           }
-        ],
+        },
         "responses": {
           "200": {
             "description": "Traslado a pie estimado entre dos puntos",

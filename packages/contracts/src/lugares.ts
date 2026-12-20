@@ -24,16 +24,9 @@ export const TravelSchema = z
   .openapi("Travel");
 export type Travel = z.infer<typeof TravelSchema>;
 
-// `z.coerce.number()` convierte "" y " " en 0, y `?lat=` acabaría siendo (0, 0). Se exige texto
-// no vacío (tras `trim`) antes de convertir; `.openapi` mantiene el tipo documentado como número.
-const coordinate = (limit: number) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .transform(Number)
-    .pipe(z.number().min(-limit).max(limit))
-    .openapi({ type: "number" });
+// `buscar` sigue en GET: su sesgo `lat`/`lng` es siempre el destino del viaje, nunca la posición del
+// teléfono. Las coordenadas de la persona (`inverso`, `traslado`) van en el cuerpo de un POST, porque
+// la URL con su consulta queda en los registros de Cloudflare antes de que corra nuestro código.
 // Solo en `buscar`: un valor vacío cuenta como ausente.
 const optionalCoordinate = (limit: number) =>
   z
@@ -43,8 +36,8 @@ const optionalCoordinate = (limit: number) =>
     .pipe(z.number().min(-limit).max(limit).optional())
     .optional()
     .openapi({ type: "number" });
-const LatSchema = coordinate(90);
-const LngSchema = coordinate(180);
+const LatSchema = z.number().min(-90).max(90);
+const LngSchema = z.number().min(-180).max(180);
 const OptionalLatSchema = optionalCoordinate(90);
 const OptionalLngSchema = optionalCoordinate(180);
 
@@ -55,18 +48,22 @@ export const PlaceSearchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(10).default(8),
 });
 
-export const ReversePlaceQuerySchema = z.object({ lat: LatSchema, lng: LngSchema });
+export const ReversePlaceRequestSchema = z
+  .object({ lat: LatSchema, lng: LngSchema })
+  .openapi("ReversePlaceRequest");
 
 export const PlaceLinkRequestSchema = z
   .object({ text: z.string().min(1).max(2000) })
   .openapi("PlaceLinkRequest");
 
-export const TravelQuerySchema = z.object({
-  fromLat: LatSchema,
-  fromLng: LngSchema,
-  toLat: LatSchema,
-  toLng: LngSchema,
-});
+export const TravelRequestSchema = z
+  .object({
+    fromLat: LatSchema,
+    fromLng: LngSchema,
+    toLat: LatSchema,
+    toLng: LngSchema,
+  })
+  .openapi("TravelRequest");
 
 export const PlaceListSchema = z.object({ places: z.array(PlaceSchema) }).openapi("PlaceList");
 export const PlaceResultSchema = z.object({ place: PlaceSchema }).openapi("PlaceResult");
@@ -95,20 +92,24 @@ export const searchPlacesRoute = createRoute({
 });
 
 export const reversePlaceRoute = createRoute({
-  method: "get",
+  method: "post",
   path: "/v1/lugares/inverso",
   security: bearer,
-  request: { query: ReversePlaceQuerySchema },
+  request: {
+    body: {
+      content: { "application/json": { schema: ReversePlaceRequestSchema } },
+      required: true,
+    },
+  },
   responses: {
     200: {
       content: { "application/json": { schema: PlaceResultSchema } },
-      description: "Sitio en esas coordenadas",
+      description:
+        "Sitio en esas coordenadas; si el proveedor no está o no conoce el punto, un sitio con nombre de coordenadas (`source: map`)",
     },
     400: { content: errorContent, description: "Petición inválida" },
     401: unauthenticated,
-    404: { content: errorContent, description: "No hay ningún sitio ahí" },
     429: rateLimited,
-    503: unavailable,
   },
 });
 
@@ -132,10 +133,12 @@ export const resolvePlaceLinkRoute = createRoute({
 });
 
 export const travelBetweenRoute = createRoute({
-  method: "get",
+  method: "post",
   path: "/v1/lugares/traslado",
   security: bearer,
-  request: { query: TravelQuerySchema },
+  request: {
+    body: { content: { "application/json": { schema: TravelRequestSchema } }, required: true },
+  },
   responses: {
     200: {
       content: { "application/json": { schema: TravelSchema } },

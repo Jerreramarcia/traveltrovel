@@ -56,6 +56,14 @@ Los tests de las rutas y de los demás módulos no cambian, porque trabajan cont
 
 La ubicación de la persona se usa solo para esa petición: nunca se guarda ni se registra.
 
-- **API:** `apps/api/src/platform/redact.ts` quita de cualquier URL su query y su fragmento (`?…` y `#…`) antes de que lleguen a los logs o a Sentry, porque ahí viajan las coordenadas (búsqueda, inverso, traslado).
-- **App:** `apps/mobile/src/lib/sentry-scrub.ts` hace lo mismo con la URL de las migas de pan de Sentry y descarta `http.query` y `http.fragment`.
+- **Ninguna coordenada de la persona va en una URL.** `POST /v1/lugares/inverso` y `POST /v1/lugares/traslado` llevan las coordenadas en el cuerpo JSON. El motivo: los registros de invocación de Cloudflare Workers guardan la URL de la petición, query incluida, antes de que corra nuestro código, y ni `redact.ts` ni Sentry pueden quitar lo que ya se escribió ahí. Las rutas son nuevas de la fase 2 (no estaban desplegadas), así que se pudo cambiar el método sin romper a nadie.
+- `GET /v1/lugares/buscar` conserva su `lat`/`lng` opcional como sesgo de la búsqueda: la app solo envía ahí el destino del viaje, nunca la posición del teléfono. Si algún día se enviara la del teléfono, tendría que pasar también al cuerpo.
+- La posición del teléfono se redondea a 3 decimales (unos 110 m) antes de usarla: en «Hoy» (`useDeviceLocation`) y al centrar «Elegir en el mapa».
+- **Segunda capa (API):** `apps/api/src/platform/redact.ts` quita de cualquier URL su query y su fragmento (`?…` y `#…`) antes de que lleguen a los logs o a Sentry.
+- **Segunda capa (app):** `apps/mobile/src/lib/sentry-scrub.ts` hace lo mismo con la URL de las migas de pan de Sentry y descarta `http.query` y `http.fragment`.
+- El cuerpo de las peticiones no se registra ni se envía a Sentry, y `traslado` no guarda nada ni lleva cupo propio.
 - La app pide el permiso de ubicación con una explicación previa, solo mientras está abierta, y funciona sin él.
+
+## Respaldo de «Elegir en el mapa»
+
+`POST /v1/lugares/inverso` nunca falla por falta de datos: si Photon no responde (`PlacesUnavailableError`) o no conoce nada en el punto, devuelve un sitio con las coordenadas como nombre (`placeAtPoint`, el mismo formato que usa `LinkMapResolver` en los enlaces) y `source: "map"`. Así el mapa sirve de respaldo cuando la búsqueda no funciona (spec §7.3). El 429 del cupo se mantiene.

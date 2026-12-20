@@ -77,13 +77,17 @@ function TodayDay({ stops, time }: { stops: Stop[]; time: string }) {
 
   const { current, next } = pickNowAndNext(stops, time, skipped);
 
-  // Con ubicación, el traslado sale de donde está la persona; si no, de la parada anterior.
+  // Con ubicación, el traslado sale de donde está la persona; si no, o si esa llamada falla, de la
+  // parada anterior.
   const fromPhone = location.status === "granted" && location.coords !== null;
   const phoneTravel = useTravel(
     fromPhone ? location.coords : null,
     fromPhone ? (next?.place ?? null) : null,
   );
-  const travel = fromPhone ? (phoneTravel.data ?? null) : (next?.travelFromPrevious ?? null);
+  const travel =
+    fromPhone && !phoneTravel.isError
+      ? (phoneTravel.data ?? null)
+      : (next?.travelFromPrevious ?? null);
 
   const leaveText = (minutes: number, at: string) => {
     if (minutes < 0) return t("viajes.today.late");

@@ -104,7 +104,7 @@ const tokyoTrip = () =>
     dayCount: 4,
   });
 const route = `GET /v1/viajes/${TRIP_ID}`;
-const travelRoute = "GET /v1/lugares/traslado";
+const travelRoute = "POST /v1/lugares/traslado";
 const travelCalls = (calls: RecordedCall[]) => calls.filter((c) => c.key === travelRoute);
 const walk = (minutes: number) => ({
   distanceMeters: 800,
@@ -168,12 +168,13 @@ describe("TodayScreen · traslado y salida", () => {
     await renderApp(<TodayScreen tripId={TRIP_ID} />);
 
     expect(await screen.findByText("Sal en 3 min para llegar a las 13:30")).toBeTruthy();
-    const query = new URLSearchParams(travelCalls(calls)[0]?.search);
-    expect(Object.fromEntries(query)).toEqual({
-      fromLat: "35.012",
-      fromLng: "135.768",
-      toLat: "35.0116",
-      toLng: "135.76",
+    const [call] = travelCalls(calls);
+    expect(call?.search).toBe("");
+    expect(call?.body).toEqual({
+      fromLat: 35.012,
+      fromLng: 135.768,
+      toLat: 35.0116,
+      toLng: 135.76,
     });
     expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
   });
@@ -211,11 +212,33 @@ describe("TodayScreen · traslado y salida", () => {
     expect(screen.queryByText("Sin ubicación, sin problema")).toBeNull();
   });
 
-  it("still shows «Ahora» and «Después» without the travel line when `traslado` fails", async () => {
+  it("falls back to the travel from the previous stop when the phone's `traslado` fails", async () => {
     mockPermission(true, true);
     at("2026-10-14T04:45:00Z");
-    installFakeApi({
+    const calls = installFakeApi({
       [route]: () => reply(200, tokyoTrip()),
+      [travelRoute]: () => apiError(503, "PLACES_UNAVAILABLE"),
+    });
+    await renderApp(<TodayScreen tripId={TRIP_ID} />);
+
+    // Ceremonia del té (15:30, 8 min desde la anterior): salir a las 15:22, dentro de 97 min.
+    expect(await screen.findByText("Sal en 97 min para llegar a las 15:30")).toBeTruthy();
+    expect(screen.getByText("≈ 600 m · 8 min a pie")).toBeTruthy();
+    expect(screen.getByText("Check-in en el hotel")).toBeTruthy();
+    expect(travelCalls(calls)).toHaveLength(1);
+  });
+
+  it("shows no travel line when `traslado` fails and the next stop has no travel either", async () => {
+    mockPermission(true, true);
+    at("2026-10-14T04:45:00Z");
+    const bare = tripWithStops([museo, hotel, { ...te, travelFromPrevious: null }, dayTwo], {
+      timeZone: "Asia/Tokyo",
+      startDate: "2026-10-14",
+      endDate: "2026-10-17",
+      dayCount: 4,
+    });
+    installFakeApi({
+      [route]: () => reply(200, bare),
       [travelRoute]: () => apiError(503, "PLACES_UNAVAILABLE"),
     });
     await renderApp(<TodayScreen tripId={TRIP_ID} />);
@@ -224,7 +247,6 @@ describe("TodayScreen · traslado y salida", () => {
     await waitFor(() => {
       expect(screen.queryByText(/Sal en|Ya deberías/)).toBeNull();
     });
-    expect(screen.getByText("Check-in en el hotel")).toBeTruthy();
   });
 });
 

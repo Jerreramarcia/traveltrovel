@@ -13,3 +13,22 @@ export type TravelEstimate = {
   mode: "walk";
   estimator: string;
 };
+
+/**
+ * Sitio en un punto: el nombre y la dirección de `named` si el proveedor lo conocía; si no, las
+ * propias coordenadas como nombre (el punto sirve igual). Un solo formato para enlaces y mapa.
+ */
+export function placeAtPoint(
+  at: Coordinates,
+  source: Place["source"],
+  named: Pick<Place, "name" | "address"> | null,
+): Place {
+  return {
+    name: named?.name ?? `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`,
+    address: named?.address ?? null,
+    lat: at.lat,
+    lng: at.lng,
+    source,
+    ref: null,
+  };
+}

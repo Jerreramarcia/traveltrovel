@@ -1,4 +1,4 @@
-import type { Coordinates, Place } from "../domain/place.js";
+import { placeAtPoint, type Coordinates, type Place } from "../domain/place.js";
 import {
   PlacesUnavailableError,
   type Geocoding,
@@ -105,8 +105,6 @@ function extract(url: URL): Extracted {
   return { at, name: name || null };
 }
 
-const formatPoint = (at: Coordinates) => `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`;
-
 /**
  * Resuelve lo que se pega en «Añadir sitio»: un enlace de Google o Apple Maps, o una dirección.
  * Solo lee enlaces de la lista (`isAllowed`) y sigue como mucho 3 redirecciones, cada salto
@@ -178,12 +176,6 @@ export class LinkMapResolver implements MapLinkResolver {
     } catch (error) {
       if (!(error instanceof PlacesUnavailableError)) throw error;
     }
-    return {
-      name: named?.name ?? formatPoint(at),
-      address: named?.address ?? null,
-      ...at,
-      source: "link",
-      ref: null,
-    };
+    return placeAtPoint(at, "link", named);
   }
 }

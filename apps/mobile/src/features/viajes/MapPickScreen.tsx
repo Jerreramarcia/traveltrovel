@@ -9,6 +9,7 @@ import { FieldError, TextAction } from "../identidad";
 import { reversePlace, type Place, type Trip } from "./api";
 import { LocationPanel } from "./LocationPanel";
 import { StopForm } from "./StopForm";
+import { roundCoordinate } from "./today";
 import { PlaceCard, TripFrame, WithTrip } from "./ui";
 
 type Point = { lat: number; lng: number };
@@ -36,14 +37,15 @@ const DELTA = 0.02;
 function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Point }) {
   const { t } = useTranslation();
   const router = useRouter();
-  // La ubicación de la persona solo centra el mapa: no se guarda ni se envía a ninguna parte.
+  // La ubicación de la persona (redondeada a 3 decimales, como en «Hoy») solo centra el mapa: no se
+  // guarda, y solo viaja a nuestra API si la persona confirma el pin.
   const [start, setStart] = useState<Point>(
     center ?? { lat: trip.destination.lat, lng: trip.destination.lng },
   );
   const [pin, setPin] = useState<Point>(start);
   const [panel, setPanel] = useState<"none" | "explain" | "denied">("none");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<"noPlace" | "unavailable" | null>(null);
+  const [error, setError] = useState<"rateLimited" | "unavailable" | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const initialDay = Math.min(Math.max(day, 1), trip.dayCount);
   const base = `/viajes/${trip.id}`;
@@ -58,7 +60,10 @@ function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Poin
       const { coords } = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
-      const here = { lat: coords.latitude, lng: coords.longitude };
+      const here = {
+        lat: roundCoordinate(coords.latitude),
+        lng: roundCoordinate(coords.longitude),
+      };
       setStart(here);
       setPin(here);
       setPanel("none");
@@ -70,11 +75,12 @@ function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Poin
   const confirm = async () => {
     setBusy(true);
     setError(null);
-    // Las coordenadas del pin solo viajan a nuestra API; no se guardan ni se registran.
+    // Las coordenadas del pin solo viajan a nuestra API; no se guardan ni se registran. Si Photon
+    // no sabe nada ahí, el servidor devuelve un sitio con las coordenadas como nombre (`source: map`).
     const result = await reversePlace(pin.lat, pin.lng);
     setBusy(false);
-    if (result.ok) setPlace({ ...result.data.place, source: "map" });
-    else setError(result.status === 404 ? "noPlace" : "unavailable");
+    if (result.ok) setPlace(result.data.place);
+    else setError(result.status === 429 ? "rateLimited" : "unavailable");
   };
 
   if (place !== null) {
@@ -153,11 +159,7 @@ function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Poin
           }}
         />
       )}
-      {error !== null ? (
-        <FieldError
-          message={t(error === "noPlace" ? "viajes.mapPick.noPlace" : "viajes.mapPick.unavailable")}
-        />
-      ) : null}
+      {error !== null ? <FieldError message={t(`viajes.mapPick.${error}`)} /> : null}
       <Button
         label={t("viajes.mapPick.confirm")}
         disabled={busy}

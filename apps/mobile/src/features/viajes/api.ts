@@ -107,11 +107,14 @@ export const moveStop = async (tripId: string, stopId: string, body: StopMove) =
       }),
   );
 
-/** Sitio en un punto del mapa. Las coordenadas no se guardan ni se registran. */
+/**
+ * Sitio en un punto del mapa. Las coordenadas van en el cuerpo de un POST (nunca en la URL, que
+ * Cloudflare registra) y no se guardan ni se registran. Si Photon no sabe nada ahí, el servidor
+ * devuelve un sitio nombrado con las coordenadas.
+ */
 export const reversePlace = async (lat: number, lng: number) =>
   await guarded<{ place: Place }>(
-    async () =>
-      await getApiClient().GET("/v1/lugares/inverso", { params: { query: { lat, lng } } }),
+    async () => await getApiClient().POST("/v1/lugares/inverso", { body: { lat, lng } }),
   );
 
 /** Sitio al que apunta un enlace de Google o Apple Maps (400 `PLACE_LINK_UNRECOGNIZED` si no). */
@@ -124,7 +127,7 @@ export type Travel = NonNullable<Stop["travelFromPrevious"]>;
 
 /**
  * Traslado a pie entre dos puntos. Las coordenadas (pueden ser las del teléfono) solo viajan a
- * nuestra API: no se guardan ni se registran.
+ * nuestra API, en el cuerpo de un POST y nunca en la URL: no se guardan ni se registran.
  */
 export const getTravel = async (
   from: { lat: number; lng: number },
@@ -132,7 +135,7 @@ export const getTravel = async (
 ) =>
   await guarded<Travel>(
     async () =>
-      await getApiClient().GET("/v1/lugares/traslado", {
-        params: { query: { fromLat: from.lat, fromLng: from.lng, toLat: to.lat, toLng: to.lng } },
+      await getApiClient().POST("/v1/lugares/traslado", {
+        body: { fromLat: from.lat, fromLng: from.lng, toLat: to.lat, toLng: to.lng },
       }),
   );
