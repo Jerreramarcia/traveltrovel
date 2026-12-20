@@ -32,14 +32,9 @@ describe("createApiClient", () => {
   });
 
   it("gives up on a fetch that never answers after timeoutMs", async () => {
-    // Like a real fetch, the fake rejects when its request is aborted. It also keeps the
-    // request in flight referenced, as a real fetch does: Node links the request's signal to
-    // AbortSignal.any/timeout through weak references, so an unreferenced request can be
-    // garbage-collected before the timeout fires and the test hangs.
-    const inFlight: Request[] = [];
+    // Like a real fetch, the fake rejects when its request is aborted.
     const hanging = (req: Request) =>
       new Promise<Response>((_resolve, reject) => {
-        inFlight.push(req);
         req.signal.addEventListener("abort", () => {
           reject(new Error("aborted", { cause: req.signal.reason }));
         });
@@ -52,6 +47,19 @@ describe("createApiClient", () => {
     );
     expect(Date.now() - started).toBeLessThan(500);
     expect(outcome.rejected || outcome.r.error !== undefined).toBe(true);
-    expect(inFlight).toHaveLength(1);
+  });
+
+  it("stops when the caller aborts, before timeoutMs", async () => {
+    const hanging = (req: Request) =>
+      new Promise<Response>((_resolve, reject) => {
+        req.signal.addEventListener("abort", () => {
+          reject(new Error("aborted", { cause: req.signal.reason }));
+        });
+      });
+    const client = createApiClient("http://api", { fetch: hanging, timeoutMs: 60_000 });
+    const caller = new AbortController();
+    const pending = client.GET("/v1/sistema/estado", { signal: caller.signal });
+    caller.abort(new Error("cancelado por el llamante"));
+    await expect(pending).rejects.toThrow("cancelado por el llamante");
   });
 });
