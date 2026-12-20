@@ -108,6 +108,6 @@ cd apps/mobile
 eas build --profile staging --platform android
 ```
 
-El flujo de Maestro `apps/mobile/e2e/pestanas.yaml` se ejecuta a mano contra un dispositivo (`maestro test apps/mobile/e2e/pestanas.yaml`); no corre en el CI.
+Los flujos de Maestro de `apps/mobile/e2e/` se ejecutan a mano contra un dispositivo y no corren en el CI: `maestro test apps/mobile/e2e/pestanas.yaml` y, con un usuario de staging ya verificado, `maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> apps/mobile/e2e/cuenta.yaml`.
 
 El estado de la fase está en `docs/fases/fase-0-checklist.md`.

@@ -1,0 +1,32 @@
+# Flujo de Maestro de la fase 1: entra con un usuario de staging ya verificado y recorre
+# Mi perfil y Ajustes. Las credenciales llegan por variables, nunca en el repo:
+#   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> apps/mobile/e2e/cuenta.yaml
+# Se ejecuta a mano contra un build de staging. No corre en el CI (no hay dispositivo en el plan
+# gratuito) y queda aplazado, como `pestanas.yaml`, hasta tener un Android.
+appId: com.jerreramarcia.viajes
+---
+- launchApp:
+    clearState: true
+- tapOn: "Perfil"
+- tapOn: "Entrar o crear cuenta"
+- tapOn: "Correo"
+- inputText: ${EMAIL}
+- tapOn: "Contraseña"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Entrar"
+# Mi perfil
+- assertVisible: "Sobre ti"
+- assertVisible: "Editar perfil"
+- tapOn: "Ajustes"
+# Ajustes
+- assertVisible: "CUENTA"
+- assertVisible: "Correo y contraseña"
+- assertVisible: "Idioma"
+- assertVisible: "Moneda"
+- assertVisible: "Notificaciones"
+- assertVisible: "Privacidad y datos"
+- assertVisible: "Términos y privacidad"
+- tapOn: "Cerrar sesión"
+# Sin sesión: la pantalla de entrar o el perfil sin sesión ("Entrar o crear cuenta").
+- assertVisible: "Entrar.*"
