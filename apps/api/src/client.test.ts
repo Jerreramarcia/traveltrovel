@@ -32,9 +32,14 @@ describe("createApiClient", () => {
   });
 
   it("gives up on a fetch that never answers after timeoutMs", async () => {
-    // Like a real fetch, the fake rejects when its request is aborted.
+    // Like a real fetch, the fake rejects when its request is aborted. It also keeps the
+    // request in flight referenced, as a real fetch does: Node links the request's signal to
+    // AbortSignal.any/timeout through weak references, so an unreferenced request can be
+    // garbage-collected before the timeout fires and the test hangs.
+    const inFlight: Request[] = [];
     const hanging = (req: Request) =>
       new Promise<Response>((_resolve, reject) => {
+        inFlight.push(req);
         req.signal.addEventListener("abort", () => {
           reject(new Error("aborted", { cause: req.signal.reason }));
         });
@@ -47,5 +52,6 @@ describe("createApiClient", () => {
     );
     expect(Date.now() - started).toBeLessThan(500);
     expect(outcome.rejected || outcome.r.error !== undefined).toBe(true);
+    expect(inFlight).toHaveLength(1);
   });
 });
