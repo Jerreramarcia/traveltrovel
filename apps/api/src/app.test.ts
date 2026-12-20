@@ -2,8 +2,18 @@ import { ErrorResponseSchema, SystemStatusSchema } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
+import { testConfig, testIdentidad } from "./test-support.js";
 import { InMemorySettingsRepository } from "./modules/sistema/index.js";
+import type { Config } from "./platform/config.js";
 import type { ErrorReporter, Logger } from "./platform/observability.js";
+
+const CONFIG: Config = testConfig();
+
+function identidadDeps() {
+  const { auth, events, rateLimiter, profiles, profileRepository, acceptanceRepository } =
+    testIdentidad();
+  return { auth, events, rateLimiter, profiles, profileRepository, acceptanceRepository };
+}
 
 function setup(minAppVersion: string | null = "0.1.0") {
   const captured: unknown[] = [];
@@ -11,10 +21,11 @@ function setup(minAppVersion: string | null = "0.1.0") {
   const logger: Logger = { info() {}, error() {} };
   const settings = new InMemorySettingsRepository(minAppVersion);
   const app = createApp({
-    config: { environment: "local", databaseUrl: "postgres://x/y", sentryDsn: undefined },
+    config: CONFIG,
     settings,
     errorReporter,
     logger,
+    ...identidadDeps(),
   });
   return { app, settings, captured };
 }
@@ -66,7 +77,7 @@ describe("error handling", () => {
 
   it("still returns the JSON 500 when the reporter itself throws", async () => {
     const app = createApp({
-      config: { environment: "local", databaseUrl: "postgres://x/y", sentryDsn: undefined },
+      config: CONFIG,
       settings: new InMemorySettingsRepository("0.1.0"),
       errorReporter: {
         capture() {
@@ -74,6 +85,7 @@ describe("error handling", () => {
         },
       },
       logger: { info() {}, error() {} },
+      ...identidadDeps(),
     });
     app.get("/__test/boom", () => {
       throw new Error("boom");

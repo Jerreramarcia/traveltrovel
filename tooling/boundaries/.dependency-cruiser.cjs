@@ -36,14 +36,14 @@ module.exports = {
     {
       name: "sdk-only-in-adapters",
       comment:
-        "drizzle-orm, postgres y @sentry/* solo en infrastructure/ y platform/. " +
+        "drizzle-orm, postgres, jose y @sentry/* solo en infrastructure/ y platform/. " +
         "Casa por nombre del paquete, así que también salta si no está instalado.",
       severity: "error",
       from: {
         path: "(?:^|/)apps/api/src/",
         pathNot: [`${API_MODULE}[^/]+/infrastructure/`, "(?:^|/)apps/api/src/platform/"],
       },
-      to: { path: "(?:^|node_modules/)(drizzle-orm|postgres|@sentry/[^/]+)(/|$)" },
+      to: { path: "(?:^|node_modules/)(drizzle-orm|postgres|jose|@sentry/[^/]+)(/|$)" },
     },
     {
       name: "module-public-api",
@@ -82,14 +82,15 @@ module.exports = {
     {
       name: "mobile-contracts-client-only",
       comment:
-        "La app móvil solo importa @app/contracts/client (cliente y tipos generados), " +
+        "La app móvil solo importa @app/contracts/client (cliente y tipos generados) y " +
+        "@app/contracts/schemas (zod puro), " +
         "no la raíz del paquete (zod, hono) ni otros archivos de packages/contracts/src/.",
       severity: "error",
       from: { path: "(?:^|/)apps/mobile/" },
       to: {
         path: ["(?:^|/)packages/contracts/src/", "^@app/contracts$"],
         pathNot: [
-          "(?:^|/)packages/contracts/src/client\\.ts$",
+          "(?:^|/)packages/contracts/src/(client|schemas)\\.ts$",
           "(?:^|/)packages/contracts/src/generated/",
         ],
       },

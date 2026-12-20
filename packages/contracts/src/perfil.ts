@@ -1,0 +1,163 @@
+import { createRoute, z } from "@hono/zod-openapi";
+import { ErrorResponseSchema } from "./errors.js";
+import {
+  CurrencySchema,
+  EmailSchema,
+  LanguageSchema,
+  NameSchema,
+  PreferencesPatchSchema,
+  PreferencesSchema,
+  UsernameSchema,
+} from "./schemas.js";
+
+// Quien escribe "Juanma" quiere el usuario "juanma": la API lo pasa a minúsculas antes de validarlo,
+// para que el choque con un usuario existente dé 409 y no 400.
+const UsernameInputSchema = z.string().trim().toLowerCase().pipe(UsernameSchema);
+
+export const ProfileSchema = z
+  .object({
+    id: z.uuid(),
+    username: UsernameSchema,
+    name: NameSchema,
+    email: EmailSchema,
+    bio: z.string().max(280).nullable(),
+    city: z.string().max(80).nullable(),
+    language: LanguageSchema,
+    currency: CurrencySchema,
+    onboardingCompleted: z.boolean(),
+    preferences: PreferencesSchema,
+    createdAt: z.iso.datetime(),
+  })
+  .openapi("Profile");
+export type Profile = z.infer<typeof ProfileSchema>;
+
+export const ProfilePatchSchema = z
+  .object({
+    username: UsernameInputSchema,
+    name: NameSchema,
+    bio: z.string().max(280).nullable(),
+    city: z.string().max(80).nullable(),
+    language: LanguageSchema,
+    currency: CurrencySchema,
+    // Solo se puede marcar como completado: desmarcarlo no tiene sentido.
+    onboardingCompleted: z.literal(true),
+    preferences: PreferencesPatchSchema,
+  })
+  .partial()
+  .openapi("ProfilePatch");
+export type ProfilePatch = z.infer<typeof ProfilePatchSchema>;
+
+export const PublicProfileSchema = z
+  .object({
+    username: UsernameSchema,
+    name: NameSchema,
+    bio: z.string().max(280).nullable(),
+    city: z.string().max(80).nullable(),
+    counters: z.object({
+      plans: z.number().int().nonnegative(),
+      travelers: z.number().int().nonnegative(),
+      trips: z.number().int().nonnegative(),
+    }),
+  })
+  .openapi("PublicProfile");
+export type PublicProfile = z.infer<typeof PublicProfileSchema>;
+
+export const DataExportSchema = z
+  .object({
+    generatedAt: z.iso.datetime(),
+    profile: ProfileSchema,
+    preferences: PreferencesSchema,
+    acceptances: z.array(
+      z.object({ document: z.string(), version: z.string(), acceptedAt: z.iso.datetime() }),
+    ),
+    account: z.object({
+      email: EmailSchema,
+      loginMethods: z.array(z.enum(["password", "google"])),
+    }),
+  })
+  .openapi("DataExport");
+export type DataExport = z.infer<typeof DataExportSchema>;
+
+export const DeleteAccountRequestSchema = z
+  .object({ confirmation: z.literal("ELIMINAR") })
+  .openapi("DeleteAccountRequest");
+
+const bearer = [{ bearerAuth: [] }];
+const errorContent = { "application/json": { schema: ErrorResponseSchema } };
+const unauthenticated = { content: errorContent, description: "Sin sesión válida" };
+
+export const getMyProfileRoute = createRoute({
+  method: "get",
+  path: "/v1/perfil/yo",
+  security: bearer,
+  responses: {
+    200: {
+      content: { "application/json": { schema: ProfileSchema } },
+      description: "Perfil de la persona autenticada",
+    },
+    401: unauthenticated,
+  },
+});
+
+export const patchMyProfileRoute = createRoute({
+  method: "patch",
+  path: "/v1/perfil/yo",
+  security: bearer,
+  request: {
+    body: { content: { "application/json": { schema: ProfilePatchSchema } }, required: true },
+  },
+  responses: {
+    200: {
+      content: { "application/json": { schema: ProfileSchema } },
+      description: "Perfil actualizado",
+    },
+    400: { content: errorContent, description: "Petición inválida" },
+    401: unauthenticated,
+    409: { content: errorContent, description: "USERNAME_TAKEN" },
+  },
+});
+
+export const getMyDataRoute = createRoute({
+  method: "get",
+  path: "/v1/perfil/yo/datos",
+  security: bearer,
+  responses: {
+    200: {
+      content: { "application/json": { schema: DataExportSchema } },
+      description: "Descarga de los datos de la persona",
+    },
+    401: unauthenticated,
+    503: { content: errorContent, description: "AUTH_PROVIDER_UNAVAILABLE" },
+  },
+});
+
+export const deleteMyAccountRoute = createRoute({
+  method: "delete",
+  path: "/v1/perfil/yo",
+  security: bearer,
+  request: {
+    body: {
+      content: { "application/json": { schema: DeleteAccountRequestSchema } },
+      required: true,
+    },
+  },
+  responses: {
+    204: { description: "Cuenta eliminada" },
+    400: { content: errorContent, description: "Confirmación inválida" },
+    401: unauthenticated,
+    503: { content: errorContent, description: "AUTH_PROVIDER_UNAVAILABLE" },
+  },
+});
+
+export const getPublicProfileRoute = createRoute({
+  method: "get",
+  path: "/v1/perfil/{username}",
+  request: { params: z.object({ username: UsernameInputSchema }) },
+  responses: {
+    200: {
+      content: { "application/json": { schema: PublicProfileSchema } },
+      description: "Perfil público",
+    },
+    404: { content: errorContent, description: "No existe o es privado" },
+  },
+});

@@ -1,6 +1,21 @@
 import { z } from "@hono/zod-openapi";
 
-export const ERROR_CODES = ["NOT_FOUND", "INTERNAL_ERROR", "INVALID_REQUEST"] as const;
+export const ERROR_CODES = [
+  "NOT_FOUND",
+  "INTERNAL_ERROR",
+  "INVALID_REQUEST",
+  "UNAUTHENTICATED",
+  "FORBIDDEN",
+  "RATE_LIMITED",
+  "INVALID_CREDENTIALS",
+  "INVALID_CODE",
+  "EXPIRED_CODE",
+  "WEAK_PASSWORD",
+  "USERNAME_TAKEN",
+  "LAST_LOGIN_METHOD",
+  "GOOGLE_EMAIL_CONFLICT",
+  "AUTH_PROVIDER_UNAVAILABLE",
+] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

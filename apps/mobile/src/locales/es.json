@@ -17,5 +17,282 @@
   "config": {
     "title": "La app no está bien configurada",
     "body": "Revisa estas variables de entorno: {{variables}}"
+  },
+  "auth": {
+    "email": "Correo",
+    "password": "Contraseña",
+    "name": "Nombre",
+    "code": "Código de 6 dígitos",
+    "codeBoxHint": "Código de verificación",
+    "login": {
+      "brand": "TravelTrovel",
+      "tagline": "Planes de viaje hechos por gente real",
+      "submit": "Entrar",
+      "forgot": "¿Olvidaste tu contraseña?",
+      "orContinue": "o continúa con",
+      "apple": "Apple",
+      "soon": "Muy pronto",
+      "google": "Google",
+      "explore": "Explorar sin cuenta",
+      "noAccount": "¿No tienes cuenta?",
+      "createAccount": "Crear cuenta",
+      "noticePrefix": "Al continuar aceptas los ",
+      "noticeAnd": " y la ",
+      "noticeSuffix": "."
+    },
+    "register": {
+      "title": "Crea tu cuenta",
+      "subtitle": "Para comprar planes, guardar tus viajes y publicar los tuyos.",
+      "passwordHint": "Usa letras y números. No la compartas con nadie.",
+      "adult": "Tengo 18 años o más.",
+      "termsPrefix": "Acepto los ",
+      "termsAnd": " y la ",
+      "termsLabel": "Acepto los Términos y la Política de privacidad",
+      "news": "Quiero recibir novedades y ofertas por correo.",
+      "haveAccount": "¿Ya tienes cuenta?",
+      "signIn": "Entrar",
+      "submit": "Crear cuenta"
+    },
+    "verify": {
+      "title": "Revisa tu correo",
+      "body": "Te hemos enviado un código de 6 dígitos a {{email}}. Escríbelo para activar tu cuenta. Caduca en 5 minutos.",
+      "spam": "¿No lo ves? Mira en la carpeta de spam o promociones. Hasta que lo verifiques, puedes explorar planes pero no comprar ni publicar.",
+      "submit": "Verificar",
+      "resend": "Reenviar código",
+      "resent": "Te hemos enviado un código nuevo.",
+      "resendIn": "Podrás pedir otro código en {{seconds}} s.",
+      "changeEmail": "Cambiar correo"
+    },
+    "recover": {
+      "title": "¿Olvidaste tu contraseña?",
+      "subtitle": "Escribe tu correo y te enviamos un código para crear una nueva.",
+      "note": "Si existe una cuenta con ese correo, recibirás el código en unos minutos. Caduca en 5 minutos.",
+      "submit": "Enviar código",
+      "remembered": "¿Te acuerdas?",
+      "backToSignIn": "Volver a entrar"
+    },
+    "newPassword": {
+      "title": "Crea tu nueva contraseña",
+      "subtitle": "Elige una que no uses en otras webs.",
+      "sent": "Si existe una cuenta con {{email}}, te hemos enviado un código de 6 dígitos. Caduca en 5 minutos.",
+      "newPassword": "Contraseña nueva",
+      "repeat": "Repítela",
+      "note": "Al cambiarla, cerramos tu sesión en otros dispositivos.",
+      "submit": "Guardar contraseña"
+    },
+    "changed": {
+      "title": "Contraseña cambiada",
+      "body": "Ya puedes entrar con tu nueva contraseña.",
+      "signIn": "Entrar"
+    },
+    "googleTerms": {
+      "title": "Antes de seguir",
+      "body": "Para crear tu cuenta con Google necesitamos que confirmes lo siguiente.",
+      "submit": "Continuar",
+      "cancel": "Cancelar"
+    },
+    "profile": {
+      "signedOutBody": "Entra para ver tu perfil, guardar tus viajes y publicar tus planes.",
+      "signIn": "Entrar o crear cuenta"
+    },
+    "fieldErrors": {
+      "name": "Escribe tu nombre.",
+      "email": "Escribe un correo válido.",
+      "password": "La contraseña debe tener de 8 a 128 caracteres, con letras y números.",
+      "passwordRequired": "Escribe tu contraseña.",
+      "repeat": "Las contraseñas no coinciden.",
+      "code": "Escribe los 6 dígitos.",
+      "adult": "Confirma que tienes 18 años o más.",
+      "terms": "Acepta los términos y la política de privacidad."
+    },
+    "errors": {
+      "invalidCode": "Código incorrecto",
+      "expiredCode": "El código ha caducado. Pide uno nuevo.",
+      "invalidCredentials": "Correo o contraseña incorrectos",
+      "rateLimited": "Demasiados intentos, espera unos minutos",
+      "googleEmailConflict": "Ya existe una cuenta con este correo. Entra con tu correo y contraseña.",
+      "weakPassword": "La contraseña debe tener de 8 a 128 caracteres, con letras y números.",
+      "unavailable": "No hemos podido conectar con el servidor. Inténtalo de nuevo.",
+      "generic": "Algo ha ido mal. Inténtalo de nuevo."
+    }
+  },
+  "legal": {
+    "back": "Volver",
+    "provisional": "Borrador, pendiente de revisión legal",
+    "terms": {
+      "title": "Términos de uso",
+      "s1Title": "1. Quién puede usar la app",
+      "s1Body": "Personas mayores de 18 años con una cuenta válida.",
+      "s2Title": "2. Contenido",
+      "s2Body": "Los creadores son responsables de los planes que publican.",
+      "s3Title": "3. Conducta",
+      "s3Body": "No se permite publicar contenido ilegal ni engañoso.",
+      "short": "Términos"
+    },
+    "privacy": {
+      "title": "Política de privacidad",
+      "s1Title": "Datos que guardamos",
+      "s1Body": "Cuenta, viajes, gastos y reservas que añades.",
+      "s2Title": "Para qué los usamos",
+      "s2Body": "Para que la app funcione y para mejorar tus recomendaciones.",
+      "s3Title": "Tus derechos",
+      "s3Body": "Puedes descargar o borrar tus datos desde Privacidad."
+    }
+  },
+  "settings": {
+    "title": "Ajustes",
+    "back": "Volver",
+    "loading": "Cargando…",
+    "loadError": "No hemos podido cargar tu perfil.",
+    "retry": "Reintentar",
+    "save": "Guardar",
+    "saveError": "No hemos podido guardar. Inténtalo de nuevo.",
+    "accountSection": "CUENTA",
+    "editProfile": "Editar perfil",
+    "emailPassword": "Correo y contraseña",
+    "connected": "Cuentas conectadas",
+    "preferencesSection": "PREFERENCIAS",
+    "language": "Idioma",
+    "currency": "Moneda",
+    "notifications": "Notificaciones",
+    "privacySection": "PRIVACIDAD",
+    "privacy": "Privacidad y datos",
+    "legalSection": "LEGAL",
+    "legal": "Términos y privacidad",
+    "signOut": "Cerrar sesión"
+  },
+  "profile": {
+    "plans": "publicados",
+    "travelers": "viajeros",
+    "trips": "viajes",
+    "about": "Sobre ti",
+    "noBio": "Aún no has escrito nada sobre ti.",
+    "edit": "Editar perfil",
+    "settings": "Ajustes",
+    "avatarLabel": "Tu inicial"
+  },
+  "editProfile": {
+    "title": "Editar perfil",
+    "name": "Nombre",
+    "username": "Usuario",
+    "usernameHint": "De 3 a 30 caracteres: letras, números, punto y guion bajo.",
+    "city": "Ciudad",
+    "bio": "Sobre ti",
+    "submit": "Guardar cambios",
+    "usernameInvalid": "De 3 a 30 caracteres: a-z, 0-9, punto y guion bajo.",
+    "usernameTaken": "Ese usuario ya existe",
+    "nameInvalid": "Escribe tu nombre (hasta 80 caracteres).",
+    "cityInvalid": "Hasta 80 caracteres.",
+    "bioInvalid": "Hasta 280 caracteres."
+  },
+  "onboarding": {
+    "title": "Cuéntanos de ti",
+    "subtitle": "Así te enseñamos viajes y planes que encajen contigo. Puedes cambiarlo cuando quieras.",
+    "city": "Ciudad desde la que sueles viajar",
+    "interests": "Qué te gusta",
+    "budget": "Cuánto sueles gastar por viaje (€)",
+    "intent": "Qué quieres hacer aquí",
+    "start": "Empezar",
+    "skip": "Ahora no",
+    "interest": {
+      "gastronomia": "Gastronomía",
+      "cultura": "Cultura",
+      "naturaleza": "Naturaleza",
+      "playa": "Playa",
+      "ciudades": "Ciudades",
+      "aventura": "Aventura"
+    },
+    "plan": "Encontrar y planificar viajes",
+    "publish": "Publicar mis viajes y ganar dinero",
+    "budgetInvalid": "Escribe un importe válido, por ejemplo 450."
+  },
+  "emailPassword": {
+    "title": "Correo y contraseña",
+    "email": "Correo",
+    "changeTitle": "Cambiar contraseña",
+    "current": "Contraseña actual",
+    "new": "Nueva contraseña",
+    "repeat": "Repite la nueva",
+    "submit": "Guardar",
+    "done": "Contraseña cambiada. Ya puedes entrar con la nueva.",
+    "googleOnly": "Entraste con Google y no tienes contraseña. Puedes crear una con «¿Olvidaste tu contraseña?» desde Entrar.",
+    "wrongCurrent": "La contraseña actual no es correcta."
+  },
+  "connectedAccounts": {
+    "title": "Cuentas conectadas",
+    "subtitle": "Los métodos con los que puedes entrar.",
+    "password": "Correo y contraseña",
+    "google": "Google",
+    "apple": "Apple",
+    "soon": "Muy pronto",
+    "disconnect": "Desconectar",
+    "lastMethod": "No puedes desconectar Google: es tu único método para entrar. Crea antes una contraseña con «¿Olvidaste tu contraseña?» desde Entrar."
+  },
+  "languageScreen": {
+    "title": "Idioma",
+    "note": "La app solo está traducida al español por ahora: el resto de idiomas se verán en español."
+  },
+  "currencyScreen": {
+    "title": "Moneda",
+    "subtitle": "Para mostrar precios y gastos. Los pagos se cobran en euros.",
+    "EUR": "Euro",
+    "USD": "Dólar",
+    "GBP": "Libra",
+    "JPY": "Yen"
+  },
+  "notificationsScreen": {
+    "title": "Notificaciones",
+    "tripExpenses": "Gastos del viaje",
+    "bookings": "Reservas y vuelos",
+    "salesAndReviews": "Ventas y reseñas",
+    "newsByEmail": "Novedades y ofertas por correo",
+    "weeklySummary": "Resumen semanal"
+  },
+  "privacyScreen": {
+    "title": "Privacidad y datos",
+    "publicProfile": "Perfil público",
+    "publicProfileHint": "Otros ven tu perfil y tus planes",
+    "findableByEmail": "Que me encuentren por correo",
+    "stripPhotoLocation": "Quitar la ubicación exacta de mis fotos al publicar",
+    "stripPhotoLocationHint": "Se sigue usando para verificar tu viaje",
+    "download": "Descargar mis datos",
+    "delete": "Eliminar mi cuenta",
+    "deleteHint": "Al eliminar tu cuenta se borran tus datos personales. Los planes publicados dejan de mostrarse."
+  },
+  "legalIndex": {
+    "title": "Términos y privacidad",
+    "terms": "Términos de uso",
+    "privacy": "Política de privacidad"
+  },
+  "downloadData": {
+    "title": "Descargar mis datos",
+    "subtitle": "Te damos una copia de lo que guardamos de ti.",
+    "item1": "Tu perfil y tus ajustes.",
+    "item2": "Los documentos legales que has aceptado.",
+    "item3": "Tu correo y los métodos con los que entras.",
+    "note": "Recibirás un archivo JSON legible que podrás guardar o compartir.",
+    "submit": "Descargar mis datos",
+    "busy": "Preparando tus datos…",
+    "readyTitle": "Tus datos están listos",
+    "readyBody": "Has compartido o guardado el archivo. No lo dejamos en el dispositivo.",
+    "backToPrivacy": "Volver a Privacidad",
+    "error": "No hemos podido preparar tus datos. Inténtalo de nuevo.",
+    "shareTitle": "Mis datos de TravelTrovel"
+  },
+  "deleteAccount": {
+    "title": "Eliminar mi cuenta",
+    "subtitle": "Se borra para siempre. Antes de seguir, mira esto:",
+    "item1": "Se borran tus datos personales.",
+    "item2": "Tus planes publicados dejan de mostrarse.",
+    "item3": "No podrás volver a entrar con esta cuenta.",
+    "acknowledge": "Entiendo que no se puede deshacer.",
+    "confirm": "Escribe ELIMINAR para confirmar",
+    "submit": "Eliminar mi cuenta",
+    "cancel": "Cancelar"
+  },
+  "accountDeleted": {
+    "title": "Tu cuenta se ha eliminado",
+    "body": "Hemos borrado tus datos personales. Gracias por haber viajado con nosotros.",
+    "home": "Volver al inicio"
   }
 }

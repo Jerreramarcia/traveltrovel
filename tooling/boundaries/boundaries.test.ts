@@ -62,6 +62,7 @@ describe("fronteras entre capas y módulos", () => {
     [`${API}/modules/a/application/bad.ts`, "application-no-outer-layers"],
     [`${API}/modules/a/http/bad.ts`, "http-no-infrastructure"],
     [`${API}/modules/a/application/uses-sdk.ts`, "sdk-only-in-adapters"],
+    [`${API}/modules/a/application/uses-jose.ts`, "sdk-only-in-adapters"],
     // drizzle-orm está instalado de verdad: el paquete resuelto no puede salir del grafo.
     [`${API}/modules/a/domain/uses-installed-pkg.ts`, "domain-is-pure"],
     [`${API}/modules/a/domain/uses-installed-pkg.ts`, "sdk-only-in-adapters"],
@@ -83,5 +84,7 @@ describe("fronteras entre capas y módulos", () => {
     expect(violationsFrom(result, `${API}/modules/a/application/cross-ok.ts`)).toEqual([]);
     // La app móvil puede importar @app/contracts/client.
     expect(violationsFrom(result, `${MOBILE}/lib/ok-contracts-client.ts`)).toEqual([]);
+    // ...y @app/contracts/schemas (zod puro).
+    expect(violationsFrom(result, `${MOBILE}/lib/ok-contracts-schemas.ts`)).toEqual([]);
   });
 });

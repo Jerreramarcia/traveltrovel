@@ -1,7 +1,18 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import {
+  registerIdentidadRoutes,
+  type AuthProvider,
+  type ProfileIdResolver,
+} from "./modules/identidad/index.js";
+import { registerPerfilRoutes, type ProfileRepository } from "./modules/perfil/index.js";
+import { registerLegalRoutes, type AcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
+import { createDataExportRegistry } from "./platform/data-export.js";
 import type { Config } from "./platform/config.js";
 import { notFound, onError } from "./platform/errors.js";
+import type { EventBus } from "./platform/events.js";
+import type { RateLimiter } from "./platform/rate-limit.js";
+import { defaultHook } from "./platform/validation.js";
 import type { ErrorReporter, Logger } from "./platform/observability.js";
 
 export type AppDeps = {
@@ -9,16 +20,65 @@ export type AppDeps = {
   settings: SettingsRepository;
   errorReporter: ErrorReporter;
   logger: Logger;
+  auth: AuthProvider;
+  events: EventBus;
+  rateLimiter: RateLimiter;
+  profiles: ProfileIdResolver;
+  profileRepository: ProfileRepository;
+  acceptanceRepository: AcceptanceRepository;
+  /** Reloj en ms; solo lo sustituyen los tests. */
+  now?: () => number;
 };
 
 export function createApp(deps: AppDeps): OpenAPIHono {
-  const app = new OpenAPIHono();
+  const clock = deps.now;
+  const dataExport = createDataExportRegistry();
+  const app = new OpenAPIHono({ defaultHook });
+  // Esquema de seguridad de las rutas privadas (`Authorization: Bearer <accessToken>`).
+  app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
+    type: "http",
+    scheme: "bearer",
+  });
   app.notFound(notFound);
   app.onError(onError(deps));
   registerSistemaRoutes(app, {
     settings: deps.settings,
     environment: deps.config.environment,
     errorReporter: deps.errorReporter,
+  });
+  registerIdentidadRoutes(app, {
+    auth: deps.auth,
+    events: deps.events,
+    rateLimiter: deps.rateLimiter,
+    // La URL pública de la API (AUTH_ORIGIN) es también la de la vuelta de Google.
+    publicBaseUrl: deps.config.auth.origin.replace(/\/+$/, ""),
+    profiles: deps.profiles,
+    stateSecret: deps.config.auth.stateSecret,
+    environment: deps.config.environment,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  registerPerfilRoutes(app, {
+    repo: deps.profileRepository,
+    auth: deps.auth,
+    events: deps.events,
+    logger: deps.logger,
+    dataExport,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  // Después de perfil: el perfil lo crea su handler con el nombre real, y el de legal solo
+  // lo resuelve (con pista vacía), así que no depende del orden pero así queda el nombre bueno.
+  registerLegalRoutes(app, {
+    repo: deps.acceptanceRepository,
+    auth: deps.auth,
+    events: deps.events,
+    logger: deps.logger,
+    dataExport,
+    resolveProfileId: (authId) => deps.profiles(authId, { name: "" }),
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
+    ...(clock ? { now: clock } : {}),
   });
   return app;
 }

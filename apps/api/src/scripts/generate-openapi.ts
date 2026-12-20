@@ -3,7 +3,12 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import openapiTS, { astToString, type OpenAPI3 } from "openapi-typescript";
 import { createApp } from "../app.js";
+import { InMemoryAuthProvider } from "../modules/identidad/index.js";
+import { InMemoryProfileRepository } from "../modules/perfil/index.js";
+import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
+import { createEventBus } from "../platform/events.js";
+import { InMemoryRateLimiter } from "../platform/rate-limit.js";
 import { createConsoleLogger, noopErrorReporter } from "../platform/observability.js";
 
 const contractsDir = resolve(
@@ -19,10 +24,24 @@ const app = createApp({
     environment: "local",
     databaseUrl: "postgres://generate/openapi",
     sentryDsn: undefined,
+    auth: {
+      url: "https://auth.invalid/neondb/auth",
+      jwksUrl: "https://auth.invalid/neondb/auth/.well-known/jwks.json",
+      origin: "http://localhost",
+      adminEmail: "admin@example.test",
+      adminPassword: "sin-uso",
+      stateSecret: "sin-uso-sin-uso-sin-uso-sin-uso-sin-uso",
+    },
   },
   settings: new InMemorySettingsRepository(null),
   errorReporter: noopErrorReporter,
   logger: createConsoleLogger(),
+  auth: new InMemoryAuthProvider(),
+  events: createEventBus(),
+  rateLimiter: new InMemoryRateLimiter(),
+  profiles: () => Promise.resolve("00000000-0000-4000-8000-000000000000"),
+  profileRepository: new InMemoryProfileRepository(),
+  acceptanceRepository: new InMemoryAcceptanceRepository(),
 });
 
 const document = app.getOpenAPI31Document({

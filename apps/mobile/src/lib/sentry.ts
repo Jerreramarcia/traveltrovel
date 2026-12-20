@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react-native";
+import { scrubBreadcrumb, scrubEvent } from "./sentry-scrub";
 import type { AppConfig } from "../config";
 
 /**
@@ -7,5 +8,10 @@ import type { AppConfig } from "../config";
  */
 export function initSentry(config: AppConfig): void {
   if (config.sentryDsn === undefined) return;
-  Sentry.init({ dsn: config.sentryDsn, environment: config.environment });
+  Sentry.init({
+    dsn: config.sentryDsn,
+    environment: config.environment,
+    beforeSend: scrubEvent,
+    beforeBreadcrumb: scrubBreadcrumb,
+  });
 }

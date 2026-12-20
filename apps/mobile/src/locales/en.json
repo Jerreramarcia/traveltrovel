@@ -1,0 +1,11 @@
+{
+  "tabs": {
+    "discover": "Discover",
+    "saved": "Saved",
+    "trips": "My trips",
+    "profile": "Profile"
+  },
+  "settings": {
+    "title": "Settings"
+  }
+}

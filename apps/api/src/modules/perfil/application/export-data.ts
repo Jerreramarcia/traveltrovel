@@ -1,0 +1,89 @@
+import { err, ok, type Result } from "@app/shared";
+import type { DataExportRegistry } from "../../../platform/data-export.js";
+import type { AuthError, LoginMethod } from "../../identidad/index.js";
+import type { Currency, Language, Preferences } from "../domain/profile.js";
+import type { ProfileRepository } from "./profile-repository.js";
+
+export type AccountInfo = { email: string; loginMethods: LoginMethod[] };
+
+/** Cómo exporta `perfil` su sección: sin correo, que sale del proveedor de auth. */
+export type ProfileSection = {
+  profile: {
+    id: string;
+    username: string;
+    name: string;
+    bio: string | null;
+    city: string | null;
+    language: Language;
+    currency: Currency;
+    onboardingCompleted: boolean;
+    preferences: Preferences;
+    createdAt: string;
+  };
+  preferences: Preferences;
+};
+
+export type AcceptancesSection = {
+  acceptances: { document: string; version: string; acceptedAt: string }[];
+};
+
+export type DataExportResult = {
+  generatedAt: string;
+  profile: ProfileSection["profile"] & { email: string };
+  preferences: Preferences;
+  acceptances: AcceptancesSection["acceptances"];
+  account: AccountInfo;
+};
+
+export type ExportDataDeps = {
+  registry: DataExportRegistry;
+  /** Correo y métodos de acceso de la identidad; los cablea `http/` con `AuthProvider`. */
+  getAccount(authId: string): Promise<Result<AccountInfo, AuthError>>;
+  now?: () => Date;
+};
+
+/** Registra la sección `perfil`. Nada del proveedor de auth: ni ids ni tokens. */
+export function registerProfileExport(
+  registry: DataExportRegistry,
+  deps: { repo: ProfileRepository },
+): void {
+  registry.register("perfil", async ({ authId }): Promise<ProfileSection> => {
+    const profile = await deps.repo.findByAuthId(authId);
+    if (!profile) throw new Error("data export: profile not found");
+    return {
+      profile: {
+        id: profile.id,
+        username: profile.username,
+        name: profile.name,
+        bio: profile.bio,
+        city: profile.city,
+        language: profile.language,
+        currency: profile.currency,
+        onboardingCompleted: profile.onboardingCompletedAt !== null,
+        preferences: profile.preferences,
+        createdAt: profile.createdAt.toISOString(),
+      },
+      preferences: profile.preferences,
+    };
+  });
+}
+
+/** Junta las secciones de cada módulo y la cuenta, con la forma exacta del contrato `DataExport`. */
+export async function exportData(
+  deps: ExportDataDeps,
+  ctx: { profileId: string; authId: string },
+): Promise<Result<DataExportResult, AuthError>> {
+  const account = await deps.getAccount(ctx.authId);
+  if (!account.ok) return err(account.error);
+  const sections = await deps.registry.collect(ctx);
+  const perfil = sections["perfil"] as ProfileSection | undefined;
+  const legal = sections["legal"] as AcceptancesSection | undefined;
+  if (!perfil || !legal) throw new Error("data export: missing section");
+  return ok({
+    generatedAt: (deps.now ?? (() => new Date()))().toISOString(),
+    profile: { ...perfil.profile, email: account.value.email },
+    preferences: perfil.preferences,
+    acceptances: legal.acceptances,
+    account: account.value,
+  });
+}

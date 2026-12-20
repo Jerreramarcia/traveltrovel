@@ -42,6 +42,14 @@ Diseño y decisiones en `docs/` (spec en `docs/superpowers/specs/`, ADR en `docs
    pnpm --filter @app/api exec wrangler dev
    ```
 
+   En `.dev.vars` van, además de `DATABASE_URL`, las líneas de identidad (ver `.env.example`):
+
+   ```
+   AUTH_ADMIN_EMAIL=<correo de la cuenta de servicio de Neon Auth>
+   AUTH_ADMIN_PASSWORD=<su contraseña>
+   AUTH_STATE_SECRET=<32 caracteres aleatorios o más, p. ej. `openssl rand -base64 32`>
+   ```
+
 4. App: crea `apps/mobile/.env.local` (no se commitea) con la URL de la API:
 
    ```
@@ -79,6 +87,15 @@ Configuración necesaria en GitHub (sus valores no están en el repo):
 | Variable | `STAGING_API_URL`, `PRODUCTION_API_URL` | repositorio                      |
 
 `DATABASE_URL_STAGING` y `DATABASE_URL_PRODUCTION` son la URL **directa** (sin pooler) de Neon y solo se usan para las migraciones. Los secretos del propio Worker (`DATABASE_URL`, que es la URL **con pooler**, y `SENTRY_DSN`) se cargan una vez con `pnpm --filter @app/api exec wrangler secret put <NOMBRE> --env staging` (y `--env production`). La URL del Worker va **sin** `channel_binding=require` (en Workers postgres.js no puede hacer channel binding y falla con `CHANNEL_BINDING_REQUIRED`); `sslmode=require` se mantiene. Ejemplo sin mostrar el valor: `neon connection-string staging --pooled --ssl require | sed -E 's/channel_binding=[^&]*&?//; s/[?&]$//' | pnpm --filter @app/api exec wrangler secret put DATABASE_URL --env staging`.
+
+Secretos de identidad del Worker (fase 1), en `staging` y en `production`:
+
+- `AUTH_ADMIN_EMAIL` y `AUTH_ADMIN_PASSWORD`: la cuenta de servicio de Neon Auth con rol `admin` (ADR 0003).
+- `AUTH_STATE_SECRET`: clave HMAC que firma el `state` de la vuelta de Google. Sin ella la API responde 500 en todas las rutas.
+
+Los tres se preparan de una vez, sin mostrar ningún valor, con `node scripts/setup-auth-secrets.mjs <staging|production> <correo-de-servicio>`: da de alta la cuenta de servicio con una contraseña aleatoria, le asigna el rol `admin` y carga los secretos en el Worker. Para rotar solo `AUTH_STATE_SECRET`: `node scripts/set-auth-state-secret.mjs <staging|production>`.
+
+Secretos del CI para el contrato de `NeonAuthProvider` (job `auth-contract`, rama `ci-auth` de Neon): `NEON_AUTH_URL_CI`, `NEON_AUTH_JWKS_URL_CI` y `DATABASE_URL_CI_AUTH`. Se cargan con `node scripts/setup-auth-secrets.mjs ci`. Sin ellos el job falla en las PRs del propio repo.
 
 Acción del usuario: configura el entorno `production` de GitHub con revisores obligatorios (Settings > Environments). Cualquiera con permiso de escritura puede subir una etiqueta `v*`, y eso despliega a producción.
 

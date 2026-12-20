@@ -1,9 +1,16 @@
+export type DomainErrorStatus = 400 | 401 | 403 | 404 | 409 | 429 | 503;
+
 export class DomainError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** Estado HTTP con el que la API responde a este error; 400 por defecto. */
+    readonly status: DomainErrorStatus = 400,
   ) {
     super(message);
     this.name = "DomainError";
   }
 }
+
+/** Hecho ocurrido en un módulo, que otros módulos pueden escuchar. */
+export type DomainEvent = { type: string; occurredAt: Date };
