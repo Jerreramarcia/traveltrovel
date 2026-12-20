@@ -1,0 +1,27 @@
+import type { Stop, Trip } from "../domain/trip.js";
+
+export interface TripRepository {
+  findById(id: string): Promise<Trip | null>;
+  /** Los viajes de una persona, incluidos los archivados, por fecha de inicio ascendente. */
+  listByOwner(ownerProfileId: string): Promise<Trip[]>;
+  insert(trip: Trip): Promise<void>;
+  /** Sustituye todos los campos del viaje. `false` si no existe. */
+  update(trip: Trip): Promise<boolean>;
+  /** Borra el viaje y sus paradas. `false` si no existe. */
+  delete(id: string): Promise<boolean>;
+  /** Borra todos los viajes (y sus paradas) de una persona. Devuelve cuántos viajes borró. */
+  deleteByOwner(ownerProfileId: string): Promise<number>;
+  /** Por día y posición ascendentes. */
+  getStops(tripId: string): Promise<Stop[]>;
+  /**
+   * Sustituye de forma atómica las paradas de `dayNumbers` por `stops`; las de otros días no
+   * se tocan. Cada parada debe ser del viaje y de uno de esos días (si no, lanza `Error`).
+   * Guarda `position` tal como llega.
+   */
+  replaceDayStops(tripId: string, dayNumbers: number[], stops: Stop[]): Promise<void>;
+  /**
+   * Ejecuta `fn` con un repositorio que opera en una sola transacción: si `fn` lanza, no
+   * queda nada. Dentro hay que usar el repositorio recibido, no este.
+   */
+  withTransaction<T>(fn: (repo: TripRepository) => Promise<T>): Promise<T>;
+}
