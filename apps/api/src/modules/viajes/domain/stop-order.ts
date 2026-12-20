@@ -15,6 +15,21 @@ export function insertByTime(day: Stop[], stop: Stop): Stop[] {
   return [...without.slice(0, next), stop, ...without.slice(next)];
 }
 
+/** Su hora no es menor que la de la parada con hora anterior ni mayor que la de la siguiente. */
+function timeFitsBetween(before: Stop[], time: string | null, after: Stop[]): boolean {
+  if (time === null) return true;
+  const previous = before.reverse().find((s) => s.startTime !== null)?.startTime ?? null;
+  const next = after.find((s) => s.startTime !== null)?.startTime ?? null;
+  return (previous === null || previous <= time) && (next === null || time <= next);
+}
+
+/** `stop` (que está en `day`) encaja donde está con las paradas con hora que tiene alrededor. */
+export function fitsInPlace(day: Stop[], stop: Stop): boolean {
+  const at = day.findIndex((s) => s.id === stop.id);
+  if (at === -1) return false;
+  return timeFitsBetween(day.slice(0, at), stop.startTime, day.slice(at + 1));
+}
+
 /**
  * Coloca `stop` en `index` (posición final dentro del día; se recorta al final). Si tiene hora y
  * no encaja con la parada con hora anterior o la siguiente, pierde la hora y se queda donde cayó.
@@ -23,15 +38,7 @@ export function insertByTime(day: Stop[], stop: Stop): Stop[] {
 export function moveStop(day: Stop[], stop: Stop, index: number): Stop[] {
   const rest = day.filter((s) => s.id !== stop.id);
   const at = Math.max(0, Math.min(index, rest.length));
-  const time = stop.startTime;
-  const previous =
-    rest
-      .slice(0, at)
-      .reverse()
-      .find((s) => s.startTime !== null)?.startTime ?? null;
-  const next = rest.slice(at).find((s) => s.startTime !== null)?.startTime ?? null;
-  const fits =
-    time === null || ((previous === null || previous <= time) && (next === null || time <= next));
+  const fits = timeFitsBetween(rest.slice(0, at), stop.startTime, rest.slice(at));
   const placed = fits ? stop : { ...stop, startTime: null };
   return [...rest.slice(0, at), placed, ...rest.slice(at)];
 }

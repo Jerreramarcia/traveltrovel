@@ -10,6 +10,11 @@ export class InMemoryTripRepository implements TripRepository {
     return Promise.resolve(this.state.trips.get(id) ?? null);
   }
 
+  /** Un solo proceso y operaciones sin esperas intermedias de otro: nada que bloquear. */
+  findByIdForUpdate(id: string): Promise<Trip | null> {
+    return this.findById(id);
+  }
+
   listByOwner(ownerProfileId: string): Promise<Trip[]> {
     const trips = [...this.state.trips.values()]
       .filter((t) => t.ownerProfileId === ownerProfileId)

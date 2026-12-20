@@ -75,7 +75,7 @@ export function setup(nowIso = "2026-09-01T10:00:00Z") {
     return { token: session.value.accessToken, profileId: profile.id };
   }
 
-  /** Paradas sembradas directamente en el repositorio (aún no hay rutas de paradas). */
+  /** Paradas sembradas directamente en el repositorio (atajo para tests que no pasan por las rutas de paradas). */
   async function seedStop(tripId: string, dayNumber: number, position = 0) {
     const stop: Stop = {
       id: crypto.randomUUID(),

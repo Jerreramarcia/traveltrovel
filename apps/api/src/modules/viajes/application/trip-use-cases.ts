@@ -34,6 +34,17 @@ export async function loadOwned(
   return trip;
 }
 
+/** Como `loadOwned`, bloqueando la fila del viaje: para el principio de toda transacción que escribe. */
+export async function loadOwnedForUpdate(
+  repo: TripRepository,
+  profileId: string,
+  tripId: string,
+): Promise<Trip> {
+  const trip = await repo.findByIdForUpdate(tripId);
+  if (!trip || !canAccessTrip(trip, profileId)) throw notFound();
+  return trip;
+}
+
 async function detailsOf(deps: TripDeps, trip: Trip): Promise<TripDetails> {
   return { trip, status: statusOf(trip, deps.now()), stops: await deps.repo.getStops(trip.id) };
 }
@@ -133,7 +144,7 @@ export async function updateTrip(
 ): Promise<TripDetails> {
   // Comprobar los días y guardar van en la misma transacción que las paradas nuevas leen.
   return await deps.repo.withTransaction(async (repo) => {
-    const current = await loadOwned(repo, profileId, tripId);
+    const current = await loadOwnedForUpdate(repo, profileId, tripId);
     const startDate = patch.startDate ?? current.startDate;
     const endDate = patch.endDate ?? current.endDate;
     validateTripDates(startDate, endDate);

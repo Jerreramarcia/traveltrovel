@@ -2,6 +2,11 @@ import type { Stop, Trip } from "../domain/trip.js";
 
 export interface TripRepository {
   findById(id: string): Promise<Trip | null>;
+  /**
+   * Como `findById`, y dentro de `withTransaction` bloquea la fila del viaje hasta el final de la
+   * transacción: las escrituras sobre un mismo viaje se serializan. Fuera de una transacción no bloquea.
+   */
+  findByIdForUpdate(id: string): Promise<Trip | null>;
   /** Los viajes de una persona, incluidos los archivados, por fecha de inicio ascendente. */
   listByOwner(ownerProfileId: string): Promise<Trip[]>;
   insert(trip: Trip): Promise<void>;

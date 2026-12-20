@@ -252,6 +252,17 @@ export function describeTripRepositoryContract(
       expect((await repo.getStops(trip.id))[0]?.estimatedCost).toEqual(stop.estimatedCost);
     });
 
+    it("findByIdForUpdate reads like findById, inside and outside a transaction", async () => {
+      const { repo } = await create();
+      const trip = newTrip();
+      await repo.insert(trip);
+      expect(await repo.findByIdForUpdate(trip.id)).toEqual(trip);
+      expect(await repo.findByIdForUpdate(nextId())).toBeNull();
+      await repo.withTransaction(async (tx) => {
+        expect(await tx.findByIdForUpdate(trip.id)).toEqual(trip);
+      });
+    });
+
     it("tells whether a stop id exists in any trip", async () => {
       const { repo } = await create();
       const trip = newTrip();

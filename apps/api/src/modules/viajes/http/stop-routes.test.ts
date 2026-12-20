@@ -193,6 +193,30 @@ describe("PATCH /v1/viajes/{tripId}/paradas/{stopId}", () => {
     expect(day(updated, 1).map((s) => s.position)).toEqual([0, 1, 2, 3]);
   });
 
+  it("keeps a stop in place when its new time still fits, and moves it when it does not", async () => {
+    const { call, token, base, seedDay1 } = await started();
+    const trip = await seedDay1();
+    const patch = async (name: string, startTime: string) =>
+      TripSchema.parse(
+        await (
+          await call("PATCH", `${base}/paradas/${idOf(trip, 1, name)}`, token, { startTime })
+        ).json(),
+      );
+    expect(names(await patch("B", "12:00"), 1)).toEqual(["A 09:00", "B 12:00", "C", "D 17:00"]);
+    expect(names(await patch("B", "18:00"), 1)).toEqual(["A 09:00", "C", "D 17:00", "B 18:00"]);
+  });
+
+  it("keeps an untimed stop between untimed ones when the time fits", async () => {
+    const { call, token, base, add } = await started();
+    await add("A", 1, "09:00");
+    await add("B", 1);
+    const trip = await add("C", 1);
+    const res = await call("PATCH", `${base}/paradas/${idOf(trip, 1, "B")}`, token, {
+      startTime: "10:00",
+    });
+    expect(names(TripSchema.parse(await res.json()), 1)).toEqual(["A 09:00", "B 10:00", "C"]);
+  });
+
   it("clearing the time keeps the stop where it is", async () => {
     const { call, token, base, seedDay1 } = await started();
     const trip = await seedDay1();

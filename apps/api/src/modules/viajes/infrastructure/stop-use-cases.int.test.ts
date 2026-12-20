@@ -13,6 +13,8 @@ const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL es obligatoria para test:int");
 
 const conn = createDb(databaseUrl);
+// Cada conexión es de un solo cliente: la concurrencia real necesita una segunda.
+const conn2 = createDb(databaseUrl);
 const repo = new DrizzleTripRepository(conn.db);
 const NOW = new Date("2026-09-01T10:00:00.000Z");
 const deps = {
@@ -21,6 +23,8 @@ const deps = {
   estimator: new StraightLineEstimator(),
   now: () => NOW,
 };
+
+const deps2 = { ...deps, repo: new DrizzleTripRepository(conn2.db) };
 
 // Ids con el prefijo de pruebas: la base se comparte y solo se borra esto (las paradas caen en cascada).
 const id = (n: number) => `${TEST_ID_PREFIX}${String(1000 + n).padStart(12, "0")}`;
@@ -42,6 +46,7 @@ afterAll(async () => {
     await conn.db.delete(trips).where(sql`${trips.id}::text like ${`${TEST_ID_PREFIX}%`}`);
   } finally {
     await conn.close();
+    await conn2.close();
   }
 });
 
@@ -110,5 +115,73 @@ describe("stop use cases on Postgres", () => {
       code: "ID_CONFLICT",
     });
     expect(await repo.getStops(otherId)).toEqual([]);
+  });
+
+  it("serialises writes on one trip: shortening against adding on the dropped day never orphans a stop", async () => {
+    for (const round of [0, 1, 2, 3, 4]) {
+      const tripId = id(40 + round);
+      await createTrip(deps, OWNER, { ...INPUT, id: tripId });
+      const outcomes = await Promise.allSettled([
+        updateTrip(deps, OWNER, tripId, { endDate: "2026-10-16" }),
+        addStop(deps2, OWNER, tripId, { place: place("X", 35.0), dayNumber: 4 }),
+      ]);
+      const [shorten, added] = outcomes;
+      const stops = await repo.getStops(tripId);
+      const trip = await repo.findById(tripId);
+      expect(trip).not.toBeNull();
+      const days =
+        Math.round(
+          (Date.parse(trip?.endDate ?? "") - Date.parse(trip?.startDate ?? "")) / 86400000,
+        ) + 1;
+      expect(stops.every((s) => s.dayNumber <= days)).toBe(true);
+      if (shorten.status === "fulfilled") {
+        expect(added).toMatchObject({ status: "rejected", reason: { code: "INVALID_REQUEST" } });
+      } else {
+        expect(shorten.reason).toMatchObject({ code: "TRIP_DAYS_HAVE_STOPS" });
+        expect(added.status).toBe("fulfilled");
+      }
+    }
+  });
+
+  it("makes a stop write wait for a transaction that holds the trip, then sees its result", async () => {
+    const tripId = id(50);
+    await createTrip(deps, OWNER, { ...INPUT, id: tripId });
+    let locked: () => void = () => undefined;
+    const holding = new Promise<void>((resolve) => (locked = resolve));
+    const shortening = repo.withTransaction(async (tx) => {
+      const trip = await tx.findByIdForUpdate(tripId);
+      if (!trip) throw new Error("trip missing");
+      locked();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await tx.update({ ...trip, endDate: "2026-10-16" });
+    });
+    await holding;
+    // Sin bloqueo esta escritura leería 4 días, guardaría el día 4 y dejaría la parada huérfana.
+    const adding = addStop(deps2, OWNER, tripId, { place: place("X", 35.0), dayNumber: 4 });
+    await expect(adding).rejects.toMatchObject({ code: "INVALID_REQUEST", status: 400 });
+    await shortening;
+    expect(await repo.getStops(tripId)).toEqual([]);
+  });
+
+  it("serialises two concurrent moves on the same day: both succeed", async () => {
+    const tripId = id(60);
+    await createTrip(deps, OWNER, { ...INPUT, id: tripId });
+    let trip = await addStop(deps, OWNER, tripId, { place: place("A", 35.0), dayNumber: 1 });
+    for (const [name, lat] of [
+      ["B", 35.01],
+      ["C", 35.02],
+      ["D", 35.03],
+    ] as const) {
+      trip = await addStop(deps, OWNER, tripId, { place: place(name, lat), dayNumber: 1 });
+    }
+    const [a, , , d] = trip.stops as [Stop, Stop, Stop, Stop];
+    const results = await Promise.allSettled([
+      moveStopTo(deps, OWNER, tripId, d.id, { dayNumber: 1, index: 0 }),
+      moveStopTo(deps2, OWNER, tripId, a.id, { dayNumber: 1, index: 3 }),
+    ]);
+    expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+    const stored = await repo.getStops(tripId);
+    expect(stored.map((s) => s.position)).toEqual([0, 1, 2, 3]);
+    expect(new Set(stored.map((s) => s.id)).size).toBe(4);
   });
 });

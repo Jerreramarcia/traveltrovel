@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Stop } from "./trip.js";
-import { insertByTime, moveStop, renumber } from "./stop-order.js";
+import { fitsInPlace, insertByTime, moveStop, renumber } from "./stop-order.js";
 
 const AT = new Date("2026-09-01T10:00:00Z");
 
@@ -124,5 +124,20 @@ describe("renumber", () => {
       ["A", 1],
       ["C", 2],
     ]);
+  });
+});
+
+describe("fitsInPlace", () => {
+  it("is true when the nearest timed neighbours allow the time, equal times included", () => {
+    const x = stop("X", "10:00");
+    expect(fitsInPlace([A, x, stop("Y", null)], x)).toBe(true);
+    const same = stop("X", "11:00");
+    expect(fitsInPlace([A, same, B], same)).toBe(true);
+  });
+
+  it("is false when a timed neighbour is out of order, and for a stop not in the day", () => {
+    const late = stop("X", "18:00");
+    expect(fitsInPlace([A, late, D], late)).toBe(false);
+    expect(fitsInPlace([A, D], late)).toBe(false);
   });
 });

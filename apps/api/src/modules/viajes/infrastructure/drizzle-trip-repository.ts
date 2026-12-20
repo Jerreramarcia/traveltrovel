@@ -124,6 +124,11 @@ export class DrizzleTripRepository implements TripRepository {
     return rows[0] ? toTrip(rows[0]) : null;
   }
 
+  async findByIdForUpdate(id: string): Promise<Trip | null> {
+    const rows = await this.db.select().from(trips).where(eq(trips.id, id)).limit(1).for("update");
+    return rows[0] ? toTrip(rows[0]) : null;
+  }
+
   async listByOwner(ownerProfileId: string): Promise<Trip[]> {
     const rows = await this.db
       .select()

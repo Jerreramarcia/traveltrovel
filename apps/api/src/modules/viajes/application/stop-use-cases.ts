@@ -1,9 +1,9 @@
 import { DomainError, daysBetween, type Money } from "@app/shared";
 import type { TravelTimeEstimator } from "../../lugares/index.js";
-import { insertByTime, moveStop, renumber } from "../domain/stop-order.js";
+import { fitsInPlace, insertByTime, moveStop, renumber } from "../domain/stop-order.js";
 import type { Stop, Trip, TripPlace } from "../domain/trip.js";
 import type { TripRepository } from "./trip-repository.js";
-import { getTrip, loadOwned, type TripDeps, type TripDetails } from "./trip-use-cases.js";
+import { getTrip, loadOwnedForUpdate, type TripDeps, type TripDetails } from "./trip-use-cases.js";
 
 export type StopDeps = TripDeps & { estimator: TravelTimeEstimator };
 
@@ -75,7 +75,7 @@ export async function addStop(
   const id = input.id ?? crypto.randomUUID();
   try {
     await deps.repo.withTransaction(async (repo) => {
-      const trip = await loadOwned(repo, profileId, tripId);
+      const trip = await loadOwnedForUpdate(repo, profileId, tripId);
       const stops = await repo.getStops(tripId);
       if (input.id !== undefined) {
         if (stops.some((s) => s.id === id)) return;
@@ -139,7 +139,7 @@ export async function updateStop(
   patch: StopPatchInput,
 ): Promise<TripDetails> {
   await deps.repo.withTransaction(async (repo) => {
-    await loadOwned(repo, profileId, tripId);
+    await loadOwnedForUpdate(repo, profileId, tripId);
     const { stops, stop } = await loadStop(repo, tripId, stopId);
     const updated: Stop = {
       ...stop,
@@ -152,10 +152,13 @@ export async function updateStop(
       updatedAt: deps.now(),
     };
     const day = dayOf(stops, stop.dayNumber);
-    const reorder = updated.startTime !== null && updated.startTime !== stop.startTime;
-    const ordered = reorder
-      ? insertByTime(day, updated)
-      : day.map((s) => (s.id === stopId ? updated : s));
+    const inPlace = day.map((s) => (s.id === stopId ? updated : s));
+    // Con una hora nueva se queda donde está si encaja; si no, se coloca entre las que tienen hora.
+    const reorder =
+      updated.startTime !== null &&
+      updated.startTime !== stop.startTime &&
+      !fitsInPlace(inPlace, updated);
+    const ordered = reorder ? insertByTime(day, updated) : inPlace;
     await saveDays(repo, deps.estimator, tripId, new Map([[stop.dayNumber, ordered]]));
   });
   return await getTrip(deps, profileId, tripId);
@@ -168,7 +171,7 @@ export async function deleteStop(
   stopId: string,
 ): Promise<TripDetails> {
   await deps.repo.withTransaction(async (repo) => {
-    await loadOwned(repo, profileId, tripId);
+    await loadOwnedForUpdate(repo, profileId, tripId);
     const { stops, stop } = await loadStop(repo, tripId, stopId);
     const day = dayOf(stops, stop.dayNumber).filter((s) => s.id !== stopId);
     await saveDays(repo, deps.estimator, tripId, new Map([[stop.dayNumber, day]]));
@@ -188,7 +191,7 @@ export async function moveStopTo(
   target: { dayNumber: number; index: number },
 ): Promise<TripDetails> {
   await deps.repo.withTransaction(async (repo) => {
-    const trip = await loadOwned(repo, profileId, tripId);
+    const trip = await loadOwnedForUpdate(repo, profileId, tripId);
     const { stops, stop } = await loadStop(repo, tripId, stopId);
     requireDayWithin(trip, target.dayNumber);
     const moved: Stop = { ...stop, dayNumber: target.dayNumber, updatedAt: deps.now() };
