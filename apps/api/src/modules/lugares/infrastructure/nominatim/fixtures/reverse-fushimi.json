@@ -1,0 +1,24 @@
+{
+  "place_id": 301234999,
+  "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+  "osm_type": "way",
+  "osm_id": 105449733,
+  "lat": "34.9671321",
+  "lon": "135.7726517",
+  "category": "tourism",
+  "type": "attraction",
+  "place_rank": 30,
+  "importance": 0.1,
+  "addresstype": "tourism",
+  "name": "楼門",
+  "display_name": "楼門, 表参道, 深草藪之内町, 伏見区, 京都市, 京都府, 612-0882, 日本",
+  "address": {
+    "tourism": "楼門",
+    "road": "表参道",
+    "suburb": "深草藪之内町",
+    "city": "京都市",
+    "country": "日本",
+    "country_code": "jp"
+  },
+  "boundingbox": ["34.9669989", "34.9672646", "135.7725839", "135.7727197"]
+}

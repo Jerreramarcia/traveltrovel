@@ -11,15 +11,20 @@
     "NEON_AUTH_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth",
     "NEON_AUTH_JWKS_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json",
     "AUTH_ORIGIN": "http://localhost",
-    "PHOTON_URL": "https://photon.komoot.io",
+    "GEOCODER_URL": "https://nominatim.openstreetmap.org",
   },
   // Rate Limiting de Workers (ADR 0003): aproximado y solo con periodos de 10 o 60 s. Un binding
-  // por límite escalado (`scaledLimit`): 1 por 60 s, 5 por 60 s (`entrar` por IP) y 30 por 60 s (búsquedas de `lugares`). namespace_id único
+  // por límite escalado (`scaledLimit`): 1 por 60 s, 5 por 60 s (`entrar` por IP) y 30 por 60 s (búsquedas de `lugares`); `RATE_LIMIT_GEOCODER` es el tope global hacia Nominatim (60 por 60 s, clave fija). namespace_id único
   // por binding y entorno.
   "ratelimits": [
     { "name": "RATE_LIMIT_1", "namespace_id": "1001", "simple": { "limit": 1, "period": 60 } },
     { "name": "RATE_LIMIT_5", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } },
     { "name": "RATE_LIMIT_30", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } },
+    {
+      "name": "RATE_LIMIT_GEOCODER",
+      "namespace_id": "1004",
+      "simple": { "limit": 60, "period": 60 },
+    },
   ],
   // Logs de Workers (incl. los errores que escribe el reporter de logs); los envs lo heredan.
   "observability": { "enabled": true },
@@ -32,7 +37,7 @@
         "NEON_AUTH_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth",
         "NEON_AUTH_JWKS_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json",
         "AUTH_ORIGIN": "https://app-api-staging.jerreramarcia.workers.dev",
-        "PHOTON_URL": "https://photon.komoot.io",
+        "GEOCODER_URL": "https://nominatim.openstreetmap.org",
       },
       // Rate Limiting de Workers (ADR 0003): aproximado y solo con periodos de 10 o 60 s. Un binding
       // por límite escalado (`scaledLimit`): 1 por 60 s, 5 por 60 s (`entrar` por IP) y 30 por 60 s (búsquedas de `lugares`). namespace_id único
@@ -45,6 +50,11 @@
           "namespace_id": "2003",
           "simple": { "limit": 30, "period": 60 },
         },
+        {
+          "name": "RATE_LIMIT_GEOCODER",
+          "namespace_id": "2004",
+          "simple": { "limit": 60, "period": 60 },
+        },
       ],
     },
     "production": {
@@ -54,7 +64,7 @@
         "NEON_AUTH_URL": "https://ep-late-dawn-bgie257w.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth",
         "NEON_AUTH_JWKS_URL": "https://ep-late-dawn-bgie257w.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json",
         "AUTH_ORIGIN": "https://app-api-production.jerreramarcia.workers.dev",
-        "PHOTON_URL": "https://photon.komoot.io",
+        "GEOCODER_URL": "https://nominatim.openstreetmap.org",
       },
       // Rate Limiting de Workers (ADR 0003): aproximado y solo con periodos de 10 o 60 s. Un binding
       // por límite escalado (`scaledLimit`): 1 por 60 s, 5 por 60 s (`entrar` por IP) y 30 por 60 s (búsquedas de `lugares`). namespace_id único
@@ -66,6 +76,11 @@
           "name": "RATE_LIMIT_30",
           "namespace_id": "3003",
           "simple": { "limit": 30, "period": 60 },
+        },
+        {
+          "name": "RATE_LIMIT_GEOCODER",
+          "namespace_id": "3004",
+          "simple": { "limit": 60, "period": 60 },
         },
       ],
     },

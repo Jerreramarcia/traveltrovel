@@ -25,7 +25,7 @@ Por decisión del usuario, como en la fase 1, esta fase no lleva evidencias grá
 
 - [x] Tests de zona horaria con reloj fijo (Tokio visto desde `Europe/Madrid`, cambio de día y horario de verano).
   - Incluidos en `pnpm test` del 2026-12-20 (ver el recuento).
-- [x] Tests de contrato de `Geocoding` y `TravelTimeEstimator` en verde con sus adaptadores. Photon con respuestas grabadas.
+- [x] Tests de contrato de `Geocoding` y `TravelTimeEstimator` en verde con sus adaptadores. El adaptador de búsqueda (Nominatim; Photon queda como alternativa) con respuestas de ejemplo.
   - `geocoding.contract.ts` y `travel-time-estimator.contract.ts`, en `apps/api/src/modules/lugares/application/`.
 - [x] Tests de `MapLinkResolver` con enlaces reales de Google Maps y Apple Maps y con un dominio no permitido.
   - `apps/api/src/modules/lugares/infrastructure/map-links.test.ts`.
@@ -58,9 +58,10 @@ Esos tests no incluyen los de integración (`pnpm test:int`, necesitan Postgres)
 
 - [x] `pnpm --filter @app/api build` (`wrangler deploy --dry-run --outdir dist`, sin desplegar): Total Upload 1931.68 KiB / gzip 396.90 KiB (2026-12-20).
 
-### Photon real
+### Geocodificador real
 
-- [x] `pnpm --filter @app/api smoke:photon` contra `https://photon.komoot.io`: 3 resultados (2026-12-20).
+- [x] `pnpm --filter @app/api smoke:geocoder` contra `https://nominatim.openstreetmap.org`: 2 resultados (2026-12-21). Antes, `smoke:photon` contra `https://photon.komoot.io` daba 3 resultados desde un PC (2026-12-20), pero Photon rechaza las conexiones desde Cloudflare Workers (521): ver ADR 0004, «Cambio a Nominatim».
+- [ ] Pendiente en staging tras desplegar: búsqueda, «Elegir en el mapa» y enlaces responden 200 desde el Worker.
 
 ## Borrado de cuenta (SQL en staging)
 

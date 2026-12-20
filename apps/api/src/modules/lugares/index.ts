@@ -10,6 +10,16 @@ export { StraightLineEstimator } from "./infrastructure/straight-line-estimator.
 export { LocalTimeZoneLookup } from "./infrastructure/tz-lookup.js";
 export { InMemoryGeocoding } from "./infrastructure/in-memory-geocoding.js";
 export { PhotonGeocoding } from "./infrastructure/photon/photon-geocoding.js";
+export {
+  NominatimGeocoding,
+  InMemoryGeocodingCache,
+  type GeocodingCache,
+  type RequestGate,
+} from "./infrastructure/nominatim/nominatim-geocoding.js";
+export {
+  createWorkersGeocodingCache,
+  createWorkersRequestGate,
+} from "./infrastructure/nominatim/workers-adapters.js";
 export { LinkMapResolver } from "./infrastructure/map-links.js";
 export {
   registerLugaresRoutes,

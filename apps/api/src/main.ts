@@ -2,7 +2,9 @@ import { createApp } from "./app.js";
 import {
   LinkMapResolver,
   LocalTimeZoneLookup,
-  PhotonGeocoding,
+  NominatimGeocoding,
+  createWorkersGeocodingCache,
+  createWorkersRequestGate,
   StraightLineEstimator,
 } from "./modules/lugares/index.js";
 import { NeonAuthProvider } from "./modules/identidad/index.js";
@@ -28,8 +30,14 @@ import {
 import { API_VERSION } from "./platform/version.js";
 import { createSentryErrorReporter, withSentryRequest } from "./platform/sentry-error-reporter.js";
 
-/** Photon es un servicio público de uso justo: si no responde en 4 s, la búsqueda falla. */
-const PHOTON_TIMEOUT_MS = 4000;
+/** Nominatim es un servicio público de uso justo: si no responde en 4 s, la búsqueda falla. */
+const GEOCODER_TIMEOUT_MS = 4000;
+
+/**
+ * Identifica la app ante Nominatim (su política lo exige), con un contacto público y sin datos
+ * personales.
+ */
+const GEOCODER_USER_AGENT = `TravelTrovel/${API_VERSION} (+https://github.com/Jerreramarcia/traveltrovel)`;
 
 type Handler = {
   fetch(request: Request, env: Record<string, unknown>, ctx: ExecutionContext): Promise<Response>;
@@ -126,11 +134,17 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
         // El repositorio usa la conexión de esta petición (en Workers no se comparte entre
         // peticiones), así que el resolvedor, que no guarda nada, se arma aquí y no por isolate.
         const profileRepository = new DrizzleProfileRepository(database.db);
-        const geocoding = new PhotonGeocoding({
-          baseUrl: config.photonUrl,
+        const geocoderBinding = env["RATE_LIMIT_GEOCODER"] as RateLimitBinding | undefined;
+        // Sin el límite global no se llama a Nominatim: es un error de configuración.
+        if (!geocoderBinding) throw new Error("Falta el binding RATE_LIMIT_GEOCODER");
+        const cache = createWorkersGeocodingCache();
+        const geocoding = new NominatimGeocoding({
+          baseUrl: config.geocoderUrl,
           fetch: (input, init) => fetch(input, init),
-          userAgent: `TravelTrovel/${API_VERSION}`,
-          timeoutMs: PHOTON_TIMEOUT_MS,
+          userAgent: GEOCODER_USER_AGENT,
+          timeoutMs: GEOCODER_TIMEOUT_MS,
+          gate: createWorkersRequestGate(geocoderBinding),
+          ...(cache ? { cache } : {}),
         });
         const app = buildApp({
           config,

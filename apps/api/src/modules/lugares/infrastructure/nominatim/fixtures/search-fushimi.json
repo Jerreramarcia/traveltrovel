@@ -1,0 +1,52 @@
+[
+  {
+    "place_id": 301234567,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "way",
+    "osm_id": 96291583,
+    "lat": "34.9675192",
+    "lon": "135.7797101",
+    "category": "amenity",
+    "type": "place_of_worship",
+    "place_rank": 30,
+    "importance": 0.55,
+    "addresstype": "amenity",
+    "name": "伏見稲荷大社",
+    "display_name": "伏見稲荷大社, 深草藪之内町, 伏見区, 京都市, 京都府, 612-0882, 日本",
+    "address": {
+      "amenity": "伏見稲荷大社",
+      "suburb": "深草藪之内町",
+      "city_district": "伏見区",
+      "city": "京都市",
+      "province": "京都府",
+      "postcode": "612-0882",
+      "country": "日本",
+      "country_code": "jp"
+    },
+    "boundingbox": ["34.9660000", "34.9690000", "135.7780000", "135.7810000"]
+  },
+  {
+    "place_id": 301234568,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "node",
+    "osm_id": 5551212,
+    "lat": "34.9660001",
+    "lon": "135.7700002",
+    "category": "highway",
+    "type": "bus_stop",
+    "place_rank": 30,
+    "importance": 0.2,
+    "addresstype": "highway",
+    "name": "",
+    "display_name": "稲荷山, 本町, 伏見区, 京都市, 京都府, 日本",
+    "address": {
+      "road": "稲荷山",
+      "house_number": "12",
+      "suburb": "本町",
+      "city": "京都市",
+      "country": "日本",
+      "country_code": "jp"
+    },
+    "boundingbox": ["34.9659", "34.9661", "135.7699", "135.7701"]
+  }
+]

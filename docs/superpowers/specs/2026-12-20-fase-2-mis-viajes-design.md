@@ -150,6 +150,8 @@ Sin tablas propias en esta fase: la parada guarda una copia del sitio, así que 
 
 **Atribución**: la licencia ODbL de OpenStreetMap exige mostrar «© OpenStreetMap» donde se ven resultados de búsqueda; además, «Búsqueda: Photon».
 
+> **Actualización (2026-12-21):** el adaptador de `Geocoding` pasó de Photon a Nominatim porque Photon rechaza las conexiones desde Cloudflare Workers; la búsqueda ya no es al escribir, sino al pulsar «Buscar». Ver «Cambio a Nominatim» en `docs/adr/0004-lugares-photon-y-traslados.md`. El texto de arriba se conserva como histórico.
+
 ### 7.4 La app
 
 - Pantallas: las de §2. Los bocetos cuentan flujos, no textos de relleno.
