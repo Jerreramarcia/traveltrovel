@@ -1,0 +1,39 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { ScreenHeader } from "./ScreenHeader";
+
+describe("ScreenHeader", () => {
+  it("el título es una cabecera", async () => {
+    await render(<ScreenHeader title="Ajustes" backLabel="Volver" />);
+    expect(screen.getByRole("header", { name: "Ajustes" })).toBeTruthy();
+  });
+
+  it("atrás es un botón con la etiqueta de backLabel y llama a onBack", async () => {
+    const onBack = jest.fn();
+    await render(<ScreenHeader title="Ajustes" backLabel="Volver" onBack={onBack} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Volver" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("sin onBack no pinta el botón atrás", async () => {
+    await render(<ScreenHeader title="Ajustes" backLabel="Volver" />);
+    expect(screen.queryByRole("button", { name: "Volver" })).toBeNull();
+  });
+
+  it("la acción es un botón con su etiqueta y llama a onPress", async () => {
+    const onPress = jest.fn();
+    await render(
+      <ScreenHeader
+        title="Ficha"
+        backLabel="Volver"
+        action={{ icon: "pencil", label: "Editar", onPress }}
+      />,
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Editar" }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("recorta un título largo a una línea", async () => {
+    await render(<ScreenHeader title={"x".repeat(80)} backLabel="Volver" />);
+    expect(screen.getByText("x".repeat(80)).props.numberOfLines).toBe(1);
+  });
+});

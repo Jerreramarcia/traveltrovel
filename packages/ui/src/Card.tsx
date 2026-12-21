@@ -10,12 +10,10 @@ export function Card({ children }: CardProps) {
   return <View style={styles.card}>{children}</View>;
 }
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.background,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
+    backgroundColor: colors.white,
+    borderRadius: radius.sm,
+    padding: spacing.md,
   },
 });

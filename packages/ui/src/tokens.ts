@@ -5,12 +5,15 @@ export const colors = {
   text: "#10231F",
   accent: "#0B6E5F",
   accentLight: "#DCEFEA",
+  accentDark: "#0B4F45",
   border: "#DDE4E1",
   textSecondary: "#52625E",
   // Añadidos de los bocetos de la fase 2b.
   textBody: "#2A3B37",
   borderStrong: "#B8C7C2",
   borderInput: "#9DB1AB",
+  // Botón principal de los bocetos: mismo rojo que `danger`, con otro uso.
+  cta: "#D63A1F",
   danger: "#D63A1F",
   dangerLight: "#FCE6E1",
   warning: "#8A5A00",
@@ -47,6 +50,7 @@ export const typography = {
   heading: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 26 },
   headline: { fontFamily: fonts.heading, fontSize: 19, lineHeight: 21 },
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
+  bodyText: { fontFamily: fonts.body, fontSize: 14.5, lineHeight: 21 },
   bodyMedium: { fontFamily: fonts.bodyMedium, fontSize: 14.5, lineHeight: 20 },
   bodyStrong: { fontFamily: fonts.bodySemibold, fontSize: 15, lineHeight: 20 },
   bodySmall: { fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19 },
@@ -112,8 +116,29 @@ export function coverGradientFor(id: string): readonly [string, string] {
   return coverGradients[fnv1a(id) % coverGradients.length] as readonly [string, string];
 }
 
-export const radius = { sm: 14, md: 16, lg: 18 } as const;
+// `input` es el campo de texto (12), `pill` los botones (24) y `chip` las acciones compactas (20).
+export const radius = { input: 12, sm: 14, md: 16, lg: 18, chip: 20, pill: 24 } as const;
 
-export const controlHeight = { min: 44, default: 48 } as const;
+// `compact` son las acciones pequeñas de cabecera (40): su zona táctil se amplía con `hitSlop`.
+export const controlHeight = { compact: 40, min: 44, default: 48, row: 46 } as const;
 
-export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
+// Los intermedios (`xs2`, `sm2`…) son los espacios de 6, 10, 14, 18 y 20 que usan los bocetos.
+export const spacing = {
+  xxs: 2,
+  xs: 4,
+  xs2: 6,
+  sm: 8,
+  sm2: 10,
+  md: 12,
+  md2: 14,
+  lg: 16,
+  lg2: 18,
+  lg3: 20,
+  xl: 24,
+} as const;
+
+// Tamaños de icono de los bocetos: acciones (16), texto (18), filas y botones (20), atrás (22)
+// y estado (34).
+export const iconSize = { action: 16, text: 18, row: 20, back: 22, state: 34 } as const;
+
+export const borderWidth = { thin: 1, strong: 1.5 } as const;
