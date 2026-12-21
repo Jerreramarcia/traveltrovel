@@ -109,7 +109,7 @@ export const moveStop = async (tripId: string, stopId: string, body: StopMove) =
 
 /**
  * Sitio en un punto del mapa. Las coordenadas van en el cuerpo de un POST (nunca en la URL, que
- * Cloudflare registra) y no se guardan ni se registran. Si Photon no sabe nada ahí, el servidor
+ * Cloudflare registra) y no se guardan ni se registran. Si el geocodificador no sabe nada ahí, el servidor
  * devuelve un sitio nombrado con las coordenadas.
  */
 export const reversePlace = async (lat: number, lng: number) =>

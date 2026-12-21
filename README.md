@@ -25,9 +25,9 @@ Diseño y decisiones en `docs/` (spec en `docs/superpowers/specs/`, ADR en `docs
 
 Script del paquete de la API (no corre en el CI):
 
-| Script                                | Qué hace                                                                              |
-| ------------------------------------- | ------------------------------------------------------------------------------------- |
-| `pnpm --filter @app/api smoke:photon` | Una búsqueda contra Photon real (`PHOTON_URL`); falla si no hay resultados (ADR 0004) |
+| Script                                  | Qué hace                                                                                                                            |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter @app/api smoke:geocoder` | Una búsqueda contra Nominatim real (`GEOCODER_URL`); falla si no hay resultados. Una sola llamada: no lo lances en bucle (ADR 0004) |
 
 ## Arrancar en local
 
@@ -105,8 +105,9 @@ Secretos del CI para el contrato de `NeonAuthProvider` (job `auth-contract`, ram
 
 Búsqueda de sitios (fase 2, ADR 0004):
 
-- `PHOTON_URL`: URL https de Photon (`https://photon.komoot.io`, sin cuenta ni clave). Es una variable de `apps/api/wrangler.jsonc`, no un secreto: no va en `.dev.vars` ni se carga con `wrangler secret`. Para otra instancia de Photon, cámbiala en `wrangler.jsonc`.
+- `GEOCODER_URL`: URL https de Nominatim (`https://nominatim.openstreetmap.org`, sin cuenta ni clave). Es una variable de `apps/api/wrangler.jsonc`, no un secreto: no va en `.dev.vars` ni se carga con `wrangler secret`. Para otra instancia, cámbiala en `wrangler.jsonc`.
 - Binding `RATE_LIMIT_30` (30 peticiones por minuto): límite por persona de `buscar`, `inverso` y `enlace`. Está en `wrangler.jsonc`, en los tres entornos, y no necesita ninguna acción.
+- Binding `RATE_LIMIT_GEOCODER` (10 por 10 s, clave global fija): tope de todo el servicio hacia Nominatim, para cumplir su política de ~1 petición por segundo. También en `wrangler.jsonc`, en los tres entornos (namespace 1004, 2004 y 3004); sin él, la API no arranca la petición.
 
 Acción del usuario: configura el entorno `production` de GitHub con revisores obligatorios (Settings > Environments). Cualquiera con permiso de escritura puede subir una etiqueta `v*`, y eso despliega a producción.
 

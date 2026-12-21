@@ -5,7 +5,7 @@ const MAX_NETWORK_RETRIES = 2;
 
 /**
  * Solo se repite lo que no llegó a la API (estado 0: sin red). Cualquier respuesta con estado
- * (400, 404, 429, 503…) es definitiva: repetirla gasta cupo, golpea a Photon varias veces y
+ * (400, 404, 429, 503…) es definitiva: repetirla gasta cupo, golpea al geocodificador varias veces y
  * retrasa el aviso.
  */
 export function shouldRetry(failureCount: number, error: unknown): boolean {

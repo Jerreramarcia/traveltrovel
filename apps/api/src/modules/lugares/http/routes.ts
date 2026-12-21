@@ -20,7 +20,7 @@ import {
 
 /**
  * Búsquedas por persona: `buscar`, `inverso` y `enlace` comparten el cupo, porque las tres
- * acaban en Photon (uso justo). Debe escalar (`scaledLimit`) a un binding de `RATE_LIMIT_BINDINGS`.
+ * acaban en el geocodificador (uso justo). Debe escalar (`scaledLimit`) a un binding de `RATE_LIMIT_BINDINGS`.
  */
 export const LUGARES_RATE_POLICIES = {
   placesPerProfile: { limit: 30, windowSeconds: 60 },

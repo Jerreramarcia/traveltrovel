@@ -25,7 +25,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     environment: "local",
     databaseUrl: "postgres://x/y",
     sentryDsn: undefined,
-    photonUrl: "https://photon.test",
+    geocoderUrl: "https://nominatim.test",
     auth: {
       url: "https://ep-x.neonauth.test/neondb/auth",
       jwksUrl: "https://ep-x.neonauth.test/neondb/auth/.well-known/jwks.json",

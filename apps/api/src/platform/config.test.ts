@@ -12,7 +12,7 @@ const AUTH_ENV = {
 const BASE_ENV = {
   DATABASE_URL: "postgresql://u:p@h/db",
   ENVIRONMENT: "staging",
-  PHOTON_URL: "https://photon.test",
+  GEOCODER_URL: "https://nominatim.test",
   ...AUTH_ENV,
 };
 
@@ -35,7 +35,7 @@ describe("loadConfig", () => {
       environment: "staging",
       databaseUrl: "postgresql://u:p@h/db",
       sentryDsn: undefined,
-      photonUrl: "https://photon.test",
+      geocoderUrl: "https://nominatim.test",
       auth: {
         url: AUTH_ENV.NEON_AUTH_URL,
         jwksUrl: AUTH_ENV.NEON_AUTH_JWKS_URL,
@@ -59,14 +59,14 @@ describe("loadConfig", () => {
     for (const name of Object.keys(AUTH_ENV)) expect(message).toContain(name);
   });
 
-  it("requires PHOTON_URL to be an https URL", () => {
+  it("requires GEOCODER_URL to be an https URL", () => {
     const withoutUrl: Record<string, string> = { ...BASE_ENV };
-    delete withoutUrl.PHOTON_URL;
-    expect(() => loadConfig(withoutUrl)).toThrow(/PHOTON_URL/);
-    expect(() => loadConfig({ ...BASE_ENV, PHOTON_URL: "http://photon.test" })).toThrow(
-      /PHOTON_URL/,
+    delete withoutUrl.GEOCODER_URL;
+    expect(() => loadConfig(withoutUrl)).toThrow(/GEOCODER_URL/);
+    expect(() => loadConfig({ ...BASE_ENV, GEOCODER_URL: "http://nominatim.test" })).toThrow(
+      /GEOCODER_URL/,
     );
-    expect(() => loadConfig({ ...BASE_ENV, PHOTON_URL: "no-es-url" })).toThrow(/PHOTON_URL/);
+    expect(() => loadConfig({ ...BASE_ENV, GEOCODER_URL: "no-es-url" })).toThrow(/GEOCODER_URL/);
   });
 
   it("rejects a non-https auth URL", () => {

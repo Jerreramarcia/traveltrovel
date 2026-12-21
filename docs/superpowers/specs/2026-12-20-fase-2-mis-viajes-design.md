@@ -51,6 +51,7 @@ Bocetos: 1–3, 16–17, 20, 40, 44, 52, 69, 71, 76, 78, 96, 106–107, 142–14
 - Que cambiar las fechas borre paradas sin avisar.
 - Que alguien vea o toque un viaje que no es suyo. La decisión de acceso se toma en los casos de uso (spec §7.11).
 - Que un uso intensivo nuestro haga que Photon nos corte el servicio.
+  - *Nota (2026-12-21):* el proveedor pasó a ser Nominatim; ver «Cambio a Nominatim» en `docs/adr/0004-lugares-photon-y-traslados.md`.
 
 ## 5. Restricciones
 
@@ -69,6 +70,7 @@ Bocetos: 1–3, 16–17, 20, 40, 44, 52, 69, 71, 76, 78, 96, 106–107, 142–14
 **Buscar sitios** (decisión del usuario: «el que no requiera de pasos míos»):
 - **Elegido: Photon** (`photon.komoot.io`, datos de OpenStreetMap): gratis, sin cuenta ni clave, sugiere mientras se escribe. Peor que Google en comercios pequeños; servicio público sin garantía, de uso justo.
 - Descartado: Nominatim (su política prohíbe autocompletar y limita a 1 petición por segundo en total).
+  - *Nota (2026-12-21):* Photon rechaza las conexiones desde Cloudflare Workers, así que se adoptó Nominatim cumpliendo esa política (búsqueda al pulsar, límite global y caché); ver `docs/adr/0004-lugares-photon-y-traslados.md`.
 - Descartado: Google Places y Mapbox (tarjeta o cuenta nueva).
 
 **Zona horaria del destino**: librería de búsqueda por coordenadas dentro de la API (sin proveedor). Descartado un servicio externo de zonas horarias: no hace falta.
@@ -149,6 +151,8 @@ Sin tablas propias en esta fase: la parada guarda una copia del sitio, así que 
 **Uso justo de Photon**: la app espera 300 ms tras la última tecla y al menos 3 caracteres antes de buscar; la API limita las búsquedas por persona (cifra y binding en el plan, siguiendo `RATE_LIMIT_*` de la fase 1) y responde 429 al pasarse.
 
 **Atribución**: la licencia ODbL de OpenStreetMap exige mostrar «© OpenStreetMap» donde se ven resultados de búsqueda; además, «Búsqueda: Photon».
+
+> **Actualización (2026-12-21):** el adaptador de `Geocoding` pasó de Photon a Nominatim porque Photon rechaza las conexiones desde Cloudflare Workers; la búsqueda ya no es al escribir, sino al pulsar «Buscar». Ver «Cambio a Nominatim» en `docs/adr/0004-lugares-photon-y-traslados.md`. El texto de arriba se conserva como histórico.
 
 ### 7.4 La app
 

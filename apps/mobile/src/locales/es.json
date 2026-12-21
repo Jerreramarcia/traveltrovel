@@ -367,8 +367,9 @@
     },
     "picker": {
       "search": "Busca una ciudad o un sitio",
+      "submit": "Buscar",
       "change": "Cambiar",
-      "attribution": "© OpenStreetMap · Búsqueda: Photon",
+      "attribution": "© OpenStreetMap · Búsqueda: Nominatim",
       "searching": "Buscando…",
       "none": "Sin resultados",
       "rateLimited": "Demasiadas búsquedas seguidas. Espera un momento.",
