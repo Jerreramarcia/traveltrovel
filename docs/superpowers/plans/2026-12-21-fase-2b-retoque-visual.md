@@ -70,7 +70,7 @@
 
 ---
 
-### Tarea 1: la app arranca en web
+### Task 1: la app arranca en web
 
 **Archivos:**
 - Modificar: `apps/mobile/package.json`, con las dependencias web y el script `web`.
@@ -94,7 +94,7 @@
 - [ ] **Paso 5:** comprueba que la versión nativa no cambia: `pnpm --filter @app/mobile build` (exporta Android). Esperado: termina sin errores.
 - [ ] **Paso 6:** `pnpm test && pnpm typecheck && pnpm lint && pnpm boundaries && pnpm format:check` en verde. Haz commit con los archivos tocados.
 
-### Tarea 2: modo maqueta, comparador de capturas y centinela
+### Task 2: modo maqueta, comparador de capturas y centinela
 
 **Archivos:**
 - Crear: `apps/mobile/src/maqueta/index.ts`, que exporta `MAQUETA_CENTINELA = "MAQUETA_CENTINELA_7f3a"` y `installMaqueta(): { fetch: typeof fetch }`.
@@ -159,7 +159,7 @@ it("los datos de ejemplo cumplen los esquemas de @app/contracts", () => { /* par
   - Ejecuta `pnpm --filter @app/mobile comparar mis-viajes entrar`. Esperado: `apps/mobile/.comparar/index.html` con 2 pares.
 - [ ] **Paso 8:** las comprobaciones de las restricciones globales en verde. Haz commit.
 
-### Tarea 3: tokens, tipografía e iconos
+### Task 3: tokens, tipografía e iconos
 
 **Archivos:**
 - Modificar: `packages/ui/src/tokens.ts` y `packages/ui/src/tokens.test.ts`.
@@ -209,7 +209,7 @@ it("todo IconName tiene al menos una forma", () => { /* Object.values(icons).eve
 - [ ] **Paso 4:** `pnpm --filter @app/ui test`. Esperado: PASS. Comprueba también `pnpm --filter @app/mobile test`.
 - [ ] **Paso 5:** las comprobaciones globales en verde. Haz commit.
 
-### Tarea 4: piezas de `@app/ui`, parte 1 (cabeceras, botones, campos, filas y estados)
+### Task 4: piezas de `@app/ui`, parte 1 (cabeceras, botones, campos, filas y estados)
 
 **Archivos:**
 - Crear en `packages/ui/src/`: `ScreenHeader.tsx`, `LargeTitle.tsx`, `TextField.tsx`, `ListRow.tsx` (que también exporta `ListSection`), `StateView.tsx` y `Banner.tsx`, cada uno con su `*.test.tsx`.
@@ -249,7 +249,7 @@ it("TextField anuncia el error", () => { /* getByText(error) y accessibilityLive
 - [ ] **Paso 4:** `pnpm --filter @app/ui test`. Esperado: PASS. Revisa la pantalla de prueba en la maqueta frente a los bocetos 27 (filas), 24 (campos y botones), 54 (estado) y 44 (cabecera).
 - [ ] **Paso 5:** las comprobaciones globales en verde. Haz commit.
 
-### Tarea 5: piezas de `@app/ui`, parte 2 (pestañas, etiquetas, tarjeta de viaje y barra inferior)
+### Task 5: piezas de `@app/ui`, parte 2 (pestañas, etiquetas, tarjeta de viaje y barra inferior)
 
 **Archivos:**
 - Crear en `packages/ui/src/`: `SegmentedTabs.tsx`, `StatusBadge.tsx`, `TripCard.tsx` y `TabBar.tsx`, cada uno con su test.
@@ -300,7 +300,7 @@ Al final de las tareas 7, 8 y 10 se cierra una tanda. El controlador:
 - pide al usuario la prueba de la tanda y sigue con la siguiente tarea mientras tanto;
 - convierte lo que el usuario pida corregir en una ronda de arreglos de esa tanda.
 
-### Tarea 6: tanda 1, parte 1 (acceso y primeros pasos)
+### Task 6: tanda 1, parte 1 (acceso y primeros pasos)
 
 **Pantallas** (bocetos del spec §6):
 - `(auth)/entrar` (24);
@@ -318,7 +318,7 @@ Al final de las tareas 7, 8 y 10 se cierra una tanda. El controlador:
 - [ ] **Paso 1:** aplica el proceso común a cada pantalla.
 - [ ] **Paso 2:** `pnpm --filter @app/mobile test` en verde y las comprobaciones globales. Haz commit, uno por pantalla o por grupo pequeño.
 
-### Tarea 7: tanda 1, parte 2 (perfil y ajustes)
+### Task 7: tanda 1, parte 2 (perfil y ajustes)
 
 **Pantallas:**
 - `(tabs)/perfil` (26);
@@ -340,7 +340,7 @@ Al final de las tareas 7, 8 y 10 se cierra una tanda. El controlador:
 - [ ] **Paso 1:** aplica el proceso común.
 - [ ] **Paso 2:** las comprobaciones globales en verde. Haz commit. **Cierre de la tanda 1** (prueba del usuario en el iPhone).
 
-### Tarea 8: tanda 2 (Mis viajes)
+### Task 8: tanda 2 (Mis viajes)
 
 **Pantallas:**
 - la barra inferior `(tabs)/_layout`: `TabBar` con los iconos de los bocetos y sin `tabBarIcon: () => null`;
@@ -361,7 +361,7 @@ El estado de cada viaje en `TripCard` («En curso», «Próximo», «Pasado» o 
 - [ ] **Paso 1:** aplica el proceso común.
 - [ ] **Paso 2:** las comprobaciones globales en verde. Haz commit. **Cierre de la tanda 2.**
 
-### Tarea 9: tanda 3, parte 1 (itinerario, Timeline y parada)
+### Task 9: tanda 3, parte 1 (itinerario, Timeline y parada)
 
 **Pantallas:**
 - `viajes/[tripId]/itinerario` (52 y 96);
@@ -375,7 +375,7 @@ Las acciones de arrastrar, Subir y Bajar, y el orden y la regla de horas no camb
 - [ ] **Paso 1:** aplica el proceso común.
 - [ ] **Paso 2:** las comprobaciones globales en verde. Haz commit.
 
-### Tarea 10: tanda 3, parte 2 (añadir sitio, Hoy y estados del sistema)
+### Task 10: tanda 3, parte 2 (añadir sitio, Hoy y estados del sistema)
 
 **Pantallas:**
 - `viajes/[tripId]/sitio` (20);
@@ -395,7 +395,7 @@ La atribución «© OpenStreetMap · Búsqueda: Nominatim» sigue visible y legi
 - [ ] **Paso 2:** comprueba que nadie usa `colors`, tamaños de letra ni `fontWeight` sueltos en las pantallas. Ejecuta `rg -n "fontWeight|fontSize: [0-9]|#[0-9A-Fa-f]{6}" apps/mobile/app apps/mobile/src --glob '!**/*.test.*' --glob '!**/maqueta/**'`. Esperado: sin resultados, o cada resultado justificado en el informe.
 - [ ] **Paso 3:** las comprobaciones globales en verde. Haz commit. **Cierre de la tanda 3.**
 
-### Tarea 11: cierre
+### Task 11: cierre
 
 **Archivos:**
 - Crear: `docs/fases/fase-2b-checklist.md`. Incluye:
