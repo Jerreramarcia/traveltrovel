@@ -41,6 +41,6 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
     backgroundColor: colors.accentLight,
   },
-  optionTitle: { fontFamily: fonts.body, fontSize: 16, fontWeight: "600", color: colors.text },
+  optionTitle: { fontFamily: fonts.bodySemibold, fontSize: 16, color: colors.text },
   optionBody: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
 });

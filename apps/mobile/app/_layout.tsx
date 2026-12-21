@@ -1,5 +1,10 @@
 import "../src/lib/i18n";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
+import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
+import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
+import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
+import { SpaceGrotesk_500Medium } from "@expo-google-fonts/space-grotesk/500Medium";
+import { SpaceGrotesk_600SemiBold } from "@expo-google-fonts/space-grotesk/600SemiBold";
 import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
 import { colors, spacing, Text } from "@app/ui";
 import { focusManager, QueryClientProvider } from "@tanstack/react-query";
@@ -47,10 +52,15 @@ focusManager.setEventListener((handleFocus) => {
 const currentVersion = Constants.expoConfig?.version ?? "";
 
 export default function RootLayout() {
-  // Las claves son los nombres de familia que usan los tokens (`fonts.body`, `fonts.heading`).
+  // Las claves son los nombres de familia de `fonts` en @app/ui: cada peso es su propia familia.
   const [fontsLoaded, fontError] = useFonts({
     Inter: Inter_400Regular,
+    "Inter-Medium": Inter_500Medium,
+    "Inter-SemiBold": Inter_600SemiBold,
+    "Inter-Bold": Inter_700Bold,
     SpaceGrotesk: SpaceGrotesk_700Bold,
+    "SpaceGrotesk-Medium": SpaceGrotesk_500Medium,
+    "SpaceGrotesk-SemiBold": SpaceGrotesk_600SemiBold,
   });
   const fontsReady = fontsLoaded || fontError !== null;
 

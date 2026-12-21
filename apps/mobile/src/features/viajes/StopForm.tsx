@@ -164,7 +164,7 @@ export function StopForm(props: StopFormProps) {
 const styles = StyleSheet.create({
   form: { gap: spacing.lg },
   field: { gap: spacing.xs },
-  label: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.text },
+  label: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
   currencies: { flexDirection: "row", gap: spacing.sm },
   currency: {
     minHeight: 40,
@@ -178,5 +178,5 @@ const styles = StyleSheet.create({
   },
   currencySelected: { backgroundColor: colors.accentLight, borderColor: colors.accent },
   currencyLabel: { fontFamily: fonts.body, fontSize: 14, color: colors.text },
-  currencyLabelSelected: { fontWeight: "600", color: colors.accent },
+  currencyLabelSelected: { fontFamily: fonts.bodySemibold, color: colors.accent },
 });

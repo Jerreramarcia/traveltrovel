@@ -77,5 +77,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentLight,
   },
   budgetLabel: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
-  budgetValue: { fontFamily: fonts.body, fontSize: 16, fontWeight: "700", color: colors.text },
+  budgetValue: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text },
 });

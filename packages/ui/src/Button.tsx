@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text as NativeText } from "react-native";
-import { colors, controlHeight, fonts, radius, spacing } from "./tokens";
+import { colors, controlHeight, radius, spacing, typography } from "./tokens";
 
 export type ButtonProps = {
   label: string;
@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.accentLight, borderColor: colors.border, borderWidth: 1 },
   disabled: { opacity: 0.5 },
-  label: { fontFamily: fonts.body, fontSize: 16, fontWeight: "600" },
-  labelPrimary: { color: "#FFFFFF" },
+  label: typography.bodyStrong,
+  labelPrimary: { color: colors.white },
   labelSecondary: { color: colors.accent },
 });

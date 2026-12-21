@@ -104,5 +104,5 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   heroLine: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-  status: { fontFamily: fonts.body, fontSize: 13, fontWeight: "600", color: colors.accent },
+  status: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.accent },
 });

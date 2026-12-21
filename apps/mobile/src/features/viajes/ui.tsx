@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontFamily: fonts.body, fontSize: 15, fontWeight: "600", color: colors.text },
+  rowTitle: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.text },
   rowDanger: { color: DANGER },
   rowBody: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
   chevron: { fontSize: 20, color: colors.textSecondary },

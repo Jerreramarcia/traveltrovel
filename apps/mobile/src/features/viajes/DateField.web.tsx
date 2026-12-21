@@ -47,5 +47,5 @@ export function DateField({ label, placeholder, value, onChange, minimum, error 
 
 const styles = StyleSheet.create({
   field: { gap: spacing.xs },
-  label: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.text },
+  label: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
 });

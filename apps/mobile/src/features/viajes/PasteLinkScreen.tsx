@@ -156,6 +156,6 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
 
 const styles = StyleSheet.create({
   found: { gap: spacing.md },
-  foundTitle: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.accent },
+  foundTitle: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.accent },
   notThis: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
 });

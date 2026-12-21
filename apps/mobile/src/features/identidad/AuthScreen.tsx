@@ -47,5 +47,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xl, gap: spacing.lg },
   header: { gap: spacing.sm },
-  action: { fontFamily: fonts.body, fontSize: 15, fontWeight: "600", color: colors.accent },
+  action: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.accent },
 });

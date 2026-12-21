@@ -175,7 +175,7 @@ function failureKey(error: unknown) {
 
 const styles = StyleSheet.create({
   field: { gap: spacing.xs },
-  label: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.text },
+  label: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
   chosen: {
     flexDirection: "row",
     alignItems: "center",
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: "#FFFFFF",
   },
-  placeName: { fontFamily: fonts.body, fontSize: 15, fontWeight: "600", color: colors.text },
+  placeName: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.text },
   placeAddress: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
   attribution: { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary },
 });

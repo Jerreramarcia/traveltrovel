@@ -68,6 +68,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: "#FFFFFF",
   },
-  title: { fontFamily: fonts.body, fontSize: 16, fontWeight: "700", color: colors.text },
+  title: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text },
   body: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
 });

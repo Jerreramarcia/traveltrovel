@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   tabSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
-  tabLabel: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.text },
+  tabLabel: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
   tabLabelSelected: { color: "#FFFFFF" },
   list: { gap: spacing.md, paddingBottom: spacing.xl },
   card: {
@@ -181,6 +181,6 @@ const styles = StyleSheet.create({
   },
   cardTitle: { fontFamily: fonts.heading, fontSize: 19, color: colors.text },
   cardDates: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-  badge: { fontFamily: fonts.body, fontSize: 13, fontWeight: "600", color: colors.textSecondary },
+  badge: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.textSecondary },
   badgeOngoing: { color: colors.accent },
 });

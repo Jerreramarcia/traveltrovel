@@ -180,14 +180,13 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   label: {
-    fontFamily: fonts.body,
+    fontFamily: fonts.bodyBold,
     fontSize: 12.5,
-    fontWeight: "700",
     letterSpacing: 0.5,
     textTransform: "uppercase",
     color: colors.accent,
   },
-  name: { fontFamily: fonts.body, fontSize: 17, fontWeight: "700", color: colors.text },
+  name: { fontFamily: fonts.bodyBold, fontSize: 17, color: colors.text },
   meta: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-  leave: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.text },
+  leave: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
 });

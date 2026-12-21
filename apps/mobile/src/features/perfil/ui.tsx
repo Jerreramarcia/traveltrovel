@@ -95,11 +95,10 @@ const styles = StyleSheet.create({
   status: { gap: spacing.md },
   choices: { gap: spacing.sm },
   rowChecked: { borderColor: colors.accent, backgroundColor: colors.accentLight },
-  tick: { fontSize: 18, fontWeight: "700", color: colors.accent },
+  tick: { fontSize: 18, fontFamily: fonts.bodyBold, color: colors.accent },
   section: {
-    fontFamily: fonts.body,
+    fontFamily: fonts.bodyBold,
     fontSize: 12,
-    fontWeight: "700",
     letterSpacing: 0.8,
     color: colors.textSecondary,
     marginTop: spacing.sm,

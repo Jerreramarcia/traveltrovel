@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: "#FFFFFF",
   },
-  line: { fontFamily: fonts.body, fontSize: 15, fontWeight: "600", color: colors.text },
+  line: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.text },
   secondary: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
   notes: { fontFamily: fonts.body, fontSize: 14, color: colors.text, marginTop: spacing.sm },
   moveDay: { gap: spacing.sm },

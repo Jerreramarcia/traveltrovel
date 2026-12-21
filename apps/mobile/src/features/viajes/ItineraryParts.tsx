@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   tabSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
-  tabLabel: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.text },
+  tabLabel: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
   tabLabelSelected: { color: "#FFFFFF" },
   block: { gap: spacing.xs },
   travel: {
@@ -165,12 +165,11 @@ const styles = StyleSheet.create({
   },
   time: {
     width: 48,
-    fontFamily: fonts.body,
+    fontFamily: fonts.bodySemibold,
     fontSize: 14,
-    fontWeight: "600",
     color: colors.accent,
   },
   rowText: { flex: 1, gap: 2 },
-  name: { fontFamily: fonts.body, fontSize: 15, fontWeight: "600", color: colors.text },
+  name: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.text },
   meta: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
 });

@@ -50,9 +50,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   badge: {
     alignSelf: "flex-start",
-    fontFamily: fonts.body,
+    fontFamily: fonts.bodySemibold,
     fontSize: 12.5,
-    fontWeight: "600",
     color: "#B3261E",
     backgroundColor: "#FFFFFF",
     borderRadius: radius.sm,

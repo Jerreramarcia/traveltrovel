@@ -204,7 +204,7 @@ export function FormCodeField<T extends FieldValues>({
 
 const styles = StyleSheet.create({
   field: { gap: spacing.xs },
-  label: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.text },
+  label: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
   input: {
     minHeight: controlHeight.default,
     borderRadius: radius.md,
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   boxChecked: { backgroundColor: colors.accent, borderColor: colors.accent },
-  tick: { color: "#FFFFFF", fontWeight: "700" },
+  tick: { color: "#FFFFFF", fontFamily: fonts.bodyBold },
   checkboxText: {
     flex: 1,
     fontFamily: fonts.body,

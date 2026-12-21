@@ -41,7 +41,7 @@ function limitWidth(): void {
   const width = Number(new URLSearchParams(location?.search ?? "").get("ancho"));
   if (!Number.isFinite(width) || width <= 0 || document === undefined) return;
   const style = document.createElement("style");
-  style.textContent = `#root{width:${width}px !important;overflow-x:hidden}`;
+  style.textContent = `#root{width:${String(width)}px !important;overflow-x:hidden}`;
   document.head.appendChild(style);
 }
 
