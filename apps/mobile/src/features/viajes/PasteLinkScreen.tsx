@@ -1,5 +1,5 @@
 import { Button, colors, fonts, spacing } from "@app/ui";
-import * as Clipboard from "expo-clipboard";
+import * as Clipboard from "../../lib/clipboard";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";

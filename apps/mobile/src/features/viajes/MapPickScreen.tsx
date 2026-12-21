@@ -4,10 +4,10 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import MapView, { type Region } from "react-native-maps";
 import { FieldError, TextAction } from "../identidad";
 import { reversePlace, type Place, type Trip } from "./api";
 import { LocationPanel } from "./LocationPanel";
+import { PickMap } from "./PickMap";
 import { StopForm } from "./StopForm";
 import { roundCoordinate } from "./today";
 import { PlaceCard, TripFrame, WithTrip } from "./ui";
@@ -31,8 +31,6 @@ export function MapPickScreen({
     </WithTrip>
   );
 }
-
-const DELTA = 0.02;
 
 function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Point }) {
   const { t } = useTranslation();
@@ -123,19 +121,7 @@ function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Poin
       }}
     >
       <View style={styles.mapBox}>
-        <MapView
-          key={`${String(start.lat)},${String(start.lng)}`}
-          style={styles.map}
-          initialRegion={{
-            latitude: start.lat,
-            longitude: start.lng,
-            latitudeDelta: DELTA,
-            longitudeDelta: DELTA,
-          }}
-          onRegionChangeComplete={(region: Region) => {
-            setPin({ lat: region.latitude, lng: region.longitude });
-          }}
-        />
+        <PickMap start={start} onCenterChange={setPin} />
         <View pointerEvents="none" style={styles.pinWrap}>
           <View style={styles.pin} />
         </View>
@@ -178,7 +164,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: colors.border,
   },
-  map: { ...StyleSheet.absoluteFill },
   pinWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   pin: {
     width: 20,

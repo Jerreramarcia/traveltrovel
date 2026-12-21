@@ -1,5 +1,5 @@
 import type { paths } from "@app/contracts/client";
-import * as SecureStore from "expo-secure-store";
+import * as SecureStore from "./secureStore";
 
 /** Forma exacta de `Session` en el contrato (respuesta de `renovar`). */
 export type StoredSession =
