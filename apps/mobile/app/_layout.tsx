@@ -24,6 +24,13 @@ void SplashScreen.preventAutoHideAsync();
 
 if (appConfig.ok) initSentry(appConfig.value);
 
+// Modo maqueta (solo desarrollo web): precarga la sesión de ejemplo antes de que se cargue la
+// sesión, salvo con `?sesion=no`. El `require` dentro del `if` lo elimina Metro en producción.
+if (process.env.EXPO_PUBLIC_MAQUETA === "1") {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  (require("../src/maqueta/seed") as typeof import("../src/maqueta/seed")).seedMaqueta();
+}
+
 const queryClient = createQueryClient();
 
 // Al volver de segundo plano la app cuenta como "con foco" y se refrescan las consultas caducadas.

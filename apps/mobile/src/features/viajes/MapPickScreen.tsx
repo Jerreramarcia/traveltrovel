@@ -1,5 +1,4 @@
 import { Button, colors, fonts, radius, spacing } from "@app/ui";
-import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +8,7 @@ import { reversePlace, type Place, type Trip } from "./api";
 import { LocationPanel } from "./LocationPanel";
 import { PickMap } from "./PickMap";
 import { StopForm } from "./StopForm";
-import { roundCoordinate } from "./today";
+import { requestDeviceLocation } from "./requestDeviceLocation";
 import { PlaceCard, TripFrame, WithTrip } from "./ui";
 
 type Point = { lat: number; lng: number };
@@ -50,18 +49,11 @@ function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Poin
 
   const allowLocation = async () => {
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (!permission.granted) {
+      const here = await requestDeviceLocation();
+      if (here === null) {
         setPanel("denied");
         return;
       }
-      const { coords } = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-      const here = {
-        lat: roundCoordinate(coords.latitude),
-        lng: roundCoordinate(coords.longitude),
-      };
       setStart(here);
       setPin(here);
       setPanel("none");

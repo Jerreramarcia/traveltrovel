@@ -1,0 +1,320 @@
+[
+  {
+    "id": "entrar",
+    "ruta": "/entrar",
+    "boceto": "Login.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "crear-cuenta",
+    "ruta": "/crear-cuenta",
+    "boceto": "Registro.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "verificar",
+    "ruta": "/verificar",
+    "boceto": "VerificarCorreo.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "recuperar",
+    "ruta": "/recuperar",
+    "boceto": "RecuperarClave.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "recuperar-enviada",
+    "ruta": "/recuperar",
+    "boceto": "ClaveEnviada.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "nueva-clave",
+    "ruta": "/nueva-clave",
+    "boceto": "NuevaClave.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "clave-cambiada",
+    "ruta": "/clave-cambiada",
+    "boceto": "ExitoClave.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "primeros-pasos",
+    "ruta": "/primeros-pasos",
+    "boceto": "Onboarding.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "terminos-registro",
+    "ruta": "/mis-viajes?terminos=pendientes",
+    "boceto": "Terminos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "perfil",
+    "ruta": "/perfil",
+    "boceto": "Perfil.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "ajustes",
+    "ruta": "/ajustes",
+    "boceto": "Ajustes.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "privacidad",
+    "ruta": "/ajustes/privacidad",
+    "boceto": "Privacidad.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "editar-perfil",
+    "ruta": "/ajustes/editar-perfil",
+    "boceto": "EditarPerfil.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "correo-clave",
+    "ruta": "/ajustes/correo-clave",
+    "boceto": "CorreoClave.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "cuentas",
+    "ruta": "/ajustes/cuentas",
+    "boceto": "CuentasConectadas.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "idioma",
+    "ruta": "/ajustes/idioma",
+    "boceto": "Idioma.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "moneda",
+    "ruta": "/ajustes/moneda",
+    "boceto": "Moneda.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "notificaciones",
+    "ruta": "/ajustes/notificaciones",
+    "boceto": "AjustesNotif.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "ajustes-legal",
+    "ruta": "/ajustes/legal",
+    "boceto": "TerminosUso.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "legal-terminos-uso",
+    "ruta": "/legal/terminos-uso",
+    "boceto": "TerminosUso.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "legal-terminos-compra",
+    "ruta": "/legal/terminos-compra",
+    "boceto": "TerminosCompra.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "legal-privacidad",
+    "ruta": "/legal/privacidad",
+    "boceto": "PoliticaPrivacidad.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "legal-cookies",
+    "ruta": "/legal/cookies",
+    "boceto": "Cookies.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "descargar-datos",
+    "ruta": "/ajustes/descargar-datos",
+    "boceto": "DescargarDatos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "datos-preparando",
+    "ruta": "/ajustes/descargar-datos",
+    "boceto": "ExitoDatos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "eliminar-cuenta",
+    "ruta": "/ajustes/eliminar-cuenta",
+    "boceto": "BorrarCuenta.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "cuenta-eliminada",
+    "ruta": "/ajustes/cuenta-eliminada",
+    "boceto": "CuentaBorrada.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "barra-pestanas",
+    "ruta": "/perfil",
+    "boceto": "Perfil.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "mis-viajes",
+    "ruta": "/mis-viajes",
+    "boceto": "MisViajes.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "mis-viajes-vacio",
+    "ruta": "/mis-viajes?viajes=no",
+    "boceto": "MisViajesVacio.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "descubrir",
+    "ruta": "/descubrir",
+    "boceto": "MisViajesVacio.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "guardados",
+    "ruta": "/guardados",
+    "boceto": "MisViajesVacio.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "viaje-nuevo",
+    "ruta": "/viajes/nuevo",
+    "boceto": "NuevoViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "viaje-crear",
+    "ruta": "/viajes/crear",
+    "boceto": "NuevoViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "viaje-ficha",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/ficha",
+    "boceto": "FichaViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "viaje-editar",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/editar",
+    "boceto": "FichaViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "viaje-archivar",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/archivar",
+    "boceto": "ArchivarViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "viaje-archivado",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/archivado",
+    "boceto": "ExitoArchivado.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "viaje-eliminar",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/eliminar",
+    "boceto": "EliminarViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "viaje-eliminado",
+    "ruta": "/viajes/eliminado",
+    "boceto": "ExitoEliminado.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "itinerario-editar",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/itinerario",
+    "boceto": "EditarItinerario.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "itinerario-lisboa",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000002/itinerario",
+    "boceto": "TimelineLisboa.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "timeline",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001",
+    "boceto": "Timeline.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "timeline-dia-2",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/dia/2",
+    "boceto": "TimelineDia2.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "timeline-dia-3",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/dia/3",
+    "boceto": "TimelineDia3.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "parada",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/parada/c1000000-0000-4000-8000-000000000002",
+    "boceto": "Main.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "sitio",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/sitio",
+    "boceto": "AnadirSitio.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "sitio-mapa",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/sitio-mapa",
+    "boceto": "MapaElegir.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "sitio-enlace",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/sitio-enlace",
+    "boceto": "PegarDireccion.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "hoy",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/hoy",
+    "boceto": "Hoy.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "hoy-permiso-denegado",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/hoy",
+    "boceto": "PermisoDenegado.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "estado-error",
+    "ruta": "/viajes/b1000000-0000-4000-8000-ffffffffffff",
+    "boceto": "Error.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "estados",
+    "ruta": "/viajes/b1000000-0000-4000-8000-ffffffffffff",
+    "boceto": "Estados.dc.html",
+    "sesion": true
+  }
+]

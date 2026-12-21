@@ -13,3 +13,10 @@ allowBuilds:
 
 # Falla la instalación si la versión de Node no cumple `engines` (pnpm 11 ignora .npmrc para esto).
 engineStrict: true
+
+# Una sola copia de React y de worklets: `expo` (devDependency de packages/ui) resolvería sus peers
+# sin instalar a las últimas (react-dom 19.3.1, worklets 0.14.2) y dejaría dos variaciones en el
+# lockfile junto a las que fija apps/mobile.
+overrides:
+  react-dom: 19.3.0
+  react-native-worklets: 0.13.3
