@@ -2,7 +2,7 @@ import { StyleSheet, Text as NativeText, View } from "react-native";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
-import { borderWidth, colors, iconSize, spacing, typography } from "./tokens";
+import { borderWidth, colors, iconSize, spacing, stateBadge, typography } from "./tokens";
 
 export type StateViewProps = {
   icon: IconName;
@@ -62,9 +62,9 @@ export const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg3,
   },
   badge: {
-    width: spacing.xl * 3,
-    minHeight: spacing.xl * 3,
-    borderRadius: spacing.xl * 1.5,
+    width: stateBadge.size,
+    minHeight: stateBadge.size,
+    borderRadius: stateBadge.radius,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: spacing.lg2,

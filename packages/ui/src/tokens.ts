@@ -142,3 +142,6 @@ export const spacing = {
 export const iconSize = { action: 16, text: 18, row: 20, back: 22, state: 34 } as const;
 
 export const borderWidth = { thin: 1, strong: 1.5 } as const;
+
+// Círculo del icono de las pantallas de estado (72) y su radio.
+export const stateBadge = { size: 72, radius: 36 } as const;

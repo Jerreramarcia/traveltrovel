@@ -22,5 +22,6 @@ export {
   radius,
   shadows,
   spacing,
+  stateBadge,
   typography,
 } from "./tokens";

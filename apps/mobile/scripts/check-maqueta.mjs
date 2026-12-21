@@ -1,9 +1,31 @@
-// Centinela: el bundle de producción no debe contener la maqueta. Busca la cadena centinela en
-// `dist/**` (o en el directorio del primer argumento): sale con 1 si aparece o si no hay directorio.
+// Centinela: el bundle de producción no debe contener la maqueta. Busca en `dist/**` (o en el
+// directorio del primer argumento) la cadena centinela y además cada literal de 16 o más
+// caracteres de `src/maqueta/**` (cadenas entre comillas y texto JSX, sin los tests): sale con 1 si
+// alguno aparece o si no hay directorio. Así una pieza de la maqueta que no importa el centinela
+// tampoco puede colarse.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const SENTINEL = "MAQUETA_CENTINELA_7f3a";
+const MAQUETA_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../src/maqueta");
+const MIN_LENGTH = 16;
+// Literales de la maqueta que también son legítimos en el código de la app (se comprobó que cada
+// uno aparece en código de producción). Añade uno solo si de verdad se comparte, con el motivo.
+const SHARED_LITERALS = new Set([
+  // Textos de la pantalla de pruebas `Piezas` que existen tal cual en `locales/es.json`.
+  "Cuentas conectadas",
+  "Explorar sin cuenta",
+  // Rutas, cabeceras y códigos del contrato de la API, que usa el cliente real.
+  "application/json",
+  "TRIP_DAYS_HAVE_STOPS",
+  "/v1/viajes/{tripId}",
+  "/v1/viajes/{tripId}/paradas",
+  "/v1/viajes/{tripId}/paradas/{stopId}",
+  "/v1/identidad/renovar",
+  // Nombre de campo de la respuesta de paradas, que lee el código de viajes.
+  "travelFromPrevious",
+]);
 const dir = resolve(process.argv[2] ?? "dist");
 
 if (!existsSync(dir) || !statSync(dir).isDirectory()) {
@@ -19,12 +41,35 @@ function* files(folder) {
   }
 }
 
-const needle = Buffer.from(SENTINEL);
+// Literales entre comillas y texto JSX de la maqueta (sin `*.test.*`).
+function maquetaLiterals() {
+  const found = new Set();
+  const quoted = /"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g;
+  const jsxText = />([^<>{}=\n][^<>{}]*)</g;
+  for (const file of files(MAQUETA_DIR)) {
+    if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) continue;
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(quoted)) {
+      const text = match[1] ?? match[2] ?? match[3] ?? "";
+      if (!text.includes("${") && !text.includes("\\")) found.add(text);
+    }
+    for (const match of source.matchAll(jsxText)) found.add(match[1].trim());
+  }
+  return [...found].filter((text) => text.length >= MIN_LENGTH && !SHARED_LITERALS.has(text));
+}
+
+const needles = [SENTINEL, ...maquetaLiterals()].map((text) => ({
+  text,
+  bytes: Buffer.from(text),
+}));
 const leaks = [];
 let scanned = 0;
 for (const file of files(dir)) {
   scanned += 1;
-  if (readFileSync(file).includes(needle)) leaks.push(file);
+  const content = readFileSync(file);
+  for (const needle of needles) {
+    if (content.includes(needle.bytes)) leaks.push({ file, text: needle.text });
+  }
 }
 
 if (scanned === 0) {
@@ -32,8 +77,10 @@ if (scanned === 0) {
   process.exit(1);
 }
 if (leaks.length > 0) {
-  console.error(`check:maqueta: la maqueta se ha colado en el bundle (${SENTINEL}) en:`);
-  for (const file of leaks) console.error(`  ${file}`);
+  console.error(`check:maqueta: la maqueta se ha colado en el bundle en:`);
+  for (const { file, text } of leaks) console.error(`  ${file}: "${text}"`);
   process.exit(1);
 }
-console.log(`check:maqueta: bien, ${SENTINEL} no aparece en ${scanned} archivos de ${dir}.`);
+console.log(
+  `check:maqueta: bien, ni ${SENTINEL} ni ${needles.length - 1} literales de la maqueta aparecen en ${scanned} archivos de ${dir}.`,
+);
