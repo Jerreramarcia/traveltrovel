@@ -19,6 +19,8 @@ export const colors = {
   warning: "#8A5A00",
   warningLight: "#FBEFD0",
   white: "#FFFFFF",
+  // Fondo de la etiqueta neutra (boceto 16).
+  neutralLight: "#E4EAE8",
   overlay: "rgba(16,35,31,.8)",
   overlayLight: "rgba(16,35,31,.25)",
 } as const;
@@ -100,7 +102,7 @@ export const coverGradientPoints = {
 } as const;
 
 // Degradado para que el texto se lea sobre la portada (`to top`, de transparente a oscuro).
-export const coverScrim = ["rgba(16,35,31,0)", "rgba(16,35,31,.8)"] as const;
+export const coverScrim = ["rgba(16,35,31,0)", "rgba(16,35,31,.88)"] as const;
 
 // FNV-1a de 32 bits: el mismo id da siempre la misma portada.
 function fnv1a(text: string): number {
@@ -125,6 +127,7 @@ export const controlHeight = { compact: 40, min: 44, default: 48, row: 46 } as c
 // Los intermedios (`xs2`, `sm2`…) son los espacios de 6, 10, 14, 18 y 20 que usan los bocetos.
 export const spacing = {
   xxs: 2,
+  xxs2: 3,
   xs: 4,
   xs2: 6,
   sm: 8,
@@ -138,10 +141,14 @@ export const spacing = {
 } as const;
 
 // Tamaños de icono de los bocetos: acciones (16), texto (18), filas y botones (20), atrás (22)
-// y estado (34).
-export const iconSize = { action: 16, text: 18, row: 20, back: 22, state: 34 } as const;
+// pestañas (24) y estado (34).
+export const iconSize = { action: 16, text: 18, row: 20, back: 22, tab: 24, state: 34 } as const;
 
 export const borderWidth = { thin: 1, strong: 1.5 } as const;
 
 // Círculo del icono de las pantallas de estado (72) y su radio.
 export const stateBadge = { size: 72, radius: 36 } as const;
+
+// Medidas de piezas grandes de los bocetos: barra inferior (72), portada de viaje (134) y la
+// capa oscura de su parte baja (83). Se usan como `minHeight`.
+export const layout = { tabBar: 72, tripCard: 134, tripCardScrim: 83 } as const;

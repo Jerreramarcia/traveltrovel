@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import Svg, { Circle, Line, Path, Polygon, Polyline, Rect } from "react-native-svg";
 import { type IconName, type IconShape, icons } from "./icons";
 import { colors } from "./tokens";
@@ -38,22 +39,23 @@ function renderShape(shape: IconShape, key: number) {
   }
 }
 
-// Decorativo: se oculta a la accesibilidad. La etiqueta vive en el control que lo contiene.
+// Decorativo: se oculta a la accesibilidad desde un View (en web, `importantForAccessibility` en el
+// Svg llegaría al DOM como atributo desconocido). La etiqueta vive en el control que lo contiene.
 export function Icon({ name, size = 24, color = colors.text, strokeWidth = 1.8 }: IconProps) {
   return (
-    <Svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      {icons[name].map(renderShape)}
-    </Svg>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {icons[name].map(renderShape)}
+      </Svg>
+    </View>
   );
 }

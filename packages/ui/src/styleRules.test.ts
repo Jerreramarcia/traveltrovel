@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { StyleSheet } from "react-native";
 import { coverGradients, fonts, typography } from "./tokens";
 
 describe("reglas de estilo", () => {
@@ -30,5 +31,30 @@ describe("fuentes de las piezas", () => {
         usesFontWeight: fs.readFileSync(path.join(dir, name), "utf8").includes("fontWeight"),
       }).toEqual({ name, usesFontWeight: false });
     }
+  });
+});
+
+describe("alturas de las piezas", () => {
+  // Rayas decorativas sin texto: su altura es el grosor del borde.
+  const decorativas = new Set(["divider"]);
+
+  it("ninguna pieza con texto usa height fija (texto grande del sistema): minHeight", () => {
+    const dir = __dirname;
+    const sources = fs
+      .readdirSync(dir)
+      .filter((name) => /\.tsx$/.test(name) && !/\.test\.tsx$/.test(name));
+    let revisadas = 0;
+    for (const name of sources) {
+      const mod = jest.requireActual<{ styles?: Record<string, unknown> }>(path.join(dir, name));
+      if (!mod.styles) continue;
+      revisadas += 1;
+      for (const [key, style] of Object.entries(mod.styles)) {
+        if (decorativas.has(key)) continue;
+        const flat = StyleSheet.flatten(style as object) as Record<string, unknown>;
+        expect({ name, key, height: flat.height }).toEqual({ name, key, height: undefined });
+      }
+    }
+    // Todas las piezas con estilos exportados: Button, Card, ListRow, ScreenHeader…
+    expect(revisadas).toBeGreaterThanOrEqual(10);
   });
 });

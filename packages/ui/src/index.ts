@@ -7,6 +7,10 @@ export { ScreenHeader, type ScreenHeaderProps } from "./ScreenHeader";
 export { StateView, type StateViewProps } from "./StateView";
 export { TextField, type TextFieldProps } from "./TextField";
 export { Text, type TextProps } from "./Text";
+export { SegmentedTabs, type SegmentedTabsProps } from "./SegmentedTabs";
+export { StatusBadge, type StatusBadgeProps, type StatusTone } from "./StatusBadge";
+export { TabBar, type TabBarProps } from "./TabBar";
+export { TripCard, type TripCardProps } from "./TripCard";
 export { Icon, type IconProps } from "./Icon";
 export { icons, type IconName, type IconShape } from "./icons";
 export {
@@ -18,6 +22,7 @@ export {
   coverGradients,
   coverScrim,
   fonts,
+  layout,
   iconSize,
   radius,
   shadows,

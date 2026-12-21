@@ -7,17 +7,22 @@ import {
   ListRow,
   ListSection,
   ScreenHeader,
+  SegmentedTabs,
   spacing,
   StateView,
+  StatusBadge,
+  TabBar,
   Text,
   TextField,
+  TripCard,
 } from "@app/ui";
 import { useLocalSearchParams } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 // Pantalla de prueba de las piezas de @app/ui. `?vista=` elige una composición que imita un
-// boceto (filas = 27 Ajustes, campos = 24 Entrar, estado = 54 Éxito, cabecera = 44 Ficha) y sin
+// boceto (filas = 27 Ajustes, campos = 24 Entrar, estado = 54 Éxito, cabecera = 44 Ficha, viajes = 16 Mis viajes,
+// dias = 2 Timeline, barra = barra inferior de 16/26) y sin
 // ella se ven todas las variantes. Se borra en la tarea 10.
 const noop = () => {};
 
@@ -120,6 +125,115 @@ function Cabecera() {
   );
 }
 
+function Viajes() {
+  const [filtro, setFiltro] = useState("all");
+  return (
+    <>
+      <LargeTitle
+        title="Mis viajes"
+        action={{ label: "Nuevo viaje", icon: "plus", onPress: noop }}
+      />
+      <SegmentedTabs
+        items={[
+          { value: "all", label: "Todos" },
+          { value: "upcoming", label: "Próximos" },
+          { value: "past", label: "Pasados" },
+        ]}
+        value={filtro}
+        onChange={setFiltro}
+      />
+      <View style={styles.gap} />
+      <View style={styles.items}>
+        <TripCard
+          id="kioto"
+          title="Kioto"
+          dates="14–17 oct 2026"
+          subtitle="Plan de Marta R. · día 1 de 3"
+          badge={{ label: "En curso", tone: "accent" }}
+          onPress={noop}
+        />
+        <TripCard
+          id="lisboa"
+          title="Lisboa"
+          dates="14–17 feb 2027"
+          subtitle="Sin plan todavía"
+          badge={{ label: "Faltan 58 días", tone: "neutral" }}
+          onPress={noop}
+        />
+        <TripCard
+          id="roma"
+          title="Roma"
+          dates="jun 2024"
+          subtitle="Importado desde tus fotos"
+          badge={{ label: "Borrador", tone: "danger" }}
+          onPress={noop}
+        />
+        <TripCard
+          id="largo"
+          title={"Un viaje con un nombre larguísimo por toda la costa del Mediterráneo oriental"}
+          dates="1–30 sep 2027"
+          subtitle={"Subtítulo muy largo que no cabe en una sola línea de la tarjeta de viaje"}
+          badge={{ label: "Aviso", tone: "warning" }}
+          onPress={noop}
+        />
+      </View>
+    </>
+  );
+}
+
+function Dias() {
+  const [dia, setDia] = useState("1");
+  return (
+    <SegmentedTabs
+      variant="underline"
+      items={[
+        { value: "1", label: "Día 1" },
+        { value: "2", label: "Día 2" },
+        { value: "3", label: "Día 3" },
+      ]}
+      value={dia}
+      onChange={setDia}
+    />
+  );
+}
+
+const rutas = [
+  { key: "descubrir", name: "descubrir" },
+  { key: "guardados", name: "guardados" },
+  { key: "mis-viajes", name: "mis-viajes" },
+  { key: "perfil", name: "perfil" },
+];
+const titulos: Record<string, { options: { title: string } }> = {
+  descubrir: { options: { title: "Descubrir" } },
+  guardados: { options: { title: "Guardados" } },
+  "mis-viajes": { options: { title: "Mis viajes" } },
+  perfil: { options: { title: "Perfil" } },
+};
+
+function Barra() {
+  const [indice, setIndice] = useState(2);
+  return (
+    <View style={styles.barra}>
+      <TabBar
+        state={{ index: indice, routes: rutas }}
+        descriptors={titulos}
+        navigation={{
+          navigate: (nombre) => {
+            setIndice(rutas.findIndex((r) => r.name === nombre));
+          },
+        }}
+        icons={{
+          descubrir: "compass",
+          guardados: "bookmark",
+          "mis-viajes": "suitcase",
+          perfil: "user",
+        }}
+        bottomInset={0}
+      />
+    </View>
+  );
+}
+
 function Todas() {
   const [texto, setTexto] = useState("");
   return (
@@ -155,6 +269,12 @@ function Todas() {
           action={{ label: "Reintentar", onPress: noop }}
         />
       </Seccion>
+      <Seccion titulo="Etiquetas">
+        <StatusBadge label="En curso" tone="accent" />
+        <StatusBadge label="Faltan 58 días" tone="neutral" />
+        <StatusBadge label="Aviso" tone="warning" />
+        <StatusBadge label="Borrador" tone="danger" />
+      </Seccion>
       <Seccion titulo="Filas">
         <ListSection>
           <ListRow label="Español" trailing="check" onPress={noop} />
@@ -187,10 +307,16 @@ export function Piezas() {
       <Estado />
     ) : vista === "cabecera" ? (
       <Cabecera />
+    ) : vista === "viajes" ? (
+      <Viajes />
+    ) : vista === "dias" ? (
+      <Dias />
+    ) : vista === "barra" ? (
+      <Barra />
     ) : (
       <Todas />
     );
-  if (vista === "estado") {
+  if (vista === "estado" || vista === "barra") {
     return <View style={styles.pantalla}>{contenido}</View>;
   }
   return (
@@ -206,4 +332,5 @@ const styles = StyleSheet.create({
   seccion: { marginBottom: spacing.lg },
   gap: { height: spacing.sm },
   items: { gap: spacing.sm },
+  barra: { flex: 1, justifyContent: "flex-end" },
 });
