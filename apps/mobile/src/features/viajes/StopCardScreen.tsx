@@ -31,7 +31,11 @@ import { useDeleteStop, useMoveStop } from "./useTrips";
 
 /** Tarjeta de una parada: sus datos, abrirla en Mapas, editarla, moverla de día o eliminarla. */
 export function StopCardScreen({ tripId, stopId }: { tripId: string; stopId: string }) {
-  return <WithTrip tripId={tripId}>{(trip) => <Card trip={trip} stopId={stopId} />}</WithTrip>;
+  return (
+    <WithTrip tripId={tripId} refreshable>
+      {(trip) => <Card trip={trip} stopId={stopId} />}
+    </WithTrip>
+  );
 }
 
 function Card({ trip, stopId }: { trip: Trip; stopId: string }) {

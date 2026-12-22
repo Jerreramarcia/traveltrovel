@@ -116,19 +116,23 @@ export function QueryFailure({ error, onRetry }: { error: unknown; onRetry: () =
 /** Pinta `children` con el viaje cargado; mientras carga o si falla, un estado a pantalla completa. */
 export function WithTrip({
   tripId,
+  refreshable = false,
   children,
 }: {
   tripId: string;
+  /** Con «deslizar para recargar» y recarga al volver: solo las pantallas de lectura. */
+  refreshable?: boolean;
   children: (trip: Trip) => ReactNode;
 }) {
   const query = useTrip(tripId);
   const { refetch } = query;
   const refresh = usePullToRefresh([refetch]);
   // Al volver de editar o de otra pantalla el viaje se pide de nuevo.
-  useRefetchOnFocus(refetch);
+  // Sin cancelar: si el hijo ya invalidó la consulta y se está pidiendo, no se repite la petición.
+  useRefetchOnFocus(() => (refreshable ? refetch({ cancelRefetch: false }) : undefined));
   if (query.data !== undefined) {
     return (
-      <TripRefreshContext.Provider value={refresh}>
+      <TripRefreshContext.Provider value={refreshable ? refresh : null}>
         {children(query.data)}
       </TripRefreshContext.Provider>
     );

@@ -33,7 +33,8 @@ export function TripsListScreen() {
   const clearance = useTabBarClearance();
   const { refetch } = query;
   const refresh = usePullToRefresh([refetch]);
-  useRefetchOnFocus(refetch);
+  // Sin cancelar una petición en curso (p. ej. la de tras crear un viaje).
+  useRefetchOnFocus(() => refetch({ cancelRefetch: false }));
 
   if (query.data === undefined) {
     return query.isError ? (

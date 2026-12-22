@@ -41,7 +41,11 @@ function useNow(): Date {
 
 /** «Hoy»: qué toca ahora y qué viene después, con la hora del destino (nunca la del teléfono). */
 export function TodayScreen({ tripId }: { tripId: string }) {
-  return <WithTrip tripId={tripId}>{(trip) => <Today trip={trip} />}</WithTrip>;
+  return (
+    <WithTrip tripId={tripId} refreshable>
+      {(trip) => <Today trip={trip} />}
+    </WithTrip>
+  );
 }
 
 function Today({ trip }: { trip: Trip }) {

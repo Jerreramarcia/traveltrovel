@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { refocus } from "../../lib/focusEffectMock";
 import "../../lib/i18n";
 import { installFakeApi, reply, type RecordedCall } from "../../lib/testing";
 import { ItineraryEditScreen } from "./ItineraryEditScreen";
@@ -313,6 +314,52 @@ describe("ItineraryScreen · deslizar para recargar", () => {
     await pullToRefresh();
     await waitFor(() => {
       expect(calls.filter((c) => c.key === route)).toHaveLength(before + 1);
+    });
+  });
+});
+
+describe("ItineraryScreen · recargar al volver", () => {
+  it("after a child screen invalidated the trip, refocusing adds no second request", async () => {
+    let release: () => void = () => undefined;
+    let hold = false;
+    const calls = installFakeApi({
+      [route]: async () => {
+        if (hold) await new Promise<void>((resolve) => (release = resolve));
+        return reply(200, trip());
+      },
+    });
+    const { client } = await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
+    await screen.findByText("Kioto");
+    const count = () => calls.filter((c) => c.key === route).length;
+    const before = count();
+
+    // El hijo edita: invalida y la consulta activa se pide al momento.
+    hold = true;
+    await act(async () => {
+      void client.invalidateQueries({ queryKey: ["viajes", TRIP_ID] });
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(count()).toBe(before + 1);
+    });
+    // Al volver la pantalla recupera el foco: no repite la petición en curso.
+    await act(async () => {
+      refocus();
+      await Promise.resolve();
+    });
+    release();
+    await waitFor(() => {
+      expect(count()).toBe(before + 1);
+    });
+
+    // Un foco sin nada en curso sí pide.
+    hold = false;
+    await act(async () => {
+      refocus();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(count()).toBe(before + 2);
     });
   });
 });

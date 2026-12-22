@@ -10,7 +10,11 @@ import { TripScreen, WithTrip } from "./ui";
 
 /** Itinerario del viaje en lectura: una pestaña por día y sus paradas en orden. */
 export function ItineraryScreen({ tripId }: { tripId: string }) {
-  return <WithTrip tripId={tripId}>{(trip) => <Itinerary trip={trip} />}</WithTrip>;
+  return (
+    <WithTrip tripId={tripId} refreshable>
+      {(trip) => <Itinerary trip={trip} />}
+    </WithTrip>
+  );
 }
 
 function Itinerary({ trip }: { trip: Trip }) {

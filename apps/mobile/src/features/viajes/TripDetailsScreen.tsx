@@ -22,7 +22,11 @@ import { useReopenTrip } from "./useTrips";
 
 /** Ficha del viaje: portada, fechas y destino, y las acciones de editar, archivar y eliminar. */
 export function TripDetailsScreen({ tripId }: { tripId: string }) {
-  return <WithTrip tripId={tripId}>{(trip) => <Details trip={trip} />}</WithTrip>;
+  return (
+    <WithTrip tripId={tripId} refreshable>
+      {(trip) => <Details trip={trip} />}
+    </WithTrip>
+  );
 }
 
 function Details({ trip }: { trip: Trip }) {
