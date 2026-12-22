@@ -592,7 +592,8 @@
       "stateStart": "ida",
       "stateEnd": "vuelta",
       "stateWithin": "en el rango",
-      "hint": "Toca el día de ida y luego el de vuelta."
+      "hint": "Toca el día de ida y luego el de vuelta.",
+      "sameDay": "Viaje de un día"
     }
   }
 }

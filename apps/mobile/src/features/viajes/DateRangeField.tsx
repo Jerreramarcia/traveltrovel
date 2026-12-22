@@ -40,6 +40,8 @@ type DateRangeFieldProps = {
 
 // Cada casilla del calendario mide 44 (zona táctil mínima); el borde redondeado, la mitad.
 const CELL = controlHeight.min;
+// En móviles estrechos (320) cada columna mide unos 36: 4 de cada lado completan los 44.
+export const CELL_HIT_SLOP = { left: spacing.xs, right: spacing.xs } as const;
 
 /** Un solo calendario para elegir el día de ida y el de vuelta: dos toques. */
 export function DateRangeField({
@@ -102,7 +104,11 @@ export function DateRangeField({
             }}
           />
         </View>
-        <View style={styles.week}>
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={styles.week}
+        >
           {WEEKDAY_INITIALS.map((initial, index) => (
             <NativeText key={index} style={styles.weekday}>
               {initial}
@@ -132,6 +138,7 @@ export function DateRangeField({
                   accessibilityRole="button"
                   accessibilityLabel={[longDate(iso), ...state].join(", ")}
                   accessibilityState={{ selected: marked }}
+                  hitSlop={CELL_HIT_SLOP}
                   onPress={() => {
                     pick(iso);
                   }}
@@ -163,7 +170,9 @@ export function DateRangeField({
         <View style={styles.nights}>
           <Icon name="check" size={iconSize.row} color={colors.accentDark} />
           <NativeText style={styles.nightsText}>
-            {t("viajes.details.nights", { count: nights })}
+            {nights === 0
+              ? t("viajes.range.sameDay")
+              : t("viajes.details.nights", { count: nights })}
           </NativeText>
         </View>
       ) : null}

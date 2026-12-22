@@ -1,59 +1,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { daysBetween } from "@app/shared";
 import { Button, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { FieldError, FormTextField } from "../identidad";
 import type { Place, Trip, TripPatch } from "./api";
 import { DateRangeField } from "./DateRangeField";
 import { DestinationPicker } from "./DestinationPicker";
 import { listDays } from "./tripDates";
+import { tripFormSchema, type TripFormInput, type TripFormOutput } from "./tripFormSchema";
 import { TripScreen, WithTrip } from "./ui";
 import { useCreateTrip, useUpdateTrip } from "./useTrips";
 import { uuidv7 } from "./uuid";
 
-const MAX_DAYS = 90;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-// Los mensajes de error son claves de `viajes.form.*`: el formulario las traduce.
-const schema = z
-  .object({
-    name: z.string().trim().min(1, "nameInvalid").max(80, "nameInvalid"),
-    // `z.any` y no `z.custom`: este no aborta, así el error de fechas sale a la vez que el del destino.
-    destination: z
-      .any()
-      .refine((value) => typeof value === "object" && value !== null, "destinationRequired")
-      .transform((value) => value as Place),
-    startDate: z
-      .string()
-      .trim()
-      .pipe(z.iso.date({ error: "dateInvalid" })),
-    endDate: z
-      .string()
-      .trim()
-      .pipe(z.iso.date({ error: "dateInvalid" })),
-  })
-  .check((ctx) => {
-    const { startDate, endDate } = ctx.value;
-    // Solo se comparan fechas bien escritas; las demás ya llevan su propio error.
-    if (!DATE.test(startDate.trim()) || !DATE.test(endDate.trim())) return;
-    const days = daysBetween(startDate.trim(), endDate.trim()) + 1;
-    if (days < 1) {
-      ctx.issues.push({
-        code: "custom",
-        input: endDate,
-        path: ["endDate"],
-        message: "endBeforeStart",
-      });
-    } else if (days > MAX_DAYS) {
-      ctx.issues.push({ code: "custom", input: endDate, path: ["endDate"], message: "tooLong" });
-    }
-  });
-type Input = z.input<typeof schema>;
-type Output = z.output<typeof schema>;
+type Input = TripFormInput;
+type Output = TripFormOutput;
 
 const samePlace = (a: Place, b: Place) =>
   a.name === b.name &&
@@ -82,7 +44,7 @@ function TripForm({ trip }: { trip?: Trip }) {
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<Input, unknown, Output>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(tripFormSchema),
     defaultValues: {
       name: trip?.name ?? "",
       destination: trip?.destination,
