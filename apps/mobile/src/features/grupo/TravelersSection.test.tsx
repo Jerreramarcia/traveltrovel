@@ -3,6 +3,7 @@ import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
 import { TripDetailsScreen } from "../viajes";
 import { renderApp, travelersFixture, TRIP_ID, tripFixture } from "./testing";
+import { LeaveTripRow } from "./LeaveTripRow";
 import { TravelersSection } from "./TravelersSection";
 
 jest.mock("../../lib/api");
@@ -28,7 +29,7 @@ beforeEach(() => {
 const tripRoute = `GET /v1/viajes/${TRIP_ID}`;
 const travelersRoute = `GET /v1/viajes/${TRIP_ID}/viajeros`;
 
-/** La ficha como la monta su ruta: con la sección de viajeros del viaje. */
+/** La ficha como la monta su ruta: con la sección de viajeros y «Salir del viaje». */
 async function renderFicha(role: "organizer" | "traveler" | "viewer" = "organizer") {
   const trip = tripFixture({ myRole: role });
   const calls = installFakeApi({
@@ -36,7 +37,11 @@ async function renderFicha(role: "organizer" | "traveler" | "viewer" = "organize
     [travelersRoute]: () => reply(200, travelersFixture()),
   });
   const view = await renderApp(
-    <TripDetailsScreen tripId={TRIP_ID} travelersSection={<TravelersSection trip={trip} />} />,
+    <TripDetailsScreen
+      tripId={TRIP_ID}
+      travelersSection={<TravelersSection trip={trip} />}
+      leaveRow={<LeaveTripRow tripId={TRIP_ID} />}
+    />,
   );
   return { ...view, calls };
 }

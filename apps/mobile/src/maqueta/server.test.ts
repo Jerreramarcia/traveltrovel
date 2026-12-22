@@ -52,7 +52,11 @@ const TravelersSchema = contract("Travelers") as z.ZodType<{
 }>;
 const TravelerSchema = contract("Traveler");
 const InvitationListSchema = contract("InvitationList");
-const InvitationSchema = contract("Invitation") as z.ZodType<{ url: string; role: string } | null>;
+const InvitationSchema = contract("Invitation") as z.ZodType<{
+  id: string;
+  url: string;
+  role: string;
+}>;
 
 function call(
   fetchFn: typeof fetch,
@@ -226,18 +230,18 @@ describe("maqueta", () => {
     const link = InvitationSchema.parse(
       await (await call(fetch, "PUT", `${base}/invitaciones/enlace`, { role: "viewer" })).json(),
     );
-    expect(link?.role).toBe("viewer");
-    expect(link?.url).toMatch(/\/i\/[A-Za-z0-9_-]{22}$/);
+    expect(link.role).toBe("viewer");
+    expect(link.url).toMatch(/\/i\/[A-Za-z0-9_-]{22}$/);
     const fresh = InvitationSchema.parse(
       await (await call(fetch, "POST", `${base}/invitaciones/enlace/regenerar`)).json(),
     );
-    expect(fresh?.url).not.toBe(link?.url);
+    expect(fresh.url).not.toBe(link.url);
     const created = await call(fetch, "POST", `${base}/invitaciones`, {
       inviteeName: "Carlos",
       role: "traveler",
     });
     expect(created.status).toBe(201);
-    const invitation = InvitationSchema.parse(await created.json()) as { id?: string } | null;
+    const invitation = InvitationSchema.parse(await created.json());
     const guest = await call(fetch, "POST", `${base}/viajeros/sin-cuenta`, { name: "Luis" });
     expect(guest.status).toBe(201);
     const { participantId } = TravelerSchema.parse(await guest.json()) as { participantId: string };
@@ -246,9 +250,7 @@ describe("maqueta", () => {
     );
     expect(travelers.members.map((m) => m.name)).toContain("Luis");
     expect(travelers.pending).toHaveLength(1);
-    expect(
-      (await call(fetch, "DELETE", `${base}/invitaciones/${String(invitation?.id)}`)).status,
-    ).toBe(204);
+    expect((await call(fetch, "DELETE", `${base}/invitaciones/${invitation.id}`)).status).toBe(204);
     expect((await call(fetch, "DELETE", `${base}/viajeros/${participantId}`)).status).toBe(204);
     travelers = TravelersSchema.parse(await (await call(fetch, "GET", `${base}/viajeros`)).json());
     expect(travelers.members.map((m) => m.name)).not.toContain("Luis");

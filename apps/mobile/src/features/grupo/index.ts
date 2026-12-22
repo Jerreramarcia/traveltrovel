@@ -1,4 +1,5 @@
 export { AddGuestScreen } from "./AddGuestScreen";
+export { LeaveTripRow } from "./LeaveTripRow";
 export { InvitePersonScreen } from "./InvitePersonScreen";
 export { TravelersScreen } from "./TravelersScreen";
 export { TravelersSection } from "./TravelersSection";

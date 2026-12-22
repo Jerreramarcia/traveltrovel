@@ -657,7 +657,8 @@
       "changeRoleLabel": "Cambiar el rol de {{name}}",
       "roleFor": "{{role}} para {{name}}",
       "addGuest": "Añadir a alguien sin cuenta",
-      "actionError": "No hemos podido guardar el cambio. Inténtalo de nuevo."
+      "actionError": "No hemos podido guardar el cambio. Inténtalo de nuevo.",
+      "invitationsError": "No hemos podido cargar el enlace de invitación."
     },
     "invitePerson": {
       "label": "{{trip}} · Viajeros",

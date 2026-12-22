@@ -20,6 +20,6 @@ export type StopPatch = NonNullable<
 >["content"]["application/json"];
 export type Travelers = Json<paths["/v1/viajes/{tripId}/viajeros"]["get"]["responses"][200]>;
 export type Traveler = Travelers["members"][number];
-export type Invitation = NonNullable<
-  Json<paths["/v1/viajes/{tripId}/invitaciones/enlace"]["put"]["responses"][200]>
+export type Invitation = Json<
+  paths["/v1/viajes/{tripId}/invitaciones/enlace"]["put"]["responses"][200]
 >;

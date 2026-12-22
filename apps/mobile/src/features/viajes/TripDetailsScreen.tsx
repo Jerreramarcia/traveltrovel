@@ -23,24 +23,35 @@ import { useReopenTrip } from "./useTrips";
 
 /**
  * Ficha del viaje: portada, fechas y destino, los viajeros y las acciones de editar, archivar y
- * eliminar. La sección de viajeros llega de la ruta (`viajes` no conoce `grupo`). Lo que tu rol
- * no permite no se enseña.
+ * eliminar. La sección de viajeros y la fila «Salir del viaje» llegan de la ruta (`viajes` no
+ * conoce `grupo`). Lo que tu rol no permite no se enseña.
  */
 export function TripDetailsScreen({
   tripId,
   travelersSection,
+  leaveRow,
 }: {
   tripId: string;
   travelersSection?: ReactNode;
+  /** Va entre Archivar y Eliminar, como en el boceto 44; sola si no organizas. */
+  leaveRow?: ReactNode;
 }) {
   return (
     <WithTrip tripId={tripId} refreshable>
-      {(trip) => <Details trip={trip} travelersSection={travelersSection} />}
+      {(trip) => <Details trip={trip} travelersSection={travelersSection} leaveRow={leaveRow} />}
     </WithTrip>
   );
 }
 
-function Details({ trip, travelersSection }: { trip: Trip; travelersSection: ReactNode }) {
+function Details({
+  trip,
+  travelersSection,
+  leaveRow,
+}: {
+  trip: Trip;
+  travelersSection: ReactNode;
+  leaveRow: ReactNode;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const reopen = useReopenTrip(trip.id);
@@ -102,6 +113,12 @@ function Details({ trip, travelersSection }: { trip: Trip; travelersSection: Rea
             />
           )}
           <View style={styles.divider} />
+          {leaveRow !== undefined && leaveRow !== null ? (
+            <>
+              {leaveRow}
+              <View style={styles.divider} />
+            </>
+          ) : null}
           <DetailRow
             danger
             icon="trash"
@@ -112,6 +129,8 @@ function Details({ trip, travelersSection }: { trip: Trip; travelersSection: Rea
             }}
           />
         </Group>
+      ) : leaveRow !== undefined && leaveRow !== null ? (
+        <Group>{leaveRow}</Group>
       ) : null}
       {error !== null ? <FieldError message={error} /> : null}
     </TripScreen>

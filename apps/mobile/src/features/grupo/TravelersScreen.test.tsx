@@ -52,7 +52,7 @@ const linkRoute = `PUT ${base}/invitaciones/enlace`;
 const regenerateRoute = `POST ${base}/invitaciones/enlace/regenerar`;
 const callsTo = (calls: RecordedCall[], key: string) => calls.filter((c) => c.key === key);
 
-function serve(extra: Record<string, () => Response> = {}) {
+function serve(extra: Record<string, () => Response | Promise<Response>> = {}) {
   return installFakeApi({
     [tripRoute]: () => reply(200, tripFixture()),
     [travelersRoute]: () => reply(200, travelersFixture()),
@@ -61,7 +61,7 @@ function serve(extra: Record<string, () => Response> = {}) {
   });
 }
 
-async function renderScreen(extra: Record<string, () => Response> = {}) {
+async function renderScreen(extra: Record<string, () => Response | Promise<Response>> = {}) {
   const calls = serve(extra);
   const view = await renderApp(<TravelersScreen tripId={TRIP_ID} />);
   expect(await screen.findByText("Invita a tu grupo")).toBeTruthy();
@@ -217,5 +217,86 @@ describe("TravelersScreen · recargar", () => {
     await waitFor(() => {
       expect(callsTo(calls, travelersRoute)).toHaveLength(travelers + 1);
     });
+  });
+});
+
+describe("TravelersScreen · fallos y estados", () => {
+  it("if the invitations fail, says so and «Reintentar» asks again", async () => {
+    let fail = true;
+    const calls = serve({
+      [invitationsRoute]: () =>
+        fail
+          ? reply(500, { error: { code: "INTERNAL", message: "" } })
+          : reply(200, invitationsFixture()),
+    });
+    await renderApp(<TravelersScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("No hemos podido cargar el enlace de invitación.")).toBeTruthy();
+    // La lista sigue ahí.
+    expect(screen.getByText("Tú · Juanma Herrera")).toBeTruthy();
+    fail = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("localhost:8788/i/AbCdEfGhIjKlMnOpQrStUv")).toBeTruthy();
+    expect(callsTo(calls, invitationsRoute)).toHaveLength(2);
+  });
+
+  it("if the travellers fail, says so and «Reintentar» asks again", async () => {
+    let fail = true;
+    serve({
+      [travelersRoute]: () =>
+        fail
+          ? reply(500, { error: { code: "INTERNAL", message: "" } })
+          : reply(200, travelersFixture()),
+    });
+    await renderApp(<TravelersScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("No hemos podido cargar los viajeros.")).toBeTruthy();
+    fail = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Tú · Juanma Herrera")).toBeTruthy();
+  });
+
+  it("does not say «Copiado» when the copy failed", async () => {
+    jest.mocked(setStringAsync).mockResolvedValueOnce(false);
+    await renderScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Copiar" }));
+    await waitFor(() => {
+      expect(setStringAsync).toHaveBeenCalled();
+    });
+    expect(screen.queryByRole("button", { name: "Copiado" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Copiar" })).toBeTruthy();
+  });
+
+  it("the role chips do not respond while the link change is on its way", async () => {
+    let release: () => void = () => undefined;
+    const { calls } = await renderScreen({
+      [linkRoute]: async () => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return reply(200, invitationFixture({ role: "viewer" }));
+      },
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Solo ver" }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Viajero" }).props.accessibilityState,
+      ).toMatchObject({ disabled: true });
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Viajero" }));
+    expect(callsTo(calls, linkRoute)).toHaveLength(1);
+    await act(async () => {
+      release();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Viajero" }).props.accessibilityState,
+      ).toMatchObject({ disabled: false });
+    });
+  });
+
+  it("lists pending invitations before people without account, as in the mockup", async () => {
+    await renderScreen();
+    const names = screen
+      .getAllByText(/^(Ana|Carlos|Luis · Sin cuenta)$/)
+      .map((node) => node.props.children as string);
+    expect(names).toEqual(["Ana", "Carlos", "Luis · Sin cuenta"]);
   });
 });

@@ -5,19 +5,18 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { TextAction } from "../../ui";
-import { isOrganizer, TripDetailGroup, TripDetailRow, tripQueryKey, type Trip } from "../viajes";
+import { isOrganizer, tripQueryKey, type Trip } from "../viajes";
 import type { Travelers } from "./api";
-import { Avatar, avatarColor, roleLabel, SectionLabel } from "./parts";
+import { Avatar, avatarColor, QueryErrorCard, roleLabel, SectionLabel } from "./parts";
 import { useTravelers } from "./useGroup";
 
 /**
  * Bloque «Viajeros · N + M pendientes» de la ficha (boceto 44): tú, los miembros con su rol, las
  * personas sin cuenta y las invitaciones personales pendientes. «Invitar» solo para el
- * organizador; «Salir del viaje» para todos.
+ * organizador. «Salir del viaje» es `LeaveTripRow`, que la ficha pone entre sus acciones.
  */
 export function TravelersSection({ trip }: { trip: Trip }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const query = useTravelers(trip.id);
   useReloadWithTrip(trip.id, query.refetch);
   const base = `/viajes/${trip.id}`;
@@ -27,27 +26,14 @@ export function TravelersSection({ trip }: { trip: Trip }) {
       {query.data !== undefined ? (
         <TravelersList travelers={query.data} canInvite={isOrganizer(trip)} base={base} />
       ) : query.isError ? (
-        <View style={styles.card}>
-          <NativeText style={styles.error}>{t("grupo.section.error")}</NativeText>
-          <TextAction
-            size="small"
-            label={t("grupo.section.retry")}
-            onPress={() => {
-              void query.refetch();
-            }}
-          />
-        </View>
-      ) : null}
-      <TripDetailGroup>
-        <TripDetailRow
-          icon="log-out"
-          title={t("grupo.section.leave")}
-          body={t("grupo.section.leaveBody")}
-          onPress={() => {
-            router.push(`${base}/salir`);
+        <QueryErrorCard
+          t={t}
+          message={t("grupo.section.error")}
+          onRetry={() => {
+            void query.refetch();
           }}
         />
-      </TripDetailGroup>
+      ) : null}
     </View>
   );
 }
@@ -135,7 +121,10 @@ function PersonRow({
  * Cuando la ficha recarga el viaje (deslizar o volver a la pantalla), los viajeros se piden
  * también: la ficha no conoce esta consulta, pero sí se ve que su viaje se está pidiendo.
  */
-function useReloadWithTrip(tripId: string, refetch: () => Promise<unknown>) {
+function useReloadWithTrip(
+  tripId: string,
+  refetch: (options: { cancelRefetch: boolean }) => Promise<unknown>,
+) {
   const queryClient = useQueryClient();
   useEffect(() => {
     const tripHash = hashKey(tripQueryKey(tripId));
@@ -146,7 +135,7 @@ function useReloadWithTrip(tripId: string, refetch: () => Promise<unknown>) {
         event.action.type === "fetch" &&
         event.query.queryHash === tripHash
       ) {
-        void refetch();
+        void refetch({ cancelRefetch: false });
       }
     });
   }, [queryClient, tripId, refetch]);
@@ -170,5 +159,4 @@ const styles = StyleSheet.create({
   },
   name: { ...typography.label, flex: 1, minWidth: 0, color: colors.text },
   detail: { ...typography.captionSmall, color: colors.textSecondary },
-  error: { ...typography.caption, color: colors.textSecondary },
 });

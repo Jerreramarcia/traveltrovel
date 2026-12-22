@@ -21,7 +21,7 @@ import { useGoBack } from "../../navigation/useGoBack";
 import { AppRefreshControl, AuthScreen, FieldError, TextAction } from "../../ui";
 import { formatDateRange, isOrganizer, WithTrip, type Trip } from "../viajes";
 import type { InvitableRole, Invitation, Traveler, Travelers } from "./api";
-import { Avatar, avatarColor, RoleChips, roleLabel, SectionLabel } from "./parts";
+import { Avatar, avatarColor, QueryErrorCard, RoleChips, roleLabel, SectionLabel } from "./parts";
 import { shareInvitation } from "./share";
 import {
   useCancelInvitation,
@@ -73,6 +73,15 @@ function TravelersContent({ trip }: { trip: Trip }) {
       gap={spacing.md2}
       refreshControl={<AppRefreshControl {...refresh} />}
     >
+      {organizer && invitations.isError && invitations.data === undefined ? (
+        <QueryErrorCard
+          t={t}
+          message={t("grupo.travelers.invitationsError")}
+          onRetry={() => {
+            void invitations.refetch();
+          }}
+        />
+      ) : null}
       {organizer && invitations.data !== undefined ? (
         <>
           <LinkCard tripId={trip.id} link={invitations.data.link} />
@@ -96,6 +105,14 @@ function TravelersContent({ trip }: { trip: Trip }) {
             router.push(`${base}/sin-cuenta`);
           }}
         />
+      ) : travelers.isError ? (
+        <QueryErrorCard
+          t={t}
+          message={t("grupo.section.error")}
+          onRetry={() => {
+            void travelers.refetch();
+          }}
+        />
       ) : null}
     </AuthScreen>
   );
@@ -110,11 +127,15 @@ function LinkCard({ tripId, link }: { tripId: string; link: Invitation | null })
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState(false);
+  const [pending, setPending] = useState(false);
   const role = link?.role ?? chosenRole;
 
+  // Mientras una llamada del enlace está en marcha, sus botones no responden.
   const run = async (call: () => Promise<{ ok: boolean }>) => {
     setError(false);
+    setPending(true);
     const result = await call();
+    setPending(false);
     if (!result.ok) setError(true);
   };
 
@@ -132,6 +153,7 @@ function LinkCard({ tripId, link }: { tripId: string; link: Invitation | null })
             <Pill
               label={t("grupo.travelers.createLink")}
               filled
+              disabled={pending}
               onPress={() => {
                 void run(async () => await upsert(role));
               }}
@@ -142,8 +164,8 @@ function LinkCard({ tripId, link }: { tripId: string; link: Invitation | null })
                 icon="copy"
                 label={copied ? t("grupo.travelers.copied") : t("grupo.travelers.copy")}
                 onPress={() => {
-                  void setStringAsync(link.url).then(() => {
-                    setCopied(true);
+                  void setStringAsync(link.url).then((done) => {
+                    setCopied(done);
                   });
                 }}
               />
@@ -166,6 +188,7 @@ function LinkCard({ tripId, link }: { tripId: string; link: Invitation | null })
             <Button
               size="compact"
               label={t("grupo.travelers.regenerateConfirm")}
+              disabled={pending}
               onPress={() => {
                 setConfirming(false);
                 setCopied(false);
@@ -200,6 +223,7 @@ function LinkCard({ tripId, link }: { tripId: string; link: Invitation | null })
         <RoleChips
           t={t}
           selected={role}
+          disabled={pending}
           onSelect={(next) => {
             if (link === null) setChosenRole(next);
             else if (next !== link.role) void run(async () => await upsert(next));
@@ -223,12 +247,14 @@ function Pill({
   accessibilityLabel,
   icon,
   filled = false,
+  disabled = false,
   onPress,
 }: {
   label?: string;
   accessibilityLabel?: string;
   icon?: "copy" | "share";
   filled?: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const slop = hitSlopTo44(controlHeight.compact);
@@ -237,9 +263,15 @@ function Pill({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       hitSlop={{ top: slop, bottom: slop }}
       onPress={onPress}
-      style={[styles.pill, filled ? styles.pillFilled : styles.pillOutline]}
+      style={[
+        styles.pill,
+        filled ? styles.pillFilled : styles.pillOutline,
+        disabled && styles.disabled,
+      ]}
     >
       {icon !== undefined ? <Icon name={icon} size={iconSize.action} color={color} /> : null}
       {label !== undefined ? (
@@ -297,6 +329,10 @@ function MemberList({
     const result = await call();
     if (!result.ok) setError(true);
   };
+  // Como el boceto 21: los miembros con cuenta, las invitaciones pendientes y al final las
+  // personas sin cuenta.
+  const accountMembers = travelers.members.filter((m) => m.role !== "guest");
+  const guests = travelers.members.filter((m) => m.role === "guest");
 
   return (
     <View style={styles.list}>
@@ -306,7 +342,7 @@ function MemberList({
           count: travelers.pending.length,
         })}
       />
-      {travelers.members.map((member) => (
+      {accountMembers.map((member) => (
         <MemberCard
           key={member.participantId}
           trip={trip}
@@ -359,6 +395,20 @@ function MemberList({
           </View>
         );
       })}
+      {guests.map((member) => (
+        <MemberCard
+          key={member.participantId}
+          trip={trip}
+          member={member}
+          organizer={organizer}
+          onError={() => {
+            setError(true);
+          }}
+          onRemove={() => {
+            void run(async () => await remove(member.participantId));
+          }}
+        />
+      ))}
       {error ? <FieldError message={t("grupo.travelers.actionError")} /> : null}
       {organizer ? (
         <Pressable
@@ -392,6 +442,7 @@ function MemberCard({
   const { t } = useTranslation();
   const changeRole = useChangeRole(trip.id);
   const [editing, setEditing] = useState(false);
+  const [changing, setChanging] = useState(false);
   const guest = member.role === "guest";
   const role = member.role;
   const editableRole = organizer && (role === "traveler" || role === "viewer");
@@ -418,6 +469,7 @@ function MemberCard({
           <Pill
             label={t("grupo.travelers.changeRole")}
             accessibilityLabel={t("grupo.travelers.changeRoleLabel", { name: member.name })}
+            disabled={changing}
             onPress={() => {
               setEditing((open) => !open);
             }}
@@ -440,10 +492,16 @@ function MemberCard({
           labelFor={(option) =>
             t("grupo.travelers.roleFor", { role: roleLabel(t, option), name: member.name })
           }
+          disabled={changing}
           onSelect={(next) => {
-            setEditing(false);
-            if (next === role) return;
+            if (next === role) {
+              setEditing(false);
+              return;
+            }
+            setChanging(true);
             void changeRole(member.participantId, next).then((result) => {
+              setChanging(false);
+              setEditing(false);
               if (!result.ok) onError();
             });
           }}
@@ -489,6 +547,7 @@ const styles = StyleSheet.create({
   pillOutline: { borderWidth: borderWidth.strong, borderColor: colors.text },
   pillFilled: { backgroundColor: colors.text },
   pillLabel: { ...typography.labelSmall },
+  disabled: { opacity: 0.5 },
   personRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   personField: {
     flex: 1,

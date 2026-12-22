@@ -88,6 +88,23 @@ describe("TripDetailsScreen · roles y viajeros", () => {
     expect(await screen.findByText("Sección de viajeros")).toBeTruthy();
   });
 
+  it("puts «Salir del viaje» between Archivar and Eliminar for the organizer", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture()) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} leaveRow={<Text>Fila de salir</Text>} />);
+    await screen.findByText("Fila de salir");
+    const order = screen
+      .getAllByText(/Archivar viaje|Fila de salir|Eliminar viaje/)
+      .map((node) => node.props.children as string);
+    expect(order).toEqual(["Archivar viaje", "Fila de salir", "Eliminar viaje"]);
+  });
+
+  it("without archive and delete, «Salir del viaje» goes alone in its group", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture({ myRole: "viewer" })) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} leaveRow={<Text>Fila de salir</Text>} />);
+    expect(await screen.findByText("Fila de salir")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Archivar viaje|Eliminar viaje/ })).toBeNull();
+  });
+
   it("a traveller can edit the trip but neither archive nor delete it", async () => {
     installFakeApi({ [trip]: () => reply(200, tripFixture({ myRole: "traveler" })) });
     await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);

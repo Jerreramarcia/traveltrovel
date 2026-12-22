@@ -1,6 +1,6 @@
 import type { paths } from "@app/contracts/client";
 import { getApiClient } from "../../lib/api";
-import { type ApiResult, guarded } from "../../lib/apiResult";
+import { guarded } from "../../lib/apiResult";
 
 // Llamadas del grupo de un viaje: viajeros, invitaciones y personas sin cuenta. Ninguna lanza:
 // devuelven `ApiResult`. Nunca se registra lo que viaja (nombres, contactos, enlaces).
@@ -10,12 +10,10 @@ type Json<T> = T extends { content: { "application/json": infer B } } ? B : neve
 export type Travelers = Json<paths["/v1/viajes/{tripId}/viajeros"]["get"]["responses"][200]>;
 export type Traveler = Travelers["members"][number];
 export type PendingInvitation = Travelers["pending"][number];
-// El esquema `Invitation` del contrato sale nulable (se registra con el `.nullable()` de `link`).
-// La API nunca devuelve null salvo en `link`: aquí se quita (ver `withoutNull`).
-export type Invitation = NonNullable<
-  Json<paths["/v1/viajes/{tripId}/invitaciones/enlace"]["put"]["responses"][200]>
+export type InvitationList = Json<
+  paths["/v1/viajes/{tripId}/invitaciones"]["get"]["responses"][200]
 >;
-export type InvitationList = { link: Invitation | null; pending: Invitation[] };
+export type Invitation = InvitationList["pending"][number];
 export type InvitableRole = Invitation["role"];
 export type PersonalInvitationCreate = NonNullable<
   paths["/v1/viajes/{tripId}/invitaciones"]["post"]["requestBody"]
@@ -23,9 +21,6 @@ export type PersonalInvitationCreate = NonNullable<
 export type GuestCreate = NonNullable<
   paths["/v1/viajes/{tripId}/viajeros/sin-cuenta"]["post"]["requestBody"]
 >["content"]["application/json"];
-
-/** Quita el null que el contrato añade de más a `Invitation` (ver arriba). */
-const withoutNull = <T>(result: ApiResult<unknown>) => result as ApiResult<T>;
 
 const tripParams = (tripId: string) => ({ params: { path: { tripId } } });
 
@@ -36,45 +31,37 @@ export const listTravelers = async (tripId: string) =>
 
 /** Solo el organizador: a los demás la API responde 403. */
 export const listInvitations = async (tripId: string) =>
-  withoutNull<InvitationList>(
-    await guarded(
-      async () => await getApiClient().GET("/v1/viajes/{tripId}/invitaciones", tripParams(tripId)),
-    ),
+  await guarded(
+    async () => await getApiClient().GET("/v1/viajes/{tripId}/invitaciones", tripParams(tripId)),
   );
 
 /** Crea el enlace general o le cambia el rol (mismo token). */
 export const putInvitationLink = async (tripId: string, role: InvitableRole) =>
-  withoutNull<Invitation>(
-    await guarded(
-      async () =>
-        await getApiClient().PUT("/v1/viajes/{tripId}/invitaciones/enlace", {
-          ...tripParams(tripId),
-          body: { role },
-        }),
-    ),
+  await guarded(
+    async () =>
+      await getApiClient().PUT("/v1/viajes/{tripId}/invitaciones/enlace", {
+        ...tripParams(tripId),
+        body: { role },
+      }),
   );
 
 /** Enlace general con token nuevo: el anterior deja de valer. */
 export const regenerateInvitationLink = async (tripId: string) =>
-  withoutNull<Invitation>(
-    await guarded(
-      async () =>
-        await getApiClient().POST(
-          "/v1/viajes/{tripId}/invitaciones/enlace/regenerar",
-          tripParams(tripId),
-        ),
-    ),
+  await guarded(
+    async () =>
+      await getApiClient().POST(
+        "/v1/viajes/{tripId}/invitaciones/enlace/regenerar",
+        tripParams(tripId),
+      ),
   );
 
 export const createPersonalInvitation = async (tripId: string, body: PersonalInvitationCreate) =>
-  withoutNull<Invitation>(
-    await guarded(
-      async () =>
-        await getApiClient().POST("/v1/viajes/{tripId}/invitaciones", {
-          ...tripParams(tripId),
-          body,
-        }),
-    ),
+  await guarded(
+    async () =>
+      await getApiClient().POST("/v1/viajes/{tripId}/invitaciones", {
+        ...tripParams(tripId),
+        body,
+      }),
   );
 
 export const cancelInvitation = async (tripId: string, invitationId: string) =>
