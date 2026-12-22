@@ -192,6 +192,73 @@ export function describeGroupRepositoryContract(
         expect(ids.sort()).toEqual([active.id, gone.id].sort());
       });
 
+      it("markParticipantLeft leaves only an active participant with one of those roles, once", async () => {
+        const { repo } = await create();
+        const p = newParticipant({ role: "traveler" });
+        await repo.insertParticipant(p);
+        expect(await repo.markParticipantLeft(p.id, NOW, ["organizer"])).toBe(false);
+        expect((await repo.findParticipant(p.id))?.leftAt).toBeNull();
+        expect(await repo.markParticipantLeft(p.id, NOW, ["traveler", "viewer"])).toBe(true);
+        expect((await repo.findParticipant(p.id))?.leftAt).toEqual(NOW);
+        const later = new Date(NOW.getTime() + DAY);
+        expect(await repo.markParticipantLeft(p.id, later, ["traveler"])).toBe(false);
+        expect((await repo.findParticipant(p.id))?.leftAt).toEqual(NOW);
+        expect(await repo.markParticipantLeft(nextId(), NOW, ["traveler"])).toBe(false);
+      });
+
+      it("updateParticipantRole changes only an active participant with one of those roles", async () => {
+        const { repo } = await create();
+        const tripId = nextId();
+        const tom = newParticipant({ tripId, role: "traveler" });
+        const gone = newParticipant({ tripId, role: "traveler", leftAt: NOW });
+        await repo.insertParticipant(tom);
+        await repo.insertParticipant(gone);
+        expect(await repo.updateParticipantRole(tom.id, "viewer", ["traveler", "viewer"])).toBe(
+          true,
+        );
+        expect((await repo.findParticipant(tom.id))?.role).toBe("viewer");
+        expect(await repo.updateParticipantRole(tom.id, "traveler", ["guest"])).toBe(false);
+        // Quien salió no vuelve, ni siquiera como organizador.
+        expect(await repo.updateParticipantRole(gone.id, "organizer", ["traveler"])).toBe(false);
+        expect(await repo.findParticipant(gone.id)).toMatchObject({
+          role: "traveler",
+          leftAt: NOW,
+        });
+        expect(await repo.updateParticipantRole(nextId(), "viewer", ["traveler"])).toBe(false);
+      });
+
+      it("updateParticipantRole rejects naming a second active organizer", async () => {
+        const { repo } = await create();
+        const tripId = nextId();
+        await repo.insertParticipant(newParticipant({ tripId, role: "organizer" }));
+        const tom = newParticipant({ tripId, role: "traveler" });
+        await repo.insertParticipant(tom);
+        await expect(
+          repo.updateParticipantRole(tom.id, "organizer", ["traveler"]),
+        ).rejects.toThrow();
+        expect((await repo.findParticipant(tom.id))?.role).toBe("traveler");
+      });
+
+      it("anonymizeParticipant replaces the name and drops the contact", async () => {
+        const { repo } = await create();
+        const p = newParticipant({ contact: "ana@example.com", leftAt: NOW });
+        await repo.insertParticipant(p);
+        await repo.anonymizeParticipant(p.id, "Antiguo miembro");
+        expect(await repo.findParticipant(p.id)).toEqual({
+          ...p,
+          displayName: "Antiguo miembro",
+          contact: null,
+        });
+      });
+
+      it("hasParticipants counts also who left", async () => {
+        const { repo } = await create();
+        const tripId = nextId();
+        expect(await repo.hasParticipants(tripId)).toBe(false);
+        await repo.insertParticipant(newParticipant({ tripId, leftAt: NOW }));
+        expect(await repo.hasParticipants(tripId)).toBe(true);
+      });
+
       it("reactivateParticipant reactivates only who left, once", async () => {
         const { repo } = await create();
         const later = new Date(NOW.getTime() + DAY);

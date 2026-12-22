@@ -379,6 +379,21 @@ describe("travelers routes", () => {
     expect(seen.myRole).toBe("organizer");
   });
 
+  it("a double tap on Salir answers without error and publishes MemberLeft once", async () => {
+    const ctx = await withTom();
+    const left: unknown[] = [];
+    ctx.events.subscribe("grupo.MemberLeft", (e) => {
+      left.push(e);
+      return Promise.resolve();
+    });
+    const results = await Promise.all([
+      ctx.call("POST", `${ctx.base}/salir`, ctx.tom.token, {}),
+      ctx.call("POST", `${ctx.base}/salir`, ctx.tom.token, {}),
+    ]);
+    for (const res of results) expect([204, 404]).toContain(res.status);
+    expect(left).toHaveLength(1);
+  });
+
   it("the only account member cannot leave: 409 LAST_ACCOUNT_MEMBER", async () => {
     const ctx = await setup();
     await ctx.call("POST", `${ctx.base}/viajeros/sin-cuenta`, ctx.ana.token, { name: "Pepa" });
@@ -422,6 +437,24 @@ describe("grupo subscribers and export", () => {
     expect(ctx.logged).toHaveLength(1);
     expect(JSON.stringify(ctx.logged)).not.toContain(ctx.ana.profileId);
     expect(JSON.stringify(ctx.logged)).not.toContain("Ana");
+  });
+
+  it("logs the error name of each trip that failed, without personal data", async () => {
+    const ctx = await setup();
+    ctx.groupRepository.deleteTripData = () => Promise.reject(new TypeError("caída"));
+    const event: AccountDeleted = {
+      type: "identidad.AccountDeleted",
+      occurredAt: new Date(ctx.clock.now),
+      authId: "auth-ana",
+      profileId: ctx.ana.profileId,
+    };
+    await ctx.events.publish(event);
+    expect(ctx.logged).toEqual([
+      {
+        msg: "grupo: AccountDeleted handler failed",
+        fields: { name: "AccountDeletionFailed", failures: ["TypeError"] },
+      },
+    ]);
   });
 
   it("deleting a trip deletes its participants and invitations", async () => {

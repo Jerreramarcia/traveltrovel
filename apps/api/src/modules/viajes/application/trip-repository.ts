@@ -14,6 +14,8 @@ export interface TripRepository {
   update(trip: Trip): Promise<boolean>;
   /** Borra el viaje y sus paradas. `false` si no existe. */
   delete(id: string): Promise<boolean>;
+  /** Los ids de los viajes que creó una persona, archivados incluidos. */
+  listIdsByOwner(ownerProfileId: string): Promise<string[]>;
   /** Por día y posición ascendentes. */
   getStops(tripId: string): Promise<Stop[]>;
   /** Si hay una parada con ese id en cualquier viaje (para distinguir un reintento de un choque de id). */

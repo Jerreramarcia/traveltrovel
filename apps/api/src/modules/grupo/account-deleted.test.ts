@@ -55,6 +55,7 @@ function subject() {
       deleted.push(id);
       await trips.delete(id);
     },
+    ownedTripIds: async (owner) => await trips.listIdsByOwner(owner),
     now: () => new Date(clock.now),
   };
   let n = 0;
@@ -201,16 +202,69 @@ describe("handleAccountDeleted", () => {
     const fine = tripId(2);
     await trips.insert(trip(broken, "Roto"));
     await trips.insert(trip(fine, "Bien"));
-    await join({ tripId: broken, profileId: ANA, role: "organizer" });
+    const alone = await join({
+      tripId: broken,
+      profileId: ANA,
+      role: "organizer",
+      displayName: "Ana",
+      contact: "ana@example.com",
+    });
     await join({ tripId: fine, profileId: TOM, role: "organizer" });
     const mine = await join({ tripId: fine, profileId: ANA });
     const failing: AccountDeletedDeps = {
       ...deps,
-      deleteTrip: () => Promise.reject(new Error("caída")),
+      deleteTrip: () => Promise.reject(new TypeError("caída")),
     };
 
-    await expect(handleAccountDeleted(failing, ANA)).rejects.toThrow();
+    // Solo el nombre de cada error: nada de la persona.
+    await expect(handleAccountDeleted(failing, ANA)).rejects.toMatchObject({
+      name: "AccountDeletionFailed",
+      failures: ["TypeError"],
+    });
     expect((await repo.findParticipant(mine.id))?.displayName).toBe(ANONYMOUS_MEMBER_NAME);
+    // El viaje no se pudo borrar, pero su fila ya no guarda datos personales.
+    expect(await repo.findParticipant(alone.id)).toMatchObject({
+      displayName: ANONYMOUS_MEMBER_NAME,
+      contact: null,
+    });
+  });
+
+  it("also deletes the trips it created that have no group rows at all", async () => {
+    const { deps, trips, deleted, join } = subject();
+    const legacy = tripId(1);
+    const shared = tripId(2);
+    await trips.insert(trip(legacy, "Sin organizador"));
+    await trips.insert(trip(shared, "Pasado a Tomás"));
+    // Ana lo creó, pero ya no es miembro: no se toca.
+    await join({ tripId: shared, profileId: TOM, role: "organizer" });
+    await trips.insert({ ...trip(tripId(3), "De Tomás"), ownerProfileId: TOM });
+
+    await handleAccountDeleted(deps, ANA);
+
+    expect(deleted).toEqual([legacy]);
+    expect(await trips.findById(legacy)).toBeNull();
+    expect(await trips.findById(shared)).not.toBeNull();
+    expect(await trips.findById(tripId(3))).not.toBeNull();
+  });
+
+  it("when the chosen successor leaves meanwhile it tries again and still hands over", async () => {
+    const { deps, repo, trips, published, join } = subject();
+    const id = tripId(1);
+    await trips.insert(trip(id, "Japón"));
+    const ana = await join({ tripId: id, profileId: ANA, role: "organizer" });
+    const tom = await join({ tripId: id, profileId: TOM, joinedAt: new Date(START + DAY) });
+    const update = repo.updateParticipantRole.bind(repo);
+    let calls = 0;
+    repo.updateParticipantRole = (pid, role, from) => {
+      calls += 1;
+      return calls === 1 ? Promise.resolve(false) : update(pid, role, from);
+    };
+
+    await handleAccountDeleted(deps, ANA);
+
+    expect(await repo.findParticipant(tom.id)).toMatchObject({ role: "organizer", leftAt: null });
+    expect((await repo.findParticipant(ana.id))?.leftAt).not.toBeNull();
+    expect(published.filter((e) => e.type === "grupo.OrganizerChanged")).toHaveLength(1);
   });
 });
 

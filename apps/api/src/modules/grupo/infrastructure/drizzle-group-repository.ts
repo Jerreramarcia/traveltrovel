@@ -1,8 +1,8 @@
-import { and, asc, eq, gt, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { GroupRepository, Reactivation } from "../application/group-repository.js";
 import type { Invitation } from "../domain/invitation.js";
-import type { Participant } from "../domain/participant.js";
+import type { Participant, ParticipantRole } from "../domain/participant.js";
 import { invitations, participants } from "./schema.js";
 
 type ParticipantRow = typeof participants.$inferSelect;
@@ -120,6 +120,58 @@ export class DrizzleGroupRepository implements GroupRepository {
       .returning({ id: participants.id });
     // Igual que el repositorio en memoria: actualizar lo que no existe es un error, no un no-op.
     if (rows.length === 0) throw new Error("Participant does not exist");
+  }
+
+  async markParticipantLeft(id: string, now: Date, fromRoles: ParticipantRole[]): Promise<boolean> {
+    // Condicional: dos salidas a la vez se ponen en fila por el bloqueo de la fila y la segunda,
+    // al reevaluar el WHERE, ya no toca nada.
+    const rows = await this.db
+      .update(participants)
+      .set({ leftAt: now })
+      .where(
+        and(
+          eq(participants.id, id),
+          isNull(participants.leftAt),
+          inArray(participants.role, fromRoles),
+        ),
+      )
+      .returning({ id: participants.id });
+    return rows.length > 0;
+  }
+
+  async updateParticipantRole(
+    id: string,
+    role: ParticipantRole,
+    fromRoles: ParticipantRole[],
+  ): Promise<boolean> {
+    const rows = await this.db
+      .update(participants)
+      .set({ role })
+      .where(
+        and(
+          eq(participants.id, id),
+          isNull(participants.leftAt),
+          inArray(participants.role, fromRoles),
+        ),
+      )
+      .returning({ id: participants.id });
+    return rows.length > 0;
+  }
+
+  async anonymizeParticipant(id: string, displayName: string): Promise<void> {
+    await this.db
+      .update(participants)
+      .set({ displayName, contact: null })
+      .where(eq(participants.id, id));
+  }
+
+  async hasParticipants(tripId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: participants.id })
+      .from(participants)
+      .where(eq(participants.tripId, tripId))
+      .limit(1);
+    return rows.length > 0;
   }
 
   async reactivateParticipant(id: string, changes: Reactivation): Promise<boolean> {

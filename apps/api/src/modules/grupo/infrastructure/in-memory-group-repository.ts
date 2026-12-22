@@ -1,6 +1,6 @@
 import type { GroupRepository, Reactivation } from "../application/group-repository.js";
 import { invitationState, type Invitation } from "../domain/invitation.js";
-import type { Participant } from "../domain/participant.js";
+import type { Participant, ParticipantRole } from "../domain/participant.js";
 
 type State = { participants: Map<string, Participant>; invitations: Map<string, Invitation> };
 
@@ -53,6 +53,34 @@ export class InMemoryGroupRepository implements GroupRepository {
       return Promise.reject(new Error("Participant does not exist"));
     }
     return this.putParticipant(p);
+  }
+
+  async markParticipantLeft(id: string, now: Date, fromRoles: ParticipantRole[]): Promise<boolean> {
+    const p = this.state.participants.get(id);
+    if (!p || p.leftAt !== null || !fromRoles.includes(p.role)) return false;
+    await this.putParticipant({ ...p, leftAt: now });
+    return true;
+  }
+
+  async updateParticipantRole(
+    id: string,
+    role: ParticipantRole,
+    fromRoles: ParticipantRole[],
+  ): Promise<boolean> {
+    const p = this.state.participants.get(id);
+    if (!p || p.leftAt !== null || !fromRoles.includes(p.role)) return false;
+    await this.putParticipant({ ...p, role });
+    return true;
+  }
+
+  anonymizeParticipant(id: string, displayName: string): Promise<void> {
+    const p = this.state.participants.get(id);
+    if (p) this.state.participants.set(id, { ...p, displayName, contact: null });
+    return Promise.resolve();
+  }
+
+  hasParticipants(tripId: string): Promise<boolean> {
+    return Promise.resolve([...this.state.participants.values()].some((p) => p.tripId === tripId));
   }
 
   async reactivateParticipant(id: string, changes: Reactivation): Promise<boolean> {

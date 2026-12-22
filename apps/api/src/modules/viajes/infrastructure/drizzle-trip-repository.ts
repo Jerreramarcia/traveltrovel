@@ -158,6 +158,14 @@ export class DrizzleTripRepository implements TripRepository {
     return rows.length > 0;
   }
 
+  async listIdsByOwner(ownerProfileId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: trips.id })
+      .from(trips)
+      .where(eq(trips.ownerProfileId, ownerProfileId));
+    return rows.map((r) => r.id);
+  }
+
   async getStops(tripId: string): Promise<Stop[]> {
     const rows = await this.db
       .select()

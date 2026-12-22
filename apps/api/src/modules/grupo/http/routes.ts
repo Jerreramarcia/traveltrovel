@@ -36,7 +36,7 @@ import {
 } from "../../perfil/index.js";
 import type { TripDeleted, TripMembership, TripRepository } from "../../viajes/index.js";
 import type { Invitation } from "../domain/invitation.js";
-import { handleAccountDeleted } from "../application/account-deleted.js";
+import { AccountDeletionFailed, handleAccountDeleted } from "../application/account-deleted.js";
 import { registerGroupExport } from "../application/export.js";
 import type { GroupRepository } from "../application/group-repository.js";
 import {
@@ -87,6 +87,8 @@ export type GrupoRoutesDeps = {
   logger: Pick<Logger, "error">;
   /** Borra un viaje y sus paradas (`TripRepository.delete`): al borrar la cuenta de quien lo tenía solo. */
   deleteTrip(tripId: string): Promise<void>;
+  /** Los viajes que creó una persona (`TripRepository.listIdsByOwner`), para el borrado de cuenta. */
+  ownedTripIds(profileId: string): Promise<string[]>;
   rateLimiter: RateLimiter;
   /** Para `requireAuth`: verifica el token de acceso. */
   auth: AuthProvider;
@@ -112,7 +114,11 @@ export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): vo
    * escritura ya confirmada. Se registra sin datos personales.
    */
   const logFailure = (msg: string, error: unknown) => {
-    deps.logger.error(msg, { name: error instanceof Error ? error.name : typeof error });
+    deps.logger.error(msg, {
+      name: error instanceof Error ? error.name : typeof error,
+      // Un nombre de error por viaje que falló al borrar la cuenta; nada de la persona.
+      ...(error instanceof AccountDeletionFailed ? { failures: error.failures } : {}),
+    });
   };
   deps.events.subscribe<AccountDeleted>("identidad.AccountDeleted", async (event) => {
     try {
@@ -130,7 +136,13 @@ export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): vo
     }
   });
 
-  const travelerOf = (t: TravelerView): Traveler => t;
+  const travelerOf = (t: TravelerView): Traveler => ({
+    participantId: t.participantId,
+    name: t.name,
+    role: t.role,
+    isMe: t.isMe,
+    contact: t.contact,
+  });
 
   const invitationOf = (i: Invitation): InvitationResponse => ({
     id: i.id,

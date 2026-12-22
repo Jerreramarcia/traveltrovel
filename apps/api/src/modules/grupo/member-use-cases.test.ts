@@ -323,5 +323,80 @@ describe("member use cases", () => {
       });
       expect(published).toEqual([]);
     });
+
+    it("a double tap on Salir leaves once and publishes MemberLeft once", async () => {
+      const { deps, join, published } = await subject();
+      await join({ profileId: TOM, role: "traveler" });
+      const results = await Promise.allSettled([
+        leaveTrip(deps, TOM, TRIP_ID),
+        leaveTrip(deps, TOM, TRIP_ID),
+      ]);
+      expect(results.filter((r) => r.status === "fulfilled").length).toBeGreaterThanOrEqual(1);
+      expect(published.filter((e) => e.type === "grupo.MemberLeft")).toHaveLength(1);
+    });
+
+    it("a double tap of the organizer hands over once and publishes each event once", async () => {
+      const { deps, join, published, repo } = await subject();
+      const tom = await join({ profileId: TOM });
+      const vera = await join({ profileId: VERA });
+      await Promise.allSettled([
+        leaveTrip(deps, ANA, TRIP_ID, tom.id),
+        leaveTrip(deps, ANA, TRIP_ID, vera.id),
+      ]);
+      expect(published.map((e) => e.type)).toEqual(["grupo.OrganizerChanged", "grupo.MemberLeft"]);
+      const organizers = (await repo.listActiveParticipants(TRIP_ID)).filter(
+        (p) => p.role === "organizer",
+      );
+      expect(organizers).toHaveLength(1);
+    });
+
+    it("a successor who left meanwhile is never promoted: 409 and the organizer stays", async () => {
+      const { deps, join, repo, published, ana } = await subject();
+      const tom = await join({ profileId: TOM });
+      // Tomás sale justo entre la lectura y la escritura: la actualización condicional no toca nada.
+      repo.updateParticipantRole = () => Promise.resolve(false);
+      await expectError(leaveTrip(deps, ANA, TRIP_ID, tom.id), 409, "ORGANIZER_MUST_TRANSFER");
+      expect(await repo.findParticipant(ana.id)).toMatchObject({ role: "organizer", leftAt: null });
+      expect(published).toEqual([]);
+    });
+
+    it("a clash with another active organizer is a 409, not a 500, and nothing changes", async () => {
+      const { deps, join, repo, ana } = await subject();
+      const tom = await join({ profileId: TOM });
+      repo.updateParticipantRole = () => Promise.reject(new Error("duplicate key"));
+      await expectError(leaveTrip(deps, ANA, TRIP_ID, tom.id), 409, "ORGANIZER_MUST_TRANSFER");
+      expect((await repo.findParticipant(ana.id))?.leftAt).toBeNull();
+    });
+
+    it("who was just named organizer cannot leave as a traveler", async () => {
+      const { deps, join, repo, ana, clock } = await subject();
+      await repo.updateParticipant({ ...ana, leftAt: new Date(clock.now) });
+      const tom = await join({ profileId: TOM, role: "organizer" });
+      await join({ profileId: VERA, role: "viewer" });
+      // El acceso aún le vio como `traveler`: le acababan de pasar el cargo.
+      const roleOf = deps.membership.roleOf.bind(deps.membership);
+      deps.membership.roleOf = async (tripId, profileId) =>
+        profileId === TOM ? "traveler" : await roleOf(tripId, profileId);
+      await expectError(leaveTrip(deps, TOM, TRIP_ID), 409, "ORGANIZER_MUST_TRANSFER");
+      expect(await repo.findParticipant(tom.id)).toMatchObject({ role: "organizer", leftAt: null });
+    });
+  });
+
+  describe("concurrent changes", () => {
+    it("changeRole on someone who leaves meanwhile is 404 and never brings them back", async () => {
+      const { deps, join, repo, published, clock } = await subject();
+      const tom = await join({ profileId: TOM, role: "traveler" });
+      const update = repo.updateParticipantRole.bind(repo);
+      repo.updateParticipantRole = async (id, role, from) => {
+        await repo.markParticipantLeft(tom.id, new Date(clock.now), ["traveler"]);
+        return await update(id, role, from);
+      };
+      await expectError(changeRole(deps, ANA, TRIP_ID, tom.id, "viewer"), 404, "NOT_FOUND");
+      expect(await repo.findParticipant(tom.id)).toMatchObject({
+        role: "traveler",
+        leftAt: new Date(clock.now),
+      });
+      expect(published).toEqual([]);
+    });
   });
 });

@@ -1,5 +1,5 @@
 import type { Invitation } from "../domain/invitation.js";
-import type { MemberRole, Participant } from "../domain/participant.js";
+import type { MemberRole, Participant, ParticipantRole } from "../domain/participant.js";
 
 /** Lo que cambia al volver a entrar quien salió. */
 export type Reactivation = { role: MemberRole; displayName: string; now: Date };
@@ -17,8 +17,30 @@ export interface GroupRepository {
   listParticipationsOf(profileId: string): Promise<Participant[]>;
   /** Lanza si repite (`tripId`, `profileId`) o si hay ya un organizador activo en el viaje. */
   insertParticipant(p: Participant): Promise<void>;
-  /** Sustituye todos los campos. Mismas restricciones que `insertParticipant`. */
+  /**
+   * Sustituye todos los campos. Mismas restricciones que `insertParticipant`. Escribe lo que se
+   * leyó antes, sin bloqueo: para salir o cambiar de rol hay que usar las actualizaciones
+   * condicionales de abajo.
+   */
   updateParticipant(p: Participant): Promise<void>;
+  /**
+   * Pone `leftAt` solo si el participante sigue activo y tiene uno de `fromRoles` (actualización
+   * condicional). `false` si no tocó nada: ya había salido, su rol cambió o no existe.
+   */
+  markParticipantLeft(id: string, now: Date, fromRoles: ParticipantRole[]): Promise<boolean>;
+  /**
+   * Cambia el rol solo si el participante sigue activo y tiene uno de `fromRoles`: nunca devuelve
+   * al viaje a quien salió. Lanza si nombraría a un segundo organizador activo.
+   */
+  updateParticipantRole(
+    id: string,
+    role: ParticipantRole,
+    fromRoles: ParticipantRole[],
+  ): Promise<boolean>;
+  /** Cambia el nombre y borra el contacto, esté activo o no. */
+  anonymizeParticipant(id: string, displayName: string): Promise<void>;
+  /** Si el viaje tiene alguna fila de participante, también de quien salió. */
+  hasParticipants(tripId: string): Promise<boolean>;
   /**
    * Vuelve a activar a quien salió (`leftAt` a `null`, `joinedAt` a `now`) solo si seguía fuera
    * (actualización condicional). `false` si no tocó nada: ya estaba activo o no existe.

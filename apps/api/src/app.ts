@@ -149,6 +149,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     deleteTrip: async (tripId) => {
       await deps.tripRepository.delete(tripId);
     },
+    ownedTripIds: (profileId) => deps.tripRepository.listIdsByOwner(profileId),
     rateLimiter: deps.rateLimiter,
     auth: deps.auth,
     profileDeps: {

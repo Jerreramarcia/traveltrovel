@@ -40,6 +40,7 @@ export {
 } from "./application/member-use-cases.js";
 export {
   ANONYMOUS_MEMBER_NAME,
+  AccountDeletionFailed,
   handleAccountDeleted,
   type AccountDeletedDeps,
 } from "./application/account-deleted.js";

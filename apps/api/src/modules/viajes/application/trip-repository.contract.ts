@@ -296,6 +296,18 @@ export function describeTripRepositoryContract(
       expect(await repo.getStops(trip.id)).toEqual([kept]);
     });
 
+    it("listIdsByOwner returns the ids of that creator's trips, archived too", async () => {
+      const { repo } = await create();
+      const owner = nextId();
+      const a = newTrip({ ownerProfileId: owner });
+      const b = newTrip({ ownerProfileId: owner, archivedAt: new Date() });
+      await repo.insert(a);
+      await repo.insert(b);
+      await repo.insert(newTrip());
+      expect((await repo.listIdsByOwner(owner)).sort()).toEqual([a.id, b.id].sort());
+      expect(await repo.listIdsByOwner(nextId())).toEqual([]);
+    });
+
     it("deletes a trip together with its stops", async () => {
       const { repo } = await create();
       const trip = newTrip();
