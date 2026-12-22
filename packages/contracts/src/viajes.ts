@@ -8,6 +8,9 @@ const DateSchema = z.iso.date();
 
 export const TRIP_STATUSES = ["upcoming", "ongoing", "past"] as const;
 
+export const TripRoleSchema = z.enum(["organizer", "traveler", "viewer"]).openapi("TripRole");
+export type TripRole = z.infer<typeof TripRoleSchema>;
+
 const TripNameSchema = z.string().trim().min(1).max(80);
 const DayNumberSchema = z.number().int().min(1);
 
@@ -35,6 +38,7 @@ export const TripSummarySchema = z
     archived: z.boolean(),
     dayCount: z.number().int().min(1),
     stopCount: z.number().int().min(0),
+    myRole: TripRoleSchema,
   })
   .openapi("TripSummary");
 export type TripSummary = z.infer<typeof TripSummarySchema>;

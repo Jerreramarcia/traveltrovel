@@ -64,6 +64,8 @@ function summaryOf({ trip, status, stopCount }: TripOverview): TripSummary {
     archived: trip.archivedAt !== null,
     dayCount: daysBetween(trip.startDate, trip.endDate) + 1,
     stopCount,
+    // Temporal: la tarea 5 lo sustituye por el rol real de quien pregunta.
+    myRole: "organizer",
   };
 }
 
