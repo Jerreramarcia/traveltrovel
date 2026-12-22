@@ -68,6 +68,8 @@ export const typography = {
   optionTitle: { fontFamily: fonts.bodySemibold, fontSize: 16, lineHeight: 21 },
   // Título de las filas de la ficha del viaje.
   rowTitle: { fontFamily: fonts.bodySemibold, fontSize: 14.5, lineHeight: 20 },
+  // Mes del calendario de fechas.
+  monthTitle: { fontFamily: fonts.heading, fontSize: 17, lineHeight: 21 },
   bodySmall: { fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19 },
   secondary: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
   label: { fontFamily: fonts.bodySemibold, fontSize: 14, lineHeight: 18 },

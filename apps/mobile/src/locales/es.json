@@ -583,6 +583,16 @@
       "notFoundTitle": "Esta parada no existe",
       "notFoundBody": "Puede que la hayas eliminado.",
       "back": "Volver"
+    },
+    "range": {
+      "departure": "Ida",
+      "return": "Vuelta",
+      "prevMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "stateStart": "ida",
+      "stateEnd": "vuelta",
+      "stateWithin": "en el rango",
+      "hint": "Toca el día de ida y luego el de vuelta."
     }
   }
 }
