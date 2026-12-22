@@ -59,6 +59,18 @@ describe("TripsListScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/viajes/nuevo");
   });
 
+  it("exposes exactly one header in the empty state and in the list", async () => {
+    installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [] }) });
+    const empty = await renderApp(<TripsListScreen />);
+    await screen.findByText("Aún no tienes viajes");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    empty.unmount();
+    installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [ongoing] }) });
+    await renderApp(<TripsListScreen />);
+    await screen.findByText("Kioto");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+  });
+
   it("shows Todos by default (ongoing, upcoming, then past; no archived) and filters by tab", async () => {
     installFakeApi({
       "GET /v1/viajes": () => reply(200, { trips: [archived, past, upcoming, ongoing] }),

@@ -25,7 +25,7 @@ export function TripsEmptyState({ onAdd }: { onAdd: () => void }) {
         end={coverGradientPoints.end}
         style={styles.illustration}
       />
-      <NativeText accessibilityRole="header" style={styles.title}>
+      <NativeText style={styles.title}>
         {t("viajes.empty.title")}
       </NativeText>
       <NativeText style={styles.body}>{t("viajes.empty.body")}</NativeText>
