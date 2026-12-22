@@ -22,6 +22,7 @@ function setup() {
     travelEstimator: identidad.travelEstimator,
     tripRepository: identidad.tripRepository,
     groupRepository: identidad.groupRepository,
+    notificationRepository: identidad.notificationRepository,
     timeZones: identidad.timeZones,
   });
 }

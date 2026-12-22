@@ -13,6 +13,7 @@ import { createProfileIdResolver, InMemoryProfileRepository } from "./modules/pe
 import { InMemoryAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { InMemoryTripRepository } from "./modules/viajes/index.js";
 import { InMemoryGroupRepository } from "./modules/grupo/index.js";
+import { InMemoryNotificationRepository } from "./modules/notificaciones/index.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import type { ProfileIdResolver } from "./modules/identidad/index.js";
 import type { Config } from "./platform/config.js";
@@ -52,6 +53,7 @@ export type TestIdentidad = {
   travelEstimator: TravelTimeEstimator;
   tripRepository: InMemoryTripRepository;
   groupRepository: InMemoryGroupRepository;
+  notificationRepository: InMemoryNotificationRepository;
   timeZones: TimeZoneLookup;
   clock: { now: number };
 };
@@ -78,6 +80,7 @@ export function testIdentidad(): TestIdentidad {
     travelEstimator: new StraightLineEstimator(),
     tripRepository: new InMemoryTripRepository(),
     groupRepository: new InMemoryGroupRepository(),
+    notificationRepository: new InMemoryNotificationRepository(),
     timeZones: new LocalTimeZoneLookup(),
     clock,
   };

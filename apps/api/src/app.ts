@@ -18,6 +18,10 @@ import {
   registerGrupoRoutes,
   type GroupRepository,
 } from "./modules/grupo/index.js";
+import {
+  registerNotificacionesRoutes,
+  type NotificationRepository,
+} from "./modules/notificaciones/index.js";
 import { registerPerfilRoutes, type ProfileRepository } from "./modules/perfil/index.js";
 import { registerLegalRoutes, type AcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
@@ -46,6 +50,7 @@ export type AppDeps = {
   travelEstimator: TravelTimeEstimator;
   tripRepository: TripRepository;
   groupRepository: GroupRepository;
+  notificationRepository: NotificationRepository;
   timeZones: TimeZoneLookup;
   /** Reloj en ms; solo lo sustituyen los tests. */
   now?: () => number;
@@ -159,6 +164,25 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     inviteBaseUrl: deps.config.inviteBaseUrl,
     newId,
     newToken: () => newInvitationToken((n) => crypto.getRandomValues(new Uint8Array(n))),
+    now,
+  });
+  // Después de `grupo` y `viajes`: sus suscriptores van detrás de los de borrado de cuenta y viaje.
+  registerNotificacionesRoutes(app, {
+    repo: deps.notificationRepository,
+    activeMembers: async (tripId) =>
+      (await deps.groupRepository.listActiveParticipants(tripId))
+        .filter((p) => p.profileId !== null && p.role !== "guest")
+        .map((p) => p.profileId as string),
+    profileName,
+    events: deps.events,
+    dataExport,
+    logger: deps.logger,
+    auth: deps.auth,
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
+    newId,
     now,
   });
   return app;

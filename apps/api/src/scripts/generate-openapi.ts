@@ -12,6 +12,7 @@ import {
 } from "../modules/lugares/index.js";
 import { InMemoryTripRepository } from "../modules/viajes/index.js";
 import { InMemoryGroupRepository } from "../modules/grupo/index.js";
+import { InMemoryNotificationRepository } from "../modules/notificaciones/index.js";
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
@@ -59,6 +60,7 @@ const app = createApp({
   travelEstimator: new StraightLineEstimator(),
   tripRepository: new InMemoryTripRepository(),
   groupRepository: new InMemoryGroupRepository(),
+  notificationRepository: new InMemoryNotificationRepository(),
   timeZones: new LocalTimeZoneLookup(),
 });
 

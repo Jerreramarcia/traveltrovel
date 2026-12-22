@@ -47,6 +47,7 @@ function setup(options: SetupOptions = {}) {
     travelEstimator: options.estimator ?? new StraightLineEstimator(),
     tripRepository: identidad.tripRepository,
     groupRepository: identidad.groupRepository,
+    notificationRepository: identidad.notificationRepository,
     timeZones: identidad.timeZones,
     now: () => identidad.clock.now,
   });

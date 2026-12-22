@@ -1,0 +1,139 @@
+import { afterEach, describe, expect, it } from "vitest";
+import type { Notification } from "../domain/notification.js";
+import type { NotificationRepository } from "./notification-repository.js";
+
+type Subject = { repo: NotificationRepository; cleanup(): Promise<void> };
+
+const BASE = new Date("2026-12-20T10:00:00.000Z");
+
+/** Prefijo de los ids de la batería: la base real se comparte y solo se borra esto. */
+export const TEST_ID_PREFIX = "00000000-0000-7000-8000-";
+
+let counter = 0;
+const nextId = () => `${TEST_ID_PREFIX}${String(++counter).padStart(12, "0")}`;
+
+function notice(overrides: Partial<Notification> = {}): Notification {
+  return {
+    id: nextId(),
+    recipientProfileId: nextId(),
+    type: "member_joined",
+    tripId: nextId(),
+    tripName: "Japón",
+    actorProfileId: nextId(),
+    actorName: "Ana",
+    role: null,
+    createdAt: BASE,
+    readAt: null,
+    ...overrides,
+  };
+}
+
+/** Batería común: la pasan el repositorio en memoria y el de Postgres. */
+export function describeNotificationRepositoryContract(
+  name: string,
+  make: () => Promise<Subject>,
+): void {
+  describe(`NotificationRepository (${name})`, () => {
+    let subject: Subject;
+    afterEach(async () => {
+      await subject.cleanup();
+    });
+    const start = async () => {
+      subject = await make();
+      return subject.repo;
+    };
+
+    it("lists newest first by createdAt then id, after an exclusive cursor", async () => {
+      const repo = await start();
+      const me = nextId();
+      const a = notice({ recipientProfileId: me, createdAt: new Date(BASE.getTime() + 1000) });
+      const b = notice({ recipientProfileId: me, createdAt: new Date(BASE.getTime() + 2000) });
+      const c = notice({ recipientProfileId: me, createdAt: new Date(BASE.getTime() + 2000) });
+      await repo.insertMany([a, b, c]);
+      const all = await repo.list(me, null, 10);
+      expect(all.map((n) => n.id)).toEqual([c.id, b.id, a.id]);
+      const after = await repo.list(me, { createdAt: c.createdAt, id: c.id }, 10);
+      expect(after.map((n) => n.id)).toEqual([b.id, a.id]);
+      expect(await repo.list(me, null, 2)).toHaveLength(2);
+    });
+
+    it("counts unread and marks all of one person as read", async () => {
+      const repo = await start();
+      const me = nextId();
+      const other = nextId();
+      await repo.insertMany([
+        notice({ recipientProfileId: me }),
+        notice({ recipientProfileId: me }),
+        notice({ recipientProfileId: other }),
+      ]);
+      expect(await repo.countUnread(me)).toBe(2);
+      await repo.markAllRead(me, BASE);
+      expect(await repo.countUnread(me)).toBe(0);
+      expect(await repo.countUnread(other)).toBe(1);
+      expect(
+        (await repo.list(me, null, 10)).every((n) => n.readAt?.getTime() === BASE.getTime()),
+      ).toBe(true);
+    });
+
+    it("finds a plan_changed of the same recipient, trip and actor only since the given time", async () => {
+      const repo = await start();
+      const me = nextId();
+      const tripId = nextId();
+      const actor = nextId();
+      await repo.insertMany([
+        notice({ recipientProfileId: me, tripId, actorProfileId: actor, type: "plan_changed" }),
+      ]);
+      const before = new Date(BASE.getTime() - 1000);
+      expect(await repo.hasPlanChangedSince(me, tripId, actor, before)).toBe(true);
+      expect(await repo.hasPlanChangedSince(me, tripId, actor, new Date(BASE.getTime() + 1))).toBe(
+        false,
+      );
+      expect(await repo.hasPlanChangedSince(me, tripId, nextId(), before)).toBe(false);
+      expect(await repo.hasPlanChangedSince(me, nextId(), actor, before)).toBe(false);
+      expect(await repo.hasPlanChangedSince(nextId(), tripId, actor, before)).toBe(false);
+    });
+
+    it("ignores other types when looking for plan_changed", async () => {
+      const repo = await start();
+      const me = nextId();
+      const tripId = nextId();
+      const actor = nextId();
+      await repo.insertMany([
+        notice({ recipientProfileId: me, tripId, actorProfileId: actor, type: "member_left" }),
+      ]);
+      expect(await repo.hasPlanChangedSince(me, tripId, actor, new Date(0))).toBe(false);
+    });
+
+    it("deletes what a person received and anonymizes what they caused", async () => {
+      const repo = await start();
+      const tom = nextId();
+      const ana = nextId();
+      await repo.insertMany([
+        notice({ recipientProfileId: tom, actorProfileId: ana }),
+        notice({ recipientProfileId: ana, actorProfileId: tom, actorName: "Tomás" }),
+      ]);
+      await repo.deleteReceivedBy(tom);
+      expect(await repo.listReceivedBy(tom)).toEqual([]);
+      await repo.anonymizeActor(tom, "Antiguo miembro");
+      expect(await repo.listReceivedBy(ana)).toEqual([
+        expect.objectContaining({ actorProfileId: null, actorName: "Antiguo miembro" }),
+      ]);
+    });
+
+    it("round-trips every field", async () => {
+      const repo = await start();
+      const me = nextId();
+      const original = notice({
+        recipientProfileId: me,
+        type: "role_changed",
+        role: "viewer",
+        tripId: null,
+        actorProfileId: null,
+        actorName: null,
+        readAt: BASE,
+      });
+      await repo.insertMany([original]);
+      expect(await repo.listReceivedBy(me)).toEqual([original]);
+    });
+  });
+}
