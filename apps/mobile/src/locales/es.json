@@ -3,7 +3,10 @@
     "discover": "Descubrir",
     "saved": "Guardados",
     "trips": "Mis viajes",
-    "profile": "Perfil"
+    "profile": "Perfil",
+    "soonTitle": "Muy pronto",
+    "discoverSoon": "Descubrir llegará muy pronto.",
+    "savedSoon": "Guardados llegará muy pronto."
   },
   "update": {
     "title": "Actualiza la app",

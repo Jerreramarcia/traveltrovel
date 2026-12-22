@@ -1,11 +1,12 @@
-import { Button, colors, fonts, radius, spacing, Text } from "@app/ui";
+import { LargeTitle, layout, SegmentedTabs, spacing, Text, TripCard } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useState } from "react";
 import { StateScreen } from "../sistema";
 import type { TripSummary } from "./api";
 import { formatDateRange, tripPhase } from "./tripDates";
+import { tripBadge } from "./tripBadge";
 import { TripsEmptyState } from "./TripsEmptyState";
 import { QueryFailure } from "./ui";
 import { useTrips } from "./useTrips";
@@ -40,40 +41,33 @@ export function TripsListScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <View style={styles.title}>
-          <Text variant="heading">{t("viajes.list.title")}</Text>
-        </View>
-        {trips.length > 0 ? (
-          <Button label={t("viajes.list.newTrip")} variant="secondary" onPress={addTrip} />
-        ) : null}
-      </View>
+      <LargeTitle
+        title={t("viajes.list.title")}
+        {...(trips.length > 0
+          ? { action: { label: t("viajes.list.newTrip"), icon: "plus" as const, onPress: addTrip } }
+          : {})}
+      />
       {trips.length === 0 ? (
         <TripsEmptyState onAdd={addTrip} />
       ) : (
         <>
-          <View accessibilityRole="tablist" style={styles.tabs}>
-            {TABS.map((value) => (
-              <Pressable
-                key={value}
-                accessibilityRole="tab"
-                accessibilityLabel={t(`viajes.list.tabs.${value}`)}
-                accessibilityState={{ selected: tab === value }}
-                onPress={() => {
-                  setTab(value);
-                }}
-                style={[styles.tab, tab === value && styles.tabSelected]}
-              >
-                <NativeText style={[styles.tabLabel, tab === value && styles.tabLabelSelected]}>
-                  {t(`viajes.list.tabs.${value}`)}
-                </NativeText>
-              </Pressable>
-            ))}
-          </View>
+          {/* Con cuatro pestañas el boceto (tres) no cabe en un móvil estrecho: la fila se desplaza. */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.tabs}
+            keyboardShouldPersistTaps="handled"
+          >
+            <SegmentedTabs
+              items={TABS.map((value) => ({ value, label: t(`viajes.list.tabs.${value}`) }))}
+              value={tab}
+              onChange={setTab}
+            />
+          </ScrollView>
           <ScrollView contentContainerStyle={styles.list}>
             {groups[tab].length === 0 ? <Text variant="secondary">{t(EMPTY_KEY[tab])}</Text> : null}
             {groups[tab].map((trip) => (
-              <TripCard
+              <TripItem
                 key={trip.id}
                 trip={trip}
                 onPress={() => {
@@ -124,63 +118,26 @@ function groupTrips(trips: TripSummary[], now: Date): Record<Tab, TripSummary[]>
   };
 }
 
-function TripCard({ trip, onPress }: { trip: TripSummary; onPress: () => void }) {
+function TripItem({ trip, onPress }: { trip: TripSummary; onPress: () => void }) {
   const { t } = useTranslation();
-  const phase = tripPhase(trip, new Date());
-  const badge = trip.archived
-    ? t("viajes.status.archived")
-    : phase.status === "ongoing"
-      ? t("viajes.status.ongoingDay", { day: phase.day, total: trip.dayCount })
-      : phase.status === "upcoming"
-        ? t("viajes.status.inDays", { count: phase.daysToStart ?? 0 })
-        : t("viajes.status.past");
+  const badge = tripBadge(t, trip);
   const dates = formatDateRange(trip.startDate, trip.endDate);
   return (
-    <Pressable
+    <TripCard
       testID="trip-card"
-      accessibilityRole="button"
-      accessibilityLabel={`${trip.name}, ${dates}, ${badge}`}
+      id={trip.id}
+      title={trip.name}
+      dates={dates}
+      badge={badge}
+      accessibilityLabel={`${trip.name}, ${dates}, ${badge.label}`}
       onPress={onPress}
-      style={styles.card}
-    >
-      <NativeText style={styles.cardTitle}>{trip.name}</NativeText>
-      <NativeText style={styles.cardDates}>{dates}</NativeText>
-      <NativeText style={[styles.badge, phase.status === "ongoing" && styles.badgeOngoing]}>
-        {badge}
-      </NativeText>
-    </Pressable>
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, gap: spacing.lg },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { flex: 1 },
-  tabs: { flexDirection: "row", gap: spacing.sm },
-  tab: {
-    minHeight: 40,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tabSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
-  tabLabel: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
-  tabLabelSelected: { color: "#FFFFFF" },
-  list: { gap: spacing.md, paddingBottom: spacing.xl },
-  card: {
-    gap: spacing.xs,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
-  },
-  cardTitle: { fontFamily: fonts.heading, fontSize: 19, color: colors.text },
-  cardDates: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-  badge: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.textSecondary },
-  badgeOngoing: { color: colors.accent },
+  screen: { flex: 1 },
+  // Sin altura propia: solo lo que ocupan las pestañas.
+  tabs: { flexGrow: 0, flexShrink: 0, marginBottom: spacing.md },
+  list: { gap: layout.tripCardGap, paddingBottom: spacing.xl },
 });

@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import { colors, controlHeight, fonts, radius, spacing } from "@app/ui";
+import { borderWidth, colors, controlHeight, radius, spacing, typography } from "@app/ui";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError } from "../identidad";
@@ -84,19 +84,20 @@ export function DateField({ label, placeholder, value, onChange, minimum, error 
   );
 }
 
+// Mismo aspecto que `TextField` de @app/ui.
 const styles = StyleSheet.create({
-  field: { gap: spacing.xs },
-  label: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
+  field: { gap: spacing.xs2 },
+  label: { ...typography.labelSmall, color: colors.text },
   input: {
     minHeight: controlHeight.default,
     justifyContent: "center",
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderRadius: radius.input,
+    borderWidth: borderWidth.thin,
     borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.white,
+    paddingHorizontal: spacing.md2,
   },
-  inputError: { borderColor: "#B3261E" },
-  value: { fontFamily: fonts.body, fontSize: 16, color: colors.text },
+  inputError: { borderColor: colors.danger },
+  value: { ...typography.body, color: colors.text },
   placeholder: { color: colors.textSecondary },
 });

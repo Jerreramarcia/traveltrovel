@@ -1,4 +1,4 @@
-import { colors, controlHeight, fonts, radius, spacing } from "@app/ui";
+import { borderWidth, colors, controlHeight, radius, spacing, typography } from "@app/ui";
 import { createElement } from "react";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError } from "../identidad";
@@ -31,12 +31,12 @@ export function DateField({ label, placeholder, value, onChange, minimum, error 
         style: {
           minHeight: controlHeight.default,
           boxSizing: "border-box",
-          borderRadius: radius.md,
-          border: `1px solid ${error === undefined ? colors.border : "#B3261E"}`,
-          backgroundColor: "#FFFFFF",
-          padding: `0 ${String(spacing.lg)}px`,
-          fontFamily: fonts.body,
-          fontSize: 16,
+          borderRadius: radius.input,
+          border: `${String(borderWidth.thin)}px solid ${error === undefined ? colors.border : colors.danger}`,
+          backgroundColor: colors.white,
+          padding: `0 ${String(spacing.md2)}px`,
+          fontFamily: typography.body.fontFamily,
+          fontSize: typography.body.fontSize,
           color: colors.text,
         },
       })}
@@ -46,6 +46,6 @@ export function DateField({ label, placeholder, value, onChange, minimum, error 
 }
 
 const styles = StyleSheet.create({
-  field: { gap: spacing.xs },
-  label: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
+  field: { gap: spacing.xs2 },
+  label: { ...typography.labelSmall, color: colors.text },
 });

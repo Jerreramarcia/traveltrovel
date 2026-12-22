@@ -17,4 +17,9 @@ describe("StatusBadge", () => {
     await render(<StatusBadge label="Borrador" tone="danger" />);
     expect(flat(screen.getByText("Borrador").props.style).color).toBe(colors.danger);
   });
+
+  it("el tono muted es gris sobre fondo neutro (Pasado)", async () => {
+    await render(<StatusBadge label="Pasado" tone="muted" />);
+    expect(flat(screen.getByText("Pasado").props.style).color).toBe(colors.textSecondary);
+  });
 });

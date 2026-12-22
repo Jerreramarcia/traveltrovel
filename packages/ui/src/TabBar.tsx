@@ -3,24 +3,32 @@ import { Icon } from "./Icon";
 import type { IconName } from "./icons";
 import { borderWidth, colors, iconSize, layout, spacing, typography } from "./tokens";
 
-// Forma mínima de `BottomTabBarProps` (@react-navigation/bottom-tabs): así @app/ui no depende de
-// la navegación y la prop `tabBar` de `Tabs` de Expo Router la acepta tal cual.
+// Forma mínima de `BottomTabBarProps` de Expo Router (sin `navigation`: pulsar una pestaña es
+// `emitter.emit` y, si nadie lo cancela, `navigateToTab(key)`, que ya lleva los parámetros de la
+// ruta). Así @app/ui no depende de la navegación y la prop `tabBar` de `Tabs` la acepta tal cual.
 export type TabBarProps = {
   state: { index: number; routes: { key: string; name: string }[] };
   descriptors: Record<string, { options: { title?: string; tabBarAccessibilityLabel?: string } }>;
-  navigation: {
-    navigate: (name: string) => void;
-    emit?: (event: { type: "tabPress"; target: string; canPreventDefault: true }) => {
+  emitter: {
+    emit: (event: { type: "tabPress"; target: string; canPreventDefault: true }) => {
       defaultPrevented: boolean;
     };
   };
+  navigateToTab: (routeKey: string) => void;
   // Icono por nombre de ruta.
   icons: Record<string, IconName>;
   // Margen inferior del área segura (`useSafeAreaInsets().bottom`).
   bottomInset: number;
 };
 
-export function TabBar({ state, descriptors, navigation, icons, bottomInset }: TabBarProps) {
+export function TabBar({
+  state,
+  descriptors,
+  emitter,
+  navigateToTab,
+  icons,
+  bottomInset,
+}: TabBarProps) {
   return (
     <View accessibilityRole="tablist" style={[styles.bar, { paddingBottom: bottomInset }]}>
       {state.routes.map((route, index) => {
@@ -29,12 +37,12 @@ export function TabBar({ state, descriptors, navigation, icons, bottomInset }: T
         const label = options?.title ?? route.name;
         const icon = icons[route.name];
         const onPress = () => {
-          const event = navigation.emit?.({
+          const event = emitter.emit({
             type: "tabPress",
             target: route.key,
             canPreventDefault: true,
           });
-          if (!selected && !event?.defaultPrevented) navigation.navigate(route.name);
+          if (!selected && !event.defaultPrevented) navigateToTab(route.key);
         };
         const color = selected ? colors.accent : colors.textSecondary;
         return (

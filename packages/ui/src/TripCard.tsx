@@ -18,8 +18,12 @@ export type TripCardProps = {
   dates: string;
   subtitle?: string;
   badge?: { label: string; tone: StatusTone };
-  onPress: () => void;
+  // Sin `onPress` la tarjeta no es pulsable (la portada de la ficha del viaje).
+  onPress?: () => void;
   accessibilityLabel?: string;
+  testID?: string;
+  // Portada baja de la ficha del viaje (116 en vez de 134).
+  compact?: boolean;
 };
 
 const scrimStart = { x: 0, y: 0 } as const;
@@ -33,26 +37,23 @@ export function TripCard({
   badge,
   onPress,
   accessibilityLabel,
+  testID,
+  compact = false,
 }: TripCardProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      onPress={onPress}
-      style={styles.card}
-    >
+  const content = (
+    <>
       <LinearGradient
         colors={coverGradientFor(id)}
         start={coverGradientPoints.start}
         end={coverGradientPoints.end}
         style={styles.fill}
       />
-      <LinearGradient colors={coverScrim} start={scrimStart} end={scrimEnd} style={styles.scrim} />
-      {badge ? (
-        <View style={styles.badge}>
-          <StatusBadge label={badge.label} tone={badge.tone} />
-        </View>
-      ) : null}
+      <LinearGradient
+        colors={coverScrim}
+        start={scrimStart}
+        end={scrimEnd}
+        style={compact ? styles.scrimCompact : styles.scrim}
+      />
       <View style={styles.texts}>
         <NativeText numberOfLines={2} style={styles.title}>
           {title}
@@ -66,6 +67,30 @@ export function TripCard({
           </NativeText>
         ) : null}
       </View>
+      {badge ? (
+        <View style={styles.badge}>
+          <StatusBadge label={badge.label} tone={badge.tone} />
+        </View>
+      ) : null}
+    </>
+  );
+  const style = [styles.card, compact && styles.cardCompact];
+  if (onPress === undefined) {
+    return (
+      <View testID={testID} style={style}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={style}
+    >
+      {content}
     </Pressable>
   );
 }
@@ -78,9 +103,12 @@ export const styles = StyleSheet.create({
     justifyContent: "flex-end",
     backgroundColor: colors.text,
   },
+  cardCompact: { minHeight: layout.tripHero },
   fill: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   // Capa oscura de la parte baja (83 de 134 en el boceto) sin altura fija: sigue a la tarjeta.
   scrim: { position: "absolute", left: 0, right: 0, bottom: 0, top: "38%" },
+  // Igual con la portada baja: 71 de 116.
+  scrimCompact: { position: "absolute", left: 0, right: 0, bottom: 0, top: "39%" },
   badge: { position: "absolute", top: spacing.sm2, right: spacing.sm2 },
   texts: {
     paddingHorizontal: spacing.md2,

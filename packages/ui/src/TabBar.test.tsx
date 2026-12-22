@@ -17,7 +17,8 @@ function props(over: Partial<TabBarProps> = {}): TabBarProps {
       g: { options: { title: "Guardados" } },
       m: { options: { title: "Mis viajes" } },
     },
-    navigation: { navigate: jest.fn(), emit: jest.fn(() => ({ defaultPrevented: false })) },
+    emitter: { emit: jest.fn(() => ({ defaultPrevented: false })) },
+    navigateToTab: jest.fn(),
     icons: { descubrir: "compass", guardados: "bookmark", "mis-viajes": "suitcase" },
     bottomInset: 0,
     ...over,
@@ -29,7 +30,12 @@ describe("TabBar", () => {
     const p = props();
     await render(<TabBar {...p} />);
     await fireEvent.press(screen.getByRole("tab", { name: "Guardados" }));
-    expect(p.navigation.navigate).toHaveBeenCalledWith("guardados");
+    expect(p.emitter.emit).toHaveBeenCalledWith({
+      type: "tabPress",
+      target: "g",
+      canPreventDefault: true,
+    });
+    expect(p.navigateToTab).toHaveBeenCalledWith("g");
   });
 
   it("marca como seleccionada la pestaña activa y no navega al pulsarla", async () => {
@@ -41,16 +47,16 @@ describe("TabBar", () => {
       selected: false,
     });
     await fireEvent.press(active);
-    expect(p.navigation.navigate).not.toHaveBeenCalled();
+    expect(p.navigateToTab).not.toHaveBeenCalled();
   });
 
   it("no navega si el evento tabPress se cancela", async () => {
     const p = props({
-      navigation: { navigate: jest.fn(), emit: jest.fn(() => ({ defaultPrevented: true })) },
+      emitter: { emit: jest.fn(() => ({ defaultPrevented: true })) },
     });
     await render(<TabBar {...p} />);
     await fireEvent.press(screen.getByRole("tab", { name: "Descubrir" }));
-    expect(p.navigation.navigate).not.toHaveBeenCalled();
+    expect(p.navigateToTab).not.toHaveBeenCalled();
   });
 
   it("suma el margen inferior del área segura", async () => {

@@ -1,9 +1,9 @@
-import { Button, Text } from "@app/ui";
+import { Button } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FieldError } from "../identidad";
-import { TripFrame, WithTrip } from "./ui";
+import { FieldError, InfoList } from "../identidad";
+import { TripScreen, WithTrip } from "./ui";
 import { useArchiveTrip } from "./useTrips";
 
 /** Confirmar el archivado: sale de la lista, no se borra nada. */
@@ -29,26 +29,38 @@ export function ArchiveTripScreen({ tripId }: { tripId: string }) {
   return (
     <WithTrip tripId={tripId}>
       {(trip) => (
-        <TripFrame
+        <TripScreen
+          label={t("viajes.archive.title")}
           title={t("viajes.archive.question", { name: trip.name })}
           subtitle={t("viajes.archive.lead")}
-          exitLabel={t("viajes.archive.cancel")}
-          onExit={() => {
-            router.back();
-          }}
+          footer={
+            <>
+              <Button
+                label={t("viajes.archive.submit")}
+                disabled={busy}
+                onPress={() => {
+                  void submit();
+                }}
+              />
+              <Button
+                label={t("viajes.archive.cancel")}
+                variant="secondary"
+                onPress={() => {
+                  router.back();
+                }}
+              />
+            </>
+          }
         >
-          <Text>• {t("viajes.archive.item1")}</Text>
-          <Text>• {t("viajes.archive.item2")}</Text>
-          <Text>• {t("viajes.archive.item3")}</Text>
-          {error !== null ? <FieldError message={error} /> : null}
-          <Button
-            label={t("viajes.archive.submit")}
-            disabled={busy}
-            onPress={() => {
-              void submit();
-            }}
+          <InfoList
+            items={[
+              { icon: "bookmark", text: t("viajes.archive.item1") },
+              { icon: "list", text: t("viajes.archive.item2") },
+              { icon: "clock", text: t("viajes.archive.item3") },
+            ]}
           />
-        </TripFrame>
+          {error !== null ? <FieldError message={error} /> : null}
+        </TripScreen>
       )}
     </WithTrip>
   );

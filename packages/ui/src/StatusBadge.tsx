@@ -1,7 +1,7 @@
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { colors, radius, spacing, typography } from "./tokens";
 
-export type StatusTone = "accent" | "neutral" | "warning" | "danger";
+export type StatusTone = "accent" | "neutral" | "muted" | "warning" | "danger";
 
 export type StatusBadgeProps = {
   label: string;
@@ -30,6 +30,8 @@ export const styles = StyleSheet.create({
   accentText: { color: colors.accent },
   neutral: { backgroundColor: colors.neutralLight },
   neutralText: { color: colors.text },
+  muted: { backgroundColor: colors.neutralLight },
+  mutedText: { color: colors.textSecondary },
   warning: { backgroundColor: colors.warningLight },
   warningText: { color: colors.warning },
   danger: { backgroundColor: colors.dangerLight },

@@ -1,4 +1,4 @@
-import { Button, colors, fonts, radius, spacing } from "@app/ui";
+import { borderWidth, Button, colors, controlHeight, radius, spacing, typography } from "@app/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -55,7 +55,14 @@ export function useSubmittedSearch(near?: { lat: number; lng: number }) {
 /** Botón «Buscar» de la búsqueda de sitios. */
 export function SearchButton({ onPress, disabled }: { onPress: () => void; disabled: boolean }) {
   const { t } = useTranslation();
-  return <Button label={t("viajes.picker.submit")} disabled={disabled} onPress={onPress} />;
+  return (
+    <Button
+      label={t("viajes.picker.submit")}
+      variant="secondary"
+      disabled={disabled}
+      onPress={onPress}
+    />
+  );
 }
 
 /** Un sitio buscado por nombre, con la atribución obligatoria de OpenStreetMap y Nominatim. */
@@ -174,31 +181,31 @@ function failureKey(error: unknown) {
 }
 
 const styles = StyleSheet.create({
-  field: { gap: spacing.xs },
-  label: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
+  field: { gap: spacing.xs2 },
+  label: { ...typography.labelSmall, color: colors.text },
   chosen: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    padding: spacing.md2,
+    borderRadius: radius.input,
+    borderWidth: borderWidth.thin,
     borderColor: colors.accent,
     backgroundColor: colors.accentLight,
   },
   rowText: { flex: 1 },
   results: { gap: spacing.xs },
   result: {
-    minHeight: 48,
+    minHeight: controlHeight.default,
     justifyContent: "center",
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md2,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderRadius: radius.input,
+    borderWidth: borderWidth.thin,
     borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.white,
   },
-  placeName: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.text },
-  placeAddress: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
-  attribution: { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary },
+  placeName: { ...typography.bodyStrong, color: colors.text },
+  placeAddress: { ...typography.caption, color: colors.textSecondary },
+  attribution: { ...typography.footnote, color: colors.textSecondary },
 });

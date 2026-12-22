@@ -18,6 +18,7 @@ export {
   borderWidth,
   colors,
   controlHeight,
+  coverGradientEmpty,
   coverGradientFor,
   coverGradientPoints,
   coverGradients,

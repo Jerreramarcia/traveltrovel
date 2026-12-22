@@ -61,6 +61,10 @@ export const typography = {
   bodyText: { fontFamily: fonts.body, fontSize: 14.5, lineHeight: 21 },
   bodyMedium: { fontFamily: fonts.bodyMedium, fontSize: 14.5, lineHeight: 20 },
   bodyStrong: { fontFamily: fonts.bodySemibold, fontSize: 15, lineHeight: 20 },
+  // Título de las tarjetas de opción (Nuevo viaje).
+  optionTitle: { fontFamily: fonts.bodySemibold, fontSize: 16, lineHeight: 21 },
+  // Título de las filas de la ficha del viaje.
+  rowTitle: { fontFamily: fonts.bodySemibold, fontSize: 14.5, lineHeight: 20 },
   bodySmall: { fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19 },
   secondary: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
   label: { fontFamily: fonts.bodySemibold, fontSize: 14, lineHeight: 18 },
@@ -104,6 +108,12 @@ export const coverGradients: readonly (readonly [string, string])[] = [
   ["#C9B8E8", "#6A4FA8"],
   ["#F0C9A0", "#C2693A"],
   ["#F5E39A", "#D9A31F"],
+];
+
+// Degradado de la ilustración de «Aún no tienes viajes» (boceto 40): el de la tercera portada.
+export const coverGradientEmpty: readonly [string, string] = coverGradients[2] ?? [
+  "#F2D28B",
+  "#D9772E",
 ];
 
 // `linear-gradient(160deg, …)` de CSS sobre un cuadro: `start`/`end` para `LinearGradient`.
@@ -170,13 +180,17 @@ export const borderWidth = { thin: 1, strong: 1.5, mark: 2, tile: 3 } as const;
 export const stateBadge = { size: 72, radius: 36 } as const;
 
 // Medidas de piezas grandes de los bocetos: barra inferior (72), portada de viaje (134), la
-// capa oscura de su parte baja (83), la cabecera de Entrar (232), la tarjeta de interés de
-// primeros pasos (72), la fila de opción de Notificaciones (56) y la tarjeta de Privacidad (76).
-// Se usan como `minHeight`.
+// capa oscura de su parte baja (83), la separación entre portadas (9), la portada de la ficha del
+// viaje (116) con la suya (71), la cabecera de Entrar (232), la tarjeta de interés de primeros
+// pasos (72), la fila de opción de Notificaciones (56) y la tarjeta de Privacidad (76). Se usan
+// como `minHeight`.
 export const layout = {
   tabBar: 72,
   tripCard: 134,
   tripCardScrim: 83,
+  tripCardGap: 9,
+  tripHero: 116,
+  tripHeroScrim: 71,
   authHero: 232,
   interestTile: 72,
   settingRow: 56,

@@ -3,7 +3,10 @@
     "discover": "Discover",
     "saved": "Saved",
     "trips": "My trips",
-    "profile": "Profile"
+    "profile": "Profile",
+    "soonTitle": "Coming soon",
+    "discoverSoon": "Discover is coming soon.",
+    "savedSoon": "Saved is coming soon."
   },
   "settings": {
     "title": "Settings",

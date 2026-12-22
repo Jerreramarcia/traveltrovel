@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { daysBetween } from "@app/shared";
-import { Button } from "@app/ui";
+import { Button, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -11,7 +11,7 @@ import type { Place, Trip, TripPatch } from "./api";
 import { DateField } from "./DateField";
 import { DestinationPicker } from "./DestinationPicker";
 import { listDays } from "./tripDates";
-import { TripFrame, WithTrip } from "./ui";
+import { TripScreen, WithTrip } from "./ui";
 import { useCreateTrip, useUpdateTrip } from "./useTrips";
 import { uuidv7 } from "./uuid";
 
@@ -134,12 +134,18 @@ function TripForm({ trip }: { trip?: Trip }) {
   });
 
   return (
-    <TripFrame
-      title={t(trip === undefined ? "viajes.form.createTitle" : "viajes.form.editTitle")}
-      exitLabel={t("viajes.form.cancel")}
-      onExit={() => {
-        router.back();
-      }}
+    <TripScreen
+      label={t(trip === undefined ? "viajes.form.createTitle" : "viajes.form.editTitle")}
+      gap={spacing.md2}
+      footer={
+        <Button
+          label={t("viajes.form.submit")}
+          disabled={isSubmitting}
+          onPress={() => {
+            void submit();
+          }}
+        />
+      }
     >
       <FormTextField
         control={control}
@@ -186,13 +192,6 @@ function TripForm({ trip }: { trip?: Trip }) {
         )}
       />
       {formError !== null ? <FieldError message={formError} /> : null}
-      <Button
-        label={t("viajes.form.submit")}
-        disabled={isSubmitting}
-        onPress={() => {
-          void submit();
-        }}
-      />
-    </TripFrame>
+    </TripScreen>
   );
 }

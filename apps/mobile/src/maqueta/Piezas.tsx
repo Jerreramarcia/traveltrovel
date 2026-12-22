@@ -217,10 +217,9 @@ function Barra() {
       <TabBar
         state={{ index: indice, routes: rutas }}
         descriptors={titulos}
-        navigation={{
-          navigate: (nombre) => {
-            setIndice(rutas.findIndex((r) => r.name === nombre));
-          },
+        emitter={{ emit: () => ({ defaultPrevented: false }) }}
+        navigateToTab={(clave) => {
+          setIndice(rutas.findIndex((r) => r.key === clave));
         }}
         icons={{
           descubrir: "compass",

@@ -3,9 +3,7 @@ import {
   Button,
   colors,
   controlHeight,
-  Icon,
   type IconName,
-  iconSize,
   radius,
   spacing,
   Text,
@@ -110,27 +108,7 @@ export function WithProfile({
   );
 }
 
-type InfoItem = { icon: IconName; text: string; tone?: "accent" | "danger" };
-
-/** Tarjeta blanca con filas de icono y texto («Tu perfil y tus ajustes.»). */
-export function InfoList({ items }: { items: readonly InfoItem[] }) {
-  return (
-    <View style={styles.info}>
-      {items.map((item) => (
-        <View key={item.text} style={styles.infoRow}>
-          <View style={styles.infoIcon}>
-            <Icon
-              name={item.icon}
-              size={iconSize.row}
-              color={item.tone === "danger" ? colors.danger : colors.accent}
-            />
-          </View>
-          <NativeText style={styles.infoText}>{item.text}</NativeText>
-        </View>
-      ))}
-    </View>
-  );
-}
+export { InfoList } from "../identidad";
 
 type ChoiceOption<T extends string> = { value: T; label: string };
 
@@ -203,15 +181,6 @@ const RADIO = 22;
 const RADIO_DOT = 12;
 
 const styles = StyleSheet.create({
-  info: {
-    backgroundColor: colors.white,
-    borderRadius: radius.sm,
-    padding: spacing.md2,
-    gap: spacing.md,
-  },
-  infoRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
-  infoIcon: { marginTop: spacing.xxs },
-  infoText: { ...typography.bodySmall, flex: 1, color: colors.text },
   choice: {
     flexDirection: "row",
     alignItems: "center",

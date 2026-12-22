@@ -1,15 +1,26 @@
-import { colors, fonts, radius, spacing, Text } from "@app/ui";
+import {
+  colors,
+  controlHeight,
+  Icon,
+  type IconName,
+  iconSize,
+  radius,
+  spacing,
+  TripCard,
+  typography,
+} from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError, TextAction } from "../identidad";
+import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { FieldError } from "../identidad";
 import type { Trip } from "./api";
-import { formatDateRange, tripPhase } from "./tripDates";
-import { ActionRow, TripFrame, WithTrip } from "./ui";
+import { tripBadge } from "./tripBadge";
+import { formatDateRange } from "./tripDates";
+import { TripScreen, WithTrip } from "./ui";
 import { useReopenTrip } from "./useTrips";
 
-/** Ficha del viaje: nombre, fechas, destino y las acciones de editar, archivar y eliminar. */
+/** Ficha del viaje: portada, fechas y destino, y las acciones de editar, archivar y eliminar. */
 export function TripDetailsScreen({ tripId }: { tripId: string }) {
   return <WithTrip tripId={tripId}>{(trip) => <Details trip={trip} />}</WithTrip>;
 }
@@ -19,90 +30,129 @@ function Details({ trip }: { trip: Trip }) {
   const router = useRouter();
   const reopen = useReopenTrip(trip.id);
   const [error, setError] = useState<string | null>(null);
-  const phase = tripPhase(trip, new Date());
   const dates = formatDateRange(trip.startDate, trip.endDate);
-  const status = trip.archived
-    ? t("viajes.status.archived")
-    : phase.status === "ongoing"
-      ? t("viajes.status.ongoingDay", { day: phase.day, total: trip.dayCount })
-      : phase.status === "upcoming"
-        ? t("viajes.status.inDays", { count: phase.daysToStart ?? 0 })
-        : t("viajes.status.past");
   const base = `/viajes/${trip.id}`;
+  const edit = () => {
+    router.push(`${base}/editar`);
+  };
 
   return (
-    <TripFrame
-      title={t("viajes.details.title")}
-      exitLabel={t("viajes.details.back")}
-      onExit={() => {
-        router.back();
-      }}
+    <TripScreen
+      label={t("viajes.details.title")}
+      action={{ icon: "pencil", label: t("viajes.details.edit"), onPress: edit }}
+      gap={spacing.md}
     >
-      <TextAction
-        label={t("viajes.details.edit")}
-        onPress={() => {
-          router.push(`${base}/editar`);
-        }}
+      <TripCard
+        compact
+        id={trip.id}
+        title={trip.name}
+        dates={`${dates} · ${t("viajes.details.nights", { count: trip.dayCount - 1 })}`}
+        subtitle={`${trip.destination.name} · ${t("viajes.details.stops", { count: trip.stopCount })}`}
+        badge={tripBadge(t, trip)}
       />
-      <View style={styles.hero}>
-        <Text variant="heading">{trip.name}</Text>
-        <NativeText style={styles.heroLine}>
-          {dates} · {t("viajes.details.nights", { count: trip.dayCount - 1 })}
-        </NativeText>
-        <NativeText style={styles.heroLine}>
-          {trip.destination.name} · {t("viajes.details.stops", { count: trip.stopCount })}
-        </NativeText>
-        <NativeText style={styles.status}>{status}</NativeText>
-      </View>
-      <ActionRow
-        title={t("viajes.details.datesAndDestination")}
-        body={`${trip.destination.name} · ${dates}`}
-        onPress={() => {
-          router.push(`${base}/editar`);
-        }}
-      />
-      {trip.archived ? (
-        <ActionRow
-          title={t("viajes.details.reopen")}
-          body={t("viajes.details.reopenBody")}
+      <Group>
+        <DetailRow
+          icon="calendar"
+          title={t("viajes.details.datesAndDestination")}
+          body={`${trip.destination.name} · ${dates}`}
+          chevron
+          onPress={edit}
+        />
+      </Group>
+      <Group>
+        {trip.archived ? (
+          <DetailRow
+            icon="download"
+            title={t("viajes.details.reopen")}
+            body={t("viajes.details.reopenBody")}
+            onPress={() => {
+              setError(null);
+              void reopen().then((result) => {
+                if (!result.ok) setError(t("viajes.details.reopenError"));
+              });
+            }}
+          />
+        ) : (
+          <DetailRow
+            icon="download"
+            title={t("viajes.details.archive")}
+            body={t("viajes.details.archiveBody")}
+            onPress={() => {
+              router.push(`${base}/archivar`);
+            }}
+          />
+        )}
+        <View style={styles.divider} />
+        <DetailRow
+          danger
+          icon="trash"
+          title={t("viajes.details.delete")}
+          body={t("viajes.details.deleteBody")}
           onPress={() => {
-            setError(null);
-            void reopen().then((result) => {
-              if (!result.ok) setError(t("viajes.details.reopenError"));
-            });
+            router.push(`${base}/eliminar`);
           }}
         />
-      ) : (
-        <ActionRow
-          title={t("viajes.details.archive")}
-          body={t("viajes.details.archiveBody")}
-          onPress={() => {
-            router.push(`${base}/archivar`);
-          }}
-        />
-      )}
-      <ActionRow
-        danger
-        title={t("viajes.details.delete")}
-        body={t("viajes.details.deleteBody")}
-        onPress={() => {
-          router.push(`${base}/eliminar`);
-        }}
-      />
+      </Group>
       {error !== null ? <FieldError message={error} /> : null}
-    </TripFrame>
+    </TripScreen>
+  );
+}
+
+function Group({ children }: { children: React.ReactNode }) {
+  return <View style={styles.group}>{children}</View>;
+}
+
+/** Fila de la ficha: icono, título, explicación y, si hace falta, la flecha. */
+function DetailRow({
+  icon,
+  title,
+  body,
+  danger = false,
+  chevron = false,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  body: string;
+  danger?: boolean;
+  chevron?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${body}`}
+      onPress={onPress}
+      style={[styles.row, chevron && styles.rowCompact]}
+    >
+      <Icon
+        name={icon}
+        size={iconSize.back}
+        color={danger ? colors.danger : chevron ? colors.accent : colors.textSecondary}
+      />
+      <View style={styles.texts}>
+        <NativeText style={[styles.title, danger && styles.titleDanger]}>{title}</NativeText>
+        <NativeText style={styles.body}>{body}</NativeText>
+      </View>
+      {chevron ? (
+        <Icon name="chevron-right" size={iconSize.text} color={colors.textSecondary} />
+      ) : null}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: {
-    gap: spacing.xs,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
+  group: { backgroundColor: colors.white, borderRadius: radius.sm, padding: spacing.sm },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.xxs },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: controlHeight.row,
   },
-  heroLine: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-  status: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.accent },
+  rowCompact: { minHeight: controlHeight.min },
+  texts: { flex: 1, minWidth: 0 },
+  title: { ...typography.rowTitle, color: colors.text },
+  titleDanger: { color: colors.danger },
+  body: { ...typography.captionSmall, color: colors.textSecondary },
 });

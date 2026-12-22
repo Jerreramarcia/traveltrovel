@@ -72,7 +72,7 @@ export function Button({
             <View testID="button-icon">
               <Icon
                 name={icon}
-                size={variant === "text" ? iconSize.text : iconSize.row}
+                size={compact ? iconSize.action : variant === "text" ? iconSize.text : iconSize.row}
                 color={color}
               />
             </View>

@@ -1,3 +1,4 @@
+import { fireEvent } from "@testing-library/react-native";
 import { renderRouter, screen, within } from "expo-router/testing-library";
 import "../../src/lib/i18n";
 import TabsLayout from "./_layout";
@@ -22,10 +23,29 @@ describe("tabs layout", () => {
       },
       { initialUrl: "/descubrir" },
     );
-    // Los botones de la barra de pestañas, en el orden en que se pintan.
+    // Las pestañas de la barra, en el orden en que se pintan.
     const labels = screen
-      .getAllByRole("button")
+      .getAllByRole("tab")
       .map((tab) => within(tab).getByText(/\S/).props.children as string);
     expect(labels).toEqual(["Descubrir", "Guardados", "Mis viajes", "Perfil"]);
+  });
+
+  it("pulsar una pestaña navega a su pantalla y la marca como seleccionada", async () => {
+    await renderRouter(
+      {
+        "(tabs)/_layout": TabsLayout,
+        "(tabs)/descubrir": Descubrir,
+        "(tabs)/guardados": Guardados,
+        "(tabs)/mis-viajes": MisViajes,
+        "(tabs)/perfil": Perfil,
+      },
+      { initialUrl: "/descubrir" },
+    );
+    expect(screen.getByText("Descubrir llegará muy pronto.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("tab", { name: "Guardados" }));
+    expect(await screen.findByText("Guardados llegará muy pronto.")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Guardados" }).props.accessibilityState).toMatchObject({
+      selected: true,
+    });
   });
 });

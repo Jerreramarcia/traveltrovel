@@ -35,6 +35,12 @@ type AuthScreenProps = {
   footer?: ReactNode;
   /** Icono en círculo sobre el título: pantallas de estado («Revisa tu correo»). */
   badge?: IconName;
+  /** Color del círculo: verde (por defecto) o rojo (eliminar). */
+  badgeTone?: "accent" | "danger";
+  /** Con `badge`, `top` deja el contenido arriba (confirmaciones largas) en vez de centrarlo. */
+  anchor?: "center" | "top";
+  /** Acción de la fila superior, a la derecha (Editar). */
+  action?: { icon: IconName; label: string; onPress: () => void };
   /** Tamaño del título: 26 (por defecto), 28 o 30. */
   titleSize?: "title" | "largeTitle" | "display";
   /** Separación entre los elementos del contenido. */
@@ -52,6 +58,9 @@ export function AuthScreen({
   onBack,
   footer,
   badge,
+  badgeTone = "accent",
+  anchor = "center",
+  action,
   titleSize = "title",
   gap = spacing.lg,
 }: AuthScreenProps) {
@@ -69,20 +78,21 @@ export function AuthScreen({
             title={label ?? ""}
             plainTitle={title !== undefined}
             backLabel={t("settings.back")}
+            {...(action === undefined ? {} : { action })}
             {...(onBack === undefined ? {} : { onBack })}
           />
         </View>
       ) : null}
       <ScrollView
-        contentContainerStyle={centered ? styles.centered : undefined}
+        contentContainerStyle={centered && anchor === "center" ? styles.centered : undefined}
         keyboardShouldPersistTaps="handled"
         style={styles.flex}
       >
         {hero}
         <View style={[styles.inner, hasHeader && styles.innerBelowHeader]}>
           {centered ? (
-            <View style={styles.badge}>
-              <IconBadge icon={badge} />
+            <View style={[styles.badge, anchor === "top" && styles.badgeTop]}>
+              <IconBadge icon={badge} tone={badgeTone} />
             </View>
           ) : null}
           {title !== undefined ? (
@@ -188,6 +198,7 @@ const styles = StyleSheet.create({
   innerBelowHeader: { paddingTop: 0 },
   centered: { flexGrow: 1, justifyContent: "center" },
   badge: { alignItems: "center", marginBottom: spacing.lg2 },
+  badgeTop: { marginTop: spacing.sm2 },
   header: { gap: spacing.xs2, marginBottom: spacing.lg },
   headerCentered: { alignItems: "center", gap: spacing.sm, marginBottom: spacing.lg2 },
   title: { color: colors.text },
