@@ -1,0 +1,322 @@
+import { afterEach, describe, expect, it } from "vitest";
+import type { Invitation } from "../domain/invitation.js";
+import type { Participant } from "../domain/participant.js";
+import type { GroupRepository } from "./group-repository.js";
+
+type Subject = {
+  repo: GroupRepository;
+  cleanup(): Promise<void>;
+};
+
+const NOW = new Date("2026-12-20T10:00:00.000Z");
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Prefijo de los ids de la batería: la base real se comparte y solo se borra esto. */
+export const TEST_ID_PREFIX = "00000000-0000-7000-8000-";
+
+let counter = 0;
+/** Ids únicos por llamada: la base real se comparte entre tests. */
+const nextId = () => `${TEST_ID_PREFIX}${String(++counter).padStart(12, "0")}`;
+/** Token de 22 caracteres, único por llamada. */
+const nextToken = () => `tt${String(++counter).padStart(20, "0")}`;
+
+function newParticipant(overrides: Partial<Participant> = {}): Participant {
+  return {
+    id: nextId(),
+    tripId: nextId(),
+    profileId: nextId(),
+    displayName: "Ana",
+    contact: null,
+    role: "traveler",
+    joinedAt: NOW,
+    leftAt: null,
+    ...overrides,
+  };
+}
+
+function newInvitation(overrides: Partial<Invitation> = {}): Invitation {
+  return {
+    id: nextId(),
+    tripId: nextId(),
+    kind: "personal",
+    role: "traveler",
+    inviteeName: "Luis",
+    token: nextToken(),
+    createdBy: nextId(),
+    createdAt: NOW,
+    expiresAt: new Date(NOW.getTime() + 7 * DAY),
+    revokedAt: null,
+    usedAt: null,
+    declinedAt: null,
+    ...overrides,
+  };
+}
+
+/** Batería que debe pasar todo adaptador de GroupRepository. */
+export function describeGroupRepositoryContract(
+  name: string,
+  makeSubject: () => Promise<Subject>,
+): void {
+  describe(`GroupRepository (${name})`, () => {
+    const subjects: Subject[] = [];
+    const create = async () => {
+      const s = await makeSubject();
+      subjects.push(s);
+      return s;
+    };
+    afterEach(async () => {
+      await Promise.all(subjects.splice(0).map((s) => s.cleanup()));
+    });
+
+    describe("participants", () => {
+      it("inserts a participant and reads it back by id and by profile", async () => {
+        const { repo } = await create();
+        const p = newParticipant({ contact: "ana@example.com" });
+        await repo.insertParticipant(p);
+        expect(await repo.findParticipant(p.id)).toEqual(p);
+        expect(await repo.findParticipantByProfile(p.tripId, p.profileId ?? "")).toEqual(p);
+        expect(await repo.findParticipant(nextId())).toBeNull();
+        expect(await repo.findParticipantByProfile(p.tripId, nextId())).toBeNull();
+      });
+
+      it("rejects a second participant with the same (tripId, profileId)", async () => {
+        const { repo } = await create();
+        const p = newParticipant();
+        await repo.insertParticipant(p);
+        await expect(
+          repo.insertParticipant(newParticipant({ tripId: p.tripId, profileId: p.profileId })),
+        ).rejects.toThrow();
+      });
+
+      it("still rejects the same (tripId, profileId) after the person left", async () => {
+        const { repo } = await create();
+        const p = newParticipant({ leftAt: NOW });
+        await repo.insertParticipant(p);
+        expect(await repo.findParticipantByProfile(p.tripId, p.profileId ?? "")).toEqual(p);
+        await expect(
+          repo.insertParticipant(newParticipant({ tripId: p.tripId, profileId: p.profileId })),
+        ).rejects.toThrow();
+      });
+
+      it("allows several people without account in the same trip", async () => {
+        const { repo } = await create();
+        const tripId = nextId();
+        await repo.insertParticipant(newParticipant({ tripId, profileId: null, role: "guest" }));
+        await repo.insertParticipant(newParticipant({ tripId, profileId: null, role: "guest" }));
+        expect(await repo.listActiveParticipants(tripId)).toHaveLength(2);
+      });
+
+      it("rejects a second active organizer in the same trip", async () => {
+        const { repo } = await create();
+        const tripId = nextId();
+        await repo.insertParticipant(newParticipant({ tripId, role: "organizer" }));
+        await expect(
+          repo.insertParticipant(newParticipant({ tripId, role: "organizer" })),
+        ).rejects.toThrow();
+        await expect(
+          repo.insertParticipant(newParticipant({ tripId, role: "organizer", leftAt: null })),
+        ).rejects.toThrow();
+      });
+
+      it("allows an organizer who left plus an active one", async () => {
+        const { repo } = await create();
+        const tripId = nextId();
+        await repo.insertParticipant(newParticipant({ tripId, role: "organizer", leftAt: NOW }));
+        await repo.insertParticipant(newParticipant({ tripId, role: "organizer" }));
+        expect(await repo.listActiveParticipants(tripId)).toHaveLength(1);
+      });
+
+      it("updateParticipant rejects making a second active organizer", async () => {
+        const { repo } = await create();
+        const tripId = nextId();
+        await repo.insertParticipant(newParticipant({ tripId, role: "organizer" }));
+        const other = newParticipant({ tripId });
+        await repo.insertParticipant(other);
+        await expect(repo.updateParticipant({ ...other, role: "organizer" })).rejects.toThrow();
+        expect((await repo.findParticipant(other.id))?.role).toBe("traveler");
+      });
+
+      it("updateParticipant replaces the fields", async () => {
+        const { repo } = await create();
+        const p = newParticipant();
+        await repo.insertParticipant(p);
+        const changed: Participant = { ...p, role: "viewer", leftAt: NOW, displayName: "Ana M." };
+        await repo.updateParticipant(changed);
+        expect(await repo.findParticipant(p.id)).toEqual(changed);
+      });
+
+      it("listActiveParticipants skips who left and sorts by joinedAt", async () => {
+        const { repo } = await create();
+        const tripId = nextId();
+        const late = newParticipant({ tripId, joinedAt: new Date(NOW.getTime() + DAY) });
+        const early = newParticipant({ tripId, joinedAt: NOW });
+        const gone = newParticipant({ tripId, leftAt: NOW });
+        await repo.insertParticipant(late);
+        await repo.insertParticipant(gone);
+        await repo.insertParticipant(early);
+        expect((await repo.listActiveParticipants(tripId)).map((p) => p.id)).toEqual([
+          early.id,
+          late.id,
+        ]);
+      });
+
+      it("listActiveParticipationsOf returns only the active ones of that profile", async () => {
+        const { repo } = await create();
+        const profileId = nextId();
+        const a = newParticipant({ profileId });
+        const b = newParticipant({ profileId });
+        await repo.insertParticipant(a);
+        await repo.insertParticipant(b);
+        await repo.insertParticipant(newParticipant({ profileId, leftAt: NOW }));
+        await repo.insertParticipant(newParticipant());
+        const ids = (await repo.listActiveParticipationsOf(profileId)).map((p) => p.id);
+        expect(ids.sort()).toEqual([a.id, b.id].sort());
+      });
+    });
+
+    describe("invitations", () => {
+      it("inserts an invitation and reads it back by token and by id", async () => {
+        const { repo } = await create();
+        const inv = newInvitation();
+        await repo.insertInvitation(inv);
+        expect(await repo.findInvitationByToken(inv.token)).toEqual(inv);
+        expect(await repo.findInvitationById(inv.id)).toEqual(inv);
+        expect(await repo.findInvitationByToken(nextToken())).toBeNull();
+        expect(await repo.findInvitationById(nextId())).toBeNull();
+      });
+
+      it("rejects a repeated token", async () => {
+        const { repo } = await create();
+        const inv = newInvitation();
+        await repo.insertInvitation(inv);
+        await expect(repo.insertInvitation(newInvitation({ token: inv.token }))).rejects.toThrow();
+      });
+
+      it("allows only one non-revoked general link per trip", async () => {
+        const { repo } = await create();
+        const tripId = nextId();
+        const link = newInvitation({ tripId, kind: "link", inviteeName: null });
+        await repo.insertInvitation(link);
+        expect(await repo.findCurrentLink(tripId)).toEqual(link);
+        await expect(
+          repo.insertInvitation(newInvitation({ tripId, kind: "link", inviteeName: null })),
+        ).rejects.toThrow();
+        await repo.updateInvitation({ ...link, revokedAt: NOW });
+        expect(await repo.findCurrentLink(tripId)).toBeNull();
+        await repo.insertInvitation(newInvitation({ tripId, kind: "link", inviteeName: null }));
+      });
+
+      it("listPendingPersonal returns only valid personal invitations", async () => {
+        const { repo } = await create();
+        const tripId = nextId();
+        const valid = newInvitation({ tripId });
+        await repo.insertInvitation(valid);
+        await repo.insertInvitation(newInvitation({ tripId, revokedAt: NOW }));
+        await repo.insertInvitation(newInvitation({ tripId, usedAt: NOW }));
+        await repo.insertInvitation(newInvitation({ tripId, declinedAt: NOW }));
+        await repo.insertInvitation(newInvitation({ tripId, expiresAt: NOW }));
+        await repo.insertInvitation(newInvitation({ tripId, kind: "link", inviteeName: null }));
+        const later = new Date(NOW.getTime() + DAY);
+        expect((await repo.listPendingPersonal(tripId, later)).map((i) => i.id)).toEqual([
+          valid.id,
+        ]);
+      });
+
+      it("updateInvitation replaces the fields", async () => {
+        const { repo } = await create();
+        const inv = newInvitation();
+        await repo.insertInvitation(inv);
+        const changed: Invitation = { ...inv, declinedAt: NOW, role: "viewer" };
+        await repo.updateInvitation(changed);
+        expect(await repo.findInvitationById(inv.id)).toEqual(changed);
+      });
+
+      it("markInvitationUsed returns true once and false the second time", async () => {
+        const { repo } = await create();
+        const inv = newInvitation();
+        await repo.insertInvitation(inv);
+        const when = new Date(NOW.getTime() + 1000);
+        expect(await repo.markInvitationUsed(inv.id, when)).toBe(true);
+        expect(await repo.markInvitationUsed(inv.id, when)).toBe(false);
+        expect((await repo.findInvitationById(inv.id))?.usedAt).toEqual(when);
+      });
+
+      it("markInvitationUsed returns false when revoked, declined or unknown", async () => {
+        const { repo } = await create();
+        const revoked = newInvitation({ revokedAt: NOW });
+        const declined = newInvitation({ declinedAt: NOW });
+        await repo.insertInvitation(revoked);
+        await repo.insertInvitation(declined);
+        expect(await repo.markInvitationUsed(revoked.id, NOW)).toBe(false);
+        expect(await repo.markInvitationUsed(declined.id, NOW)).toBe(false);
+        expect(await repo.markInvitationUsed(nextId(), NOW)).toBe(false);
+        expect((await repo.findInvitationById(revoked.id))?.usedAt).toBeNull();
+      });
+
+      it("revokeInvitationsCreatedBy revokes only that creator's open invitations", async () => {
+        const { repo } = await create();
+        const creator = nextId();
+        const mine = newInvitation({ createdBy: creator });
+        const alreadyRevoked = newInvitation({
+          createdBy: creator,
+          revokedAt: new Date(NOW.getTime() - 1000),
+        });
+        const other = newInvitation();
+        await repo.insertInvitation(mine);
+        await repo.insertInvitation(alreadyRevoked);
+        await repo.insertInvitation(other);
+        const when = new Date(NOW.getTime() + 1000);
+        await repo.revokeInvitationsCreatedBy(creator, when);
+        expect((await repo.findInvitationById(mine.id))?.revokedAt).toEqual(when);
+        expect((await repo.findInvitationById(alreadyRevoked.id))?.revokedAt).toEqual(
+          alreadyRevoked.revokedAt,
+        );
+        expect((await repo.findInvitationById(other.id))?.revokedAt).toBeNull();
+      });
+    });
+
+    it("deleteTripData leaves the trip without rows and spares other trips", async () => {
+      const { repo } = await create();
+      const tripId = nextId();
+      const p = newParticipant({ tripId });
+      const inv = newInvitation({ tripId });
+      const keptP = newParticipant();
+      const keptInv = newInvitation({ tripId: keptP.tripId });
+      await repo.insertParticipant(p);
+      await repo.insertInvitation(inv);
+      await repo.insertParticipant(keptP);
+      await repo.insertInvitation(keptInv);
+      await repo.deleteTripData(tripId);
+      expect(await repo.findParticipant(p.id)).toBeNull();
+      expect(await repo.findInvitationById(inv.id)).toBeNull();
+      expect(await repo.listActiveParticipants(tripId)).toEqual([]);
+      expect(await repo.findParticipant(keptP.id)).toEqual(keptP);
+      expect(await repo.findInvitationById(keptInv.id)).toEqual(keptInv);
+    });
+
+    describe("withTransaction", () => {
+      it("commits what fn did and returns its value", async () => {
+        const { repo } = await create();
+        const p = newParticipant();
+        const result = await repo.withTransaction(async (tx) => {
+          await tx.insertParticipant(p);
+          return "done";
+        });
+        expect(result).toBe("done");
+        expect(await repo.findParticipant(p.id)).toEqual(p);
+      });
+
+      it("leaves nothing behind when fn throws", async () => {
+        const { repo } = await create();
+        const p = newParticipant();
+        await expect(
+          repo.withTransaction(async (tx) => {
+            await tx.insertParticipant(p);
+            throw new Error("boom");
+          }),
+        ).rejects.toThrow("boom");
+        expect(await repo.findParticipant(p.id)).toBeNull();
+      });
+    });
+  });
+}

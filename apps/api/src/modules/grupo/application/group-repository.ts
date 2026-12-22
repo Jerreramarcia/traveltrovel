@@ -1,0 +1,40 @@
+import type { Invitation } from "../domain/invitation.js";
+import type { Participant } from "../domain/participant.js";
+
+export interface GroupRepository {
+  // Participantes
+  findParticipant(id: string): Promise<Participant | null>;
+  /** Incluye a quien salió: la unicidad de `profileId` por viaje no se pierde al salir. */
+  findParticipantByProfile(tripId: string, profileId: string): Promise<Participant | null>;
+  /** Solo los que no han salido, por `joinedAt` ascendente. */
+  listActiveParticipants(tripId: string): Promise<Participant[]>;
+  /** Las participaciones activas de una persona, en cualquier viaje. */
+  listActiveParticipationsOf(profileId: string): Promise<Participant[]>;
+  /** Lanza si repite (`tripId`, `profileId`) o si hay ya un organizador activo en el viaje. */
+  insertParticipant(p: Participant): Promise<void>;
+  /** Sustituye todos los campos. Mismas restricciones que `insertParticipant`. */
+  updateParticipant(p: Participant): Promise<void>;
+  /** Borra los participantes y las invitaciones del viaje. */
+  deleteTripData(tripId: string): Promise<void>;
+
+  // Invitaciones
+  findInvitationByToken(token: string): Promise<Invitation | null>;
+  findInvitationById(id: string): Promise<Invitation | null>;
+  /** El enlace general no revocado del viaje (puede estar caducado). */
+  findCurrentLink(tripId: string): Promise<Invitation | null>;
+  /** Invitaciones personales válidas en `now`. */
+  listPendingPersonal(tripId: string, now: Date): Promise<Invitation[]>;
+  /** Lanza si repite el token o si ya hay un enlace general no revocado en el viaje. */
+  insertInvitation(i: Invitation): Promise<void>;
+  updateInvitation(i: Invitation): Promise<void>;
+  /**
+   * Marca la invitación como usada solo si no estaba usada, revocada ni rechazada
+   * (actualización condicional). `false` si no tocó nada.
+   */
+  markInvitationUsed(id: string, now: Date): Promise<boolean>;
+  /** Revoca las invitaciones no revocadas creadas por esa persona. */
+  revokeInvitationsCreatedBy(profileId: string, now: Date): Promise<void>;
+
+  /** Ejecuta `fn` en una sola transacción; dentro hay que usar el repositorio recibido. */
+  withTransaction<T>(fn: (repo: GroupRepository) => Promise<T>): Promise<T>;
+}
