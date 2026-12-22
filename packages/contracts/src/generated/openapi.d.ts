@@ -3674,7 +3674,7 @@ export interface components {
             index: number;
         };
         InvitationList: {
-            link: components["schemas"]["Invitation"];
+            link: components["schemas"]["Invitation"] | null;
             pending: components["schemas"]["Invitation"][];
         };
         Invitation: {
@@ -3687,7 +3687,7 @@ export interface components {
             url: string;
             /** Format: date-time */
             expiresAt: string;
-        } | null;
+        };
         /** @enum {string} */
         InvitableRole: "traveler" | "viewer";
         InvitationLinkPut: {

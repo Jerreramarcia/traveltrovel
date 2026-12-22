@@ -1489,7 +1489,14 @@
         "type": "object",
         "properties": {
           "link": {
-            "$ref": "#/components/schemas/Invitation"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Invitation"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pending": {
             "type": "array",
@@ -1504,10 +1511,7 @@
         ]
       },
       "Invitation": {
-        "type": [
-          "object",
-          "null"
-        ],
+        "type": "object",
         "properties": {
           "id": {
             "type": "string",

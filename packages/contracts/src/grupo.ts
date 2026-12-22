@@ -23,7 +23,8 @@ export const InvitationSchema = z
 export type Invitation = z.infer<typeof InvitationSchema>;
 
 export const InvitationListSchema = z
-  .object({ link: InvitationSchema.nullable(), pending: z.array(InvitationSchema) })
+  // Unión y no `.nullable()`: así el componente `Invitation` no se registra nulable.
+  .object({ link: z.union([InvitationSchema, z.null()]), pending: z.array(InvitationSchema) })
   .openapi("InvitationList");
 export type InvitationList = z.infer<typeof InvitationListSchema>;
 
