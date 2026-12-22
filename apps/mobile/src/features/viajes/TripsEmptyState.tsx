@@ -25,9 +25,7 @@ export function TripsEmptyState({ onAdd }: { onAdd: () => void }) {
         end={coverGradientPoints.end}
         style={styles.illustration}
       />
-      <NativeText style={styles.title}>
-        {t("viajes.empty.title")}
-      </NativeText>
+      <NativeText style={styles.title}>{t("viajes.empty.title")}</NativeText>
       <NativeText style={styles.body}>{t("viajes.empty.body")}</NativeText>
       <View style={styles.action}>
         <Button label={t("viajes.empty.add")} onPress={onAdd} />

@@ -64,7 +64,7 @@ describe("TripsListScreen", () => {
     const empty = await renderApp(<TripsListScreen />);
     await screen.findByText("Aún no tienes viajes");
     expect(screen.getAllByRole("header")).toHaveLength(1);
-    empty.unmount();
+    await empty.unmount();
     installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [ongoing] }) });
     await renderApp(<TripsListScreen />);
     await screen.findByText("Kioto");
