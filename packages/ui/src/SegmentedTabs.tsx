@@ -5,8 +5,8 @@ export type SegmentedTabsProps<T extends string> = {
   items: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
-  // "pills": filtro de Mis viajes (boceto 16). "underline": días del Timeline (boceto 2), más altos.
-  variant?: "pills" | "underline";
+  // "pills": filtro de Mis viajes (boceto 16). "days": días del Timeline (boceto 2), más altos.
+  variant?: "pills" | "days";
 };
 
 export function SegmentedTabs<T extends string>({
@@ -15,7 +15,7 @@ export function SegmentedTabs<T extends string>({
   onChange,
   variant = "pills",
 }: SegmentedTabsProps<T>) {
-  const day = variant === "underline";
+  const day = variant === "days";
   return (
     <View accessibilityRole="tablist" style={styles.list}>
       {items.map((item) => {

@@ -85,6 +85,17 @@ describe("ItineraryScreen (lectura)", () => {
     expect(screen.getByText("≈ 1,2 km · 15 min a pie")).toBeTruthy();
   });
 
+  it("has exactly one header, in the reader and in the editor", async () => {
+    installFakeApi({ [route]: () => reply(200, trip()) });
+    const reader = await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
+    await screen.findAllByRole("tab");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    await reader.unmount();
+    await renderApp(<ItineraryEditScreen tripId={TRIP_ID} />);
+    await screen.findAllByRole("tab");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+  });
+
   it("switches day and opens the stop card", async () => {
     installFakeApi({ [route]: () => reply(200, trip()) });
     await renderApp(<ItineraryScreen tripId={TRIP_ID} />);

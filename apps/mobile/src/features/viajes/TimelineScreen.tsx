@@ -1,13 +1,13 @@
 import { sumByCurrency } from "@app/shared";
-import { colors, fonts, radius, spacing, Text } from "@app/ui";
+import { colors, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import type { Trip } from "./api";
 import { formatMoney } from "./format";
-import { DayTabs, StopRow } from "./ItineraryParts";
+import { DayTabs, StopList } from "./ItineraryParts";
 import { formatDateRange } from "./tripDates";
-import { TripFrame, WithTrip } from "./ui";
+import { TripScreen, WithTrip } from "./ui";
 
 /** Timeline de un día: sus paradas con el traslado entre ellas y lo que cuesta, aproximado. */
 export function TimelineScreen({ tripId, dayNumber }: { tripId: string; dayNumber: number }) {
@@ -25,13 +25,12 @@ function Timeline({ trip, dayNumber }: { trip: Trip; dayNumber: number }) {
   const budget = sumByCurrency(stops.map((stop) => stop.estimatedCost));
 
   return (
-    <TripFrame
+    <TripScreen
+      label={t("viajes.itinerary.title")}
       title={trip.name}
+      titleSize="largeTitle"
       subtitle={`${trip.destination.name} · ${formatDateRange(trip.startDate, trip.endDate)}`}
-      exitLabel={t("viajes.timeline.back")}
-      onExit={() => {
-        router.back();
-      }}
+      gap={spacing.md}
     >
       <DayTabs
         dayCount={trip.dayCount}
@@ -40,21 +39,13 @@ function Timeline({ trip, dayNumber }: { trip: Trip; dayNumber: number }) {
           router.replace(`${base}/dia/${String(next)}`);
         }}
       />
-      <View style={{ gap: spacing.sm }}>
-        {stops.length === 0 ? (
-          <Text variant="secondary">{t("viajes.itinerary.emptyDay")}</Text>
-        ) : (
-          stops.map((stop) => (
-            <StopRow
-              key={stop.id}
-              stop={stop}
-              onPress={() => {
-                router.push(`${base}/parada/${stop.id}`);
-              }}
-            />
-          ))
-        )}
-      </View>
+      <StopList
+        stops={stops}
+        emptyText={t("viajes.itinerary.emptyDay")}
+        onOpen={(stop) => {
+          router.push(`${base}/parada/${stop.id}`);
+        }}
+      />
       {budget.length > 0 ? (
         <View style={styles.budget}>
           <NativeText style={styles.budgetLabel}>{t("viajes.timeline.budget")}</NativeText>
@@ -65,17 +56,17 @@ function Timeline({ trip, dayNumber }: { trip: Trip; dayNumber: number }) {
           </NativeText>
         </View>
       ) : null}
-    </TripFrame>
+    </TripScreen>
   );
 }
 
 const styles = StyleSheet.create({
   budget: {
-    gap: 2,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.accentLight,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
   },
-  budgetLabel: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
-  budgetValue: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text },
+  budgetLabel: { ...typography.caption, color: colors.textBody },
+  budgetValue: { ...typography.labelSmall, flexShrink: 1, color: colors.textBody },
 });

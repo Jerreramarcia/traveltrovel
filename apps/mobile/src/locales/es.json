@@ -460,7 +460,6 @@
       "day": "Día {{day}}",
       "edit": "Editar itinerario",
       "ficha": "Ficha del viaje",
-      "back": "Volver",
       "emptyDay": "Este día aún no tiene paradas.",
       "free": "gratis",
       "approx": "≈ {{amount}}",
@@ -478,8 +477,7 @@
       "viewTimeline": "Ver el timeline del día"
     },
     "timeline": {
-      "budget": "Presupuesto del día",
-      "back": "Volver al itinerario"
+      "budget": "Presupuesto del día"
     },
     "today": {
       "title": "Hoy",
@@ -577,6 +575,7 @@
       "title": "Parada",
       "position": "Día {{day}} · Parada {{index}} de {{total}}",
       "openInMaps": "Abrir en Mapas",
+      "howToGet": "Cómo llegar",
       "openError": "No hemos podido abrir la app de mapas.",
       "edit": "Editar parada",
       "moveDay": "Mover a otro día",

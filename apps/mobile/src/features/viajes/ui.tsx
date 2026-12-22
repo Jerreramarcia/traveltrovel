@@ -1,4 +1,4 @@
-import { colors, fonts, type IconName, radius, spacing } from "@app/ui";
+import { colors, fonts, type IconName, radius, type ScreenHeaderProps, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -47,7 +47,7 @@ export function TripScreen({
   badge?: IconName;
   badgeTone?: "accent" | "danger";
   anchor?: "center" | "top";
-  action?: { icon: IconName; label: string; onPress: () => void };
+  action?: ScreenHeaderProps["action"];
   footer?: ReactNode;
   gap?: number;
   titleSize?: "title" | "largeTitle";

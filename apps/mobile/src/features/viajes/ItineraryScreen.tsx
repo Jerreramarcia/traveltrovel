@@ -1,13 +1,12 @@
-import { Button, spacing, Text } from "@app/ui";
+import { Button, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
 import { TextAction } from "../identidad";
 import type { Trip } from "./api";
-import { DayTabs, initialDay, PlanTodayTabs, StopRow } from "./ItineraryParts";
+import { DayTabs, initialDay, PlanTodayTabs, StopList } from "./ItineraryParts";
 import { formatDateRange, tripPhase } from "./tripDates";
-import { TripFrame, WithTrip } from "./ui";
+import { TripScreen, WithTrip } from "./ui";
 
 /** Itinerario del viaje en lectura: una pestaña por día y sus paradas en orden. */
 export function ItineraryScreen({ tripId }: { tripId: string }) {
@@ -22,13 +21,20 @@ function Itinerary({ trip }: { trip: Trip }) {
   const base = `/viajes/${trip.id}`;
 
   return (
-    <TripFrame
+    <TripScreen
+      label={t("viajes.itinerary.title")}
       title={trip.name}
+      titleSize="largeTitle"
       subtitle={`${trip.destination.name} · ${formatDateRange(trip.startDate, trip.endDate)}`}
-      exitLabel={t("viajes.itinerary.back")}
-      onExit={() => {
-        router.back();
-      }}
+      gap={spacing.md}
+      footer={
+        <Button
+          label={t("viajes.itinerary.edit")}
+          onPress={() => {
+            router.push(`${base}/itinerario`);
+          }}
+        />
+      }
     >
       {tripPhase(trip, new Date()).status === "ongoing" ? (
         <PlanTodayTabs
@@ -38,32 +44,17 @@ function Itinerary({ trip }: { trip: Trip }) {
         />
       ) : null}
       <DayTabs dayCount={trip.dayCount} selected={day} onSelect={setDay} />
-      <View style={{ gap: spacing.sm }}>
-        {stops.length === 0 ? (
-          <Text variant="secondary">{t("viajes.itinerary.emptyDay")}</Text>
-        ) : (
-          stops.map((stop) => (
-            <StopRow
-              key={stop.id}
-              stop={stop}
-              onPress={() => {
-                router.push(`${base}/parada/${stop.id}`);
-              }}
-            />
-          ))
-        )}
-      </View>
+      <StopList
+        stops={stops}
+        emptyText={t("viajes.itinerary.emptyDay")}
+        onOpen={(stop) => {
+          router.push(`${base}/parada/${stop.id}`);
+        }}
+      />
       <TextAction
         label={t("viajes.itinerary.viewTimeline")}
         onPress={() => {
           router.push(`${base}/dia/${String(day)}`);
-        }}
-      />
-      <Button
-        label={t("viajes.itinerary.edit")}
-        variant="secondary"
-        onPress={() => {
-          router.push(`${base}/itinerario`);
         }}
       />
       <TextAction
@@ -72,6 +63,6 @@ function Itinerary({ trip }: { trip: Trip }) {
           router.push(`${base}/ficha`);
         }}
       />
-    </TripFrame>
+    </TripScreen>
   );
 }

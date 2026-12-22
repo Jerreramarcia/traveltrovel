@@ -1,4 +1,14 @@
-import { Button, colors, fonts, spacing, Text } from "@app/ui";
+import {
+  borderWidth,
+  colors,
+  controlHeight,
+  Icon,
+  iconSize,
+  radius,
+  ScreenHeader,
+  spacing,
+  typography,
+} from "@app/ui";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -52,29 +62,40 @@ function Editor({ trip }: { trip: Trip }) {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <View style={styles.title}>
-          <Text variant="heading">{t("viajes.itinerary.editTitle")}</Text>
-          <Text variant="secondary">
-            {trip.name} · {formatDateRange(trip.startDate, trip.endDate)}
-          </Text>
-        </View>
-        <Button
-          label={t("viajes.itinerary.done")}
-          onPress={() => {
+      <View style={styles.top}>
+        <ScreenHeader
+          title={t("viajes.itinerary.editTitle")}
+          plainTitle
+          backLabel={t("settings.back")}
+          onBack={() => {
             router.back();
+          }}
+          action={{
+            label: t("viajes.itinerary.done"),
+            filled: true,
+            onPress: () => {
+              router.back();
+            },
+          }}
+        />
+        <NativeText accessibilityRole="header" style={styles.title}>
+          {trip.name} · {formatDateRange(trip.startDate, trip.endDate)}
+        </NativeText>
+        <NativeText style={styles.lead}>{t("viajes.itinerary.editLead")}</NativeText>
+        <DayTabs
+          variant="pills"
+          dayCount={trip.dayCount}
+          selected={day}
+          onSelect={(next) => {
+            if (pending.current === 0) setDay(next);
           }}
         />
       </View>
-      <Text variant="secondary">{t("viajes.itinerary.editLead")}</Text>
-      <DayTabs
-        dayCount={trip.dayCount}
-        selected={day}
-        onSelect={(next) => {
-          if (pending.current === 0) setDay(next);
-        }}
-      />
-      {error ? <FieldError message={t("viajes.itinerary.moveError")} /> : null}
+      {error ? (
+        <View style={styles.error}>
+          <FieldError message={t("viajes.itinerary.moveError")} />
+        </View>
+      ) : null}
       <DraggableFlatList
         containerStyle={styles.list}
         contentContainerStyle={styles.listContent}
@@ -107,19 +128,23 @@ function Editor({ trip }: { trip: Trip }) {
                 hitSlop={8}
                 style={styles.handle}
               >
-                <NativeText style={styles.handleIcon}>≡</NativeText>
+                <Icon name="grip" size={iconSize.back} color={colors.textSecondary} />
               </Pressable>
             }
           />
         )}
         ListFooterComponent={
-          <Button
-            label={t("viajes.itinerary.addStop")}
-            variant="secondary"
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("viajes.itinerary.addStop")}
             onPress={() => {
               router.push(`${base}/sitio?dia=${String(day)}`);
             }}
-          />
+            style={styles.add}
+          >
+            <Icon name="plus" size={iconSize.text} color={colors.textBody} />
+            <NativeText style={styles.addLabel}>{t("viajes.itinerary.addStop")}</NativeText>
+          </Pressable>
         }
       />
     </View>
@@ -127,16 +152,34 @@ function Editor({ trip }: { trip: Trip }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, gap: spacing.md, padding: spacing.xl, backgroundColor: colors.background },
-  header: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: spacing.md,
-  },
-  title: { flex: 1, gap: spacing.xs },
+  screen: { flex: 1, backgroundColor: colors.background },
+  top: { paddingHorizontal: spacing.lg3, paddingTop: spacing.lg3 },
+  title: { ...typography.title, color: colors.text, marginBottom: spacing.xs },
+  lead: { ...typography.secondary, color: colors.textBody, marginBottom: spacing.sm2 },
+  error: { paddingHorizontal: spacing.lg3, paddingTop: spacing.sm },
   list: { flex: 1 },
-  listContent: { gap: spacing.sm, paddingBottom: spacing.xl },
-  handle: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
-  handleIcon: { fontFamily: fonts.body, fontSize: 22, color: colors.textSecondary },
+  listContent: {
+    paddingHorizontal: spacing.lg3,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xl,
+  },
+  handle: {
+    width: 36,
+    minHeight: controlHeight.min,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  add: {
+    minHeight: controlHeight.default,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+    borderRadius: radius.sm,
+    borderWidth: borderWidth.strong,
+    borderStyle: "dashed",
+    borderColor: colors.borderInput,
+  },
+  addLabel: { ...typography.label, color: colors.textBody },
 });

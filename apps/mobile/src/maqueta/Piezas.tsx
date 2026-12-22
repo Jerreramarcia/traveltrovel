@@ -185,7 +185,7 @@ function Dias() {
   const [dia, setDia] = useState("1");
   return (
     <SegmentedTabs
-      variant="underline"
+      variant="days"
       items={[
         { value: "1", label: "Día 1" },
         { value: "2", label: "Día 2" },

@@ -5,6 +5,7 @@ import {
   IconBadge,
   type IconName,
   ScreenHeader,
+  type ScreenHeaderProps,
   spacing,
   typography,
 } from "@app/ui";
@@ -40,7 +41,7 @@ type AuthScreenProps = {
   /** Con `badge`, `top` deja el contenido arriba (confirmaciones largas) en vez de centrarlo. */
   anchor?: "center" | "top";
   /** Acción de la fila superior, a la derecha (Editar). */
-  action?: { icon: IconName; label: string; onPress: () => void };
+  action?: ScreenHeaderProps["action"];
   /** Tamaño del título: 26 (por defecto), 28 o 30. */
   titleSize?: "title" | "largeTitle" | "display";
   /** Separación entre los elementos del contenido. */

@@ -17,7 +17,8 @@ export type ScreenHeaderProps = {
   backLabel: string;
   // El título es texto plano (no cabecera) cuando la pantalla ya tiene su propio título.
   plainTitle?: boolean;
-  action?: { icon: IconName; label: string; onPress: () => void };
+  // `filled` es la acción oscura de cerrar una edición («Listo»); sin `icon` solo lleva texto.
+  action?: { icon?: IconName; label: string; onPress: () => void; filled?: boolean };
 };
 
 // Zona táctil extra de la acción compacta (40) hasta los 44 mínimos.
@@ -61,10 +62,14 @@ export function ScreenHeader({
           accessibilityLabel={action.label}
           onPress={action.onPress}
           hitSlop={{ top: actionHitSlop, bottom: actionHitSlop }}
-          style={styles.action}
+          style={[styles.action, action.filled && styles.actionFilled]}
         >
-          <Icon name={action.icon} size={iconSize.action} color={colors.text} />
-          <NativeText style={styles.actionLabel}>{action.label}</NativeText>
+          {action.icon ? (
+            <Icon name={action.icon} size={iconSize.action} color={colors.text} />
+          ) : null}
+          <NativeText style={[styles.actionLabel, action.filled && styles.actionLabelFilled]}>
+            {action.label}
+          </NativeText>
         </Pressable>
       ) : null}
     </View>
@@ -101,5 +106,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     gap: spacing.xs2,
   },
+  actionFilled: { backgroundColor: colors.text },
   actionLabel: { ...typography.labelSmall, color: colors.text },
+  actionLabelFilled: { color: colors.white },
 });

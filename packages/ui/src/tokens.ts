@@ -79,6 +79,9 @@ export const typography = {
   avatarInitialSmall: { fontFamily: fonts.bodySemibold, fontSize: 30, lineHeight: 36 },
   stat: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 22 },
   footnote: { fontFamily: fonts.body, fontSize: 11.5, lineHeight: 16 },
+  // Traslado entre paradas (12) y etiqueta de los datos de una parada (13, medio).
+  captionTiny: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16 },
+  chipLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18 },
   micro: { fontFamily: fonts.body, fontSize: 10, lineHeight: 12 },
 } as const satisfies Record<string, TypographyStyle>;
 
@@ -181,7 +184,7 @@ export const stateBadge = { size: 72, radius: 36 } as const;
 
 // Medidas de piezas grandes de los bocetos: barra inferior (72), portada de viaje (134), la
 // capa oscura de su parte baja (83), la separación entre portadas (9), la portada de la ficha del
-// viaje (116) con la suya (71), la cabecera de Entrar (232), la tarjeta de interés de primeros
+// viaje (116) con la suya (71), la cabecera de Entrar (232), la portada de una parada (270), la tarjeta de interés de primeros
 // pasos (72), la fila de opción de Notificaciones (56) y la tarjeta de Privacidad (76). Se usan
 // como `minHeight`.
 export const layout = {
@@ -192,6 +195,7 @@ export const layout = {
   tripHero: 116,
   tripHeroScrim: 71,
   authHero: 232,
+  stopHero: 270,
   interestTile: 72,
   settingRow: 56,
   settingCard: 76,

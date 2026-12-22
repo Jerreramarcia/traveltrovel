@@ -54,6 +54,22 @@ describe("StopCardScreen", () => {
     expect(screen.getByText("Reserva con antelación")).toBeTruthy();
   });
 
+  it("has exactly one header, also while editing", async () => {
+    installFakeApi({ [tripRoute]: () => reply(200, trip()) });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    await screen.findByText("Ceremonia del té en Gion");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Editar parada" }));
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+  });
+
+  it("goes back with the circle over the cover", async () => {
+    installFakeApi({ [tripRoute]: () => reply(200, trip()) });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Volver" }));
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+
   it("opens the stop in the maps app with its coordinates", async () => {
     installFakeApi({ [tripRoute]: () => reply(200, trip()) });
     await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);

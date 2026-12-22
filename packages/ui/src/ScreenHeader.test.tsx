@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { ScreenHeader } from "./ScreenHeader";
 
 describe("ScreenHeader", () => {
@@ -47,5 +48,23 @@ describe("ScreenHeader", () => {
   it("recorta un título largo a una línea", async () => {
     await render(<ScreenHeader title={"x".repeat(80)} backLabel="Volver" />);
     expect(screen.getByText("x".repeat(80)).props.numberOfLines).toBe(1);
+  });
+
+  it("la acción rellena no lleva icono y se pinta oscura", async () => {
+    const onPress = jest.fn();
+    await render(
+      <ScreenHeader
+        title="Mi itinerario"
+        backLabel="Volver"
+        action={{ label: "Listo", onPress, filled: true }}
+      />,
+    );
+    const done = screen.getByRole("button", { name: "Listo" });
+    const style = (node: ReturnType<typeof screen.getByRole>) =>
+      StyleSheet.flatten(node.props.style) as Record<string, unknown>;
+    expect(style(done).backgroundColor).toBe("#10231F");
+    expect(style(screen.getByText("Listo")).color).toBe("#FFFFFF");
+    await fireEvent.press(done);
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 });

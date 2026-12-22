@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { SegmentedTabs } from "./SegmentedTabs";
 
 const items = [
@@ -23,13 +24,19 @@ describe("SegmentedTabs", () => {
     expect(onChange).toHaveBeenCalledWith("upcoming");
   });
 
-  it("la variante underline también expone pestañas", async () => {
+  it("la variante days expone pestañas y es más alta que pills", async () => {
     await render(
-      <SegmentedTabs items={[...items]} value="past" variant="underline" onChange={() => {}} />,
+      <SegmentedTabs items={[...items]} value="past" variant="days" onChange={() => {}} />,
     );
     expect(screen.getAllByRole("tab")).toHaveLength(3);
-    expect(screen.getByRole("tab", { name: "Pasados" }).props.accessibilityState).toMatchObject({
-      selected: true,
-    });
+    const selected = screen.getByRole("tab", { name: "Pasados" });
+    expect(selected.props.accessibilityState).toMatchObject({ selected: true });
+    const minHeight = (node: ReturnType<typeof screen.getByRole>) =>
+      (StyleSheet.flatten(node.props.style) as { minHeight: number }).minHeight;
+    expect(minHeight(selected)).toBe(44);
+    await screen.unmount();
+    await render(<SegmentedTabs items={[...items]} value="past" onChange={() => {}} />);
+    const pill = screen.getByRole("tab", { name: "Pasados" });
+    expect(minHeight(pill)).toBe(40);
   });
 });
