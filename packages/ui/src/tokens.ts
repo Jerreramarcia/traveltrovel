@@ -42,8 +42,6 @@ export const fonts = {
   bodySemibold: "Inter-SemiBold",
   bodyBold: "Inter-Bold",
   heading: "SpaceGrotesk",
-  headingMedium: "SpaceGrotesk-Medium",
-  headingSemibold: "SpaceGrotesk-SemiBold",
 } as const;
 
 type TypographyStyle = {
@@ -85,7 +83,6 @@ export const typography = {
   // Traslado entre paradas (12) y etiqueta de los datos de una parada (13, medio).
   captionTiny: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16 },
   chipLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18 },
-  micro: { fontFamily: fonts.body, fontSize: 10, lineHeight: 12 },
   // Hora de una fila (12, seminegrita) y etiqueta en mayúsculas de la tarjeta de «Hoy».
   captionTinyStrong: { fontFamily: fonts.bodySemibold, fontSize: 12, lineHeight: 16 },
   eyebrow: { fontFamily: fonts.bodySemibold, fontSize: 12, lineHeight: 16, letterSpacing: 0.5 },
@@ -93,14 +90,14 @@ export const typography = {
 
 export const shadows = {
   raised: {
-    shadowColor: "#10231F",
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 3,
   },
   sheet: {
-    shadowColor: "#10231F",
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,
     shadowRadius: 16,
@@ -196,18 +193,16 @@ export const borderWidth = { thin: 1, strong: 1.5, mark: 2, tile: 3 } as const;
 export const stateBadge = { size: 72, radius: 36 } as const;
 
 // Medidas de piezas grandes de los bocetos: cápsula flotante de pestañas (56) con su resalte (64
-// de ancho), portada de viaje (134), la capa oscura de su parte baja (83), la separación entre
-// portadas (9), la portada de la ficha del viaje (116) con la suya (71), la cabecera de Entrar
+// de ancho), portada de viaje (134), la separación entre
+// portadas (9), la portada de la ficha del viaje (116), la cabecera de Entrar
 // (232), la portada de una parada (270), la tarjeta de interés de primeros pasos (72), la fila de
 // opción de Notificaciones (56) y la tarjeta de Privacidad (76). Se usan como `minHeight`.
 export const layout = {
   tabCapsule: 56,
   tabPill: 64,
   tripCard: 134,
-  tripCardScrim: 83,
   tripCardGap: 9,
   tripHero: 116,
-  tripHeroScrim: 71,
   authHero: 232,
   stopHero: 270,
   interestTile: 72,

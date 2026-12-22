@@ -104,7 +104,7 @@ importers:
         specifier: 0.4.1
         version: 0.4.1
       '@expo/metro-runtime':
-        specifier: ~58.0.19
+        specifier: 58.0.19
         version: 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       '@hookform/resolvers':
         specifier: 7.0.22
@@ -131,7 +131,7 @@ importers:
         specifier: 58.0.12
         version: 58.0.12(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       expo-linear-gradient:
-        specifier: ~58.0.4
+        specifier: 58.0.4
         version: 58.0.4(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       expo-linking:
         specifier: 58.0.17
@@ -332,7 +332,7 @@ importers:
         specifier: 58.1.4
         version: 58.1.4(@babel/core@7.29.20(supports-color@10.2.2))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
       expo-linear-gradient:
-        specifier: ~58.0.4
+        specifier: 58.0.4
         version: 58.0.4(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.20(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       jest:
         specifier: 30.5.2

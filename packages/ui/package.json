@@ -13,7 +13,7 @@
     "test": "jest"
   },
   "peerDependencies": {
-    "expo-linear-gradient": "~58.0.4",
+    "expo-linear-gradient": "58.0.4",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-svg": "15.16.0"
@@ -27,7 +27,7 @@
     "@types/react": "19.3.4",
     "eslint": "10.17.0",
     "expo": "58.1.4",
-    "expo-linear-gradient": "~58.0.4",
+    "expo-linear-gradient": "58.0.4",
     "jest": "30.5.2",
     "jest-expo": "58.0.17",
     "react": "19.3.0",

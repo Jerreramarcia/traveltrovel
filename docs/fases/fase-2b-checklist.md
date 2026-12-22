@@ -10,8 +10,8 @@ Esta fase no añade funcionalidad: viste las pantallas existentes con el aspecto
   - El usuario la probó en el iPhone el 2026-12-22 y dijo «si todo bien».
 - [x] Tandas 2 y 3 (Mis viajes y sus pantallas; itinerario, Timeline, parada, añadir sitio, Hoy y estados), con los cambios pedidos después de la prueba (barra flotante, calendario de rango, arreglo de «volver»).
   - El usuario lo probó el 2026-12-22 sobre el commit `6ab5380` y dijo «por ahora todo ok».
-- [ ] Flujo de acceso tras `fb4e884` (iniciar sesión, crear cuenta, verificar, «Explorar» y primeros pasos ya no dejan formularios ni dos grupos de pestañas en la pila).
-  - PENDIENTE: lo rellena el controlador cuando el usuario lo pruebe en el iPhone.
+- [x] Flujo de acceso tras `fb4e884` (iniciar sesión, crear cuenta, verificar, «Explorar» y primeros pasos ya no dejan formularios ni dos grupos de pestañas en la pila).
+  - El usuario lo probó en el iPhone el 2026-12-22 y dijo «si, perfecto el inicio de sesion».
 
 ## Pantallas (spec §6)
 
@@ -107,7 +107,7 @@ Esta fase no añade funcionalidad: viste las pantallas existentes con el aspecto
     - «ya tengo cuenta» y «cambiar correo»;
     - el login y «Explorar» (dejaban dos `(tabs)` en la pila);
     - los volver de Ajustes sin historial.
-  - Tests: `src/navigation/navigation.test.tsx` (11) y `auth.test.tsx` (4) con `renderRouter` y los layouts reales, con aserciones de ruta tras cada paso y de la pila raíz tras el login.
+  - Tests: `src/navigation/navigation.test.tsx` (11) y `auth.test.tsx` (6) con `renderRouter` y los layouts reales, con aserciones de ruta tras cada paso y de la pila raíz tras el login.
   - Comportamiento que se mantiene: tras volver a Mis viajes, un «atrás» más lleva a Descubrir (`backBehavior` por defecto de las pestañas, estándar).
   - No verificado en el dispositivo hasta la prueba pendiente de arriba; solo con `renderRouter`.
 
@@ -141,6 +141,17 @@ Se anotan para fases futuras; no se pintan por ser de otras fases o por no exist
 - Tests de reglas (`styleRules.test.ts`): ningún estilo combina `fontWeight` con una familia propia; ninguna pieza con texto usa `height` en lugar de `minHeight`.
 - Todo el código de la maqueta vive en `apps/mobile/src/maqueta/` y solo se carga con `EXPO_PUBLIC_MAQUETA === "1"`.
 
+## Resultado de los puntos de la tarea 1 y reglas fijadas
+
+- Instantáneas duplicadas de `react-dom` y `worklets` en el lockfile: resueltas con los `overrides` de pnpm.
+- `react-native-web` está fijado; también, con versión exacta (sin `~`), `@expo/metro-runtime` (58.0.19) y `expo-linear-gradient` (58.0.4), en `apps/mobile` y `packages/ui`.
+- Tarea 5: el tipo `BottomTabBarProps` se resolvió con la forma de `navigateToTab`.
+- Toda pieza de `@app/ui` exporta su `styles`.
+- `TabBar` recibe sus propias props estructurales más `bottomInset`; `@app/ui` no importa navegación ni `safe-area`.
+- La tarea 3 sustituyó todo `fontWeight` por familias de fuente.
+- La ruta `maqueta-piezas` usaba un `Redirect` y un `require` condicional; se borró en la tarea 10.
+- Los flujos de Maestro (`viajes.yaml`, `cuenta.yaml`) se actualizaron al calendario de rango y a los `testID` (`login-submit`, `archive-submit`, `tab-*`); siguen sin correr en el CI.
+
 ## Aplazados (menores para fases posteriores)
 
 No bloquean esta fase; salieron en las revisiones y se dejaron fuera a propósito.
@@ -158,16 +169,29 @@ No bloquean esta fase; salieron en las revisiones y se dejaron fuera a propósit
 
 ### Tokens y piezas de `@app/ui`
 
-- Pesos `SpaceGrotesk` Medium y SemiBold cargados sin uso.
 - `heading` 24/26: interlineado ajustado, a vigilar.
-- Token muerto `layout.tripCardScrim`.
 - Comentario del `layout` de `tokens.ts` mal ajustado.
-- `StateView`: nombrar el token del badge (hoy deriva de `spacing.xl*3`).
 - `ListRow`: descarta `accessibilityHint` en filas no pulsables; no tiene fila de dos líneas (etiqueta + subtítulo) como la de Ficha.
 - `styleRules`: la exención `divider` va por nombre y es global.
 - `StatusBadge`: el test cubre un solo tono (hacerlo por tabla con todos los tonos).
+- Tarea 4: sin tests de `ListRow` con `tone="danger"` ni de `TextField` enfocado.
 - `TabBar` no reenvía `tabLongPress` ni `tabBarButton`.
 - `tabBarClearance` es constante, no medida; las ramas de carga y error no llevan el hueco (son cortas y sin scroll).
+
+### Duplicación y estructura (aplazado ahora)
+
+- Ayudantes duplicados:
+  - cuentas de `hitSlop` hasta 44 por triplicado (`Button` `compactHitSlop`, `ScreenHeader` `actionHitSlop`, `AuthScreen` `actionHitSlop`);
+  - el botón circular blanco con icono por cuadruplicado (`ScreenHeader.back`, `MyProfileScreen.gear`, `StopCardScreen.back`, `DateRangeField.monthButton`);
+  - `MyProfileScreen` reimplementa las ramas de carga y error de `WithProfile`.
+  - Propuesta: `CircleIconButton` y `hitSlopTo44` en `@app/ui`.
+- Piezas de pantalla compartidas que viven en `features/identidad` (marco `AuthScreen`, `useGoBack`, `TextField`, `TextAction`): mover `useGoBack` a `src/navigation` y convertir `AuthScreen` en un `ScreenFrame` compartido.
+- El acceso tiene dos controles llamados «Entrar»: la pestaña y el botón de enviar (los flujos de Maestro usan los `testID` `login-submit` y `tab-*`).
+- Heredado, que la revisión final no quiso juzgar:
+  - `GoogleTermsScreen` empuja `/legal/*` mientras la puerta sustituye el navegador;
+  - el botón físico de atrás de Android desde una pantalla abierta por enlace profundo sale de la app (no hay ruta inicial);
+  - si la sesión caduca a mitad de un viaje, se pierde el sitio del usuario;
+  - tras iniciar sesión se llega a Descubrir, no a la pestaña de origen.
 
 ### Acceso y perfil
 
@@ -203,7 +227,7 @@ No bloquean esta fase; salieron en las revisiones y se dejaron fuera a propósit
 ## Tests
 
 - [x] `pnpm test` en verde (2026-12-22).
-- [x] `pnpm typecheck`, `pnpm lint`, `pnpm boundaries` (512 módulos) y `pnpm format:check` en verde.
+- [x] `pnpm typecheck`, `pnpm lint`, `pnpm boundaries` (510 módulos) y `pnpm format:check` en verde.
 - [x] `pnpm build` en verde (Worker en seco y bundle de Android).
 
 ### Recuento de `pnpm test` (raíz, 2026-12-22, en verde)
@@ -211,17 +235,18 @@ No bloquean esta fase; salieron en las revisiones y se dejaron fuera a propósit
 | Paquete | Tests | Fase 2 |
 | --- | --- | --- |
 | `@app/api` | 479 | 479 |
-| `@app/mobile` | 362 (57 suites) | 276 |
+| `@app/mobile` | 363 (57 suites) | 276 |
 | `@app/contracts` | 52 | 52 |
 | `@app/shared` | 32 | 32 |
 | `@app/boundaries` | 17 | 17 |
-| `@app/ui` | 83 (15 suites) | 6 |
+| `@app/ui` | 84 (15 suites) | 6 |
 
 Ningún test de comportamiento se borró ni se debilitó: los que cambiaron de consulta (rol de pestañas, «Crear cuenta», `replace` a `dismissTo` en los mocks de router) se actualizaron en el mismo commit.
 
 ## Centinela de la maqueta
 
-- [x] `pnpm --filter @app/mobile check:maqueta` tras `pnpm build`: «bien, ni `MAQUETA_CENTINELA_7f3a` ni 88 literales de la maqueta aparecen en 35 archivos» del bundle de Android.
+- [x] `pnpm --filter @app/mobile check:maqueta` tras `pnpm build`: «bien, ni `MAQUETA_CENTINELA_7f3a` ni 85 literales de la maqueta aparecen en 33 archivos» del bundle de Android.
+  - Hermes guarda las cadenas con acentos o ñ en UTF-16LE: el script busca cada literal en ASCII y en UTF-16LE (comprobado con una sonda no commiteada que simula un literal con tildes en el bundle: sale con 1).
   - Además de la cadena centinela, el script busca cualquier literal distintivo (16 o más caracteres) de `src/maqueta/**`.
   - Comprobado en negativo en las tareas 2 y 4: con `EXPO_PUBLIC_MAQUETA=1` exportado, o con la ruta `maqueta-piezas` sin proteger, el script falla con salida 1.
   - La ruta `maqueta-piezas` y `Piezas.tsx` se borraron al final (tarea 10).
