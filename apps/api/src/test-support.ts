@@ -29,6 +29,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     sentryDsn: undefined,
     geocoderUrl: "https://nominatim.test",
     inviteBaseUrl: "http://localhost:8788",
+    corsOrigins: [],
     auth: {
       url: "https://ep-x.neonauth.test/neondb/auth",
       jwksUrl: "https://ep-x.neonauth.test/neondb/auth/.well-known/jwks.json",

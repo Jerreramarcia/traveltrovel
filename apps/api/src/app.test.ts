@@ -129,3 +129,48 @@ describe("error handling", () => {
     expect(captured).toHaveLength(0);
   });
 });
+
+describe("CORS", () => {
+  const ORIGIN = "http://localhost:8081";
+  function preflight(app: ReturnType<typeof createApp>, origin: string) {
+    return app.request("/v1/viajes", {
+      method: "OPTIONS",
+      headers: {
+        Origin: origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "authorization,content-type,x-refresh-token",
+      },
+    });
+  }
+  function appWith(corsOrigins: string[]) {
+    return createApp({
+      config: testConfig({ corsOrigins }),
+      settings: new InMemorySettingsRepository("0.1.0"),
+      errorReporter: { capture() {} },
+      logger: { info() {}, error() {} },
+      ...identidadDeps(),
+    });
+  }
+
+  it("allows the listed origin and its headers", async () => {
+    const res = await preflight(appWith([ORIGIN]), ORIGIN);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe(ORIGIN);
+    const headers = (res.headers.get("Access-Control-Allow-Headers") ?? "").toLowerCase();
+    for (const h of ["authorization", "content-type", "x-refresh-token"]) {
+      expect(headers).toContain(h);
+    }
+  });
+
+  it("does not allow another origin", async () => {
+    const res = await preflight(appWith([ORIGIN]), "https://evil.example");
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+
+  it("adds no CORS header without corsOrigins", async () => {
+    const app = appWith([]);
+    const pre = await preflight(app, ORIGIN);
+    expect(pre.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    const res = await app.request("/v1/sistema/estado", { headers: { Origin: ORIGIN } });
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+});

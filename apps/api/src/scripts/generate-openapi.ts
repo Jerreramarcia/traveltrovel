@@ -37,6 +37,7 @@ const app = createApp({
     sentryDsn: undefined,
     geocoderUrl: "https://nominatim.test",
     inviteBaseUrl: "http://localhost:8788",
+    corsOrigins: [],
     auth: {
       url: "https://auth.invalid/neondb/auth",
       jwksUrl: "https://auth.invalid/neondb/auth/.well-known/jwks.json",

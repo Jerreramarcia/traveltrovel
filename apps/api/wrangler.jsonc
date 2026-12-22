@@ -14,6 +14,8 @@
     "GEOCODER_URL": "https://nominatim.openstreetmap.org",
     // Base del enlace de invitación (`<base>/i/<token>`): la web mínima de `apps/web`.
     "INVITE_BASE_URL": "http://localhost:8788",
+    // Origen de la app en Chrome (`expo start --web`). Nunca en producción: la config no carga.
+    "CORS_ORIGINS": "http://localhost:8081",
   },
   // Rate Limiting de Workers (ADR 0003): aproximado y solo con periodos de 10 o 60 s. Un binding
   // por límite escalado (`scaledLimit`): 1 por 60 s, 5 por 60 s (`entrar` por IP; aceptar y crear invitaciones) y 30 por 60 s (búsquedas de `lugares`; vista previa de invitaciones); `RATE_LIMIT_GEOCODER` es el tope global hacia Nominatim (10 por 10 s, clave fija). namespace_id único
@@ -41,6 +43,7 @@
         "AUTH_ORIGIN": "https://app-api-staging.jerreramarcia.workers.dev",
         "GEOCODER_URL": "https://nominatim.openstreetmap.org",
         "INVITE_BASE_URL": "https://app-web-staging.jerreramarcia.workers.dev",
+        "CORS_ORIGINS": "http://localhost:8081",
       },
       // Rate Limiting de Workers (ADR 0003): aproximado y solo con periodos de 10 o 60 s. Un binding
       // por límite escalado (`scaledLimit`): 1 por 60 s, 5 por 60 s (`entrar` por IP; aceptar y crear invitaciones) y 30 por 60 s (búsquedas de `lugares`; vista previa de invitaciones). namespace_id único

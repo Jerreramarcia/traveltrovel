@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { cors } from "hono/cors";
 import {
   registerIdentidadRoutes,
   type AuthProvider,
@@ -65,6 +66,18 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     type: "http",
     scheme: "bearer",
   });
+  // CORS solo si hay orígenes (local y staging, para la app en Chrome); en producción la lista va vacía.
+  if (deps.config.corsOrigins.length > 0) {
+    app.use(
+      "*",
+      cors({
+        origin: deps.config.corsOrigins,
+        allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+        // Las que envía apps/mobile/src/lib/api.ts.
+        allowHeaders: ["Authorization", "Content-Type", "X-Refresh-Token"],
+      }),
+    );
+  }
   app.notFound(notFound);
   app.onError(onError(deps));
   registerSistemaRoutes(app, {
