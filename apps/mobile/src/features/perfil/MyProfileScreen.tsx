@@ -71,7 +71,7 @@ function Content({ profile }: { profile: Profile }) {
           <NativeText style={styles.initial}>{profile.name.charAt(0).toUpperCase()}</NativeText>
         </View>
         <View style={styles.headerText}>
-          <NativeText numberOfLines={2} style={styles.name}>
+          <NativeText accessibilityRole="header" numberOfLines={2} style={styles.name}>
             {profile.name}
           </NativeText>
           <NativeText numberOfLines={1} style={styles.place}>

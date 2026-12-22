@@ -31,6 +31,8 @@ describe("Perfil tab", () => {
     await render(<Perfil />);
     await fireEvent.press(screen.getByRole("button", { name: "Entrar o crear cuenta" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/entrar");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    expect(screen.getByRole("header", { name: "Perfil" })).toBeTruthy();
   });
 
   it("shows my profile and no sign-in offer with a session", async () => {

@@ -7,6 +7,7 @@ import "../lib/i18n";
 import TabsLayout from "../../app/(tabs)/_layout";
 import SettingsLayout from "../../app/ajustes/_layout";
 import AuthRouteLayout from "../../app/(auth)/_layout";
+import { GoogleReturnScreen } from "../features/identidad/GoogleReturnScreen";
 import { SessionGuard } from "../features/identidad/SessionGuard";
 import { SessionContext, type SessionState } from "../features/identidad/useSession";
 import { RootNavigator } from "./RootNavigator";
@@ -108,6 +109,7 @@ const routes = {
       setStatus("signedIn");
     },
   }),
+  "auth/google": GoogleReturnScreen,
   "(auth)/crear-cuenta": stub("Crear cuenta", {
     verificar: (r) => {
       r.push("/verificar");
@@ -211,6 +213,20 @@ describe("navegación del acceso", () => {
     expect(await screen.findByText("Entrar")).toBeTruthy();
     const visited = await backAll(getPathname);
     expect(visited).not.toContain("/ajustes");
+  });
+
+  it("volver de Google con el acceso ya abierto: dismissTo no duplica (auth) en la pila raíz", async () => {
+    const app = await renderRouter(routes, { initialUrl: "/mis-viajes" });
+    await press("entrar");
+    expect(await screen.findByText("Entrar")).toBeTruthy();
+    await act(() => {
+      router.push("/auth/google");
+    });
+    expect(await screen.findByText("Entrar")).toBeTruthy();
+    expect(screen).toHavePathname("/entrar");
+    const names = rootRoutes(app);
+    expect(names.filter((name) => name === "(auth)")).toHaveLength(1);
+    expect(names).not.toContain("auth/google");
   });
 
   it("primeros pasos -> terminar deja una sola pila de pestañas en Descubrir", async () => {

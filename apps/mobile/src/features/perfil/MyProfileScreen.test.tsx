@@ -25,6 +25,9 @@ describe("MyProfileScreen", () => {
     expect(await screen.findByText("Juanma")).toBeTruthy();
     expect(screen.getByText("@juanma · Madrid")).toBeTruthy();
     expect(screen.getByText("Me gusta viajar con un plan.")).toBeTruthy();
+    // Una sola cabecera: el nombre.
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    expect(screen.getByRole("header", { name: "Juanma" })).toBeTruthy();
   });
 
   it("«Ajustes» (the gear) and «Editar perfil» navigate to their screens", async () => {

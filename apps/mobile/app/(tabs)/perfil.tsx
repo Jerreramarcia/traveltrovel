@@ -1,4 +1,4 @@
-import { Button, colors, spacing, Text, useTabBarClearance } from "@app/ui";
+import { Button, colors, LargeTitle, spacing, Text, useTabBarClearance } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -14,7 +14,7 @@ export default function ProfileScreen() {
     <View style={styles.screen}>
       {status === "signedOut" ? (
         <View testID="signed-out" style={[styles.signedOut, { paddingBottom: clearance }]}>
-          <Text variant="heading">{t("tabs.profile")}</Text>
+          <LargeTitle title={t("tabs.profile")} />
           <Text variant="secondary">{t("auth.profile.signedOutBody")}</Text>
           <Button
             label={t("auth.profile.signIn")}
