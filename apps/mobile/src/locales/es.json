@@ -370,7 +370,9 @@
       "question": "¿Qué quieres hacer?",
       "own": "Añadir mi propio viaje",
       "ownBody": "Para uno que vas a hacer o que ya hiciste: crea el itinerario día a día.",
-      "back": "Volver"
+      "back": "Volver",
+      "join": "Unirme con un enlace",
+      "joinBody": "Pega la invitación que te han enviado"
     },
     "form": {
       "createTitle": "Nuevo viaje",
@@ -686,6 +688,47 @@
       "infoNoAppBody": "Solo guardamos su nombre y, si lo pones, su contacto.",
       "infoRemoveTitle": "Puedes quitarle cuando quieras",
       "infoRemoveBody": "Desde la lista de viajeros."
+    },
+    "invitation": {
+      "label": "Invitación",
+      "dates": "{{dates}} · {{nights}}",
+      "title": "Te invita {{name}}",
+      "members_one": "Ya hay {{count}} viajero. Podrás ver el plan con el grupo.",
+      "members_other": "Ya hay {{count}} viajeros. Podrás ver el plan con el grupo.",
+      "itinerary": "Ves el itinerario día a día.",
+      "roleTraveler": "Puedes cambiar el plan con el grupo.",
+      "roleViewer": "Ves el plan, pero no lo cambias.",
+      "join": "Unirme al viaje",
+      "decline": "Rechazar invitación",
+      "signIn": "Entrar y unirme",
+      "register": "Crear cuenta y unirme",
+      "joinError": "No hemos podido unirte al viaje. Inténtalo de nuevo.",
+      "declineError": "No hemos podido rechazar la invitación. Inténtalo de nuevo.",
+      "expiredTitle": "Esta invitación ha caducado",
+      "expiredBody": "Pide a quien te invitó que te envíe otra desde el viaje.",
+      "home": "Ir al inicio",
+      "haveAccount": "Ya tengo cuenta",
+      "invalidTitle": "Este enlace no es válido",
+      "invalidBody": "Revisa que el enlace esté completo o pide que te envíen otro.",
+      "notice": "Te unirás a {{trip}}",
+      "noticeBody": "Te invita {{name}} · {{dates}}"
+    },
+    "joined": {
+      "title": "Ya estás en {{trip}}",
+      "with": "Ves el plan con {{names}}.",
+      "alone": "Ya puedes ver el plan del viaje.",
+      "more": "{{names}} y {{count}} más",
+      "open": "Ver el viaje"
+    },
+    "pasteLink": {
+      "label": "Unirme con un enlace",
+      "title": "Pega el enlace de la invitación",
+      "subtitle": "Te lo habrán mandado por WhatsApp, por correo o en un mensaje.",
+      "field": "Enlace de la invitación",
+      "placeholder": "https://…/i/…",
+      "paste": "Pegar del portapapeles",
+      "submit": "Continuar",
+      "notInvitation": "Ese enlace no es una invitación"
     }
   }
 }

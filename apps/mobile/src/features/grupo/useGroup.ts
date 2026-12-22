@@ -2,15 +2,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
+import { tripsQueryKey } from "../viajes";
 import {
+  acceptInvitation,
   addGuest,
   cancelInvitation,
   changeRole,
   createPersonalInvitation,
+  getInvitationPreview,
   type GuestCreate,
   type InvitableRole,
   type Invitation,
   type InvitationList,
+  type InvitationPreview,
   listInvitations,
   listTravelers,
   type PersonalInvitationCreate,
@@ -23,6 +27,8 @@ import {
 /** Claves de la caché del grupo de un viaje. */
 export const travelersQueryKey = (tripId: string) => ["grupo", tripId, "viajeros"] as const;
 export const invitationsQueryKey = (tripId: string) => ["grupo", tripId, "invitaciones"] as const;
+/** Vista previa pública de una invitación recibida (no depende de la sesión). */
+export const invitationPreviewQueryKey = (token: string) => ["grupo", "invitacion", token] as const;
 
 /** Fallo de una consulta del grupo: lleva el estado HTTP (0 si no hubo respuesta). */
 export class GroupFailure extends Error {
@@ -157,4 +163,29 @@ export function useChangeRole(tripId: string) {
     [tripId],
   );
   return useGroupMutation(tripId, call, TRAVELERS);
+}
+
+/** Vista previa de la invitación `token`. Funciona con y sin sesión. */
+export function useInvitationPreview(
+  token: string,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: invitationPreviewQueryKey(token),
+    enabled,
+    queryFn: async (): Promise<InvitationPreview> => unwrap(await getInvitationPreview(token)),
+  });
+}
+
+/** Acepta la invitación; si va bien, la lista de viajes se recarga con el viaje nuevo. */
+export function useAcceptInvitation() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (token: string) => {
+      const result = await acceptInvitation(token);
+      if (result.ok) await queryClient.invalidateQueries({ queryKey: tripsQueryKey });
+      return result;
+    },
+    [queryClient],
+  );
 }

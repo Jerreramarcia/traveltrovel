@@ -337,6 +337,19 @@ export function organizerOnly(name: string, participantId: string): Traveler {
   return { participantId, name, role: "organizer", isMe: true, contact: null };
 }
 
+/**
+ * Invitaciones recibidas de ejemplo (`/invitacion/<token>`): la válida es el enlace general de
+ * Kioto; la caducada responde 410 y la desconocida 404. 22 caracteres, como los de verdad.
+ */
+export const INVITATION_TOKENS = {
+  valida: "k7x2Qm9LpA3vR8sT1wYz0B",
+  caducada: "caducadaQm9LpA3vR8sT1w",
+  desconocida: "desconocidaQm9LpA3vR8s",
+} as const;
+
+/** Quien invita en la vista previa de la maqueta (nombre de pila, como la API). */
+export const INVITER_FIRST_NAME = "Juanma";
+
 export function invitationUrl(token: string): string {
   return `${INVITE_BASE_URL}/i/${token}`;
 }
@@ -385,7 +398,7 @@ export function fixtureGroups(now: Date = new Date()): Map<string, GroupRecord> 
       kind: "link",
       role: "traveler",
       inviteeName: null,
-      url: invitationUrl("k7x2Qm9LpA3vR8sT1wYz0B"),
+      url: invitationUrl(INVITATION_TOKENS.valida),
       expiresAt,
     },
   });

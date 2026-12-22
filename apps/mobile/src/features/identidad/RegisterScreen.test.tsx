@@ -1,4 +1,5 @@
 import { LEGAL_DOCUMENT_KEYS } from "@app/contracts/schemas";
+import { Text } from "react-native";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { RegisterScreen } from "./RegisterScreen";
@@ -36,6 +37,13 @@ async function fill(password: string) {
 }
 
 describe("RegisterScreen", () => {
+  it("shows the notice it receives above the form (the invitation one)", async () => {
+    installFakeApi({});
+    await render(<RegisterScreen notice={<Text>Te unirás a Kioto</Text>} />);
+    expect(screen.getByText("Te unirás a Kioto")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Crear cuenta" })).toBeTruthy();
+  });
+
   it("shows the password error and never calls the API with a weak password", async () => {
     const calls = installFakeApi({});
     await render(<RegisterScreen />);

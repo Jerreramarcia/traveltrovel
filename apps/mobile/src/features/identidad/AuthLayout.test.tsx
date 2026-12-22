@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { AuthLayout } from "./AuthLayout";
+import { setPostLoginTarget, takePostLoginTarget } from "./postLoginTarget";
 import { useSession, type SessionState } from "./useSession";
 
 const mockRouter = { dismissTo: jest.fn() };
@@ -25,6 +26,7 @@ const setStatus = (status: SessionState["status"]) =>
 
 beforeEach(() => {
   mockRouter.dismissTo.mockClear();
+  setPostLoginTarget(null);
 });
 
 describe("AuthLayout", () => {
@@ -41,11 +43,23 @@ describe("AuthLayout", () => {
     expect(screen.getByText("auth stack")).toBeTruthy();
   });
 
-  it("sends a signed-in person to the tabs", async () => {
+  it("sends a signed-in person to the tabs when no target is saved", async () => {
     setStatus("signedIn");
     await render(<AuthLayout />);
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/descubrir");
     // No se pinta el formulario mientras se retira.
     expect(screen.queryByText("auth stack")).toBeNull();
+  });
+
+  it("sends a signed-in person to the saved target, only once", async () => {
+    setPostLoginTarget("/invitacion/Ab3_dE-fGh1JkLmNoPqRsT");
+    setStatus("signedIn");
+    const view = await render(<AuthLayout />);
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/invitacion/Ab3_dE-fGh1JkLmNoPqRsT");
+    // El destino se consume: no queda para el próximo acceso.
+    expect(takePostLoginTarget()).toBeNull();
+    // Volver a pintar con la misma sesión no navega otra vez (ni a Descubrir).
+    await view.rerender(<AuthLayout />);
+    expect(mockRouter.dismissTo).toHaveBeenCalledTimes(1);
   });
 });

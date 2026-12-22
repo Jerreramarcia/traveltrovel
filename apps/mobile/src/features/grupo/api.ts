@@ -98,3 +98,24 @@ export const changeRole = async (tripId: string, participantId: string, role: In
         body: { role },
       }),
   );
+
+// Invitación recibida: la vista previa y rechazar son públicas; aceptar pide sesión.
+export type InvitationPreview = Json<paths["/v1/invitaciones/{token}"]["get"]["responses"][200]>;
+
+const tokenParams = (token: string) => ({ params: { path: { token } } });
+
+/** 404 si el token no existe; 410 `INVITATION_EXPIRED` si caducó, se usó, se canceló o se rechazó. */
+export const getInvitationPreview = async (token: string) =>
+  await guarded(
+    async () => await getApiClient().GET("/v1/invitaciones/{token}", tokenParams(token)),
+  );
+
+export const acceptInvitation = async (token: string) =>
+  await guarded(
+    async () => await getApiClient().POST("/v1/invitaciones/{token}/aceptar", tokenParams(token)),
+  );
+
+export const declineInvitation = async (token: string) =>
+  await guarded<undefined>(
+    async () => await getApiClient().POST("/v1/invitaciones/{token}/rechazar", tokenParams(token)),
+  );

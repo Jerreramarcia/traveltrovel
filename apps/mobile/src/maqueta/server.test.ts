@@ -4,6 +4,7 @@ import {
   fixtureProfile,
   fixtureSession,
   fixtureTrips,
+  INVITATION_TOKENS,
   KIOTO_STOP_IDS,
   LONG_ADDRESS,
   LONG_STOP_ID,
@@ -52,6 +53,8 @@ const TravelersSchema = contract("Travelers") as z.ZodType<{
 }>;
 const TravelerSchema = contract("Traveler");
 const InvitationListSchema = contract("InvitationList");
+const InvitationPreviewSchema = contract("InvitationPreview");
+const AcceptedInvitationSchema = contract("AcceptedInvitation");
 const InvitationSchema = contract("Invitation") as z.ZodType<{
   id: string;
   url: string;
@@ -255,6 +258,35 @@ describe("maqueta", () => {
     travelers = TravelersSchema.parse(await (await call(fetch, "GET", `${base}/viajeros`)).json());
     expect(travelers.members.map((m) => m.name)).not.toContain("Luis");
     expect(travelers.pending).toHaveLength(0);
+  });
+
+  it("las invitaciones de ejemplo: válida, caducada y desconocida", async () => {
+    const { fetch } = installMaqueta();
+    const preview = await call(fetch, "GET", `/v1/invitaciones/${INVITATION_TOKENS.valida}`);
+    expect(preview.status).toBe(200);
+    expect(InvitationPreviewSchema.parse(await preview.json())).toMatchObject({
+      trip: { name: "Kioto" },
+    });
+    const accepted = await call(
+      fetch,
+      "POST",
+      `/v1/invitaciones/${INVITATION_TOKENS.valida}/aceptar`,
+    );
+    expect(AcceptedInvitationSchema.parse(await accepted.json())).toEqual({
+      tripId: TRIP_IDS.kioto,
+    });
+    const expired = await call(fetch, "GET", `/v1/invitaciones/${INVITATION_TOKENS.caducada}`);
+    expect(expired.status).toBe(410);
+    expect(ErrorResponseSchema.parse(await expired.json()).error.code).toBe("INVITATION_EXPIRED");
+    expect(
+      (await call(fetch, "POST", `/v1/invitaciones/${INVITATION_TOKENS.caducada}/aceptar`)).status,
+    ).toBe(410);
+    expect(
+      (await call(fetch, "GET", `/v1/invitaciones/${INVITATION_TOKENS.desconocida}`)).status,
+    ).toBe(404);
+    expect(
+      (await call(fetch, "POST", `/v1/invitaciones/${INVITATION_TOKENS.valida}/rechazar`)).status,
+    ).toBe(204);
   });
 
   it("el arranque registra la cadena centinela", () => {

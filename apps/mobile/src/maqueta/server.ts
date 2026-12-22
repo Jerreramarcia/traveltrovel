@@ -17,11 +17,14 @@ import {
   fixtureGroups,
   fixtureTrips,
   type GroupRecord,
+  INVITATION_TOKENS,
+  INVITER_FIRST_NAME,
   invitationUrl,
   KYOTO_PLACES,
   KYOTO_SEARCH_RESULTS,
   organizerOnly,
   travelBetween,
+  TRIP_IDS,
 } from "./fixtures";
 
 // Servidor falso de la maqueta: enruta por "MÉTODO /v1/ruta/:param", guarda el estado en memoria
@@ -468,6 +471,31 @@ export function createMaquetaServer(
       group.members = group.members.filter((m) => m !== guest);
       return json(204);
     }),
+  );
+
+  // Invitación recibida: la válida es el enlace de Kioto (aceptar lleva a Kioto); la caducada da
+  // 410 y cualquier otro token, 404. La maqueta no marca la invitación como usada.
+  const receivedOr = (token: string | undefined, then: (trip: Trip) => Response): Response => {
+    if (token === INVITATION_TOKENS.caducada) return errorResponse(410, "INVITATION_EXPIRED");
+    const trip = token === INVITATION_TOKENS.valida ? trips.get(TRIP_IDS.kioto) : undefined;
+    return trip === undefined ? notFound() : then(trip);
+  };
+  route("GET /v1/invitaciones/:token", ({ params }) =>
+    receivedOr(params["token"], (trip) =>
+      json(200, {
+        kind: "link",
+        role: "traveler",
+        trip: { name: trip.name, startDate: trip.startDate, endDate: trip.endDate },
+        inviterFirstName: INVITER_FIRST_NAME,
+        memberCount: groupOf(trip).members.filter((m) => m.role !== "guest").length,
+      }),
+    ),
+  );
+  route("POST /v1/invitaciones/:token/aceptar", ({ params }) =>
+    receivedOr(params["token"], (trip) => json(200, { tripId: trip.id })),
+  );
+  route("POST /v1/invitaciones/:token/rechazar", ({ params }) =>
+    receivedOr(params["token"], () => json(204)),
   );
 
   return async (request) => {

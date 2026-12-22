@@ -7,7 +7,10 @@ import { TripScreen } from "./ui";
 // Icono en baldosa de los bocetos: 52 con radio 14.
 const TILE = 52;
 
-/** «Nuevo viaje»: por ahora solo se puede añadir uno propio (planificar y usar planes llegan después). */
+/**
+ * «Nuevo viaje»: añadir uno propio o unirse al de otro con el enlace de su invitación (planificar
+ * y usar planes llegan después).
+ */
 export function NewTripScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -34,6 +37,23 @@ export function NewTripScreen() {
         </View>
         <Icon name="chevron-right" size={iconSize.row} color={colors.textSecondary} />
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t("viajes.new.join")}. ${t("viajes.new.joinBody")}`}
+        onPress={() => {
+          router.push("/unirme");
+        }}
+        style={styles.option}
+      >
+        <View style={[styles.tile, styles.tileJoin]}>
+          <Icon name="link" size={iconSize.back} color={colors.accent} />
+        </View>
+        <View style={styles.texts}>
+          <NativeText style={styles.optionTitle}>{t("viajes.new.join")}</NativeText>
+          <NativeText style={styles.optionBody}>{t("viajes.new.joinBody")}</NativeText>
+        </View>
+        <Icon name="chevron-right" size={iconSize.row} color={colors.textSecondary} />
+      </Pressable>
     </TripScreen>
   );
 }
@@ -55,6 +75,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  tileJoin: { backgroundColor: colors.accentLight },
   texts: { flex: 1, minWidth: 0, gap: spacing.xxs2 },
   optionTitle: { ...typography.optionTitle, color: colors.text },
   optionBody: { ...typography.caption, color: colors.textSecondary },

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { LoginScreen } from "./LoginScreen";
+import { setPostLoginTarget } from "./postLoginTarget";
 import { apiError, installFakeApi, reply, sessionFixture } from "./testing";
 import { useSession } from "./useSession";
 
@@ -58,6 +59,14 @@ describe("LoginScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/recuperar");
     await fireEvent.press(screen.getByRole("button", { name: "Explorar sin cuenta" }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/descubrir");
+  });
+
+  it("«Explorar sin cuenta» vuelve al destino guardado (la invitación) si lo hay", async () => {
+    installFakeApi({});
+    setPostLoginTarget("/invitacion/Ab3_dE-fGh1JkLmNoPqRsT");
+    await render(<LoginScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Explorar sin cuenta" }));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/invitacion/Ab3_dE-fGh1JkLmNoPqRsT");
   });
 
   it("signs in with the session the API returns", async () => {

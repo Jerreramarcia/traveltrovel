@@ -4,6 +4,7 @@ export { GoogleTermsGate } from "./RootTermsGate";
 export { LegalDocumentScreen } from "./LegalDocumentScreen";
 export { LoginScreen } from "./LoginScreen";
 export { NewPasswordScreen } from "./NewPasswordScreen";
+export { setPostLoginTarget, takePostLoginTarget } from "./postLoginTarget";
 export { PasswordChangedScreen } from "./PasswordChangedScreen";
 export { RecoverScreen } from "./RecoverScreen";
 export { RegisterScreen } from "./RegisterScreen";
