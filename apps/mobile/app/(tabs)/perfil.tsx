@@ -1,4 +1,4 @@
-import { Button, colors, spacing, Text } from "@app/ui";
+import { Button, colors, spacing, Text, useTabBarClearance } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -9,10 +9,11 @@ export default function ProfileScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { status } = useSession();
+  const clearance = useTabBarClearance();
   return (
     <View style={styles.screen}>
       {status === "signedOut" ? (
-        <>
+        <View style={{ gap: spacing.lg, paddingBottom: clearance }}>
           <Text variant="heading">{t("tabs.profile")}</Text>
           <Text variant="secondary">{t("auth.profile.signedOutBody")}</Text>
           <Button
@@ -21,7 +22,7 @@ export default function ProfileScreen() {
               router.push("/entrar");
             }}
           />
-        </>
+        </View>
       ) : null}
       {status === "signedIn" ? <MyProfileScreen /> : null}
     </View>

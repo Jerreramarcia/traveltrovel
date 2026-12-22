@@ -1,7 +1,24 @@
-import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { createContext, useContext } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
-import { borderWidth, colors, iconSize, layout, spacing, typography } from "./tokens";
+import { colors, controlHeight, iconSize, layout, radius, shadows, spacing } from "./tokens";
+
+// Hueco que la cápsula flotante deja tapado abajo: su alto, la separación con el borde y el
+// margen del área segura, más un poco de aire. Las pantallas de pestaña lo suman a su final.
+export function tabBarClearance(bottomInset: number): number {
+  return layout.tabCapsule + spacing.sm2 + bottomInset + spacing.lg;
+}
+
+const ClearanceContext = createContext(tabBarClearance(0));
+
+/** Lo da la barra de pestañas (con el área segura real); fuera de ella, sin margen del área segura. */
+export const TabBarClearanceProvider = ClearanceContext.Provider;
+
+/** Espacio inferior que una pantalla de pestaña deja libre para la cápsula flotante. */
+export function useTabBarClearance(): number {
+  return useContext(ClearanceContext);
+}
 
 // Forma mínima de `BottomTabBarProps` de Expo Router (sin `navigation`: pulsar una pestaña es
 // `emitter.emit` y, si nadie lo cancela, `navigateToTab(key)`, que ya lleva los parámetros de la
@@ -30,7 +47,7 @@ export function TabBar({
   bottomInset,
 }: TabBarProps) {
   return (
-    <View accessibilityRole="tablist" style={[styles.bar, { paddingBottom: bottomInset }]}>
+    <View accessibilityRole="tablist" style={[styles.bar, { bottom: bottomInset + spacing.sm2 }]}>
       {state.routes.map((route, index) => {
         const selected = state.index === index;
         const options = descriptors[route.key]?.options;
@@ -54,13 +71,9 @@ export function TabBar({
             onPress={onPress}
             style={styles.tab}
           >
-            {icon ? <Icon name={icon} size={iconSize.tab} color={color} /> : null}
-            <NativeText
-              numberOfLines={1}
-              style={[selected ? styles.labelActive : styles.label, { color }]}
-            >
-              {label}
-            </NativeText>
+            <View style={[styles.pill, selected && styles.pillSelected]}>
+              {icon ? <Icon name={icon} size={iconSize.tabOnly} color={color} /> : null}
+            </View>
           </Pressable>
         );
       })}
@@ -68,21 +81,32 @@ export function TabBar({
   );
 }
 
+// Cápsula flotante: sin ancho completo, con márgenes laterales, redonda y con sombra suave.
 export const styles = StyleSheet.create({
   bar: {
+    position: "absolute",
+    left: spacing.lg3,
+    right: spacing.lg3,
+    minHeight: layout.tabCapsule,
     flexDirection: "row",
-    minHeight: layout.tabBar,
+    alignItems: "center",
+    borderRadius: layout.tabCapsule / 2,
     backgroundColor: colors.white,
-    borderTopWidth: borderWidth.thin,
-    borderTopColor: colors.border,
+    paddingHorizontal: spacing.sm,
+    ...shadows.raised,
   },
   tab: {
     flex: 1,
+    minHeight: layout.tabCapsule,
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.xxs2,
-    paddingHorizontal: spacing.xs,
   },
-  label: { ...typography.tab },
-  labelActive: { ...typography.tabActive },
+  pill: {
+    width: layout.tabPill,
+    minHeight: controlHeight.compact,
+    borderRadius: radius.chip,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pillSelected: { backgroundColor: colors.accentLight },
 });

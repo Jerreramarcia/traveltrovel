@@ -179,8 +179,16 @@ export const spacing = {
 } as const;
 
 // Tamaños de icono de los bocetos: acciones (16), texto (18), filas y botones (20), atrás (22)
-// pestañas (24) y estado (34).
-export const iconSize = { action: 16, text: 18, row: 20, back: 22, tab: 24, state: 34 } as const;
+// pestañas con texto (24), pestañas solo con icono (28) y estado (34).
+export const iconSize = {
+  action: 16,
+  text: 18,
+  row: 20,
+  back: 22,
+  tab: 24,
+  tabOnly: 28,
+  state: 34,
+} as const;
 
 // `mark` es el borde de las marcas de selección (2) y `tile` el de las tarjetas elegidas (3).
 export const borderWidth = { thin: 1, strong: 1.5, mark: 2, tile: 3 } as const;
@@ -188,13 +196,15 @@ export const borderWidth = { thin: 1, strong: 1.5, mark: 2, tile: 3 } as const;
 // Círculo del icono de las pantallas de estado (72) y su radio.
 export const stateBadge = { size: 72, radius: 36 } as const;
 
-// Medidas de piezas grandes de los bocetos: barra inferior (72), portada de viaje (134), la
+// Medidas de piezas grandes de los bocetos: barra inferior (72), cápsula flotante de pestañas (56) con su resalte (64 de ancho), portada de viaje (134), la
 // capa oscura de su parte baja (83), la separación entre portadas (9), la portada de la ficha del
 // viaje (116) con la suya (71), la cabecera de Entrar (232), la portada de una parada (270), la tarjeta de interés de primeros
 // pasos (72), la fila de opción de Notificaciones (56) y la tarjeta de Privacidad (76). Se usan
 // como `minHeight`.
 export const layout = {
   tabBar: 72,
+  tabCapsule: 56,
+  tabPill: 64,
   tripCard: 134,
   tripCardScrim: 83,
   tripCardGap: 9,

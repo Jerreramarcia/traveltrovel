@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { TabBar, type TabBarProps } from "./TabBar";
-import { layout } from "./tokens";
+import { TabBar, tabBarClearance, type TabBarProps } from "./TabBar";
+import { colors, layout, spacing } from "./tokens";
 
 function props(over: Partial<TabBarProps> = {}): TabBarProps {
   return {
@@ -59,13 +59,52 @@ describe("TabBar", () => {
     expect(p.navigateToTab).not.toHaveBeenCalled();
   });
 
-  it("suma el margen inferior del área segura", async () => {
+  it("flota sobre el margen inferior del área segura, con márgenes laterales", async () => {
     await render(<TabBar {...props({ bottomInset: 34 })} />);
     const bar = screen.toJSON() as unknown as {
       props: { accessibilityRole: string; style: object[] };
     };
     expect(bar.props.accessibilityRole).toBe("tablist");
     const style = Object.assign({}, ...bar.props.style) as object;
-    expect(style).toMatchObject({ paddingBottom: 34, minHeight: layout.tabBar });
+    expect(style).toMatchObject({
+      position: "absolute",
+      bottom: 34 + spacing.sm2,
+      left: spacing.lg3,
+      right: spacing.lg3,
+      minHeight: layout.tabCapsule,
+    });
+  });
+
+  it("resalta con una píldora solo la pestaña activa y todas miden 44 o más", async () => {
+    await render(<TabBar {...props()} />);
+    const flat = (style: unknown) =>
+      Object.assign({}, ...([style].flat(Infinity) as object[]).filter(Boolean)) as Record<
+        string,
+        unknown
+      >;
+    const tint = (name: string) => {
+      const pill = screen.getByRole("tab", { name }).children[0] as unknown as {
+        props: { style: unknown };
+      };
+      return flat(pill.props.style).backgroundColor;
+    };
+    expect(tint("Mis viajes")).toBe(colors.accentLight);
+    expect(tint("Guardados")).toBeUndefined();
+    for (const name of ["Descubrir", "Guardados", "Mis viajes"]) {
+      expect(flat(screen.getByRole("tab", { name }).props.style).minHeight).toBeGreaterThanOrEqual(
+        44,
+      );
+    }
+  });
+
+  it("tabBarClearance suma cápsula, separación, área segura y aire", () => {
+    expect(tabBarClearance(34)).toBe(layout.tabCapsule + spacing.sm2 + 34 + spacing.lg);
+  });
+
+  it("no pinta el texto de las pestañas: solo icono con su nombre accesible", async () => {
+    await render(<TabBar {...props()} />);
+    expect(screen.queryByText("Guardados")).toBeNull();
+    expect(screen.queryByText("Mis viajes")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Guardados" })).toBeTruthy();
   });
 });

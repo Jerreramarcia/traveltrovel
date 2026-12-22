@@ -1,4 +1,4 @@
-import { Button, colors, LargeTitle, spacing, Text } from "@app/ui";
+import { Button, colors, LargeTitle, spacing, Text, useTabBarClearance } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -9,10 +9,11 @@ export default function TripsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { status } = useSession();
+  const clearance = useTabBarClearance();
   return (
     <View style={styles.screen}>
       {status === "signedOut" ? (
-        <View style={styles.signedOut}>
+        <View style={[styles.signedOut, { paddingBottom: clearance }]}>
           <LargeTitle title={t("viajes.list.title")} />
           <Text variant="secondary">{t("viajes.list.signedOutBody")}</Text>
           <Button

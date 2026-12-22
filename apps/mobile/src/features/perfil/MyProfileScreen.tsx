@@ -9,6 +9,7 @@ import {
   spacing,
   Text,
   typography,
+  useTabBarClearance,
 } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -44,10 +45,14 @@ export function MyProfileScreen() {
 function Content({ profile }: { profile: Profile }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const clearance = useTabBarClearance();
   const place =
     profile.city === null ? `@${profile.username}` : `@${profile.username} · ${profile.city}`;
   return (
-    <ScrollView style={styles.flex} contentContainerStyle={styles.box}>
+    <ScrollView
+      style={styles.flex}
+      contentContainerStyle={[styles.box, { paddingBottom: clearance }]}
+    >
       <View style={styles.top}>
         <Pressable
           accessibilityRole="button"
@@ -98,7 +103,7 @@ const AVATAR = 72;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  box: { paddingBottom: spacing.lg },
+  box: {},
   status: { gap: spacing.md },
   top: { alignItems: "flex-end", marginBottom: spacing.xs },
   gear: {

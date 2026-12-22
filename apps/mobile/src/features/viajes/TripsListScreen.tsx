@@ -1,4 +1,12 @@
-import { LargeTitle, layout, SegmentedTabs, spacing, Text, TripCard } from "@app/ui";
+import {
+  LargeTitle,
+  layout,
+  SegmentedTabs,
+  spacing,
+  Text,
+  TripCard,
+  useTabBarClearance,
+} from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -20,6 +28,7 @@ export function TripsListScreen() {
   const router = useRouter();
   const query = useTrips();
   const [tab, setTab] = useState<Tab>("all");
+  const clearance = useTabBarClearance();
 
   if (query.data === undefined) {
     return query.isError ? (
@@ -48,7 +57,9 @@ export function TripsListScreen() {
           : {})}
       />
       {trips.length === 0 ? (
-        <TripsEmptyState onAdd={addTrip} />
+        <ScrollView testID="trips-scroll" contentContainerStyle={{ paddingBottom: clearance }}>
+          <TripsEmptyState onAdd={addTrip} />
+        </ScrollView>
       ) : (
         <>
           {/* Con cuatro pestañas el boceto (tres) no cabe en un móvil estrecho: la fila se desplaza. */}
@@ -64,7 +75,10 @@ export function TripsListScreen() {
               onChange={setTab}
             />
           </ScrollView>
-          <ScrollView contentContainerStyle={styles.list}>
+          <ScrollView
+            testID="trips-scroll"
+            contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
+          >
             {groups[tab].length === 0 ? <Text variant="secondary">{t(EMPTY_KEY[tab])}</Text> : null}
             {groups[tab].map((trip) => (
               <TripItem
@@ -139,5 +153,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   // Sin altura propia: solo lo que ocupan las pestañas.
   tabs: { flexGrow: 0, flexShrink: 0, marginBottom: spacing.md },
-  list: { gap: layout.tripCardGap, paddingBottom: spacing.xl },
+  list: { gap: layout.tripCardGap },
 });

@@ -9,7 +9,13 @@ export { TextField, type TextFieldProps } from "./TextField";
 export { Text, type TextProps } from "./Text";
 export { SegmentedTabs, type SegmentedTabsProps } from "./SegmentedTabs";
 export { StatusBadge, type StatusBadgeProps, type StatusTone } from "./StatusBadge";
-export { TabBar, type TabBarProps } from "./TabBar";
+export {
+  TabBar,
+  tabBarClearance,
+  TabBarClearanceProvider,
+  type TabBarProps,
+  useTabBarClearance,
+} from "./TabBar";
 export { TripCard, type TripCardProps } from "./TripCard";
 export { IconBadge, type IconBadgeProps } from "./IconBadge";
 export { Icon, type IconProps } from "./Icon";

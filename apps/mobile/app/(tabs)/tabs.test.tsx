@@ -1,5 +1,5 @@
 import { fireEvent } from "@testing-library/react-native";
-import { renderRouter, screen, within } from "expo-router/testing-library";
+import { renderRouter, screen } from "expo-router/testing-library";
 import "../../src/lib/i18n";
 import TabsLayout from "./_layout";
 import Descubrir from "./descubrir";
@@ -24,10 +24,10 @@ describe("tabs layout", () => {
       { initialUrl: "/descubrir" },
     );
     // Las pestañas de la barra, en el orden en que se pintan.
-    const labels = screen
-      .getAllByRole("tab")
-      .map((tab) => within(tab).getByText(/\S/).props.children as string);
+    const labels = screen.getAllByRole("tab").map((tab) => tab.props.accessibilityLabel as string);
     expect(labels).toEqual(["Descubrir", "Guardados", "Mis viajes", "Perfil"]);
+    // Solo icono: el nombre no se pinta como texto.
+    expect(screen.queryByText("Mis viajes")).toBeNull();
   });
 
   it("pulsar una pestaña navega a su pantalla y la marca como seleccionada", async () => {
