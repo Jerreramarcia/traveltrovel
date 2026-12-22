@@ -242,6 +242,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@app/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@app/ui':
         specifier: workspace:*
         version: link:../../packages/ui

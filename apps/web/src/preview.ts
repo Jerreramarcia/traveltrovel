@@ -1,11 +1,7 @@
-// Refleja `InvitationPreviewSchema` de @app/contracts; se cambia por él cuando se unan las ramas.
-export type InvitationPreview = {
-  kind: "link" | "personal";
-  role: "traveler" | "viewer";
-  trip: { name: string; startDate: string; endDate: string };
-  inviterFirstName: string;
-  memberCount: number;
-};
+import type { InvitationPreview } from "@app/contracts";
+
+// Solo el tipo: el esquema zod de @app/contracts engordaría el Worker. `isPreview` comprueba su forma.
+export type { InvitationPreview };
 
 export type PreviewResult =
   | { status: "ok"; preview: InvitationPreview }
