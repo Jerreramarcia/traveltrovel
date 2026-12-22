@@ -14,9 +14,9 @@ import { StyleSheet, View } from "react-native";
 import { z } from "zod";
 import { register } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
-import { useGoBack } from "./useGoBack";
-import { AuthScreen, InlinePrompt } from "./AuthScreen";
-import { FieldError, FormCheckbox, FormTextField } from "./fields";
+import { useGoBack } from "../../navigation/useGoBack";
+import { AuthScreen, InlinePrompt } from "../../ui";
+import { FieldError, FormCheckbox, FormTextField } from "../../ui";
 import { PrivacyLink, TermsLink } from "./LegalLinks";
 import { setPendingSignup } from "./signupMemory";
 

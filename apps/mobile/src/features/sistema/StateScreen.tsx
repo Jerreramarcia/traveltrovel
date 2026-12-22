@@ -1,7 +1,7 @@
 import { Button, colors, type IconName, spacing, typography } from "@app/ui";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, StyleSheet, Text as NativeText, View } from "react-native";
-import { AuthScreen } from "../identidad";
+import { AuthScreen } from "../../ui";
 
 export type StateAction = { label: string; onPress: () => void };
 

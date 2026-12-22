@@ -20,6 +20,7 @@ export {
 } from "./TabBar";
 export { TripCard, type TripCardProps } from "./TripCard";
 export { IconBadge, type IconBadgeProps } from "./IconBadge";
+export { InfoList, type InfoListItem } from "./InfoList";
 export { Icon, type IconProps } from "./Icon";
 export { icons, type IconName, type IconShape } from "./icons";
 export {

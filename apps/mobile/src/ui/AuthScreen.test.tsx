@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
-import "../../lib/i18n";
+import "../lib/i18n";
 import { AuthScreen, actionHitSlop, TextAction } from "./AuthScreen";
-import { useGoBack } from "./useGoBack";
+import { useGoBack } from "../navigation/useGoBack";
 
 const mockRouter = {
   back: jest.fn(),

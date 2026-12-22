@@ -13,7 +13,9 @@ import type { Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { AuthScreen, FieldError, SessionGuard, useGoBack } from "../identidad";
+import { SessionGuard } from "../identidad";
+import { AuthScreen, FieldError } from "../../ui";
+import { useGoBack } from "../../navigation/useGoBack";
 import type { Profile } from "./api";
 import { useProfile } from "./useProfile";
 
@@ -84,7 +86,11 @@ export function SubScreen({
 export function WithProfile({
   children,
   ...frame
-}: FrameProps & { children: (profile: Profile) => ReactNode }) {
+}: FrameProps & {
+  /** Sin círculo de volver: la pestaña Perfil no tiene a dónde volver. */
+  back?: boolean;
+  children: (profile: Profile) => ReactNode;
+}) {
   const { t } = useTranslation();
   const query = useProfile();
   if (query.data !== undefined) return <>{children(query.data)}</>;
@@ -109,7 +115,7 @@ export function WithProfile({
   );
 }
 
-export { InfoList } from "../identidad";
+export { InfoList } from "@app/ui";
 
 type ChoiceOption<T extends string> = { value: T; label: string };
 

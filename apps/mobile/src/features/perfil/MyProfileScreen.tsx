@@ -4,7 +4,6 @@ import {
   colors,
   radius,
   spacing,
-  Text,
   typography,
   useTabBarClearance,
 } from "@app/ui";
@@ -12,7 +11,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import type { Profile } from "./api";
-import { useProfile } from "./useProfile";
+import { WithProfile } from "./ui";
 
 /**
  * Pestaña Perfil con sesión. El panel del creador, los planes comprados y las listas de planes,
@@ -20,23 +19,11 @@ import { useProfile } from "./useProfile";
  */
 export function MyProfileScreen() {
   const { t } = useTranslation();
-  const query = useProfile();
-  if (query.data !== undefined) return <Content profile={query.data} />;
-  if (query.isError) {
-    return (
-      <View style={styles.status}>
-        <Text variant="secondary">{t("settings.loadError")}</Text>
-        <Button
-          label={t("settings.retry")}
-          variant="secondary"
-          onPress={() => {
-            void query.refetch();
-          }}
-        />
-      </View>
-    );
-  }
-  return <Text variant="secondary">{t("settings.loading")}</Text>;
+  return (
+    <WithProfile title={t("profile.title")} back={false}>
+      {(profile) => <Content profile={profile} />}
+    </WithProfile>
+  );
 }
 
 function Content({ profile }: { profile: Profile }) {
@@ -98,7 +85,6 @@ const AVATAR = 72;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  status: { gap: spacing.md },
   top: { alignItems: "flex-end", marginBottom: spacing.xs },
   header: {
     flexDirection: "row",

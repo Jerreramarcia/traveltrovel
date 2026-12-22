@@ -73,6 +73,13 @@ module.exports = {
       },
     },
     {
+      name: "mobile-ui-no-features",
+      comment: "src/ui/ (piezas compartidas de la app) no puede importar de features/.",
+      severity: "error",
+      from: { path: "(?:^|/)apps/mobile/src/ui/" },
+      to: { path: MOBILE_FEATURE },
+    },
+    {
       name: "mobile-no-api",
       comment: "La app móvil solo conoce la API a través de @app/contracts.",
       severity: "error",

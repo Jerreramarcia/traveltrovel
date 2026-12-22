@@ -1,6 +1,7 @@
 import { CURRENCIES } from "@app/contracts/schemas";
 import { useTranslation } from "react-i18next";
-import { authErrorKey, useGoBack } from "../identidad";
+import { authErrorKey } from "../identidad";
+import { useGoBack } from "../../navigation/useGoBack";
 import { ChoiceForm, WithProfile } from "./ui";
 import { useSaveProfile } from "./useProfile";
 

@@ -2,7 +2,7 @@ import { Button, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TextAction } from "../identidad";
+import { TextAction } from "../../ui";
 import type { Trip } from "./api";
 import { DayTabs, initialDay, PlanTodayTabs, StopList } from "./ItineraryParts";
 import { formatDateRange, tripPhase } from "./tripDates";

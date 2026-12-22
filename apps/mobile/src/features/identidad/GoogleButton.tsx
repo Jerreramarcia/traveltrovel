@@ -2,7 +2,7 @@ import { Button, spacing } from "@app/ui";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { GoogleMark } from "./BrandMarks";
-import { FieldError } from "./fields";
+import { FieldError } from "../../ui";
 import { useGoogleSignIn } from "./useGoogleSignIn";
 
 export function GoogleButton() {

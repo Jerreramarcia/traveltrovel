@@ -1,7 +1,7 @@
 import { Button } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { AuthScreen } from "./AuthScreen";
+import { AuthScreen } from "../../ui";
 
 export function PasswordChangedScreen() {
   const { t } = useTranslation();

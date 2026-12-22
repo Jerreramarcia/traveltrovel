@@ -3,7 +3,7 @@ import { borderWidth, Button, colors, controlHeight, radius, spacing, typography
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError, TextField } from "../identidad";
+import { FieldError, TextField } from "../../ui";
 import { useProfile } from "../perfil";
 import type { Place, Stop, StopPatch, Trip } from "./api";
 import { formatAmount } from "./format";

@@ -1,10 +1,12 @@
-import { colors, Icon, type IconName, iconSize, radius, spacing, typography } from "@app/ui";
 import { StyleSheet, Text as NativeText, View } from "react-native";
+import { Icon } from "./Icon";
+import type { IconName } from "./icons";
+import { colors, iconSize, radius, spacing, typography } from "./tokens";
 
-type InfoItem = { icon: IconName; text: string; tone?: "accent" | "danger" };
+export type InfoListItem = { icon: IconName; text: string; tone?: "accent" | "danger" };
 
 /** Tarjeta blanca con filas de icono y texto («Tu perfil y tus ajustes.»). */
-export function InfoList({ items }: { items: readonly InfoItem[] }) {
+export function InfoList({ items }: { items: readonly InfoListItem[] }) {
   return (
     <View style={styles.info}>
       {items.map((item) => (

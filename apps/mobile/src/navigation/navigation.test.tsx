@@ -7,7 +7,7 @@ import Index from "../../app/index";
 import TabsLayout from "../../app/(tabs)/_layout";
 import TripsLayout from "../../app/viajes/_layout";
 import SettingsLayout from "../../app/ajustes/_layout";
-import { useGoBack } from "../features/identidad";
+import { useGoBack } from "./useGoBack";
 import { RootNavigator } from "./RootNavigator";
 
 // Pantalla de mentira: un botón por acción de navegación. Se prueba la estructura de rutas

@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError, TextAction, TextField } from "../identidad";
+import { FieldError, TextAction, TextField } from "../../ui";
 import { resolvePlaceLink, type Place, type Trip } from "./api";
 import { SearchButton, SearchResults, useSubmittedSearch } from "./DestinationPicker";
 import { StopForm } from "./StopForm";

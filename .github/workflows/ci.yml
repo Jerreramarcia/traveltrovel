@@ -68,6 +68,8 @@ jobs:
       - run: pnpm build
       # La maqueta (solo desarrollo) no puede colarse en el bundle de producción.
       - run: pnpm --filter @app/mobile check:maqueta
+      # Los flujos de Maestro no corren en el CI: al menos se comprueba que se leen y tienen appId.
+      - run: pnpm --filter @app/mobile lint:maestro
 
   # Contrato de AuthProvider contra la rama `ci-auth` de Neon Auth (ADR 0003). Los secretos los
   # carga el usuario; sin ellos el test se salta con un aviso.

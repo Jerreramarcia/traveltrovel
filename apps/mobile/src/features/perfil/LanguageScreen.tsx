@@ -1,6 +1,7 @@
 import { LANGUAGES } from "@app/contracts/schemas";
 import { useTranslation } from "react-i18next";
-import { authErrorKey, useGoBack } from "../identidad";
+import { authErrorKey } from "../identidad";
+import { useGoBack } from "../../navigation/useGoBack";
 import { setAppLanguage } from "../../lib/language";
 import { LANGUAGE_NAMES } from "./languages";
 import { ChoiceForm, WithProfile } from "./ui";

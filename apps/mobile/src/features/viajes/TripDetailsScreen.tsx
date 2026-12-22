@@ -13,7 +13,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError } from "../identidad";
+import { FieldError } from "../../ui";
 import type { Trip } from "./api";
 import { tripBadge } from "./tripBadge";
 import { formatDateRange } from "./tripDates";
