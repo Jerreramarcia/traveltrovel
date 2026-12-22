@@ -59,6 +59,8 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
     });
   };
 
+  // La agrupación de `plan_changed` (comprobar y luego insertar) no es atómica: en el peor caso,
+  // dos eventos concurrentes crean un aviso duplicado.
   async function notify(recipients: string[], draft: Draft): Promise<void> {
     const targets = [...new Set(recipients)].filter((id) => id !== draft.actorProfileId);
     if (targets.length === 0) return;
@@ -106,6 +108,9 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
     occurredAt: e.occurredAt,
   });
 
+  // `activeMembers` se lee después de la escritura (el evento se publica tras confirmarla): en
+  // `MemberJoined` el que entra ya cuenta como miembro (por eso se excluye al autor) y en
+  // `MemberLeft` el que sale ya no.
   safely<MemberJoined>("grupo.MemberJoined", async (e) =>
     notify(await deps.activeMembers(e.tripId), { ...base(e), type: "member_joined" }),
   );

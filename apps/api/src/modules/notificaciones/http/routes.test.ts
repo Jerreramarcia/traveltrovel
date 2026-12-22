@@ -275,7 +275,13 @@ describe("notificaciones: list and read", () => {
 
   it("a malformed cursor is a 400", async () => {
     const ctx = await setup();
-    for (const cursor of ["x", Buffer.from("nope|nope").toString("base64url")]) {
+    const iso = "2026-09-01T10:00:00.000Z";
+    const tampered = [iso + "|" + "-".repeat(36), iso + "|" + "g".repeat(36)];
+    for (const cursor of [
+      "x",
+      Buffer.from("nope|nope").toString("base64url"),
+      ...tampered.map((t) => Buffer.from(t).toString("base64url")),
+    ]) {
       const res = await ctx.call("GET", `/v1/notificaciones?cursor=${cursor}`, ctx.tom.token);
       expect(res.status).toBe(400);
     }
