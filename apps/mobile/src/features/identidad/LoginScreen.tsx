@@ -1,6 +1,20 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { EmailSchema } from "@app/contracts/schemas";
-import { Button, colors, fonts, spacing, Text } from "@app/ui";
+import {
+  borderWidth,
+  Button,
+  colors,
+  coverGradientPoints,
+  coverGradients,
+  heroScrim,
+  Icon,
+  layout,
+  radius,
+  SegmentedTabs,
+  spacing,
+  typography,
+} from "@app/ui";
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -10,10 +24,14 @@ import { z } from "zod";
 import { login } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
 import { AuthScreen, TextAction } from "./AuthScreen";
+import { AppleMark } from "./BrandMarks";
 import { FieldError, FormTextField } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 import { PrivacyLink, TermsLink } from "./LegalLinks";
 import { useSession } from "./useSession";
+
+// Círculo blanco de la marca en la cabecera.
+const LOGO_SIZE = 32;
 
 const schema = z.object({ email: EmailSchema, password: z.string().min(1).max(128) });
 type Values = z.infer<typeof schema>;
@@ -43,31 +61,50 @@ export function LoginScreen() {
   });
 
   return (
-    <AuthScreen title={t("auth.login.brand")} subtitle={t("auth.login.tagline")}>
-      <FormTextField
-        control={control}
-        name="email"
-        label={t("auth.email")}
-        keyboardType="email-address"
-        autoComplete="email"
-        textContentType="emailAddress"
-        errorMessage={errors.email ? t("auth.fieldErrors.email") : undefined}
-      />
-      <FormTextField
-        control={control}
-        name="password"
-        label={t("auth.password")}
-        secureTextEntry
-        autoComplete="password"
-        textContentType="password"
-        errorMessage={errors.password ? t("auth.fieldErrors.passwordRequired") : undefined}
-      />
-      <TextAction
-        label={t("auth.login.forgot")}
-        onPress={() => {
-          router.push("/recuperar");
+    <AuthScreen gap={spacing.md} hero={<LoginHero />}>
+      <SegmentedTabs
+        items={[
+          { value: "signIn", label: t("auth.login.submit") },
+          { value: "signUp", label: t("auth.login.createAccount") },
+        ]}
+        value="signIn"
+        onChange={(value) => {
+          if (value === "signUp") router.push("/crear-cuenta");
         }}
       />
+      <View style={styles.fields}>
+        <FormTextField
+          control={control}
+          name="email"
+          label={t("auth.email")}
+          icon="mail"
+          placeholder={t("auth.placeholders.loginEmail")}
+          keyboardType="email-address"
+          autoComplete="email"
+          textContentType="emailAddress"
+          errorMessage={errors.email ? t("auth.fieldErrors.email") : undefined}
+        />
+        <FormTextField
+          control={control}
+          name="password"
+          label={t("auth.password")}
+          icon="lock"
+          placeholder={t("auth.placeholders.password")}
+          secureTextEntry
+          autoComplete="password"
+          textContentType="password"
+          errorMessage={errors.password ? t("auth.fieldErrors.passwordRequired") : undefined}
+        />
+      </View>
+      <View style={styles.forgot}>
+        <TextAction
+          label={t("auth.login.forgot")}
+          size="small"
+          onPress={() => {
+            router.push("/recuperar");
+          }}
+        />
+      </View>
       {formError !== null ? <FieldError message={t(formError)} /> : null}
       <Button
         label={t("auth.login.submit")}
@@ -77,30 +114,35 @@ export function LoginScreen() {
         }}
       />
 
-      <Text variant="secondary">{t("auth.login.orContinue")}</Text>
+      <View style={styles.divider}>
+        <View style={styles.rule} />
+        <NativeText style={styles.dividerText}>{t("auth.login.orContinue")}</NativeText>
+        <View style={styles.rule} />
+      </View>
       <View style={styles.providers}>
-        <View style={styles.apple}>
-          <Button label={t("auth.login.apple")} variant="secondary" disabled onPress={() => {}} />
+        <View style={styles.provider}>
+          <Button
+            label={t("auth.login.apple")}
+            variant="dark"
+            leading={<AppleMark />}
+            disabled
+            onPress={() => {}}
+          />
           <NativeText style={styles.soon}>{t("auth.login.soon")}</NativeText>
         </View>
-        <GoogleButton />
+        <View style={styles.provider}>
+          <GoogleButton />
+        </View>
       </View>
 
       <TextAction
         label={t("auth.login.explore")}
+        size="label"
+        block
         onPress={() => {
           router.replace("/descubrir");
         }}
       />
-      <View style={styles.row}>
-        <Text variant="secondary">{t("auth.login.noAccount")}</Text>
-        <TextAction
-          label={t("auth.login.createAccount")}
-          onPress={() => {
-            router.push("/crear-cuenta");
-          }}
-        />
-      </View>
       <NativeText style={styles.notice}>
         {t("auth.login.noticePrefix")}
         <TermsLink />
@@ -112,10 +154,70 @@ export function LoginScreen() {
   );
 }
 
+/** Cabecera de Entrar: portada con degradado, marca y lema. */
+function LoginHero() {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.hero}>
+      <LinearGradient
+        colors={coverGradients[0] as [string, string]}
+        {...coverGradientPoints}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={[...heroScrim.colors]}
+        locations={[...heroScrim.locations]}
+        start={{ x: 0, y: 1 }}
+        end={{ x: 0, y: 0 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.heroText}>
+        <View style={styles.brandRow}>
+          <View style={styles.logo}>
+            <Icon name="map-pin" size={18} color={colors.accent} strokeWidth={2.2} />
+          </View>
+          <NativeText accessibilityRole="header" style={styles.brand}>
+            {t("auth.login.brand")}
+          </NativeText>
+        </View>
+        <NativeText style={styles.tagline}>{t("auth.login.tagline")}</NativeText>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  providers: { gap: spacing.md },
-  apple: { gap: spacing.xs },
-  soon: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary, textAlign: "center" },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  notice: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
+  hero: {
+    minHeight: layout.authHero,
+    borderBottomLeftRadius: radius.hero,
+    borderBottomRightRadius: radius.hero,
+    overflow: "hidden",
+    justifyContent: "flex-end",
+  },
+  heroText: { paddingHorizontal: spacing.lg3, paddingBottom: spacing.lg },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  logo: {
+    width: LOGO_SIZE,
+    height: LOGO_SIZE,
+    borderRadius: LOGO_SIZE / 2,
+    backgroundColor: colors.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brand: { ...typography.heading, color: colors.white },
+  tagline: { ...typography.secondary, color: colors.white },
+  fields: { gap: spacing.sm2 },
+  forgot: { alignItems: "flex-end" },
+  divider: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
+  rule: { flex: 1, height: borderWidth.thin, backgroundColor: colors.border },
+  dividerText: { ...typography.captionSmall, color: colors.textSecondary },
+  providers: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm2 },
+  provider: { flex: 1, gap: spacing.xs },
+  soon: { ...typography.caption, color: colors.textSecondary, textAlign: "center" },
+  notice: { ...typography.footnote, color: colors.textSecondary, textAlign: "center" },
 });

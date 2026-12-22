@@ -1,4 +1,4 @@
-import { Button, Text } from "@app/ui";
+import { Button } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { AuthScreen } from "./AuthScreen";
@@ -6,15 +6,17 @@ import { AuthScreen } from "./AuthScreen";
 export function PasswordChangedScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  function signIn() {
+    router.replace("/entrar");
+  }
   return (
-    <AuthScreen title={t("auth.changed.title")}>
-      <Text>{t("auth.changed.body")}</Text>
-      <Button
-        label={t("auth.changed.signIn")}
-        onPress={() => {
-          router.replace("/entrar");
-        }}
-      />
-    </AuthScreen>
+    <AuthScreen
+      title={t("auth.changed.title")}
+      subtitle={t("auth.changed.body")}
+      badge="lock"
+      label={t("auth.labels.changed")}
+      onBack={signIn}
+      footer={<Button label={t("auth.changed.signIn")} onPress={signIn} />}
+    />
   );
 }

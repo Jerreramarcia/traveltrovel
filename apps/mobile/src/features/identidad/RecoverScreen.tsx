@@ -1,15 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { EmailSchema } from "@app/contracts/schemas";
-import { Button, spacing, Text } from "@app/ui";
+import { Button, Card, colors, Icon, iconSize, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text as NativeText, View } from "react-native";
 import { z } from "zod";
 import { recoverPassword } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
-import { AuthScreen, TextAction } from "./AuthScreen";
+import { AuthScreen, InlinePrompt } from "./AuthScreen";
 import { FieldError, FormTextField } from "./fields";
 import { setRecoveryEmail } from "./signupMemory";
 
@@ -39,38 +39,56 @@ export function RecoverScreen() {
   });
 
   return (
-    <AuthScreen title={t("auth.recover.title")} subtitle={t("auth.recover.subtitle")}>
+    <AuthScreen
+      title={t("auth.recover.title")}
+      subtitle={t("auth.recover.subtitle")}
+      label={t("auth.labels.recover")}
+      onBack={() => {
+        router.back();
+      }}
+      gap={spacing.md}
+      footer={
+        <Button
+          label={t("auth.recover.submit")}
+          disabled={isSubmitting}
+          onPress={() => {
+            void submit();
+          }}
+        />
+      }
+    >
       <FormTextField
         control={control}
         name="email"
         label={t("auth.email")}
+        icon="mail"
+        placeholder={t("auth.placeholders.email")}
         keyboardType="email-address"
         autoComplete="email"
         textContentType="emailAddress"
         errorMessage={errors.email ? t("auth.fieldErrors.email") : undefined}
       />
-      <Text variant="secondary">{t("auth.recover.note")}</Text>
+      <Card>
+        <View style={styles.note}>
+          <Icon name="shield" size={iconSize.row} color={colors.accent} />
+          <NativeText style={styles.noteText}>{t("auth.recover.note")}</NativeText>
+        </View>
+      </Card>
       {formError !== null ? <FieldError message={t(formError)} /> : null}
-      <Button
-        label={t("auth.recover.submit")}
-        disabled={isSubmitting}
-        onPress={() => {
-          void submit();
+      <InlinePrompt
+        text={t("auth.recover.remembered")}
+        action={{
+          label: t("auth.recover.backToSignIn"),
+          onPress: () => {
+            router.replace("/entrar");
+          },
         }}
       />
-      <View style={styles.row}>
-        <Text variant="secondary">{t("auth.recover.remembered")}</Text>
-        <TextAction
-          label={t("auth.recover.backToSignIn")}
-          onPress={() => {
-            router.replace("/entrar");
-          }}
-        />
-      </View>
     </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  note: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm2 },
+  noteText: { ...typography.caption, flex: 1, color: colors.textBody },
 });

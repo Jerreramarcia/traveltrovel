@@ -114,6 +114,20 @@
       "weakPassword": "La contraseña debe tener de 8 a 128 caracteres, con letras y números.",
       "unavailable": "No hemos podido conectar con el servidor. Inténtalo de nuevo.",
       "generic": "Algo ha ido mal. Inténtalo de nuevo."
+    },
+    "labels": {
+      "register": "Crear cuenta",
+      "verify": "Verificar correo",
+      "recover": "Recuperar contraseña",
+      "newPassword": "Nueva contraseña",
+      "changed": "Listo"
+    },
+    "placeholders": {
+      "loginEmail": "nombre@correo.com",
+      "email": "tu@correo.com",
+      "password": "Mínimo 8 caracteres",
+      "name": "Cómo quieres que te veamos",
+      "repeat": "Escríbela otra vez"
     }
   },
   "legal": {
@@ -204,7 +218,9 @@
     },
     "plan": "Encontrar y planificar viajes",
     "publish": "Publicar mis viajes y ganar dinero",
-    "budgetInvalid": "Escribe un importe válido, por ejemplo 450."
+    "budgetInvalid": "Escribe un importe válido, por ejemplo 450.",
+    "chosen_one": "{{count}} elegido",
+    "chosen_other": "{{count}} elegidos"
   },
   "emailPassword": {
     "title": "Correo y contraseña",
