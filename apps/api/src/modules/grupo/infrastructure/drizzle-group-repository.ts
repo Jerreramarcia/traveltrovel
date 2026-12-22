@@ -1,6 +1,6 @@
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import type { GroupRepository } from "../application/group-repository.js";
+import type { GroupRepository, Reactivation } from "../application/group-repository.js";
 import type { Invitation } from "../domain/invitation.js";
 import type { Participant } from "../domain/participant.js";
 import { invitations, participants } from "./schema.js";
@@ -99,6 +99,15 @@ export class DrizzleGroupRepository implements GroupRepository {
     return rows.map(toParticipant);
   }
 
+  async listParticipationsOf(profileId: string): Promise<Participant[]> {
+    const rows = await this.db
+      .select()
+      .from(participants)
+      .where(eq(participants.profileId, profileId))
+      .orderBy(asc(participants.joinedAt), asc(participants.id));
+    return rows.map(toParticipant);
+  }
+
   async insertParticipant(p: Participant): Promise<void> {
     await this.db.insert(participants).values(fromParticipant(p));
   }
@@ -111,6 +120,21 @@ export class DrizzleGroupRepository implements GroupRepository {
       .returning({ id: participants.id });
     // Igual que el repositorio en memoria: actualizar lo que no existe es un error, no un no-op.
     if (rows.length === 0) throw new Error("Participant does not exist");
+  }
+
+  async reactivateParticipant(id: string, changes: Reactivation): Promise<boolean> {
+    // Condicional: de dos reactivaciones a la vez, la segunda espera a la primera y no toca nada.
+    const rows = await this.db
+      .update(participants)
+      .set({
+        role: changes.role,
+        displayName: changes.displayName,
+        joinedAt: changes.now,
+        leftAt: null,
+      })
+      .where(and(eq(participants.id, id), isNotNull(participants.leftAt)))
+      .returning({ id: participants.id });
+    return rows.length > 0;
   }
 
   async deleteTripData(tripId: string): Promise<void> {
@@ -217,6 +241,15 @@ export class DrizzleGroupRepository implements GroupRepository {
       .update(invitations)
       .set({ revokedAt: now })
       .where(and(eq(invitations.createdBy, profileId), isNull(invitations.revokedAt)));
+  }
+
+  async listInvitationsCreatedBy(profileId: string): Promise<Invitation[]> {
+    const rows = await this.db
+      .select()
+      .from(invitations)
+      .where(eq(invitations.createdBy, profileId))
+      .orderBy(asc(invitations.createdAt), asc(invitations.id));
+    return rows.map(toInvitation);
   }
 
   withTransaction<T>(fn: (repo: GroupRepository) => Promise<T>): Promise<T> {

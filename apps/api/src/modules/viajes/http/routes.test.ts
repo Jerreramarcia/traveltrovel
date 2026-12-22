@@ -285,7 +285,8 @@ describe("RGPD", () => {
     expect(data.viajes.trips).toEqual([]);
   });
 
-  it("deletes the trips of the deleted account and only those", async () => {
+  // De extremo a extremo: ahora lo hace `grupo` al recibir AccountDeleted.
+  it("deleting an account deletes the trips where it was alone, and only those", async () => {
     const { call, person, events, tripRepository, clock } = setup();
     const ana = await person("ana@example.test", "Ana");
     const bea = await person("bea@example.test", "Bea");

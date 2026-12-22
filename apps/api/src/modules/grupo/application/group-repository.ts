@@ -1,5 +1,8 @@
 import type { Invitation } from "../domain/invitation.js";
-import type { Participant } from "../domain/participant.js";
+import type { MemberRole, Participant } from "../domain/participant.js";
+
+/** Lo que cambia al volver a entrar quien salió. */
+export type Reactivation = { role: MemberRole; displayName: string; now: Date };
 
 export interface GroupRepository {
   // Participantes
@@ -10,10 +13,17 @@ export interface GroupRepository {
   listActiveParticipants(tripId: string): Promise<Participant[]>;
   /** Las participaciones activas de una persona, en cualquier viaje. */
   listActiveParticipationsOf(profileId: string): Promise<Participant[]>;
+  /** Todas las participaciones de una persona, también las de los viajes de los que salió. */
+  listParticipationsOf(profileId: string): Promise<Participant[]>;
   /** Lanza si repite (`tripId`, `profileId`) o si hay ya un organizador activo en el viaje. */
   insertParticipant(p: Participant): Promise<void>;
   /** Sustituye todos los campos. Mismas restricciones que `insertParticipant`. */
   updateParticipant(p: Participant): Promise<void>;
+  /**
+   * Vuelve a activar a quien salió (`leftAt` a `null`, `joinedAt` a `now`) solo si seguía fuera
+   * (actualización condicional). `false` si no tocó nada: ya estaba activo o no existe.
+   */
+  reactivateParticipant(id: string, changes: Reactivation): Promise<boolean>;
   /** Borra los participantes y las invitaciones del viaje. */
   deleteTripData(tripId: string): Promise<void>;
 
@@ -36,6 +46,8 @@ export interface GroupRepository {
   markInvitationDeclined(id: string, now: Date): Promise<boolean>;
   /** Revoca las invitaciones no revocadas creadas por esa persona. */
   revokeInvitationsCreatedBy(profileId: string, now: Date): Promise<void>;
+  /** Todas las invitaciones que creó esa persona, en cualquier estado. */
+  listInvitationsCreatedBy(profileId: string): Promise<Invitation[]>;
 
   /** Ejecuta `fn` en una sola transacción; dentro hay que usar el repositorio recibido. */
   withTransaction<T>(fn: (repo: GroupRepository) => Promise<T>): Promise<T>;

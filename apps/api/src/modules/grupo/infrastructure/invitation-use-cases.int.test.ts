@@ -163,4 +163,28 @@ describe("acceptInvitation on Postgres", () => {
     expect(await a.repo.listActiveParticipants(tripId)).toHaveLength(2);
     expect([...a.joined, ...b.joined]).toEqual([tom]);
   });
+
+  it("who left and accepts the general link twice at once is reactivated once, with one event", async () => {
+    const { tripId, organizer } = await tripWithOrganizer();
+    const tom = newId();
+    const link = await upsertLinkInvitation(depsOn(connA.db).deps, organizer, tripId, "viewer");
+    await acceptInvitation(depsOn(connA.db).deps, tom, link.token);
+    const row = await depsOn(connA.db).repo.findParticipantByProfile(tripId, tom);
+    if (!row) throw new Error("no entró");
+    await depsOn(connA.db).repo.updateParticipant({ ...row, leftAt: NOW });
+
+    const gate = gatedTrips();
+    const a = depsOn(connA.db, gate);
+    const b = depsOn(connB.db, gate);
+    const results = await Promise.all([
+      acceptInvitation(a.deps, tom, link.token),
+      acceptInvitation(b.deps, tom, link.token),
+    ]);
+    expect(results).toEqual([{ tripId }, { tripId }]);
+    expect(await a.repo.findParticipantByProfile(tripId, tom)).toMatchObject({
+      id: row.id,
+      leftAt: null,
+    });
+    expect([...a.joined, ...b.joined]).toEqual([tom]);
+  });
 });

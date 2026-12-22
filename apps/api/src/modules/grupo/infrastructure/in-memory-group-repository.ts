@@ -1,4 +1,4 @@
-import type { GroupRepository } from "../application/group-repository.js";
+import type { GroupRepository, Reactivation } from "../application/group-repository.js";
 import { invitationState, type Invitation } from "../domain/invitation.js";
 import type { Participant } from "../domain/participant.js";
 
@@ -33,6 +33,14 @@ export class InMemoryGroupRepository implements GroupRepository {
     );
   }
 
+  listParticipationsOf(profileId: string): Promise<Participant[]> {
+    return Promise.resolve(
+      [...this.state.participants.values()]
+        .filter((p) => p.profileId === profileId)
+        .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime() || a.id.localeCompare(b.id)),
+    );
+  }
+
   insertParticipant(p: Participant): Promise<void> {
     if (this.state.participants.has(p.id)) {
       return Promise.reject(new Error("Participant id already exists"));
@@ -45,6 +53,19 @@ export class InMemoryGroupRepository implements GroupRepository {
       return Promise.reject(new Error("Participant does not exist"));
     }
     return this.putParticipant(p);
+  }
+
+  async reactivateParticipant(id: string, changes: Reactivation): Promise<boolean> {
+    const p = this.state.participants.get(id);
+    if (!p || p.leftAt === null) return false;
+    await this.putParticipant({
+      ...p,
+      role: changes.role,
+      displayName: changes.displayName,
+      joinedAt: changes.now,
+      leftAt: null,
+    });
+    return true;
   }
 
   deleteTripData(tripId: string): Promise<void> {
@@ -121,6 +142,14 @@ export class InMemoryGroupRepository implements GroupRepository {
       }
     }
     return Promise.resolve();
+  }
+
+  listInvitationsCreatedBy(profileId: string): Promise<Invitation[]> {
+    return Promise.resolve(
+      [...this.state.invitations.values()]
+        .filter((i) => i.createdBy === profileId)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)),
+    );
   }
 
   /** Cola de transacciones: en memoria se ejecutan de una en una, como si fueran serializables. */

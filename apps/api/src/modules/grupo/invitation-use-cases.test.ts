@@ -331,6 +331,65 @@ describe("invitation use cases", () => {
       clock.now += 7 * DAY;
       await expectError(acceptInvitation(deps, LUIS, link.token), 410, "INVITATION_EXPIRED");
     });
+
+    it("who left and is reactivated by another request meanwhile counts as already joined", async () => {
+      const { deps, repo, published, join } = await subject();
+      await join({ profileId: TOM, role: "traveler", leftAt: new Date(START) });
+      const inv = await createPersonalInvitation(deps, ANA, TRIP_ID, {
+        inviteeName: "Tomás",
+        role: "viewer",
+      });
+      // La otra petición ya le reactivó: la actualización condicional no toca nada. La carrera
+      // real la prueba el test de integración.
+      repo.reactivateParticipant = () => Promise.resolve(false);
+      expect(await acceptInvitation(deps, TOM, inv.token)).toEqual({ tripId: TRIP_ID });
+      expect(published).toEqual([]);
+      // No se unió con ella: la invitación personal sigue sin usar.
+      expect((await repo.findInvitationById(inv.id))?.usedAt).toBeNull();
+    });
+
+    it("a failing recovery lookup does not hide the original error", async () => {
+      const { deps, repo } = await subject();
+      const link = await upsertLinkInvitation(deps, ANA, TRIP_ID, "viewer");
+      const original = new Error("insert falló");
+      let failed = false;
+      repo.insertParticipant = () => {
+        failed = true;
+        return Promise.reject(original);
+      };
+      const find = repo.findInvitationByToken.bind(repo);
+      repo.findInvitationByToken = (token) =>
+        failed ? Promise.reject(new Error("lookup falló")) : find(token);
+      await expect(acceptInvitation(deps, LUIS, link.token)).rejects.toBe(original);
+    });
+  });
+
+  describe("retrying the general link", () => {
+    it("retries once an error that is not a DomainError", async () => {
+      const { deps, repo } = await subject();
+      const find = repo.findCurrentLink.bind(repo);
+      let calls = 0;
+      repo.findCurrentLink = (tripId) => {
+        calls += 1;
+        return calls === 1 ? Promise.reject(new Error("choque")) : find(tripId);
+      };
+      expect(await upsertLinkInvitation(deps, ANA, TRIP_ID, "viewer")).toMatchObject({
+        kind: "link",
+      });
+      expect(calls).toBe(2);
+    });
+
+    it("never retries a DomainError", async () => {
+      const { deps, repo } = await subject();
+      let calls = 0;
+      repo.findCurrentLink = () => {
+        calls += 1;
+        return Promise.reject(new DomainError("CONFLICT", "x", 409));
+      };
+      await expectError(upsertLinkInvitation(deps, ANA, TRIP_ID, "viewer"), 409, "CONFLICT");
+      await expectError(regenerateLinkInvitation(deps, ANA, TRIP_ID), 409, "CONFLICT");
+      expect(calls).toBe(2);
+    });
   });
 
   describe("decline", () => {

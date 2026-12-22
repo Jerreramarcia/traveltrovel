@@ -3,11 +3,14 @@ import {
   InvitationListSchema,
   InvitationPreviewSchema,
   InvitationSchema,
+  TravelerSchema,
+  TravelersSchema,
   TripSchema,
 } from "@app/contracts";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../app.js";
 import { testConfig, testIdentidad } from "../../../test-support.js";
+import type { AccountDeleted } from "../../identidad/index.js";
 import { InMemorySettingsRepository } from "../../sistema/index.js";
 import { GRUPO_RATE_POLICIES } from "./routes.js";
 
@@ -32,11 +35,17 @@ const TRIP = {
 async function setup() {
   const identidad = testIdentidad();
   identidad.clock.now = Date.parse("2026-09-01T10:00:00Z");
+  const logged: Array<{ msg: string; fields?: Record<string, unknown> }> = [];
   const app = createApp({
     config: testConfig({ inviteBaseUrl: BASE_URL }),
     settings: new InMemorySettingsRepository("0.1.0"),
     errorReporter: { capture() {} },
-    logger: { info() {}, error() {} },
+    logger: {
+      info() {},
+      error(msg, fields) {
+        logged.push({ msg, ...(fields ? { fields } : {}) });
+      },
+    },
     auth: identidad.auth,
     events: identidad.events,
     rateLimiter: identidad.rateLimiter,
@@ -92,7 +101,7 @@ async function setup() {
   const tom = await person("tom@example.test", "Tomás");
   const created = await call("POST", "/v1/viajes", ana.token, TRIP);
   const trip = TripSchema.parse(await created.json());
-  return { ...identidad, app, call, person, ana, tom, trip, base: `/v1/viajes/${trip.id}` };
+  return { ...identidad, app, call, person, logged, ana, tom, trip, base: `/v1/viajes/${trip.id}` };
 }
 
 const errorCode = async (res: Response) =>
@@ -255,5 +264,219 @@ describe("grupo routes", () => {
       role: "viewer",
     });
     expect(limited.status).toBe(429);
+  });
+});
+
+describe("travelers routes", () => {
+  /** Tomás entra con el enlace general como `traveler`. */
+  async function withTom() {
+    const ctx = await setup();
+    const put = await ctx.call("PUT", `${ctx.base}/invitaciones/enlace`, ctx.ana.token, {
+      role: "traveler",
+    });
+    const link = InvitationSchema.parse(await put.json());
+    // Entra después que Ana: el orden de la lista es el de llegada.
+    ctx.clock.now += 1000;
+    await ctx.call("POST", `/v1/invitaciones/${tokenOf(link.url)}/aceptar`, ctx.tom.token);
+    return { ...ctx, link };
+  }
+
+  it("lists the travelers; only the organizer sees the contact", async () => {
+    const ctx = await withTom();
+    ctx.clock.now += 1000;
+    const added = await ctx.call("POST", `${ctx.base}/viajeros/sin-cuenta`, ctx.ana.token, {
+      name: "Pepa",
+      contact: "pepa@example.com",
+    });
+    expect(added.status).toBe(201);
+    expect(TravelerSchema.parse(await added.json())).toMatchObject({
+      name: "Pepa",
+      role: "guest",
+      isMe: false,
+      contact: "pepa@example.com",
+    });
+
+    const mine = TravelersSchema.parse(
+      await (await ctx.call("GET", `${ctx.base}/viajeros`, ctx.ana.token)).json(),
+    );
+    expect(mine.members.map((m) => [m.name, m.role, m.isMe, m.contact])).toEqual([
+      ["Ana María", "organizer", true, null],
+      ["Tomás", "traveler", false, null],
+      ["Pepa", "guest", false, "pepa@example.com"],
+    ]);
+    const toms = TravelersSchema.parse(
+      await (await ctx.call("GET", `${ctx.base}/viajeros`, ctx.tom.token)).json(),
+    );
+    expect(toms.members.map((m) => m.contact)).toEqual([null, null, null]);
+    expect(toms.members.find((m) => m.isMe)?.name).toBe("Tomás");
+  });
+
+  it("lists the pending personal invitations", async () => {
+    const ctx = await setup();
+    await ctx.call("POST", `${ctx.base}/invitaciones`, ctx.ana.token, {
+      inviteeName: "Eva",
+      role: "viewer",
+    });
+    const list = TravelersSchema.parse(
+      await (await ctx.call("GET", `${ctx.base}/viajeros`, ctx.ana.token)).json(),
+    );
+    expect(list.pending).toMatchObject([{ inviteeName: "Eva", role: "viewer" }]);
+  });
+
+  it("removes a guest, refuses removing a member with account and changes a role", async () => {
+    const ctx = await withTom();
+    const pepa = TravelerSchema.parse(
+      await (
+        await ctx.call("POST", `${ctx.base}/viajeros/sin-cuenta`, ctx.ana.token, { name: "Pepa" })
+      ).json(),
+    );
+    const list = TravelersSchema.parse(
+      await (await ctx.call("GET", `${ctx.base}/viajeros`, ctx.ana.token)).json(),
+    );
+    const tom = list.members.find((m) => m.name === "Tomás");
+    const tomPath = `${ctx.base}/viajeros/${tom?.participantId ?? ""}`;
+
+    const refused = await ctx.call("DELETE", tomPath, ctx.ana.token);
+    expect(refused.status).toBe(403);
+    expect(await errorCode(refused)).toBe("FORBIDDEN");
+    const removed = await ctx.call(
+      "DELETE",
+      `${ctx.base}/viajeros/${pepa.participantId}`,
+      ctx.ana.token,
+    );
+    expect(removed.status).toBe(204);
+
+    const changed = await ctx.call("PATCH", tomPath, ctx.ana.token, { role: "viewer" });
+    expect(changed.status).toBe(200);
+    expect(TravelerSchema.parse(await changed.json())).toMatchObject({ role: "viewer" });
+    const seen = TripSchema.parse(await (await ctx.call("GET", ctx.base, ctx.tom.token)).json());
+    expect(seen.myRole).toBe("viewer");
+    expect((await ctx.call("GET", `${ctx.base}/viajeros`)).status).toBe(401);
+  });
+
+  it("a traveler leaves and then gets 404 for the trip", async () => {
+    const ctx = await withTom();
+    const left = await ctx.call("POST", `${ctx.base}/salir`, ctx.tom.token, {});
+    expect(left.status).toBe(204);
+    expect((await ctx.call("GET", ctx.base, ctx.tom.token)).status).toBe(404);
+  });
+
+  it("the organizer must hand over the role first; then leaves", async () => {
+    const ctx = await withTom();
+    const refused = await ctx.call("POST", `${ctx.base}/salir`, ctx.ana.token, {});
+    expect(refused.status).toBe(409);
+    expect(await errorCode(refused)).toBe("ORGANIZER_MUST_TRANSFER");
+    const list = TravelersSchema.parse(
+      await (await ctx.call("GET", `${ctx.base}/viajeros`, ctx.ana.token)).json(),
+    );
+    const tom = list.members.find((m) => m.name === "Tomás");
+    const left = await ctx.call("POST", `${ctx.base}/salir`, ctx.ana.token, {
+      newOrganizerParticipantId: tom?.participantId,
+    });
+    expect(left.status).toBe(204);
+    expect((await ctx.call("GET", ctx.base, ctx.ana.token)).status).toBe(404);
+    const seen = TripSchema.parse(await (await ctx.call("GET", ctx.base, ctx.tom.token)).json());
+    expect(seen.myRole).toBe("organizer");
+  });
+
+  it("the only account member cannot leave: 409 LAST_ACCOUNT_MEMBER", async () => {
+    const ctx = await setup();
+    await ctx.call("POST", `${ctx.base}/viajeros/sin-cuenta`, ctx.ana.token, { name: "Pepa" });
+    const refused = await ctx.call("POST", `${ctx.base}/salir`, ctx.ana.token, {});
+    expect(refused.status).toBe(409);
+    expect(await errorCode(refused)).toBe("LAST_ACCOUNT_MEMBER");
+  });
+});
+
+describe("grupo subscribers and export", () => {
+  it("AccountDeleted hands over the trips it organized", async () => {
+    const ctx = await setup();
+    const put = await ctx.call("PUT", `${ctx.base}/invitaciones/enlace`, ctx.ana.token, {
+      role: "viewer",
+    });
+    const link = InvitationSchema.parse(await put.json());
+    await ctx.call("POST", `/v1/invitaciones/${tokenOf(link.url)}/aceptar`, ctx.tom.token);
+    const event: AccountDeleted = {
+      type: "identidad.AccountDeleted",
+      occurredAt: new Date(ctx.clock.now),
+      authId: "auth-ana",
+      profileId: ctx.ana.profileId,
+    };
+    await ctx.events.publish(event);
+    const seen = TripSchema.parse(await (await ctx.call("GET", ctx.base, ctx.tom.token)).json());
+    expect(seen.myRole).toBe("organizer");
+    // El enlace que creó Ana deja de valer.
+    expect((await ctx.call("GET", `/v1/invitaciones/${tokenOf(link.url)}`)).status).toBe(410);
+  });
+
+  it("a failing AccountDeleted handler is logged without personal data and never rethrown", async () => {
+    const ctx = await setup();
+    ctx.groupRepository.listParticipationsOf = () => Promise.reject(new Error("caída"));
+    const event: AccountDeleted = {
+      type: "identidad.AccountDeleted",
+      occurredAt: new Date(ctx.clock.now),
+      authId: "auth-ana",
+      profileId: ctx.ana.profileId,
+    };
+    await expect(ctx.events.publish(event)).resolves.toBeUndefined();
+    expect(ctx.logged).toHaveLength(1);
+    expect(JSON.stringify(ctx.logged)).not.toContain(ctx.ana.profileId);
+    expect(JSON.stringify(ctx.logged)).not.toContain("Ana");
+  });
+
+  it("deleting a trip deletes its participants and invitations", async () => {
+    const ctx = await setup();
+    await ctx.call("PUT", `${ctx.base}/invitaciones/enlace`, ctx.ana.token, { role: "viewer" });
+    await ctx.call("POST", `${ctx.base}/viajeros/sin-cuenta`, ctx.ana.token, { name: "Pepa" });
+    expect((await ctx.call("DELETE", ctx.base, ctx.ana.token)).status).toBe(204);
+    expect(await ctx.groupRepository.listActiveParticipants(ctx.trip.id)).toEqual([]);
+    expect(
+      await ctx.groupRepository.findParticipantByProfile(ctx.trip.id, ctx.ana.profileId),
+    ).toBeNull();
+    expect(await ctx.groupRepository.findCurrentLink(ctx.trip.id)).toBeNull();
+  });
+
+  it("a failing TripDeleted handler still answers 204 and is logged", async () => {
+    const ctx = await setup();
+    ctx.groupRepository.deleteTripData = () => Promise.reject(new Error("caída"));
+    expect((await ctx.call("DELETE", ctx.base, ctx.ana.token)).status).toBe(204);
+    expect(ctx.logged).toHaveLength(1);
+    expect(JSON.stringify(ctx.logged)).not.toContain(ctx.ana.profileId);
+  });
+
+  it("GET /v1/perfil/yo/datos has a grupo section without any token", async () => {
+    const ctx = await setup();
+    const put = await ctx.call("PUT", `${ctx.base}/invitaciones/enlace`, ctx.ana.token, {
+      role: "viewer",
+    });
+    const link = InvitationSchema.parse(await put.json());
+    await ctx.call("POST", `${ctx.base}/invitaciones`, ctx.ana.token, {
+      inviteeName: "Eva",
+      role: "traveler",
+    });
+    const data = await (
+      await ctx.call("GET", "/v1/perfil/yo/datos", ctx.ana.token)
+    ).json<{ grupo: { participations: unknown[]; invitations: unknown[] } }>();
+    expect(data.grupo.participations).toEqual([
+      {
+        tripId: ctx.trip.id,
+        role: "organizer",
+        displayName: "Ana María",
+        joinedAt: new Date(ctx.clock.now).toISOString(),
+        leftAt: null,
+      },
+    ]);
+    expect(data.grupo.invitations).toHaveLength(2);
+    expect(data.grupo.invitations).toContainEqual({
+      tripId: ctx.trip.id,
+      kind: "personal",
+      role: "traveler",
+      inviteeName: "Eva",
+      createdAt: new Date(ctx.clock.now).toISOString(),
+      expiresAt: new Date(ctx.clock.now + 7 * DAY).toISOString(),
+    });
+    const raw = JSON.stringify(data.grupo);
+    expect(raw).not.toContain("token");
+    expect(raw).not.toContain(tokenOf(link.url));
   });
 });

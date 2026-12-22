@@ -18,7 +18,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import { requireAuth, type AuthenticatedUser } from "../../../platform/auth-middleware.js";
 import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
-import type { AccountDeleted, AuthProvider } from "../../identidad/index.js";
+import type { AuthProvider } from "../../identidad/index.js";
 import type { TimeZoneLookup, TravelTimeEstimator } from "../../lugares/index.js";
 import { currentProfile, requireProfile, type EnsureProfileDeps } from "../../perfil/index.js";
 import type { Stop } from "../domain/trip.js";
@@ -109,10 +109,6 @@ export function registerViajesRoutes(app: OpenAPIHono, deps: ViajesRoutesDeps): 
   };
 
   registerTripExport(deps.dataExport, { repo: deps.repo, membership: deps.membership });
-  // Al borrar la cuenta se borran sus viajes y paradas.
-  deps.events.subscribe<AccountDeleted>("identidad.AccountDeleted", async (event) => {
-    await deps.repo.deleteByOwner(event.profileId);
-  });
 
   const verify = async (token: string): Promise<AuthenticatedUser | null> => {
     const result = await deps.auth.verifyAccessToken(token);

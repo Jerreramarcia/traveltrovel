@@ -1,13 +1,19 @@
 import {
   acceptInvitationRoute,
+  addUncountedTravelerRoute,
   cancelInvitationRoute,
+  changeTravelerRoleRoute,
   createPersonalInvitationRoute,
   declineInvitationRoute,
+  leaveTripRoute,
   listInvitationsRoute,
+  listTravelersRoute,
   previewInvitationRoute,
   putInvitationLinkRoute,
   regenerateInvitationLinkRoute,
+  removeTravelerRoute,
   type Invitation as InvitationResponse,
+  type Traveler,
 } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
@@ -17,17 +23,21 @@ import {
   type AuthenticatedUser,
   type AuthVariables,
 } from "../../../platform/auth-middleware.js";
+import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
+import type { Logger } from "../../../platform/observability.js";
 import type { RateLimiter } from "../../../platform/rate-limit.js";
-import type { AuthProvider } from "../../identidad/index.js";
+import type { AccountDeleted, AuthProvider } from "../../identidad/index.js";
 import {
   currentProfile,
   requireProfile,
   type EnsureProfileDeps,
   type Profile,
 } from "../../perfil/index.js";
-import type { TripMembership, TripRepository } from "../../viajes/index.js";
+import type { TripDeleted, TripMembership, TripRepository } from "../../viajes/index.js";
 import type { Invitation } from "../domain/invitation.js";
+import { handleAccountDeleted } from "../application/account-deleted.js";
+import { registerGroupExport } from "../application/export.js";
 import type { GroupRepository } from "../application/group-repository.js";
 import {
   acceptInvitation,
@@ -40,6 +50,14 @@ import {
   upsertLinkInvitation,
   type InvitationDeps,
 } from "../application/invitation-use-cases.js";
+import {
+  addGuest,
+  changeRole,
+  leaveTrip,
+  listTravelers,
+  removeGuest,
+  type TravelerView,
+} from "../application/member-use-cases.js";
 
 /**
  * Límites de las invitaciones. Cada uno debe escalar (`scaledLimit`) a un binding de
@@ -63,6 +81,12 @@ export type GrupoRoutesDeps = {
   /** El nombre de una persona con cuenta (sale de `perfil`). */
   profileName(profileId: string): Promise<string>;
   events: EventBus;
+  /** Aquí registra `grupo` su sección de la descarga de datos. */
+  dataExport: DataExportRegistry;
+  /** Para los fallos de los suscriptores, que nunca se propagan. */
+  logger: Pick<Logger, "error">;
+  /** Borra un viaje y sus paradas (`TripRepository.delete`): al borrar la cuenta de quien lo tenía solo. */
+  deleteTrip(tripId: string): Promise<void>;
   rateLimiter: RateLimiter;
   /** Para `requireAuth`: verifica el token de acceso. */
   auth: AuthProvider;
@@ -80,6 +104,33 @@ const clientIp = (c: Context) => c.req.header("cf-connecting-ip") ?? "unknown";
 export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): void {
   // Las dependencias de las rutas incluyen las de los casos de uso.
   const useCaseDeps: InvitationDeps = deps;
+
+  registerGroupExport(deps.dataExport, { repo: deps.repo });
+
+  /**
+   * Los suscriptores nunca lanzan: el bus es síncrono y un error convertiría en un 500 una
+   * escritura ya confirmada. Se registra sin datos personales.
+   */
+  const logFailure = (msg: string, error: unknown) => {
+    deps.logger.error(msg, { name: error instanceof Error ? error.name : typeof error });
+  };
+  deps.events.subscribe<AccountDeleted>("identidad.AccountDeleted", async (event) => {
+    try {
+      await handleAccountDeleted(deps, event.profileId);
+    } catch (error) {
+      logFailure("grupo: AccountDeleted handler failed", error);
+    }
+  });
+  // Eliminar un viaje borra sus participantes e invitaciones (spec §6.2).
+  deps.events.subscribe<TripDeleted>("viajes.TripDeleted", async (event) => {
+    try {
+      await deps.repo.deleteTripData(event.tripId);
+    } catch (error) {
+      logFailure("grupo: TripDeleted handler failed", error);
+    }
+  });
+
+  const travelerOf = (t: TravelerView): Traveler => t;
 
   const invitationOf = (i: Invitation): InvitationResponse => ({
     id: i.id,
@@ -119,6 +170,9 @@ export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): vo
   app.use("/v1/viajes/:tripId/invitaciones", signedIn);
   app.use("/v1/viajes/:tripId/invitaciones/*", signedIn);
   app.use("/v1/invitaciones/:token/aceptar", signedIn);
+  app.use("/v1/viajes/:tripId/viajeros", signedIn);
+  app.use("/v1/viajes/:tripId/viajeros/*", signedIn);
+  app.use("/v1/viajes/:tripId/salir", signedIn);
 
   async function allow(
     key: string,
@@ -169,6 +223,50 @@ export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): vo
   app.openapi(cancelInvitationRoute, async (c) => {
     const { tripId, invitationId } = c.req.valid("param");
     await cancelInvitation(useCaseDeps, currentProfile(c).id, tripId, invitationId);
+    return c.body(null, 204);
+  });
+
+  app.openapi(listTravelersRoute, async (c) => {
+    const { tripId } = c.req.valid("param");
+    const { members, pending } = await listTravelers(useCaseDeps, currentProfile(c).id, tripId);
+    return c.json(
+      {
+        members: members.map(travelerOf),
+        pending: pending.map((p) => ({ ...p, expiresAt: p.expiresAt.toISOString() })),
+      },
+      200,
+    );
+  });
+
+  app.openapi(addUncountedTravelerRoute, async (c) => {
+    const { tripId } = c.req.valid("param");
+    const added = await addGuest(useCaseDeps, currentProfile(c).id, tripId, c.req.valid("json"));
+    return c.json(travelerOf(added), 201);
+  });
+
+  app.openapi(changeTravelerRoleRoute, async (c) => {
+    const { tripId, participantId } = c.req.valid("param");
+    const { role } = c.req.valid("json");
+    const changed = await changeRole(
+      useCaseDeps,
+      currentProfile(c).id,
+      tripId,
+      participantId,
+      role,
+    );
+    return c.json(travelerOf(changed), 200);
+  });
+
+  app.openapi(removeTravelerRoute, async (c) => {
+    const { tripId, participantId } = c.req.valid("param");
+    await removeGuest(useCaseDeps, currentProfile(c).id, tripId, participantId);
+    return c.body(null, 204);
+  });
+
+  app.openapi(leaveTripRoute, async (c) => {
+    const { tripId } = c.req.valid("param");
+    const { newOrganizerParticipantId } = c.req.valid("json");
+    await leaveTrip(useCaseDeps, currentProfile(c).id, tripId, newOrganizerParticipantId);
     return c.body(null, 204);
   });
 

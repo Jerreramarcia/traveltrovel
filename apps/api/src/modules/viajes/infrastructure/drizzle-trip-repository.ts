@@ -158,14 +158,6 @@ export class DrizzleTripRepository implements TripRepository {
     return rows.length > 0;
   }
 
-  async deleteByOwner(ownerProfileId: string): Promise<number> {
-    const rows = await this.db
-      .delete(trips)
-      .where(eq(trips.ownerProfileId, ownerProfileId))
-      .returning({ id: trips.id });
-    return rows.length;
-  }
-
   async getStops(tripId: string): Promise<Stop[]> {
     const rows = await this.db
       .select()

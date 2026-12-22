@@ -179,6 +179,39 @@ export function describeGroupRepositoryContract(
         const ids = (await repo.listActiveParticipationsOf(profileId)).map((p) => p.id);
         expect(ids.sort()).toEqual([a.id, b.id].sort());
       });
+
+      it("listParticipationsOf returns every participation of that profile, also the left ones", async () => {
+        const { repo } = await create();
+        const profileId = nextId();
+        const active = newParticipant({ profileId });
+        const gone = newParticipant({ profileId, leftAt: NOW });
+        await repo.insertParticipant(active);
+        await repo.insertParticipant(gone);
+        await repo.insertParticipant(newParticipant());
+        const ids = (await repo.listParticipationsOf(profileId)).map((p) => p.id);
+        expect(ids.sort()).toEqual([active.id, gone.id].sort());
+      });
+
+      it("reactivateParticipant reactivates only who left, once", async () => {
+        const { repo } = await create();
+        const later = new Date(NOW.getTime() + DAY);
+        const gone = newParticipant({ role: "traveler", leftAt: NOW });
+        await repo.insertParticipant(gone);
+        const changes = { role: "viewer", displayName: "Ana B.", now: later } as const;
+        expect(await repo.reactivateParticipant(gone.id, changes)).toBe(true);
+        expect(await repo.findParticipant(gone.id)).toEqual({
+          ...gone,
+          role: "viewer",
+          displayName: "Ana B.",
+          joinedAt: later,
+          leftAt: null,
+        });
+        // Ya está activo: no se toca nada.
+        const again = { role: "traveler", displayName: "Otra", now: NOW } as const;
+        expect(await repo.reactivateParticipant(gone.id, again)).toBe(false);
+        expect(await repo.findParticipant(gone.id)).toMatchObject({ role: "viewer" });
+        expect(await repo.reactivateParticipant(nextId(), again)).toBe(false);
+      });
     });
 
     describe("invitations", () => {
@@ -305,6 +338,18 @@ export function describeGroupRepositoryContract(
           alreadyRevoked.revokedAt,
         );
         expect((await repo.findInvitationById(other.id))?.revokedAt).toBeNull();
+      });
+
+      it("listInvitationsCreatedBy returns every invitation that person created", async () => {
+        const { repo } = await create();
+        const creator = nextId();
+        const open = newInvitation({ createdBy: creator });
+        const revoked = newInvitation({ createdBy: creator, kind: "link", revokedAt: NOW });
+        await repo.insertInvitation(open);
+        await repo.insertInvitation(revoked);
+        await repo.insertInvitation(newInvitation());
+        const ids = (await repo.listInvitationsCreatedBy(creator)).map((i) => i.id);
+        expect(ids.sort()).toEqual([open.id, revoked.id].sort());
       });
     });
 

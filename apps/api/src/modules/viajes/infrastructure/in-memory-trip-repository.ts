@@ -41,15 +41,6 @@ export class InMemoryTripRepository implements TripRepository {
     return Promise.resolve(existed);
   }
 
-  deleteByOwner(ownerProfileId: string): Promise<number> {
-    const ids = [...this.state.trips.values()]
-      .filter((t) => t.ownerProfileId === ownerProfileId)
-      .map((t) => t.id);
-    for (const id of ids) this.state.trips.delete(id);
-    this.dropStopsOf(ids);
-    return Promise.resolve(ids.length);
-  }
-
   getStops(tripId: string): Promise<Stop[]> {
     return Promise.resolve(this.stopsOf(tripId));
   }

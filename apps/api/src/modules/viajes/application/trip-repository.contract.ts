@@ -307,27 +307,6 @@ export function describeTripRepositoryContract(
       expect(await repo.delete(trip.id)).toBe(false);
     });
 
-    it("deleteByOwner removes only that owner's trips and returns how many", async () => {
-      const { repo } = await create();
-      const owner = nextId();
-      const a = newTrip({ ownerProfileId: owner });
-      const b = newTrip({ ownerProfileId: owner });
-      const other = newTrip();
-      await repo.insert(a);
-      await repo.insert(b);
-      await repo.insert(other);
-      await repo.replaceDayStops(a.id, [1], [newStop(a.id, 1, 0)]);
-      await repo.replaceDayStops(other.id, [1], [newStop(other.id, 1, 0)]);
-
-      expect(await repo.deleteByOwner(owner)).toBe(2);
-      expect(await repo.findById(a.id)).toBeNull();
-      expect(await repo.findById(b.id)).toBeNull();
-      expect(await repo.getStops(a.id)).toEqual([]);
-      expect(await repo.findById(other.id)).not.toBeNull();
-      expect(await repo.getStops(other.id)).toHaveLength(1);
-      expect(await repo.deleteByOwner(owner)).toBe(0);
-    });
-
     describe("withTransaction", () => {
       it("commits what fn did and returns its value", async () => {
         const { repo } = await create();

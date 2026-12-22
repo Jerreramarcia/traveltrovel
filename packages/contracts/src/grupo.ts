@@ -256,6 +256,8 @@ export const leaveTripRoute = createRoute({
     204: { description: "Has salido del viaje" },
     400: invalid,
     401: unauthenticated,
+    // El sucesor elegido no puede organizar: no tiene cuenta, ya salió o eres tú.
+    403: forbidden,
     404: notFound,
     409: {
       content: errorContent,

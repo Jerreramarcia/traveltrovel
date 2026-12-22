@@ -69,12 +69,21 @@ function newInvitation(
 /**
  * Dos peticiones a la vez sobre el enlace general chocan en el índice de «un enlace no revocado
  * por viaje» y una falla; repetirla una vez la resuelve, porque ya ve el enlace de la otra.
+ * Un `DomainError` es una respuesta, no un choque: nunca se repite.
  */
 async function retryOnce<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
-  } catch {
+  } catch (error) {
+    if (error instanceof DomainError) throw error;
     return await work();
+  }
+}
+
+/** Quien acepta ya estaba dentro (otra petición le reactivó a la vez): se deshace lo hecho. */
+class AlreadyJoined extends Error {
+  constructor(readonly tripId: string) {
+    super("already joined");
   }
 }
 
@@ -246,13 +255,13 @@ export async function acceptInvitation(
       }
       const displayName = await deps.profileName(profileId);
       if (existing) {
-        await repo.updateParticipant({
-          ...existing,
-          displayName: displayName || existing.displayName,
+        const reactivated = await repo.reactivateParticipant(existing.id, {
           role: invitation.role,
-          joinedAt: now,
-          leftAt: null,
+          displayName: displayName || existing.displayName,
+          now,
         });
+        // Otra petición le reactivó entretanto: lanzar deshace la marca de uso de la invitación.
+        if (!reactivated) throw new AlreadyJoined(tripId);
       } else {
         await repo.insertParticipant({
           id: deps.newId(),
@@ -268,13 +277,21 @@ export async function acceptInvitation(
       return { tripId, joined: true, tripName: trip.name };
     });
   } catch (error) {
+    if (error instanceof AlreadyJoined) return { tripId: error.tripId };
     if (error instanceof DomainError) throw error;
     // Dos aceptaciones a la vez de la misma persona con el enlace general: el índice único
-    // deja entrar a una; la otra ya está hecha.
-    const invitation = await deps.repo.findInvitationByToken(token);
-    if (invitation && (await isActive(deps.repo, invitation.tripId))) {
-      return { tripId: invitation.tripId };
+    // deja entrar a una; la otra ya está hecha. Si la comprobación también falla, manda el
+    // error original, que es el que explica lo ocurrido.
+    let joinedMeanwhile: string | null = null;
+    try {
+      const invitation = await deps.repo.findInvitationByToken(token);
+      if (invitation && (await isActive(deps.repo, invitation.tripId))) {
+        joinedMeanwhile = invitation.tripId;
+      }
+    } catch {
+      throw error;
     }
+    if (joinedMeanwhile !== null) return { tripId: joinedMeanwhile };
     throw error;
   }
 
