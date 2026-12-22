@@ -9,6 +9,7 @@ dist
 *.tsbuildinfo
 HANDOFF.md
 .superpowers/
+.worktrees/
 .neon
 
 # Capturas del comparador (no se suben)
