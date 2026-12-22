@@ -1,35 +1,54 @@
+import { Button, colors, radius, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Text } from "@app/ui";
+import { StyleSheet, Text as NativeText, View } from "react-native";
 import { authErrorKey, Checkbox, FieldError } from "../identidad";
 import type { Profile } from "./api";
-import { SettingsRow, SubScreen, WithProfile } from "./ui";
+import { SubScreen, WithProfile } from "./ui";
 import { useSaveProfile } from "./useProfile";
 
 type Privacy = Profile["preferences"]["privacy"];
 type Key = "publicProfile" | "findableByEmail" | "stripPhotoLocation";
 
+/**
+ * Privacidad. «Mostrar mis viajes personales» y la nota de reservas y documentos del boceto
+ * llegan con esas piezas (otras fases).
+ */
 export function PrivacyScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const frame = {
+    title: t("privacyScreen.title"),
+    label: t("settings.title"),
+    titleSize: "largeTitle",
+    gap: spacing.sm2,
+  } as const;
   return (
-    <SubScreen title={t("privacyScreen.title")}>
-      <WithProfile>{(profile) => <Toggles initial={profile.preferences.privacy} />}</WithProfile>
-      <SettingsRow
-        label={t("privacyScreen.download")}
-        onPress={() => {
-          router.push("/ajustes/descargar-datos");
-        }}
-      />
-      <SettingsRow
-        label={t("privacyScreen.delete")}
-        onPress={() => {
-          router.push("/ajustes/eliminar-cuenta");
-        }}
-      />
-      <Text variant="secondary">{t("privacyScreen.deleteHint")}</Text>
-    </SubScreen>
+    <WithProfile {...frame}>
+      {(profile) => (
+        <SubScreen {...frame}>
+          <Toggles initial={profile.preferences.privacy} />
+          <Button
+            label={t("privacyScreen.download")}
+            variant="secondary"
+            icon="download"
+            onPress={() => {
+              router.push("/ajustes/descargar-datos");
+            }}
+          />
+          <Button
+            label={t("privacyScreen.delete")}
+            variant="danger"
+            icon="trash"
+            onPress={() => {
+              router.push("/ajustes/eliminar-cuenta");
+            }}
+          />
+          <NativeText style={styles.hint}>{t("privacyScreen.deleteHint")}</NativeText>
+        </SubScreen>
+      )}
+    </WithProfile>
   );
 }
 
@@ -51,27 +70,39 @@ function Toggles({ initial }: { initial: Privacy }) {
   };
 
   return (
-    <>
+    <View style={styles.panel}>
       <Checkbox
+        panel
         label={t("privacyScreen.publicProfile")}
+        description={t("privacyScreen.publicProfileHint")}
         checked={values.publicProfile}
         onChange={change("publicProfile")}
-      >
-        {`${t("privacyScreen.publicProfile")}\n${t("privacyScreen.publicProfileHint")}`}
-      </Checkbox>
+      />
       <Checkbox
+        panel
         label={t("privacyScreen.findableByEmail")}
         checked={values.findableByEmail}
         onChange={change("findableByEmail")}
       />
       <Checkbox
+        panel
         label={t("privacyScreen.stripPhotoLocation")}
+        description={t("privacyScreen.stripPhotoLocationHint")}
         checked={values.stripPhotoLocation}
         onChange={change("stripPhotoLocation")}
-      >
-        {`${t("privacyScreen.stripPhotoLocation")}\n${t("privacyScreen.stripPhotoLocationHint")}`}
-      </Checkbox>
+      />
       {error !== null ? <FieldError message={error} /> : null}
-    </>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  panel: {
+    backgroundColor: colors.white,
+    borderRadius: radius.sm,
+    padding: spacing.sm,
+    paddingBottom: spacing.lg2,
+    gap: spacing.sm2,
+  },
+  hint: { ...typography.captionSmall, color: colors.textSecondary },
+});

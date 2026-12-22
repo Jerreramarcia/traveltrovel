@@ -1,10 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { NameSchema, UsernameSchema } from "@app/contracts/schemas";
-import { Button } from "@app/ui";
+import { Button, colors, fonts, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, Text as NativeText, View } from "react-native";
 import { z } from "zod";
 import { authErrorKey, FieldError, FormTextField } from "../identidad";
 import type { Profile, ProfilePatch } from "./api";
@@ -24,9 +25,9 @@ type Output = z.output<typeof schema>;
 export function EditProfileScreen() {
   const { t } = useTranslation();
   return (
-    <SubScreen title={t("editProfile.title")}>
-      <WithProfile>{(profile) => <EditProfileForm profile={profile} />}</WithProfile>
-    </SubScreen>
+    <WithProfile title={t("editProfile.heading")} label={t("editProfile.title")}>
+      {(profile) => <EditProfileForm profile={profile} />}
+    </WithProfile>
   );
 }
 
@@ -74,7 +75,23 @@ function EditProfileForm({ profile }: { profile: Profile }) {
   });
 
   return (
-    <>
+    <SubScreen
+      title={t("editProfile.heading")}
+      label={t("editProfile.title")}
+      gap={spacing.md2}
+      footer={
+        <Button
+          label={t("editProfile.submit")}
+          disabled={isSubmitting}
+          onPress={() => {
+            void submit();
+          }}
+        />
+      }
+    >
+      <View style={styles.avatar}>
+        <NativeText style={styles.initial}>{profile.name.charAt(0).toUpperCase()}</NativeText>
+      </View>
       <FormTextField
         control={control}
         name="name"
@@ -103,6 +120,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
         control={control}
         name="city"
         label={t("editProfile.city")}
+        icon="map-pin"
         errorMessage={errors.city ? t("editProfile.cityInvalid") : undefined}
       />
       <FormTextField
@@ -113,13 +131,21 @@ function EditProfileForm({ profile }: { profile: Profile }) {
         errorMessage={errors.bio ? t("editProfile.bioInvalid") : undefined}
       />
       {formError !== null ? <FieldError message={formError} /> : null}
-      <Button
-        label={t("editProfile.submit")}
-        disabled={isSubmitting}
-        onPress={() => {
-          void submit();
-        }}
-      />
-    </>
+    </SubScreen>
   );
 }
+
+// Avatar del boceto: 64 con la inicial a 30. «Cambiar foto» llega con las fotos (otra fase).
+const AVATAR = 64;
+
+const styles = StyleSheet.create({
+  avatar: {
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: AVATAR / 2,
+    backgroundColor: colors.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  initial: { fontFamily: fonts.bodySemibold, fontSize: 30, lineHeight: 36, color: colors.white },
+});

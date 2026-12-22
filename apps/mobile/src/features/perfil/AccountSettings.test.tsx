@@ -46,6 +46,15 @@ describe("NotificationsScreen", () => {
 });
 
 describe("PrivacyScreen", () => {
+  it("shows the hints under the options and keeps the checkbox names", async () => {
+    installFakeApi({ "GET /v1/perfil/yo": () => reply(200, profileFixture()) });
+    await renderApp(<PrivacyScreen />);
+    expect(await screen.findByRole("checkbox", { name: "Perfil público" })).toBeTruthy();
+    expect(screen.getByText("Otros ven tu perfil y tus planes")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Descargar mis datos" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Eliminar mi cuenta" })).toBeTruthy();
+  });
+
   it("saves a toggle right away with a deep partial of privacy", async () => {
     const calls = installFakeApi({
       "GET /v1/perfil/yo": () => reply(200, profileFixture()),

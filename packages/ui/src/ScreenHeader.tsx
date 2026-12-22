@@ -34,9 +34,15 @@ export function ScreenHeader({ title, onBack, backLabel, action }: ScreenHeaderP
           <Icon name="chevron-left" size={iconSize.back} color={colors.text} />
         </Pressable>
       ) : null}
-      <NativeText accessibilityRole="header" numberOfLines={1} style={styles.title}>
-        {title}
-      </NativeText>
+      {/* Sin título (solo el círculo de volver) no hay cabecera vacía para el lector de pantalla;
+          el hueco se mantiene para que la fila no cambie. */}
+      {title ? (
+        <NativeText accessibilityRole="header" numberOfLines={1} style={styles.title}>
+          {title}
+        </NativeText>
+      ) : (
+        <View style={styles.spacer} />
+      )}
       {action ? (
         <Pressable
           accessibilityRole="button"
@@ -71,6 +77,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   title: { ...typography.caption, flex: 1, color: colors.textSecondary },
+  spacer: { flex: 1 },
   action: {
     minHeight: controlHeight.compact,
     paddingHorizontal: spacing.md2,

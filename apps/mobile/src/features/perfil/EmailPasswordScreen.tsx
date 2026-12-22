@@ -1,9 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PasswordSchema } from "@app/contracts/schemas";
-import { Button, Text } from "@app/ui";
+import { Button, colors, spacing, Text, TextField as ReadOnlyField, typography } from "@app/ui";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, Text as NativeText } from "react-native";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 import { changePassword } from "../../lib/api";
@@ -21,6 +22,10 @@ const schema = z
   .refine((values) => values.next === values.repeat, { path: ["repeat"] });
 type Values = z.infer<typeof schema>;
 const EMPTY: Values = { current: "", next: "", repeat: "" };
+
+const styles = StyleSheet.create({
+  changeTitle: { ...typography.headline, color: colors.text },
+});
 
 export function EmailPasswordScreen() {
   const { t } = useTranslation();
@@ -66,17 +71,37 @@ export function EmailPasswordScreen() {
   });
 
   return (
-    <SubScreen title={t("emailPassword.title")}>
+    <SubScreen
+      title={t("emailPassword.title")}
+      gap={spacing.md2}
+      footer={
+        googleOnly || waiting ? undefined : (
+          <Button
+            label={t("emailPassword.submit")}
+            disabled={isSubmitting}
+            onPress={() => {
+              void submit();
+            }}
+          />
+        )
+      }
+    >
       {email !== undefined ? (
-        <>
-          <Text variant="secondary">{t("emailPassword.email")}</Text>
-          <Text>{email}</Text>
-        </>
+        <ReadOnlyField
+          label={t("emailPassword.email")}
+          value={email}
+          onChangeText={() => undefined}
+          editable={false}
+          icon="mail"
+          flush
+        />
       ) : null}
       {googleOnly ? <Text variant="secondary">{t("emailPassword.googleOnly")}</Text> : null}
       {googleOnly || waiting ? null : (
         <>
-          <Text variant="heading">{t("emailPassword.changeTitle")}</Text>
+          <NativeText accessibilityRole="header" style={styles.changeTitle}>
+            {t("emailPassword.changeTitle")}
+          </NativeText>
           <FormTextField
             control={control}
             name="current"
@@ -107,13 +132,6 @@ export function EmailPasswordScreen() {
           />
           {formError !== null ? <FieldError message={formError} /> : null}
           {done ? <Text>{t("emailPassword.done")}</Text> : null}
-          <Button
-            label={t("emailPassword.submit")}
-            disabled={isSubmitting}
-            onPress={() => {
-              void submit();
-            }}
-          />
         </>
       )}
     </SubScreen>

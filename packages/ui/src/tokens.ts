@@ -5,6 +5,8 @@ export const colors = {
   text: "#10231F",
   accent: "#0B6E5F",
   accentLight: "#DCEFEA",
+  // Fondo de la opción marcada en las tarjetas de Privacidad (boceto 28).
+  accentTint: "#EEF7F5",
   accentDark: "#0B4F45",
   border: "#DDE4E1",
   textSecondary: "#52625E",
@@ -164,12 +166,15 @@ export const borderWidth = { thin: 1, strong: 1.5, mark: 2, tile: 3 } as const;
 export const stateBadge = { size: 72, radius: 36 } as const;
 
 // Medidas de piezas grandes de los bocetos: barra inferior (72), portada de viaje (134), la
-// capa oscura de su parte baja (83) la cabecera de Entrar (232)
-// y la tarjeta de interés de primeros pasos (72). Se usan como `minHeight`.
+// capa oscura de su parte baja (83), la cabecera de Entrar (232), la tarjeta de interés de
+// primeros pasos (72), la fila de opción de Notificaciones (56) y la tarjeta de Privacidad (76).
+// Se usan como `minHeight`.
 export const layout = {
   tabBar: 72,
   tripCard: 134,
   tripCardScrim: 83,
   authHero: 232,
   interestTile: 72,
+  settingRow: 56,
+  settingCard: 76,
 } as const;

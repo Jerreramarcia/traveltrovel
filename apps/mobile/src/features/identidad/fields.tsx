@@ -4,6 +4,7 @@ import {
   controlHeight,
   Icon,
   type IconName,
+  layout,
   radius,
   spacing,
   TextField as UiTextField,
@@ -94,6 +95,12 @@ type CheckboxProps = {
   error?: string | undefined;
   /** Fila en tarjeta blanca con la casilla a la derecha (primeros pasos). */
   card?: boolean;
+  /** Segunda línea gris bajo el texto (Notificaciones, Privacidad). */
+  description?: string;
+  /** Con `card`: fila de 56 en vez de 52 (Notificaciones). */
+  tall?: boolean;
+  /** Tarjeta con borde y la casilla a la izquierda: se tiñe al marcarla (Privacidad). */
+  panel?: boolean;
   children?: ReactNode;
 };
 
@@ -104,23 +111,39 @@ export function Checkbox({
   onChange,
   error,
   card = false,
+  description,
+  tall = false,
+  panel = false,
   children,
 }: CheckboxProps) {
+  const text = card || panel ? styles.cardText : styles.checkboxText;
   return (
     <View style={styles.field}>
       <Pressable
         accessibilityRole="checkbox"
         accessibilityLabel={label}
+        accessibilityHint={description}
         accessibilityState={{ checked }}
         onPress={() => {
           onChange(!checked);
         }}
-        style={card ? styles.cardRow : styles.checkboxRow}
+        style={
+          panel
+            ? [styles.panelRow, checked && styles.panelRowChecked]
+            : card
+              ? [styles.cardRow, tall && styles.cardRowTall]
+              : styles.checkboxRow
+        }
       >
-        {card ? null : <Box checked={checked} />}
-        <NativeText style={card ? styles.cardText : styles.checkboxText}>
-          {children ?? label}
-        </NativeText>
+        {card ? null : <Box checked={checked} large={panel} />}
+        {description === undefined ? (
+          <NativeText style={[text, styles.grow]}>{children ?? label}</NativeText>
+        ) : (
+          <View style={styles.grow}>
+            <NativeText style={text}>{children ?? label}</NativeText>
+            <NativeText style={styles.description}>{description}</NativeText>
+          </View>
+        )}
         {card ? <Box checked={checked} /> : null}
       </Pressable>
       {error !== undefined ? <FieldError message={error} /> : null}
@@ -128,10 +151,17 @@ export function Checkbox({
   );
 }
 
-function Box({ checked }: { checked: boolean }) {
+function Box({ checked, large = false }: { checked: boolean; large?: boolean }) {
   return (
-    <View style={[styles.box, checked && styles.boxChecked]}>
-      {checked ? <Icon name="check" size={BOX_TICK} color={colors.white} strokeWidth={3} /> : null}
+    <View style={[styles.box, large && styles.boxLarge, checked && styles.boxChecked]}>
+      {checked ? (
+        <Icon
+          name="check"
+          size={large ? BOX_TICK_LARGE : BOX_TICK}
+          color={colors.white}
+          strokeWidth={3}
+        />
+      ) : null}
     </View>
   );
 }
@@ -226,6 +256,10 @@ export function FormCodeField<T extends FieldValues>({
 // Casilla de los bocetos de acceso (22) y su marca (14).
 const BOX_SIZE = 22;
 const BOX_TICK = 14;
+// Casilla grande de las tarjetas de Privacidad (26, radio 9) y su marca.
+const BOX_LARGE = 26;
+const BOX_LARGE_RADIUS = 9;
+const BOX_TICK_LARGE = 16;
 
 const styles = StyleSheet.create({
   field: { gap: spacing.xs },
@@ -247,6 +281,25 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md2,
   },
+  grow: { flex: 1 },
+  description: { ...typography.captionSmall, color: colors.textSecondary, marginTop: spacing.xxs },
+  cardRowTall: {
+    minHeight: layout.settingRow,
+    paddingVertical: spacing.sm,
+  },
+  panelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: layout.settingCard,
+    padding: spacing.md2,
+    backgroundColor: colors.white,
+    borderRadius: radius.sm,
+    borderWidth: borderWidth.strong,
+    borderColor: colors.border,
+  },
+  panelRowChecked: { borderColor: colors.accent, backgroundColor: colors.accentTint },
+  boxLarge: { width: BOX_LARGE, height: BOX_LARGE, borderRadius: BOX_LARGE_RADIUS },
   box: {
     width: BOX_SIZE,
     height: BOX_SIZE,
@@ -258,8 +311,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   boxChecked: { backgroundColor: colors.accent, borderColor: colors.accent },
-  checkboxText: { ...typography.bodySmall, flex: 1, color: colors.text },
-  cardText: { ...typography.bodyMedium, flex: 1, color: colors.text },
+  checkboxText: { ...typography.bodySmall, color: colors.text },
+  cardText: { ...typography.bodyMedium, color: colors.text },
   codeRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
   codeBox: {
     flex: 1,

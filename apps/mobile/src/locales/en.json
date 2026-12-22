@@ -6,6 +6,7 @@
     "profile": "Profile"
   },
   "settings": {
-    "title": "Settings"
+    "title": "Settings",
+    "done": "Done"
   }
 }

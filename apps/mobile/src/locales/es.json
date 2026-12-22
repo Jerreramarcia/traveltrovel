@@ -173,7 +173,8 @@
     "privacy": "Privacidad y datos",
     "legalSection": "LEGAL",
     "legal": "Términos y privacidad",
-    "signOut": "Cerrar sesión"
+    "signOut": "Cerrar sesión",
+    "done": "Listo"
   },
   "profile": {
     "plans": "publicados",
@@ -197,7 +198,8 @@
     "usernameTaken": "Ese usuario ya existe",
     "nameInvalid": "Escribe tu nombre (hasta 80 caracteres).",
     "cityInvalid": "Hasta 80 caracteres.",
-    "bioInvalid": "Hasta 280 caracteres."
+    "bioInvalid": "Hasta 280 caracteres.",
+    "heading": "Tu perfil"
   },
   "onboarding": {
     "title": "Cuéntanos de ti",
@@ -262,7 +264,10 @@
     "bookings": "Reservas y vuelos",
     "salesAndReviews": "Ventas y reseñas",
     "newsByEmail": "Novedades y ofertas por correo",
-    "weeklySummary": "Resumen semanal"
+    "weeklySummary": "Resumen semanal",
+    "tripExpensesHint": "Cuando alguien añade o liquida",
+    "bookingsHint": "Cambios de horario",
+    "salesAndReviewsHint": "Si publicas planes"
   },
   "privacyScreen": {
     "title": "Privacidad y datos",
@@ -293,7 +298,8 @@
     "readyBody": "Has compartido o guardado el archivo. No lo dejamos en el dispositivo.",
     "backToPrivacy": "Volver a Privacidad",
     "error": "No hemos podido preparar tus datos. Inténtalo de nuevo.",
-    "shareTitle": "Mis datos de TravelTrovel"
+    "shareTitle": "Mis datos de TravelTrovel",
+    "label": "Tus datos"
   },
   "deleteAccount": {
     "title": "Eliminar mi cuenta",
@@ -304,7 +310,8 @@
     "acknowledge": "Entiendo que no se puede deshacer.",
     "confirm": "Escribe ELIMINAR para confirmar",
     "submit": "Eliminar mi cuenta",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "label": "Eliminar cuenta"
   },
   "accountDeleted": {
     "title": "Tu cuenta se ha eliminado",

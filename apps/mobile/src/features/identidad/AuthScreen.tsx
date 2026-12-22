@@ -78,7 +78,7 @@ export function AuthScreen({
         style={styles.flex}
       >
         {hero}
-        <View style={styles.inner}>
+        <View style={[styles.inner, hasHeader && styles.innerBelowHeader]}>
           {centered ? (
             <View style={styles.badge}>
               <IconBadge icon={badge} />
@@ -183,6 +183,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
   top: { paddingHorizontal: spacing.lg3, paddingTop: spacing.lg3 },
   inner: { padding: spacing.lg3, paddingBottom: spacing.xl },
+  // Bajo la fila superior el título ya queda a su margen (14): sin el aire de arriba.
+  innerBelowHeader: { paddingTop: 0 },
   centered: { flexGrow: 1, justifyContent: "center" },
   badge: { alignItems: "center", marginBottom: spacing.lg2 },
   header: { gap: spacing.xs2, marginBottom: spacing.lg },

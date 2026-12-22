@@ -112,6 +112,9 @@ export const icons = {
     { type: "rect", x: 3, y: 5, width: 18, height: 16, rx: 2 },
     { type: "path", d: "M3 10h18M8 3v4M16 3v4" },
   ],
+  star: [
+    { type: "path", d: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" },
+  ],
   clipboard: [
     { type: "rect", x: 7, y: 5, width: 11, height: 15, rx: 2 },
     { type: "path", d: "M10 5V4h5v1" },

@@ -47,6 +47,12 @@ describe("SettingsScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/ajustes/idioma");
   });
 
+  it("has the back circle in the top row and goes back", async () => {
+    await renderApp(<SettingsScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Volver" }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
   it("signs out: clears the stored session and revokes it", async () => {
     await renderApp(<SettingsScreen />);
     await fireEvent.press(screen.getByRole("button", { name: "Cerrar sesión" }));

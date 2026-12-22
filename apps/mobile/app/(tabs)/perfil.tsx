@@ -11,9 +11,9 @@ export default function ProfileScreen() {
   const { status } = useSession();
   return (
     <View style={styles.screen}>
-      <Text variant="heading">{t("tabs.profile")}</Text>
       {status === "signedOut" ? (
         <>
+          <Text variant="heading">{t("tabs.profile")}</Text>
           <Text variant="secondary">{t("auth.profile.signedOutBody")}</Text>
           <Button
             label={t("auth.profile.signIn")}
@@ -29,5 +29,11 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: spacing.xl, gap: spacing.lg, backgroundColor: colors.background },
+  screen: {
+    flex: 1,
+    paddingHorizontal: spacing.lg3,
+    paddingTop: spacing.lg3,
+    gap: spacing.lg,
+    backgroundColor: colors.background,
+  },
 });
