@@ -71,8 +71,9 @@ function authProviderFor(config: AuthConfig): NeonAuthProvider {
 
 /**
  * Bindings `ratelimits` de wrangler.jsonc, uno por límite escalado (`scaledLimit`): 1 por 60 s
- * para casi todas las políticas de identidad, 5 por 60 s para `entrar` por IP y 30 por 60 s
- * para las búsquedas de `lugares`.
+ * para casi todas las políticas de identidad, 5 por 60 s para `entrar` por IP y para aceptar y
+ * crear invitaciones, y 30 por 60 s para las búsquedas de `lugares` y la vista previa de una
+ * invitación.
  */
 export const RATE_LIMIT_BINDINGS = [
   { limit: 1, name: "RATE_LIMIT_1" },

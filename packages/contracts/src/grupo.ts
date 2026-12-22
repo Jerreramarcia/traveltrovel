@@ -105,7 +105,9 @@ const ParticipantParamsSchema = z.object({ tripId: z.uuid(), participantId: z.uu
 const bearer = [{ bearerAuth: [] }];
 const errorContent = { "application/json": { schema: ErrorResponseSchema } };
 const unauthenticated = { content: errorContent, description: "Sin sesión válida" };
+// También un token o un uuid mal formados en la ruta (`defaultHook` responde 400).
 const invalid = { content: errorContent, description: "Petición inválida" };
+const rateLimited = { content: errorContent, description: "RATE_LIMITED" };
 const forbidden = { content: errorContent, description: "Miembro sin permiso" };
 const notFound = { content: errorContent, description: "No existe o no eres miembro" };
 const json = <T extends z.ZodType>(schema: T) => ({ "application/json": { schema } });
@@ -118,6 +120,7 @@ export const listTravelersRoute = createRoute({
   request: { params: TripParamsSchema },
   responses: {
     200: { content: json(TravelersSchema), description: "Viajeros del viaje" },
+    400: invalid,
     401: unauthenticated,
     404: notFound,
   },
@@ -133,6 +136,7 @@ export const listInvitationsRoute = createRoute({
       content: json(InvitationListSchema),
       description: "Enlace general e invitaciones pendientes",
     },
+    400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
@@ -153,6 +157,7 @@ export const putInvitationLinkRoute = createRoute({
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+    429: rateLimited,
   },
 });
 
@@ -163,9 +168,11 @@ export const regenerateInvitationLinkRoute = createRoute({
   request: { params: TripParamsSchema },
   responses: {
     200: { content: json(InvitationSchema), description: "Enlace con token nuevo" },
+    400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+    429: rateLimited,
   },
 });
 
@@ -180,6 +187,7 @@ export const createPersonalInvitationRoute = createRoute({
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+    429: rateLimited,
   },
 });
 
@@ -190,6 +198,7 @@ export const cancelInvitationRoute = createRoute({
   request: { params: InvitationParamsSchema },
   responses: {
     204: { description: "Invitación cancelada" },
+    400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
@@ -231,6 +240,7 @@ export const removeTravelerRoute = createRoute({
   request: { params: ParticipantParamsSchema },
   responses: {
     204: { description: "Persona sin cuenta quitada" },
+    400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
@@ -260,8 +270,10 @@ export const previewInvitationRoute = createRoute({
   request: { params: InvitationTokenParamsSchema },
   responses: {
     200: { content: json(InvitationPreviewSchema), description: "Vista previa pública" },
+    400: invalid,
     404: { content: errorContent, description: "Token inventado" },
     410: { content: errorContent, description: "INVITATION_EXPIRED" },
+    429: rateLimited,
   },
 });
 
@@ -272,9 +284,11 @@ export const acceptInvitationRoute = createRoute({
   request: { params: InvitationTokenParamsSchema },
   responses: {
     200: { content: json(AcceptedInvitationSchema), description: "Te has unido al viaje" },
+    400: invalid,
     401: unauthenticated,
     404: { content: errorContent, description: "Token inventado" },
     410: { content: errorContent, description: "INVITATION_EXPIRED" },
+    429: rateLimited,
   },
 });
 
@@ -284,7 +298,9 @@ export const declineInvitationRoute = createRoute({
   request: { params: InvitationTokenParamsSchema },
   responses: {
     204: { description: "Invitación rechazada" },
+    400: invalid,
     404: { content: errorContent, description: "Token inventado" },
     410: { content: errorContent, description: "INVITATION_EXPIRED" },
+    429: rateLimited,
   },
 });

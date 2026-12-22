@@ -196,6 +196,22 @@ export class DrizzleGroupRepository implements GroupRepository {
     return rows.length > 0;
   }
 
+  async markInvitationDeclined(id: string, now: Date): Promise<boolean> {
+    const rows = await this.db
+      .update(invitations)
+      .set({ declinedAt: now })
+      .where(
+        and(
+          eq(invitations.id, id),
+          isNull(invitations.usedAt),
+          isNull(invitations.revokedAt),
+          isNull(invitations.declinedAt),
+        ),
+      )
+      .returning({ id: invitations.id });
+    return rows.length > 0;
+  }
+
   async revokeInvitationsCreatedBy(profileId: string, now: Date): Promise<void> {
     await this.db
       .update(invitations)

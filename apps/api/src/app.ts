@@ -12,7 +12,12 @@ import {
   type TravelTimeEstimator,
 } from "./modules/lugares/index.js";
 import { registerViajesRoutes, type TripRepository } from "./modules/viajes/index.js";
-import { createTripMembership, type GroupRepository } from "./modules/grupo/index.js";
+import {
+  createTripMembership,
+  newInvitationToken,
+  registerGrupoRoutes,
+  type GroupRepository,
+} from "./modules/grupo/index.js";
 import { registerPerfilRoutes, type ProfileRepository } from "./modules/perfil/index.js";
 import { registerLegalRoutes, type AcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
@@ -107,13 +112,16 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       ...(clock ? { now: () => new Date(clock()) } : {}),
     },
   });
+  const profileName = async (profileId: string) =>
+    (await deps.profileRepository.findById(profileId))?.name ?? "";
+  const newId = () => uuidv7(clock?.());
+  const now = () => (clock ? new Date(clock()) : new Date());
   // `viajes` decide el acceso preguntando a `grupo` por este puerto; nunca lo importa.
   const membership = createTripMembership({
     repo: deps.groupRepository,
-    profileName: async (profileId) =>
-      (await deps.profileRepository.findById(profileId))?.name ?? "",
-    newId: () => uuidv7(clock?.()),
-    now: () => (clock ? new Date(clock()) : new Date()),
+    profileName,
+    newId,
+    now,
   });
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
@@ -128,6 +136,24 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       ...(clock ? { now: () => new Date(clock()) } : {}),
     },
     ...(clock ? { now: () => new Date(clock()) } : {}),
+  });
+  // Después de `viajes`: su middleware de `/v1/viajes/*` ya deja la sesión y el perfil.
+  registerGrupoRoutes(app, {
+    repo: deps.groupRepository,
+    trips: deps.tripRepository,
+    membership,
+    profileName,
+    events: deps.events,
+    rateLimiter: deps.rateLimiter,
+    auth: deps.auth,
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
+    inviteBaseUrl: deps.config.inviteBaseUrl,
+    newId,
+    newToken: () => newInvitationToken((n) => crypto.getRandomValues(new Uint8Array(n))),
+    now,
   });
   return app;
 }

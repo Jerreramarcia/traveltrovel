@@ -21,6 +21,8 @@ export type Config = {
   sentryDsn: string | undefined;
   /** Base de Nominatim, el proveedor de búsqueda de sitios (solo la conoce su adaptador). */
   geocoderUrl: string;
+  /** Base de la web mínima de las invitaciones: el enlace que se comparte es `<base>/i/<token>`. */
+  inviteBaseUrl: string;
   auth: AuthConfig;
 };
 
@@ -37,6 +39,7 @@ const EnvSchema = z
     NEON_AUTH_JWKS_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
     GEOCODER_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
     AUTH_ORIGIN: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
+    INVITE_BASE_URL: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
     // Secretos (`wrangler secret put`). Los mensajes de zod no incluyen el valor.
     AUTH_ADMIN_EMAIL: z.email({ error: "debe ser un correo" }),
     AUTH_ADMIN_PASSWORD: z.string({ error: "es obligatoria" }).min(1, "es obligatoria"),
@@ -50,6 +53,13 @@ const EnvSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["AUTH_ORIGIN"],
+        message: "debe ser https fuera de local",
+      });
+    }
+    if (env.ENVIRONMENT !== "local" && !env.INVITE_BASE_URL.startsWith("https://")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["INVITE_BASE_URL"],
         message: "debe ser https fuera de local",
       });
     }
@@ -67,6 +77,8 @@ export function loadConfig(env: Record<string, unknown>): Config {
     databaseUrl: data.DATABASE_URL,
     sentryDsn: data.SENTRY_DSN,
     geocoderUrl: data.GEOCODER_URL,
+    // Sin barra final: el enlace se arma con `/i/<token>`.
+    inviteBaseUrl: data.INVITE_BASE_URL.replace(/\/+$/, ""),
     auth: {
       url: data.NEON_AUTH_URL,
       jwksUrl: data.NEON_AUTH_JWKS_URL,

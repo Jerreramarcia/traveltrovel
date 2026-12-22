@@ -32,6 +32,8 @@ export interface GroupRepository {
    * (actualización condicional). `false` si no tocó nada.
    */
   markInvitationUsed(id: string, now: Date): Promise<boolean>;
+  /** Como `markInvitationUsed`, pero pone `declinedAt`: rechazar y aceptar a la vez no se pisan. */
+  markInvitationDeclined(id: string, now: Date): Promise<boolean>;
   /** Revoca las invitaciones no revocadas creadas por esa persona. */
   revokeInvitationsCreatedBy(profileId: string, now: Date): Promise<void>;
 

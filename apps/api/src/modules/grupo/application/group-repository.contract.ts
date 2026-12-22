@@ -267,6 +267,25 @@ export function describeGroupRepositoryContract(
         expect((await repo.findInvitationById(revoked.id))?.usedAt).toBeNull();
       });
 
+      it("markInvitationDeclined returns true once and never after use, revocation or decline", async () => {
+        const { repo } = await create();
+        const inv = newInvitation();
+        const used = newInvitation({ usedAt: NOW });
+        const revoked = newInvitation({ revokedAt: NOW });
+        await repo.insertInvitation(inv);
+        await repo.insertInvitation(used);
+        await repo.insertInvitation(revoked);
+        const when = new Date(NOW.getTime() + 1000);
+        expect(await repo.markInvitationDeclined(inv.id, when)).toBe(true);
+        expect(await repo.markInvitationDeclined(inv.id, when)).toBe(false);
+        expect(await repo.markInvitationUsed(inv.id, when)).toBe(false);
+        expect(await repo.markInvitationDeclined(used.id, when)).toBe(false);
+        expect(await repo.markInvitationDeclined(revoked.id, when)).toBe(false);
+        expect(await repo.markInvitationDeclined(nextId(), when)).toBe(false);
+        expect((await repo.findInvitationById(inv.id))?.declinedAt).toEqual(when);
+        expect((await repo.findInvitationById(used.id))?.declinedAt).toBeNull();
+      });
+
       it("revokeInvitationsCreatedBy revokes only that creator's open invitations", async () => {
         const { repo } = await create();
         const creator = nextId();
@@ -330,6 +349,24 @@ export function describeGroupRepositoryContract(
           }),
         ).rejects.toThrow("boom");
         expect(await repo.findParticipant(p.id)).toBeNull();
+      });
+
+      it("two concurrent transactions marking one invitation: one wins, the other rolls back alone", async () => {
+        const { repo } = await create();
+        const inv = newInvitation();
+        await repo.insertInvitation(inv);
+        const tripId = nextId();
+        const attempt = (p: Participant) =>
+          repo.withTransaction(async (tx) => {
+            if (!(await tx.markInvitationUsed(inv.id, NOW))) throw new Error("used");
+            await tx.insertParticipant(p);
+          });
+        const a = newParticipant({ tripId });
+        const b = newParticipant({ tripId });
+        const results = await Promise.allSettled([attempt(a), attempt(b)]);
+        expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+        expect(await repo.listActiveParticipants(tripId)).toHaveLength(1);
+        expect((await repo.findInvitationById(inv.id))?.usedAt).toEqual(NOW);
       });
     });
   });

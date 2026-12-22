@@ -17,5 +17,18 @@ export type {
 } from "./domain/events.js";
 export type { GroupRepository } from "./application/group-repository.js";
 export { createTripMembership, type TripMembershipDeps } from "./application/membership.js";
+export {
+  acceptInvitation,
+  cancelInvitation,
+  createPersonalInvitation,
+  declineInvitation,
+  listInvitations,
+  previewInvitation,
+  regenerateLinkInvitation,
+  upsertLinkInvitation,
+  type InvitationDeps,
+  type InvitationPreview,
+} from "./application/invitation-use-cases.js";
+export { GRUPO_RATE_POLICIES, registerGrupoRoutes, type GrupoRoutesDeps } from "./http/routes.js";
 export { InMemoryGroupRepository } from "./infrastructure/in-memory-group-repository.js";
 export { DrizzleGroupRepository } from "./infrastructure/drizzle-group-repository.js";

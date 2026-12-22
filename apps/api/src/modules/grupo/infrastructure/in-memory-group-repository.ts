@@ -105,6 +105,15 @@ export class InMemoryGroupRepository implements GroupRepository {
     return Promise.resolve(true);
   }
 
+  markInvitationDeclined(id: string, now: Date): Promise<boolean> {
+    const inv = this.state.invitations.get(id);
+    if (!inv || inv.usedAt !== null || inv.revokedAt !== null || inv.declinedAt !== null) {
+      return Promise.resolve(false);
+    }
+    this.state.invitations.set(id, { ...inv, declinedAt: now });
+    return Promise.resolve(true);
+  }
+
   revokeInvitationsCreatedBy(profileId: string, now: Date): Promise<void> {
     for (const inv of this.state.invitations.values()) {
       if (inv.createdBy === profileId && inv.revokedAt === null) {
@@ -114,18 +123,32 @@ export class InMemoryGroupRepository implements GroupRepository {
     return Promise.resolve();
   }
 
-  /** Trabaja sobre una copia del estado y la confirma solo si `fn` termina bien. */
-  async withTransaction<T>(fn: (repo: GroupRepository) => Promise<T>): Promise<T> {
-    const snapshot: State = {
-      participants: new Map(this.state.participants),
-      invitations: new Map(this.state.invitations),
+  /** Cola de transacciones: en memoria se ejecutan de una en una, como si fueran serializables. */
+  private queue: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Guarda una copia del estado y la restaura solo si `fn` lanza. Las transacciones esperan su
+   * turno: si no, restaurar la copia de una desharía lo que otra confirmó entretanto. Dentro,
+   * `fn` recibe un repositorio cuyo `withTransaction` no vuelve a la cola (evita esperarse a sí mismo).
+   */
+  withTransaction<T>(fn: (repo: GroupRepository) => Promise<T>): Promise<T> {
+    const run = async (): Promise<T> => {
+      const snapshot: State = {
+        participants: new Map(this.state.participants),
+        invitations: new Map(this.state.invitations),
+      };
+      const tx = Object.create(this) as InMemoryGroupRepository;
+      tx.withTransaction = (inner) => inner(tx);
+      try {
+        return await fn(tx);
+      } catch (error) {
+        this.state = snapshot;
+        throw error;
+      }
     };
-    try {
-      return await fn(this);
-    } catch (error) {
-      this.state = snapshot;
-      throw error;
-    }
+    const result = this.queue.then(run);
+    this.queue = result.catch(() => undefined);
+    return result;
   }
 
   /** Emula los índices únicos parciales de `participants`. */

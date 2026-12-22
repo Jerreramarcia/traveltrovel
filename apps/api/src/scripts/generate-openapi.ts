@@ -35,6 +35,7 @@ const app = createApp({
     databaseUrl: "postgres://generate/openapi",
     sentryDsn: undefined,
     geocoderUrl: "https://nominatim.test",
+    inviteBaseUrl: "http://localhost:8788",
     auth: {
       url: "https://auth.invalid/neondb/auth",
       jwksUrl: "https://auth.invalid/neondb/auth/.well-known/jwks.json",

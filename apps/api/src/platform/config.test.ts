@@ -13,6 +13,7 @@ const BASE_ENV = {
   DATABASE_URL: "postgresql://u:p@h/db",
   ENVIRONMENT: "staging",
   GEOCODER_URL: "https://nominatim.test",
+  INVITE_BASE_URL: "https://web.test/",
   ...AUTH_ENV,
 };
 
@@ -36,6 +37,7 @@ describe("loadConfig", () => {
       databaseUrl: "postgresql://u:p@h/db",
       sentryDsn: undefined,
       geocoderUrl: "https://nominatim.test",
+      inviteBaseUrl: "https://web.test",
       auth: {
         url: AUTH_ENV.NEON_AUTH_URL,
         jwksUrl: AUTH_ENV.NEON_AUTH_JWKS_URL,
@@ -67,6 +69,20 @@ describe("loadConfig", () => {
       /GEOCODER_URL/,
     );
     expect(() => loadConfig({ ...BASE_ENV, GEOCODER_URL: "no-es-url" })).toThrow(/GEOCODER_URL/);
+  });
+
+  it("reads INVITE_BASE_URL without the trailing slash; https outside local", () => {
+    expect(loadConfig(BASE_ENV).inviteBaseUrl).toBe("https://web.test");
+    const withoutUrl: Record<string, string> = { ...BASE_ENV };
+    delete withoutUrl.INVITE_BASE_URL;
+    expect(() => loadConfig(withoutUrl)).toThrow(/INVITE_BASE_URL/);
+    expect(() => loadConfig({ ...BASE_ENV, INVITE_BASE_URL: "http://web.test" })).toThrow(
+      /INVITE_BASE_URL/,
+    );
+    const local = { ...BASE_ENV, ENVIRONMENT: "local", AUTH_ORIGIN: "http://localhost" };
+    expect(loadConfig({ ...local, INVITE_BASE_URL: "http://localhost:8788" }).inviteBaseUrl).toBe(
+      "http://localhost:8788",
+    );
   });
 
   it("rejects a non-https auth URL", () => {
