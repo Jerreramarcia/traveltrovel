@@ -41,6 +41,7 @@ export function setup(nowIso = "2026-09-01T10:00:00Z") {
     mapLinks: identidad.mapLinks,
     travelEstimator: identidad.travelEstimator,
     tripRepository: identidad.tripRepository,
+    groupRepository: identidad.groupRepository,
     timeZones: identidad.timeZones,
     now: () => identidad.clock.now,
   });

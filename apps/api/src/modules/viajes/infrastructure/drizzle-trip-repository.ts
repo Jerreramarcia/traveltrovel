@@ -129,11 +129,12 @@ export class DrizzleTripRepository implements TripRepository {
     return rows[0] ? toTrip(rows[0]) : null;
   }
 
-  async listByOwner(ownerProfileId: string): Promise<Trip[]> {
+  async listByIds(ids: string[]): Promise<Trip[]> {
+    if (ids.length === 0) return [];
     const rows = await this.db
       .select()
       .from(trips)
-      .where(eq(trips.ownerProfileId, ownerProfileId))
+      .where(inArray(trips.id, ids))
       .orderBy(asc(trips.startDate), asc(trips.id));
     return rows.map(toTrip);
   }

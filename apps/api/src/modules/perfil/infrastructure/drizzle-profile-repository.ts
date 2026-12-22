@@ -33,6 +33,11 @@ const toProfile = (row: Row): Profile => ({
 export class DrizzleProfileRepository implements ProfileRepository {
   constructor(private readonly db: PostgresJsDatabase) {}
 
+  async findById(id: string): Promise<Profile | null> {
+    const rows = await this.db.select().from(profiles).where(eq(profiles.id, id)).limit(1);
+    return rows[0] ? toProfile(rows[0]) : null;
+  }
+
   async findByAuthId(authId: string): Promise<Profile | null> {
     const rows = await this.db.select().from(profiles).where(eq(profiles.authId, authId)).limit(1);
     return rows[0] ? toProfile(rows[0]) : null;

@@ -11,6 +11,7 @@ import {
 import { NeonAuthProvider } from "./modules/identidad/index.js";
 import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
 import { DrizzleTripRepository } from "./modules/viajes/index.js";
+import { DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzleAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
 import { loadConfig, type AuthConfig } from "./platform/config.js";
@@ -160,6 +161,7 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           mapLinks: new LinkMapResolver({ fetch: (input, init) => fetch(input, init), geocoding }),
           travelEstimator: new StraightLineEstimator(),
           tripRepository: new DrizzleTripRepository(database.db),
+          groupRepository: new DrizzleGroupRepository(database.db),
           timeZones: new LocalTimeZoneLookup(),
         });
         const serve = () => app.fetch(request, env, ctx);

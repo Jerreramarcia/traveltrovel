@@ -21,6 +21,7 @@ function setup() {
     mapLinks: identidad.mapLinks,
     travelEstimator: identidad.travelEstimator,
     tripRepository: identidad.tripRepository,
+    groupRepository: identidad.groupRepository,
     timeZones: identidad.timeZones,
   });
 }

@@ -116,24 +116,19 @@ export function describeTripRepositoryContract(
       expect((await repo.findById(trip.id))?.destination).toEqual(trip.destination);
     });
 
-    it("lists only the trips of that owner, by start date", async () => {
+    it("lists the trips with those ids, by start date, skipping unknown ids", async () => {
       const { repo } = await create();
-      const owner = nextId();
-      const late = newTrip({
-        ownerProfileId: owner,
-        startDate: "2026-12-01",
-        endDate: "2026-12-03",
-      });
-      const early = newTrip({
-        ownerProfileId: owner,
-        startDate: "2026-02-01",
-        endDate: "2026-02-03",
-      });
+      const late = newTrip({ startDate: "2026-12-01", endDate: "2026-12-03" });
+      const early = newTrip({ startDate: "2026-02-01", endDate: "2026-02-03" });
+      const left = newTrip();
       await repo.insert(late);
       await repo.insert(early);
-      await repo.insert(newTrip());
-      expect((await repo.listByOwner(owner)).map((t) => t.id)).toEqual([early.id, late.id]);
-      expect(await repo.listByOwner(nextId())).toEqual([]);
+      await repo.insert(left);
+      expect((await repo.listByIds([late.id, nextId(), early.id])).map((t) => t.id)).toEqual([
+        early.id,
+        late.id,
+      ]);
+      expect(await repo.listByIds([])).toEqual([]);
     });
 
     it("updates every field of a trip, including archivedAt", async () => {
@@ -325,7 +320,8 @@ export function describeTripRepositoryContract(
       await repo.replaceDayStops(other.id, [1], [newStop(other.id, 1, 0)]);
 
       expect(await repo.deleteByOwner(owner)).toBe(2);
-      expect(await repo.listByOwner(owner)).toEqual([]);
+      expect(await repo.findById(a.id)).toBeNull();
+      expect(await repo.findById(b.id)).toBeNull();
       expect(await repo.getStops(a.id)).toEqual([]);
       expect(await repo.findById(other.id)).not.toBeNull();
       expect(await repo.getStops(other.id)).toHaveLength(1);

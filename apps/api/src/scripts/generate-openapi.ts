@@ -11,6 +11,7 @@ import {
   StraightLineEstimator,
 } from "../modules/lugares/index.js";
 import { InMemoryTripRepository } from "../modules/viajes/index.js";
+import { InMemoryGroupRepository } from "../modules/grupo/index.js";
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
@@ -56,6 +57,7 @@ const app = createApp({
   mapLinks: new LinkMapResolver({ fetch, geocoding }),
   travelEstimator: new StraightLineEstimator(),
   tripRepository: new InMemoryTripRepository(),
+  groupRepository: new InMemoryGroupRepository(),
   timeZones: new LocalTimeZoneLookup(),
 });
 

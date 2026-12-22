@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
-import type { Trip } from "../domain/trip.js";
-import { canAccessTrip } from "./access.js";
+import { can } from "./access.js";
 
-const trip = { ownerProfileId: "owner" } as Trip;
+describe("can", () => {
+  it("lets a viewer read only", () => {
+    expect(can("viewer", "read")).toBe(true);
+    expect(can("viewer", "editPlan")).toBe(false);
+    expect(can("viewer", "manage")).toBe(false);
+  });
 
-describe("canAccessTrip", () => {
-  it("allows the owner only", () => {
-    expect(canAccessTrip(trip, "owner")).toBe(true);
-    expect(canAccessTrip(trip, "someone-else")).toBe(false);
+  it("lets a traveler read and edit the plan but not manage", () => {
+    expect(can("traveler", "read")).toBe(true);
+    expect(can("traveler", "editPlan")).toBe(true);
+    expect(can("traveler", "manage")).toBe(false);
+  });
+
+  it("lets an organizer do everything", () => {
+    expect(can("organizer", "read")).toBe(true);
+    expect(can("organizer", "editPlan")).toBe(true);
+    expect(can("organizer", "manage")).toBe(true);
   });
 });

@@ -145,6 +145,13 @@ export function describeGroupRepositoryContract(
         expect(await repo.findParticipant(p.id)).toEqual(changed);
       });
 
+      it("updateParticipant rejects a participant that does not exist", async () => {
+        const { repo } = await create();
+        const ghost = newParticipant();
+        await expect(repo.updateParticipant(ghost)).rejects.toThrow();
+        expect(await repo.findParticipant(ghost.id)).toBeNull();
+      });
+
       it("listActiveParticipants skips who left and sorts by joinedAt", async () => {
         const { repo } = await create();
         const tripId = nextId();
@@ -229,6 +236,13 @@ export function describeGroupRepositoryContract(
         const changed: Invitation = { ...inv, declinedAt: NOW, role: "viewer" };
         await repo.updateInvitation(changed);
         expect(await repo.findInvitationById(inv.id)).toEqual(changed);
+      });
+
+      it("updateInvitation rejects an invitation that does not exist", async () => {
+        const { repo } = await create();
+        const ghost = newInvitation();
+        await expect(repo.updateInvitation(ghost)).rejects.toThrow();
+        expect(await repo.findInvitationById(ghost.id)).toBeNull();
       });
 
       it("markInvitationUsed returns true once and false the second time", async () => {

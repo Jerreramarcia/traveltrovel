@@ -1104,6 +1104,9 @@
           "stopCount": {
             "type": "integer",
             "minimum": 0
+          },
+          "myRole": {
+            "$ref": "#/components/schemas/TripRole"
           }
         },
         "required": [
@@ -1116,7 +1119,16 @@
           "status",
           "archived",
           "dayCount",
-          "stopCount"
+          "stopCount",
+          "myRole"
+        ]
+      },
+      "TripRole": {
+        "type": "string",
+        "enum": [
+          "organizer",
+          "traveler",
+          "viewer"
         ]
       },
       "Trip": {

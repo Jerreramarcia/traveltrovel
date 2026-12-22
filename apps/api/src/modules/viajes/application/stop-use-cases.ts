@@ -2,8 +2,9 @@ import { DomainError, daysBetween, type Money } from "@app/shared";
 import type { TravelTimeEstimator } from "../../lugares/index.js";
 import { fitsInPlace, insertByTime, moveStop, renumber } from "../domain/stop-order.js";
 import type { Stop, Trip, TripPlace } from "../domain/trip.js";
+import { loadTripForUpdate } from "./access.js";
 import type { TripRepository } from "./trip-repository.js";
-import { getTrip, loadOwnedForUpdate, type TripDeps, type TripDetails } from "./trip-use-cases.js";
+import { getTrip, publishPlanChanged, type TripDeps, type TripDetails } from "./trip-use-cases.js";
 
 export type StopDeps = TripDeps & { estimator: TravelTimeEstimator };
 
@@ -28,6 +29,16 @@ export async function withTravel(day: Stop[], estimator: TravelTimeEstimator): P
     });
   }
   return result;
+}
+
+/** Abre la transacción que escribe en el plan: bloquea el viaje y exige poder editarlo. */
+async function lockForPlan(
+  repo: TripRepository,
+  deps: StopDeps,
+  profileId: string,
+  tripId: string,
+): Promise<Trip> {
+  return (await loadTripForUpdate(repo, deps.membership, profileId, tripId, "editPlan")).trip;
 }
 
 /** Dentro de la transacción que escribe: así el día se comprueba contra el viaje que se va a guardar. */
@@ -73,12 +84,14 @@ export async function addStop(
   input: StopCreateInput,
 ): Promise<TripDetails> {
   const id = input.id ?? crypto.randomUUID();
+  // El viaje si se guardó la parada; `null` si era un reintento y no cambió nada.
+  let saved: Trip | null = null;
   try {
-    await deps.repo.withTransaction(async (repo) => {
-      const trip = await loadOwnedForUpdate(repo, profileId, tripId);
+    saved = await deps.repo.withTransaction(async (repo) => {
+      const trip = await lockForPlan(repo, deps, profileId, tripId);
       const stops = await repo.getStops(tripId);
       if (input.id !== undefined) {
-        if (stops.some((s) => s.id === id)) return;
+        if (stops.some((s) => s.id === id)) return null;
         if (await repo.stopExists(id)) {
           throw new DomainError("ID_CONFLICT", "Ese identificador ya está en uso", 409);
         }
@@ -101,6 +114,7 @@ export async function addStop(
       };
       const day = insertByTime(dayOf(stops, input.dayNumber), stop);
       await saveDays(repo, deps.estimator, tripId, new Map([[input.dayNumber, day]]));
+      return trip;
     });
   } catch (error) {
     // Dos peticiones con el mismo `id` a la vez: la perdedora lo trata como un reintento.
@@ -108,6 +122,7 @@ export async function addStop(
       input.id !== undefined && (await deps.repo.getStops(tripId)).some((s) => s.id === id);
     if (!raced) throw error;
   }
+  if (saved) await publishPlanChanged(deps, saved, profileId);
   return await getTrip(deps, profileId, tripId);
 }
 
@@ -138,8 +153,8 @@ export async function updateStop(
   stopId: string,
   patch: StopPatchInput,
 ): Promise<TripDetails> {
-  await deps.repo.withTransaction(async (repo) => {
-    await loadOwnedForUpdate(repo, profileId, tripId);
+  const trip = await deps.repo.withTransaction(async (repo) => {
+    const trip = await lockForPlan(repo, deps, profileId, tripId);
     const { stops, stop } = await loadStop(repo, tripId, stopId);
     const updated: Stop = {
       ...stop,
@@ -160,7 +175,9 @@ export async function updateStop(
       !fitsInPlace(inPlace, updated);
     const ordered = reorder ? insertByTime(day, updated) : inPlace;
     await saveDays(repo, deps.estimator, tripId, new Map([[stop.dayNumber, ordered]]));
+    return trip;
   });
+  await publishPlanChanged(deps, trip, profileId);
   return await getTrip(deps, profileId, tripId);
 }
 
@@ -170,12 +187,14 @@ export async function deleteStop(
   tripId: string,
   stopId: string,
 ): Promise<TripDetails> {
-  await deps.repo.withTransaction(async (repo) => {
-    await loadOwnedForUpdate(repo, profileId, tripId);
+  const trip = await deps.repo.withTransaction(async (repo) => {
+    const trip = await lockForPlan(repo, deps, profileId, tripId);
     const { stops, stop } = await loadStop(repo, tripId, stopId);
     const day = dayOf(stops, stop.dayNumber).filter((s) => s.id !== stopId);
     await saveDays(repo, deps.estimator, tripId, new Map([[stop.dayNumber, day]]));
+    return trip;
   });
+  await publishPlanChanged(deps, trip, profileId);
   return await getTrip(deps, profileId, tripId);
 }
 
@@ -190,8 +209,8 @@ export async function moveStopTo(
   stopId: string,
   target: { dayNumber: number; index: number },
 ): Promise<TripDetails> {
-  await deps.repo.withTransaction(async (repo) => {
-    const trip = await loadOwnedForUpdate(repo, profileId, tripId);
+  const trip = await deps.repo.withTransaction(async (repo) => {
+    const trip = await lockForPlan(repo, deps, profileId, tripId);
     const { stops, stop } = await loadStop(repo, tripId, stopId);
     requireDayWithin(trip, target.dayNumber);
     const moved: Stop = { ...stop, dayNumber: target.dayNumber, updatedAt: deps.now() };
@@ -204,6 +223,8 @@ export async function moveStopTo(
     }
     days.set(target.dayNumber, moveStop(dayOf(stops, target.dayNumber), moved, target.index));
     await saveDays(repo, deps.estimator, tripId, days);
+    return trip;
   });
+  await publishPlanChanged(deps, trip, profileId);
   return await getTrip(deps, profileId, tripId);
 }

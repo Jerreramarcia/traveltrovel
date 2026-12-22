@@ -15,9 +15,10 @@ export class InMemoryTripRepository implements TripRepository {
     return this.findById(id);
   }
 
-  listByOwner(ownerProfileId: string): Promise<Trip[]> {
+  listByIds(ids: string[]): Promise<Trip[]> {
+    const wanted = new Set(ids);
     const trips = [...this.state.trips.values()]
-      .filter((t) => t.ownerProfileId === ownerProfileId)
+      .filter((t) => wanted.has(t.id))
       .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id));
     return Promise.resolve(trips);
   }

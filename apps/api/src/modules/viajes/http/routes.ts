@@ -24,6 +24,7 @@ import { currentProfile, requireProfile, type EnsureProfileDeps } from "../../pe
 import type { Stop } from "../domain/trip.js";
 import { registerTripExport } from "../application/trip-export.js";
 import { addStop, deleteStop, moveStopTo, updateStop } from "../application/stop-use-cases.js";
+import type { TripMembership } from "../application/trip-membership.js";
 import type { TripRepository } from "../application/trip-repository.js";
 import {
   archiveTrip,
@@ -39,6 +40,8 @@ import {
 
 export type ViajesRoutesDeps = {
   repo: TripRepository;
+  /** Quién es miembro de cada viaje y con qué rol (lo implementa `grupo`; se conecta en `app.ts`). */
+  membership: TripMembership;
   timeZones: TimeZoneLookup;
   /** Calcula el traslado entre paradas consecutivas. */
   estimator: TravelTimeEstimator;
@@ -52,7 +55,7 @@ export type ViajesRoutesDeps = {
   now?: () => Date;
 };
 
-function summaryOf({ trip, status, stopCount }: TripOverview): TripSummary {
+function summaryOf({ trip, status, role, stopCount }: TripOverview): TripSummary {
   return {
     id: trip.id,
     name: trip.name,
@@ -64,8 +67,7 @@ function summaryOf({ trip, status, stopCount }: TripOverview): TripSummary {
     archived: trip.archivedAt !== null,
     dayCount: daysBetween(trip.startDate, trip.endDate) + 1,
     stopCount,
-    // Temporal: la tarea 5 lo sustituye por el rol real de quien pregunta.
-    myRole: "organizer",
+    myRole: role,
   };
 }
 
@@ -81,8 +83,8 @@ const stopOf = (stop: Stop) => ({
   travelFromPrevious: stop.travelFromPrevious,
 });
 
-function tripOf({ trip, status, stops }: TripDetails): TripResponse {
-  const summary = summaryOf({ trip, status, stopCount: stops.length });
+function tripOf({ trip, status, role, stops }: TripDetails): TripResponse {
+  const summary = summaryOf({ trip, status, role, stopCount: stops.length });
   return {
     ...summary,
     days: Array.from({ length: summary.dayCount }, (_, index) => {
@@ -99,12 +101,14 @@ function tripOf({ trip, status, stops }: TripDetails): TripResponse {
 export function registerViajesRoutes(app: OpenAPIHono, deps: ViajesRoutesDeps): void {
   const useCaseDeps = {
     repo: deps.repo,
+    membership: deps.membership,
+    events: deps.events,
     timeZones: deps.timeZones,
     estimator: deps.estimator,
     now: deps.now ?? (() => new Date()),
   };
 
-  registerTripExport(deps.dataExport, { repo: deps.repo });
+  registerTripExport(deps.dataExport, { repo: deps.repo, membership: deps.membership });
   // Al borrar la cuenta se borran sus viajes y paradas.
   deps.events.subscribe<AccountDeleted>("identidad.AccountDeleted", async (event) => {
     await deps.repo.deleteByOwner(event.profileId);

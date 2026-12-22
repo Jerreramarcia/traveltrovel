@@ -104,7 +104,13 @@ export class DrizzleGroupRepository implements GroupRepository {
   }
 
   async updateParticipant(p: Participant): Promise<void> {
-    await this.db.update(participants).set(fromParticipant(p)).where(eq(participants.id, p.id));
+    const rows = await this.db
+      .update(participants)
+      .set(fromParticipant(p))
+      .where(eq(participants.id, p.id))
+      .returning({ id: participants.id });
+    // Igual que el repositorio en memoria: actualizar lo que no existe es un error, no un no-op.
+    if (rows.length === 0) throw new Error("Participant does not exist");
   }
 
   async deleteTripData(tripId: string): Promise<void> {
@@ -166,7 +172,12 @@ export class DrizzleGroupRepository implements GroupRepository {
   }
 
   async updateInvitation(i: Invitation): Promise<void> {
-    await this.db.update(invitations).set(fromInvitation(i)).where(eq(invitations.id, i.id));
+    const rows = await this.db
+      .update(invitations)
+      .set(fromInvitation(i))
+      .where(eq(invitations.id, i.id))
+      .returning({ id: invitations.id });
+    if (rows.length === 0) throw new Error("Invitation does not exist");
   }
 
   async markInvitationUsed(id: string, now: Date): Promise<boolean> {

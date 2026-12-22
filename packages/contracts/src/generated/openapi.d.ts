@@ -2478,7 +2478,10 @@ export interface components {
             archived: boolean;
             dayCount: number;
             stopCount: number;
+            myRole: components["schemas"]["TripRole"];
         };
+        /** @enum {string} */
+        TripRole: "organizer" | "traveler" | "viewer";
         Trip: components["schemas"]["TripSummary"] & {
             days: {
                 dayNumber: number;

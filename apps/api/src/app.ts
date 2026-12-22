@@ -12,10 +12,12 @@ import {
   type TravelTimeEstimator,
 } from "./modules/lugares/index.js";
 import { registerViajesRoutes, type TripRepository } from "./modules/viajes/index.js";
+import { createTripMembership, type GroupRepository } from "./modules/grupo/index.js";
 import { registerPerfilRoutes, type ProfileRepository } from "./modules/perfil/index.js";
 import { registerLegalRoutes, type AcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
 import { createDataExportRegistry } from "./platform/data-export.js";
+import { uuidv7 } from "./platform/uuid.js";
 import type { Config } from "./platform/config.js";
 import { notFound, onError } from "./platform/errors.js";
 import type { EventBus } from "./platform/events.js";
@@ -38,6 +40,7 @@ export type AppDeps = {
   mapLinks: MapLinkResolver;
   travelEstimator: TravelTimeEstimator;
   tripRepository: TripRepository;
+  groupRepository: GroupRepository;
   timeZones: TimeZoneLookup;
   /** Reloj en ms; solo lo sustituyen los tests. */
   now?: () => number;
@@ -104,8 +107,17 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       ...(clock ? { now: () => new Date(clock()) } : {}),
     },
   });
+  // `viajes` decide el acceso preguntando a `grupo` por este puerto; nunca lo importa.
+  const membership = createTripMembership({
+    repo: deps.groupRepository,
+    profileName: async (profileId) =>
+      (await deps.profileRepository.findById(profileId))?.name ?? "",
+    newId: () => uuidv7(clock?.()),
+    now: () => (clock ? new Date(clock()) : new Date()),
+  });
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
+    membership,
     timeZones: deps.timeZones,
     estimator: deps.travelEstimator,
     auth: deps.auth,

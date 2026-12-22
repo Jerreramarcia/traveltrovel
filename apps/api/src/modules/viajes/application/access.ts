@@ -1,6 +1,56 @@
+import { DomainError } from "@app/shared";
 import type { Trip } from "../domain/trip.js";
+import type { TripMembership, TripRole } from "./trip-membership.js";
+import type { TripRepository } from "./trip-repository.js";
 
-/** En esta fase solo el dueño accede a un viaje; los demás casos de uso preguntan siempre aquí. */
-export function canAccessTrip(trip: Trip, profileId: string): boolean {
-  return trip.ownerProfileId === profileId;
+/** Lo que se quiere hacer con un viaje: leerlo, editar el plan (viaje y paradas) o gestionarlo. */
+export type TripAction = "read" | "editPlan" | "manage";
+
+const ALLOWED: Record<TripRole, readonly TripAction[]> = {
+  organizer: ["read", "editPlan", "manage"],
+  traveler: ["read", "editPlan"],
+  viewer: ["read"],
+};
+
+/** Toda decisión de acceso a un viaje pasa por aquí. */
+export function can(role: TripRole, action: TripAction): boolean {
+  return ALLOWED[role].includes(action);
+}
+
+const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
+const forbidden = () => new DomainError("FORBIDDEN", "Sin permiso", 403);
+
+async function authorize(
+  trip: Trip | null,
+  membership: TripMembership,
+  profileId: string,
+  action: TripAction,
+): Promise<{ trip: Trip; role: TripRole }> {
+  // Quien no es miembro activo recibe el mismo 404 que si el viaje no existiera.
+  if (!trip) throw notFound();
+  const role = await membership.roleOf(trip.id, profileId);
+  if (!role) throw notFound();
+  if (!can(role, action)) throw forbidden();
+  return { trip, role };
+}
+
+/** Carga el viaje con el rol de la persona: sin rol, 404; con un rol que no basta, 403. */
+export async function loadTrip(
+  deps: { repo: TripRepository; membership: TripMembership },
+  profileId: string,
+  tripId: string,
+  action: TripAction,
+): Promise<{ trip: Trip; role: TripRole }> {
+  return await authorize(await deps.repo.findById(tripId), deps.membership, profileId, action);
+}
+
+/** Como `loadTrip`, bloqueando la fila del viaje: para el principio de toda transacción que escribe. */
+export async function loadTripForUpdate(
+  repo: TripRepository,
+  membership: TripMembership,
+  profileId: string,
+  tripId: string,
+  action: TripAction,
+): Promise<{ trip: Trip; role: TripRole }> {
+  return await authorize(await repo.findByIdForUpdate(tripId), membership, profileId, action);
 }

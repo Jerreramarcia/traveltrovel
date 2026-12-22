@@ -7,8 +7,8 @@ export interface TripRepository {
    * transacción: las escrituras sobre un mismo viaje se serializan. Fuera de una transacción no bloquea.
    */
   findByIdForUpdate(id: string): Promise<Trip | null>;
-  /** Los viajes de una persona, incluidos los archivados, por fecha de inicio ascendente. */
-  listByOwner(ownerProfileId: string): Promise<Trip[]>;
+  /** Los viajes con esos ids, incluidos los archivados, por fecha de inicio ascendente. Ignora los que no existen. */
+  listByIds(ids: string[]): Promise<Trip[]>;
   insert(trip: Trip): Promise<void>;
   /** Sustituye todos los campos del viaje. `false` si no existe. */
   update(trip: Trip): Promise<boolean>;
