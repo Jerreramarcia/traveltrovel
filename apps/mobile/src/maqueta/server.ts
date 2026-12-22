@@ -49,6 +49,7 @@ function summarize(trip: Trip): TripSummary {
     archived: trip.archived,
     dayCount: trip.dayCount,
     stopCount: trip.stopCount,
+    myRole: trip.myRole,
   };
 }
 

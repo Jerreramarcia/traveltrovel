@@ -43,6 +43,7 @@ export function summaryFixture(overrides: Partial<TripSummary> = {}): TripSummar
     archived: false,
     dayCount: 4,
     stopCount: 0,
+    myRole: "organizer",
     ...overrides,
   };
 }

@@ -158,6 +158,7 @@ export function buildTrip(seed: TripSeed, now: Date = new Date()): Trip {
     archived: seed.archived,
     dayCount,
     stopCount: days.reduce((sum, day) => sum + day.stops.length, 0),
+    myRole: "organizer",
     days,
   } satisfies Trip;
 }
