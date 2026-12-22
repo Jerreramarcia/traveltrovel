@@ -120,4 +120,9 @@ describe("Button", () => {
     expect(screen.getByText("logo")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Apple" })).toBeTruthy();
   });
+
+  it("expone el testID para las pruebas de extremo a extremo", async () => {
+    await render(<Button label="Entrar" onPress={() => {}} testID="login-submit" />);
+    expect(screen.getByTestId("login-submit")).toBeTruthy();
+  });
 });

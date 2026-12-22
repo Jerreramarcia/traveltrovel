@@ -66,6 +66,7 @@ export function TabBar({
           <Pressable
             key={route.key}
             accessibilityRole="tab"
+            testID={`tab-${route.name}`}
             accessibilityLabel={options?.tabBarAccessibilityLabel ?? label}
             accessibilityState={{ selected }}
             onPress={onPress}

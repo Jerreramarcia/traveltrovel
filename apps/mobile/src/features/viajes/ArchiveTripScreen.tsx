@@ -38,6 +38,7 @@ export function ArchiveTripScreen({ tripId }: { tripId: string }) {
             <>
               <Button
                 label={t("viajes.archive.submit")}
+                testID="archive-submit"
                 disabled={busy}
                 onPress={() => {
                   void submit();

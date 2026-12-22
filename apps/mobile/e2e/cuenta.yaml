@@ -7,16 +7,21 @@ appId: com.jerreramarcia.viajes
 ---
 - launchApp:
     clearState: true
-- tapOn: "Perfil"
+- tapOn:
+    id: "tab-perfil"
 - tapOn: "Entrar o crear cuenta"
 - tapOn: "Correo"
 - inputText: ${EMAIL}
 - tapOn: "Contraseña"
 - inputText: ${PASSWORD}
 - hideKeyboard
-- tapOn: "Entrar"
+- tapOn:
+    id: "login-submit"
+# Tras entrar se llega a Descubrir: se abre la pestaña Perfil.
+- tapOn:
+    id: "tab-perfil"
 # Mi perfil
-- assertVisible: "Sobre ti"
+- assertVisible: "Tu inicial"
 - assertVisible: "Editar perfil"
 - tapOn: "Ajustes"
 # Ajustes

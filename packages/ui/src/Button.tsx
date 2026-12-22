@@ -26,6 +26,8 @@ export type ButtonProps = {
   disabled?: boolean;
   loading?: boolean;
   accessibilityLabel?: string;
+  // Identificador para las pruebas de extremo a extremo (Maestro) cuando la etiqueta se repite.
+  testID?: string;
 };
 
 const labelColor = {
@@ -51,6 +53,7 @@ export function Button({
   disabled = false,
   loading = false,
   accessibilityLabel,
+  testID,
 }: ButtonProps) {
   const inactive = disabled || loading;
   const color = labelColor[variant];
@@ -58,6 +61,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      {...(testID === undefined ? {} : { testID })}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}

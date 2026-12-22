@@ -108,6 +108,7 @@ export function LoginScreen() {
       {formError !== null ? <FieldError message={t(formError)} /> : null}
       <Button
         label={t("auth.login.submit")}
+        testID="login-submit"
         disabled={isSubmitting}
         onPress={() => {
           void submit();
