@@ -1,0 +1,208 @@
+import { z } from "zod";
+import openapi from "../../../../packages/contracts/openapi.json";
+import {
+  fixtureProfile,
+  fixtureSession,
+  fixtureTrips,
+  KIOTO_STOP_IDS,
+  LONG_ADDRESS,
+  LONG_STOP_ID,
+  LONG_TRIP_NAME,
+  TRIP_IDS,
+} from "./fixtures";
+import type { Trip, TripSummary } from "./types";
+import { createMaquetaServer } from "./server";
+import { installMaqueta, MAQUETA_CENTINELA } from "./index";
+
+const BASE = "http://maqueta.invalid";
+
+// Esquemas de respuesta del contrato: se leen de `openapi.json` (la app no importa la raíz de
+// `@app/contracts`, que arrastra hono) y se convierten a zod con las referencias ya resueltas.
+type JsonSchema = Record<string, unknown>;
+const components = openapi.components.schemas as Record<string, JsonSchema>;
+
+function inline(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(inline);
+  if (typeof node !== "object" || node === null) return node;
+  const record = node as Record<string, unknown>;
+  const ref = record["$ref"];
+  if (typeof ref === "string") return inline(components[ref.split("/").pop() ?? ""]);
+  return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, inline(value)]));
+}
+
+function contract(name: string): z.ZodType {
+  return z.fromJSONSchema(inline(components[name]) as Parameters<typeof z.fromJSONSchema>[0]);
+}
+
+const TripListSchema = contract("TripList") as z.ZodType<{ trips: TripSummary[] }>;
+const TripSchema = contract("Trip") as z.ZodType<Trip>;
+const ErrorResponseSchema = z.object({ error: z.object({ code: z.string() }) });
+const SystemStatusSchema = contract("SystemStatus");
+const LegalDocumentsResponseSchema = contract("LegalDocumentsResponse");
+const ProfileSchema = contract("Profile");
+const DataExportSchema = contract("DataExport");
+const AccountsResponseSchema = contract("AccountsResponse");
+const SessionSchema = contract("Session");
+const PlaceListSchema = contract("PlaceList");
+const PlaceResultSchema = contract("PlaceResult");
+const TravelSchema = contract("Travel");
+
+function call(
+  fetchFn: typeof fetch,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<Response> {
+  return fetchFn(
+    new Request(`${BASE}${path}`, {
+      method,
+      ...(body === undefined
+        ? {}
+        : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+    }),
+  );
+}
+
+describe("maqueta", () => {
+  beforeEach(() => {
+    jest.spyOn(console, "info").mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("lista los viajes de ejemplo", async () => {
+    const { fetch } = installMaqueta();
+    const res = await call(fetch, "GET", "/v1/viajes");
+    expect(res.status).toBe(200);
+    const { trips } = TripListSchema.parse(await res.json());
+    const names = trips.map((trip) => trip.name);
+    expect(names).toEqual(expect.arrayContaining(["Kioto", "Lisboa", "Oporto"]));
+    expect(trips.find((trip) => trip.name === "Kioto")?.status).toBe("ongoing");
+    expect(trips.find((trip) => trip.name === "Lisboa")?.status).toBe("upcoming");
+    expect(trips.find((trip) => trip.name === "Oporto")?.status).toBe("past");
+    expect(trips.some((trip) => trip.archived)).toBe(true);
+  });
+
+  it("con sinViajes la lista empieza vacía", async () => {
+    const server = createMaquetaServer(new Date(), { sinViajes: true });
+    const res = await server(new Request(`${BASE}/v1/viajes`));
+    expect(TripListSchema.parse(await res.json()).trips).toEqual([]);
+  });
+
+  it("con errorServidor el viaje responde 500", async () => {
+    const server = createMaquetaServer(new Date(), { errorServidor: true });
+    const res = await server(new Request(`${BASE}/v1/viajes/${TRIP_IDS.kioto}`));
+    expect(res.status).toBe(500);
+  });
+
+  it("Kioto tiene 5 paradas hoy con traslados entre ellas", async () => {
+    const { fetch } = installMaqueta();
+    const trip = TripSchema.parse(
+      await (await call(fetch, "GET", `/v1/viajes/${TRIP_IDS.kioto}`)).json(),
+    );
+    expect(trip.dayCount).toBe(4);
+    const today = trip.days[1];
+    if (today === undefined) throw new Error("falta el día de hoy");
+    expect(today.stops.map((stop) => stop.id)).toEqual([...KIOTO_STOP_IDS]);
+    expect(today.stops[0]?.travelFromPrevious).toBeNull();
+    expect(today.stops.slice(1).every((stop) => stop.travelFromPrevious !== null)).toBe(true);
+  });
+
+  it("incluye los casos de texto largo", async () => {
+    const { fetch } = installMaqueta();
+    const trip = TripSchema.parse(
+      await (await call(fetch, "GET", `/v1/viajes/${TRIP_IDS.largo}`)).json(),
+    );
+    expect(trip.name).toBe(LONG_TRIP_NAME);
+    expect(trip.name).toHaveLength(60);
+    const stop = trip.days.flatMap((day) => day.stops).find((s) => s.id === LONG_STOP_ID);
+    expect(stop?.place.address).toBe(LONG_ADDRESS);
+    expect(LONG_ADDRESS).toHaveLength(120);
+  });
+
+  it("crear un viaje lo añade a la lista", async () => {
+    const { fetch } = installMaqueta();
+    const created = await call(fetch, "POST", "/v1/viajes", {
+      name: "Sapporo",
+      destination: {
+        name: "Sapporo",
+        address: null,
+        lat: 43.06,
+        lng: 141.35,
+        source: "search",
+        ref: null,
+      },
+      startDate: "2030-02-01",
+      endDate: "2030-02-03",
+    });
+    expect(created.status).toBe(201);
+    TripSchema.parse(await created.json());
+    const { trips } = TripListSchema.parse(await (await call(fetch, "GET", "/v1/viajes")).json());
+    expect(trips.map((trip) => trip.name)).toContain("Sapporo");
+  });
+
+  it("archivar y eliminar cambian el estado en memoria", async () => {
+    const { fetch } = installMaqueta();
+    const archived = TripSchema.parse(
+      await (await call(fetch, "POST", `/v1/viajes/${TRIP_IDS.lisboa}/archivar`)).json(),
+    );
+    expect(archived.archived).toBe(true);
+    expect((await call(fetch, "DELETE", `/v1/viajes/${TRIP_IDS.lisboa}`)).status).toBe(204);
+    expect((await call(fetch, "GET", `/v1/viajes/${TRIP_IDS.lisboa}`)).status).toBe(404);
+  });
+
+  it("una ruta desconocida responde 404 con { error: { code: 'NOT_FOUND' } }", async () => {
+    const { fetch } = installMaqueta();
+    const res = await call(fetch, "GET", "/v1/no-existe");
+    expect(res.status).toBe(404);
+    const body = ErrorResponseSchema.parse(await res.json());
+    expect(body.error.code).toBe("NOT_FOUND");
+  });
+
+  it("responde a las demás rutas que usa la app con la forma del contrato", async () => {
+    const { fetch } = installMaqueta();
+    SystemStatusSchema.parse(await (await call(fetch, "GET", "/v1/sistema/estado")).json());
+    LegalDocumentsResponseSchema.parse(
+      await (await call(fetch, "GET", "/v1/legal/documentos")).json(),
+    );
+    ProfileSchema.parse(await (await call(fetch, "GET", "/v1/perfil/yo")).json());
+    DataExportSchema.parse(await (await call(fetch, "GET", "/v1/perfil/yo/datos")).json());
+    AccountsResponseSchema.parse(await (await call(fetch, "GET", "/v1/identidad/cuentas")).json());
+    SessionSchema.parse(await (await call(fetch, "POST", "/v1/identidad/entrar", {})).json());
+    PlaceListSchema.parse(await (await call(fetch, "GET", "/v1/lugares/buscar?q=kioto")).json());
+    PlaceResultSchema.parse(
+      await (await call(fetch, "POST", "/v1/lugares/inverso", { lat: 35, lng: 135 })).json(),
+    );
+    PlaceResultSchema.parse(
+      await (
+        await call(fetch, "POST", "/v1/lugares/enlace", { text: "https://maps.app.goo.gl/x" })
+      ).json(),
+    );
+    TravelSchema.parse(
+      await (
+        await call(fetch, "POST", "/v1/lugares/traslado", {
+          fromLat: 35,
+          fromLng: 135,
+          toLat: 35.01,
+          toLng: 135.01,
+        })
+      ).json(),
+    );
+    expect((await call(fetch, "POST", "/v1/identidad/registro", {})).status).toBe(202);
+    expect((await call(fetch, "POST", "/v1/identidad/salir")).status).toBe(204);
+  });
+
+  it("los datos de ejemplo cumplen los esquemas de @app/contracts", () => {
+    // El validador no es un coladero: rechaza lo que no tiene la forma del contrato.
+    expect(TripSchema.safeParse({ id: "x" }).success).toBe(false);
+    for (const trip of fixtureTrips()) TripSchema.parse(trip);
+    ProfileSchema.parse(fixtureProfile());
+    SessionSchema.parse(fixtureSession());
+  });
+
+  it("el arranque registra la cadena centinela", () => {
+    installMaqueta();
+    expect(console.info).toHaveBeenCalledWith(expect.stringContaining(MAQUETA_CENTINELA));
+  });
+});

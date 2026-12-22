@@ -1,6 +1,7 @@
-import { Button, colors, fonts, radius, spacing, Text } from "@app/ui";
+import { Button, colors, type IconName, spacing, typography } from "@app/ui";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, StyleSheet, Text as NativeText, View } from "react-native";
+import { AuthScreen } from "../identidad";
 
 export type StateAction = { label: string; onPress: () => void };
 
@@ -16,49 +17,65 @@ export type StateScreenProps = {
   secondary?: StateAction;
 };
 
-/** Estados genéricos a pantalla completa: error, éxito, cargando y sin conexión. */
+const BADGES: Record<
+  Exclude<StateScreenProps["kind"], "loading">,
+  { icon: IconName; tone: "accent" | "danger" }
+> = {
+  error: { icon: "alert-triangle", tone: "danger" },
+  offline: { icon: "alert-triangle", tone: "danger" },
+  success: { icon: "check", tone: "accent" },
+};
+
+/** Estados genéricos a pantalla completa: error, éxito, cargando y sin conexión (boceto «Error»). */
 export function StateScreen({ kind, title, message, primary, secondary }: StateScreenProps) {
   const { t } = useTranslation();
+  if (kind === "loading") {
+    return (
+      <View style={styles.loading} accessibilityLiveRegion="polite">
+        <ActivityIndicator color={colors.accent} />
+        <NativeText style={styles.loadingText}>{t("state.loading")}</NativeText>
+      </View>
+    );
+  }
   const copy = {
     error: { title: t("state.errorTitle"), body: t("state.errorBody") },
     offline: { title: t("state.offlineTitle"), body: t("state.offlineBody") },
     success: { title: t("state.successTitle"), body: t("state.successBody") },
-    loading: { title: t("state.loading"), body: null },
   }[kind];
+  const badge = BADGES[kind];
   return (
     <View style={styles.screen} accessibilityLiveRegion="polite">
-      {kind === "loading" ? (
-        <ActivityIndicator color={colors.accent} />
-      ) : (
-        <NativeText style={[styles.badge, kind === "success" && styles.badgeSuccess]}>
-          {kind === "success" ? t("state.successBadge") : t("state.errorBadge")}
-        </NativeText>
-      )}
-      <Text variant="heading">{title ?? copy.title}</Text>
-      {(message ?? copy.body) !== null ? (
-        <Text variant="secondary">{message ?? copy.body}</Text>
-      ) : null}
-      {primary !== undefined ? <Button label={primary.label} onPress={primary.onPress} /> : null}
-      {secondary !== undefined ? (
-        <Button label={secondary.label} variant="secondary" onPress={secondary.onPress} />
-      ) : null}
+      <AuthScreen
+        label={kind === "success" ? t("state.successBadge") : t("state.errorBadge")}
+        title={title ?? copy.title}
+        subtitle={message ?? copy.body}
+        badge={badge.icon}
+        badgeTone={badge.tone}
+        footer={
+          primary !== undefined || secondary !== undefined ? (
+            <>
+              {primary !== undefined ? (
+                <Button label={primary.label} onPress={primary.onPress} />
+              ) : null}
+              {secondary !== undefined ? (
+                <Button label={secondary.label} variant="secondary" onPress={secondary.onPress} />
+              ) : null}
+            </>
+          ) : undefined
+        }
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: "center", gap: spacing.md, padding: spacing.xl },
-  badge: {
-    alignSelf: "flex-start",
-    fontFamily: fonts.body,
-    fontSize: 12.5,
-    fontWeight: "600",
-    color: "#B3261E",
-    backgroundColor: "#FFFFFF",
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    overflow: "hidden",
+  screen: { flex: 1 },
+  loading: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+    backgroundColor: colors.background,
   },
-  badgeSuccess: { color: colors.accent, backgroundColor: colors.accentLight },
+  loadingText: { ...typography.secondary, color: colors.textSecondary },
 });

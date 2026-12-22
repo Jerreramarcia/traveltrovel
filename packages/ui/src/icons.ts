@@ -1,0 +1,124 @@
+// Iconos de línea 24×24 copiados de los bocetos (trazo, sin relleno). El nombre describe el
+// dibujo, no la pantalla. Quedan fuera los que solo salen en piezas de otras fases (cartera,
+// tarjeta, fotos, grupo, valoraciones) y los logotipos de marca (Apple, Google).
+export type IconShape =
+  | { type: "path"; d: string }
+  | { type: "circle"; cx: number; cy: number; r: number }
+  | { type: "rect"; x: number; y: number; width: number; height: number; rx?: number }
+  | { type: "line"; x1: number; y1: number; x2: number; y2: number }
+  | { type: "polyline"; points: string }
+  | { type: "polygon"; points: string };
+
+export const icons = {
+  "chevron-left": [{ type: "path", d: "M15 5l-7 7 7 7" }],
+  "chevron-right": [{ type: "path", d: "M9 5l7 7-7 7" }],
+  "map-pin": [
+    { type: "path", d: "M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z" },
+    { type: "circle", cx: 12, cy: 10, r: 2.5 },
+  ],
+  user: [
+    { type: "circle", cx: 12, cy: 8, r: 4 },
+    { type: "path", d: "M4 20c1-4 4-6 8-6s7 2 8 6" },
+  ],
+  trash: [{ type: "path", d: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" }],
+  mail: [
+    { type: "rect", x: 3, y: 5, width: 18, height: 14, rx: 2 },
+    { type: "path", d: "M3 7l9 6 9-6" },
+  ],
+  bookmark: [{ type: "path", d: "M7 4h10v16l-5-4-5 4z" }],
+  lock: [
+    { type: "rect", x: 5, y: 11, width: 14, height: 9, rx: 2 },
+    { type: "path", d: "M8 11V8a4 4 0 0 1 8 0v3" },
+  ],
+  compass: [
+    { type: "circle", cx: 12, cy: 12, r: 9 },
+    { type: "path", d: "M15.5 8.5l-2 5-5 2 2-5z" },
+  ],
+  clock: [
+    { type: "circle", cx: 12, cy: 12, r: 9 },
+    { type: "path", d: "M12 7v5l3 2" },
+  ],
+  check: [{ type: "path", d: "M5 12l5 5 9-10" }],
+  suitcase: [
+    { type: "rect", x: 4, y: 8, width: 16, height: 12, rx: 2 },
+    { type: "path", d: "M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" },
+  ],
+  list: [{ type: "path", d: "M4 6h16M4 12h16M4 18h10" }],
+  ticket: [{ type: "path", d: "M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z" }],
+  "alert-triangle": [
+    { type: "path", d: "M12 4l9 16H3z" },
+    { type: "path", d: "M12 10v4M12 17.5v.01" },
+  ],
+  grip: [
+    { type: "circle", cx: 9, cy: 6, r: 1.3 },
+    { type: "circle", cx: 15, cy: 6, r: 1.3 },
+    { type: "circle", cx: 9, cy: 12, r: 1.3 },
+    { type: "circle", cx: 15, cy: 12, r: 1.3 },
+    { type: "circle", cx: 9, cy: 18, r: 1.3 },
+    { type: "circle", cx: 15, cy: 18, r: 1.3 },
+  ],
+  shield: [{ type: "path", d: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" }],
+  file: [
+    { type: "path", d: "M6 3h8l4 4v14H6z" },
+    { type: "path", d: "M14 3v4h4" },
+  ],
+  language: [
+    { type: "path", d: "M17 6a7 7 0 1 0 0 12" },
+    { type: "path", d: "M4 10h9M4 14h9" },
+  ],
+  link: [
+    { type: "path", d: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" },
+    { type: "path", d: "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" },
+  ],
+  download: [{ type: "path", d: "M12 4v11M7 11l5 5 5-5M5 20h14" }],
+  search: [
+    { type: "circle", cx: 11, cy: 11, r: 7 },
+    { type: "path", d: "M20 20l-4-4" },
+  ],
+  globe: [
+    { type: "circle", cx: 12, cy: 12, r: 9 },
+    { type: "path", d: "M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" },
+  ],
+  "log-out": [
+    { type: "path", d: "M10 4H5v16h5" },
+    { type: "path", d: "M16 8l4 4-4 4M20 12H9" },
+  ],
+  map: [
+    { type: "path", d: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z" },
+    { type: "path", d: "M9 4v14M15 6v14" },
+  ],
+  plus: [{ type: "path", d: "M12 5v14M5 12h14" }],
+  "cloud-rain": [
+    { type: "path", d: "M7 16a4 4 0 1 1 1-7.9A5 5 0 0 1 18 9a3.5 3.5 0 0 1-1 7z" },
+    { type: "path", d: "M9 19l-1 2M13 19l-1 2M17 19l-1 2" },
+  ],
+  crosshair: [
+    { type: "circle", cx: 12, cy: 12, r: 4 },
+    { type: "path", d: "M12 2v3M12 19v3M2 12h3M19 12h3" },
+  ],
+  settings: [
+    { type: "circle", cx: 12, cy: 12, r: 3 },
+    {
+      type: "path",
+      d: "M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1",
+    },
+  ],
+  bell: [
+    { type: "path", d: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" },
+    { type: "path", d: "M10 21h4" },
+  ],
+  pencil: [{ type: "path", d: "M4 20h4L19 9l-4-4L4 16z" }],
+  calendar: [
+    { type: "rect", x: 3, y: 5, width: 18, height: 16, rx: 2 },
+    { type: "path", d: "M3 10h18M8 3v4M16 3v4" },
+  ],
+  star: [
+    { type: "path", d: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" },
+  ],
+  clipboard: [
+    { type: "rect", x: 7, y: 5, width: 11, height: 15, rx: 2 },
+    { type: "path", d: "M10 5V4h5v1" },
+  ],
+} as const satisfies Record<string, readonly IconShape[]>;
+
+export type IconName = keyof typeof icons;

@@ -1,7 +1,6 @@
-import { Button, colors, fonts, radius, spacing } from "@app/ui";
+import { Button, colors, Icon, iconSize, radius, spacing, typography } from "@app/ui";
 import { useTranslation } from "react-i18next";
 import { Linking, StyleSheet, Text as NativeText, View } from "react-native";
-import { TextAction } from "../identidad";
 
 /**
  * Permiso de ubicación. «Explicación»: antes de pedirlo, para qué se usa y que no se guarda.
@@ -31,28 +30,37 @@ export function LocationPanel({
     deniedBody: today ? t("viajes.location.today.deniedBody") : t("viajes.location.deniedBody"),
     howToEnable: today ? t("viajes.location.today.howToEnable") : t("viajes.location.howToEnable"),
   };
+  const denied = kind === "denied";
   return (
     <View style={styles.panel}>
-      <NativeText style={styles.title}>
-        {kind === "explain" ? text.explainTitle : text.deniedTitle}
-      </NativeText>
-      <NativeText style={styles.body}>
-        {kind === "explain" ? text.explainBody : text.deniedBody}
-      </NativeText>
-      {kind === "explain" ? (
-        <>
-          <Button label={t("viajes.location.allow")} onPress={onAllow} />
-          <TextAction label={t("viajes.location.notNow")} onPress={onDismiss} />
-        </>
-      ) : (
+      <View style={styles.head}>
+        <View style={[styles.tile, denied && styles.tileDenied]}>
+          <Icon
+            name="map-pin"
+            size={iconSize.back}
+            color={denied ? colors.warning : colors.accent}
+          />
+        </View>
+        <NativeText style={styles.title}>
+          {denied ? text.deniedTitle : text.explainTitle}
+        </NativeText>
+      </View>
+      <NativeText style={styles.body}>{denied ? text.deniedBody : text.explainBody}</NativeText>
+      {denied ? (
         <>
           <Button label={t("viajes.location.continueWithout")} onPress={onDismiss} />
-          <TextAction
+          <Button
             label={text.howToEnable}
+            variant="secondary"
             onPress={() => {
               void Linking.openSettings();
             }}
           />
+        </>
+      ) : (
+        <>
+          <Button label={t("viajes.location.allow")} onPress={onAllow} />
+          <Button label={t("viajes.location.notNow")} variant="secondary" onPress={onDismiss} />
         </>
       )}
     </View>
@@ -62,12 +70,20 @@ export function LocationPanel({
 const styles = StyleSheet.create({
   panel: {
     gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
+    padding: spacing.md2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.white,
   },
-  title: { fontFamily: fonts.body, fontSize: 16, fontWeight: "700", color: colors.text },
-  body: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
+  head: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  tile: {
+    width: spacing.xl + spacing.md,
+    height: spacing.xl + spacing.md,
+    borderRadius: spacing.sm2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.accentLight,
+  },
+  tileDenied: { backgroundColor: colors.warningLight },
+  title: { ...typography.optionTitle, flex: 1, color: colors.text },
+  body: { ...typography.bodySmall, color: colors.textBody },
 });

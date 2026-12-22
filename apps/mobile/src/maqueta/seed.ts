@@ -1,0 +1,67 @@
+import { Platform } from "react-native";
+import { SESSION_KEY, TERMS_KEY } from "../lib/session";
+// Import explícito del `.web`: la maqueta solo corre en web y `seedSecureStore` solo existe ahí.
+// Es el mismo módulo que Metro resuelve para `./secureStore` en web, así que comparte el almacén.
+import { seedSecureStore } from "../lib/secureStore.web";
+import { fixtureSession } from "./fixtures";
+
+/**
+ * Opciones de la URL, solo en web (sin librería DOM en el tsconfig: se lee `location` desde
+ * `globalThis`): `?sesion=no` (sin sesión, para ver las pantallas de acceso),
+ * `?terminos=pendientes` (con la marca de términos de Google sin aceptar), `?viajes=no` (sin
+ * viajes, para ver el estado vacío), `?error=servidor` (el viaje falla con un 500), `?error=red`
+ * (la API no responde: sin conexión) y `?ubicacion=denegada` (permiso de ubicación negado).
+ */
+export function maquetaOptions(): {
+  sesion: boolean;
+  terminosPendientes: boolean;
+  sinViajes: boolean;
+  error: "servidor" | "red" | null;
+  ubicacionDenegada: boolean;
+} {
+  const { location } = globalThis as { location?: { search: string } };
+  const query = new URLSearchParams(Platform.OS === "web" ? (location?.search ?? "") : "");
+  return {
+    sesion: query.get("sesion") !== "no",
+    terminosPendientes: query.get("terminos") === "pendientes",
+    sinViajes: query.get("viajes") === "no",
+    error: ((value) => (value === "servidor" || value === "red" ? value : null))(
+      query.get("error"),
+    ),
+    ubicacionDenegada: query.get("ubicacion") === "denegada",
+  };
+}
+
+/**
+ * Con `?ancho=390` la app se pinta en una columna de 390 px. Chrome headless no baja de ~500 px
+ * de ventana y el comparador necesita el ancho de un móvil. Solo web.
+ */
+function limitWidth(): void {
+  if (Platform.OS !== "web") return;
+  const { location, document } = globalThis as {
+    location?: { search: string };
+    document?: {
+      createElement(tag: string): { textContent: string };
+      head: { appendChild(node: unknown): void };
+    };
+  };
+  const width = Number(new URLSearchParams(location?.search ?? "").get("ancho"));
+  if (!Number.isFinite(width) || width <= 0 || document === undefined) return;
+  const style = document.createElement("style");
+  style.textContent = `#root{width:${String(width)}px !important;overflow-x:hidden}`;
+  document.head.appendChild(style);
+}
+
+/**
+ * Precarga la sesión de ejemplo (salvo con `?sesion=no`). Sin la marca de «términos pendientes»,
+ * los términos cuentan como aceptados.
+ */
+export function seedMaqueta(): void {
+  limitWidth();
+  const options = maquetaOptions();
+  if (!options.sesion) return;
+  seedSecureStore({
+    [SESSION_KEY]: JSON.stringify(fixtureSession()),
+    ...(options.terminosPendientes ? { [TERMS_KEY]: "1" } : {}),
+  });
+}

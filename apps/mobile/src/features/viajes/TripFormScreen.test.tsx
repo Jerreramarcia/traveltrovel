@@ -14,6 +14,7 @@ const mockRouter = {
   push: jest.fn(),
   replace: jest.fn(),
   back: jest.fn(),
+  canGoBack: () => true,
   canDismiss: jest.fn(() => true),
   dismissAll: jest.fn(),
 };
@@ -23,26 +24,53 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-// El selector nativo se sustituye por una vista que dispara `onValueChange` con la fecha pedida.
-jest.mock("@react-native-community/datetimepicker", () => {
-  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
-  return {
-    __esModule: true,
-    default: (props: object) => <View {...props} />,
-    DateTimePickerAndroid: { open: jest.fn() },
-  };
-});
-
 const save = () => screen.getByRole("button", { name: "Guardar viaje" });
 const callOf = (calls: RecordedCall[], key: string) => calls.find((c) => c.key === key);
 
-/** Abre el selector del campo, elige `iso` y lo cierra. */
-async function pickDate(label: "Inicio" | "Fin", iso: string) {
-  const field = screen.getByRole("button", { name: new RegExp(`^${label},`) });
-  await fireEvent.press(field);
+const MONTHS = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+];
+
+/** Lleva el calendario al mes de `iso` y toca ese día. */
+async function tapDay(iso: string) {
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
-  await fireEvent(screen.getByTestId("date-picker"), "valueChange", {}, new Date(y, m - 1, d, 12));
-  await fireEvent.press(field);
+  for (let guard = 0; guard < 120; guard++) {
+    const [name = "", year = ""] = String(screen.getByTestId("range-month").props.children).split(
+      " ",
+    );
+    const shown = Number(year) * 12 + MONTHS.indexOf(name.toLowerCase());
+    const wanted = y * 12 + (m - 1);
+    if (shown === wanted) break;
+    await fireEvent.press(
+      screen.getByRole("button", { name: shown < wanted ? "Mes siguiente" : "Mes anterior" }),
+    );
+  }
+  const date = new Date(y, m - 1, d, 12);
+  const weekday = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][
+    date.getDay()
+  ];
+  await fireEvent.press(
+    screen.getByRole("button", {
+      name: new RegExp(`^${weekday ?? ""} ${String(d)} de ${MONTHS[m - 1] ?? ""} de ${String(y)}`),
+    }),
+  );
+}
+
+/** Elige ida y vuelta en el calendario del formulario. */
+async function pickRange(start: string, end: string) {
+  await tapDay(start);
+  await tapDay(end);
 }
 
 async function chooseDestination(text = "Kioto") {
@@ -54,23 +82,20 @@ async function chooseDestination(text = "Kioto") {
 describe("TripFormScreen (crear)", () => {
   const places = () => reply(200, { places: [placeFixture()] });
 
-  it("shows field errors for an empty name, no destination and an end before the start", async () => {
+  it("shows field errors for an empty name, no destination and no dates", async () => {
     const calls = installFakeApi({});
     await renderApp(<TripFormScreen />);
-    await pickDate("Inicio", "2026-10-17");
-    await pickDate("Fin", "2026-10-14");
     await fireEvent.press(save());
     expect(await screen.findByText("Escribe un nombre de hasta 80 caracteres")).toBeTruthy();
     expect(screen.getByText("Elige un destino")).toBeTruthy();
-    expect(screen.getByText("La fecha de fin no puede ser anterior a la de inicio")).toBeTruthy();
+    expect(screen.getByRole("alert", { name: "Elige una fecha" })).toBeTruthy();
     expect(callOf(calls, "POST /v1/viajes")).toBeUndefined();
   });
 
   it("rejects trips longer than 90 days", async () => {
     installFakeApi({});
     await renderApp(<TripFormScreen />);
-    await pickDate("Inicio", "2026-10-01");
-    await pickDate("Fin", "2027-03-01");
+    await pickRange("2026-10-01", "2027-03-01");
     await fireEvent.press(save());
     expect(await screen.findByText("Un viaje dura 90 días como máximo")).toBeTruthy();
   });
@@ -148,8 +173,7 @@ describe("TripFormScreen (crear)", () => {
     await renderApp(<TripFormScreen />);
     await fireEvent.changeText(screen.getByLabelText("Nombre del viaje"), "  Kioto en otoño ");
     await chooseDestination();
-    await pickDate("Inicio", "2026-10-14");
-    await pickDate("Fin", "2026-10-17");
+    await pickRange("2026-10-14", "2026-10-17");
     await fireEvent.press(save());
     await waitFor(() => {
       expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_ID}`);
@@ -178,8 +202,7 @@ describe("TripFormScreen (crear)", () => {
     await renderApp(<TripFormScreen />);
     await fireEvent.changeText(screen.getByLabelText("Nombre del viaje"), "Kioto");
     await chooseDestination();
-    await pickDate("Inicio", "2026-10-14");
-    await pickDate("Fin", "2026-10-17");
+    await pickRange("2026-10-14", "2026-10-17");
     await fireEvent.press(save());
     expect(await screen.findByText(/No hemos podido guardar el viaje/)).toBeTruthy();
     await fireEvent.press(save());
@@ -202,7 +225,7 @@ describe("TripFormScreen (editar)", () => {
       ...routes,
     });
     await renderApp(<TripFormScreen tripId={TRIP_ID} />);
-    await screen.findByRole("button", { name: "Fin, 17 oct 2026" });
+    await screen.findByRole("button", { name: /^sábado 17 de octubre de 2026, vuelta$/ });
     return calls;
   }
 
@@ -213,7 +236,7 @@ describe("TripFormScreen (editar)", () => {
           error: { code: "TRIP_DAYS_HAVE_STOPS", message: "", details: { days: [3, 4] } },
         }),
     });
-    await pickDate("Fin", "2026-10-15");
+    await pickRange("2026-10-14", "2026-10-15");
     await fireEvent.press(save());
     expect(await screen.findByText(/Hay paradas en los días 3 y 4/)).toBeTruthy();
     expect(mockRouter.back).not.toHaveBeenCalled();
@@ -226,7 +249,7 @@ describe("TripFormScreen (editar)", () => {
           error: { code: "TRIP_DAYS_HAVE_STOPS", message: "", details: { days: [4] } },
         }),
     });
-    await pickDate("Fin", "2026-10-16");
+    await pickRange("2026-10-14", "2026-10-16");
     await fireEvent.press(save());
     expect(await screen.findByText(/Hay paradas en el día 4/)).toBeTruthy();
   });

@@ -1,6 +1,7 @@
 import { Button, spacing } from "@app/ui";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
+import { GoogleMark } from "./BrandMarks";
 import { FieldError } from "./fields";
 import { useGoogleSignIn } from "./useGoogleSignIn";
 
@@ -11,7 +12,8 @@ export function GoogleButton() {
     <View style={styles.box}>
       <Button
         label={t("auth.login.google")}
-        variant="secondary"
+        variant="light"
+        leading={<GoogleMark />}
         disabled={busy}
         onPress={() => {
           void start();

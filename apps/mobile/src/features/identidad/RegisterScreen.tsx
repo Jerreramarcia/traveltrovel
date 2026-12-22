@@ -5,7 +5,7 @@ import {
   NameSchema,
   PasswordSchema,
 } from "@app/contracts/schemas";
-import { Button, spacing, Text } from "@app/ui";
+import { Button, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -14,7 +14,8 @@ import { StyleSheet, View } from "react-native";
 import { z } from "zod";
 import { register } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
-import { AuthScreen, TextAction } from "./AuthScreen";
+import { useGoBack } from "./useGoBack";
+import { AuthScreen, InlinePrompt } from "./AuthScreen";
 import { FieldError, FormCheckbox, FormTextField } from "./fields";
 import { PrivacyLink, TermsLink } from "./LegalLinks";
 import { setPendingSignup } from "./signupMemory";
@@ -32,6 +33,7 @@ type Values = z.infer<typeof schema>;
 export function RegisterScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack("/entrar");
   const [formError, setFormError] = useState<AuthErrorKey | null>(null);
   const {
     control,
@@ -62,11 +64,29 @@ export function RegisterScreen() {
   });
 
   return (
-    <AuthScreen title={t("auth.register.title")} subtitle={t("auth.register.subtitle")}>
+    <AuthScreen
+      title={t("auth.register.title")}
+      subtitle={t("auth.register.subtitle")}
+      titleSize="largeTitle"
+      label={t("auth.labels.register")}
+      onBack={goBack}
+      gap={spacing.md}
+      footer={
+        <Button
+          label={t("auth.register.submit")}
+          disabled={isSubmitting}
+          onPress={() => {
+            void submit();
+          }}
+        />
+      }
+    >
       <FormTextField
         control={control}
         name="name"
         label={t("auth.name")}
+        icon="user"
+        placeholder={t("auth.placeholders.name")}
         autoComplete="name"
         textContentType="name"
         errorMessage={errors.name ? t("auth.fieldErrors.name") : undefined}
@@ -75,6 +95,8 @@ export function RegisterScreen() {
         control={control}
         name="email"
         label={t("auth.email")}
+        icon="mail"
+        placeholder={t("auth.placeholders.email")}
         keyboardType="email-address"
         autoComplete="email"
         textContentType="emailAddress"
@@ -84,51 +106,48 @@ export function RegisterScreen() {
         control={control}
         name="password"
         label={t("auth.password")}
+        icon="lock"
+        placeholder={t("auth.placeholders.password")}
         hint={t("auth.register.passwordHint")}
         secureTextEntry
         autoComplete="new-password"
         textContentType="newPassword"
         errorMessage={errors.password ? t("auth.fieldErrors.password") : undefined}
       />
-      <FormCheckbox
-        control={control}
-        name="adult"
-        label={t("auth.register.adult")}
-        errorMessage={errors.adult ? t("auth.fieldErrors.adult") : undefined}
-      />
-      <FormCheckbox
-        control={control}
-        name="terms"
-        label={t("auth.register.termsLabel")}
-        errorMessage={errors.terms ? t("auth.fieldErrors.terms") : undefined}
-      >
-        {t("auth.register.termsPrefix")}
-        <TermsLink />
-        {t("auth.register.termsAnd")}
-        <PrivacyLink />
-      </FormCheckbox>
-      <FormCheckbox control={control} name="news" label={t("auth.register.news")} />
+      <View style={styles.checks}>
+        <FormCheckbox
+          control={control}
+          name="adult"
+          label={t("auth.register.adult")}
+          errorMessage={errors.adult ? t("auth.fieldErrors.adult") : undefined}
+        />
+        <FormCheckbox
+          control={control}
+          name="terms"
+          label={t("auth.register.termsLabel")}
+          errorMessage={errors.terms ? t("auth.fieldErrors.terms") : undefined}
+        >
+          {t("auth.register.termsPrefix")}
+          <TermsLink />
+          {t("auth.register.termsAnd")}
+          <PrivacyLink />
+        </FormCheckbox>
+        <FormCheckbox control={control} name="news" label={t("auth.register.news")} />
+      </View>
       {formError !== null ? <FieldError message={t(formError)} /> : null}
-      <Button
-        label={t("auth.register.submit")}
-        disabled={isSubmitting}
-        onPress={() => {
-          void submit();
+      <InlinePrompt
+        text={t("auth.register.haveAccount")}
+        action={{
+          label: t("auth.register.signIn"),
+          onPress: () => {
+            router.dismissTo("/entrar");
+          },
         }}
       />
-      <View style={styles.row}>
-        <Text variant="secondary">{t("auth.register.haveAccount")}</Text>
-        <TextAction
-          label={t("auth.register.signIn")}
-          onPress={() => {
-            router.replace("/entrar");
-          }}
-        />
-      </View>
     </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  checks: { gap: spacing.xxs },
 });

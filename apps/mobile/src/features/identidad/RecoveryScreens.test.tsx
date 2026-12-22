@@ -7,7 +7,13 @@ import { clearRecoveryEmail, peekRecoveryEmail, setRecoveryEmail } from "./signu
 import { apiError, installFakeApi, reply } from "./testing";
 
 jest.mock("../../lib/api");
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  canGoBack: () => true,
+  dismissTo: jest.fn(),
+};
 jest.mock("expo-router", () => {
   const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
@@ -115,6 +121,6 @@ describe("PasswordChangedScreen", () => {
     await render(<PasswordChangedScreen />);
     expect(screen.getByText("Contraseña cambiada")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Entrar" }));
-    expect(mockRouter.replace).toHaveBeenCalledWith("/entrar");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/entrar");
   });
 });

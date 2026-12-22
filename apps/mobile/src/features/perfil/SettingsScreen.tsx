@@ -1,9 +1,9 @@
-import { Button } from "@app/ui";
+import { ListRow, ListSection } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useSession } from "../identidad";
 import { LANGUAGE_NAMES } from "./languages";
-import { SectionTitle, SettingsRow, SubScreen } from "./ui";
+import { SubScreen } from "./ui";
 import { useProfile } from "./useProfile";
 
 /** Ajustes. «Cobros y datos fiscales» y «Centro de ayuda» llegan en fases futuras. */
@@ -16,38 +16,76 @@ export function SettingsScreen() {
     router.push(path);
   };
   return (
-    <SubScreen title={t("settings.title")}>
-      <SectionTitle>{t("settings.accountSection")}</SectionTitle>
-      <SettingsRow label={t("settings.editProfile")} onPress={go("/ajustes/editar-perfil")} />
-      <SettingsRow
-        label={t("settings.emailPassword")}
-        value={profile?.email}
-        onPress={go("/ajustes/correo-clave")}
-      />
-      <SettingsRow label={t("settings.connected")} onPress={go("/ajustes/cuentas")} />
-      <SectionTitle>{t("settings.preferencesSection")}</SectionTitle>
-      <SettingsRow
-        label={t("settings.language")}
-        value={profile === undefined ? undefined : LANGUAGE_NAMES[profile.language]}
-        onPress={go("/ajustes/idioma")}
-      />
-      <SettingsRow
-        label={t("settings.currency")}
-        value={profile?.currency}
-        onPress={go("/ajustes/moneda")}
-      />
-      <SettingsRow label={t("settings.notifications")} onPress={go("/ajustes/notificaciones")} />
-      <SectionTitle>{t("settings.privacySection")}</SectionTitle>
-      <SettingsRow label={t("settings.privacy")} onPress={go("/ajustes/privacidad")} />
-      <SectionTitle>{t("settings.legalSection")}</SectionTitle>
-      <SettingsRow label={t("settings.legal")} onPress={go("/ajustes/legal")} />
-      <Button
-        label={t("settings.signOut")}
-        variant="secondary"
-        onPress={() => {
-          void session.signOut();
-        }}
-      />
+    <SubScreen backFallback="/perfil" title={t("settings.title")} titleSize="largeTitle" gap={0}>
+      <ListSection title={t("settings.accountSection")}>
+        <ListRow
+          icon="user"
+          label={t("settings.editProfile")}
+          trailing="chevron"
+          onPress={go("/ajustes/editar-perfil")}
+        />
+        <ListRow
+          icon="mail"
+          label={t("settings.emailPassword")}
+          {...(profile === undefined ? {} : { value: profile.email })}
+          trailing="chevron"
+          onPress={go("/ajustes/correo-clave")}
+        />
+        <ListRow
+          icon="link"
+          label={t("settings.connected")}
+          trailing="chevron"
+          onPress={go("/ajustes/cuentas")}
+        />
+      </ListSection>
+      <ListSection title={t("settings.preferencesSection")}>
+        <ListRow
+          icon="globe"
+          label={t("settings.language")}
+          {...(profile === undefined ? {} : { value: LANGUAGE_NAMES[profile.language] })}
+          trailing="chevron"
+          onPress={go("/ajustes/idioma")}
+        />
+        <ListRow
+          icon="language"
+          label={t("settings.currency")}
+          {...(profile === undefined ? {} : { value: profile.currency })}
+          trailing="chevron"
+          onPress={go("/ajustes/moneda")}
+        />
+        <ListRow
+          icon="bell"
+          label={t("settings.notifications")}
+          trailing="chevron"
+          onPress={go("/ajustes/notificaciones")}
+        />
+      </ListSection>
+      <ListSection title={t("settings.privacySection")}>
+        <ListRow
+          icon="shield"
+          label={t("settings.privacy")}
+          trailing="chevron"
+          onPress={go("/ajustes/privacidad")}
+        />
+      </ListSection>
+      <ListSection title={t("settings.legalSection")}>
+        <ListRow
+          icon="file"
+          label={t("settings.legal")}
+          trailing="chevron"
+          onPress={go("/ajustes/legal")}
+        />
+      </ListSection>
+      <ListSection>
+        <ListRow
+          icon="log-out"
+          tone="danger"
+          label={t("settings.signOut")}
+          onPress={() => {
+            void session.signOut();
+          }}
+        />
+      </ListSection>
     </SubScreen>
   );
 }

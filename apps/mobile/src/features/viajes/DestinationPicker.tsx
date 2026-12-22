@@ -1,10 +1,11 @@
-import { Button, colors, fonts, radius, spacing } from "@app/ui";
+import { borderWidth, Button, colors, controlHeight, radius, spacing, typography } from "@app/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, TextAction, TextField } from "../identidad";
 import type { Place } from "./api";
+import { PlaceRow } from "./ui";
 import { ApiFailure, SEARCH_MIN_CHARS, useSearchPlaces } from "./useTrips";
 
 type DestinationPickerProps = {
@@ -17,6 +18,8 @@ type DestinationPickerProps = {
   /** Nombre del campo; por omisión «Destino». */
   label?: string;
   hint?: string;
+  /** Icono del campo de búsqueda y resultados con el recuadro de ubicación (añadir sitio). */
+  place?: boolean;
 };
 
 /**
@@ -55,7 +58,14 @@ export function useSubmittedSearch(near?: { lat: number; lng: number }) {
 /** Botón «Buscar» de la búsqueda de sitios. */
 export function SearchButton({ onPress, disabled }: { onPress: () => void; disabled: boolean }) {
   const { t } = useTranslation();
-  return <Button label={t("viajes.picker.submit")} disabled={disabled} onPress={onPress} />;
+  return (
+    <Button
+      label={t("viajes.picker.submit")}
+      variant="secondary"
+      disabled={disabled}
+      onPress={onPress}
+    />
+  );
 }
 
 /** Un sitio buscado por nombre, con la atribución obligatoria de OpenStreetMap y Nominatim. */
@@ -66,6 +76,7 @@ export function DestinationPicker({
   near,
   label,
   hint,
+  place: placeStyle = false,
 }: DestinationPickerProps) {
   const { t } = useTranslation();
   const fieldLabel = label ?? t("viajes.form.destination");
@@ -97,6 +108,7 @@ export function DestinationPicker({
     <View style={styles.field}>
       <TextField
         label={fieldLabel}
+        {...(placeStyle ? { icon: "search" as const } : {})}
         hint={hint ?? t("viajes.picker.search")}
         value={search.text}
         onChangeText={search.onChangeText}
@@ -108,6 +120,7 @@ export function DestinationPicker({
       <SearchResults
         term={search.submitted}
         search={search.query}
+        tile={placeStyle}
         onPick={(place) => {
           search.reset();
           onChange(place);
@@ -122,10 +135,13 @@ export function SearchResults({
   term,
   search,
   onPick,
+  tile = false,
 }: {
   term: string;
   search: UseQueryResult<Place[]>;
   onPick: (place: Place) => void;
+  /** Cada resultado con el recuadro de ubicación del boceto «Añadir sitio». */
+  tile?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -151,12 +167,18 @@ export function SearchResults({
                 onPress={() => {
                   onPick(place);
                 }}
-                style={styles.result}
+                style={tile ? undefined : styles.result}
               >
-                <NativeText style={styles.placeName}>{place.name}</NativeText>
-                {place.address !== null ? (
-                  <NativeText style={styles.placeAddress}>{place.address}</NativeText>
-                ) : null}
+                {tile ? (
+                  <PlaceRow place={place} />
+                ) : (
+                  <>
+                    <NativeText style={styles.placeName}>{place.name}</NativeText>
+                    {place.address !== null ? (
+                      <NativeText style={styles.placeAddress}>{place.address}</NativeText>
+                    ) : null}
+                  </>
+                )}
               </Pressable>
             ))
           )}
@@ -174,31 +196,31 @@ function failureKey(error: unknown) {
 }
 
 const styles = StyleSheet.create({
-  field: { gap: spacing.xs },
-  label: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.text },
+  field: { gap: spacing.xs2 },
+  label: { ...typography.labelSmall, color: colors.text },
   chosen: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    padding: spacing.md2,
+    borderRadius: radius.input,
+    borderWidth: borderWidth.thin,
     borderColor: colors.accent,
     backgroundColor: colors.accentLight,
   },
   rowText: { flex: 1 },
   results: { gap: spacing.xs },
   result: {
-    minHeight: 48,
+    minHeight: controlHeight.default,
     justifyContent: "center",
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md2,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderRadius: radius.input,
+    borderWidth: borderWidth.thin,
     borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.white,
   },
-  placeName: { fontFamily: fonts.body, fontSize: 15, fontWeight: "600", color: colors.text },
-  placeAddress: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
-  attribution: { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary },
+  placeName: { ...typography.bodyStrong, color: colors.text },
+  placeAddress: { ...typography.caption, color: colors.textSecondary },
+  attribution: { ...typography.footnote, color: colors.textSecondary },
 });

@@ -23,5 +23,5 @@ export function PrivacyLink() {
 }
 
 const styles = StyleSheet.create({
-  link: { fontFamily: fonts.body, fontWeight: "600", color: colors.accent },
+  link: { fontFamily: fonts.bodySemibold, color: colors.accent },
 });

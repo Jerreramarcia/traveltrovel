@@ -13,21 +13,26 @@
     "test": "jest"
   },
   "peerDependencies": {
+    "expo-linear-gradient": "58.0.4",
     "react": "19.3.0",
-    "react-native": "0.88.2"
+    "react-native": "0.88.2",
+    "react-native-svg": "15.16.0"
   },
   "devDependencies": {
     "@app/config": "workspace:*",
     "@react-native/jest-preset": "0.88.2",
     "@testing-library/react-native": "14.1.1",
     "@types/jest": "30.0.0",
+    "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "eslint": "10.17.0",
     "expo": "58.1.4",
+    "expo-linear-gradient": "58.0.4",
     "jest": "30.5.2",
     "jest-expo": "58.0.17",
     "react": "19.3.0",
     "react-native": "0.88.2",
+    "react-native-svg": "15.16.0",
     "test-renderer": "1.3.3",
     "typescript": "6.0.3"
   }

@@ -1,5 +1,5 @@
 import { LANGUAGES, type Language } from "@app/contracts/schemas";
-import * as SecureStore from "expo-secure-store";
+import * as SecureStore from "./secureStore";
 import { i18n } from "./i18n";
 
 // Idioma elegido, guardado en el dispositivo (no es secreto: `expo-secure-store` es el único

@@ -152,7 +152,16 @@ export function apiBaseUrl(): string {
 }
 
 function authedClient(): AuthedClient {
-  client ??= createAuthedClient(apiBaseUrl());
+  if (client !== undefined) return client;
+  if (process.env.EXPO_PUBLIC_MAQUETA === "1") {
+    // Modo maqueta (solo desarrollo web): servidor falso con datos de ejemplo. El `require` va
+    // dentro del `if` para que Metro lo elimine, con la maqueta entera, del bundle de producción.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { installMaqueta } = require("../maqueta") as typeof import("../maqueta");
+    client = createAuthedClient(apiBaseUrl(), { fetch: installMaqueta().fetch });
+  } else {
+    client = createAuthedClient(apiBaseUrl());
+  }
   return client;
 }
 

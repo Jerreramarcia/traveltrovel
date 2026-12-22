@@ -1,14 +1,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { OtpCodeSchema } from "@app/contracts/schemas";
-import { Button, Text } from "@app/ui";
+import { Button, Card, colors, fonts, spacing, typography } from "@app/ui";
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, Text as NativeText, View } from "react-native";
 import { z } from "zod";
 import { acceptLegalDocuments, resendCode, saveNewsByEmail, verifyEmail } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
-import { AuthScreen, TextAction } from "./AuthScreen";
+import { useGoBack } from "./useGoBack";
+import { AuthScreen } from "./AuthScreen";
 import { FieldError, FormCodeField } from "./fields";
 import { clearPendingSignup, peekPendingSignup, type PendingSignup } from "./signupMemory";
 import { useCountdown } from "./useCountdown";
@@ -38,6 +40,7 @@ async function recordAfterVerify(pending: PendingSignup, accessToken: string): P
 function VerifyForm({ pending }: { pending: PendingSignup }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack("/entrar");
   const session = useSession();
   const { remaining, restart } = useCountdown(RESEND_SECONDS);
   const [formError, setFormError] = useState<AuthErrorKey | null>(null);
@@ -76,9 +79,35 @@ function VerifyForm({ pending }: { pending: PendingSignup }) {
     restart();
   }
 
+  // El texto de la traducción lleva el correo: se separa para ponerlo en negrita.
+  const body = t("auth.verify.body", { email: pending.email });
+  const [before = "", ...rest] = body.split(pending.email);
+  const after = rest.join(pending.email);
+
   return (
-    <AuthScreen title={t("auth.verify.title")}>
-      <Text>{t("auth.verify.body", { email: pending.email })}</Text>
+    <AuthScreen
+      title={t("auth.verify.title")}
+      subtitle={
+        <>
+          {before}
+          <NativeText style={styles.email}>{pending.email}</NativeText>
+          {after}
+        </>
+      }
+      badge="mail"
+      label={t("auth.labels.verify")}
+      onBack={goBack}
+      gap={spacing.md}
+      footer={
+        <Button
+          label={t("auth.verify.submit")}
+          disabled={isSubmitting}
+          onPress={() => {
+            void submit();
+          }}
+        />
+      }
+    >
       <FormCodeField
         control={control}
         name="code"
@@ -86,32 +115,47 @@ function VerifyForm({ pending }: { pending: PendingSignup }) {
         errorMessage={errors.code ? t("auth.fieldErrors.code") : undefined}
       />
       {formError !== null ? <FieldError message={t(formError)} /> : null}
-      {resent ? <Text variant="secondary">{t("auth.verify.resent")}</Text> : null}
-      <Button
-        label={t("auth.verify.submit")}
-        disabled={isSubmitting}
-        onPress={() => {
-          void submit();
-        }}
-      />
-      <Button
-        label={t("auth.verify.resend")}
-        variant="secondary"
-        disabled={remaining > 0 || resending}
-        onPress={() => {
-          void resend();
-        }}
-      />
+      {resent ? <NativeText style={styles.hint}>{t("auth.verify.resent")}</NativeText> : null}
+      <Card>
+        <NativeText style={styles.spam}>{t("auth.verify.spam")}</NativeText>
+      </Card>
+      <View style={styles.actions}>
+        <View style={styles.action}>
+          <Button
+            label={t("auth.verify.resend")}
+            variant="secondary"
+            size="compact"
+            disabled={remaining > 0 || resending}
+            onPress={() => {
+              void resend();
+            }}
+          />
+        </View>
+        <View style={styles.action}>
+          <Button
+            label={t("auth.verify.changeEmail")}
+            variant="secondary"
+            size="compact"
+            onPress={() => {
+              router.dismissTo("/crear-cuenta");
+            }}
+          />
+        </View>
+      </View>
       {remaining > 0 ? (
-        <Text variant="secondary">{t("auth.verify.resendIn", { seconds: remaining })}</Text>
+        <NativeText style={[styles.hint, styles.centered]}>
+          {t("auth.verify.resendIn", { seconds: remaining })}
+        </NativeText>
       ) : null}
-      <Text variant="secondary">{t("auth.verify.spam")}</Text>
-      <TextAction
-        label={t("auth.verify.changeEmail")}
-        onPress={() => {
-          router.replace("/crear-cuenta");
-        }}
-      />
     </AuthScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  email: { fontFamily: fonts.bodyBold },
+  hint: { ...typography.captionSmall, color: colors.textSecondary },
+  centered: { textAlign: "center" },
+  spam: { ...typography.caption, color: colors.textBody },
+  actions: { flexDirection: "row", gap: spacing.sm2 },
+  action: { flex: 1 },
+});

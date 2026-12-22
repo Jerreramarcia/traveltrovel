@@ -1,12 +1,11 @@
-import { Button, Text } from "@app/ui";
+import { Button, colors, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import { colors, fonts, spacing } from "@app/ui";
-import { Checkbox, FieldError, TextAction } from "../identidad";
+import { Checkbox, FieldError, InfoList, TextAction, useGoBack } from "../identidad";
 import type { Trip } from "./api";
-import { TripFrame, WithTrip } from "./ui";
+import { TripScreen, WithTrip } from "./ui";
 import { useDeleteTrip } from "./useTrips";
 
 /** Eliminar el viaje: se borra del todo, así que hay que marcar que se entiende. */
@@ -17,6 +16,7 @@ export function DeleteTripScreen({ tripId }: { tripId: string }) {
 function Confirm({ trip }: { trip: Trip }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack(`/viajes/${trip.id}/ficha`);
   const remove = useDeleteTrip(trip.id);
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,15 +37,34 @@ function Confirm({ trip }: { trip: Trip }) {
   }
 
   return (
-    <TripFrame
+    <TripScreen
+      badge="trash"
+      badgeTone="danger"
+      anchor="top"
+      label={t("viajes.remove.title")}
       title={t("viajes.remove.question", { name: trip.name })}
       subtitle={t("viajes.remove.lead")}
-      exitLabel={t("viajes.remove.cancel")}
-      onExit={() => {
-        router.back();
-      }}
+      gap={spacing.md}
+      footer={
+        <>
+          <Button
+            label={t("viajes.remove.submit")}
+            disabled={!acknowledged || busy}
+            onPress={() => {
+              void submit();
+            }}
+          />
+          <Button
+            label={t("viajes.remove.cancel")}
+            variant="secondary"
+            onPress={() => {
+              goBack();
+            }}
+          />
+        </>
+      }
     >
-      <Text>• {t("viajes.remove.item1")}</Text>
+      <InfoList items={[{ icon: "list", text: t("viajes.remove.item1") }]} />
       <Checkbox
         label={t("viajes.remove.acknowledge")}
         checked={acknowledged}
@@ -54,6 +73,7 @@ function Confirm({ trip }: { trip: Trip }) {
       <View style={styles.prefer}>
         <NativeText style={styles.preferText}>{t("viajes.remove.prefer")}</NativeText>
         <TextAction
+          size="small"
           label={t("viajes.remove.archiveInstead")}
           onPress={() => {
             router.replace(`/viajes/${trip.id}/archivar`);
@@ -62,18 +82,11 @@ function Confirm({ trip }: { trip: Trip }) {
         <NativeText style={styles.preferText}>{t("viajes.remove.insteadSuffix")}</NativeText>
       </View>
       {error !== null ? <FieldError message={error} /> : null}
-      <Button
-        label={t("viajes.remove.submit")}
-        disabled={!acknowledged || busy}
-        onPress={() => {
-          void submit();
-        }}
-      />
-    </TripFrame>
+    </TripScreen>
   );
 }
 
 const styles = StyleSheet.create({
   prefer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
-  preferText: { fontFamily: fonts.body, fontSize: 15, color: colors.textSecondary },
+  preferText: { ...typography.caption, color: colors.textBody },
 });

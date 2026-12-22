@@ -3,7 +3,10 @@
     "discover": "Descubrir",
     "saved": "Guardados",
     "trips": "Mis viajes",
-    "profile": "Perfil"
+    "profile": "Perfil",
+    "soonTitle": "Muy pronto",
+    "discoverSoon": "Descubrir llegará muy pronto.",
+    "savedSoon": "Guardados llegará muy pronto."
   },
   "update": {
     "title": "Actualiza la app",
@@ -114,6 +117,20 @@
       "weakPassword": "La contraseña debe tener de 8 a 128 caracteres, con letras y números.",
       "unavailable": "No hemos podido conectar con el servidor. Inténtalo de nuevo.",
       "generic": "Algo ha ido mal. Inténtalo de nuevo."
+    },
+    "labels": {
+      "register": "Crear cuenta",
+      "verify": "Verificar correo",
+      "recover": "Recuperar contraseña",
+      "newPassword": "Nueva contraseña",
+      "changed": "Listo"
+    },
+    "placeholders": {
+      "loginEmail": "nombre@correo.com",
+      "email": "tu@correo.com",
+      "password": "Mínimo 8 caracteres",
+      "name": "Cómo quieres que te veamos",
+      "repeat": "Escríbela otra vez"
     }
   },
   "legal": {
@@ -159,13 +176,13 @@
     "privacy": "Privacidad y datos",
     "legalSection": "LEGAL",
     "legal": "Términos y privacidad",
-    "signOut": "Cerrar sesión"
+    "signOut": "Cerrar sesión",
+    "done": "Listo"
   },
   "profile": {
     "plans": "publicados",
     "travelers": "viajeros",
     "trips": "viajes",
-    "about": "Sobre ti",
     "noBio": "Aún no has escrito nada sobre ti.",
     "edit": "Editar perfil",
     "settings": "Ajustes",
@@ -183,7 +200,8 @@
     "usernameTaken": "Ese usuario ya existe",
     "nameInvalid": "Escribe tu nombre (hasta 80 caracteres).",
     "cityInvalid": "Hasta 80 caracteres.",
-    "bioInvalid": "Hasta 280 caracteres."
+    "bioInvalid": "Hasta 280 caracteres.",
+    "heading": "Tu perfil"
   },
   "onboarding": {
     "title": "Cuéntanos de ti",
@@ -204,7 +222,9 @@
     },
     "plan": "Encontrar y planificar viajes",
     "publish": "Publicar mis viajes y ganar dinero",
-    "budgetInvalid": "Escribe un importe válido, por ejemplo 450."
+    "budgetInvalid": "Escribe un importe válido, por ejemplo 450.",
+    "chosen_one": "{{count}} elegido",
+    "chosen_other": "{{count}} elegidos"
   },
   "emailPassword": {
     "title": "Correo y contraseña",
@@ -246,7 +266,10 @@
     "bookings": "Reservas y vuelos",
     "salesAndReviews": "Ventas y reseñas",
     "newsByEmail": "Novedades y ofertas por correo",
-    "weeklySummary": "Resumen semanal"
+    "weeklySummary": "Resumen semanal",
+    "tripExpensesHint": "Cuando alguien añade o liquida",
+    "bookingsHint": "Cambios de horario",
+    "salesAndReviewsHint": "Si publicas planes"
   },
   "privacyScreen": {
     "title": "Privacidad y datos",
@@ -277,7 +300,8 @@
     "readyBody": "Has compartido o guardado el archivo. No lo dejamos en el dispositivo.",
     "backToPrivacy": "Volver a Privacidad",
     "error": "No hemos podido preparar tus datos. Inténtalo de nuevo.",
-    "shareTitle": "Mis datos de TravelTrovel"
+    "shareTitle": "Mis datos de TravelTrovel",
+    "label": "Tus datos"
   },
   "deleteAccount": {
     "title": "Eliminar mi cuenta",
@@ -288,7 +312,8 @@
     "acknowledge": "Entiendo que no se puede deshacer.",
     "confirm": "Escribe ELIMINAR para confirmar",
     "submit": "Eliminar mi cuenta",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "label": "Eliminar cuenta"
   },
   "accountDeleted": {
     "title": "Tu cuenta se ha eliminado",
@@ -435,7 +460,6 @@
       "day": "Día {{day}}",
       "edit": "Editar itinerario",
       "ficha": "Ficha del viaje",
-      "back": "Volver",
       "emptyDay": "Este día aún no tiene paradas.",
       "free": "gratis",
       "approx": "≈ {{amount}}",
@@ -453,8 +477,7 @@
       "viewTimeline": "Ver el timeline del día"
     },
     "timeline": {
-      "budget": "Presupuesto del día",
-      "back": "Volver al itinerario"
+      "budget": "Presupuesto del día"
     },
     "today": {
       "title": "Hoy",
@@ -469,19 +492,16 @@
       "openMaps": "Abrir en Mapas",
       "skip": "Saltar",
       "notOngoingTitle": "«Hoy» empieza con el viaje",
-      "notOngoingBody": "Aquí verás qué toca ahora y qué viene después, con la hora de {{place}}.",
-      "back": "Volver al itinerario"
+      "notOngoingBody": "Aquí verás qué toca ahora y qué viene después, con la hora de {{place}}."
     },
     "addPlace": {
       "title": "Añadir sitio",
-      "subtitle": "Busca el sitio, elígelo en el mapa o pega un enlace.",
       "search": "Sitio",
       "searchHint": "Escribe al menos 3 letras",
       "map": "Elegir en el mapa",
       "mapBody": "Mueve el mapa hasta poner el pin en el sitio",
       "link": "Pegar un enlace",
-      "linkBody": "Un enlace de Google Maps o de Apple Maps",
-      "back": "Volver"
+      "linkBody": "Un enlace de Google Maps o de Apple Maps"
     },
     "stopForm": {
       "day": "Añadir a",
@@ -511,8 +531,7 @@
       "change": "Cambiar",
       "rateLimited": "Demasiadas búsquedas seguidas. Espera un momento.",
       "unavailable": "No hemos podido buscar el sitio. Inténtalo de nuevo en unos segundos.",
-      "useLocation": "Usar mi ubicación",
-      "back": "Volver"
+      "useLocation": "Usar mi ubicación"
     },
     "location": {
       "title": "Ubicación",
@@ -545,13 +564,13 @@
       "unrecognized": "No hemos reconocido ese enlace. Prueba con un enlace de Google Maps o de Apple Maps, o ajusta el sitio en el mapa.",
       "unavailable": "La búsqueda no está disponible ahora. Inténtalo en unos segundos.",
       "rateLimited": "Demasiadas búsquedas seguidas. Espera un momento.",
-      "back": "Volver",
       "paste": "Pegar del portapapeles"
     },
     "stop": {
       "title": "Parada",
       "position": "Día {{day}} · Parada {{index}} de {{total}}",
       "openInMaps": "Abrir en Mapas",
+      "howToGet": "Cómo llegar",
       "openError": "No hemos podido abrir la app de mapas.",
       "edit": "Editar parada",
       "moveDay": "Mover a otro día",
@@ -564,6 +583,17 @@
       "notFoundTitle": "Esta parada no existe",
       "notFoundBody": "Puede que la hayas eliminado.",
       "back": "Volver"
+    },
+    "range": {
+      "departure": "Ida",
+      "return": "Vuelta",
+      "prevMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "stateStart": "ida",
+      "stateEnd": "vuelta",
+      "stateWithin": "en el rango",
+      "hint": "Toca el día de ida y luego el de vuelta.",
+      "sameDay": "Viaje de un día"
     }
   }
 }

@@ -1,0 +1,113 @@
+import { createContext, useContext } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Icon } from "./Icon";
+import type { IconName } from "./icons";
+import { colors, controlHeight, iconSize, layout, radius, shadows, spacing } from "./tokens";
+
+// Hueco que la cápsula flotante deja tapado abajo: su alto, la separación con el borde y el
+// margen del área segura, más un poco de aire. Las pantallas de pestaña lo suman a su final.
+export function tabBarClearance(bottomInset: number): number {
+  return layout.tabCapsule + spacing.sm2 + bottomInset + spacing.lg;
+}
+
+const ClearanceContext = createContext(tabBarClearance(0));
+
+/** Lo da la barra de pestañas (con el área segura real); fuera de ella, sin margen del área segura. */
+export const TabBarClearanceProvider = ClearanceContext.Provider;
+
+/** Espacio inferior que una pantalla de pestaña deja libre para la cápsula flotante. */
+export function useTabBarClearance(): number {
+  return useContext(ClearanceContext);
+}
+
+// Forma mínima de `BottomTabBarProps` de Expo Router (sin `navigation`: pulsar una pestaña es
+// `emitter.emit` y, si nadie lo cancela, `navigateToTab(key)`, que ya lleva los parámetros de la
+// ruta). Así @app/ui no depende de la navegación y la prop `tabBar` de `Tabs` la acepta tal cual.
+export type TabBarProps = {
+  state: { index: number; routes: { key: string; name: string }[] };
+  descriptors: Record<string, { options: { title?: string; tabBarAccessibilityLabel?: string } }>;
+  emitter: {
+    emit: (event: { type: "tabPress"; target: string; canPreventDefault: true }) => {
+      defaultPrevented: boolean;
+    };
+  };
+  navigateToTab: (routeKey: string) => void;
+  // Icono por nombre de ruta.
+  icons: Record<string, IconName>;
+  // Margen inferior del área segura (`useSafeAreaInsets().bottom`).
+  bottomInset: number;
+};
+
+export function TabBar({
+  state,
+  descriptors,
+  emitter,
+  navigateToTab,
+  icons,
+  bottomInset,
+}: TabBarProps) {
+  return (
+    <View accessibilityRole="tablist" style={[styles.bar, { bottom: bottomInset + spacing.sm2 }]}>
+      {state.routes.map((route, index) => {
+        const selected = state.index === index;
+        const options = descriptors[route.key]?.options;
+        const label = options?.title ?? route.name;
+        const icon = icons[route.name];
+        const onPress = () => {
+          const event = emitter.emit({
+            type: "tabPress",
+            target: route.key,
+            canPreventDefault: true,
+          });
+          if (!selected && !event.defaultPrevented) navigateToTab(route.key);
+        };
+        const color = selected ? colors.accent : colors.textSecondary;
+        return (
+          <Pressable
+            key={route.key}
+            accessibilityRole="tab"
+            testID={`tab-${route.name}`}
+            accessibilityLabel={options?.tabBarAccessibilityLabel ?? label}
+            accessibilityState={{ selected }}
+            onPress={onPress}
+            style={styles.tab}
+          >
+            <View style={[styles.pill, selected && styles.pillSelected]}>
+              {icon ? <Icon name={icon} size={iconSize.tabOnly} color={color} /> : null}
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+// Cápsula flotante: sin ancho completo, con márgenes laterales, redonda y con sombra suave.
+export const styles = StyleSheet.create({
+  bar: {
+    position: "absolute",
+    left: spacing.lg3,
+    right: spacing.lg3,
+    minHeight: layout.tabCapsule,
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: layout.tabCapsule / 2,
+    backgroundColor: colors.white,
+    paddingHorizontal: spacing.sm,
+    ...shadows.raised,
+  },
+  tab: {
+    flex: 1,
+    minHeight: layout.tabCapsule,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pill: {
+    width: layout.tabPill,
+    minHeight: controlHeight.compact,
+    borderRadius: radius.chip,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pillSelected: { backgroundColor: colors.accentLight },
+});

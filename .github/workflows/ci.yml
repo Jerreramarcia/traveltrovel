@@ -66,6 +66,8 @@ jobs:
             exit 1
           }
       - run: pnpm build
+      # La maqueta (solo desarrollo) no puede colarse en el bundle de producción.
+      - run: pnpm --filter @app/mobile check:maqueta
 
   # Contrato de AuthProvider contra la rama `ci-auth` de Neon Auth (ADR 0003). Los secretos los
   # carga el usuario; sin ellos el test se salta con un aviso.

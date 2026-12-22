@@ -1,12 +1,12 @@
-import { Button, Text } from "@app/ui";
+import { Button, colors, spacing, typography } from "@app/ui";
 import { File, Paths } from "expo-file-system";
-import { useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FieldError } from "../identidad";
+import { StyleSheet, Text as NativeText } from "react-native";
+import { FieldError, useGoBack } from "../identidad";
 import { getMyData } from "./api";
-import { SubScreen } from "./ui";
+import { InfoList, SubScreen } from "./ui";
 
 type Phase = "idle" | "busy" | "ready" | "error";
 const FILE_NAME = "traveltrovel-mis-datos.json";
@@ -17,7 +17,7 @@ const FILE_NAME = "traveltrovel-mis-datos.json";
  */
 export function DownloadDataScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack("/ajustes/privacidad");
   const [phase, setPhase] = useState<Phase>("idle");
 
   async function download() {
@@ -51,32 +51,52 @@ export function DownloadDataScreen() {
 
   if (phase === "ready") {
     return (
-      <SubScreen title={t("downloadData.readyTitle")}>
-        <Text>{t("downloadData.readyBody")}</Text>
-        <Button
-          label={t("downloadData.backToPrivacy")}
-          onPress={() => {
-            router.back();
-          }}
-        />
-      </SubScreen>
+      <SubScreen
+        title={t("downloadData.readyTitle")}
+        label={t("settings.done")}
+        subtitle={t("downloadData.readyBody")}
+        badge="download"
+        footer={
+          <Button
+            label={t("downloadData.backToPrivacy")}
+            onPress={() => {
+              goBack();
+            }}
+          />
+        }
+      />
     );
   }
 
   return (
-    <SubScreen title={t("downloadData.title")} subtitle={t("downloadData.subtitle")}>
-      <Text>• {t("downloadData.item1")}</Text>
-      <Text>• {t("downloadData.item2")}</Text>
-      <Text>• {t("downloadData.item3")}</Text>
-      <Text variant="secondary">{t("downloadData.note")}</Text>
-      {phase === "error" ? <FieldError message={t("downloadData.error")} /> : null}
-      <Button
-        label={phase === "busy" ? t("downloadData.busy") : t("downloadData.submit")}
-        disabled={phase === "busy"}
-        onPress={() => {
-          void download();
-        }}
+    <SubScreen
+      title={t("downloadData.title")}
+      label={t("downloadData.label")}
+      subtitle={t("downloadData.subtitle")}
+      gap={spacing.md}
+      footer={
+        <Button
+          label={phase === "busy" ? t("downloadData.busy") : t("downloadData.submit")}
+          disabled={phase === "busy"}
+          onPress={() => {
+            void download();
+          }}
+        />
+      }
+    >
+      <InfoList
+        items={[
+          { icon: "user", text: t("downloadData.item1") },
+          { icon: "file", text: t("downloadData.item2") },
+          { icon: "mail", text: t("downloadData.item3") },
+        ]}
       />
+      <NativeText style={styles.note}>{t("downloadData.note")}</NativeText>
+      {phase === "error" ? <FieldError message={t("downloadData.error")} /> : null}
     </SubScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  note: { ...typography.bodySmall, color: colors.textBody },
+});

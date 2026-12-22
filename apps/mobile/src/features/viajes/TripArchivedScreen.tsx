@@ -1,8 +1,8 @@
+import { Button } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StateScreen } from "../sistema";
-import { WithTrip } from "./ui";
+import { TripScreen, WithTrip } from "./ui";
 import { useReopenTrip } from "./useTrips";
 
 /** «Viaje archivado», con «Deshacer» para reabrirlo. */
@@ -14,26 +14,33 @@ export function TripArchivedScreen({ tripId }: { tripId: string }) {
   return (
     <WithTrip tripId={tripId}>
       {(trip) => (
-        <StateScreen
-          kind="success"
+        <TripScreen
+          back={false}
+          badge="bookmark"
+          label={t("settings.done")}
           title={t("viajes.archived.title")}
-          message={error ?? t("viajes.archived.body", { name: trip.name })}
-          primary={{
-            label: t("viajes.archived.toTrips"),
-            onPress: () => {
-              router.replace("/mis-viajes");
-            },
-          }}
-          secondary={{
-            label: t("viajes.archived.undo"),
-            onPress: () => {
-              setError(null);
-              void reopen().then((result) => {
-                if (result.ok) router.replace(`/viajes/${tripId}/ficha`);
-                else setError(t("viajes.archived.undoError"));
-              });
-            },
-          }}
+          subtitle={error ?? t("viajes.archived.body", { name: trip.name })}
+          footer={
+            <>
+              <Button
+                label={t("viajes.archived.toTrips")}
+                onPress={() => {
+                  router.dismissTo("/mis-viajes");
+                }}
+              />
+              <Button
+                label={t("viajes.archived.undo")}
+                variant="secondary"
+                onPress={() => {
+                  setError(null);
+                  void reopen().then((result) => {
+                    if (result.ok) router.dismissTo(`/viajes/${tripId}/ficha`);
+                    else setError(t("viajes.archived.undoError"));
+                  });
+                }}
+              />
+            </>
+          }
         />
       )}
     </WithTrip>

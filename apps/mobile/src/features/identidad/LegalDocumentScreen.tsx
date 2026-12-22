@@ -1,12 +1,14 @@
-import { Button, Card, Text } from "@app/ui";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { borderWidth, colors, radius, spacing, typography } from "@app/ui";
+import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, Text as NativeText, View } from "react-native";
+import { useGoBack } from "./useGoBack";
 import { AuthScreen } from "./AuthScreen";
 
 /** Muestra «Términos de uso» o «Política de privacidad» (`/legal/:doc`). */
 export function LegalDocumentScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack("/");
   const { doc } = useLocalSearchParams<{ doc?: string }>();
   const privacy = doc === "privacidad";
   const keys = privacy
@@ -20,25 +22,30 @@ export function LegalDocumentScreen() {
         ["legal.terms.s2Title", "legal.terms.s2Body"],
         ["legal.terms.s3Title", "legal.terms.s3Body"],
       ] as const);
+  const title = privacy ? t("legal.privacy.title") : t("legal.terms.title");
   return (
-    <AuthScreen title={privacy ? t("legal.privacy.title") : t("legal.terms.title")}>
-      <Card>
-        <Text variant="heading">{t("legal.provisional")}</Text>
-      </Card>
-      {keys.map(([title, body]) => (
-        <Text key={title}>
-          {t(title)}
-          {"\n"}
-          {t(body)}
-        </Text>
-      ))}
-      <Button
-        label={t("legal.back")}
-        variant="secondary"
-        onPress={() => {
-          router.back();
-        }}
-      />
+    <AuthScreen title={title} subtitle={t("legal.provisional")} onBack={goBack}>
+      <View style={styles.sections}>
+        {keys.map(([sectionTitle, body], index) => (
+          <View key={sectionTitle} style={[styles.section, index < keys.length - 1 && styles.rule]}>
+            <NativeText style={styles.sectionTitle}>{t(sectionTitle)}</NativeText>
+            <NativeText style={styles.sectionBody}>{t(body)}</NativeText>
+          </View>
+        ))}
+      </View>
     </AuthScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  sections: {
+    backgroundColor: colors.white,
+    borderRadius: radius.sm,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
+  section: { gap: spacing.xs, paddingVertical: spacing.md, paddingHorizontal: spacing.xs },
+  rule: { borderBottomColor: colors.border, borderBottomWidth: borderWidth.thin },
+  sectionTitle: { ...typography.bodyStrong, color: colors.text },
+  sectionBody: { ...typography.bodySmall, color: colors.textBody },
+});

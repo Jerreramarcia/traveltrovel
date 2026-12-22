@@ -1,0 +1,312 @@
+import type { Place, Profile, Session, Stop, Travel, Trip } from "./types";
+import { PreferencesSchema } from "@app/contracts/schemas";
+
+// Datos de ejemplo de la maqueta (solo desarrollo web). Imitan los bocetos, no los copian.
+// Los ids son fijos para que las rutas de `comparar.json` sean estables; las fechas se calculan
+// desde «hoy» al arrancar, nunca son fijas.
+
+export const TRIP_IDS = {
+  kioto: "b1000000-0000-4000-8000-000000000001",
+  lisboa: "b1000000-0000-4000-8000-000000000002",
+  oporto: "b1000000-0000-4000-8000-000000000003",
+  archivado: "b1000000-0000-4000-8000-000000000004",
+  largo: "b1000000-0000-4000-8000-000000000005",
+} as const;
+
+/** Paradas del día de hoy de Kioto, en orden. */
+export const KIOTO_STOP_IDS = [
+  "c1000000-0000-4000-8000-000000000001",
+  "c1000000-0000-4000-8000-000000000002",
+  "c1000000-0000-4000-8000-000000000003",
+  "c1000000-0000-4000-8000-000000000004",
+  "c1000000-0000-4000-8000-000000000005",
+] as const;
+/** Paradas de ayer (día 1) de Kioto. */
+export const KIOTO_DAY1_STOP_IDS = [
+  "c1000000-0000-4000-8000-000000000011",
+  "c1000000-0000-4000-8000-000000000012",
+] as const;
+/** Parada con dirección de 120 caracteres, en el viaje de nombre largo. */
+export const LONG_STOP_ID = "c1000000-0000-4000-8000-000000000021";
+
+export const USER_ID = "a1000000-0000-4000-8000-000000000001";
+
+/** 60 caracteres justos (punto 2 de la revisión). */
+export const LONG_TRIP_NAME = "Escapada larga por los templos, jardines y mercados de Kioto";
+export const LONG_ADDRESS =
+  "Calle de las Cuatro Estaciones del Camino Antiguo de Peregrinos, barrio histórico de Higashiyama, Shimogyo, Kioto, Japón";
+
+export const KYOTO_PLACES = {
+  fushimi: place(
+    "Fushimi Inari-taisha",
+    "68 Fukakusa Yabunouchicho, Fushimi Ward, Kioto",
+    34.9671,
+    135.7727,
+  ),
+  kinkakuji: place("Kinkaku-ji", "1 Kinkakujicho, Kita Ward, Kioto", 35.0394, 135.7292),
+  nishiki: place("Mercado Nishiki", "Nishikikoji Dori, Nakagyo Ward, Kioto", 35.005, 135.7649),
+  kiyomizu: place("Kiyomizu-dera", "294 Kiyomizu, Higashiyama Ward, Kioto", 34.9949, 135.785),
+  gion: place("Gion", "Gionmachi Minamigawa, Higashiyama Ward, Kioto", 35.0037, 135.7756),
+  arashiyama: place(
+    "Bosque de bambú de Arashiyama",
+    "Sagaogurayama, Ukyo Ward, Kioto",
+    35.017,
+    135.6713,
+  ),
+} as const;
+
+function place(name: string, address: string | null, lat: number, lng: number): Place {
+  return { name, address, lat, lng, source: "search", ref: null };
+}
+
+export const ESTIMATOR = "maqueta";
+
+/** Traslado a pie de ejemplo (aproximado por distancia en línea recta). */
+export function travelBetween(
+  from: { lat: number; lng: number },
+  to: { lat: number; lng: number },
+): Travel {
+  const dLat = (to.lat - from.lat) * 111_000;
+  const dLng = (to.lng - from.lng) * 91_000;
+  const distanceMeters = Math.round(Math.hypot(dLat, dLng) * 1.25);
+  return {
+    distanceMeters,
+    minutes: Math.max(1, Math.round(distanceMeters / 80)),
+    mode: "walk",
+    estimator: ESTIMATOR,
+  };
+}
+
+const DAY_MS = 86_400_000;
+
+/** `YYYY-MM-DD` de hoy en la zona dada. */
+export function todayIn(timeZone: string, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+type StopSeed = {
+  id: string;
+  place: Place;
+  startTime: string | null;
+  durationMinutes: number | null;
+  notes?: string | null;
+  cost?: number | null;
+};
+
+function buildStops(dayNumber: number, seeds: StopSeed[]): Stop[] {
+  return seeds.map((seed, position) => {
+    const previous = position === 0 ? undefined : seeds[position - 1];
+    return {
+      id: seed.id,
+      dayNumber,
+      position,
+      place: seed.place,
+      startTime: seed.startTime,
+      durationMinutes: seed.durationMinutes,
+      estimatedCost:
+        seed.cost == null ? null : { amountMinor: seed.cost, currency: "JPY" as const },
+      notes: seed.notes ?? null,
+      travelFromPrevious: previous === undefined ? null : travelBetween(previous.place, seed.place),
+    };
+  });
+}
+
+type TripSeed = {
+  id: string;
+  name: string;
+  destination: Place;
+  timeZone: string;
+  startDate: string;
+  endDate: string;
+  archived: boolean;
+  stopsByDay: Record<number, StopSeed[]>;
+};
+
+export type TripRecord = Trip;
+
+/** Días del viaje con sus paradas; los días sin paradas quedan vacíos. */
+export function buildTrip(seed: TripSeed, now: Date = new Date()): Trip {
+  const dayCount =
+    Math.round(
+      (Date.parse(`${seed.endDate}T00:00:00Z`) - Date.parse(`${seed.startDate}T00:00:00Z`)) /
+        DAY_MS,
+    ) + 1;
+  const days = Array.from({ length: dayCount }, (_, index) => ({
+    dayNumber: index + 1,
+    date: addDays(seed.startDate, index),
+    stops: buildStops(index + 1, seed.stopsByDay[index + 1] ?? []),
+  }));
+  const today = todayIn(seed.timeZone, now);
+  const status = seed.endDate < today ? "past" : seed.startDate > today ? "upcoming" : "ongoing";
+  return {
+    id: seed.id,
+    name: seed.name,
+    destination: seed.destination,
+    timeZone: seed.timeZone,
+    startDate: seed.startDate,
+    endDate: seed.endDate,
+    status,
+    archived: seed.archived,
+    dayCount,
+    stopCount: days.reduce((sum, day) => sum + day.stops.length, 0),
+    days,
+  } satisfies Trip;
+}
+
+export function fixtureTrips(now: Date = new Date()): Trip[] {
+  const tokyo = todayIn("Asia/Tokyo", now);
+  const kyoto = KYOTO_PLACES;
+  const [s1, s2, s3, s4, s5] = KIOTO_STOP_IDS;
+  const [y1, y2] = KIOTO_DAY1_STOP_IDS;
+  return [
+    buildTrip(
+      {
+        id: TRIP_IDS.kioto,
+        name: "Kioto",
+        destination: place("Kioto", "Prefectura de Kioto, Japón", 35.0116, 135.7681),
+        timeZone: "Asia/Tokyo",
+        startDate: addDays(tokyo, -1),
+        endDate: addDays(tokyo, 2),
+        archived: false,
+        stopsByDay: {
+          1: [
+            { id: y1, place: kyoto.arashiyama, startTime: "10:00", durationMinutes: 120 },
+            { id: y2, place: kyoto.gion, startTime: "18:30", durationMinutes: 90 },
+          ],
+          2: [
+            {
+              id: s1,
+              place: kyoto.fushimi,
+              startTime: "08:30",
+              durationMinutes: 90,
+              notes: "Subir antes de que lleguen los grupos.",
+            },
+            { id: s2, place: kyoto.kinkakuji, startTime: "11:00", durationMinutes: 60, cost: 500 },
+            { id: s3, place: kyoto.nishiki, startTime: "13:00", durationMinutes: 75, cost: 2500 },
+            { id: s4, place: kyoto.kiyomizu, startTime: "16:00", durationMinutes: 90, cost: 400 },
+            { id: s5, place: kyoto.gion, startTime: "19:00", durationMinutes: 120 },
+          ],
+        },
+      },
+      now,
+    ),
+    buildTrip(
+      {
+        id: TRIP_IDS.lisboa,
+        name: "Lisboa",
+        destination: place("Lisboa", "Lisboa, Portugal", 38.7223, -9.1393),
+        timeZone: "Europe/Lisbon",
+        startDate: addDays(todayIn("Europe/Lisbon", now), 58),
+        endDate: addDays(todayIn("Europe/Lisbon", now), 62),
+        archived: false,
+        stopsByDay: {},
+      },
+      now,
+    ),
+    buildTrip(
+      {
+        id: TRIP_IDS.oporto,
+        name: "Oporto",
+        destination: place("Oporto", "Oporto, Portugal", 41.1579, -8.6291),
+        timeZone: "Europe/Lisbon",
+        startDate: addDays(todayIn("Europe/Lisbon", now), -40),
+        endDate: addDays(todayIn("Europe/Lisbon", now), -37),
+        archived: false,
+        stopsByDay: {
+          1: [
+            {
+              id: "c1000000-0000-4000-8000-000000000031",
+              place: place("Librería Lello", "R. das Carmelitas 144, Oporto", 41.1469, -8.6149),
+              startTime: "10:00",
+              durationMinutes: 60,
+            },
+          ],
+        },
+      },
+      now,
+    ),
+    buildTrip(
+      {
+        id: TRIP_IDS.archivado,
+        name: "Roma",
+        destination: place("Roma", "Roma, Italia", 41.9028, 12.4964),
+        timeZone: "Europe/Rome",
+        startDate: addDays(todayIn("Europe/Rome", now), -200),
+        endDate: addDays(todayIn("Europe/Rome", now), -196),
+        archived: true,
+        stopsByDay: {},
+      },
+      now,
+    ),
+    buildTrip(
+      {
+        id: TRIP_IDS.largo,
+        name: LONG_TRIP_NAME,
+        destination: place("Kioto", "Prefectura de Kioto, Japón", 35.0116, 135.7681),
+        timeZone: "Asia/Tokyo",
+        startDate: addDays(tokyo, 20),
+        endDate: addDays(tokyo, 22),
+        archived: false,
+        stopsByDay: {
+          1: [
+            {
+              id: LONG_STOP_ID,
+              place: place(
+                "Casa de té tradicional Ichiriki Ochaya",
+                LONG_ADDRESS,
+                35.0036,
+                135.7747,
+              ),
+              startTime: "12:00",
+              durationMinutes: 90,
+            },
+          ],
+        },
+      },
+      now,
+    ),
+  ];
+}
+
+export function fixtureProfile(now: Date = new Date()): Profile {
+  return {
+    id: USER_ID,
+    username: "marta.ruiz",
+    name: "Marta Ruiz",
+    email: "marta.ruiz@example.com",
+    bio: "Viajera de fin de semana y de mochila larga.",
+    city: "Madrid",
+    language: "es",
+    currency: "EUR",
+    onboardingCompleted: true,
+    preferences: PreferencesSchema.parse({}),
+    createdAt: now.toISOString(),
+  };
+}
+
+export function fixtureSession(now: Date = new Date()): Session {
+  return {
+    accessToken: "maqueta-access",
+    accessTokenExpiresAt: new Date(now.getTime() + 365 * DAY_MS).toISOString(),
+    refreshToken: "maqueta-refresh",
+    user: { id: USER_ID, emailVerified: true },
+    isNewUser: false,
+  };
+}
+
+/** Resultados fijos de `lugares`, siempre en Kioto. */
+export const KYOTO_SEARCH_RESULTS: Place[] = [
+  KYOTO_PLACES.fushimi,
+  KYOTO_PLACES.kiyomizu,
+  KYOTO_PLACES.nishiki,
+  KYOTO_PLACES.gion,
+];

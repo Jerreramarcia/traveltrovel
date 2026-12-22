@@ -1,8 +1,7 @@
-import { Button } from "@app/ui";
-import { useRouter } from "expo-router";
+import { Button, spacing } from "@app/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { authErrorKey, Checkbox, FieldError } from "../identidad";
+import { authErrorKey, Checkbox, FieldError, useGoBack } from "../identidad";
 import type { Profile } from "./api";
 import { SubScreen, WithProfile } from "./ui";
 import { useSaveProfile } from "./useProfile";
@@ -19,25 +18,56 @@ const KEYS = [
 export function NotificationsScreen() {
   const { t } = useTranslation();
   return (
-    <SubScreen title={t("notificationsScreen.title")}>
-      <WithProfile>{(profile) => <Form initial={profile.preferences.notifications} />}</WithProfile>
-    </SubScreen>
+    <WithProfile title={t("notificationsScreen.title")}>
+      {(profile) => <Form initial={profile.preferences.notifications} />}
+    </WithProfile>
   );
 }
 
+// Los que llevan una segunda línea en el boceto.
+const HINTS = {
+  tripExpenses: "notificationsScreen.tripExpensesHint",
+  bookings: "notificationsScreen.bookingsHint",
+  salesAndReviews: "notificationsScreen.salesAndReviewsHint",
+} as const;
+
 function Form({ initial }: { initial: Notifications }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack("/ajustes");
   const save = useSaveProfile();
   const [values, setValues] = useState<Notifications>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <>
+    <SubScreen
+      title={t("notificationsScreen.title")}
+      gap={spacing.sm}
+      footer={
+        <Button
+          label={t("settings.save")}
+          disabled={busy}
+          onPress={() => {
+            setBusy(true);
+            setError(null);
+            void save({ preferences: { notifications: values } })
+              .then((result) => {
+                if (result.ok) goBack();
+                else setError(t(authErrorKey(result)));
+              })
+              .finally(() => {
+                setBusy(false);
+              });
+          }}
+        />
+      }
+    >
       {KEYS.map((key) => (
         <Checkbox
           key={key}
+          card
+          tall
           label={t(`notificationsScreen.${key}`)}
+          {...(key in HINTS ? { description: t(HINTS[key as keyof typeof HINTS]) } : {})}
           checked={values[key]}
           onChange={(checked) => {
             setValues((previous) => ({ ...previous, [key]: checked }));
@@ -45,22 +75,6 @@ function Form({ initial }: { initial: Notifications }) {
         />
       ))}
       {error !== null ? <FieldError message={error} /> : null}
-      <Button
-        label={t("settings.save")}
-        disabled={busy}
-        onPress={() => {
-          setBusy(true);
-          setError(null);
-          void save({ preferences: { notifications: values } })
-            .then((result) => {
-              if (result.ok) router.back();
-              else setError(t(authErrorKey(result)));
-            })
-            .finally(() => {
-              setBusy(false);
-            });
-        }}
-      />
-    </>
+    </SubScreen>
   );
 }

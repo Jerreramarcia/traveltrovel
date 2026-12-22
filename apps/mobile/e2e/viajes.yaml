@@ -3,23 +3,37 @@
 # por variables, nunca en el repo:
 #   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> apps/mobile/e2e/viajes.yaml
 # Se ejecuta a mano contra un build de staging. No corre en el CI (no hay dispositivo en el plan
-# gratuito) y queda aplazado, como `cuenta.yaml`, hasta tener un Android. Los selectores de fecha
-# dependen del selector nativo del dispositivo: ajústalos al ejecutarlo por primera vez.
+# gratuito) y queda aplazado, como `cuenta.yaml`, hasta tener un Android. Las fechas se eligen en el
+# calendario de rango (toque en la ida y luego en la vuelta); cada día tiene una etiqueta larga
+# («lunes 4 de enero de 2027»), por eso se tocan por expresión regular.
 appId: com.jerreramarcia.viajes
 ---
 - launchApp:
     clearState: true
-- tapOn: "Perfil"
+- tapOn:
+    id: "tab-perfil"
 - tapOn: "Entrar o crear cuenta"
 - tapOn: "Correo"
 - inputText: ${EMAIL}
 - tapOn: "Contraseña"
 - inputText: ${PASSWORD}
 - hideKeyboard
-- tapOn: "Entrar"
+- tapOn:
+    id: "login-submit"
 # Crear un viaje
-- tapOn: "Mis viajes"
-- tapOn: "Nuevo viaje"
+- tapOn:
+    id: "tab-mis-viajes"
+# Con la lista vacía solo está el botón del estado vacío; con viajes, la acción de la cabecera.
+- runFlow:
+    when:
+      visible: "Añadir un viaje"
+    commands:
+      - tapOn: "Añadir un viaje"
+- runFlow:
+    when:
+      notVisible: "Añadir un viaje"
+    commands:
+      - tapOn: "Nuevo viaje"
 - tapOn: "Añadir mi propio viaje"
 - tapOn: "Nombre del viaje"
 - inputText: "Viaje de prueba Maestro"
@@ -29,10 +43,12 @@ appId: com.jerreramarcia.viajes
 - pressKey: Enter
 - assertVisible: "© OpenStreetMap · Búsqueda: Nominatim"
 - tapOn: "Kioto.*"
-- tapOn: "Inicio.*"
-- tapOn: "OK"
-- tapOn: "Fin.*"
-- tapOn: "OK"
+# Fechas: mes siguiente (siempre futuro), día 10 de ida y día 15 de vuelta.
+- scrollUntilVisible:
+    element: "Mes siguiente"
+- tapOn: "Mes siguiente"
+- tapOn: ".* 10 de .* de [0-9]{4}"
+- tapOn: ".* 15 de .* de [0-9]{4}"
 - tapOn: "Guardar viaje"
 # Itinerario del viaje recién creado
 - assertVisible: "Viaje de prueba Maestro"
@@ -54,12 +70,13 @@ appId: com.jerreramarcia.viajes
 - tapOn: "Volver"
 # Archivar y reabrir
 - tapOn: "Ficha del viaje"
-- tapOn: "Archivar viaje"
+- tapOn: "Archivar viaje.*"
 - assertVisible: "¿Archivar.*"
-- tapOn: "Archivar viaje"
+- tapOn:
+    id: "archive-submit"
 - assertVisible: "Viaje archivado"
 - tapOn: "Ir a Mis viajes"
 - tapOn: "Archivados"
 - tapOn: "Viaje de prueba Maestro.*"
-- tapOn: "Reabrir viaje"
-- assertNotVisible: "Reabrir viaje"
+- tapOn: "Reabrir viaje.*"
+- assertNotVisible: "Reabrir viaje.*"

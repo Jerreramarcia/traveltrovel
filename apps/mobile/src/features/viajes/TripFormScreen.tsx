@@ -1,59 +1,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { daysBetween } from "@app/shared";
-import { Button } from "@app/ui";
+import { Button, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
-import { FieldError, FormTextField } from "../identidad";
+import { FieldError, FormTextField, useGoBack } from "../identidad";
 import type { Place, Trip, TripPatch } from "./api";
-import { DateField } from "./DateField";
+import { DateRangeField } from "./DateRangeField";
 import { DestinationPicker } from "./DestinationPicker";
 import { listDays } from "./tripDates";
-import { TripFrame, WithTrip } from "./ui";
+import { tripFormSchema, type TripFormInput, type TripFormOutput } from "./tripFormSchema";
+import { TripScreen, WithTrip } from "./ui";
 import { useCreateTrip, useUpdateTrip } from "./useTrips";
 import { uuidv7 } from "./uuid";
 
-const MAX_DAYS = 90;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-// Los mensajes de error son claves de `viajes.form.*`: el formulario las traduce.
-const schema = z
-  .object({
-    name: z.string().trim().min(1, "nameInvalid").max(80, "nameInvalid"),
-    // `z.any` y no `z.custom`: este no aborta, así el error de fechas sale a la vez que el del destino.
-    destination: z
-      .any()
-      .refine((value) => typeof value === "object" && value !== null, "destinationRequired")
-      .transform((value) => value as Place),
-    startDate: z
-      .string()
-      .trim()
-      .pipe(z.iso.date({ error: "dateInvalid" })),
-    endDate: z
-      .string()
-      .trim()
-      .pipe(z.iso.date({ error: "dateInvalid" })),
-  })
-  .check((ctx) => {
-    const { startDate, endDate } = ctx.value;
-    // Solo se comparan fechas bien escritas; las demás ya llevan su propio error.
-    if (!DATE.test(startDate.trim()) || !DATE.test(endDate.trim())) return;
-    const days = daysBetween(startDate.trim(), endDate.trim()) + 1;
-    if (days < 1) {
-      ctx.issues.push({
-        code: "custom",
-        input: endDate,
-        path: ["endDate"],
-        message: "endBeforeStart",
-      });
-    } else if (days > MAX_DAYS) {
-      ctx.issues.push({ code: "custom", input: endDate, path: ["endDate"], message: "tooLong" });
-    }
-  });
-type Input = z.input<typeof schema>;
-type Output = z.output<typeof schema>;
+type Input = TripFormInput;
+type Output = TripFormOutput;
 
 const samePlace = (a: Place, b: Place) =>
   a.name === b.name &&
@@ -72,6 +34,7 @@ export function TripFormScreen({ tripId }: { tripId?: string }) {
 function TripForm({ trip }: { trip?: Trip }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack(trip === undefined ? "/mis-viajes" : `/viajes/${trip.id}/ficha`);
   const create = useCreateTrip();
   const update = useUpdateTrip(trip?.id ?? "");
   // El mismo `id` en cada intento: si el envío se repite, la API no duplica el viaje.
@@ -80,10 +43,9 @@ function TripForm({ trip }: { trip?: Trip }) {
   const {
     control,
     handleSubmit,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<Input, unknown, Output>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(tripFormSchema),
     defaultValues: {
       name: trip?.name ?? "",
       destination: trip?.destination,
@@ -91,7 +53,6 @@ function TripForm({ trip }: { trip?: Trip }) {
       endDate: trip?.endDate ?? "",
     },
   });
-  const startDate = watch("startDate");
   const message = (error: { message?: string } | undefined) =>
     error?.message === undefined ? undefined : t(`viajes.form.${error.message as "nameInvalid"}`);
 
@@ -115,12 +76,12 @@ function TripForm({ trip }: { trip?: Trip }) {
     if (values.startDate !== trip.startDate) patch.startDate = values.startDate;
     if (values.endDate !== trip.endDate) patch.endDate = values.endDate;
     if (Object.keys(patch).length === 0) {
-      router.back();
+      goBack();
       return;
     }
     const result = await update(patch);
     if (result.ok) {
-      router.back();
+      goBack();
       return;
     }
     const days = result.details?.["days"];
@@ -134,12 +95,18 @@ function TripForm({ trip }: { trip?: Trip }) {
   });
 
   return (
-    <TripFrame
-      title={t(trip === undefined ? "viajes.form.createTitle" : "viajes.form.editTitle")}
-      exitLabel={t("viajes.form.cancel")}
-      onExit={() => {
-        router.back();
-      }}
+    <TripScreen
+      label={t(trip === undefined ? "viajes.form.createTitle" : "viajes.form.editTitle")}
+      gap={spacing.md2}
+      footer={
+        <Button
+          label={t("viajes.form.submit")}
+          disabled={isSubmitting}
+          onPress={() => {
+            void submit();
+          }}
+        />
+      }
     >
       <FormTextField
         control={control}
@@ -161,38 +128,25 @@ function TripForm({ trip }: { trip?: Trip }) {
       <Controller
         control={control}
         name="startDate"
-        render={({ field }) => (
-          <DateField
-            label={t("viajes.form.start")}
-            placeholder={t("viajes.form.pickDate")}
-            value={field.value}
-            onChange={field.onChange}
-            error={message(errors.startDate)}
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="endDate"
-        render={({ field }) => (
-          <DateField
-            label={t("viajes.form.end")}
-            placeholder={t("viajes.form.pickDate")}
-            value={field.value}
-            onChange={field.onChange}
-            minimum={startDate}
-            error={message(errors.endDate)}
+        render={({ field: startField }) => (
+          <Controller
+            control={control}
+            name="endDate"
+            render={({ field: endField }) => (
+              <DateRangeField
+                start={startField.value}
+                end={endField.value}
+                onChange={(start, end) => {
+                  startField.onChange(start);
+                  endField.onChange(end);
+                }}
+                errors={[message(errors.startDate), message(errors.endDate)]}
+              />
+            )}
           />
         )}
       />
       {formError !== null ? <FieldError message={formError} /> : null}
-      <Button
-        label={t("viajes.form.submit")}
-        disabled={isSubmitting}
-        onPress={() => {
-          void submit();
-        }}
-      />
-    </TripFrame>
+    </TripScreen>
   );
 }

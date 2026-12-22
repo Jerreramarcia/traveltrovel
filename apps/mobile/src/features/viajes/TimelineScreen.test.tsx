@@ -71,6 +71,13 @@ describe("TimelineScreen", () => {
     expect(screen.queryByText("Fushimi Inari")).toBeNull();
   });
 
+  it("has exactly one header: the trip name", async () => {
+    installFakeApi({ [route]: () => reply(200, trip()) });
+    await renderApp(<TimelineScreen tripId={TRIP_ID} dayNumber={1} />);
+    await screen.findByText("Desayuno en Nishiki");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+  });
+
   it("adds the day's approximate cost per currency", async () => {
     installFakeApi({ [route]: () => reply(200, trip()) });
     await renderApp(<TimelineScreen tripId={TRIP_ID} dayNumber={1} />);

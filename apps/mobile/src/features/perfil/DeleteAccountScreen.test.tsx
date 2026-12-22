@@ -16,6 +16,7 @@ const mockRouter = {
   push: jest.fn(),
   replace: jest.fn(),
   back: jest.fn(),
+  canGoBack: () => true,
   canDismiss: jest.fn(() => true),
   dismissAll: jest.fn(),
 };
@@ -83,6 +84,19 @@ describe("DeleteAccountScreen", () => {
       await screen.findByText("No hemos podido conectar con el servidor. Inténtalo de nuevo."),
     ).toBeTruthy();
     expect(await sessionStore.load()).not.toBeNull();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it("keeps the button disabled until the box is checked, even with ELIMINAR typed", async () => {
+    await renderApp(<DeleteAccountScreen />);
+    await fillConfirmation("ELIMINAR", false);
+    expect(isDisabled(deleteButton())).toBe(true);
+  });
+
+  it("«Cancelar» vuelve atrás sin borrar nada", async () => {
+    await renderApp(<DeleteAccountScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 });

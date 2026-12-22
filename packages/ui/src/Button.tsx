@@ -1,43 +1,127 @@
-import { Pressable, StyleSheet, Text as NativeText } from "react-native";
-import { colors, controlHeight, fonts, radius, spacing } from "./tokens";
+import type { ReactNode } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { Icon } from "./Icon";
+import type { IconName } from "./icons";
+import {
+  borderWidth,
+  colors,
+  controlHeight,
+  iconSize,
+  radius,
+  spacing,
+  typography,
+} from "./tokens";
 
 export type ButtonProps = {
   label: string;
   onPress: () => void;
-  variant?: "primary" | "secondary";
+  // `onDark` es el botón de borde y letra blancos sobre fondo oscuro («Saltar» en «Hoy»);
+  // `dark` y `light` son los botones de proveedor del acceso (Apple, Google); `compact` son las
+  // acciones secundarias de 40 («Reenviar código»), con la zona táctil ampliada a 44.
+  variant?: "primary" | "secondary" | "danger" | "text" | "dark" | "light" | "onDark";
+  size?: "default" | "compact";
+  icon?: IconName;
+  // Logotipo de marca a la izquierda de la etiqueta (no es un icono de línea).
+  leading?: ReactNode;
   disabled?: boolean;
+  loading?: boolean;
+  accessibilityLabel?: string;
+  // Identificador para las pruebas de extremo a extremo (Maestro) cuando la etiqueta se repite.
+  testID?: string;
 };
 
-export function Button({ label, onPress, variant = "primary", disabled = false }: ButtonProps) {
+const labelColor = {
+  primary: colors.white,
+  secondary: colors.text,
+  danger: colors.danger,
+  text: colors.accent,
+  dark: colors.white,
+  light: colors.text,
+  onDark: colors.white,
+} as const;
+
+// Zona táctil extra de la acción compacta (40) hasta los 44 mínimos.
+const compactHitSlop = (controlHeight.min - controlHeight.compact) / 2;
+
+export function Button({
+  label,
+  onPress,
+  variant = "primary",
+  size = "default",
+  icon,
+  leading,
+  disabled = false,
+  loading = false,
+  accessibilityLabel,
+  testID,
+}: ButtonProps) {
+  const inactive = disabled || loading;
+  const color = labelColor[variant];
+  const compact = size === "compact";
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      {...(testID === undefined ? {} : { testID })}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      disabled={inactive}
       onPress={onPress}
-      style={[styles.base, styles[variant], disabled && styles.disabled]}
+      hitSlop={compact ? { top: compactHitSlop, bottom: compactHitSlop } : undefined}
+      style={[styles.base, styles[variant], compact && styles.compact, disabled && styles.disabled]}
     >
-      <NativeText
-        style={[styles.label, variant === "primary" ? styles.labelPrimary : styles.labelSecondary]}
-      >
-        {label}
-      </NativeText>
+      {loading ? (
+        <ActivityIndicator testID="button-loading" color={color} />
+      ) : (
+        <View style={styles.content}>
+          {leading}
+          {icon ? (
+            <View testID="button-icon">
+              <Icon
+                name={icon}
+                size={compact ? iconSize.action : variant === "text" ? iconSize.text : iconSize.row}
+                color={color}
+              />
+            </View>
+          ) : null}
+          <NativeText
+            style={[variant === "text" || compact ? styles.labelText : styles.label, { color }]}
+            numberOfLines={2}
+          >
+            {label}
+          </NativeText>
+        </View>
+      )}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   base: {
     minHeight: controlHeight.default,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.xl,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg2,
     alignItems: "center",
     justifyContent: "center",
   },
-  primary: { backgroundColor: colors.accent },
-  secondary: { backgroundColor: colors.accentLight, borderColor: colors.border, borderWidth: 1 },
+  primary: { backgroundColor: colors.cta },
+  secondary: { borderColor: colors.text, borderWidth: borderWidth.strong },
+  danger: { borderColor: colors.danger, borderWidth: borderWidth.strong },
+  text: { minHeight: controlHeight.min },
+  dark: { backgroundColor: colors.black },
+  onDark: { borderColor: colors.white, borderWidth: borderWidth.strong },
+  light: {
+    backgroundColor: colors.white,
+    borderColor: colors.border,
+    borderWidth: borderWidth.thin,
+  },
+  compact: { minHeight: controlHeight.compact, paddingHorizontal: spacing.md2 },
   disabled: { opacity: 0.5 },
-  label: { fontFamily: fonts.body, fontSize: 16, fontWeight: "600" },
-  labelPrimary: { color: "#FFFFFF" },
-  labelSecondary: { color: colors.accent },
+  content: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  label: { ...typography.bodyStrong, textAlign: "center", flexShrink: 1 },
+  labelText: { ...typography.label, textAlign: "center", flexShrink: 1 },
 });

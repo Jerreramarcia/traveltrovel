@@ -1,6 +1,15 @@
 import { nowInZone } from "@app/shared";
-import { Button, colors, fonts, radius, spacing, Text } from "@app/ui";
-import { useRouter } from "expo-router";
+import {
+  Button,
+  colors,
+  coverGradientFor,
+  coverGradientPoints,
+  radius,
+  spacing,
+  Text,
+  typography,
+} from "@app/ui";
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
@@ -11,7 +20,7 @@ import { openInMaps } from "./openInMaps";
 import { leaveInMinutes, pickNowAndNext } from "./today";
 import { tripPhase } from "./tripDates";
 import { useDeviceLocation } from "./useDeviceLocation";
-import { TripFrame, WithTrip } from "./ui";
+import { TripScreen, WithTrip } from "./ui";
 import { useTravel } from "./useTrips";
 
 const CLOCK_TICK_MS = 30_000;
@@ -37,34 +46,27 @@ export function TodayScreen({ tripId }: { tripId: string }) {
 
 function Today({ trip }: { trip: Trip }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const now = useNow();
   const { day } = tripPhase(trip, now);
-  const exit = {
-    exitLabel: t("viajes.today.back"),
-    onExit: () => {
-      router.back();
-    },
-  };
   if (day === null) {
     return (
-      <TripFrame title={t("viajes.today.title")} {...exit}>
+      <TripScreen label={trip.name} title={t("viajes.today.title")} titleSize="largeTitle">
         <Text>{t("viajes.today.notOngoingTitle")}</Text>
         <Text variant="secondary">
           {t("viajes.today.notOngoingBody", { place: trip.destination.name })}
         </Text>
-      </TripFrame>
+      </TripScreen>
     );
   }
   const stops = trip.days.find((d) => d.dayNumber === day)?.stops ?? [];
   return (
-    <TripFrame
+    <TripScreen
+      label={t("viajes.today.subtitle", { trip: trip.name, day })}
       title={t("viajes.today.title")}
-      subtitle={t("viajes.today.subtitle", { trip: trip.name, day })}
-      {...exit}
+      titleSize="largeTitle"
     >
       <TodayDay stops={stops} time={nowInZone(trip.timeZone, now).time} />
-    </TripFrame>
+    </TripScreen>
   );
 }
 
@@ -111,19 +113,21 @@ function TodayDay({ stops, time }: { stops: Stop[]; time: string }) {
           }}
         />
       ) : null}
-      <View style={styles.card}>
-        <NativeText style={styles.label}>{t("viajes.today.now", { time })}</NativeText>
+      <View style={styles.nowCard}>
+        <NativeText style={styles.eyebrow}>{t("viajes.today.now", { time })}</NativeText>
         {current === null ? (
-          <Text variant="secondary">{t("viajes.today.nothingNow")}</Text>
+          <NativeText style={styles.nowMeta}>{t("viajes.today.nothingNow")}</NativeText>
         ) : (
           <>
-            <NativeText style={styles.name}>{current.place.name}</NativeText>
-            <NativeText style={styles.meta}>
-              {formatStopTime(current.startTime, current.durationMinutes)}
-            </NativeText>
+            <View style={styles.nowText}>
+              <NativeText style={styles.nowName}>{current.place.name}</NativeText>
+              <NativeText style={styles.nowMeta}>
+                {formatStopTime(current.startTime, current.durationMinutes)}
+              </NativeText>
+            </View>
             <Button
               label={t("viajes.today.skip")}
-              variant="secondary"
+              variant="onDark"
               onPress={() => {
                 setSkipped((previous) => new Set(previous).add(current.id));
               }}
@@ -131,63 +135,82 @@ function TodayDay({ stops, time }: { stops: Stop[]; time: string }) {
           </>
         )}
       </View>
-      <View style={styles.card}>
-        <NativeText style={styles.label}>{t("viajes.today.next")}</NativeText>
-        {next === null ? (
-          <Text variant="secondary">{t("viajes.today.nothingNext")}</Text>
-        ) : (
-          <>
-            <NativeText style={styles.name}>{next.place.name}</NativeText>
-            <NativeText style={styles.meta}>
-              {formatStopTime(next.startTime, next.durationMinutes)}
-            </NativeText>
-            {travel !== null ? (
-              <>
-                <NativeText style={styles.meta}>
-                  {formatTravel(travel, { alwaysMinutes: true })}
-                </NativeText>
-                {next.startTime !== null ? (
-                  <NativeText style={styles.leave}>
-                    {leaveText(
-                      leaveInMinutes(time, next.startTime, travel.minutes),
-                      next.startTime,
-                    )}
-                  </NativeText>
-                ) : null}
-              </>
-            ) : null}
-            <Button
-              label={t("viajes.today.openMaps")}
-              variant="secondary"
-              onPress={() => {
-                void openInMaps(next.place);
-              }}
+      <NativeText style={styles.sectionLabel}>{t("viajes.today.next")}</NativeText>
+      {next === null ? (
+        <Text variant="secondary">{t("viajes.today.nothingNext")}</Text>
+      ) : (
+        <View style={styles.nextCard}>
+          <View style={styles.nextRow}>
+            <LinearGradient
+              colors={coverGradientFor(next.id)}
+              start={coverGradientPoints.start}
+              end={coverGradientPoints.end}
+              style={styles.thumb}
             />
-          </>
-        )}
-      </View>
+            <View style={styles.nextText}>
+              <NativeText style={styles.time}>
+                {formatStopTime(next.startTime, next.durationMinutes)}
+              </NativeText>
+              <NativeText style={styles.name}>{next.place.name}</NativeText>
+            </View>
+          </View>
+          {travel !== null ? (
+            <View style={styles.travel}>
+              <NativeText style={styles.meta}>
+                {formatTravel(travel, { alwaysMinutes: true })}
+              </NativeText>
+              {next.startTime !== null ? (
+                <NativeText style={styles.leave}>
+                  {leaveText(leaveInMinutes(time, next.startTime, travel.minutes), next.startTime)}
+                </NativeText>
+              ) : null}
+            </View>
+          ) : null}
+          <Button
+            label={t("viajes.today.openMaps")}
+            onPress={() => {
+              void openInMaps(next.place);
+            }}
+          />
+        </View>
+      )}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: spacing.sm,
+  nowCard: {
+    gap: spacing.md,
     padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
+    borderRadius: radius.chip,
+    backgroundColor: colors.text,
   },
-  label: {
-    fontFamily: fonts.body,
-    fontSize: 12.5,
-    fontWeight: "700",
-    letterSpacing: 0.5,
+  eyebrow: {
+    ...typography.eyebrow,
     textTransform: "uppercase",
-    color: colors.accent,
+    color: colors.onDarkAccent,
   },
-  name: { fontFamily: fonts.body, fontSize: 17, fontWeight: "700", color: colors.text },
-  meta: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-  leave: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.text },
+  nowText: { gap: spacing.xxs },
+  nowName: { ...typography.heading, color: colors.white },
+  nowMeta: { ...typography.bodySmall, color: colors.onDarkMuted },
+  sectionLabel: {
+    ...typography.labelSmall,
+    textTransform: "uppercase",
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
+  },
+  nextCard: {
+    gap: spacing.md,
+    padding: spacing.sm2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.white,
+  },
+  nextRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  thumb: { width: spacing.xl * 2, height: spacing.xl * 2, borderRadius: spacing.sm2 },
+  nextText: { flex: 1 },
+  time: { ...typography.captionTinyStrong, color: colors.accent },
+  name: { ...typography.bodyStrong, color: colors.text },
+  travel: { gap: spacing.xxs },
+  meta: { ...typography.secondary, color: colors.textSecondary },
+  leave: { ...typography.label, color: colors.text },
 });

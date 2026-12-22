@@ -1,16 +1,30 @@
-import { Button, colors, fonts, radius, spacing, Text } from "@app/ui";
-import { useRouter } from "expo-router";
+import {
+  borderWidth,
+  Button,
+  colors,
+  controlHeight,
+  coverGradientFor,
+  coverGradientPoints,
+  Icon,
+  iconSize,
+  layout,
+  radius,
+  spacing,
+  Text,
+  typography,
+} from "@app/ui";
+import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError, TextAction } from "../identidad";
+import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
+import { FieldError, TextAction, useGoBack } from "../identidad";
 import { StateScreen } from "../sistema";
 import type { Stop, Trip } from "./api";
 import { formatDuration, formatMoney, formatStopTime, formatTravel } from "./format";
 import { DayTabs } from "./ItineraryParts";
 import { openInMaps } from "./openInMaps";
 import { StopForm } from "./StopForm";
-import { TripFrame, WithTrip } from "./ui";
+import { WithTrip } from "./ui";
 import { useDeleteStop, useMoveStop } from "./useTrips";
 
 /** Tarjeta de una parada: sus datos, abrirla en Mapas, editarla, moverla de día o eliminarla. */
@@ -20,7 +34,7 @@ export function StopCardScreen({ tripId, stopId }: { tripId: string; stopId: str
 
 function Card({ trip, stopId }: { trip: Trip; stopId: string }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack(`/viajes/${trip.id}`);
   const day = trip.days.find((d) => d.stops.some((s) => s.id === stopId));
   const stop = day?.stops.find((s) => s.id === stopId);
   if (day === undefined || stop === undefined) {
@@ -32,7 +46,7 @@ function Card({ trip, stopId }: { trip: Trip; stopId: string }) {
         primary={{
           label: t("viajes.stop.back"),
           onPress: () => {
-            router.back();
+            goBack();
           },
         }}
       />
@@ -54,7 +68,7 @@ function StopDetails({
   total: number;
 }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack(`/viajes/${trip.id}`);
   const move = useMoveStop(trip.id);
   const remove = useDeleteStop(trip.id);
   const [editing, setEditing] = useState(false);
@@ -89,96 +103,139 @@ function StopDetails({
   const confirmDelete = async () => {
     setError(null);
     const result = await remove(stop.id);
-    if (result.ok) router.back();
+    if (result.ok) goBack();
     else setError("delete");
   };
 
   return (
-    <TripFrame
-      title={stop.place.name}
-      subtitle={t("viajes.stop.position", { day: stop.dayNumber, index: index + 1, total })}
-      exitLabel={t("viajes.stop.back")}
-      onExit={() => {
-        router.back();
-      }}
-    >
-      {editing ? (
-        <StopForm
-          trip={trip}
-          stop={stop}
-          onSaved={() => {
-            setEditing(false);
-          }}
-        />
-      ) : (
-        <>
-          <View style={styles.card}>
-            {lines.map((line) => (
-              <NativeText key={line} style={styles.line}>
-                {line}
-              </NativeText>
-            ))}
-            {stop.place.address !== null ? (
-              <NativeText style={styles.secondary}>{stop.place.address}</NativeText>
-            ) : null}
-            {stop.travelFromPrevious !== null ? (
-              <NativeText style={styles.secondary}>
-                {formatTravel(stop.travelFromPrevious)}
-              </NativeText>
-            ) : null}
-            {stop.notes !== null ? (
-              <NativeText style={styles.notes}>{stop.notes}</NativeText>
-            ) : null}
-          </View>
-          <Button label={t("viajes.stop.openInMaps")} onPress={open} />
-          <Button
-            label={t("viajes.stop.edit")}
-            variant="secondary"
-            onPress={() => {
-              setEditing(true);
-            }}
+    <View style={styles.screen}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.flex}>
+        <View style={styles.hero}>
+          <LinearGradient
+            colors={coverGradientFor(stop.id)}
+            start={coverGradientPoints.start}
+            end={coverGradientPoints.end}
+            style={StyleSheet.absoluteFill}
           />
-          {trip.dayCount > 1 ? (
-            <View style={styles.moveDay}>
-              <Text variant="secondary">{t("viajes.stop.moveDay")}</Text>
-              <DayTabs
-                dayCount={trip.dayCount}
-                selected={stop.dayNumber}
-                onSelect={(dayNumber) => {
-                  void moveToDay(dayNumber);
-                }}
-              />
-            </View>
-          ) : null}
-          {confirming ? (
-            <View style={styles.moveDay}>
-              <NativeText style={styles.line}>{t("viajes.stop.deleteQuestion")}</NativeText>
-              <Button
-                label={t("viajes.stop.deleteConfirm")}
-                onPress={() => {
-                  void confirmDelete();
-                }}
-              />
-              <TextAction
-                label={t("viajes.stop.deleteCancel")}
-                onPress={() => {
-                  setConfirming(false);
-                }}
-              />
-            </View>
-          ) : (
-            <Button
-              label={t("viajes.stop.delete")}
-              variant="secondary"
-              onPress={() => {
-                setConfirming(true);
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("viajes.stop.back")}
+            onPress={() => {
+              goBack();
+            }}
+            style={styles.back}
+          >
+            <Icon name="chevron-left" size={iconSize.back} color={colors.text} />
+          </Pressable>
+        </View>
+        <View style={styles.sheet}>
+          <NativeText style={styles.position}>
+            {t("viajes.stop.position", { day: stop.dayNumber, index: index + 1, total })}
+          </NativeText>
+          <NativeText accessibilityRole="header" style={styles.title}>
+            {stop.place.name}
+          </NativeText>
+          {editing ? (
+            <StopForm
+              trip={trip}
+              stop={stop}
+              onSaved={() => {
+                setEditing(false);
               }}
             />
+          ) : (
+            <>
+              <View style={styles.chips}>
+                {lines.map((line) => (
+                  <View key={line} style={styles.chip}>
+                    <NativeText style={styles.chipLabel}>{line}</NativeText>
+                  </View>
+                ))}
+              </View>
+              {stop.place.address !== null || stop.travelFromPrevious !== null ? (
+                <View style={[styles.card, styles.cardRow]}>
+                  <View style={styles.cardIcon}>
+                    <Icon name="map-pin" size={iconSize.row} color={colors.accent} />
+                  </View>
+                  <View style={styles.cardTexts}>
+                    <NativeText style={styles.cardTitle}>{t("viajes.stop.howToGet")}</NativeText>
+                    {stop.place.address !== null ? (
+                      <NativeText style={styles.cardBody}>{stop.place.address}</NativeText>
+                    ) : null}
+                    {stop.travelFromPrevious !== null ? (
+                      <NativeText style={styles.cardBody}>
+                        {formatTravel(stop.travelFromPrevious)}
+                      </NativeText>
+                    ) : null}
+                  </View>
+                </View>
+              ) : null}
+              {stop.notes !== null ? (
+                <View style={styles.card}>
+                  <NativeText style={styles.cardTitle}>{t("viajes.stopForm.notes")}</NativeText>
+                  <NativeText style={styles.notes}>{stop.notes}</NativeText>
+                </View>
+              ) : null}
+              {trip.dayCount > 1 ? (
+                <View style={styles.section}>
+                  <Text variant="secondary">{t("viajes.stop.moveDay")}</Text>
+                  <DayTabs
+                    variant="pills"
+                    dayCount={trip.dayCount}
+                    selected={stop.dayNumber}
+                    onSelect={(dayNumber) => {
+                      void moveToDay(dayNumber);
+                    }}
+                  />
+                </View>
+              ) : null}
+              {confirming ? (
+                <View style={styles.section}>
+                  <NativeText style={styles.question}>{t("viajes.stop.deleteQuestion")}</NativeText>
+                  <Button
+                    label={t("viajes.stop.deleteConfirm")}
+                    onPress={() => {
+                      void confirmDelete();
+                    }}
+                  />
+                  <TextAction
+                    label={t("viajes.stop.deleteCancel")}
+                    onPress={() => {
+                      setConfirming(false);
+                    }}
+                  />
+                </View>
+              ) : (
+                <Button
+                  label={t("viajes.stop.delete")}
+                  variant="secondary"
+                  onPress={() => {
+                    setConfirming(true);
+                  }}
+                />
+              )}
+              {error !== null ? <FieldError message={t(ERROR_KEYS[error])} /> : null}
+            </>
           )}
-          {error !== null ? <FieldError message={t(ERROR_KEYS[error])} /> : null}
-        </>
+        </View>
+      </ScrollView>
+      {editing ? null : (
+        <View style={styles.footer}>
+          <View style={styles.footerSide}>
+            <Button
+              label={t("viajes.stop.edit")}
+              variant="secondary"
+              onPress={() => {
+                setEditing(true);
+              }}
+            />
+          </View>
+          <View style={styles.footerMain}>
+            <Button label={t("viajes.stop.openInMaps")} onPress={open} />
+          </View>
+        </View>
       )}
-    </TripFrame>
+    </View>
   );
 }
 
@@ -189,16 +246,74 @@ const ERROR_KEYS = {
 } as const;
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
+  hero: { minHeight: layout.stopHero },
+  back: {
+    position: "absolute",
+    top: spacing.lg,
+    left: spacing.lg,
+    width: controlHeight.min,
+    minHeight: controlHeight.min,
+    borderRadius: controlHeight.min / 2,
+    backgroundColor: colors.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // La hoja sube sobre la portada con las esquinas de arriba redondeadas.
+  sheet: {
+    marginTop: -spacing.xl,
+    gap: spacing.md,
+    paddingTop: spacing.lg3,
+    paddingHorizontal: spacing.lg3,
+    paddingBottom: spacing.xl,
+    borderTopLeftRadius: radius.pill,
+    borderTopRightRadius: radius.pill,
+    backgroundColor: colors.background,
+  },
+  position: { ...typography.labelSmall, color: colors.accent },
+  title: { ...typography.largeTitle, color: colors.text, marginBottom: spacing.xs },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.xs },
+  chip: {
+    paddingVertical: spacing.xs2,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: borderWidth.thin,
+    borderColor: colors.border,
+    backgroundColor: colors.white,
+  },
+  chipLabel: { ...typography.chipLabel, color: colors.text },
   card: {
     gap: spacing.xs,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
+    padding: spacing.md2,
+    borderRadius: radius.md,
+    backgroundColor: colors.white,
   },
-  line: { fontFamily: fonts.body, fontSize: 15, fontWeight: "600", color: colors.text },
-  secondary: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
-  notes: { fontFamily: fonts.body, fontSize: 14, color: colors.text, marginTop: spacing.sm },
-  moveDay: { gap: spacing.sm },
+  cardRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  cardIcon: {
+    width: controlHeight.compact,
+    height: controlHeight.compact,
+    borderRadius: controlHeight.compact / 2,
+    backgroundColor: colors.accentLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cardTexts: { flex: 1, minWidth: 0 },
+  cardTitle: { ...typography.label, color: colors.text },
+  cardBody: { ...typography.caption, color: colors.textSecondary },
+  notes: { ...typography.secondary, color: colors.textBody },
+  question: { ...typography.bodyStrong, color: colors.text },
+  section: { gap: spacing.sm },
+  footer: {
+    flexDirection: "row",
+    gap: spacing.sm2,
+    paddingTop: spacing.md,
+    paddingHorizontal: spacing.lg3,
+    paddingBottom: spacing.lg,
+    backgroundColor: colors.white,
+    borderTopWidth: borderWidth.thin,
+    borderTopColor: colors.border,
+  },
+  footerSide: { flexShrink: 0 },
+  footerMain: { flex: 1 },
 });

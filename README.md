@@ -74,6 +74,25 @@ pnpm --filter @app/api exec wrangler dev --ip 0.0.0.0
 
 En `apps/mobile/.env.local`: `EXPO_PUBLIC_API_URL=http://<IP-LAN>:8787`. Reinicia Expo con `--clear` si cambias la variable. Para apuntar a staging, usa `EXPO_PUBLIC_APP_ENV=staging` y la URL de staging.
 
+### Maqueta y comparador de bocetos (solo desarrollo, fase 2b)
+
+La app arranca también en web (`react-native-web`), con un servidor falso y datos de ejemplo, para ver cada pantalla en Chrome sin API ni cuenta. Todo su código vive en `apps/mobile/src/maqueta/` y solo se carga con `EXPO_PUBLIC_MAQUETA=1`; el bundle de producción no lo contiene.
+
+```sh
+pnpm --filter @app/mobile maqueta
+```
+
+Abre http://localhost:8081 con la sesión iniciada. Parámetros solo de la maqueta, en la URL: `?ancho=390` (ancho de móvil), `?sesion=no`, `?terminos=pendientes`, `?viajes=no` (lista vacía), `?error=servidor` o `?error=red`, `?ubicacion=denegada`.
+
+Con la maqueta arrancada, `comparar` captura cada boceto (`disenos/*.dc.html`) y su pantalla con Chrome headless y los pone lado a lado en `apps/mobile/.comparar/index.html` (ignorado por git):
+
+```sh
+pnpm --filter @app/mobile comparar                     # todas las pantallas
+pnpm --filter @app/mobile comparar entrar mis-viajes   # solo esos ids
+```
+
+Los ids están en `apps/mobile/comparar.json`. Para comprobar que la maqueta no se cuela en producción: `pnpm build && pnpm --filter @app/mobile check:maqueta` (también corre en el CI).
+
 ## Cómo se despliega
 
 Todo pasa por GitHub Actions (`.github/workflows/`):
@@ -122,4 +141,4 @@ eas build --profile staging --platform android
 
 Los flujos de Maestro de `apps/mobile/e2e/` se ejecutan a mano contra un dispositivo y no corren en el CI: `maestro test apps/mobile/e2e/pestanas.yaml` y, con un usuario de staging ya verificado, `maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> apps/mobile/e2e/cuenta.yaml`. El de la fase 2 (crear viaje, añadir parada, archivar y reabrir) se ejecuta igual con `apps/mobile/e2e/viajes.yaml`.
 
-El estado de la fase en curso (fase 2, «Mis viajes») está en `docs/fases/fase-2-checklist.md`.
+El estado de la fase en curso (fase 2b, «Retoque visual») está en `docs/fases/fase-2b-checklist.md`. La anterior (fase 2, «Mis viajes») está en `docs/fases/fase-2-checklist.md`.

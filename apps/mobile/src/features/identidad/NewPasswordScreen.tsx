@@ -1,13 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { OtpCodeSchema, PasswordSchema } from "@app/contracts/schemas";
-import { Button, Text } from "@app/ui";
+import { Button, colors, spacing, typography } from "@app/ui";
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, Text as NativeText } from "react-native";
 import { z } from "zod";
 import { setNewPassword } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
+import { useGoBack } from "./useGoBack";
 import { AuthScreen } from "./AuthScreen";
 import { FieldError, FormCodeField, FormTextField } from "./fields";
 import { clearRecoveryEmail, peekRecoveryEmail } from "./signupMemory";
@@ -26,6 +28,7 @@ export function NewPasswordScreen() {
 function NewPasswordForm({ email }: { email: string }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack("/entrar");
   const [formError, setFormError] = useState<AuthErrorKey | null>(null);
   const {
     control,
@@ -48,8 +51,23 @@ function NewPasswordForm({ email }: { email: string }) {
   });
 
   return (
-    <AuthScreen title={t("auth.newPassword.title")} subtitle={t("auth.newPassword.subtitle")}>
-      <Text>{t("auth.newPassword.sent", { email })}</Text>
+    <AuthScreen
+      title={t("auth.newPassword.title")}
+      subtitle={t("auth.newPassword.subtitle")}
+      label={t("auth.labels.newPassword")}
+      onBack={goBack}
+      gap={spacing.md}
+      footer={
+        <Button
+          label={t("auth.newPassword.submit")}
+          disabled={isSubmitting}
+          onPress={() => {
+            void submit();
+          }}
+        />
+      }
+    >
+      <NativeText style={styles.sent}>{t("auth.newPassword.sent", { email })}</NativeText>
       <FormCodeField
         control={control}
         name="code"
@@ -60,6 +78,8 @@ function NewPasswordForm({ email }: { email: string }) {
         control={control}
         name="password"
         label={t("auth.newPassword.newPassword")}
+        icon="lock"
+        placeholder={t("auth.placeholders.password")}
         secureTextEntry
         autoComplete="new-password"
         textContentType="newPassword"
@@ -69,20 +89,20 @@ function NewPasswordForm({ email }: { email: string }) {
         control={control}
         name="repeat"
         label={t("auth.newPassword.repeat")}
+        icon="lock"
+        placeholder={t("auth.placeholders.repeat")}
         secureTextEntry
         autoComplete="new-password"
         textContentType="newPassword"
         errorMessage={errors.repeat ? t("auth.fieldErrors.repeat") : undefined}
       />
-      <Text variant="secondary">{t("auth.newPassword.note")}</Text>
+      <NativeText style={styles.note}>{t("auth.newPassword.note")}</NativeText>
       {formError !== null ? <FieldError message={t(formError)} /> : null}
-      <Button
-        label={t("auth.newPassword.submit")}
-        disabled={isSubmitting}
-        onPress={() => {
-          void submit();
-        }}
-      />
     </AuthScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  sent: { ...typography.bodyText, color: colors.textBody },
+  note: { ...typography.captionSmall, color: colors.textSecondary },
+});

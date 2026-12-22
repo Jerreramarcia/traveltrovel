@@ -12,7 +12,13 @@ jest.mock("expo-secure-store", () =>
     .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
     .secureStoreMock(),
 );
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  canGoBack: () => true,
+  dismissTo: jest.fn(),
+};
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 
 beforeEach(() => {
@@ -45,6 +51,12 @@ describe("SettingsScreen", () => {
     await renderApp(<SettingsScreen />);
     await fireEvent.press(screen.getByRole("button", { name: /^Idioma/ }));
     expect(mockRouter.push).toHaveBeenCalledWith("/ajustes/idioma");
+  });
+
+  it("has the back circle in the top row and goes back", async () => {
+    await renderApp(<SettingsScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Volver" }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
   it("signs out: clears the stored session and revokes it", async () => {

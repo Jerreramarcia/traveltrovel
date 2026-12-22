@@ -15,6 +15,7 @@ const mockRouter = {
   push: jest.fn(),
   replace: jest.fn(),
   back: jest.fn(),
+  canGoBack: () => true,
   canDismiss: jest.fn(() => true),
   dismissAll: jest.fn(),
   dismissTo: jest.fn(),
@@ -83,6 +84,17 @@ describe("ItineraryScreen (lectura)", () => {
       "Museo del Azulejo",
     ]);
     expect(screen.getByText("≈ 1,2 km · 15 min a pie")).toBeTruthy();
+  });
+
+  it("has exactly one header, in the reader and in the editor", async () => {
+    installFakeApi({ [route]: () => reply(200, trip()) });
+    const reader = await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
+    await screen.findAllByRole("tab");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    await reader.unmount();
+    await renderApp(<ItineraryEditScreen tripId={TRIP_ID} />);
+    await screen.findAllByRole("tab");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
   });
 
   it("switches day and opens the stop card", async () => {

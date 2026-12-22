@@ -1,12 +1,15 @@
 import type { paths } from "@app/contracts/client";
-import * as SecureStore from "expo-secure-store";
+import * as SecureStore from "./secureStore";
 
 /** Forma exacta de `Session` en el contrato (respuesta de `renovar`). */
 export type StoredSession =
   paths["/v1/identidad/renovar"]["post"]["responses"][200]["content"]["application/json"];
 
-const KEY = "session.v1";
-const TERMS_KEY = "terms.pending.v1";
+/** Clave de la sesión guardada (la maqueta la precarga con `seedSecureStore`). */
+export const SESSION_KEY = "session.v1";
+const KEY = SESSION_KEY;
+/** Clave de la marca «términos pendientes» (la maqueta la precarga con `?terminos=pendientes`). */
+export const TERMS_KEY = "terms.pending.v1";
 
 /**
  * Marca «términos pendientes» de una persona nueva de Google (R-T11f): sobrevive a un reinicio

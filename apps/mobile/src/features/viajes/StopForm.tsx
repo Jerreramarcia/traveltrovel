@@ -1,5 +1,5 @@
 import type { Currency } from "@app/shared";
-import { Button, colors, fonts, radius, spacing } from "@app/ui";
+import { borderWidth, Button, colors, controlHeight, radius, spacing, typography } from "@app/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
@@ -96,7 +96,7 @@ export function StopForm(props: StopFormProps) {
       {stop === undefined ? (
         <View style={styles.field}>
           <NativeText style={styles.label}>{t("viajes.stopForm.day")}</NativeText>
-          <DayTabs dayCount={trip.dayCount} selected={day} onSelect={setDay} />
+          <DayTabs variant="pills" dayCount={trip.dayCount} selected={day} onSelect={setDay} />
         </View>
       ) : null}
       <TextField
@@ -164,19 +164,19 @@ export function StopForm(props: StopFormProps) {
 const styles = StyleSheet.create({
   form: { gap: spacing.lg },
   field: { gap: spacing.xs },
-  label: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.text },
+  label: { ...typography.label, color: colors.text },
   currencies: { flexDirection: "row", gap: spacing.sm },
   currency: {
-    minHeight: 40,
-    minWidth: 56,
+    minHeight: controlHeight.compact,
+    minWidth: controlHeight.min + spacing.md,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderRadius: radius.chip,
+    borderWidth: borderWidth.thin,
     borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.white,
   },
   currencySelected: { backgroundColor: colors.accentLight, borderColor: colors.accent },
-  currencyLabel: { fontFamily: fonts.body, fontSize: 14, color: colors.text },
-  currencyLabelSelected: { fontWeight: "600", color: colors.accent },
+  currencyLabel: { ...typography.secondary, color: colors.text },
+  currencyLabelSelected: { ...typography.label, color: colors.accent },
 });

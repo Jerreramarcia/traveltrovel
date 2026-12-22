@@ -15,8 +15,10 @@ const mockRouter = {
   push: jest.fn(),
   replace: jest.fn(),
   back: jest.fn(),
+  canGoBack: () => true,
   canDismiss: jest.fn(() => true),
   dismissAll: jest.fn(),
+  dismissTo: jest.fn(),
 };
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 
@@ -84,6 +86,6 @@ describe("TripDeletedScreen", () => {
     expect(screen.getByText("Viaje eliminado")).toBeTruthy();
     expect(screen.getByText("Kioto se ha borrado.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Ir a Mis viajes" }));
-    expect(mockRouter.replace).toHaveBeenCalledWith("/mis-viajes");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/mis-viajes");
   });
 });

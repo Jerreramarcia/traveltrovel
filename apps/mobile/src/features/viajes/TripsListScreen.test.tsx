@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { tabBarClearance, TabBarClearanceProvider } from "@app/ui";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
 import { dayFromToday, renderApp, summaryFixture } from "./testing";
@@ -57,6 +58,45 @@ describe("TripsListScreen", () => {
     expect(screen.queryByText(/Planificar un viaje/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Añadir un viaje" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/viajes/nuevo");
+  });
+
+  it("exposes exactly one header in the empty state and in the list", async () => {
+    installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [] }) });
+    const empty = await renderApp(<TripsListScreen />);
+    await screen.findByText("Aún no tienes viajes");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    await empty.unmount();
+    installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [ongoing] }) });
+    await renderApp(<TripsListScreen />);
+    await screen.findByText("Kioto");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+  });
+
+  it("deja libre abajo el hueco de la barra flotante (lista y vacío)", async () => {
+    const bottom = (view: { props: { contentContainerStyle?: unknown } }[]) =>
+      Object.assign(
+        {},
+        ...view.map((node) => [node.props.contentContainerStyle].flat(2)).flat(),
+      ) as {
+        paddingBottom: number;
+      };
+    installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [ongoing] }) });
+    const list = await renderApp(
+      <TabBarClearanceProvider value={tabBarClearance(34)}>
+        <TripsListScreen />
+      </TabBarClearanceProvider>,
+    );
+    await screen.findByText("Kioto");
+    expect(bottom(screen.getAllByTestId("trips-scroll")).paddingBottom).toBe(tabBarClearance(34));
+    await list.unmount();
+    installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [] }) });
+    await renderApp(
+      <TabBarClearanceProvider value={tabBarClearance(34)}>
+        <TripsListScreen />
+      </TabBarClearanceProvider>,
+    );
+    await screen.findByText("Aún no tienes viajes");
+    expect(bottom(screen.getAllByTestId("trips-scroll")).paddingBottom).toBe(tabBarClearance(34));
   });
 
   it("shows Todos by default (ongoing, upcoming, then past; no archived) and filters by tab", async () => {

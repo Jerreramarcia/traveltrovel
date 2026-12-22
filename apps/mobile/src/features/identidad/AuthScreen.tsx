@@ -1,5 +1,16 @@
-import { colors, fonts, spacing, Text } from "@app/ui";
+import {
+  borderWidth,
+  colors,
+  controlHeight,
+  IconBadge,
+  type IconName,
+  ScreenHeader,
+  type ScreenHeaderProps,
+  spacing,
+  typography,
+} from "@app/ui";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -10,42 +21,204 @@ import {
   View,
 } from "react-native";
 
-type AuthScreenProps = { title: string; subtitle?: string; children: ReactNode };
+type AuthScreenProps = {
+  title?: string;
+  /** Cabecera a todo el ancho sobre el contenido (Entrar). */
+  hero?: ReactNode;
+  subtitle?: ReactNode;
+  /** `muted` es el gris de primeros pasos; `body` el de las demás pantallas. */
+  subtitleTone?: "body" | "muted";
+  children?: ReactNode;
+  /** Etiqueta de la fila superior («Crear cuenta»). Con `onBack` lleva el círculo de volver. */
+  label?: string;
+  onBack?: () => void;
+  /** Barra inferior fija (botón principal): se queda sobre el teclado. */
+  footer?: ReactNode;
+  /** Icono en círculo sobre el título: pantallas de estado («Revisa tu correo»). */
+  badge?: IconName;
+  /** Color del círculo: verde (por defecto) o rojo (eliminar). */
+  badgeTone?: "accent" | "danger";
+  /** Con `badge`, `top` deja el contenido arriba (confirmaciones largas) en vez de centrarlo. */
+  anchor?: "center" | "top";
+  /** Acción de la fila superior, a la derecha (Editar). */
+  action?: ScreenHeaderProps["action"];
+  /** Tamaño del título: 26 (por defecto), 28 o 30. */
+  titleSize?: "title" | "largeTitle" | "display";
+  /** Separación entre los elementos del contenido. */
+  gap?: number;
+};
 
 /** Marco común de las pantallas de acceso: título, subtítulo y contenido que se desplaza. */
-export function AuthScreen({ title, subtitle, children }: AuthScreenProps) {
+export function AuthScreen({
+  title,
+  hero,
+  subtitle,
+  subtitleTone = "body",
+  children,
+  label,
+  onBack,
+  footer,
+  badge,
+  badgeTone = "accent",
+  anchor = "center",
+  action,
+  titleSize = "title",
+  gap = spacing.lg,
+}: AuthScreenProps) {
+  const { t } = useTranslation();
+  const centered = badge !== undefined;
+  const hasHeader = label !== undefined || onBack !== undefined;
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={styles.flex}
     >
+      {hasHeader ? (
+        <View style={styles.top}>
+          <ScreenHeader
+            title={label ?? ""}
+            plainTitle={title !== undefined}
+            backLabel={t("settings.back")}
+            {...(action === undefined ? {} : { action })}
+            {...(onBack === undefined ? {} : { onBack })}
+          />
+        </View>
+      ) : null}
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={centered && anchor === "center" ? styles.centered : undefined}
         keyboardShouldPersistTaps="handled"
         style={styles.flex}
       >
-        <View style={styles.header}>
-          <Text variant="heading">{title}</Text>
-          {subtitle !== undefined ? <Text variant="secondary">{subtitle}</Text> : null}
+        {hero}
+        <View style={[styles.inner, hasHeader && styles.innerBelowHeader]}>
+          {centered ? (
+            <View style={[styles.badge, anchor === "top" && styles.badgeTop]}>
+              <IconBadge icon={badge} tone={badgeTone} />
+            </View>
+          ) : null}
+          {title !== undefined ? (
+            <View style={[styles.header, centered && styles.headerCentered]}>
+              <NativeText
+                accessibilityRole="header"
+                style={[styles.title, typography[titleSize], centered && styles.textCentered]}
+              >
+                {title}
+              </NativeText>
+              {subtitle !== undefined ? (
+                <NativeText
+                  style={[
+                    centered ? styles.subtitleCentered : styles.subtitle,
+                    subtitleTone === "muted" && styles.subtitleMuted,
+                    centered && styles.textCentered,
+                  ]}
+                >
+                  {subtitle}
+                </NativeText>
+              ) : null}
+            </View>
+          ) : null}
+          {children !== undefined ? <View style={{ gap }}>{children}</View> : null}
         </View>
-        {children}
       </ScrollView>
+      {footer !== undefined ? <View style={styles.footer}>{footer}</View> : null}
     </KeyboardAvoidingView>
   );
 }
 
+type TextActionProps = {
+  label: string;
+  onPress: () => void;
+  /** Tamaño de la letra: 15 (por defecto), 14 o 13. */
+  size?: "body" | "label" | "small";
+  /** Fila de 44 de alto con el texto centrado («Explorar sin cuenta»). */
+  block?: boolean;
+  tone?: "accent" | "muted";
+  disabled?: boolean;
+};
+
+const actionTypography = {
+  body: typography.bodyStrong,
+  label: typography.label,
+  small: typography.labelSmall,
+} as const;
+
+// Zona táctil vertical hasta los 44 mínimos, sin cambiar el aspecto del texto.
+export const actionHitSlop = (size: keyof typeof actionTypography) => {
+  const slop = Math.max(0, (controlHeight.min - actionTypography[size].lineHeight) / 2);
+  return { top: slop, bottom: slop };
+};
+
 /** Texto pulsable de una línea («¿Olvidaste tu contraseña?», «Cambiar correo»…). */
-export function TextAction({ label, onPress }: { label: string; onPress: () => void }) {
+export function TextAction({
+  label,
+  onPress,
+  size = "body",
+  block = false,
+  tone = "accent",
+  disabled = false,
+}: TextActionProps) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8}>
-      <NativeText style={styles.action}>{label}</NativeText>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={{ ...actionHitSlop(size), left: spacing.sm, right: spacing.sm }}
+      style={block ? styles.block : undefined}
+    >
+      <NativeText
+        style={[
+          actionTypography[size],
+          { color: tone === "accent" ? colors.accent : colors.textSecondary },
+        ]}
+      >
+        {label}
+      </NativeText>
     </Pressable>
   );
 }
 
+/** «¿Ya tienes cuenta? Entrar»: frase corta con su acción, centrada. */
+export function InlinePrompt({ text, action }: { text: string; action: TextActionProps }) {
+  return (
+    <View style={styles.prompt}>
+      <NativeText style={styles.promptText}>{text}</NativeText>
+      <TextAction size="label" {...action} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  prompt: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
+  promptText: { ...typography.secondary, color: colors.textBody },
   flex: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.xl, gap: spacing.lg },
-  header: { gap: spacing.sm },
-  action: { fontFamily: fonts.body, fontSize: 15, fontWeight: "600", color: colors.accent },
+  top: { paddingHorizontal: spacing.lg3, paddingTop: spacing.lg3 },
+  inner: { padding: spacing.lg3, paddingBottom: spacing.xl },
+  // Bajo la fila superior el título ya queda a su margen (14): sin el aire de arriba.
+  innerBelowHeader: { paddingTop: 0 },
+  centered: { flexGrow: 1, justifyContent: "center" },
+  badge: { alignItems: "center", marginBottom: spacing.lg2 },
+  badgeTop: { marginTop: spacing.sm2 },
+  header: { gap: spacing.xs2, marginBottom: spacing.lg },
+  headerCentered: { alignItems: "center", gap: spacing.sm, marginBottom: spacing.lg2 },
+  title: { color: colors.text },
+  subtitle: { ...typography.secondary, color: colors.textBody },
+  subtitleCentered: { ...typography.bodyText, color: colors.textBody },
+  subtitleMuted: { color: colors.textSecondary },
+  textCentered: { textAlign: "center" },
+  footer: {
+    backgroundColor: colors.white,
+    borderTopColor: colors.border,
+    borderTopWidth: borderWidth.thin,
+    paddingTop: spacing.md,
+    paddingHorizontal: spacing.lg3,
+    paddingBottom: spacing.lg,
+    gap: spacing.sm,
+  },
+  block: {
+    minHeight: controlHeight.min,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

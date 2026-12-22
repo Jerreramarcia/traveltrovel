@@ -126,6 +126,8 @@ describe("AddPlaceScreen", () => {
   it("offers the map and the link as other ways to add a place", async () => {
     installFakeApi({ [tripRoute]: () => reply(200, base()) });
     await renderApp(<AddPlaceScreen tripId={TRIP_ID} day={2} />);
+    await screen.findByRole("button", { name: /Elegir en el mapa/ });
+    expect(screen.getAllByRole("header")).toHaveLength(1);
     await fireEvent.press(await screen.findByRole("button", { name: /Elegir en el mapa/ }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/sitio-mapa?dia=2`);
     await fireEvent.press(screen.getByRole("button", { name: /Pegar un enlace/ }));
@@ -294,6 +296,26 @@ describe("PasteLinkScreen", () => {
   });
 });
 
+describe("pantallas de añadir sitio · una sola cabecera", () => {
+  it("el mapa, el enlace y el sitio elegido tienen una única cabecera", async () => {
+    installFakeApi({
+      [tripRoute]: () => reply(200, base()),
+      "POST /v1/lugares/inverso": () => reply(200, { place: fushimi }),
+    });
+    const map = await renderApp(<MapPickScreen tripId={TRIP_ID} day={1} />);
+    await screen.findByRole("button", { name: "Confirmar ubicación" });
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Confirmar ubicación" }));
+    await screen.findByText("Fushimi Inari Taisha");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    await map.unmount();
+
+    await renderApp(<PasteLinkScreen tripId={TRIP_ID} day={1} />);
+    await screen.findByLabelText("Dirección o enlace");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+  });
+});
+
 describe("MapPickScreen", () => {
   it("centres on the trip's destination without location permission", async () => {
     installFakeApi({ [tripRoute]: () => reply(200, base()) });
@@ -425,6 +447,22 @@ describe("MapPickScreen", () => {
       expect(Location.getCurrentPositionAsync).toHaveBeenCalled();
     });
     expect(screen.queryByText(/No la guardamos ni la compartimos/)).toBeNull();
+  });
+
+  it("hides the locate button while the location panel is open, also when denied", async () => {
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
+      granted: false,
+      canAskAgain: false,
+    } as Location.LocationPermissionResponse);
+    installFakeApi({ [tripRoute]: () => reply(200, base()) });
+    await renderApp(<MapPickScreen tripId={TRIP_ID} day={1} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Usar mi ubicación" }));
+    expect(screen.queryByRole("button", { name: "Usar mi ubicación" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Permitir ubicación" }));
+    expect(await screen.findByText("Sin ubicación, sin problema")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Usar mi ubicación" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Seguir sin ubicación" }));
+    expect(screen.getByRole("button", { name: "Usar mi ubicación" })).toBeTruthy();
   });
 
   it("rounds the phone's position to 3 decimals before it centres the map or is sent", async () => {

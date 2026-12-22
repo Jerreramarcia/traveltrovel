@@ -1,10 +1,18 @@
-import { colors, controlHeight, fonts, radius, spacing } from "@app/ui";
+import {
+  borderWidth,
+  colors,
+  controlHeight,
+  Icon,
+  type IconName,
+  layout,
+  radius,
+  spacing,
+  TextField as UiTextField,
+  typography,
+} from "@app/ui";
 import type { ReactNode } from "react";
 import { Controller, type Control, type FieldValues, type Path } from "react-hook-form";
 import { Pressable, StyleSheet, Text as NativeText, TextInput, View } from "react-native";
-
-// El tema de @app/ui aún no tiene color de error: se define aquí hasta que lo tenga.
-const DANGER = "#B3261E";
 
 type TextFieldProps = {
   label: string;
@@ -13,6 +21,8 @@ type TextFieldProps = {
   onBlur?: () => void;
   error?: string | undefined;
   hint?: string;
+  icon?: IconName;
+  placeholder?: string;
   secureTextEntry?: boolean;
   keyboardType?: "default" | "email-address" | "numeric";
   autoCapitalize?: "none" | "sentences";
@@ -23,28 +33,22 @@ type TextFieldProps = {
   textContentType?: "emailAddress" | "password" | "newPassword" | "name" | "none";
 };
 
+/**
+ * Campo de texto de `@app/ui` sin margen inferior: las pantallas que lo usan separan sus
+ * elementos con `gap`. `hint` es la ayuda de la pieza.
+ */
 export function TextField({ label, error, hint, onBlur, ...input }: TextFieldProps) {
   return (
-    <View style={styles.field}>
-      <NativeText style={styles.label}>{label}</NativeText>
-      <TextInput
-        accessibilityLabel={label}
-        autoCapitalize={input.keyboardType === "email-address" ? "none" : "sentences"}
-        autoCorrect={false}
-        onBlur={onBlur}
-        style={[
-          styles.input,
-          input.multiline === true && styles.inputMultiline,
-          error !== undefined && styles.inputError,
-        ]}
-        {...input}
-      />
-      {error !== undefined ? (
-        <FieldError message={error} />
-      ) : hint !== undefined ? (
-        <NativeText style={styles.hint}>{hint}</NativeText>
-      ) : null}
-    </View>
+    <UiTextField
+      label={label}
+      autoCapitalize={input.keyboardType === "email-address" ? "none" : "sentences"}
+      autoCorrect={false}
+      onBlur={onBlur}
+      flush
+      {...(error === undefined ? {} : { error })}
+      {...(hint === undefined ? {} : { help: hint })}
+      {...input}
+    />
   );
 }
 
@@ -89,28 +93,75 @@ type CheckboxProps = {
   checked: boolean;
   onChange: (checked: boolean) => void;
   error?: string | undefined;
+  /** Fila en tarjeta blanca con la casilla a la derecha (primeros pasos). */
+  card?: boolean;
+  /** Segunda línea gris bajo el texto (Notificaciones, Privacidad). */
+  description?: string;
+  /** Con `card`: fila de 56 en vez de 52 (Notificaciones). */
+  tall?: boolean;
+  /** Tarjeta con borde y la casilla a la izquierda: se tiñe al marcarla (Privacidad). */
+  panel?: boolean;
   children?: ReactNode;
 };
 
 /** El texto visible (`children`) puede llevar enlaces; `label` es el nombre accesible. */
-export function Checkbox({ label, checked, onChange, error, children }: CheckboxProps) {
+export function Checkbox({
+  label,
+  checked,
+  onChange,
+  error,
+  card = false,
+  description,
+  tall = false,
+  panel = false,
+  children,
+}: CheckboxProps) {
+  const text = card || panel ? styles.cardText : styles.checkboxText;
   return (
     <View style={styles.field}>
       <Pressable
         accessibilityRole="checkbox"
         accessibilityLabel={label}
+        accessibilityHint={description}
         accessibilityState={{ checked }}
         onPress={() => {
           onChange(!checked);
         }}
-        style={styles.checkboxRow}
+        style={
+          panel
+            ? [styles.panelRow, checked && styles.panelRowChecked]
+            : card
+              ? [styles.cardRow, tall && styles.cardRowTall]
+              : styles.checkboxRow
+        }
       >
-        <View style={[styles.box, checked && styles.boxChecked]}>
-          {checked ? <NativeText style={styles.tick}>✓</NativeText> : null}
-        </View>
-        <NativeText style={styles.checkboxText}>{children ?? label}</NativeText>
+        {card ? null : <Box checked={checked} large={panel} />}
+        {description === undefined ? (
+          <NativeText style={[text, styles.grow]}>{children ?? label}</NativeText>
+        ) : (
+          <View style={styles.grow}>
+            <NativeText style={text}>{children ?? label}</NativeText>
+            <NativeText style={styles.description}>{description}</NativeText>
+          </View>
+        )}
+        {card ? <Box checked={checked} /> : null}
       </Pressable>
       {error !== undefined ? <FieldError message={error} /> : null}
+    </View>
+  );
+}
+
+function Box({ checked, large = false }: { checked: boolean; large?: boolean }) {
+  return (
+    <View style={[styles.box, large && styles.boxLarge, checked && styles.boxChecked]}>
+      {checked ? (
+        <Icon
+          name="check"
+          size={large ? BOX_TICK_LARGE : BOX_TICK}
+          color={colors.white}
+          strokeWidth={3}
+        />
+      ) : null}
     </View>
   );
 }
@@ -153,7 +204,7 @@ type CodeFieldProps = {
 export function CodeField({ label, value, onChangeText, error }: CodeFieldProps) {
   return (
     <View style={styles.field}>
-      <View style={styles.codeWrap}>
+      <View>
         <View pointerEvents="none" style={styles.codeRow}>
           {Array.from({ length: CODE_LENGTH }, (_, i) => (
             <View key={i} style={[styles.codeBox, error !== undefined && styles.inputError]}>
@@ -202,62 +253,77 @@ export function FormCodeField<T extends FieldValues>({
   );
 }
 
+// Casilla de los bocetos de acceso (22) y su marca (14).
+const BOX_SIZE = 22;
+const BOX_TICK = 14;
+// Casilla grande de las tarjetas de Privacidad (26, radio 9) y su marca.
+const BOX_LARGE = 26;
+const BOX_LARGE_RADIUS = 9;
+const BOX_TICK_LARGE = 16;
+
 const styles = StyleSheet.create({
   field: { gap: spacing.xs },
-  label: { fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: colors.text },
-  input: {
-    minHeight: controlHeight.default,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: spacing.lg,
-    fontFamily: fonts.body,
-    fontSize: 16,
-    color: colors.text,
-  },
-  inputMultiline: { minHeight: 96, paddingVertical: spacing.md, textAlignVertical: "top" },
-  inputError: { borderColor: DANGER },
-  hint: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
-  error: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: DANGER },
+  inputError: { borderColor: colors.danger },
+  error: { ...typography.caption, color: colors.danger },
   checkboxRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.md,
+    alignItems: "center",
+    gap: spacing.sm2,
     minHeight: controlHeight.min,
   },
-  box: {
-    width: 24,
-    height: 24,
-    marginTop: 2,
-    borderRadius: radius.sm / 2,
-    borderWidth: 1,
+  cardRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+    minHeight: 52,
+    backgroundColor: colors.white,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md2,
+  },
+  grow: { flex: 1 },
+  description: { ...typography.captionSmall, color: colors.textSecondary, marginTop: spacing.xxs },
+  cardRowTall: {
+    minHeight: layout.settingRow,
+    paddingVertical: spacing.sm,
+  },
+  panelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: layout.settingCard,
+    padding: spacing.md2,
+    backgroundColor: colors.white,
+    borderRadius: radius.sm,
+    borderWidth: borderWidth.strong,
     borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
+  },
+  panelRowChecked: { borderColor: colors.accent, backgroundColor: colors.accentTint },
+  boxLarge: { width: BOX_LARGE, height: BOX_LARGE, borderRadius: BOX_LARGE_RADIUS },
+  box: {
+    width: BOX_SIZE,
+    height: BOX_SIZE,
+    borderRadius: radius.sm / 2,
+    borderWidth: borderWidth.strong,
+    borderColor: colors.borderInput,
+    backgroundColor: colors.white,
     alignItems: "center",
     justifyContent: "center",
   },
   boxChecked: { backgroundColor: colors.accent, borderColor: colors.accent },
-  tick: { color: "#FFFFFF", fontWeight: "700" },
-  checkboxText: {
-    flex: 1,
-    fontFamily: fonts.body,
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.text,
-  },
-  codeWrap: { height: controlHeight.default + spacing.sm },
+  checkboxText: { ...typography.bodySmall, color: colors.text },
+  cardText: { ...typography.bodyMedium, color: colors.text },
   codeRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
   codeBox: {
     flex: 1,
-    height: controlHeight.default + spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    minHeight: controlHeight.default + spacing.sm,
+    borderRadius: radius.input,
+    borderWidth: borderWidth.thin,
     borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.white,
     alignItems: "center",
     justifyContent: "center",
   },
-  codeDigit: { fontFamily: fonts.heading, fontSize: 22, color: colors.text },
+  codeDigit: { ...typography.heading, color: colors.text },
   codeInput: { ...StyleSheet.absoluteFill, color: "transparent", fontSize: 1 },
 });

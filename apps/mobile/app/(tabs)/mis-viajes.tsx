@@ -1,4 +1,4 @@
-import { Button, colors, spacing, Text } from "@app/ui";
+import { Button, colors, LargeTitle, spacing, Text, useTabBarClearance } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -9,11 +9,12 @@ export default function TripsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { status } = useSession();
+  const clearance = useTabBarClearance();
   return (
     <View style={styles.screen}>
       {status === "signedOut" ? (
-        <>
-          <Text variant="heading">{t("viajes.list.title")}</Text>
+        <View testID="signed-out" style={[styles.signedOut, { paddingBottom: clearance }]}>
+          <LargeTitle title={t("viajes.list.title")} />
           <Text variant="secondary">{t("viajes.list.signedOutBody")}</Text>
           <Button
             label={t("viajes.list.signIn")}
@@ -21,13 +22,20 @@ export default function TripsScreen() {
               router.push("/entrar");
             }}
           />
-        </>
+        </View>
       ) : null}
       {status === "signedIn" ? <TripsListScreen /> : null}
     </View>
   );
 }
 
+// Los márgenes de los bocetos: 20 a los lados y arriba.
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: spacing.xl, gap: spacing.lg, backgroundColor: colors.background },
+  screen: {
+    flex: 1,
+    paddingHorizontal: spacing.lg3,
+    paddingTop: spacing.lg3,
+    backgroundColor: colors.background,
+  },
+  signedOut: { gap: spacing.md },
 });
