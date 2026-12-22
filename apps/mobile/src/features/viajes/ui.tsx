@@ -11,14 +11,26 @@ import {
   typography,
 } from "@app/ui";
 import { useRouter } from "expo-router";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { AuthScreen } from "../../ui";
+import { AppRefreshControl, AuthScreen } from "../../ui";
+import { usePullToRefresh, useRefetchOnFocus } from "../../lib/refresh";
 import { useGoBack } from "../../navigation/useGoBack";
 import { StateScreen } from "../sistema";
 import type { Place, Trip } from "./api";
 import { ApiFailure, useTrip } from "./useTrips";
+
+/** Recarga del viaje que pinta `WithTrip`: la leen el marco y las pantallas con scroll propio. */
+const TripRefreshContext = createContext<{ refreshing: boolean; onRefresh: () => void } | null>(
+  null,
+);
+
+/** `RefreshControl` del viaje en curso (`undefined` fuera de `WithTrip`). */
+export function useTripRefreshControl() {
+  const refresh = useContext(TripRefreshContext);
+  return refresh === null ? undefined : <AppRefreshControl {...refresh} />;
+}
 
 /**
  * Marco de las pantallas de un viaje con el aspecto de los bocetos: fila superior con el círculo
@@ -46,6 +58,7 @@ export function TripScreen({
 }) {
   // Sin historial (enlace profundo, recarga en web) «volver» lleva a Mis viajes.
   const goBack = useGoBack("/mis-viajes");
+  const refreshControl = useTripRefreshControl();
   const { title, label, subtitle, badge, badgeTone, anchor, action, footer, gap, titleSize } =
     frame;
   return (
@@ -65,6 +78,7 @@ export function TripScreen({
       {...(footer === undefined ? {} : { footer })}
       {...(gap === undefined ? {} : { gap })}
       {...(titleSize === undefined ? {} : { titleSize })}
+      {...(refreshControl === undefined ? {} : { refreshControl })}
     >
       {children}
     </AuthScreen>
@@ -108,7 +122,17 @@ export function WithTrip({
   children: (trip: Trip) => ReactNode;
 }) {
   const query = useTrip(tripId);
-  if (query.data !== undefined) return <>{children(query.data)}</>;
+  const { refetch } = query;
+  const refresh = usePullToRefresh([refetch]);
+  // Al volver de editar o de otra pantalla el viaje se pide de nuevo.
+  useRefetchOnFocus(refetch);
+  if (query.data !== undefined) {
+    return (
+      <TripRefreshContext.Provider value={refresh}>
+        {children(query.data)}
+      </TripRefreshContext.Provider>
+    );
+  }
   if (query.isError) {
     return (
       <QueryFailure

@@ -18,7 +18,14 @@ const mockRouter = {
   canGoBack: () => true,
   dismissTo: jest.fn(),
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 beforeEach(() => {
   jest.clearAllMocks();

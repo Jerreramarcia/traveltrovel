@@ -3,7 +3,14 @@ import "../../lib/i18n";
 import { installFakeApi, reply, type RecordedCall } from "../../lib/testing";
 import { ItineraryEditScreen } from "./ItineraryEditScreen";
 import { ItineraryScreen } from "./ItineraryScreen";
-import { dayFromToday, renderApp, stopFixture, TRIP_ID, tripWithStops } from "./testing";
+import {
+  dayFromToday,
+  pullToRefresh,
+  renderApp,
+  stopFixture,
+  TRIP_ID,
+  tripWithStops,
+} from "./testing";
 
 jest.mock("../../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -20,7 +27,14 @@ const mockRouter = {
   dismissAll: jest.fn(),
   dismissTo: jest.fn(),
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -287,5 +301,18 @@ describe("ItineraryEditScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/sitio?dia=2`);
     await fireEvent.press(screen.getByRole("button", { name: "Listo" }));
     expect(mockRouter.back).toHaveBeenCalled();
+  });
+});
+
+describe("ItineraryScreen · deslizar para recargar", () => {
+  it("pulling down requests the trip again", async () => {
+    const calls = installFakeApi({ [route]: () => reply(200, trip()) });
+    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
+    await screen.findByText("Kioto");
+    const before = calls.filter((c) => c.key === route).length;
+    await pullToRefresh();
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === route)).toHaveLength(before + 1);
+    });
   });
 });

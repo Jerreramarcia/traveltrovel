@@ -26,7 +26,7 @@ import { formatDuration, formatMoney, formatStopTime, formatTravel } from "./for
 import { DayTabs } from "./ItineraryParts";
 import { openInMaps } from "./openInMaps";
 import { StopForm } from "./StopForm";
-import { WithTrip } from "./ui";
+import { useTripRefreshControl, WithTrip } from "./ui";
 import { useDeleteStop, useMoveStop } from "./useTrips";
 
 /** Tarjeta de una parada: sus datos, abrirla en Mapas, editarla, moverla de día o eliminarla. */
@@ -76,6 +76,7 @@ function StopDetails({
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<"open" | "move" | "delete" | null>(null);
+  const refreshControl = useTripRefreshControl();
 
   const time = formatStopTime(stop.startTime, stop.durationMinutes);
   const lines = [
@@ -111,7 +112,11 @@ function StopDetails({
 
   return (
     <View style={styles.screen}>
-      <ScrollView keyboardShouldPersistTaps="handled" style={styles.flex}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        refreshControl={refreshControl}
+        style={styles.flex}
+      >
         <View style={styles.hero}>
           <LinearGradient
             colors={coverGradientFor(stop.id)}

@@ -10,12 +10,13 @@ import {
   spacing,
   typography,
 } from "@app/ui";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  type RefreshControlProps,
   ScrollView,
   StyleSheet,
   Text as NativeText,
@@ -47,6 +48,8 @@ type AuthScreenProps = {
   titleSize?: "title" | "largeTitle" | "display";
   /** Separación entre los elementos del contenido. */
   gap?: number;
+  /** «Deslizar para recargar» del contenido que se desplaza. */
+  refreshControl?: ReactElement<RefreshControlProps>;
 };
 
 /** Marco común de las pantallas de acceso: título, subtítulo y contenido que se desplaza. */
@@ -65,6 +68,7 @@ export function AuthScreen({
   action,
   titleSize = "title",
   gap = spacing.lg,
+  refreshControl,
 }: AuthScreenProps) {
   const { t } = useTranslation();
   const centered = badge !== undefined;
@@ -88,6 +92,7 @@ export function AuthScreen({
       <ScrollView
         contentContainerStyle={centered && anchor === "center" ? styles.centered : undefined}
         keyboardShouldPersistTaps="handled"
+        {...(refreshControl === undefined ? {} : { refreshControl })}
         style={styles.flex}
       >
         {hero}

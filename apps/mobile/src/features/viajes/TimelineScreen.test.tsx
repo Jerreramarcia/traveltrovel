@@ -1,7 +1,7 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
-import { renderApp, stopFixture, TRIP_ID, tripWithStops } from "./testing";
+import { pullToRefresh, renderApp, stopFixture, TRIP_ID, tripWithStops } from "./testing";
 import { TimelineScreen } from "./TimelineScreen";
 
 jest.mock("../../lib/api");
@@ -18,7 +18,14 @@ const mockRouter = {
   dismissAll: jest.fn(),
   dismissTo: jest.fn(),
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -105,5 +112,18 @@ describe("TimelineScreen", () => {
     installFakeApi({ [route]: () => reply(200, trip()) });
     await renderApp(<TimelineScreen tripId={TRIP_ID} dayNumber={3} />);
     expect(await screen.findByText("Este día aún no tiene paradas.")).toBeTruthy();
+  });
+});
+
+describe("TimelineScreen · deslizar para recargar", () => {
+  it("pulling down requests the trip again", async () => {
+    const calls = installFakeApi({ [route]: () => reply(200, trip()) });
+    await renderApp(<TimelineScreen tripId={TRIP_ID} dayNumber={1} />);
+    await screen.findByText("Desayuno en Nishiki");
+    const before = calls.filter((c) => c.key === route).length;
+    await pullToRefresh();
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === route)).toHaveLength(before + 1);
+    });
   });
 });

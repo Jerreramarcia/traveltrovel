@@ -1,6 +1,6 @@
 import { addDays, nowInZone } from "@app/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react-native";
+import { act, render, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import { sessionStore } from "../../lib/session";
 import { sessionFixture } from "../../lib/testing";
@@ -109,4 +109,18 @@ export async function renderApp(
     </QueryClientProvider>,
   );
   return { ...view, client };
+}
+
+/**
+ * Hace el «deslizar para recargar» de la pantalla pintada: dispara el `onRefresh` del
+ * `refreshControl` del primer scroll que lo lleve. Falla si ninguno lo lleva.
+ */
+export async function pullToRefresh(): Promise<void> {
+  const [scroll] = screen.container.queryAll((node) => node.props["refreshControl"] !== undefined);
+  if (scroll === undefined) throw new Error("ningún scroll con refreshControl");
+  const control = scroll.props["refreshControl"] as ReactElement<{ onRefresh: () => void }>;
+  await act(async () => {
+    control.props.onRefresh();
+    await Promise.resolve();
+  });
 }

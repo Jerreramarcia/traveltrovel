@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { installFakeApi, reply, type RecordedCall } from "../../lib/testing";
 import { openInMaps } from "./openInMaps";
-import { renderApp, stopFixture, TRIP_ID, tripWithStops } from "./testing";
+import { pullToRefresh, renderApp, stopFixture, TRIP_ID, tripWithStops } from "./testing";
 import { StopCardScreen } from "./StopCardScreen";
 
 jest.mock("../../lib/api");
@@ -21,7 +21,14 @@ const mockRouter = {
   dismissAll: jest.fn(),
   dismissTo: jest.fn(),
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -136,5 +143,18 @@ describe("StopCardScreen", () => {
       <StopCardScreen tripId={TRIP_ID} stopId="0190a000-0000-7000-8000-0000000000ff" />,
     );
     expect(await screen.findByText("Esta parada no existe")).toBeTruthy();
+  });
+});
+
+describe("StopCardScreen · deslizar para recargar", () => {
+  it("pulling down requests the trip again", async () => {
+    const calls = installFakeApi({ [tripRoute]: () => reply(200, trip()) });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    await screen.findByText("Ceremonia del té en Gion");
+    const before = calls.filter((c) => c.key === tripRoute).length;
+    await pullToRefresh();
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === tripRoute)).toHaveLength(before + 1);
+    });
   });
 });

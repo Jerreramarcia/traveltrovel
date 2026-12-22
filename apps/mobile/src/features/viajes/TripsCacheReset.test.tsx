@@ -15,7 +15,14 @@ jest.mock("expo-secure-store", () =>
     .secureStoreMock(),
 );
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 const userA = sessionFixture({
   user: { id: "0190a000-0000-7000-8000-0000000000a1", emailVerified: true },
