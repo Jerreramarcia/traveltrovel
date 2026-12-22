@@ -131,16 +131,18 @@ function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Poin
             <View style={styles.pinStem} />
           </View>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("viajes.mapPick.useLocation")}
-          onPress={() => {
-            setPanel("explain");
-          }}
-          style={styles.locate}
-        >
-          <Icon name="compass" size={iconSize.back} color={colors.text} />
-        </Pressable>
+        {panel === "none" ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("viajes.mapPick.useLocation")}
+            onPress={() => {
+              setPanel("explain");
+            }}
+            style={styles.locate}
+          >
+            <Icon name="compass" size={iconSize.back} color={colors.text} />
+          </Pressable>
+        ) : null}
       </View>
       <View style={styles.hint}>
         <NativeText style={styles.hintText}>{t("viajes.mapPick.pin")}</NativeText>

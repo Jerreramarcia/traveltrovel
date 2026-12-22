@@ -449,6 +449,22 @@ describe("MapPickScreen", () => {
     expect(screen.queryByText(/No la guardamos ni la compartimos/)).toBeNull();
   });
 
+  it("hides the locate button while the location panel is open, also when denied", async () => {
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
+      granted: false,
+      canAskAgain: false,
+    } as Location.LocationPermissionResponse);
+    installFakeApi({ [tripRoute]: () => reply(200, base()) });
+    await renderApp(<MapPickScreen tripId={TRIP_ID} day={1} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Usar mi ubicación" }));
+    expect(screen.queryByRole("button", { name: "Usar mi ubicación" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Permitir ubicación" }));
+    expect(await screen.findByText("Sin ubicación, sin problema")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Usar mi ubicación" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Seguir sin ubicación" }));
+    expect(screen.getByRole("button", { name: "Usar mi ubicación" })).toBeTruthy();
+  });
+
   it("rounds the phone's position to 3 decimals before it centres the map or is sent", async () => {
     jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
       granted: true,

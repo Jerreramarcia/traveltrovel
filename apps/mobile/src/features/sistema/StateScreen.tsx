@@ -1,6 +1,6 @@
-import { Button, colors, type IconName } from "@app/ui";
+import { Button, colors, type IconName, spacing, typography } from "@app/ui";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text as NativeText, View } from "react-native";
 import { AuthScreen } from "../identidad";
 
 export type StateAction = { label: string; onPress: () => void };
@@ -32,7 +32,8 @@ export function StateScreen({ kind, title, message, primary, secondary }: StateS
   if (kind === "loading") {
     return (
       <View style={styles.loading} accessibilityLiveRegion="polite">
-        <ActivityIndicator accessibilityLabel={t("state.loading")} color={colors.accent} />
+        <ActivityIndicator color={colors.accent} />
+        <NativeText style={styles.loadingText}>{t("state.loading")}</NativeText>
       </View>
     );
   }
@@ -73,6 +74,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    gap: spacing.md,
     backgroundColor: colors.background,
   },
+  loadingText: { ...typography.secondary, color: colors.textSecondary },
 });

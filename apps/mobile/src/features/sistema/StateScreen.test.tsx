@@ -35,6 +35,6 @@ describe("StateScreen", () => {
   it("loading no tiene cabecera ni botones y se anuncia como cargando", async () => {
     await render(<StateScreen kind="loading" />);
     expect(screen.queryByRole("header")).toBeNull();
-    expect(screen.getByLabelText("Cargando…")).toBeTruthy();
+    expect(screen.getByText("Cargando…")).toBeTruthy();
   });
 });
