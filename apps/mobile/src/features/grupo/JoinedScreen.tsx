@@ -20,7 +20,10 @@ function listNames(t: TFunction, names: string[]): string {
     });
   }
   if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} y ${names[names.length - 1] ?? ""}`;
+  return t("grupo.joined.and", {
+    names: names.slice(0, -1).join(", "),
+    last: names[names.length - 1] ?? "",
+  });
 }
 
 /**

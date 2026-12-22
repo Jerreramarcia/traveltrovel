@@ -717,6 +717,7 @@
       "title": "Ya estás en {{trip}}",
       "with": "Ves el plan con {{names}}.",
       "alone": "Ya puedes ver el plan del viaje.",
+      "and": "{{names}} y {{last}}",
       "more": "{{names}} y {{count}} más",
       "open": "Ver el viaje"
     },

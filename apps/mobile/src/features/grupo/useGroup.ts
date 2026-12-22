@@ -9,6 +9,7 @@ import {
   cancelInvitation,
   changeRole,
   createPersonalInvitation,
+  declineInvitation,
   getInvitationPreview,
   type GuestCreate,
   type InvitableRole,
@@ -177,13 +178,33 @@ export function useInvitationPreview(
   });
 }
 
-/** Acepta la invitación; si va bien, la lista de viajes se recarga con el viaje nuevo. */
+/**
+ * Acepta la invitación; si va bien, la lista de viajes se recarga con el viaje nuevo y se olvida la
+ * vista previa (al reabrir el enlace no sale como vigente). Se quita, no se invalida: invalidarla
+ * la pediría otra vez con la pantalla aún abierta.
+ */
 export function useAcceptInvitation() {
   const queryClient = useQueryClient();
   return useCallback(
     async (token: string) => {
       const result = await acceptInvitation(token);
-      if (result.ok) await queryClient.invalidateQueries({ queryKey: tripsQueryKey });
+      if (result.ok) {
+        queryClient.removeQueries({ queryKey: invitationPreviewQueryKey(token) });
+        await queryClient.invalidateQueries({ queryKey: tripsQueryKey });
+      }
+      return result;
+    },
+    [queryClient],
+  );
+}
+
+/** Rechaza la invitación (pública) y, si va bien, olvida su vista previa. */
+export function useDeclineInvitation() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (token: string) => {
+      const result = await declineInvitation(token);
+      if (result.ok) queryClient.removeQueries({ queryKey: invitationPreviewQueryKey(token) });
       return result;
     },
     [queryClient],

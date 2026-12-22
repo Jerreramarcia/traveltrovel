@@ -107,7 +107,7 @@ export function renderInvitationPage(
 <h1>Te invita ${inviter}</h1>
 <p class="lead">Vais ${String(preview.memberCount)}. Únete al viaje desde la app para ver el plan con el grupo.</p>
 <a class="btn primary" href="${escapeHtml(opts.appLink)}">Abrir en la app</a>
-<p class="hint">Si no se abre, copia este enlace y pégalo en la app, en Mis viajes › Unirme con un enlace.</p>
+<p class="hint">Si no se abre, copia este enlace y pégalo en la app, en Mis viajes › Nuevo viaje › Unirme con un enlace.</p>
 <button class="btn secondary" id="copy" type="button" data-url="${escapeHtml(opts.pageUrl)}">Copiar enlace</button>
 <script>${COPY_SCRIPT}</script>`;
   return layout(`${preview.trip.name} · Invitación`, body);

@@ -5,6 +5,7 @@ import { tripsQueryKey } from "../viajes";
 import { InvitationScreen } from "./InvitationScreen";
 import { setPendingJoin } from "./pendingJoin";
 import { renderApp, TRIP_ID } from "./testing";
+import { invitationPreviewQueryKey } from "./useGroup";
 
 jest.mock("../../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -80,6 +81,8 @@ describe("InvitationScreen con sesión", () => {
     });
     expect(calls.filter((c) => c.key === acceptRoute)).toHaveLength(1);
     expect(client.getQueryState(tripsQueryKey)?.isInvalidated).toBe(true);
+    // La vista previa se olvida: al reabrir el enlace no sale como vigente.
+    expect(client.getQueryData(invitationPreviewQueryKey(TOKEN))).toBeUndefined();
   });
 
   it("shows «Esta invitación ha caducado» when the preview answers 410", async () => {
@@ -129,13 +132,14 @@ describe("InvitationScreen con sesión", () => {
 
   it("«Rechazar invitación» declines and goes to Mis viajes", async () => {
     const calls = serve();
-    await renderApp(<InvitationScreen token={TOKEN} />);
+    const { client } = await renderApp(<InvitationScreen token={TOKEN} />);
     await fireEvent.press(await screen.findByRole("button", { name: "Rechazar invitación" }));
     await waitFor(() => {
       expect(mockRouter.dismissTo).toHaveBeenCalledWith("/mis-viajes");
     });
     expect(calls.filter((c) => c.key === declineRoute)).toHaveLength(1);
     expect(calls.filter((c) => c.key === acceptRoute)).toHaveLength(0);
+    expect(client.getQueryData(invitationPreviewQueryKey(TOKEN))).toBeUndefined();
   });
 
   it("joins by itself, once, when coming back from signing in for this token", async () => {

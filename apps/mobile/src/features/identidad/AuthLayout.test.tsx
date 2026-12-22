@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react-native";
 import "../../lib/i18n";
+import { AccessGatesProvider } from "./accessGates";
 import { AuthLayout } from "./AuthLayout";
 import { setPostLoginTarget, takePostLoginTarget } from "./postLoginTarget";
 import { useSession, type SessionState } from "./useSession";
@@ -61,5 +62,22 @@ describe("AuthLayout", () => {
     // Volver a pintar con la misma sesión no navega otra vez (ni a Descubrir).
     await view.rerender(<AuthLayout />);
     expect(mockRouter.dismissTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the root gates (profile, onboarding, terms) before consuming the target", async () => {
+    setPostLoginTarget("/invitacion/Ab3_dE-fGh1JkLmNoPqRsT");
+    setStatus("signedIn");
+    const view = await render(
+      <AccessGatesProvider passed={false}>
+        <AuthLayout />
+      </AccessGatesProvider>,
+    );
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    await view.rerender(
+      <AccessGatesProvider passed>
+        <AuthLayout />
+      </AccessGatesProvider>,
+    );
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/invitacion/Ab3_dE-fGh1JkLmNoPqRsT");
   });
 });

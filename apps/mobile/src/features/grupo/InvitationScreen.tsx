@@ -20,13 +20,18 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
 import { AuthScreen, FieldError, TextAction } from "../../ui";
-import { setPostLoginTarget, useSession } from "../identidad";
+import { setPostLoginTarget, useAccessGatesPassed, useSession } from "../identidad";
 import { StateScreen } from "../sistema";
 import { formatDateRange } from "../viajes";
-import { declineInvitation, type InvitationPreview } from "./api";
+import type { InvitationPreview } from "./api";
 import { parseInvitationLink } from "./parseInvitationLink";
 import { setPendingJoin, takePendingJoin } from "./pendingJoin";
-import { GroupFailure, useAcceptInvitation, useInvitationPreview } from "./useGroup";
+import {
+  GroupFailure,
+  useAcceptInvitation,
+  useDeclineInvitation,
+  useInvitationPreview,
+} from "./useGroup";
 
 // Portada del boceto 72: 200 de alto con la capa oscura en los 110 de abajo.
 const HERO_HEIGHT = 200;
@@ -58,10 +63,13 @@ export function InvitationScreen({ token }: { token: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { status } = useSession();
+  // La unión pendiente espera a que se pasen las puertas de la raíz (primeros pasos, términos).
+  const gatesPassed = useAccessGatesPassed();
   // Algo que no es un token no se manda a la API (respondería 400).
   const valid = parseInvitationLink(token) === token;
   const preview = useInvitationPreview(token, { enabled: valid });
   const accept = useAcceptInvitation();
+  const declineCall = useDeclineInvitation();
   const [ended, setEnded] = useState<Ended | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -87,21 +95,22 @@ export function InvitationScreen({ token }: { token: string }) {
         // Se volvió del acceso sin entrar: se olvida la unión pendiente y el destino.
         setPendingJoin(null);
         setPostLoginTarget(null);
-      } else if (status === "signedIn" && valid && takePendingJoin(token)) {
+      } else if (status === "signedIn" && gatesPassed && valid && takePendingJoin(token)) {
         void join();
       }
-    }, [status, valid, token, join]),
+    }, [status, gatesPassed, valid, token, join]),
   );
 
   const decline = async () => {
     setBusy(true);
     setFailure(null);
-    const result = await declineInvitation(token);
-    setBusy(false);
+    const result = await declineCall(token);
     if (result.ok) {
+      // Sin volver a pintar: la vista previa ya se olvidó y no se debe pedir otra vez.
       router.dismissTo("/mis-viajes");
       return;
     }
+    setBusy(false);
     const outcome = endedBy(result.status);
     if (outcome === null) setFailure("decline");
     else setEnded(outcome);

@@ -1,5 +1,6 @@
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
+import { useAccessGatesPassed } from "./accessGates";
 import { takePostLoginTarget } from "./postLoginTarget";
 import { useSession } from "./useSession";
 
@@ -11,6 +12,9 @@ import { useSession } from "./useSession";
 export function AuthLayout() {
   const { status } = useSession();
   const router = useRouter();
+  // Mientras una puerta de la raíz (primeros pasos, términos) aún puede quitar el navegador, no
+  // se navega ni se consume el destino: se perdería.
+  const gatesPassed = useAccessGatesPassed();
   // El destino se consume al leerlo: se navega una sola vez por cada entrada.
   const sent = useRef(false);
   useEffect(() => {
@@ -18,10 +22,10 @@ export function AuthLayout() {
       sent.current = false;
       return;
     }
-    if (sent.current) return;
+    if (sent.current || !gatesPassed) return;
     sent.current = true;
     router.dismissTo(takePostLoginTarget() ?? "/descubrir");
-  }, [status, router]);
+  }, [status, gatesPassed, router]);
   // Mientras se retira la pantalla no se pinta el formulario.
   if (status === "loading" || status === "signedIn") return null;
   return <Stack screenOptions={{ headerShown: false }} />;

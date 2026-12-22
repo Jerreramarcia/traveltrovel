@@ -38,7 +38,7 @@ describe("renderInvitationPage", () => {
     expect(html).toContain(`href="traveltrovel://invitacion/AAAAAAAAAAAAAAAAAAAAAA"`);
     expect(html).toContain("Abrir en la app");
     expect(html).toContain(
-      "Si no se abre, copia este enlace y pégalo en la app, en Mis viajes › Unirme con un enlace.",
+      "Si no se abre, copia este enlace y pégalo en la app, en Mis viajes › Nuevo viaje › Unirme con un enlace.",
     );
     expect(html).toContain("Copiar enlace");
     expect(html).toContain("https://web.test/i/AAAAAAAAAAAAAAAAAAAAAA");

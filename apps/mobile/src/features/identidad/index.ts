@@ -1,3 +1,4 @@
+export { AccessGatesProvider, useAccessGatesPassed } from "./accessGates";
 export { AuthLayout } from "./AuthLayout";
 export { GoogleReturnScreen } from "./GoogleReturnScreen";
 export { GoogleTermsGate } from "./RootTermsGate";

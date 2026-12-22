@@ -7,9 +7,13 @@ import { Pressable, Text } from "react-native";
 import "../lib/i18n";
 import AuthRouteLayout from "../../app/(auth)/_layout";
 import InvitationRoute from "../../app/invitacion/[token]";
-import { installFakeApi, reply } from "../lib/testing";
+import { installFakeApi, reply, sessionFixture } from "../lib/testing";
+import { OnboardingGate } from "../features/perfil";
+import { profileFixture } from "../features/perfil/testing";
+import { InvitationMarkersReset } from "../features/grupo/InvitationMarkersReset";
+import { getPendingJoin } from "../features/grupo/pendingJoin";
 import { RootNavigator } from "./RootNavigator";
-import { setPostLoginTarget } from "../features/identidad/postLoginTarget";
+import { setPostLoginTarget, takePostLoginTarget } from "../features/identidad/postLoginTarget";
 import { SessionContext, type SessionState } from "../features/identidad/useSession";
 import { setPendingJoin } from "../features/grupo/pendingJoin";
 import { TRIP_ID } from "../features/grupo/testing";
@@ -28,12 +32,15 @@ function FakeSession({ children }: { children: ReactNode }) {
   setStatus = set;
   const value: SessionState = {
     status,
-    session: null,
+    session: status === "signedIn" ? sessionFixture() : null,
     signIn: () => Promise.resolve(),
     signOut: () => Promise.resolve(),
   };
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
+
+// Con las puertas de la raíz, como en `app/_layout.tsx`.
+let withGates = false;
 
 function Root() {
   const [client] = useState(
@@ -42,7 +49,14 @@ function Root() {
   return (
     <QueryClientProvider client={client}>
       <FakeSession>
-        <RootNavigator />
+        <InvitationMarkersReset />
+        {withGates ? (
+          <OnboardingGate>
+            <RootNavigator />
+          </OnboardingGate>
+        ) : (
+          <RootNavigator />
+        )}
       </FakeSession>
     </QueryClientProvider>
   );
@@ -83,8 +97,9 @@ const press = async (name: string) => {
   await fireEvent.press(screen.getByRole("button", { name }));
 };
 
-function serve() {
+function serve(extra: Record<string, () => Response | Promise<Response>> = {}) {
   return installFakeApi({
+    ...extra,
     [`GET /v1/invitaciones/${TOKEN}`]: () =>
       reply(200, {
         kind: "link",
@@ -118,6 +133,7 @@ async function backAll(getPathname: () => string) {
 }
 
 beforeEach(() => {
+  withGates = false;
   setPendingJoin(null);
   setPostLoginTarget(null);
 });
@@ -169,5 +185,61 @@ describe("invitación sin sesión", () => {
     });
     expect(await screen.findByRole("button", { name: "Unirme al viaje" })).toBeTruthy();
     expect(calls.filter((c) => c.key === acceptRoute)).toHaveLength(0);
+  });
+});
+
+describe("invitación con una cuenta nueva (primeros pasos pendientes)", () => {
+  it("espera a los primeros pasos: al terminarlos vuelve a la invitación, se une una vez y queda en «unido»", async () => {
+    withGates = true;
+    let profile = profileFixture({ onboardingCompleted: false });
+    let releaseProfile: () => void = () => undefined;
+    const profileLoaded = new Promise<void>((resolve) => {
+      releaseProfile = resolve;
+    });
+    const calls = serve({
+      // El perfil tarda: la carrera del revisor (sesión ya iniciada, perfil aún sin llegar).
+      "GET /v1/perfil/yo": async () => {
+        await profileLoaded;
+        return reply(200, profile);
+      },
+      "PATCH /v1/perfil/yo": () => {
+        profile = profileFixture({ onboardingCompleted: true });
+        return reply(200, profile);
+      },
+    });
+    await openInvitation();
+    await press("Crear cuenta y unirme");
+    expect(await screen.findByText("Crear cuenta")).toBeTruthy();
+    await act(() => {
+      setStatus("signedIn");
+    });
+    // Con el perfil cargándose no se consume nada ni se une.
+    expect(calls.filter((c) => c.key === acceptRoute)).toHaveLength(0);
+    expect(getPendingJoin()).toBe(TOKEN);
+    await act(() => {
+      releaseProfile();
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Ahora no" }));
+    expect(await screen.findByText("Unido")).toBeTruthy();
+    expect(screen).toHavePathname(`/viajes/${TRIP_ID}/unido`);
+    expect(calls.filter((c) => c.key === acceptRoute)).toHaveLength(1);
+    expect(getPendingJoin()).toBeNull();
+  });
+});
+
+describe("marcas de la invitación", () => {
+  it("cerrar la sesión borra la unión pendiente y el destino", async () => {
+    serve();
+    await renderRouter(routes, { initialUrl: "/mis-viajes" });
+    await act(() => {
+      setStatus("signedIn");
+    });
+    setPendingJoin(TOKEN);
+    setPostLoginTarget(`/invitacion/${TOKEN}`);
+    await act(() => {
+      setStatus("signedOut");
+    });
+    expect(getPendingJoin()).toBeNull();
+    expect(takePostLoginTarget()).toBeNull();
   });
 });
