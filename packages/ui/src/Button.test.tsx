@@ -1,4 +1,4 @@
-import { StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Button } from "./Button";
 import { colors, controlHeight, radius } from "./tokens";
@@ -94,6 +94,16 @@ describe("Button", () => {
       backgroundColor: colors.white,
       borderColor: colors.border,
       borderWidth: 1,
+    });
+  });
+
+  it("onDark es el botón de borde y letra blancos para fondos oscuros", async () => {
+    await render(<Button label="Saltar" onPress={() => {}} variant="onDark" />);
+    expect(buttonStyle()).toMatchObject({ borderColor: colors.white, borderWidth: 1.5 });
+    expect(
+      StyleSheet.flatten(screen.getByText("Saltar").props.style as StyleProp<TextStyle>),
+    ).toMatchObject({
+      color: colors.white,
     });
   });
 

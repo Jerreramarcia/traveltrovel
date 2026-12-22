@@ -492,19 +492,16 @@
       "openMaps": "Abrir en Mapas",
       "skip": "Saltar",
       "notOngoingTitle": "«Hoy» empieza con el viaje",
-      "notOngoingBody": "Aquí verás qué toca ahora y qué viene después, con la hora de {{place}}.",
-      "back": "Volver al itinerario"
+      "notOngoingBody": "Aquí verás qué toca ahora y qué viene después, con la hora de {{place}}."
     },
     "addPlace": {
       "title": "Añadir sitio",
-      "subtitle": "Busca el sitio, elígelo en el mapa o pega un enlace.",
       "search": "Sitio",
       "searchHint": "Escribe al menos 3 letras",
       "map": "Elegir en el mapa",
       "mapBody": "Mueve el mapa hasta poner el pin en el sitio",
       "link": "Pegar un enlace",
-      "linkBody": "Un enlace de Google Maps o de Apple Maps",
-      "back": "Volver"
+      "linkBody": "Un enlace de Google Maps o de Apple Maps"
     },
     "stopForm": {
       "day": "Añadir a",
@@ -534,8 +531,7 @@
       "change": "Cambiar",
       "rateLimited": "Demasiadas búsquedas seguidas. Espera un momento.",
       "unavailable": "No hemos podido buscar el sitio. Inténtalo de nuevo en unos segundos.",
-      "useLocation": "Usar mi ubicación",
-      "back": "Volver"
+      "useLocation": "Usar mi ubicación"
     },
     "location": {
       "title": "Ubicación",
@@ -568,7 +564,6 @@
       "unrecognized": "No hemos reconocido ese enlace. Prueba con un enlace de Google Maps o de Apple Maps, o ajusta el sitio en el mapa.",
       "unavailable": "La búsqueda no está disponible ahora. Inténtalo en unos segundos.",
       "rateLimited": "Demasiadas búsquedas seguidas. Espera un momento.",
-      "back": "Volver",
       "paste": "Pegar del portapapeles"
     },
     "stop": {

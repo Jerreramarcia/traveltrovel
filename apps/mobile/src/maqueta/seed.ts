@@ -8,13 +8,16 @@ import { fixtureSession } from "./fixtures";
 /**
  * Opciones de la URL, solo en web (sin librería DOM en el tsconfig: se lee `location` desde
  * `globalThis`): `?sesion=no` (sin sesión, para ver las pantallas de acceso),
- * `?terminos=pendientes` (con la marca de términos de Google sin aceptar) y `?viajes=no` (sin
- * viajes, para ver el estado vacío).
+ * `?terminos=pendientes` (con la marca de términos de Google sin aceptar), `?viajes=no` (sin
+ * viajes, para ver el estado vacío), `?error=servidor` (el viaje falla con un 500), `?error=red`
+ * (la API no responde: sin conexión) y `?ubicacion=denegada` (permiso de ubicación negado).
  */
 export function maquetaOptions(): {
   sesion: boolean;
   terminosPendientes: boolean;
   sinViajes: boolean;
+  error: "servidor" | "red" | null;
+  ubicacionDenegada: boolean;
 } {
   const { location } = globalThis as { location?: { search: string } };
   const query = new URLSearchParams(Platform.OS === "web" ? (location?.search ?? "") : "");
@@ -22,6 +25,10 @@ export function maquetaOptions(): {
     sesion: query.get("sesion") !== "no",
     terminosPendientes: query.get("terminos") === "pendientes",
     sinViajes: query.get("viajes") === "no",
+    error: ((value) => (value === "servidor" || value === "red" ? value : null))(
+      query.get("error"),
+    ),
+    ubicacionDenegada: query.get("ubicacion") === "denegada",
   };
 }
 

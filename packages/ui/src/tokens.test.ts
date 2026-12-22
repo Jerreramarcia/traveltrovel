@@ -21,6 +21,10 @@ describe("tokens", () => {
     });
   });
 
+  it("expone el texto sobre fondo oscuro de «Hoy»", () => {
+    expect(colors).toMatchObject({ onDarkAccent: "#9FD6C9", onDarkMuted: "#C9D8D3" });
+  });
+
   it("coverGradientFor es estable y está en la paleta", () => {
     expect(coverGradientFor("abc")).toEqual(coverGradientFor("abc"));
     expect(coverGradients).toContainEqual(coverGradientFor("abc"));

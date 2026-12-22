@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, TextAction, TextField } from "../identidad";
 import type { Place } from "./api";
+import { PlaceRow } from "./ui";
 import { ApiFailure, SEARCH_MIN_CHARS, useSearchPlaces } from "./useTrips";
 
 type DestinationPickerProps = {
@@ -17,6 +18,8 @@ type DestinationPickerProps = {
   /** Nombre del campo; por omisión «Destino». */
   label?: string;
   hint?: string;
+  /** Icono del campo de búsqueda y resultados con el recuadro de ubicación (añadir sitio). */
+  place?: boolean;
 };
 
 /**
@@ -73,6 +76,7 @@ export function DestinationPicker({
   near,
   label,
   hint,
+  place: placeStyle = false,
 }: DestinationPickerProps) {
   const { t } = useTranslation();
   const fieldLabel = label ?? t("viajes.form.destination");
@@ -104,6 +108,7 @@ export function DestinationPicker({
     <View style={styles.field}>
       <TextField
         label={fieldLabel}
+        {...(placeStyle ? { icon: "search" as const } : {})}
         hint={hint ?? t("viajes.picker.search")}
         value={search.text}
         onChangeText={search.onChangeText}
@@ -115,6 +120,7 @@ export function DestinationPicker({
       <SearchResults
         term={search.submitted}
         search={search.query}
+        tile={placeStyle}
         onPick={(place) => {
           search.reset();
           onChange(place);
@@ -129,10 +135,13 @@ export function SearchResults({
   term,
   search,
   onPick,
+  tile = false,
 }: {
   term: string;
   search: UseQueryResult<Place[]>;
   onPick: (place: Place) => void;
+  /** Cada resultado con el recuadro de ubicación del boceto «Añadir sitio». */
+  tile?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -158,12 +167,18 @@ export function SearchResults({
                 onPress={() => {
                   onPick(place);
                 }}
-                style={styles.result}
+                style={tile ? undefined : styles.result}
               >
-                <NativeText style={styles.placeName}>{place.name}</NativeText>
-                {place.address !== null ? (
-                  <NativeText style={styles.placeAddress}>{place.address}</NativeText>
-                ) : null}
+                {tile ? (
+                  <PlaceRow place={place} />
+                ) : (
+                  <>
+                    <NativeText style={styles.placeName}>{place.name}</NativeText>
+                    {place.address !== null ? (
+                      <NativeText style={styles.placeAddress}>{place.address}</NativeText>
+                    ) : null}
+                  </>
+                )}
               </Pressable>
             ))
           )}

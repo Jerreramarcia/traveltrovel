@@ -126,6 +126,8 @@ describe("AddPlaceScreen", () => {
   it("offers the map and the link as other ways to add a place", async () => {
     installFakeApi({ [tripRoute]: () => reply(200, base()) });
     await renderApp(<AddPlaceScreen tripId={TRIP_ID} day={2} />);
+    await screen.findByRole("button", { name: /Elegir en el mapa/ });
+    expect(screen.getAllByRole("header")).toHaveLength(1);
     await fireEvent.press(await screen.findByRole("button", { name: /Elegir en el mapa/ }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/sitio-mapa?dia=2`);
     await fireEvent.press(screen.getByRole("button", { name: /Pegar un enlace/ }));
@@ -291,6 +293,26 @@ describe("PasteLinkScreen", () => {
     await fireEvent.changeText(await screen.findByLabelText("Dirección o enlace"), link);
     await fireEvent.press(screen.getByRole("button", { name: "Buscar sitio" }));
     expect(await screen.findByText(/no está disponible ahora/)).toBeTruthy();
+  });
+});
+
+describe("pantallas de añadir sitio · una sola cabecera", () => {
+  it("el mapa, el enlace y el sitio elegido tienen una única cabecera", async () => {
+    installFakeApi({
+      [tripRoute]: () => reply(200, base()),
+      "POST /v1/lugares/inverso": () => reply(200, { place: fushimi }),
+    });
+    const map = await renderApp(<MapPickScreen tripId={TRIP_ID} day={1} />);
+    await screen.findByRole("button", { name: "Confirmar ubicación" });
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Confirmar ubicación" }));
+    await screen.findByText("Fushimi Inari Taisha");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    await map.unmount();
+
+    await renderApp(<PasteLinkScreen tripId={TRIP_ID} day={1} />);
+    await screen.findByLabelText("Dirección o enlace");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
   });
 });
 

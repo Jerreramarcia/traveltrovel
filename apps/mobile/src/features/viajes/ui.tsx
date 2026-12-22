@@ -1,39 +1,27 @@
-import { colors, fonts, type IconName, radius, type ScreenHeaderProps, spacing } from "@app/ui";
+import {
+  borderWidth,
+  colors,
+  controlHeight,
+  Icon,
+  iconSize,
+  type IconName,
+  radius,
+  type ScreenHeaderProps,
+  spacing,
+  typography,
+} from "@app/ui";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { AuthScreen, TextAction } from "../identidad";
+import { AuthScreen } from "../identidad";
 import { StateScreen } from "../sistema";
 import type { Place, Trip } from "./api";
 import { ApiFailure, useTrip } from "./useTrips";
 
-/** Marco de las pantallas de un viaje: título, contenido y un enlace de salida al pie. */
-export function TripFrame({
-  title,
-  subtitle,
-  exitLabel,
-  onExit,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  exitLabel: string;
-  onExit: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <AuthScreen title={title} {...(subtitle === undefined ? {} : { subtitle })}>
-      {children}
-      <TextAction label={exitLabel} onPress={onExit} />
-    </AuthScreen>
-  );
-}
-
 /**
  * Marco de las pantallas de un viaje con el aspecto de los bocetos: fila superior con el círculo
- * de volver y su etiqueta, título, contenido y barra inferior. Sustituye a `TripFrame`, que siguen
- * usando las pantallas del itinerario hasta su retoque.
+ * de volver y su etiqueta, título, contenido y barra inferior.
  */
 export function TripScreen({
   back = true,
@@ -134,70 +122,108 @@ export function WithTrip({
   return <StateScreen kind="loading" />;
 }
 
-/** Fila pulsable con título, explicación y, opcionalmente, tono de peligro. */
-export function ActionRow({
-  title,
-  body,
-  danger = false,
+/**
+ * Acción en píldora con icono («Elegir en el mapa»). `soft` es la blanca con borde fino de la hoja
+ * de «Añadir sitio» (40, con la zona táctil ampliada a 44); `outline` la de borde oscuro de
+ * «Pegar del portapapeles» (44). `hint` solo lo lee el lector de pantalla.
+ */
+export function ChipAction({
+  label,
+  hint,
+  icon,
+  variant = "soft",
   onPress,
 }: {
-  title: string;
-  body: string;
-  danger?: boolean;
+  label: string;
+  hint?: string;
+  icon: IconName;
+  variant?: "soft" | "outline";
   onPress: () => void;
 }) {
+  const outline = variant === "outline";
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${body}`}
+      accessibilityLabel={hint === undefined ? label : `${label}, ${hint}`}
       onPress={onPress}
-      style={styles.row}
+      hitSlop={outline ? undefined : { top: 2, bottom: 2 }}
+      style={[styles.chip, outline ? styles.chipOutline : styles.chipSoft]}
     >
-      <View style={styles.rowText}>
-        <NativeText style={[styles.rowTitle, danger && styles.rowDanger]}>{title}</NativeText>
-        <NativeText style={styles.rowBody}>{body}</NativeText>
-      </View>
-      <NativeText style={styles.chevron}>›</NativeText>
+      <Icon name={icon} size={outline ? iconSize.text : iconSize.action} color={colors.text} />
+      <NativeText style={styles.chipLabel}>{label}</NativeText>
     </Pressable>
+  );
+}
+
+/** Nombre y dirección de un sitio, con el icono de ubicación en su recuadro. */
+export function PlaceRow({ place, selected = false }: { place: Place; selected?: boolean }) {
+  return (
+    <View style={[styles.placeRow, selected && styles.placeRowSelected]}>
+      <View style={[styles.placeTile, selected && styles.placeTileSelected]}>
+        <Icon name="map-pin" size={iconSize.back} color={selected ? colors.white : colors.accent} />
+      </View>
+      <View style={styles.rowText}>
+        <NativeText numberOfLines={2} style={styles.rowTitle}>
+          {place.name}
+        </NativeText>
+        {place.address !== null ? (
+          <NativeText numberOfLines={2} style={styles.rowBody}>
+            {place.address}
+          </NativeText>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
 /** Nombre y dirección de un sitio ya elegido. */
 export function PlaceCard({ place }: { place: Place }) {
-  return (
-    <View style={styles.placeCard}>
-      <NativeText style={styles.rowTitle}>{place.name}</NativeText>
-      {place.address !== null ? (
-        <NativeText style={styles.rowBody}>{place.address}</NativeText>
-      ) : null}
-    </View>
-  );
+  return <PlaceRow place={place} />;
 }
 
 const styles = StyleSheet.create({
-  placeCard: {
-    gap: 2,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.accent,
-    backgroundColor: colors.accentLight,
-  },
-  row: {
-    minHeight: 56,
+  chip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
+    gap: spacing.xs2,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
+  },
+  chipSoft: {
+    minHeight: controlHeight.compact,
+    borderRadius: radius.chip,
+    borderWidth: borderWidth.thin,
     borderColor: colors.border,
     backgroundColor: colors.white,
   },
-  rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.text },
-  rowDanger: { color: colors.danger },
-  rowBody: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
-  chevron: { fontSize: 20, color: colors.textSecondary },
+  chipOutline: {
+    alignSelf: "flex-start",
+    minHeight: controlHeight.min,
+    borderRadius: radius.chip + spacing.xxs,
+    borderWidth: borderWidth.strong,
+    borderColor: colors.text,
+  },
+  chipLabel: { ...typography.label, color: colors.text },
+  placeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.sm,
+    borderWidth: borderWidth.mark,
+    borderColor: "transparent",
+    backgroundColor: colors.white,
+  },
+  placeRowSelected: { borderColor: colors.accent },
+  placeTile: {
+    width: spacing.xl + spacing.md,
+    height: spacing.xl + spacing.md,
+    borderRadius: spacing.sm2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.accentLight,
+  },
+  placeTileSelected: { backgroundColor: colors.accent },
+  rowText: { flex: 1 },
+  rowTitle: { ...typography.rowTitle, color: colors.text },
+  rowBody: { ...typography.captionSmall, color: colors.textSecondary },
 });

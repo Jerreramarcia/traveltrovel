@@ -250,6 +250,28 @@ describe("TodayScreen · traslado y salida", () => {
   });
 });
 
+describe("TodayScreen · cabecera", () => {
+  it("has a single header with the title and shows the trip and day in the top row", async () => {
+    at("2026-10-14T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await renderApp(<TodayScreen tripId={TRIP_ID} />);
+    await screen.findByText("Ahora · 13:22");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    expect(screen.getByRole("header").props.children).toBe("Hoy");
+    expect(screen.getByRole("button", { name: "Volver" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Volver" }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("has a single header before the trip starts", async () => {
+    at("2026-09-01T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await renderApp(<TodayScreen tripId={TRIP_ID} />);
+    await screen.findByText("«Hoy» empieza con el viaje");
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+  });
+});
+
 describe("TodayScreen · acciones", () => {
   it("«Saltar» removes the «Ahora» stop only in local state", async () => {
     at("2026-10-14T04:45:00Z");

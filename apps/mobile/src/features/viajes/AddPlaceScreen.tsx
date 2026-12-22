@@ -1,10 +1,12 @@
+import { spacing } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, View } from "react-native";
 import type { Place, Trip } from "./api";
 import { DestinationPicker } from "./DestinationPicker";
 import { StopForm } from "./StopForm";
-import { ActionRow, TripFrame, WithTrip } from "./ui";
+import { ChipAction, TripScreen, WithTrip } from "./ui";
 
 /** Añadir un sitio al itinerario: buscarlo, elegirlo en el mapa o pegar un enlace; luego día y hora. */
 export function AddPlaceScreen({ tripId, day }: { tripId: string; day: number }) {
@@ -19,15 +21,11 @@ function AddPlace({ trip, day }: { trip: Trip; day: number }) {
   const initialDay = Math.min(Math.max(day, 1), trip.dayCount);
 
   return (
-    <TripFrame
-      title={t("viajes.addPlace.title")}
-      subtitle={t("viajes.addPlace.subtitle")}
-      exitLabel={t("viajes.addPlace.back")}
-      onExit={() => {
-        router.back();
-      }}
-    >
+    // Como en el boceto, el título es la fila superior (única cabecera) y el campo de búsqueda abre
+    // la pantalla: sin título grande ni subtítulo.
+    <TripScreen label={t("viajes.addPlace.title")} gap={spacing.md2}>
       <DestinationPicker
+        place
         label={t("viajes.addPlace.search")}
         hint={t("viajes.addPlace.searchHint")}
         value={place}
@@ -35,22 +33,24 @@ function AddPlace({ trip, day }: { trip: Trip; day: number }) {
         near={{ lat: trip.destination.lat, lng: trip.destination.lng }}
       />
       {place === undefined ? (
-        <>
-          <ActionRow
-            title={t("viajes.addPlace.map")}
-            body={t("viajes.addPlace.mapBody")}
+        <View style={styles.chips}>
+          <ChipAction
+            icon="map"
+            label={t("viajes.addPlace.map")}
+            hint={t("viajes.addPlace.mapBody")}
             onPress={() => {
               router.push(`${base}/sitio-mapa?dia=${String(initialDay)}`);
             }}
           />
-          <ActionRow
-            title={t("viajes.addPlace.link")}
-            body={t("viajes.addPlace.linkBody")}
+          <ChipAction
+            icon="link"
+            label={t("viajes.addPlace.link")}
+            hint={t("viajes.addPlace.linkBody")}
             onPress={() => {
               router.push(`${base}/sitio-enlace?dia=${String(initialDay)}`);
             }}
           />
-        </>
+        </View>
       ) : (
         <StopForm
           trip={trip}
@@ -61,6 +61,10 @@ function AddPlace({ trip, day }: { trip: Trip; day: number }) {
           }}
         />
       )}
-    </TripFrame>
+    </TripScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+});

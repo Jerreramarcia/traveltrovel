@@ -28,6 +28,9 @@ export const colors = {
   overlay: "rgba(16,35,31,.8)",
   overlayLight: "rgba(16,35,31,.25)",
   overlayClear: "rgba(16,35,31,0)",
+  // Texto sobre la tarjeta oscura de «Hoy» (boceto 3): la etiqueta verde y el texto atenuado.
+  onDarkAccent: "#9FD6C9",
+  onDarkMuted: "#C9D8D3",
 } as const;
 
 // Cada peso es su propia familia: el peso suelto con una fuente propia se ignora en Android.
@@ -83,6 +86,9 @@ export const typography = {
   captionTiny: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16 },
   chipLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18 },
   micro: { fontFamily: fonts.body, fontSize: 10, lineHeight: 12 },
+  // Hora de una fila (12, seminegrita) y etiqueta en mayúsculas de la tarjeta de «Hoy».
+  captionTinyStrong: { fontFamily: fonts.bodySemibold, fontSize: 12, lineHeight: 16 },
+  eyebrow: { fontFamily: fonts.bodySemibold, fontSize: 12, lineHeight: 16, letterSpacing: 0.5 },
 } as const satisfies Record<string, TypographyStyle>;
 
 export const shadows = {

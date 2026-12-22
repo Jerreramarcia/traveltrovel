@@ -1,4 +1,4 @@
-import { Button, colors, fonts, spacing } from "@app/ui";
+import { Button, colors, spacing, typography } from "@app/ui";
 import * as Clipboard from "../../lib/clipboard";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -8,7 +8,7 @@ import { FieldError, TextAction, TextField } from "../identidad";
 import { resolvePlaceLink, type Place, type Trip } from "./api";
 import { SearchButton, SearchResults, useSubmittedSearch } from "./DestinationPicker";
 import { StopForm } from "./StopForm";
-import { PlaceCard, TripFrame, WithTrip } from "./ui";
+import { ChipAction, PlaceCard, TripScreen, WithTrip } from "./ui";
 
 type Outcome = "unrecognized" | "rateLimited" | "unavailable";
 
@@ -63,13 +63,23 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
   };
 
   return (
-    <TripFrame
+    <TripScreen
+      label={t("viajes.addPlace.title")}
       title={t("viajes.pasteLink.title")}
       subtitle={t("viajes.pasteLink.subtitle")}
-      exitLabel={t("viajes.pasteLink.back")}
-      onExit={() => {
-        router.back();
-      }}
+      gap={spacing.md2}
+      {...(chosen === null && found !== null
+        ? {
+            footer: (
+              <Button
+                label={t("viajes.pasteLink.use")}
+                onPress={() => {
+                  setChosen(found);
+                }}
+              />
+            ),
+          }
+        : {})}
     >
       {chosen !== null ? (
         <>
@@ -86,6 +96,7 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
       ) : (
         <>
           <TextField
+            icon="link"
             label={t("viajes.pasteLink.field")}
             value={text}
             onChangeText={(value) => {
@@ -100,7 +111,9 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
             }}
             autoCapitalize="none"
           />
-          <TextAction
+          <ChipAction
+            variant="outline"
+            icon="clipboard"
             label={t("viajes.pasteLink.paste")}
             onPress={() => {
               void paste();
@@ -117,7 +130,7 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
           ) : (
             <>
               <SearchButton onPress={submit} disabled={!canSubmit} />
-              <SearchResults term={submitted} search={query} onPick={setChosen} />
+              <SearchResults term={submitted} search={query} tile onPick={setChosen} />
             </>
           )}
           {failure !== null ? <FieldError message={t(`viajes.pasteLink.${failure}`)} /> : null}
@@ -133,29 +146,27 @@ function PasteLink({ trip, day }: { trip: Trip; day: number }) {
             <View style={styles.found}>
               <NativeText style={styles.foundTitle}>{t("viajes.pasteLink.found")}</NativeText>
               <PlaceCard place={found} />
-              <NativeText style={styles.notThis}>{t("viajes.pasteLink.notThis")}</NativeText>
-              <TextAction
-                label={t("viajes.pasteLink.adjust")}
-                onPress={() => {
-                  adjustOnMap(found);
-                }}
-              />
-              <Button
-                label={t("viajes.pasteLink.use")}
-                onPress={() => {
-                  setChosen(found);
-                }}
-              />
+              <View style={styles.notThis}>
+                <NativeText style={styles.notThisText}>{t("viajes.pasteLink.notThis")}</NativeText>
+                <TextAction
+                  size="label"
+                  label={t("viajes.pasteLink.adjust")}
+                  onPress={() => {
+                    adjustOnMap(found);
+                  }}
+                />
+              </View>
             </View>
           ) : null}
         </>
       )}
-    </TripFrame>
+    </TripScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  found: { gap: spacing.md },
-  foundTitle: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.accent },
-  notThis: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
+  found: { gap: spacing.sm },
+  foundTitle: { ...typography.labelSmall, color: colors.text },
+  notThis: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
+  notThisText: { ...typography.label, color: colors.textSecondary },
 });

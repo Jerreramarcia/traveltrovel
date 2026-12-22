@@ -1,6 +1,5 @@
-import { colors, spacing, Text } from "@app/ui";
+import { Banner } from "@app/ui";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, View } from "react-native";
 import type { AppConfig } from "../../config";
 import { useSystemStatus } from "./useSystemStatus";
 
@@ -14,19 +13,9 @@ export function ApiStatusBanner({ environment }: ApiStatusBannerProps) {
   const { data } = useSystemStatus();
   if (environment === "production" || data === undefined) return null;
   return (
-    <View style={styles.banner}>
-      <Text variant="secondary">
-        {t("status.banner", { status: data.status, environment: data.environment })}
-      </Text>
-    </View>
+    <Banner
+      tone="info"
+      text={t("status.banner", { status: data.status, environment: data.environment })}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  banner: {
-    backgroundColor: colors.accentLight,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs,
-    alignItems: "center",
-  },
-});

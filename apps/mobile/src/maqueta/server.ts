@@ -84,7 +84,7 @@ function daysBetween(start: string, end: string): number {
 
 export function createMaquetaServer(
   now: Date = new Date(),
-  options: { sinViajes?: boolean } = {},
+  options: { sinViajes?: boolean; errorServidor?: boolean } = {},
 ): MaquetaServer {
   const trips = new Map<string, Trip>(
     (options.sinViajes === true ? [] : fixtureTrips(now)).map((trip) => [trip.id, trip]),
@@ -100,6 +100,8 @@ export function createMaquetaServer(
   };
 
   const tripOr404 = (id: string | undefined, then: (trip: Trip) => Response): Response => {
+    // `?error=servidor`: el viaje falla con un 500, para ver el estado de error.
+    if (options.errorServidor === true) return errorResponse(500, "INTERNAL_ERROR");
     const trip = id === undefined ? undefined : trips.get(id);
     return trip === undefined ? notFound() : then(trip);
   };

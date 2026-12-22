@@ -1,15 +1,25 @@
-import { Button, colors, fonts, radius, spacing } from "@app/ui";
+import {
+  Button,
+  colors,
+  controlHeight,
+  Icon,
+  iconSize,
+  radius,
+  shadows,
+  spacing,
+  typography,
+} from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text as NativeText, View } from "react-native";
+import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, TextAction } from "../identidad";
 import { reversePlace, type Place, type Trip } from "./api";
 import { LocationPanel } from "./LocationPanel";
 import { PickMap } from "./PickMap";
 import { StopForm } from "./StopForm";
 import { requestDeviceLocation } from "./requestDeviceLocation";
-import { PlaceCard, TripFrame, WithTrip } from "./ui";
+import { PlaceCard, TripScreen, WithTrip } from "./ui";
 
 type Point = { lat: number; lng: number };
 
@@ -75,13 +85,7 @@ function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Poin
 
   if (place !== null) {
     return (
-      <TripFrame
-        title={t("viajes.mapPick.chosen")}
-        exitLabel={t("viajes.mapPick.back")}
-        onExit={() => {
-          router.back();
-        }}
-      >
+      <TripScreen label={t("viajes.addPlace.title")} title={t("viajes.mapPick.chosen")}>
         <PlaceCard place={place} />
         <TextAction
           label={t("viajes.mapPick.change")}
@@ -99,26 +103,49 @@ function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Poin
             router.dismissTo(`${base}/itinerario`);
           }}
         />
-      </TripFrame>
+      </TripScreen>
     );
   }
 
   return (
-    <TripFrame
-      title={t("viajes.mapPick.title")}
-      subtitle={t("viajes.mapPick.subtitle")}
-      exitLabel={t("viajes.mapPick.back")}
-      onExit={() => {
-        router.back();
-      }}
+    <TripScreen
+      label={t("viajes.mapPick.title")}
+      gap={spacing.md2}
+      footer={
+        <Button
+          label={t("viajes.mapPick.confirm")}
+          disabled={busy}
+          onPress={() => {
+            void confirm();
+          }}
+        />
+      }
     >
       <View style={styles.mapBox}>
         <PickMap start={start} onCenterChange={setPin} />
         <View pointerEvents="none" style={styles.pinWrap}>
-          <View style={styles.pin} />
+          <View style={styles.pin}>
+            <View style={styles.pinHead}>
+              <View style={styles.pinDot} />
+            </View>
+            <View style={styles.pinStem} />
+          </View>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("viajes.mapPick.useLocation")}
+          onPress={() => {
+            setPanel("explain");
+          }}
+          style={styles.locate}
+        >
+          <Icon name="compass" size={iconSize.back} color={colors.text} />
+        </Pressable>
       </View>
-      <NativeText style={styles.hint}>{t("viajes.mapPick.pin")}</NativeText>
+      <View style={styles.hint}>
+        <NativeText style={styles.hintText}>{t("viajes.mapPick.pin")}</NativeText>
+        <NativeText style={styles.hintText}>{t("viajes.mapPick.subtitle")}</NativeText>
+      </View>
       {panel !== "none" ? (
         <LocationPanel
           kind={panel}
@@ -129,25 +156,14 @@ function MapPick({ trip, day, center }: { trip: Trip; day: number; center?: Poin
             setPanel("none");
           }}
         />
-      ) : (
-        <TextAction
-          label={t("viajes.mapPick.useLocation")}
-          onPress={() => {
-            setPanel("explain");
-          }}
-        />
-      )}
+      ) : null}
       {error !== null ? <FieldError message={t(`viajes.mapPick.${error}`)} /> : null}
-      <Button
-        label={t("viajes.mapPick.confirm")}
-        disabled={busy}
-        onPress={() => {
-          void confirm();
-        }}
-      />
-    </TripFrame>
+    </TripScreen>
   );
 }
+
+const PIN_HEAD = spacing.xl + spacing.md;
+const PIN_STEM = 34;
 
 const styles = StyleSheet.create({
   mapBox: {
@@ -157,14 +173,40 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
   },
   pinWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
-  pin: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 4,
-    borderColor: "#FFFFFF",
-    backgroundColor: colors.accent,
-    marginBottom: spacing.xs,
+  // El extremo del palo queda en el centro del mapa: ahí está el punto que se confirma.
+  pin: { alignItems: "center", marginBottom: PIN_HEAD + PIN_STEM },
+  pinHead: {
+    width: PIN_HEAD,
+    height: PIN_HEAD,
+    borderRadius: PIN_HEAD / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.text,
   },
-  hint: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
+  pinDot: {
+    width: spacing.md,
+    height: spacing.md,
+    borderRadius: spacing.xs2,
+    backgroundColor: colors.white,
+  },
+  pinStem: {
+    width: spacing.xxs2,
+    height: PIN_STEM,
+    borderRadius: spacing.xxs,
+    backgroundColor: colors.text,
+  },
+  locate: {
+    position: "absolute",
+    right: spacing.lg,
+    bottom: spacing.lg,
+    width: controlHeight.min,
+    height: controlHeight.min,
+    borderRadius: controlHeight.min / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.white,
+    ...shadows.raised,
+  },
+  hint: { gap: spacing.xxs },
+  hintText: { ...typography.captionSmall, color: colors.textSecondary },
 });

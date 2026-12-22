@@ -13,9 +13,6 @@ const MIN_LENGTH = 16;
 // Literales de la maqueta que también son legítimos en el código de la app (se comprobó que cada
 // uno aparece en código de producción). Añade uno solo si de verdad se comparte, con el motivo.
 const SHARED_LITERALS = new Set([
-  // Textos de la pantalla de pruebas `Piezas` que existen tal cual en `locales/es.json`.
-  "Cuentas conectadas",
-  "Explorar sin cuenta",
   // Marcador de posición del correo, igual en `locales/es.json` (loginEmail).
   "nombre@correo.com",
   // Rutas, cabeceras y códigos del contrato de la API, que usa el cliente real.

@@ -90,6 +90,12 @@ describe("maqueta", () => {
     expect(TripListSchema.parse(await res.json()).trips).toEqual([]);
   });
 
+  it("con errorServidor el viaje responde 500", async () => {
+    const server = createMaquetaServer(new Date(), { errorServidor: true });
+    const res = await server(new Request(`${BASE}/v1/viajes/${TRIP_IDS.kioto}`));
+    expect(res.status).toBe(500);
+  });
+
   it("Kioto tiene 5 paradas hoy con traslados entre ellas", async () => {
     const { fetch } = installMaqueta();
     const trip = TripSchema.parse(

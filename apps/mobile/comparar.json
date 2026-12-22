@@ -301,20 +301,20 @@
   },
   {
     "id": "hoy-permiso-denegado",
-    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/hoy",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/hoy?ubicacion=denegada",
     "boceto": "PermisoDenegado.dc.html",
     "sesion": true
   },
   {
     "id": "estado-error",
-    "ruta": "/viajes/b1000000-0000-4000-8000-ffffffffffff",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001?error=servidor",
     "boceto": "Error.dc.html",
     "sesion": true
   },
   {
     "id": "estados",
-    "ruta": "/viajes/b1000000-0000-4000-8000-ffffffffffff",
-    "boceto": "Estados.dc.html",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001?error=red",
+    "boceto": "SinConexion.dc.html",
     "sesion": true
   }
 ]
