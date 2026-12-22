@@ -117,6 +117,14 @@ export async function addStop(
       return trip;
     });
   } catch (error) {
+    // Sin acceso no hay reintento que valga: un `viewer` que repite un id ya guardado recibe su
+    // 403 (y quien no es miembro, su 404), no el viaje.
+    if (
+      error instanceof DomainError &&
+      (error.code === "FORBIDDEN" || error.code === "NOT_FOUND")
+    ) {
+      throw error;
+    }
     // Dos peticiones con el mismo `id` a la vez: la perdedora lo trata como un reintento.
     const raced =
       input.id !== undefined && (await deps.repo.getStops(tripId)).some((s) => s.id === id);

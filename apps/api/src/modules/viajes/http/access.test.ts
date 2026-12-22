@@ -72,6 +72,20 @@ describe("access by role", () => {
     expect(after.days[0]?.stops[0]?.notes).toBeNull();
   });
 
+  it("answers 403 to a viewer re-posting a stop id the trip already has", async () => {
+    const { call, vera, base, stopId } = await sharedTrip();
+    const res = await call("POST", `${base}/paradas`, vera.token, { ...STOP, id: stopId });
+    expect(res.status).toBe(403);
+    expect((await errorBody(res)).error.code).toBe("FORBIDDEN");
+  });
+
+  it("answers 404 to a non member re-posting a stop id of the trip", async () => {
+    const { call, person, base, stopId } = await sharedTrip();
+    const luis = await person("luis@example.test", "Luis");
+    const res = await call("POST", `${base}/paradas`, luis.token, { ...STOP, id: stopId });
+    expect(res.status).toBe(404);
+  });
+
   it("lets a traveler add a stop but not archive", async () => {
     const { call, tom, base } = await sharedTrip();
     const added = await call("POST", `${base}/paradas`, tom.token, STOP);
