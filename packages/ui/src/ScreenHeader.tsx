@@ -15,13 +15,21 @@ export type ScreenHeaderProps = {
   title: string;
   onBack?: () => void;
   backLabel: string;
+  // El título es texto plano (no cabecera) cuando la pantalla ya tiene su propio título.
+  plainTitle?: boolean;
   action?: { icon: IconName; label: string; onPress: () => void };
 };
 
 // Zona táctil extra de la acción compacta (40) hasta los 44 mínimos.
 const actionHitSlop = (controlHeight.min - controlHeight.compact) / 2;
 
-export function ScreenHeader({ title, onBack, backLabel, action }: ScreenHeaderProps) {
+export function ScreenHeader({
+  title,
+  onBack,
+  backLabel,
+  action,
+  plainTitle = false,
+}: ScreenHeaderProps) {
   return (
     <View style={styles.row}>
       {onBack ? (
@@ -37,7 +45,11 @@ export function ScreenHeader({ title, onBack, backLabel, action }: ScreenHeaderP
       {/* Sin título (solo el círculo de volver) no hay cabecera vacía para el lector de pantalla;
           el hueco se mantiene para que la fila no cambie. */}
       {title ? (
-        <NativeText accessibilityRole="header" numberOfLines={1} style={styles.title}>
+        <NativeText
+          {...(plainTitle ? {} : { accessibilityRole: "header" as const })}
+          numberOfLines={1}
+          style={styles.title}
+        >
           {title}
         </NativeText>
       ) : (

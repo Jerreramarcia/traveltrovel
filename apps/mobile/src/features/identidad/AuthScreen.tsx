@@ -67,6 +67,7 @@ export function AuthScreen({
         <View style={styles.top}>
           <ScreenHeader
             title={label ?? ""}
+            plainTitle={title !== undefined}
             backLabel={t("settings.back")}
             {...(onBack === undefined ? {} : { onBack })}
           />

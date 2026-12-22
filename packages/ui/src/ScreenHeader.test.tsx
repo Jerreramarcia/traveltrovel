@@ -38,6 +38,12 @@ describe("ScreenHeader", () => {
     expect(screen.getByRole("button", { name: "Volver" })).toBeTruthy();
   });
 
+  it("con plainTitle el título se ve pero no es cabecera", async () => {
+    await render(<ScreenHeader title="Ajustes" backLabel="Volver" plainTitle />);
+    expect(screen.getByText("Ajustes")).toBeTruthy();
+    expect(screen.queryByRole("header")).toBeNull();
+  });
+
   it("recorta un título largo a una línea", async () => {
     await render(<ScreenHeader title={"x".repeat(80)} backLabel="Volver" />);
     expect(screen.getByText("x".repeat(80)).props.numberOfLines).toBe(1);

@@ -70,6 +70,10 @@ export const typography = {
   captionStrong: { fontFamily: fonts.bodySemibold, fontSize: 12.5, lineHeight: 16 },
   tab: { fontFamily: fonts.bodyMedium, fontSize: 11.5, lineHeight: 14 },
   tabActive: { fontFamily: fonts.bodySemibold, fontSize: 11.5, lineHeight: 14 },
+  // Inicial del avatar (72 y 64) y cifra de los contadores del perfil.
+  avatarInitial: { fontFamily: fonts.bodySemibold, fontSize: 34, lineHeight: 40 },
+  avatarInitialSmall: { fontFamily: fonts.bodySemibold, fontSize: 30, lineHeight: 36 },
+  stat: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 22 },
   footnote: { fontFamily: fonts.body, fontSize: 11.5, lineHeight: 16 },
   micro: { fontFamily: fonts.body, fontSize: 10, lineHeight: 12 },
 } as const satisfies Record<string, TypographyStyle>;

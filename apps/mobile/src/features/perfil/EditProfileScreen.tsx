@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { NameSchema, UsernameSchema } from "@app/contracts/schemas";
-import { Button, colors, fonts, spacing } from "@app/ui";
+import { Button, colors, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -147,5 +147,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  initial: { fontFamily: fonts.bodySemibold, fontSize: 30, lineHeight: 36, color: colors.white },
+  initial: { ...typography.avatarInitialSmall, color: colors.white },
 });

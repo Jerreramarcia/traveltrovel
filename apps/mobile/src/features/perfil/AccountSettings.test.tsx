@@ -20,6 +20,14 @@ beforeEach(() => {
 });
 
 describe("NotificationsScreen", () => {
+  it("exposes exactly one header", async () => {
+    installFakeApi({ "GET /v1/perfil/yo": () => reply(200, profileFixture()) });
+    await renderApp(<NotificationsScreen />);
+    await screen.findByRole("checkbox", { name: "Resumen semanal" });
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    expect(screen.getAllByText("Notificaciones")).toHaveLength(2);
+  });
+
   it("sends a deep partial of the notifications only", async () => {
     const calls = installFakeApi({
       "GET /v1/perfil/yo": () => reply(200, profileFixture()),
