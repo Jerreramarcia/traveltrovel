@@ -170,7 +170,6 @@ No bloquean esta fase; salieron en las revisiones y se dejaron fuera a propósit
 ### Tokens y piezas de `@app/ui`
 
 - `heading` 24/26: interlineado ajustado, a vigilar.
-- Comentario del `layout` de `tokens.ts` mal ajustado.
 - `ListRow`: descarta `accessibilityHint` en filas no pulsables; no tiene fila de dos líneas (etiqueta + subtítulo) como la de Ficha.
 - `styleRules`: la exención `divider` va por nombre y es global.
 - `StatusBadge`: el test cubre un solo tono (hacerlo por tabla con todos los tonos).
