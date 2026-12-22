@@ -25,7 +25,7 @@ export function TripArchivedScreen({ tripId }: { tripId: string }) {
               <Button
                 label={t("viajes.archived.toTrips")}
                 onPress={() => {
-                  router.replace("/mis-viajes");
+                  router.dismissTo("/mis-viajes");
                 }}
               />
               <Button
@@ -34,7 +34,7 @@ export function TripArchivedScreen({ tripId }: { tripId: string }) {
                 onPress={() => {
                   setError(null);
                   void reopen().then((result) => {
-                    if (result.ok) router.replace(`/viajes/${tripId}/ficha`);
+                    if (result.ok) router.dismissTo(`/viajes/${tripId}/ficha`);
                     else setError(t("viajes.archived.undoError"));
                   });
                 }}

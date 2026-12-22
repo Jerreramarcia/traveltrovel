@@ -11,7 +11,13 @@ jest.mock("expo-secure-store", () =>
     .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
     .secureStoreMock(),
 );
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  canGoBack: () => true,
+  dismissTo: jest.fn(),
+};
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 
 beforeEach(() => {
@@ -67,7 +73,7 @@ describe("TripArchivedScreen", () => {
     expect(screen.getByText(/Kioto está en «Archivados»/)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Deshacer" }));
     await waitFor(() => {
-      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/ficha`);
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/ficha`);
     });
     expect(calls.some((c) => c.key === `POST /v1/viajes/${TRIP_ID}/reabrir`)).toBe(true);
   });
@@ -76,6 +82,6 @@ describe("TripArchivedScreen", () => {
     installFakeApi({ [trip]: () => reply(200, tripFixture({ archived: true })) });
     await renderApp(<TripArchivedScreen tripId={TRIP_ID} />);
     await fireEvent.press(await screen.findByRole("button", { name: "Ir a Mis viajes" }));
-    expect(mockRouter.replace).toHaveBeenCalledWith("/mis-viajes");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/mis-viajes");
   });
 });

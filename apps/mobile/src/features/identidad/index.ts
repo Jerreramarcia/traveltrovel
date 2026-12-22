@@ -9,6 +9,7 @@ export { RecoverScreen } from "./RecoverScreen";
 export { RegisterScreen } from "./RegisterScreen";
 export { SessionGuard } from "./SessionGuard";
 export { SessionProvider } from "./SessionProvider";
+export { useGoBack } from "./useGoBack";
 export { useSession, type SessionState } from "./useSession";
 export { VerifyScreen } from "./VerifyScreen";
 // Piezas de formulario y marco de pantalla que reutilizan otras features (perfil).

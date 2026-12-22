@@ -7,7 +7,7 @@ export function PasswordChangedScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   function signIn() {
-    router.replace("/entrar");
+    router.dismissTo("/entrar");
   }
   return (
     <AuthScreen

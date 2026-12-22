@@ -18,7 +18,7 @@ export function AccountDeletedScreen() {
         <Button
           label={t("accountDeleted.home")}
           onPress={() => {
-            router.replace("/descubrir");
+            router.dismissTo("/descubrir");
           }}
         />
       }

@@ -10,7 +10,7 @@ import { colors, spacing, Text } from "@app/ui";
 import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { useFonts } from "expo-font";
-import { Slot, SplashScreen } from "expo-router";
+import { SplashScreen } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,6 +23,7 @@ import { OnboardingGate } from "../src/features/perfil";
 import { createQueryClient, TripsCacheReset } from "../src/features/viajes";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
 import { restoreLanguage } from "../src/lib/language";
+import { RootNavigator } from "../src/navigation/RootNavigator";
 import { initSentry } from "../src/lib/sentry";
 
 void SplashScreen.preventAutoHideAsync();
@@ -88,7 +89,7 @@ export default function RootLayout() {
                   <TripsCacheReset />
                   <GoogleTermsGate>
                     <OnboardingGate>
-                      <Slot />
+                      <RootNavigator />
                     </OnboardingGate>
                   </GoogleTermsGate>
                 </SessionProvider>

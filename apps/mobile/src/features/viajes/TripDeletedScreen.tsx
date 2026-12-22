@@ -19,7 +19,7 @@ export function TripDeletedScreen({ name }: { name: string }) {
         <Button
           label={t("viajes.deleted.toTrips")}
           onPress={() => {
-            router.replace("/mis-viajes");
+            router.dismissTo("/mis-viajes");
           }}
         />
       }

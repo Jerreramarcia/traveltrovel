@@ -16,7 +16,7 @@ export function SettingsScreen() {
     router.push(path);
   };
   return (
-    <SubScreen title={t("settings.title")} titleSize="largeTitle" gap={0}>
+    <SubScreen backFallback="/perfil" title={t("settings.title")} titleSize="largeTitle" gap={0}>
       <ListSection title={t("settings.accountSection")}>
         <ListRow
           icon="user"

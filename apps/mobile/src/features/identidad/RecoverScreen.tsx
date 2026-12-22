@@ -80,7 +80,7 @@ export function RecoverScreen() {
         action={{
           label: t("auth.recover.backToSignIn"),
           onPress: () => {
-            router.replace("/entrar");
+            router.dismissTo("/entrar");
           },
         }}
       />

@@ -9,11 +9,11 @@ import {
   Text,
   typography,
 } from "@app/ui";
-import { useRouter } from "expo-router";
+import type { Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { AuthScreen, FieldError, SessionGuard } from "../identidad";
+import { AuthScreen, FieldError, SessionGuard, useGoBack } from "../identidad";
 import type { Profile } from "./api";
 import { useProfile } from "./useProfile";
 
@@ -47,22 +47,23 @@ export function SubScreen({
   gap,
   badge,
   back = true,
+  backFallback = "/ajustes",
   children,
 }: FrameProps & {
   /** Sin círculo de volver (pantalla a la que no se vuelve: «Tu cuenta se ha eliminado»). */
   back?: boolean;
+  /** A dónde lleva «volver» si no hay historial (enlace profundo): Ajustes; Ajustes lleva a Perfil. */
+  backFallback?: Href;
   children?: ReactNode;
 }) {
-  const router = useRouter();
+  const goBack = useGoBack(backFallback);
   return (
     <AuthScreen
       title={title}
       label={label ?? title}
       {...(back
         ? {
-            onBack: () => {
-              router.back();
-            },
+            onBack: goBack,
           }
         : {})}
       {...(badge === undefined ? {} : { badge })}

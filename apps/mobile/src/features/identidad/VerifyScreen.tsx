@@ -137,7 +137,7 @@ function VerifyForm({ pending }: { pending: PendingSignup }) {
             variant="secondary"
             size="compact"
             onPress={() => {
-              router.replace("/crear-cuenta");
+              router.dismissTo("/crear-cuenta");
             }}
           />
         </View>

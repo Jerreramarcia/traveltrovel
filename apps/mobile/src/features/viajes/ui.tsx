@@ -14,7 +14,7 @@ import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { AuthScreen } from "../identidad";
+import { AuthScreen, useGoBack } from "../identidad";
 import { StateScreen } from "../sistema";
 import type { Place, Trip } from "./api";
 import { ApiFailure, useTrip } from "./useTrips";
@@ -43,7 +43,8 @@ export function TripScreen({
   back?: boolean;
   children?: ReactNode;
 }) {
-  const router = useRouter();
+  // Sin historial (enlace profundo, recarga en web) «volver» lleva a Mis viajes.
+  const goBack = useGoBack("/mis-viajes");
   const { title, label, subtitle, badge, badgeTone, anchor, action, footer, gap, titleSize } =
     frame;
   return (
@@ -52,9 +53,7 @@ export function TripScreen({
       {...(title === undefined ? {} : { title })}
       {...(back
         ? {
-            onBack: () => {
-              router.back();
-            },
+            onBack: goBack,
           }
         : {})}
       {...(subtitle === undefined ? {} : { subtitle })}
@@ -85,7 +84,7 @@ export function QueryFailure({ error, onRetry }: { error: unknown; onRetry: () =
         primary={{
           label: t("viajes.archived.toTrips"),
           onPress: () => {
-            router.replace("/mis-viajes");
+            router.dismissTo("/mis-viajes");
           },
         }}
       />

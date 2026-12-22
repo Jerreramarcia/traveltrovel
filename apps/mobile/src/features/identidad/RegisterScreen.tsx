@@ -140,7 +140,7 @@ export function RegisterScreen() {
         action={{
           label: t("auth.register.signIn"),
           onPress: () => {
-            router.replace("/entrar");
+            router.dismissTo("/entrar");
           },
         }}
       />

@@ -8,7 +8,13 @@ import { useSession } from "./useSession";
 
 jest.mock("../../lib/api");
 jest.mock("./useSession");
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  canGoBack: () => true,
+  dismissTo: jest.fn(),
+};
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
   Redirect: (props: { href: string }) => {
@@ -53,7 +59,7 @@ describe("VerifyScreen", () => {
     expect(screen.getByText(/ana@correo\.com/)).toBeTruthy();
     expect(screen.getByText(/Caduca en 5 minutos/)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Cambiar correo" }));
-    expect(mockRouter.replace).toHaveBeenCalledWith("/crear-cuenta");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/crear-cuenta");
   });
 
   it("redirects to sign up when there is no signup in memory", async () => {
