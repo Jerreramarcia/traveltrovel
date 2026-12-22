@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import { Checkbox, FieldError, InfoList, TextAction } from "../identidad";
+import { Checkbox, FieldError, InfoList, TextAction, useGoBack } from "../identidad";
 import type { Trip } from "./api";
 import { TripScreen, WithTrip } from "./ui";
 import { useDeleteTrip } from "./useTrips";
@@ -16,6 +16,7 @@ export function DeleteTripScreen({ tripId }: { tripId: string }) {
 function Confirm({ trip }: { trip: Trip }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack(`/viajes/${trip.id}/ficha`);
   const remove = useDeleteTrip(trip.id);
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,7 +58,7 @@ function Confirm({ trip }: { trip: Trip }) {
             label={t("viajes.remove.cancel")}
             variant="secondary"
             onPress={() => {
-              router.back();
+              goBack();
             }}
           />
         </>

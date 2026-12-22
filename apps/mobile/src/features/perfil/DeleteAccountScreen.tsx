@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sessionStore } from "../../lib/session";
-import { authErrorKey, Checkbox, FieldError, TextField } from "../identidad";
+import { authErrorKey, Checkbox, FieldError, TextField, useGoBack } from "../identidad";
 import { deleteMyAccount } from "./api";
 import { InfoList, SubScreen } from "./ui";
 import { useForgetProfile } from "./useProfile";
@@ -17,6 +17,7 @@ const CONFIRMATION = "ELIMINAR";
 export function DeleteAccountScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack("/ajustes/privacidad");
   const forgetProfile = useForgetProfile();
   const [acknowledged, setAcknowledged] = useState(false);
   const [typed, setTyped] = useState("");
@@ -61,7 +62,7 @@ export function DeleteAccountScreen() {
             label={t("deleteAccount.cancel")}
             variant="secondary"
             onPress={() => {
-              router.back();
+              goBack();
             }}
           />
         </>

@@ -1,8 +1,7 @@
 import { Button, spacing } from "@app/ui";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { authErrorKey, Checkbox, FieldError } from "../identidad";
+import { authErrorKey, Checkbox, FieldError, useGoBack } from "../identidad";
 import type { Profile } from "./api";
 import { SubScreen, WithProfile } from "./ui";
 import { useSaveProfile } from "./useProfile";
@@ -34,7 +33,7 @@ const HINTS = {
 
 function Form({ initial }: { initial: Notifications }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack("/ajustes");
   const save = useSaveProfile();
   const [values, setValues] = useState<Notifications>(initial);
   const [busy, setBusy] = useState(false);
@@ -52,7 +51,7 @@ function Form({ initial }: { initial: Notifications }) {
             setError(null);
             void save({ preferences: { notifications: values } })
               .then((result) => {
-                if (result.ok) router.back();
+                if (result.ok) goBack();
                 else setError(t(authErrorKey(result)));
               })
               .finally(() => {

@@ -140,7 +140,7 @@ export function LoginScreen() {
         size="label"
         block
         onPress={() => {
-          router.replace("/descubrir");
+          router.dismissTo("/descubrir");
         }}
       />
       <NativeText style={styles.notice}>

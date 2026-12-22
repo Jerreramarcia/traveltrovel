@@ -1,13 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { NameSchema, UsernameSchema } from "@app/contracts/schemas";
 import { Button, colors, spacing, typography } from "@app/ui";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { z } from "zod";
-import { authErrorKey, FieldError, FormTextField } from "../identidad";
+import { authErrorKey, FieldError, FormTextField, useGoBack } from "../identidad";
 import type { Profile, ProfilePatch } from "./api";
 import { SubScreen, WithProfile } from "./ui";
 import { useSaveProfile } from "./useProfile";
@@ -33,7 +32,7 @@ export function EditProfileScreen() {
 
 function EditProfileForm({ profile }: { profile: Profile }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack("/ajustes");
   const save = useSaveProfile();
   const [usernameTaken, setUsernameTaken] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -61,12 +60,12 @@ function EditProfileForm({ profile }: { profile: Profile }) {
     if ((values.city || null) !== profile.city) patch.city = values.city || null;
     if ((values.bio || null) !== profile.bio) patch.bio = values.bio || null;
     if (Object.keys(patch).length === 0) {
-      router.back();
+      goBack();
       return;
     }
     const result = await save(patch);
     if (result.ok) {
-      router.back();
+      goBack();
     } else if (result.code === "USERNAME_TAKEN") {
       setUsernameTaken(true);
     } else {

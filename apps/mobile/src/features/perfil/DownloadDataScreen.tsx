@@ -1,11 +1,10 @@
 import { Button, colors, spacing, typography } from "@app/ui";
 import { File, Paths } from "expo-file-system";
-import { useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText } from "react-native";
-import { FieldError } from "../identidad";
+import { FieldError, useGoBack } from "../identidad";
 import { getMyData } from "./api";
 import { InfoList, SubScreen } from "./ui";
 
@@ -18,7 +17,7 @@ const FILE_NAME = "traveltrovel-mis-datos.json";
  */
 export function DownloadDataScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack("/ajustes/privacidad");
   const [phase, setPhase] = useState<Phase>("idle");
 
   async function download() {
@@ -61,7 +60,7 @@ export function DownloadDataScreen() {
           <Button
             label={t("downloadData.backToPrivacy")}
             onPress={() => {
-              router.back();
+              goBack();
             }}
           />
         }

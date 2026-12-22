@@ -6,7 +6,13 @@ import { useSession } from "./useSession";
 
 jest.mock("../../lib/api");
 jest.mock("./useSession");
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  canGoBack: () => true,
+  dismissTo: jest.fn(),
+};
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
   Link: (props: { children?: unknown }) => props.children as null,
@@ -51,7 +57,7 @@ describe("LoginScreen", () => {
     await fireEvent.press(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/recuperar");
     await fireEvent.press(screen.getByRole("button", { name: "Explorar sin cuenta" }));
-    expect(mockRouter.replace).toHaveBeenCalledWith("/descubrir");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/descubrir");
   });
 
   it("signs in with the session the API returns", async () => {

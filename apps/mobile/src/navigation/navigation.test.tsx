@@ -1,15 +1,33 @@
 import { fireEvent } from "@testing-library/react-native";
-import { Redirect, router, useRouter } from "expo-router";
+import { router, useRouter } from "expo-router";
 import { renderRouter, screen } from "expo-router/testing-library";
 import { Pressable, Text } from "react-native";
 import "../lib/i18n";
+import Index from "../../app/index";
 import TabsLayout from "../../app/(tabs)/_layout";
 import TripsLayout from "../../app/viajes/_layout";
 import SettingsLayout from "../../app/ajustes/_layout";
+import { useGoBack } from "../features/identidad";
 import { RootNavigator } from "./RootNavigator";
 
 // Pantalla de mentira: un botón por acción de navegación. Se prueba la estructura de rutas
 // (raíz, pestañas, viajes, ajustes) y no las pantallas reales, que ya tienen sus tests.
+// Pantalla de Ajustes con la acción de guardar que usan las reales: `useGoBack` con fallback.
+function ColdIdioma() {
+  const goBack = useGoBack("/ajustes");
+  return (
+    <>
+      <Text>Idioma</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="guardar" onPress={goBack}>
+        <Text>guardar</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="volver" onPress={goBack}>
+        <Text>volver</Text>
+      </Pressable>
+    </>
+  );
+}
+
 function stub(
   name: string,
   actions: Record<string, (router: ReturnType<typeof useRouter>) => void> = {},
@@ -43,10 +61,6 @@ function stub(
       </>
     );
   };
-}
-
-function Index() {
-  return <Redirect href="/descubrir" />;
 }
 
 const routes = {
@@ -133,7 +147,7 @@ const routes = {
       r.push("/ajustes/idioma");
     },
   }),
-  "ajustes/idioma": stub("Idioma"),
+  "ajustes/idioma": ColdIdioma,
   "ajustes/eliminar-cuenta": stub("Eliminar cuenta", {
     confirmar: (r) => {
       if (r.canDismiss()) r.dismissAll();
@@ -292,5 +306,14 @@ describe("navegación entre pantallas", () => {
     expect(await screen.findByText("Descubrir")).toBeTruthy();
     expect(screen).toHavePathname("/descubrir");
     expect(router.canGoBack()).toBe(false);
+  });
+
+  it("enlace profundo a una subpantalla: guardar (useGoBack) lleva al fallback y no se queda parado", async () => {
+    await renderRouter(routes, { initialUrl: "/ajustes/idioma" });
+    expect(await screen.findByText("Idioma")).toBeTruthy();
+    expect(router.canGoBack()).toBe(false);
+    await press("guardar");
+    expect(await screen.findByText("Ajustes")).toBeTruthy();
+    expect(screen).toHavePathname("/ajustes");
   });
 });

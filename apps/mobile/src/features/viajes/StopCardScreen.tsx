@@ -14,11 +14,10 @@ import {
   typography,
 } from "@app/ui";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError, TextAction } from "../identidad";
+import { FieldError, TextAction, useGoBack } from "../identidad";
 import { StateScreen } from "../sistema";
 import type { Stop, Trip } from "./api";
 import { formatDuration, formatMoney, formatStopTime, formatTravel } from "./format";
@@ -35,7 +34,7 @@ export function StopCardScreen({ tripId, stopId }: { tripId: string; stopId: str
 
 function Card({ trip, stopId }: { trip: Trip; stopId: string }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack(`/viajes/${trip.id}`);
   const day = trip.days.find((d) => d.stops.some((s) => s.id === stopId));
   const stop = day?.stops.find((s) => s.id === stopId);
   if (day === undefined || stop === undefined) {
@@ -47,7 +46,7 @@ function Card({ trip, stopId }: { trip: Trip; stopId: string }) {
         primary={{
           label: t("viajes.stop.back"),
           onPress: () => {
-            router.back();
+            goBack();
           },
         }}
       />
@@ -69,7 +68,7 @@ function StopDetails({
   total: number;
 }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack(`/viajes/${trip.id}`);
   const move = useMoveStop(trip.id);
   const remove = useDeleteStop(trip.id);
   const [editing, setEditing] = useState(false);
@@ -104,7 +103,7 @@ function StopDetails({
   const confirmDelete = async () => {
     setError(null);
     const result = await remove(stop.id);
-    if (result.ok) router.back();
+    if (result.ok) goBack();
     else setError("delete");
   };
 
@@ -122,7 +121,7 @@ function StopDetails({
             accessibilityRole="button"
             accessibilityLabel={t("viajes.stop.back")}
             onPress={() => {
-              router.back();
+              goBack();
             }}
             style={styles.back}
           >

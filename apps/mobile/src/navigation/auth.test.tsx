@@ -89,6 +89,9 @@ const routes = {
     },
   }),
   "(tabs)/perfil": stub("Perfil", {
+    primerosPasos: (r) => {
+      r.push("/primeros-pasos");
+    },
     ajustes: (r) => {
       r.push("/ajustes");
     },
@@ -99,7 +102,7 @@ const routes = {
       r.push("/crear-cuenta");
     },
     explorar: (r) => {
-      r.replace("/descubrir");
+      r.dismissTo("/descubrir");
     },
     iniciarSesion: () => {
       setStatus("signedIn");
@@ -113,6 +116,11 @@ const routes = {
   "(auth)/verificar": stub("Verificar", {
     verificado: () => {
       setStatus("signedIn");
+    },
+  }),
+  "primeros-pasos": stub("Primeros pasos", {
+    terminar: (r) => {
+      r.dismissTo("/descubrir");
     },
   }),
   "ajustes/_layout": SettingsLayout,
@@ -137,6 +145,12 @@ async function backAll(getPathname: () => string) {
   return visited;
 }
 
+/** Nombres de las rutas de la pila raíz: tras salir del acceso solo debe quedar un `(tabs)`. */
+const rootRoutes = (app: { getRouterState: () => unknown }) => {
+  const state = app.getRouterState() as { routes: { state?: { routes: { name: string }[] } }[] };
+  return (state.routes[0]?.state?.routes ?? []).map((route) => route.name);
+};
+
 describe("navegación del acceso", () => {
   it("entrar -> iniciar sesión: volver no regresa al formulario de acceso", async () => {
     const app = await renderRouter(routes, { initialUrl: "/mis-viajes" });
@@ -148,6 +162,7 @@ describe("navegación del acceso", () => {
     });
     expect(await screen.findByText("Descubrir")).toBeTruthy();
     expect(screen).toHavePathname("/descubrir");
+    expect(rootRoutes(app)).toEqual(["(tabs)"]);
     const visited = await backAll(getPathname);
     expect(visited).not.toContain("/entrar");
     expect(visited).not.toContain("/crear-cuenta");
@@ -164,6 +179,8 @@ describe("navegación del acceso", () => {
       setStatus("signedIn");
     });
     expect(await screen.findByText("Descubrir")).toBeTruthy();
+    expect(screen).toHavePathname("/descubrir");
+    expect(rootRoutes(app)).toEqual(["(tabs)"]);
     const visited = await backAll(getPathname);
     expect(visited).not.toContain("/entrar");
     expect(visited).not.toContain("/crear-cuenta");
@@ -176,6 +193,8 @@ describe("navegación del acceso", () => {
     await press("entrar");
     await press("explorar");
     expect(await screen.findByText("Descubrir")).toBeTruthy();
+    expect(screen).toHavePathname("/descubrir");
+    expect(rootRoutes(app)).toEqual(["(tabs)"]);
     const visited = await backAll(getPathname);
     expect(visited).not.toContain("/entrar");
   });
@@ -192,5 +211,15 @@ describe("navegación del acceso", () => {
     expect(await screen.findByText("Entrar")).toBeTruthy();
     const visited = await backAll(getPathname);
     expect(visited).not.toContain("/ajustes");
+  });
+
+  it("primeros pasos -> terminar deja una sola pila de pestañas en Descubrir", async () => {
+    const app = await renderRouter(routes, { initialUrl: "/perfil" });
+    await press("primerosPasos");
+    expect(await screen.findByText("Primeros pasos")).toBeTruthy();
+    await press("terminar");
+    expect(await screen.findByText("Descubrir")).toBeTruthy();
+    expect(screen).toHavePathname("/descubrir");
+    expect(rootRoutes(app)).toEqual(["(tabs)"]);
   });
 });

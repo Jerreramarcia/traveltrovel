@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { FieldError, FormTextField } from "../identidad";
+import { FieldError, FormTextField, useGoBack } from "../identidad";
 import type { Place, Trip, TripPatch } from "./api";
 import { DateRangeField } from "./DateRangeField";
 import { DestinationPicker } from "./DestinationPicker";
@@ -34,6 +34,7 @@ export function TripFormScreen({ tripId }: { tripId?: string }) {
 function TripForm({ trip }: { trip?: Trip }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack(trip === undefined ? "/mis-viajes" : `/viajes/${trip.id}/ficha`);
   const create = useCreateTrip();
   const update = useUpdateTrip(trip?.id ?? "");
   // El mismo `id` en cada intento: si el envío se repite, la API no duplica el viaje.
@@ -75,12 +76,12 @@ function TripForm({ trip }: { trip?: Trip }) {
     if (values.startDate !== trip.startDate) patch.startDate = values.startDate;
     if (values.endDate !== trip.endDate) patch.endDate = values.endDate;
     if (Object.keys(patch).length === 0) {
-      router.back();
+      goBack();
       return;
     }
     const result = await update(patch);
     if (result.ok) {
-      router.back();
+      goBack();
       return;
     }
     const days = result.details?.["days"];

@@ -14,6 +14,7 @@ const mockRouter = {
   push: jest.fn(),
   replace: jest.fn(),
   back: jest.fn(),
+  canGoBack: () => true,
   canDismiss: jest.fn(() => true),
   dismissAll: jest.fn(),
 };

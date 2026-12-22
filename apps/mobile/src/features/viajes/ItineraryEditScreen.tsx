@@ -14,7 +14,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import DraggableFlatList from "react-native-draggable-flatlist";
-import { FieldError } from "../identidad";
+import { FieldError, useGoBack } from "../identidad";
 import type { Stop, Trip } from "./api";
 import { DayTabs, initialDay, StopRow } from "./ItineraryParts";
 import { formatDateRange } from "./tripDates";
@@ -29,6 +29,7 @@ export function ItineraryEditScreen({ tripId }: { tripId: string }) {
 function Editor({ trip }: { trip: Trip }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack(`/viajes/${trip.id}`);
   const move = useMoveStop(trip.id);
   const [day, setDay] = useState(() => initialDay(trip));
   // Orden provisional mientras el servidor responde; al llegar el viaje se pinta lo que devuelve.
@@ -68,13 +69,13 @@ function Editor({ trip }: { trip: Trip }) {
           plainTitle
           backLabel={t("settings.back")}
           onBack={() => {
-            router.back();
+            goBack();
           }}
           action={{
             label: t("viajes.itinerary.done"),
             filled: true,
             onPress: () => {
-              router.back();
+              goBack();
             },
           }}
         />

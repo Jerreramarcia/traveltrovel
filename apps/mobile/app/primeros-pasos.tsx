@@ -9,7 +9,7 @@ export default function FirstStepsRoute() {
     <PrivateScreen>
       <OnboardingScreen
         onDone={() => {
-          router.replace("/descubrir");
+          router.dismissTo("/descubrir");
         }}
       />
     </PrivateScreen>

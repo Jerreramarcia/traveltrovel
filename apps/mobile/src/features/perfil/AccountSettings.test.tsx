@@ -12,7 +12,13 @@ jest.mock("expo-secure-store", () =>
     .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
     .secureStoreMock(),
 );
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  canGoBack: () => true,
+  dismissTo: jest.fn(),
+};
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 
 beforeEach(() => {

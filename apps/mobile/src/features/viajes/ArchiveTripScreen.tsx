@@ -2,7 +2,7 @@ import { Button } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FieldError, InfoList } from "../identidad";
+import { FieldError, InfoList, useGoBack } from "../identidad";
 import { TripScreen, WithTrip } from "./ui";
 import { useArchiveTrip } from "./useTrips";
 
@@ -10,6 +10,7 @@ import { useArchiveTrip } from "./useTrips";
 export function ArchiveTripScreen({ tripId }: { tripId: string }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack(`/viajes/${tripId}/ficha`);
   const archive = useArchiveTrip(tripId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export function ArchiveTripScreen({ tripId }: { tripId: string }) {
                 label={t("viajes.archive.cancel")}
                 variant="secondary"
                 onPress={() => {
-                  router.back();
+                  goBack();
                 }}
               />
             </>

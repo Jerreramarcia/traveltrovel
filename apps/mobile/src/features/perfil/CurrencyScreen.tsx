@@ -1,7 +1,6 @@
 import { CURRENCIES } from "@app/contracts/schemas";
-import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { authErrorKey } from "../identidad";
+import { authErrorKey, useGoBack } from "../identidad";
 import { ChoiceForm, WithProfile } from "./ui";
 import { useSaveProfile } from "./useProfile";
 
@@ -9,7 +8,7 @@ const SYMBOLS = { EUR: "€", USD: "$", GBP: "£", JPY: "¥" } as const;
 
 export function CurrencyScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack("/ajustes");
   const save = useSaveProfile();
   const options = CURRENCIES.map((value) => ({
     value,
@@ -26,7 +25,7 @@ export function CurrencyScreen() {
           onSave={async (currency) => {
             const result = await save({ currency });
             if (!result.ok) return t(authErrorKey(result));
-            router.back();
+            goBack();
             return null;
           }}
         />
