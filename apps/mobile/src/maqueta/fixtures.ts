@@ -1,4 +1,4 @@
-import type { Place, Profile, Session, Stop, Travel, Trip } from "./types";
+import type { Invitation, Place, Profile, Session, Stop, Travel, Traveler, Trip } from "./types";
 import { PreferencesSchema } from "@app/contracts/schemas";
 
 // Datos de ejemplo de la maqueta (solo desarrollo web). Imitan los bocetos, no los copian.
@@ -311,3 +311,83 @@ export const KYOTO_SEARCH_RESULTS: Place[] = [
   KYOTO_PLACES.nishiki,
   KYOTO_PLACES.gion,
 ];
+
+/** URL base de los enlaces de invitación en local (`INVITE_BASE_URL`). */
+export const INVITE_BASE_URL = "http://localhost:8788";
+
+/** Grupo de un viaje en la maqueta: miembros, invitaciones personales pendientes y enlace. */
+export type GroupRecord = {
+  members: Traveler[];
+  pending: Invitation[];
+  link: Invitation | null;
+};
+
+export const PARTICIPANT_IDS = {
+  yo: "e1000000-0000-4000-8000-000000000001",
+  ana: "e1000000-0000-4000-8000-000000000002",
+  luis: "e1000000-0000-4000-8000-000000000003",
+} as const;
+export const INVITATION_IDS = {
+  enlace: "f1000000-0000-4000-8000-000000000001",
+  carlos: "f1000000-0000-4000-8000-000000000002",
+} as const;
+
+/** Tú como organizador: el único miembro de un viaje recién creado. */
+export function organizerOnly(name: string, participantId: string): Traveler {
+  return { participantId, name, role: "organizer", isMe: true, contact: null };
+}
+
+export function invitationUrl(token: string): string {
+  return `${INVITE_BASE_URL}/i/${token}`;
+}
+
+/**
+ * Kioto tiene el grupo del boceto 44: tú (organizadora), una viajera, una persona sin cuenta y
+ * una invitación personal pendiente, además del enlace general. Los demás viajes, solo tú.
+ */
+export function fixtureGroups(now: Date = new Date()): Map<string, GroupRecord> {
+  const me = fixtureProfile(now).name;
+  const expiresAt = new Date(now.getTime() + 7 * DAY_MS).toISOString();
+  const groups = new Map<string, GroupRecord>();
+  for (const id of Object.values(TRIP_IDS)) {
+    groups.set(id, { members: [organizerOnly(me, PARTICIPANT_IDS.yo)], pending: [], link: null });
+  }
+  groups.set(TRIP_IDS.kioto, {
+    members: [
+      organizerOnly(me, PARTICIPANT_IDS.yo),
+      {
+        participantId: PARTICIPANT_IDS.ana,
+        name: "Ana",
+        role: "traveler",
+        isMe: false,
+        contact: null,
+      },
+      {
+        participantId: PARTICIPANT_IDS.luis,
+        name: "Luis",
+        role: "guest",
+        isMe: false,
+        contact: null,
+      },
+    ],
+    pending: [
+      {
+        id: INVITATION_IDS.carlos,
+        kind: "personal",
+        role: "traveler",
+        inviteeName: "Carlos",
+        url: invitationUrl("Carlos7Hf2Kd9Lm3Np5Qr8"),
+        expiresAt,
+      },
+    ],
+    link: {
+      id: INVITATION_IDS.enlace,
+      kind: "link",
+      role: "traveler",
+      inviteeName: null,
+      url: invitationUrl("k7x2Qm9LpA3vR8sT1wYz0B"),
+      expiresAt,
+    },
+  });
+  return groups;
+}

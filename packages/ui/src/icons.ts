@@ -1,6 +1,6 @@
 // Iconos de línea 24×24 copiados de los bocetos (trazo, sin relleno). El nombre describe el
 // dibujo, no la pantalla. Quedan fuera los que solo salen en piezas de otras fases (cartera,
-// tarjeta, fotos, grupo, valoraciones) y los logotipos de marca (Apple, Google).
+// tarjeta, fotos, valoraciones) y los logotipos de marca (Apple, Google).
 export type IconShape =
   | { type: "path"; d: string }
   | { type: "circle"; cx: number; cy: number; r: number }
@@ -118,6 +118,26 @@ export const icons = {
   clipboard: [
     { type: "rect", x: 7, y: 5, width: 11, height: 15, rx: 2 },
     { type: "path", d: "M10 5V4h5v1" },
+  ],
+  users: [
+    { type: "circle", cx: 9, cy: 8, r: 3.5 },
+    { type: "path", d: "M2.5 19c.8-3.4 3.3-5 6.5-5s5.7 1.6 6.5 5" },
+    { type: "path", d: "M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.3c2 .6 3.3 2.1 3.8 4.7" },
+  ],
+  "user-plus": [
+    { type: "circle", cx: 10, cy: 8, r: 4 },
+    { type: "path", d: "M3 20c1-4 4-6 7-6 1.6 0 3 .4 4.2 1.2" },
+    { type: "path", d: "M19 14v6M16 17h6" },
+  ],
+  share: [
+    { type: "circle", cx: 6, cy: 12, r: 2.5 },
+    { type: "circle", cx: 18, cy: 6, r: 2.5 },
+    { type: "circle", cx: 18, cy: 18, r: 2.5 },
+    { type: "path", d: "M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6" },
+  ],
+  copy: [
+    { type: "rect", x: 8, y: 8, width: 12, height: 12, rx: 2 },
+    { type: "path", d: "M4 16V6a2 2 0 0 1 2-2h10" },
   ],
 } as const satisfies Record<string, readonly IconShape[]>;
 

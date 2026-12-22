@@ -12,7 +12,11 @@ export { TimelineScreen } from "./TimelineScreen";
 export { TodayScreen } from "./TodayScreen";
 export { TripArchivedScreen } from "./TripArchivedScreen";
 export { TripDeletedScreen } from "./TripDeletedScreen";
-export { TripDetailsScreen } from "./TripDetailsScreen";
+export {
+  DetailRow as TripDetailRow,
+  Group as TripDetailGroup,
+  TripDetailsScreen,
+} from "./TripDetailsScreen";
 export { TripFormScreen } from "./TripFormScreen";
 export { TripsListScreen } from "./TripsListScreen";
 export { TripsEmptyState } from "./TripsEmptyState";
@@ -24,6 +28,8 @@ export {
   useDeleteTrip,
   useMoveStop,
   useReopenTrip,
+  tripQueryKey,
+  tripsQueryKey,
   useSearchPlaces,
   useTrip,
   useTrips,
@@ -31,5 +37,8 @@ export {
   useUpdateTrip,
 } from "./useTrips";
 export type { Place, Stop, Trip, TripSummary } from "./api";
+export { canEditPlan, isOrganizer } from "./roles";
+export { formatDateRange } from "./tripDates";
+export { WithTrip } from "./ui";
 export { createQueryClient } from "./queryClient";
 export { TripsCacheReset } from "./TripsCacheReset";

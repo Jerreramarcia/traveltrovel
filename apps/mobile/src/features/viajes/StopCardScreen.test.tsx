@@ -158,3 +158,18 @@ describe("StopCardScreen · deslizar para recargar", () => {
     });
   });
 });
+
+describe("StopCardScreen · rol «Solo ver»", () => {
+  it("a viewer can open the stop in Maps but not edit, move or delete it", async () => {
+    installFakeApi({
+      [tripRoute]: () =>
+        reply(200, tripWithStops([stop, other], { dayCount: 3, myRole: "viewer" })),
+    });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    expect(await screen.findByText("Ceremonia del té en Gion")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Abrir en Mapas" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Editar|Añadir|Eliminar/ })).toBeNull();
+    expect(screen.queryByText("Mover a otro día")).toBeNull();
+    expect(screen.queryByRole("tab", { name: /Día/ })).toBeNull();
+  });
+});

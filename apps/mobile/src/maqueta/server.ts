@@ -1,12 +1,26 @@
-import type { Place, Profile, Stop, StopCreate, StopPatch, Trip, TripSummary } from "./types";
+import type {
+  Invitation,
+  Place,
+  Profile,
+  Stop,
+  StopCreate,
+  StopPatch,
+  Traveler,
+  Trip,
+  TripSummary,
+} from "./types";
 import {
   addDays,
   buildTrip,
   fixtureProfile,
   fixtureSession,
+  fixtureGroups,
   fixtureTrips,
+  type GroupRecord,
+  invitationUrl,
   KYOTO_PLACES,
   KYOTO_SEARCH_RESULTS,
+  organizerOnly,
   travelBetween,
 } from "./fixtures";
 
@@ -91,6 +105,7 @@ export function createMaquetaServer(
     (options.sinViajes === true ? [] : fixtureTrips(now)).map((trip) => [trip.id, trip]),
   );
   let profile: Profile = fixtureProfile(now);
+  const groups = fixtureGroups(now);
   let idCounter = 0;
   const newId = () => `d1000000-0000-4000-8000-${String(++idCounter).padStart(12, "0")}`;
 
@@ -214,6 +229,7 @@ export function createMaquetaServer(
     const startDate = String(body["startDate"]);
     const endDate = String(body["endDate"]);
     const destination = body["destination"] as Place;
+    groups.set(id, { members: [organizerOnly(profile.name, newId())], pending: [], link: null });
     const created = save(
       buildTrip(
         {
@@ -327,6 +343,130 @@ export function createMaquetaServer(
         return { ...d, stops: rest };
       });
       return json(200, save({ ...trip, days }));
+    }),
+  );
+
+  // Grupo: viajeros, invitaciones y personas sin cuenta. Todo vale: la maqueta no mira roles.
+  const groupOf = (trip: Trip): GroupRecord => {
+    const existing = groups.get(trip.id);
+    if (existing !== undefined) return existing;
+    const created: GroupRecord = {
+      members: [organizerOnly(profile.name, newId())],
+      pending: [],
+      link: null,
+    };
+    groups.set(trip.id, created);
+    return created;
+  };
+  let tokenCounter = 0;
+  const newInvitation = (
+    kind: Invitation["kind"],
+    role: Invitation["role"],
+    inviteeName: string | null,
+  ): Invitation => ({
+    id: newId(),
+    kind,
+    role,
+    inviteeName,
+    // 22 caracteres, como los tokens de verdad.
+    url: invitationUrl(`maqueta${String(++tokenCounter).padStart(15, "0")}`),
+    expiresAt: new Date(now.getTime() + 7 * 86_400_000).toISOString(),
+  });
+  const textOf = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+  const asRole = (value: unknown): Invitation["role"] =>
+    value === "viewer" ? "viewer" : "traveler";
+
+  route("GET /v1/viajes/:tripId/viajeros", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const group = groupOf(trip);
+      return json(200, {
+        members: group.members,
+        pending: group.pending.map((invitation) => ({
+          invitationId: invitation.id,
+          inviteeName: invitation.inviteeName,
+          role: invitation.role,
+          expiresAt: invitation.expiresAt,
+        })),
+      });
+    }),
+  );
+  route("GET /v1/viajes/:tripId/invitaciones", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const group = groupOf(trip);
+      return json(200, { link: group.link, pending: group.pending });
+    }),
+  );
+  route("PUT /v1/viajes/:tripId/invitaciones/enlace", ({ params, body }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const group = groupOf(trip);
+      const role = asRole(body["role"]);
+      group.link =
+        group.link === null ? newInvitation("link", role, null) : { ...group.link, role };
+      return json(200, group.link);
+    }),
+  );
+  route("POST /v1/viajes/:tripId/invitaciones/enlace/regenerar", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const group = groupOf(trip);
+      group.link = newInvitation("link", group.link?.role ?? "traveler", null);
+      return json(200, group.link);
+    }),
+  );
+  route("POST /v1/viajes/:tripId/invitaciones", ({ params, body }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const group = groupOf(trip);
+      const invitation = newInvitation(
+        "personal",
+        asRole(body["role"]),
+        textOf(body["inviteeName"]),
+      );
+      group.pending.push(invitation);
+      return json(201, invitation);
+    }),
+  );
+  route("DELETE /v1/viajes/:tripId/invitaciones/:invitationId", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const group = groupOf(trip);
+      const before = group.pending.length;
+      group.pending = group.pending.filter(
+        (invitation) => invitation.id !== params["invitationId"],
+      );
+      return group.pending.length === before ? notFound() : json(204);
+    }),
+  );
+  route("POST /v1/viajes/:tripId/viajeros/sin-cuenta", ({ params, body }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const contact = typeof body["contact"] === "string" ? body["contact"].trim() : "";
+      const guest: Traveler = {
+        participantId: newId(),
+        name: textOf(body["name"]),
+        role: "guest",
+        isMe: false,
+        contact: contact === "" ? null : contact,
+      };
+      groupOf(trip).members.push(guest);
+      return json(201, guest);
+    }),
+  );
+  route("PATCH /v1/viajes/:tripId/viajeros/:participantId", ({ params, body }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const group = groupOf(trip);
+      const member = group.members.find((m) => m.participantId === params["participantId"]);
+      if (member === undefined) return notFound();
+      const changed: Traveler = { ...member, role: asRole(body["role"]) };
+      group.members = group.members.map((m) => (m === member ? changed : m));
+      return json(200, changed);
+    }),
+  );
+  route("DELETE /v1/viajes/:tripId/viajeros/:participantId", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const group = groupOf(trip);
+      const guest = group.members.find(
+        (m) => m.participantId === params["participantId"] && m.role === "guest",
+      );
+      if (guest === undefined) return notFound();
+      group.members = group.members.filter((m) => m !== guest);
+      return json(204);
     }),
   );
 

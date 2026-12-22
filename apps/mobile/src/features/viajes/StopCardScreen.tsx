@@ -25,11 +25,15 @@ import type { Stop, Trip } from "./api";
 import { formatDuration, formatMoney, formatStopTime, formatTravel } from "./format";
 import { DayTabs } from "./ItineraryParts";
 import { openInMaps } from "./openInMaps";
+import { canEditPlan } from "./roles";
 import { StopForm } from "./StopForm";
 import { useTripRefreshControl, WithTrip } from "./ui";
 import { useDeleteStop, useMoveStop } from "./useTrips";
 
-/** Tarjeta de una parada: sus datos, abrirla en Mapas, editarla, moverla de día o eliminarla. */
+/**
+ * Tarjeta de una parada: sus datos, abrirla en Mapas, editarla, moverla de día o eliminarla.
+ * «Solo ver» solo la consulta y la abre en Mapas.
+ */
 export function StopCardScreen({ tripId, stopId }: { tripId: string; stopId: string }) {
   return (
     <WithTrip tripId={tripId} refreshable>
@@ -81,6 +85,7 @@ function StopDetails({
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<"open" | "move" | "delete" | null>(null);
   const refreshControl = useTripRefreshControl();
+  const editable = canEditPlan(trip);
 
   const time = formatStopTime(stop.startTime, stop.durationMinutes);
   const lines = [
@@ -187,7 +192,7 @@ function StopDetails({
                   <NativeText style={styles.notes}>{stop.notes}</NativeText>
                 </View>
               ) : null}
-              {trip.dayCount > 1 ? (
+              {editable && trip.dayCount > 1 ? (
                 <View style={styles.section}>
                   <Text variant="secondary">{t("viajes.stop.moveDay")}</Text>
                   <DayTabs
@@ -200,7 +205,7 @@ function StopDetails({
                   />
                 </View>
               ) : null}
-              {confirming ? (
+              {!editable ? null : confirming ? (
                 <View style={styles.section}>
                   <NativeText style={styles.question}>{t("viajes.stop.deleteQuestion")}</NativeText>
                   <Button
@@ -232,15 +237,17 @@ function StopDetails({
       </ScrollView>
       {editing ? null : (
         <View style={styles.footer}>
-          <View style={styles.footerSide}>
-            <Button
-              label={t("viajes.stop.edit")}
-              variant="secondary"
-              onPress={() => {
-                setEditing(true);
-              }}
-            />
-          </View>
+          {editable ? (
+            <View style={styles.footerSide}>
+              <Button
+                label={t("viajes.stop.edit")}
+                variant="secondary"
+                onPress={() => {
+                  setEditing(true);
+                }}
+              />
+            </View>
+          ) : null}
           <View style={styles.footerMain}>
             <Button label={t("viajes.stop.openInMaps")} onPress={open} />
           </View>

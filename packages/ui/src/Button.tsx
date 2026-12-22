@@ -18,8 +18,9 @@ export type ButtonProps = {
   onPress: () => void;
   // `onDark` es el botón de borde y letra blancos sobre fondo oscuro («Saltar» en «Hoy»);
   // `dark` y `light` son los botones de proveedor del acceso (Apple, Google); `compact` son las
-  // acciones secundarias de 40 («Reenviar código»), con la zona táctil ampliada a 44.
-  variant?: "primary" | "secondary" | "danger" | "text" | "dark" | "light" | "onDark";
+  // acciones secundarias de 40 («Reenviar código»), con la zona táctil ampliada a 44. `accent` es
+  // el principal verde de algunos bocetos («Añadir a Luis al viaje»).
+  variant?: "primary" | "accent" | "secondary" | "danger" | "text" | "dark" | "light" | "onDark";
   size?: "default" | "compact";
   icon?: IconName;
   // Logotipo de marca a la izquierda de la etiqueta (no es un icono de línea).
@@ -33,6 +34,7 @@ export type ButtonProps = {
 
 const labelColor = {
   primary: colors.white,
+  accent: colors.white,
   secondary: colors.text,
   danger: colors.danger,
   text: colors.accent,
@@ -104,6 +106,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   primary: { backgroundColor: colors.cta },
+  accent: { backgroundColor: colors.accent },
   secondary: { borderColor: colors.text, borderWidth: borderWidth.strong },
   danger: { borderColor: colors.danger, borderWidth: borderWidth.strong },
   text: { minHeight: controlHeight.min },

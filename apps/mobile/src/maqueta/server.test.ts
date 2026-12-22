@@ -46,6 +46,13 @@ const SessionSchema = contract("Session");
 const PlaceListSchema = contract("PlaceList");
 const PlaceResultSchema = contract("PlaceResult");
 const TravelSchema = contract("Travel");
+const TravelersSchema = contract("Travelers") as z.ZodType<{
+  members: { name: string; role: string; isMe: boolean }[];
+  pending: { inviteeName: string | null }[];
+}>;
+const TravelerSchema = contract("Traveler");
+const InvitationListSchema = contract("InvitationList");
+const InvitationSchema = contract("Invitation") as z.ZodType<{ url: string; role: string } | null>;
 
 function call(
   fetchFn: typeof fetch,
@@ -199,6 +206,53 @@ describe("maqueta", () => {
     for (const trip of fixtureTrips()) TripSchema.parse(trip);
     ProfileSchema.parse(fixtureProfile());
     SessionSchema.parse(fixtureSession());
+  });
+
+  it("Kioto tiene el grupo del boceto: tú, una viajera, alguien sin cuenta y un pendiente", async () => {
+    const { fetch } = installMaqueta();
+    const base = `/v1/viajes/${TRIP_IDS.kioto}`;
+    const travelers = TravelersSchema.parse(
+      await (await call(fetch, "GET", `${base}/viajeros`)).json(),
+    );
+    expect(travelers.members.map((m) => m.role)).toEqual(["organizer", "traveler", "guest"]);
+    expect(travelers.members[0]?.isMe).toBe(true);
+    expect(travelers.pending.map((p) => p.inviteeName)).toEqual(["Carlos"]);
+    InvitationListSchema.parse(await (await call(fetch, "GET", `${base}/invitaciones`)).json());
+  });
+
+  it("las rutas del grupo cambian el estado y responden con la forma del contrato", async () => {
+    const { fetch } = installMaqueta();
+    const base = `/v1/viajes/${TRIP_IDS.lisboa}`;
+    const link = InvitationSchema.parse(
+      await (await call(fetch, "PUT", `${base}/invitaciones/enlace`, { role: "viewer" })).json(),
+    );
+    expect(link?.role).toBe("viewer");
+    expect(link?.url).toMatch(/\/i\/[A-Za-z0-9_-]{22}$/);
+    const fresh = InvitationSchema.parse(
+      await (await call(fetch, "POST", `${base}/invitaciones/enlace/regenerar`)).json(),
+    );
+    expect(fresh?.url).not.toBe(link?.url);
+    const created = await call(fetch, "POST", `${base}/invitaciones`, {
+      inviteeName: "Carlos",
+      role: "traveler",
+    });
+    expect(created.status).toBe(201);
+    const invitation = InvitationSchema.parse(await created.json()) as { id?: string } | null;
+    const guest = await call(fetch, "POST", `${base}/viajeros/sin-cuenta`, { name: "Luis" });
+    expect(guest.status).toBe(201);
+    const { participantId } = TravelerSchema.parse(await guest.json()) as { participantId: string };
+    let travelers = TravelersSchema.parse(
+      await (await call(fetch, "GET", `${base}/viajeros`)).json(),
+    );
+    expect(travelers.members.map((m) => m.name)).toContain("Luis");
+    expect(travelers.pending).toHaveLength(1);
+    expect(
+      (await call(fetch, "DELETE", `${base}/invitaciones/${String(invitation?.id)}`)).status,
+    ).toBe(204);
+    expect((await call(fetch, "DELETE", `${base}/viajeros/${participantId}`)).status).toBe(204);
+    travelers = TravelersSchema.parse(await (await call(fetch, "GET", `${base}/viajeros`)).json());
+    expect(travelers.members.map((m) => m.name)).not.toContain("Luis");
+    expect(travelers.pending).toHaveLength(0);
   });
 
   it("el arranque registra la cadena centinela", () => {

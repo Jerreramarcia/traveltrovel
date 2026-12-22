@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { Text } from "react-native";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
 import { pullToRefresh, renderApp, TRIP_ID, tripFixture } from "./testing";
@@ -75,5 +76,32 @@ describe("TripDetailsScreen · deslizar para recargar", () => {
     await waitFor(() => {
       expect(calls.filter((c) => c.key === trip)).toHaveLength(before + 1);
     });
+  });
+});
+
+describe("TripDetailsScreen · roles y viajeros", () => {
+  it("paints the travellers section it receives between the dates and the actions", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture()) });
+    await renderApp(
+      <TripDetailsScreen tripId={TRIP_ID} travelersSection={<Text>Sección de viajeros</Text>} />,
+    );
+    expect(await screen.findByText("Sección de viajeros")).toBeTruthy();
+  });
+
+  it("a traveller can edit the trip but neither archive nor delete it", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture({ myRole: "traveler" })) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
+    expect(await screen.findByRole("button", { name: "Editar" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Archivar viaje/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Eliminar viaje/ })).toBeNull();
+  });
+
+  it("a viewer sees the trip without «Editar», archive or delete", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture({ myRole: "viewer" })) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Kioto")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Fechas y destino/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Archivar viaje|Eliminar viaje/ })).toBeNull();
   });
 });

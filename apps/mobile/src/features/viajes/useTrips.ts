@@ -29,6 +29,11 @@ import {
 const TRIPS_KEY = ["viajes"] as const;
 const tripKey = (tripId: string) => ["viajes", tripId] as const;
 
+/** Clave de la lista de viajes en la caché (otras features la invalidan). */
+export const tripsQueryKey = TRIPS_KEY;
+/** Clave de un viaje en la caché (otras features la invalidan o la observan). */
+export const tripQueryKey = tripKey;
+
 /** Fallo de una consulta: lleva el estado HTTP (0 si no hubo respuesta) para elegir el aviso. */
 export class ApiFailure extends Error {
   readonly status: number;

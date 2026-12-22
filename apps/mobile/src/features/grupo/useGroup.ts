@@ -1,0 +1,160 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import type { ApiResult } from "../../lib/apiResult";
+import { useSession } from "../identidad";
+import {
+  addGuest,
+  cancelInvitation,
+  changeRole,
+  createPersonalInvitation,
+  type GuestCreate,
+  type InvitableRole,
+  type Invitation,
+  type InvitationList,
+  listInvitations,
+  listTravelers,
+  type PersonalInvitationCreate,
+  putInvitationLink,
+  regenerateInvitationLink,
+  removeGuest,
+  type Travelers,
+} from "./api";
+
+/** Claves de la caché del grupo de un viaje. */
+export const travelersQueryKey = (tripId: string) => ["grupo", tripId, "viajeros"] as const;
+export const invitationsQueryKey = (tripId: string) => ["grupo", tripId, "invitaciones"] as const;
+
+/** Fallo de una consulta del grupo: lleva el estado HTTP (0 si no hubo respuesta). */
+export class GroupFailure extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`api: ${String(status)}`);
+    this.status = status;
+  }
+}
+
+function unwrap<T>(result: ApiResult<T>): T {
+  if (!result.ok) throw new GroupFailure(result.status);
+  return result.data;
+}
+
+/** Miembros (con su rol, tú incluido) e invitaciones personales pendientes. */
+export function useTravelers(tripId: string) {
+  const { status } = useSession();
+  return useQuery({
+    queryKey: travelersQueryKey(tripId),
+    enabled: status === "signedIn",
+    queryFn: async (): Promise<Travelers> => unwrap(await listTravelers(tripId)),
+  });
+}
+
+/** Enlace general y personales pendientes con su URL. Solo el organizador (`enabled`). */
+export function useInvitations(tripId: string, { enabled = true }: { enabled?: boolean } = {}) {
+  const { status } = useSession();
+  return useQuery({
+    queryKey: invitationsQueryKey(tripId),
+    enabled: enabled && status === "signedIn",
+    queryFn: async (): Promise<InvitationList> => unwrap(await listInvitations(tripId)),
+  });
+}
+
+type GroupKey = "viajeros" | "invitaciones";
+// Fijas a nivel de módulo: así no cambian entre renders.
+const TRAVELERS: readonly GroupKey[] = ["viajeros"];
+// El enlace devuelto ya es el bueno: se deja en la caché y no hace falta recargar nada.
+const NONE: readonly GroupKey[] = [];
+const BOTH: readonly GroupKey[] = ["viajeros", "invitaciones"];
+
+/**
+ * Ejecuta una llamada y, si va bien, invalida las claves del grupo indicadas. Ninguna cambia el
+ * viaje en sí (`tripQueryKey`): ni tu rol ni sus datos.
+ */
+function useGroupMutation<Args extends unknown[], T>(
+  tripId: string,
+  call: (...args: Args) => Promise<ApiResult<T>>,
+  keys: readonly GroupKey[],
+  onSuccess?: (data: T) => void,
+) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (...args: Args) => {
+      const result = await call(...args);
+      if (result.ok) {
+        onSuccess?.(result.data);
+        await Promise.all(
+          keys.map((key) => queryClient.invalidateQueries({ queryKey: ["grupo", tripId, key] })),
+        );
+      }
+      return result;
+    },
+    [queryClient, tripId, call, keys, onSuccess],
+  );
+}
+
+/** Deja el enlace devuelto en la caché sin esperar a la recarga. */
+function useStoreLink(tripId: string) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (link: Invitation) => {
+      queryClient.setQueryData<InvitationList>(invitationsQueryKey(tripId), (list) =>
+        list === undefined ? list : { ...list, link },
+      );
+    },
+    [queryClient, tripId],
+  );
+}
+
+/** `PUT …/enlace`: crea el enlace general o le cambia el rol. */
+export function useUpsertLink(tripId: string) {
+  const call = useCallback(
+    async (role: InvitableRole) => await putInvitationLink(tripId, role),
+    [tripId],
+  );
+  return useGroupMutation(tripId, call, NONE, useStoreLink(tripId));
+}
+
+/** Token nuevo para el enlace general: el anterior deja de valer. */
+export function useRegenerateLink(tripId: string) {
+  const call = useCallback(async () => await regenerateInvitationLink(tripId), [tripId]);
+  return useGroupMutation(tripId, call, NONE, useStoreLink(tripId));
+}
+
+/** Invitación personal de un solo uso; queda pendiente en las dos listas. */
+export function useCreatePersonalInvitation(tripId: string) {
+  const call = useCallback(
+    async (body: PersonalInvitationCreate) => await createPersonalInvitation(tripId, body),
+    [tripId],
+  );
+  return useGroupMutation(tripId, call, BOTH);
+}
+
+export function useCancelInvitation(tripId: string) {
+  const call = useCallback(
+    async (invitationId: string) => await cancelInvitation(tripId, invitationId),
+    [tripId],
+  );
+  return useGroupMutation(tripId, call, BOTH);
+}
+
+export function useAddGuest(tripId: string) {
+  const call = useCallback(async (body: GuestCreate) => await addGuest(tripId, body), [tripId]);
+  return useGroupMutation(tripId, call, TRAVELERS);
+}
+
+export function useRemoveGuest(tripId: string) {
+  const call = useCallback(
+    async (participantId: string) => await removeGuest(tripId, participantId),
+    [tripId],
+  );
+  return useGroupMutation(tripId, call, TRAVELERS);
+}
+
+/** El organizador cambia el rol de un miembro con cuenta entre Viajero y Solo ver. */
+export function useChangeRole(tripId: string) {
+  const call = useCallback(
+    async (participantId: string, role: InvitableRole) =>
+      await changeRole(tripId, participantId, role),
+    [tripId],
+  );
+  return useGroupMutation(tripId, call, TRAVELERS);
+}

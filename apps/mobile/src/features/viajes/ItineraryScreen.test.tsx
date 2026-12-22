@@ -363,3 +363,15 @@ describe("ItineraryScreen · recargar al volver", () => {
     });
   });
 });
+
+describe("ItineraryScreen · rol «Solo ver»", () => {
+  it("a viewer sees the plan but not «Editar itinerario»", async () => {
+    installFakeApi({
+      [route]: () => reply(200, { ...trip(), myRole: "viewer" }),
+    });
+    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Kioto")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Café/ }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /Editar|Añadir|Mover|Eliminar/ })).toBeNull();
+  });
+});

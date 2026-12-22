@@ -49,6 +49,11 @@ describe("Button", () => {
     expect(buttonStyle().backgroundColor).toBe(colors.cta);
   });
 
+  it("accent es el principal verde, con la letra blanca", async () => {
+    await render(<Button label="Añadir" onPress={() => {}} variant="accent" />);
+    expect(buttonStyle().backgroundColor).toBe(colors.accent);
+  });
+
   it("secondary is outlined with the text color", async () => {
     await render(<Button label="A" onPress={() => {}} variant="secondary" />);
     expect(buttonStyle().borderColor).toBe(colors.text);

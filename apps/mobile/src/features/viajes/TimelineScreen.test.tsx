@@ -127,3 +127,18 @@ describe("TimelineScreen · deslizar para recargar", () => {
     });
   });
 });
+
+describe("TimelineScreen · rol «Solo ver»", () => {
+  it("a viewer sees the day without add, edit, move or delete actions", async () => {
+    installFakeApi({
+      [route]: () =>
+        reply(
+          200,
+          tripWithStops([desayuno, te, entrada, dayTwo], { dayCount: 3, myRole: "viewer" }),
+        ),
+    });
+    await renderApp(<TimelineScreen tripId={TRIP_ID} dayNumber={1} />);
+    expect(await screen.findByText("Desayuno en Nishiki")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Editar|Añadir|Mover|Eliminar/ })).toBeNull();
+  });
+});

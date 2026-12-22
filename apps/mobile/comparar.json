@@ -322,5 +322,23 @@
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001?error=red",
     "boceto": "SinConexion.dc.html",
     "sesion": true
+  },
+  {
+    "id": "invitar",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/viajeros",
+    "boceto": "Invitar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "ficha-viajeros",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/ficha",
+    "boceto": "FichaViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "sin-cuenta",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/sin-cuenta",
+    "boceto": "AnadirSinCuenta.dc.html",
+    "sesion": true
   }
 ]

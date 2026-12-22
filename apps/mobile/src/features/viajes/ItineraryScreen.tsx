@@ -5,10 +5,14 @@ import { useTranslation } from "react-i18next";
 import { TextAction } from "../../ui";
 import type { Trip } from "./api";
 import { DayTabs, initialDay, PlanTodayTabs, StopList } from "./ItineraryParts";
+import { canEditPlan } from "./roles";
 import { formatDateRange, tripPhase } from "./tripDates";
 import { TripScreen, WithTrip } from "./ui";
 
-/** Itinerario del viaje en lectura: una pestaña por día y sus paradas en orden. */
+/**
+ * Itinerario del viaje en lectura: una pestaña por día y sus paradas en orden. «Solo ver» no
+ * tiene «Editar itinerario».
+ */
 export function ItineraryScreen({ tripId }: { tripId: string }) {
   return (
     <WithTrip tripId={tripId} refreshable>
@@ -31,14 +35,18 @@ function Itinerary({ trip }: { trip: Trip }) {
       titleSize="largeTitle"
       subtitle={`${trip.destination.name} · ${formatDateRange(trip.startDate, trip.endDate)}`}
       gap={spacing.md}
-      footer={
-        <Button
-          label={t("viajes.itinerary.edit")}
-          onPress={() => {
-            router.push(`${base}/itinerario`);
-          }}
-        />
-      }
+      {...(canEditPlan(trip)
+        ? {
+            footer: (
+              <Button
+                label={t("viajes.itinerary.edit")}
+                onPress={() => {
+                  router.push(`${base}/itinerario`);
+                }}
+              />
+            ),
+          }
+        : {})}
     >
       {tripPhase(trip, new Date()).status === "ongoing" ? (
         <PlanTodayTabs
