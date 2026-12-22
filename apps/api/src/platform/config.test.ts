@@ -38,6 +38,7 @@ describe("loadConfig", () => {
       sentryDsn: undefined,
       geocoderUrl: "https://nominatim.test",
       inviteBaseUrl: "https://web.test",
+      corsOrigins: [],
       auth: {
         url: AUTH_ENV.NEON_AUTH_URL,
         jwksUrl: AUTH_ENV.NEON_AUTH_JWKS_URL,
@@ -116,5 +117,22 @@ describe("loadConfig", () => {
     const bad = { ...BASE_ENV, AUTH_ADMIN_EMAIL: "no-es-correo-secreto", AUTH_ADMIN_PASSWORD: "" };
     expect(() => loadConfig(bad)).toThrow(/AUTH_ADMIN_EMAIL.*AUTH_ADMIN_PASSWORD/);
     expect(() => loadConfig(bad)).not.toThrow(/no-es-correo-secreto/);
+  });
+
+  it("reads CORS_ORIGINS as a comma-separated list, empty by default", () => {
+    expect(loadConfig(BASE_ENV).corsOrigins).toEqual([]);
+    expect(loadConfig({ ...BASE_ENV, CORS_ORIGINS: "" }).corsOrigins).toEqual([]);
+    expect(
+      loadConfig({ ...BASE_ENV, CORS_ORIGINS: "http://localhost:8081, http://a.test " })
+        .corsOrigins,
+    ).toEqual(["http://localhost:8081", "http://a.test"]);
+  });
+
+  it("fails to load in production when CORS_ORIGINS is not empty", () => {
+    const prod = { ...BASE_ENV, ENVIRONMENT: "production" };
+    expect(loadConfig({ ...prod, CORS_ORIGINS: "" }).corsOrigins).toEqual([]);
+    expect(() => loadConfig({ ...prod, CORS_ORIGINS: "http://localhost:8081" })).toThrow(
+      /CORS_ORIGINS/,
+    );
   });
 });

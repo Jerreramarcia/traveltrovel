@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ErrorResponseSchema } from "./errors.js";
+import { InvitableRoleSchema } from "./grupo.js";
 
 export const NOTIFICATION_TYPES = [
   "member_joined",
@@ -20,7 +21,7 @@ export const NotificationSchema = z
     tripId: z.uuid().nullable(),
     tripName: z.string(),
     actorName: z.string().nullable(),
-    role: z.enum(["traveler", "viewer"]).nullable(),
+    role: InvitableRoleSchema.nullable(),
     createdAt: z.iso.datetime(),
     read: z.boolean(),
   })

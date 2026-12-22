@@ -83,6 +83,8 @@ export const DataExportSchema = z
         invitations: z.array(z.record(z.string(), z.unknown())),
       })
       .optional(),
+    // Avisos recibidos dentro de la app, objetos abiertos.
+    notificaciones: z.array(z.record(z.string(), z.unknown())).optional(),
   })
   .openapi("DataExport");
 export type DataExport = z.infer<typeof DataExportSchema>;

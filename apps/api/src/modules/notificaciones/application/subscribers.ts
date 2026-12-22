@@ -1,0 +1,148 @@
+import type { DomainEvent } from "@app/shared";
+import type { EventBus } from "../../../platform/events.js";
+import type { Logger } from "../../../platform/observability.js";
+import type {
+  GroupEvent,
+  InvitationDeclined,
+  MemberJoined,
+  MemberLeft,
+  OrganizerChanged,
+  RoleChanged,
+} from "../../grupo/index.js";
+import { ANONYMOUS_MEMBER_NAME } from "../../grupo/index.js";
+import type { AccountDeleted } from "../../identidad/index.js";
+import type { TripDeleted, TripPlanChanged } from "../../viajes/index.js";
+import {
+  PLAN_CHANGED_WINDOW_MINUTES,
+  type Notification,
+  type NotificationType,
+} from "../domain/notification.js";
+import type { NotificationRepository } from "./notification-repository.js";
+
+export type SubscriberDeps = {
+  repo: NotificationRepository;
+  /** Los miembros activos con cuenta de un viaje (en `app.ts`, sobre `GroupRepository`). */
+  activeMembers(tripId: string): Promise<string[]>;
+  /** El nombre de una persona con cuenta (sale de `perfil`). */
+  profileName(profileId: string): Promise<string>;
+  /** Para los fallos de los suscriptores, que nunca se propagan. */
+  logger: Pick<Logger, "error">;
+  newId(): string;
+};
+
+type Draft = {
+  type: NotificationType;
+  tripId: string | null;
+  tripName: string;
+  actorProfileId: string | null;
+  /** Si no viene, se resuelve con `profileName(actorProfileId)`. */
+  actorName?: string | null;
+  role?: "traveler" | "viewer" | null;
+  occurredAt: Date;
+};
+
+/**
+ * Crea los avisos de los eventos de `grupo` y `viajes` y limpia los de una cuenta borrada.
+ * Los suscriptores nunca lanzan: el bus es síncrono y un error convertiría en un 500 una escritura
+ * ya confirmada. Se registra sin datos personales.
+ */
+export function registerNotificationSubscribers(events: EventBus, deps: SubscriberDeps): void {
+  const safely = <E extends DomainEvent>(type: E["type"], handle: (event: E) => Promise<void>) => {
+    events.subscribe<E>(type, async (event) => {
+      try {
+        await handle(event);
+      } catch (error) {
+        deps.logger.error(`notificaciones: ${type} handler failed`, {
+          name: error instanceof Error ? error.name : typeof error,
+        });
+      }
+    });
+  };
+
+  // La agrupación de `plan_changed` (comprobar y luego insertar) no es atómica: en el peor caso,
+  // dos eventos concurrentes crean un aviso duplicado.
+  async function notify(recipients: string[], draft: Draft): Promise<void> {
+    const targets = [...new Set(recipients)].filter((id) => id !== draft.actorProfileId);
+    if (targets.length === 0) return;
+    const actorName =
+      draft.actorName !== undefined
+        ? draft.actorName
+        : draft.actorProfileId === null
+          ? null
+          : await deps.profileName(draft.actorProfileId);
+    const since = new Date(draft.occurredAt.getTime() - PLAN_CHANGED_WINDOW_MINUTES * 60_000);
+    const created: Notification[] = [];
+    for (const recipientProfileId of targets) {
+      if (
+        draft.type === "plan_changed" &&
+        draft.tripId !== null &&
+        (await deps.repo.hasPlanChangedSince(
+          recipientProfileId,
+          draft.tripId,
+          draft.actorProfileId,
+          since,
+        ))
+      ) {
+        continue;
+      }
+      created.push({
+        id: deps.newId(),
+        recipientProfileId,
+        type: draft.type,
+        tripId: draft.tripId,
+        tripName: draft.tripName,
+        actorProfileId: draft.actorProfileId,
+        actorName,
+        role: draft.role ?? null,
+        createdAt: draft.occurredAt,
+        readAt: null,
+      });
+    }
+    await deps.repo.insertMany(created);
+  }
+
+  const base = (e: GroupEvent | TripPlanChanged | TripDeleted) => ({
+    tripId: e.tripId,
+    tripName: e.tripName,
+    actorProfileId: e.actorProfileId,
+    occurredAt: e.occurredAt,
+  });
+
+  // `activeMembers` se lee después de la escritura (el evento se publica tras confirmarla): en
+  // `MemberJoined` el que entra ya cuenta como miembro (por eso se excluye al autor) y en
+  // `MemberLeft` el que sale ya no.
+  safely<MemberJoined>("grupo.MemberJoined", async (e) =>
+    notify(await deps.activeMembers(e.tripId), { ...base(e), type: "member_joined" }),
+  );
+  safely<MemberLeft>("grupo.MemberLeft", async (e) =>
+    notify(await deps.activeMembers(e.tripId), { ...base(e), type: "member_left" }),
+  );
+  safely<OrganizerChanged>("grupo.OrganizerChanged", (e) =>
+    notify([e.newOrganizerProfileId], { ...base(e), type: "organizer_changed" }),
+  );
+  safely<RoleChanged>("grupo.RoleChanged", (e) =>
+    notify([e.targetProfileId], {
+      ...base(e),
+      type: "role_changed",
+      role: e.role === "organizer" ? null : e.role,
+    }),
+  );
+  safely<InvitationDeclined>("grupo.InvitationDeclined", (e) =>
+    notify([e.organizerProfileId], {
+      ...base(e),
+      type: "invitation_declined",
+      actorName: e.inviteeName,
+    }),
+  );
+  safely<TripPlanChanged>("viajes.TripPlanChanged", async (e) =>
+    notify(await deps.activeMembers(e.tripId), { ...base(e), type: "plan_changed" }),
+  );
+  safely<TripDeleted>("viajes.TripDeleted", (e) =>
+    // El viaje ya no existe: el aviso no lleva a ninguna parte.
+    notify(e.recipientProfileIds, { ...base(e), tripId: null, type: "trip_deleted" }),
+  );
+  safely<AccountDeleted>("identidad.AccountDeleted", async (e) => {
+    await deps.repo.deleteReceivedBy(e.profileId);
+    await deps.repo.anonymizeActor(e.profileId, ANONYMOUS_MEMBER_NAME);
+  });
+}

@@ -74,6 +74,15 @@ pnpm --filter @app/api exec wrangler dev --ip 0.0.0.0
 
 En `apps/mobile/.env.local`: `EXPO_PUBLIC_API_URL=http://<IP-LAN>:8787`. Reinicia Expo con `--clear` si cambias la variable. Para apuntar a staging, usa `EXPO_PUBLIC_APP_ENV=staging` y la URL de staging.
 
+### Probar con dos personas (iPhone y Chrome contra staging)
+
+Para probar invitaciones y roles hacen falta dos sesiones a la vez:
+
+- La primera persona usa el iPhone con Expo Go.
+- La segunda abre la app en Chrome con `pnpm --filter @app/mobile web` (`expo start --web`, origen `http://localhost:8081`).
+
+Ambas apuntan a la API de staging (`EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_APP_ENV=staging` en `apps/mobile/.env.local`). La API de staging admite CORS solo para `http://localhost:8081` (variable `CORS_ORIGINS`); en producción no hay CORS y la config no carga si se define. En web la sesión vive en memoria y se pierde al recargar la página: hay que volver a entrar.
+
 ### Maqueta y comparador de bocetos (solo desarrollo, fase 2b)
 
 La app arranca también en web (`react-native-web`), con un servidor falso y datos de ejemplo, para ver cada pantalla en Chrome sin API ni cuenta. Todo su código vive en `apps/mobile/src/maqueta/` y solo se carga con `EXPO_PUBLIC_MAQUETA=1`; el bundle de producción no lo contiene.
