@@ -26,8 +26,8 @@ describe("tabs layout", () => {
     // Las pestañas de la barra, en el orden en que se pintan.
     const labels = screen.getAllByRole("tab").map((tab) => tab.props.accessibilityLabel as string);
     expect(labels).toEqual(["Descubrir", "Guardados", "Mis viajes", "Perfil"]);
-    // Solo icono: el nombre no se pinta como texto.
-    expect(screen.queryByText("Mis viajes")).toBeNull();
+    // Solo icono: el nombre de cada pestaña no se pinta como texto.
+    for (const label of labels) expect(screen.queryByText(label)).toBeNull();
   });
 
   it("pulsar una pestaña navega a su pantalla y la marca como seleccionada", async () => {

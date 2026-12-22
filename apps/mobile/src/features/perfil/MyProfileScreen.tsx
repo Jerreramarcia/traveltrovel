@@ -51,7 +51,8 @@ function Content({ profile }: { profile: Profile }) {
   return (
     <ScrollView
       style={styles.flex}
-      contentContainerStyle={[styles.box, { paddingBottom: clearance }]}
+      testID="profile-scroll"
+      contentContainerStyle={{ paddingBottom: clearance }}
     >
       <View style={styles.top}>
         <Pressable
@@ -103,7 +104,6 @@ const AVATAR = 72;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  box: {},
   status: { gap: spacing.md },
   top: { alignItems: "flex-end", marginBottom: spacing.xs },
   gear: {

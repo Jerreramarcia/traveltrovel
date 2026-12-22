@@ -13,7 +13,7 @@ export default function TripsScreen() {
   return (
     <View style={styles.screen}>
       {status === "signedOut" ? (
-        <View style={[styles.signedOut, { paddingBottom: clearance }]}>
+        <View testID="signed-out" style={[styles.signedOut, { paddingBottom: clearance }]}>
           <LargeTitle title={t("viajes.list.title")} />
           <Text variant="secondary">{t("viajes.list.signedOutBody")}</Text>
           <Button

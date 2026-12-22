@@ -75,8 +75,6 @@ export const typography = {
   caption: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18 },
   captionSmall: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 16 },
   captionStrong: { fontFamily: fonts.bodySemibold, fontSize: 12.5, lineHeight: 16 },
-  tab: { fontFamily: fonts.bodyMedium, fontSize: 11.5, lineHeight: 14 },
-  tabActive: { fontFamily: fonts.bodySemibold, fontSize: 11.5, lineHeight: 14 },
   // Inicial del avatar (72 y 64) y cifra de los contadores del perfil.
   avatarInitial: { fontFamily: fonts.bodySemibold, fontSize: 34, lineHeight: 40 },
   avatarInitialSmall: { fontFamily: fonts.bodySemibold, fontSize: 30, lineHeight: 36 },
@@ -178,14 +176,13 @@ export const spacing = {
   xl: 24,
 } as const;
 
-// Tamaños de icono de los bocetos: acciones (16), texto (18), filas y botones (20), atrás (22)
-// pestañas con texto (24), pestañas solo con icono (28) y estado (34).
+// Tamaños de icono de los bocetos: acciones (16), texto (18), filas y botones (20), atrás (22),
+// pestañas solo con icono (28) y estado (34).
 export const iconSize = {
   action: 16,
   text: 18,
   row: 20,
   back: 22,
-  tab: 24,
   tabOnly: 28,
   state: 34,
 } as const;
@@ -196,13 +193,12 @@ export const borderWidth = { thin: 1, strong: 1.5, mark: 2, tile: 3 } as const;
 // Círculo del icono de las pantallas de estado (72) y su radio.
 export const stateBadge = { size: 72, radius: 36 } as const;
 
-// Medidas de piezas grandes de los bocetos: barra inferior (72), cápsula flotante de pestañas (56) con su resalte (64 de ancho), portada de viaje (134), la
-// capa oscura de su parte baja (83), la separación entre portadas (9), la portada de la ficha del
-// viaje (116) con la suya (71), la cabecera de Entrar (232), la portada de una parada (270), la tarjeta de interés de primeros
-// pasos (72), la fila de opción de Notificaciones (56) y la tarjeta de Privacidad (76). Se usan
-// como `minHeight`.
+// Medidas de piezas grandes de los bocetos: cápsula flotante de pestañas (56) con su resalte (64
+// de ancho), portada de viaje (134), la capa oscura de su parte baja (83), la separación entre
+// portadas (9), la portada de la ficha del viaje (116) con la suya (71), la cabecera de Entrar
+// (232), la portada de una parada (270), la tarjeta de interés de primeros pasos (72), la fila de
+// opción de Notificaciones (56) y la tarjeta de Privacidad (76). Se usan como `minHeight`.
 export const layout = {
-  tabBar: 72,
   tabCapsule: 56,
   tabPill: 64,
   tripCard: 134,

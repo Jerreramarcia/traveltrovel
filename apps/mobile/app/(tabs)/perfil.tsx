@@ -13,7 +13,7 @@ export default function ProfileScreen() {
   return (
     <View style={styles.screen}>
       {status === "signedOut" ? (
-        <View style={{ gap: spacing.lg, paddingBottom: clearance }}>
+        <View testID="signed-out" style={[styles.signedOut, { paddingBottom: clearance }]}>
           <Text variant="heading">{t("tabs.profile")}</Text>
           <Text variant="secondary">{t("auth.profile.signedOutBody")}</Text>
           <Button
@@ -30,6 +30,8 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  // El mismo gap que `screen` daba a estos elementos antes de agruparlos.
+  signedOut: { gap: spacing.lg },
   screen: {
     flex: 1,
     paddingHorizontal: spacing.lg3,

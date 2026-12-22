@@ -1,3 +1,4 @@
+import { tabBarClearance, TabBarClearanceProvider } from "@app/ui";
 import { fireEvent, screen } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
@@ -32,5 +33,17 @@ describe("MyProfileScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/ajustes");
     await fireEvent.press(screen.getByRole("button", { name: "Editar perfil" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/ajustes/editar-perfil");
+  });
+
+  it("deja libre abajo el hueco de la barra flotante", async () => {
+    await renderApp(
+      <TabBarClearanceProvider value={tabBarClearance(34)}>
+        <MyProfileScreen />
+      </TabBarClearanceProvider>,
+    );
+    const scroll = await screen.findByTestId("profile-scroll");
+    expect(scroll.props.contentContainerStyle).toMatchObject({
+      paddingBottom: tabBarClearance(34),
+    });
   });
 });
