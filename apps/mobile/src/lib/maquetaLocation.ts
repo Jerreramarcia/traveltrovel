@@ -4,8 +4,10 @@
  * maqueta entera, del bundle de producción.
  */
 export function maquetaLocationDenied(): boolean {
-  if (process.env.EXPO_PUBLIC_MAQUETA !== "1") return false;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  return (require("../maqueta/seed") as typeof import("../maqueta/seed")).maquetaOptions()
-    .ubicacionDenegada;
+  if (process.env.EXPO_PUBLIC_MAQUETA === "1") {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return (require("../maqueta/seed") as typeof import("../maqueta/seed")).maquetaOptions()
+      .ubicacionDenegada;
+  }
+  return false;
 }

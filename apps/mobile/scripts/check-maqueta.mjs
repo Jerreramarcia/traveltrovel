@@ -22,6 +22,11 @@ const SHARED_LITERALS = new Set([
   "/v1/viajes/{tripId}/paradas",
   "/v1/viajes/{tripId}/paradas/{stopId}",
   "/v1/identidad/renovar",
+  // Títulos de los documentos legales: vienen del contrato (`@app/contracts`) y de `es.json`.
+  "Política de privacidad",
+  "Soy mayor de 18 años",
+  // Parte del mensaje de error de `useSystemStatus` («GET /v1/sistema/estado respondió …»).
+  "GET /v1/sistema/estado",
   // Nombre de campo de la respuesta de paradas, que lee el código de viajes.
   "travelFromPrevious",
 ]);
@@ -57,9 +62,10 @@ function maquetaLiterals() {
   return [...found].filter((text) => text.length >= MIN_LENGTH && !SHARED_LITERALS.has(text));
 }
 
+// Hermes guarda las cadenas con caracteres no ASCII (acentos, ñ) en UTF-16LE: se busca también así.
 const needles = [SENTINEL, ...maquetaLiterals()].map((text) => ({
   text,
-  bytes: Buffer.from(text),
+  variants: [Buffer.from(text), Buffer.from(text, "utf16le")],
 }));
 const leaks = [];
 let scanned = 0;
@@ -67,7 +73,8 @@ for (const file of files(dir)) {
   scanned += 1;
   const content = readFileSync(file);
   for (const needle of needles) {
-    if (content.includes(needle.bytes)) leaks.push({ file, text: needle.text });
+    if (needle.variants.some((bytes) => content.includes(bytes)))
+      leaks.push({ file, text: needle.text });
   }
 }
 
