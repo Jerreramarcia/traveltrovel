@@ -1,20 +1,9 @@
-import {
-  borderWidth,
-  Button,
-  colors,
-  controlHeight,
-  type IconName,
-  radius,
-  spacing,
-  Text,
-  typography,
-} from "@app/ui";
+import { Button, type IconName, spacing, Text } from "@app/ui";
 import type { Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { SessionGuard } from "../identidad";
-import { AuthScreen, FieldError } from "../../ui";
+import { AuthScreen, FieldError, RadioRow } from "../../ui";
 import { useGoBack } from "../../navigation/useGoBack";
 import type { Profile } from "./api";
 import { useProfile } from "./useProfile";
@@ -157,61 +146,18 @@ export function ChoiceForm<T extends string>({
         />
       }
     >
-      {options.map((option) => {
-        const checked = option.value === selected;
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="radio"
-            accessibilityLabel={option.label}
-            accessibilityState={{ checked, selected: checked }}
-            onPress={() => {
-              setSelected(option.value);
-            }}
-            style={styles.choice}
-          >
-            <View style={[styles.radio, checked && styles.radioChecked]}>
-              {checked ? <View style={styles.radioDot} /> : null}
-            </View>
-            <NativeText style={styles.choiceLabel}>{option.label}</NativeText>
-          </Pressable>
-        );
-      })}
+      {options.map((option) => (
+        <RadioRow
+          key={option.value}
+          label={option.label}
+          checked={option.value === selected}
+          onPress={() => {
+            setSelected(option.value);
+          }}
+        />
+      ))}
       {error !== null ? <FieldError message={error} /> : null}
       {note !== undefined ? <Text variant="secondary">{note}</Text> : null}
     </SubScreen>
   );
 }
-
-// Radio de los bocetos: círculo de 22 con un punto de 12 al elegirlo.
-const RADIO = 22;
-const RADIO_DOT = 12;
-
-const styles = StyleSheet.create({
-  choice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    minHeight: controlHeight.default,
-    paddingHorizontal: spacing.md2,
-    backgroundColor: colors.white,
-    borderRadius: radius.sm,
-  },
-  choiceLabel: { ...typography.bodyText, flex: 1, color: colors.text },
-  radio: {
-    width: RADIO,
-    height: RADIO,
-    borderRadius: RADIO / 2,
-    borderWidth: borderWidth.strong,
-    borderColor: colors.textSecondary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  radioChecked: { borderColor: colors.accent },
-  radioDot: {
-    width: RADIO_DOT,
-    height: RADIO_DOT,
-    borderRadius: RADIO_DOT / 2,
-    backgroundColor: colors.accent,
-  },
-});

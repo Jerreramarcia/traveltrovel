@@ -364,5 +364,17 @@
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/unido",
     "boceto": "UnidoViaje.dc.html",
     "sesion": true
+  },
+  {
+    "id": "salir",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/salir",
+    "boceto": "SalirViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "salido",
+    "ruta": "/viajes/salido?trip=Kioto&organizer=Ana",
+    "boceto": "ExitoSalir.dc.html",
+    "sesion": true
   }
 ]

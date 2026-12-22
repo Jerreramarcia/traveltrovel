@@ -730,6 +730,27 @@
       "paste": "Pegar del portapapeles",
       "submit": "Continuar",
       "notInvitation": "Ese enlace no es una invitación"
+    },
+    "leave": {
+      "label": "Salir del viaje",
+      "title": "¿Salir de «{{trip}}»?",
+      "organizerLead": "Eres el organizador. Antes de salir, elige quién lo será ahora.",
+      "travelerLead": "Para volver, tendrán que invitarte de nuevo.",
+      "option": "{{name}} · {{role}}",
+      "optionHint": "Solo puede serlo alguien con cuenta que ya esté en el viaje.",
+      "stopSeeing": "Dejas de ver el plan del viaje.",
+      "onlyAccount": "Eres la única persona con cuenta en este viaje. Para dejarlo, elimínalo.",
+      "delete": "Eliminar viaje",
+      "submit": "Salir del viaje",
+      "cancel": "Cancelar",
+      "mustTransfer": "Antes de salir, elige quién organizará el viaje.",
+      "error": "No hemos podido sacarte del viaje. Inténtalo de nuevo."
+    },
+    "left": {
+      "title": "Has salido de {{trip}}",
+      "organizer": "{{organizer}} es ahora quien organiza. Si quieres volver, pídele que te invite de nuevo.",
+      "body": "Si quieres volver, pide que te inviten de nuevo.",
+      "toTrips": "Ir a Mis viajes"
     }
   }
 }

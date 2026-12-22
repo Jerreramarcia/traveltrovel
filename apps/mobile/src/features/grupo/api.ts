@@ -119,3 +119,18 @@ export const declineInvitation = async (token: string) =>
   await guarded<undefined>(
     async () => await getApiClient().POST("/v1/invitaciones/{token}/rechazar", tokenParams(token)),
   );
+
+export type LeaveTrip = NonNullable<
+  paths["/v1/viajes/{tripId}/salir"]["post"]["requestBody"]
+>["content"]["application/json"];
+
+/**
+ * Sales del viaje. El organizador nombra a su sucesor (un miembro con cuenta); los demás mandan el
+ * cuerpo vacío. 409 `ORGANIZER_MUST_TRANSFER` si el organizador no lo nombra y hay a quién;
+ * 409 `LAST_ACCOUNT_MEMBER` si es el único con cuenta (tiene que eliminarlo).
+ */
+export const leaveTrip = async (tripId: string, body: LeaveTrip) =>
+  await guarded<undefined>(
+    async () =>
+      await getApiClient().POST("/v1/viajes/{tripId}/salir", { ...tripParams(tripId), body }),
+  );

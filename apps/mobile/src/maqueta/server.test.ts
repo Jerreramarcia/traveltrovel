@@ -9,6 +9,7 @@ import {
   LONG_ADDRESS,
   LONG_STOP_ID,
   LONG_TRIP_NAME,
+  PARTICIPANT_IDS,
   TRIP_IDS,
 } from "./fixtures";
 import type { Trip, TripSummary } from "./types";
@@ -258,6 +259,19 @@ describe("maqueta", () => {
     travelers = TravelersSchema.parse(await (await call(fetch, "GET", `${base}/viajeros`)).json());
     expect(travelers.members.map((m) => m.name)).not.toContain("Luis");
     expect(travelers.pending).toHaveLength(0);
+  });
+
+  it("salir del viaje lo quita de la lista y de su grupo", async () => {
+    const { fetch } = installMaqueta();
+    const base = `/v1/viajes/${TRIP_IDS.kioto}`;
+    const left = await call(fetch, "POST", `${base}/salir`, {
+      newOrganizerParticipantId: PARTICIPANT_IDS.ana,
+    });
+    expect(left.status).toBe(204);
+    expect((await call(fetch, "GET", base)).status).toBe(404);
+    const { trips } = TripListSchema.parse(await (await call(fetch, "GET", "/v1/viajes")).json());
+    expect(trips.map((trip) => trip.id)).not.toContain(TRIP_IDS.kioto);
+    expect((await call(fetch, "GET", `${base}/viajeros`)).status).toBe(404);
   });
 
   it("las invitaciones de ejemplo: válida, caducada y desconocida", async () => {

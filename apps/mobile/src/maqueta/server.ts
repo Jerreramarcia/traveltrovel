@@ -473,6 +473,15 @@ export function createMaquetaServer(
     }),
   );
 
+  // Salir del viaje: desaparece de tu lista con su grupo. La maqueta no mira roles ni sucesor.
+  route("POST /v1/viajes/:tripId/salir", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      trips.delete(trip.id);
+      groups.delete(trip.id);
+      return json(204);
+    }),
+  );
+
   // Invitación recibida: la válida es el enlace de Kioto (aceptar lleva a Kioto); la caducada da
   // 410 y cualquier otro token, 404. La maqueta no marca la invitación como usada.
   const receivedOr = (token: string | undefined, then: (trip: Trip) => Response): Response => {

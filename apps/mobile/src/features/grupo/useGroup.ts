@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
-import { tripsQueryKey } from "../viajes";
+import { tripQueryKey, tripsQueryKey, type TripSummary } from "../viajes";
 import {
   acceptInvitation,
   addGuest,
@@ -16,6 +16,8 @@ import {
   type Invitation,
   type InvitationList,
   type InvitationPreview,
+  leaveTrip,
+  type LeaveTrip,
   listInvitations,
   listTravelers,
   type PersonalInvitationCreate,
@@ -46,11 +48,11 @@ function unwrap<T>(result: ApiResult<T>): T {
 }
 
 /** Miembros (con su rol, tú incluido) e invitaciones personales pendientes. */
-export function useTravelers(tripId: string) {
+export function useTravelers(tripId: string, { enabled = true }: { enabled?: boolean } = {}) {
   const { status } = useSession();
   return useQuery({
     queryKey: travelersQueryKey(tripId),
-    enabled: status === "signedIn",
+    enabled: enabled && status === "signedIn",
     queryFn: async (): Promise<Travelers> => unwrap(await listTravelers(tripId)),
   });
 }
@@ -208,5 +210,36 @@ export function useDeclineInvitation() {
       return result;
     },
     [queryClient],
+  );
+}
+
+/**
+ * Sales del viaje. Si va bien, el viaje desaparece de la caché (de la lista, su ficha y su grupo) y
+ * la lista de viajes se recarga. Solo la lista (`exact`): invalidar por prefijo pediría otra vez el
+ * viaje que acabas de dejar. Si la API lo rechaza (409 o 403), tu rol o los miembros han cambiado:
+ * se recargan el viaje y sus viajeros para pintar lo que toca.
+ */
+export function useLeaveTrip(tripId: string) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (body: LeaveTrip) => {
+      const result = await leaveTrip(tripId, body);
+      if (result.ok) {
+        queryClient.setQueryData<TripSummary[]>(tripsQueryKey, (list) =>
+          list?.filter((trip) => trip.id !== tripId),
+        );
+        queryClient.removeQueries({ queryKey: tripQueryKey(tripId), exact: true });
+        queryClient.removeQueries({ queryKey: ["grupo", tripId] });
+        // Sin esperar: la despedida no aguarda a que llegue la lista.
+        void queryClient.invalidateQueries({ queryKey: tripsQueryKey, exact: true });
+      } else if (result.status === 409 || result.status === 403) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: tripQueryKey(tripId), exact: true }),
+          queryClient.invalidateQueries({ queryKey: travelersQueryKey(tripId) }),
+        ]);
+      }
+      return result;
+    },
+    [queryClient, tripId],
   );
 }

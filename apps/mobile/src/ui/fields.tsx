@@ -253,6 +253,35 @@ export function FormCodeField<T extends FieldValues>({
   );
 }
 
+/** Opción de una lista excluyente (Idioma, nuevo organizador): fila blanca con el círculo. */
+export function RadioRow({
+  label,
+  checked,
+  onPress,
+  disabled = false,
+}: {
+  label: string;
+  checked: boolean;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ checked, selected: checked, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={styles.radioRow}
+    >
+      <View style={[styles.radio, checked && styles.radioChecked]}>
+        {checked ? <View style={styles.radioDot} /> : null}
+      </View>
+      <NativeText style={styles.radioLabel}>{label}</NativeText>
+    </Pressable>
+  );
+}
+
 // Casilla de los bocetos de acceso (22) y su marca (14).
 const BOX_SIZE = 22;
 const BOX_TICK = 14;
@@ -260,6 +289,9 @@ const BOX_TICK = 14;
 const BOX_LARGE = 26;
 const BOX_LARGE_RADIUS = 9;
 const BOX_TICK_LARGE = 16;
+// Radio de los bocetos: círculo de 22 con un punto de 12 al elegirlo.
+const RADIO = 22;
+const RADIO_DOT = 12;
 
 const styles = StyleSheet.create({
   field: { gap: spacing.xs },
@@ -313,6 +345,32 @@ const styles = StyleSheet.create({
   boxChecked: { backgroundColor: colors.accent, borderColor: colors.accent },
   checkboxText: { ...typography.bodySmall, color: colors.text },
   cardText: { ...typography.bodyMedium, color: colors.text },
+  radioRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: controlHeight.default,
+    paddingHorizontal: spacing.md2,
+    backgroundColor: colors.white,
+    borderRadius: radius.sm,
+  },
+  radioLabel: { ...typography.bodyText, flex: 1, color: colors.text },
+  radio: {
+    width: RADIO,
+    height: RADIO,
+    borderRadius: RADIO / 2,
+    borderWidth: borderWidth.strong,
+    borderColor: colors.textSecondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioChecked: { borderColor: colors.accent },
+  radioDot: {
+    width: RADIO_DOT,
+    height: RADIO_DOT,
+    borderRadius: RADIO_DOT / 2,
+    backgroundColor: colors.accent,
+  },
   codeRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
   codeBox: {
     flex: 1,
