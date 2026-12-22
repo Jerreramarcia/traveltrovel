@@ -1,7 +1,7 @@
-import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Button } from "./Button";
-import { colors, radius } from "./tokens";
+import { colors, controlHeight, radius } from "./tokens";
 
 type ButtonProps = {
   style: StyleProp<ViewStyle>;
@@ -84,5 +84,30 @@ describe("Button", () => {
     await render(<Button label="Nuevo" onPress={() => {}} icon="plus" />);
     expect(screen.getByText("Nuevo")).toBeTruthy();
     expect(screen.getByTestId("button-icon")).toBeTruthy();
+  });
+
+  it("dark y light son los botones de proveedor: negro y blanco con borde", async () => {
+    await render(<Button label="Apple" onPress={() => {}} variant="dark" />);
+    expect(buttonStyle().backgroundColor).toBe(colors.black);
+    await screen.rerender(<Button label="Google" onPress={() => {}} variant="light" />);
+    expect(buttonStyle()).toMatchObject({
+      backgroundColor: colors.white,
+      borderColor: colors.border,
+      borderWidth: 1,
+    });
+  });
+
+  it("compact baja a 40 y amplía la zona táctil hasta 44", async () => {
+    await render(<Button label="Reenviar" onPress={() => {}} variant="secondary" size="compact" />);
+    expect(buttonStyle().minHeight).toBe(controlHeight.compact);
+    const hitSlop = (buttonProps() as unknown as { hitSlop: { top: number; bottom: number } })
+      .hitSlop;
+    expect(controlHeight.compact + hitSlop.top + hitSlop.bottom).toBeGreaterThanOrEqual(44);
+  });
+
+  it("pinta el logotipo de marca antes de la etiqueta", async () => {
+    await render(<Button label="Apple" onPress={() => {}} leading={<Text>logo</Text>} />);
+    expect(screen.getByText("logo")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Apple" })).toBeTruthy();
   });
 });

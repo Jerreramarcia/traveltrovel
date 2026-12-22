@@ -1,3 +1,4 @@
+import { StyleSheet, type ViewStyle } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { TextField } from "./TextField";
 
@@ -22,6 +23,11 @@ describe("TextField", () => {
     expect(screen.getByText("Correo no válido").props.accessibilityLiveRegion).toBe("polite");
   });
 
+  it("el error es una alerta", async () => {
+    await render(<TextField label="Correo" value="x" onChangeText={() => {}} error="Mal" />);
+    expect(screen.getByRole("alert")).toBeTruthy();
+  });
+
   it("sin error no hay mensaje de error", async () => {
     await render(<TextField label="Correo" value="" onChangeText={() => {}} help="Tu correo" />);
     expect(screen.getByText("Tu correo")).toBeTruthy();
@@ -43,5 +49,22 @@ describe("TextField", () => {
     const input = screen.getByLabelText("Clave");
     expect(input.props.secureTextEntry).toBe(true);
     expect(input.props.maxLength).toBe(20);
+  });
+
+  it("flush quita el margen inferior", async () => {
+    await render(<TextField label="A" value="" onChangeText={() => {}} flush />);
+    const container = screen.getByText("A").parent;
+    expect(StyleSheet.flatten(container?.props.style as ViewStyle)).toMatchObject({
+      marginBottom: 0,
+    });
+  });
+
+  it("multiline deja una caja alta que crece con el texto", async () => {
+    await render(<TextField label="Notas" value="" onChangeText={() => {}} multiline />);
+    const input = screen.getByLabelText("Notas");
+    expect(StyleSheet.flatten(input.props.style)).toMatchObject({
+      minHeight: 96,
+      textAlignVertical: "top",
+    });
   });
 });

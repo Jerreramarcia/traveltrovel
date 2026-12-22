@@ -19,6 +19,8 @@ export type TextFieldProps = Omit<TextInputProps, "style"> & {
   error?: string;
   help?: string;
   icon?: IconName;
+  // Sin margen inferior: para pantallas que separan los campos con `gap`.
+  flush?: boolean;
 };
 
 export function TextField({
@@ -28,15 +30,23 @@ export function TextField({
   error,
   help,
   icon,
+  flush = false,
   onFocus,
   onBlur,
   ...inputProps
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, flush && styles.flush]}>
       <NativeText style={styles.label}>{label}</NativeText>
-      <View style={[styles.field, focused && styles.focused, error ? styles.invalid : null]}>
+      <View
+        style={[
+          styles.field,
+          inputProps.multiline && styles.fieldMultiline,
+          focused && styles.focused,
+          error ? styles.invalid : null,
+        ]}
+      >
         {icon ? <Icon name={icon} size={iconSize.row} color={colors.textSecondary} /> : null}
         <TextInput
           placeholderTextColor={colors.textSecondary}
@@ -52,11 +62,11 @@ export function TextField({
             setFocused(false);
             onBlur?.(event);
           }}
-          style={styles.input}
+          style={[styles.input, inputProps.multiline && styles.inputMultiline]}
         />
       </View>
       {error ? (
-        <NativeText accessibilityLiveRegion="polite" style={styles.error}>
+        <NativeText accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
           {error}
         </NativeText>
       ) : help ? (
@@ -68,6 +78,7 @@ export function TextField({
 
 export const styles = StyleSheet.create({
   container: { marginBottom: spacing.md },
+  flush: { marginBottom: 0 },
   label: { ...typography.labelSmall, color: colors.text, marginBottom: spacing.xs2 },
   field: {
     flexDirection: "row",
@@ -80,9 +91,11 @@ export const styles = StyleSheet.create({
     borderRadius: radius.input,
     paddingHorizontal: spacing.md2,
   },
+  fieldMultiline: { alignItems: "flex-start", paddingVertical: spacing.md },
   focused: { borderColor: colors.accent },
   invalid: { borderColor: colors.danger },
   input: { ...typography.body, flex: 1, minWidth: 0, color: colors.text, padding: 0 },
+  inputMultiline: { minHeight: controlHeight.default * 2, textAlignVertical: "top" },
   error: { ...typography.captionSmall, color: colors.danger, marginTop: spacing.xs },
   help: { ...typography.captionSmall, color: colors.textSecondary, marginTop: spacing.xs },
 });

@@ -11,6 +11,7 @@ export { SegmentedTabs, type SegmentedTabsProps } from "./SegmentedTabs";
 export { StatusBadge, type StatusBadgeProps, type StatusTone } from "./StatusBadge";
 export { TabBar, type TabBarProps } from "./TabBar";
 export { TripCard, type TripCardProps } from "./TripCard";
+export { IconBadge, type IconBadgeProps } from "./IconBadge";
 export { Icon, type IconProps } from "./Icon";
 export { icons, type IconName, type IconShape } from "./icons";
 export {
@@ -22,6 +23,7 @@ export {
   coverGradients,
   coverScrim,
   fonts,
+  heroScrim,
   layout,
   iconSize,
   radius,

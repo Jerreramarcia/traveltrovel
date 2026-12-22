@@ -19,10 +19,13 @@ export const colors = {
   warning: "#8A5A00",
   warningLight: "#FBEFD0",
   white: "#FFFFFF",
+  // Botón «Apple» de los bocetos de acceso.
+  black: "#000000",
   // Fondo de la etiqueta neutra (boceto 16).
   neutralLight: "#E4EAE8",
   overlay: "rgba(16,35,31,.8)",
   overlayLight: "rgba(16,35,31,.25)",
+  overlayClear: "rgba(16,35,31,0)",
 } as const;
 
 // Cada peso es su propia familia: el peso suelto con una fuente propia se ignora en Android.
@@ -47,6 +50,7 @@ type TypographyStyle = {
 
 // Estilos de texto que se repiten en los bocetos (recuento en el informe de la tarea 3).
 export const typography = {
+  display: { fontFamily: fonts.heading, fontSize: 30, lineHeight: 33 },
   largeTitle: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 31 },
   title: { fontFamily: fonts.heading, fontSize: 26, lineHeight: 29 },
   heading: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 26 },
@@ -64,6 +68,7 @@ export const typography = {
   captionStrong: { fontFamily: fonts.bodySemibold, fontSize: 12.5, lineHeight: 16 },
   tab: { fontFamily: fonts.bodyMedium, fontSize: 11.5, lineHeight: 14 },
   tabActive: { fontFamily: fonts.bodySemibold, fontSize: 11.5, lineHeight: 14 },
+  footnote: { fontFamily: fonts.body, fontSize: 11.5, lineHeight: 16 },
   micro: { fontFamily: fonts.body, fontSize: 10, lineHeight: 12 },
 } as const satisfies Record<string, TypographyStyle>;
 
@@ -104,6 +109,12 @@ export const coverGradientPoints = {
 // Degradado para que el texto se lea sobre la portada (`to top`, de transparente a oscuro).
 export const coverScrim = ["rgba(16,35,31,0)", "rgba(16,35,31,.88)"] as const;
 
+// Capa oscura de la cabecera de Entrar (`to top`: .78 abajo, .05 desde el 70 %).
+export const heroScrim = {
+  colors: ["rgba(16,35,31,.78)", "rgba(16,35,31,.05)", "rgba(16,35,31,.05)"],
+  locations: [0, 0.7, 1],
+} as const;
+
 // FNV-1a de 32 bits: el mismo id da siempre la misma portada.
 function fnv1a(text: string): number {
   let hash = 0x811c9dc5;
@@ -118,13 +129,14 @@ export function coverGradientFor(id: string): readonly [string, string] {
   return coverGradients[fnv1a(id) % coverGradients.length] as readonly [string, string];
 }
 
-// `input` es el campo de texto (12), `pill` los botones (24) y `chip` las acciones compactas (20).
-export const radius = { input: 12, sm: 14, md: 16, lg: 18, chip: 20, pill: 24 } as const;
+// `input` es el campo de texto (12), `hero` la cabecera de Entrar (28), `pill` los botones (24)
+// y `chip` las acciones compactas (20).
+export const radius = { input: 12, hero: 28, sm: 14, md: 16, lg: 18, chip: 20, pill: 24 } as const;
 
 // `compact` son las acciones pequeñas de cabecera (40): su zona táctil se amplía con `hitSlop`.
 export const controlHeight = { compact: 40, min: 44, default: 48, row: 46 } as const;
 
-// Los intermedios (`xs2`, `sm2`…) son los espacios de 6, 10, 14, 18 y 20 que usan los bocetos.
+// Los intermedios (`xs2`, `sm2`…) son los espacios de 6, 10, 14, 18, 20 y 22 que usan los bocetos.
 export const spacing = {
   xxs: 2,
   xxs2: 3,
@@ -137,6 +149,7 @@ export const spacing = {
   lg: 16,
   lg2: 18,
   lg3: 20,
+  lg4: 22,
   xl: 24,
 } as const;
 
@@ -144,11 +157,19 @@ export const spacing = {
 // pestañas (24) y estado (34).
 export const iconSize = { action: 16, text: 18, row: 20, back: 22, tab: 24, state: 34 } as const;
 
-export const borderWidth = { thin: 1, strong: 1.5 } as const;
+// `mark` es el borde de las marcas de selección (2) y `tile` el de las tarjetas elegidas (3).
+export const borderWidth = { thin: 1, strong: 1.5, mark: 2, tile: 3 } as const;
 
 // Círculo del icono de las pantallas de estado (72) y su radio.
 export const stateBadge = { size: 72, radius: 36 } as const;
 
-// Medidas de piezas grandes de los bocetos: barra inferior (72), portada de viaje (134) y la
-// capa oscura de su parte baja (83). Se usan como `minHeight`.
-export const layout = { tabBar: 72, tripCard: 134, tripCardScrim: 83 } as const;
+// Medidas de piezas grandes de los bocetos: barra inferior (72), portada de viaje (134), la
+// capa oscura de su parte baja (83) la cabecera de Entrar (232)
+// y la tarjeta de interés de primeros pasos (72). Se usan como `minHeight`.
+export const layout = {
+  tabBar: 72,
+  tripCard: 134,
+  tripCardScrim: 83,
+  authHero: 232,
+  interestTile: 72,
+} as const;

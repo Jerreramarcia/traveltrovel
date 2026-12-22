@@ -14,6 +14,6 @@ export const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.white,
     borderRadius: radius.sm,
-    padding: spacing.md,
+    padding: spacing.md2,
   },
 });

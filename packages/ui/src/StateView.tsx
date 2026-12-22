@@ -1,8 +1,8 @@
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { Button } from "./Button";
-import { Icon } from "./Icon";
+import { IconBadge } from "./IconBadge";
 import type { IconName } from "./icons";
-import { borderWidth, colors, iconSize, spacing, stateBadge, typography } from "./tokens";
+import { borderWidth, colors, spacing, typography } from "./tokens";
 
 export type StateViewProps = {
   icon: IconName;
@@ -13,12 +13,6 @@ export type StateViewProps = {
   secondary?: { label: string; onPress: () => void };
 };
 
-const tones = {
-  accent: { background: colors.accentLight, icon: colors.accent },
-  danger: { background: colors.dangerLight, icon: colors.danger },
-  neutral: { background: colors.border, icon: colors.textSecondary },
-} as const;
-
 export function StateView({
   icon,
   tone = "accent",
@@ -27,12 +21,11 @@ export function StateView({
   primary,
   secondary,
 }: StateViewProps) {
-  const palette = tones[tone];
   return (
     <View style={styles.container}>
       <View style={styles.content}>
-        <View style={[styles.badge, { backgroundColor: palette.background }]}>
-          <Icon name={icon} size={iconSize.state} color={palette.icon} />
+        <View style={styles.badge}>
+          <IconBadge icon={icon} tone={tone} />
         </View>
         <NativeText accessibilityRole="header" style={styles.title}>
           {title}
@@ -61,14 +54,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: spacing.lg3,
   },
-  badge: {
-    width: stateBadge.size,
-    minHeight: stateBadge.size,
-    borderRadius: stateBadge.radius,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.lg2,
-  },
+  badge: { marginBottom: spacing.lg2 },
   title: { ...typography.title, color: colors.text, textAlign: "center", marginBottom: spacing.sm },
   body: { ...typography.bodyText, color: colors.textBody, textAlign: "center" },
   actions: {

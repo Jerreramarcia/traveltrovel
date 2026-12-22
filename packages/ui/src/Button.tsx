@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
@@ -14,8 +15,13 @@ import {
 export type ButtonProps = {
   label: string;
   onPress: () => void;
-  variant?: "primary" | "secondary" | "danger" | "text";
+  // `dark` y `light` son los botones de proveedor del acceso (Apple, Google); `compact` son las
+  // acciones secundarias de 40 («Reenviar código»), con la zona táctil ampliada a 44.
+  variant?: "primary" | "secondary" | "danger" | "text" | "dark" | "light";
+  size?: "default" | "compact";
   icon?: IconName;
+  // Logotipo de marca a la izquierda de la etiqueta (no es un icono de línea).
+  leading?: ReactNode;
   disabled?: boolean;
   loading?: boolean;
   accessibilityLabel?: string;
@@ -26,19 +32,27 @@ const labelColor = {
   secondary: colors.text,
   danger: colors.danger,
   text: colors.accent,
+  dark: colors.white,
+  light: colors.text,
 } as const;
+
+// Zona táctil extra de la acción compacta (40) hasta los 44 mínimos.
+const compactHitSlop = (controlHeight.min - controlHeight.compact) / 2;
 
 export function Button({
   label,
   onPress,
   variant = "primary",
+  size = "default",
   icon,
+  leading,
   disabled = false,
   loading = false,
   accessibilityLabel,
 }: ButtonProps) {
   const inactive = disabled || loading;
   const color = labelColor[variant];
+  const compact = size === "compact";
   return (
     <Pressable
       accessibilityRole="button"
@@ -46,12 +60,14 @@ export function Button({
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
-      style={[styles.base, styles[variant], disabled && styles.disabled]}
+      hitSlop={compact ? { top: compactHitSlop, bottom: compactHitSlop } : undefined}
+      style={[styles.base, styles[variant], compact && styles.compact, disabled && styles.disabled]}
     >
       {loading ? (
         <ActivityIndicator testID="button-loading" color={color} />
       ) : (
         <View style={styles.content}>
+          {leading}
           {icon ? (
             <View testID="button-icon">
               <Icon
@@ -62,7 +78,7 @@ export function Button({
             </View>
           ) : null}
           <NativeText
-            style={[variant === "text" ? styles.labelText : styles.label, { color }]}
+            style={[variant === "text" || compact ? styles.labelText : styles.label, { color }]}
             numberOfLines={2}
           >
             {label}
@@ -85,6 +101,13 @@ export const styles = StyleSheet.create({
   secondary: { borderColor: colors.text, borderWidth: borderWidth.strong },
   danger: { borderColor: colors.danger, borderWidth: borderWidth.strong },
   text: { minHeight: controlHeight.min },
+  dark: { backgroundColor: colors.black },
+  light: {
+    backgroundColor: colors.white,
+    borderColor: colors.border,
+    borderWidth: borderWidth.thin,
+  },
+  compact: { minHeight: controlHeight.compact, paddingHorizontal: spacing.md2 },
   disabled: { opacity: 0.5 },
   content: {
     flexDirection: "row",
