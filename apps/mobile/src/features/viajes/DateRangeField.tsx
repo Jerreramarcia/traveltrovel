@@ -40,8 +40,9 @@ type DateRangeFieldProps = {
 
 // Cada casilla del calendario mide 44 (zona táctil mínima); el borde redondeado, la mitad.
 const CELL = controlHeight.min;
-// En móviles estrechos (320) cada columna mide unos 36: 4 de cada lado completan los 44.
-export const CELL_HIT_SLOP = { left: spacing.xs, right: spacing.xs } as const;
+// Relleno horizontal del calendario: pequeño para que, con el margen de 20 de la pantalla, cada
+// columna mida 44 desde los 360 de ancho. Las zonas táctiles no se solapan (sin hitSlop).
+export const CALENDAR_PADDING_X = spacing.xs2;
 
 /** Un solo calendario para elegir el día de ida y el de vuelta: dos toques. */
 export function DateRangeField({
@@ -138,7 +139,6 @@ export function DateRangeField({
                   accessibilityRole="button"
                   accessibilityLabel={[longDate(iso), ...state].join(", ")}
                   accessibilityState={{ selected: marked }}
-                  hitSlop={CELL_HIT_SLOP}
                   onPress={() => {
                     pick(iso);
                   }}
@@ -245,7 +245,12 @@ export const styles = StyleSheet.create({
   cardLabel: { ...typography.captionSmall, color: colors.textSecondary },
   cardValue: { ...typography.bodyStrong, color: colors.text },
   cardPlaceholder: { ...typography.body, color: colors.textSecondary },
-  calendar: { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md },
+  calendar: {
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    paddingHorizontal: CALENDAR_PADDING_X,
+    paddingVertical: spacing.md,
+  },
   monthRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -267,6 +272,8 @@ export const styles = StyleSheet.create({
     textAlign: "center",
     color: colors.textSecondary,
   },
+  // Excepción documentada: por debajo de 360 de ancho la columna baja de 44 (a 320, unos 40);
+  // no se solapan zonas táctiles con hitSlop.
   cell: { flex: 1, minHeight: CELL, alignItems: "center", justifyContent: "center" },
   within: { backgroundColor: colors.accentLight },
   edge: { backgroundColor: colors.accent },

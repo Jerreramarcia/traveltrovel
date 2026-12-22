@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { useState } from "react";
 import "../../lib/i18n";
-import { CELL_HIT_SLOP, DateRangeField, styles } from "./DateRangeField";
+import { spacing } from "@app/ui";
+import { CALENDAR_PADDING_X, DateRangeField, styles } from "./DateRangeField";
 
 function Harness({
   initial = ["", ""],
@@ -111,15 +112,14 @@ describe("DateRangeField", () => {
     expect(min(firstDay as { props: object })).toBeGreaterThanOrEqual(44);
   });
 
-  it("con 320 de ancho cada columna más su hitSlop llega a 44", () => {
-    // 320 de pantalla, 2 x 20 de margen de la pantalla y 2 x 12 de relleno del calendario.
-    const column = (320 - 2 * 20 - 2 * 12) / 7;
-    expect(column + CELL_HIT_SLOP.left + CELL_HIT_SLOP.right).toBeGreaterThanOrEqual(44);
+  it("a 360 de ancho cada columna mide 44 o más (margen de pantalla + relleno del calendario)", () => {
+    const column = (360 - 2 * spacing.lg3 - 2 * CALENDAR_PADDING_X) / 7;
+    expect(column).toBeGreaterThanOrEqual(44);
   });
 
-  it("las casillas llevan el hitSlop y las iniciales de los días no se anuncian", async () => {
+  it("las casillas no llevan hitSlop (sin zonas táctiles solapadas) y las iniciales no se anuncian", async () => {
     await render(<Harness initial={["2027-02-14", ""]} />);
-    expect(day(/^lunes 8 de febrero de 2027/).props.hitSlop).toEqual(CELL_HIT_SLOP);
+    expect(day(/^lunes 8 de febrero de 2027/).props.hitSlop).toBeUndefined();
     expect(screen.queryByText("X")).toBeNull();
     expect(screen.getByText("X", { includeHiddenElements: true })).toBeTruthy();
   });
