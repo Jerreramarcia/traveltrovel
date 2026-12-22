@@ -11,6 +11,7 @@ import {
   StraightLineEstimator,
 } from "../modules/lugares/index.js";
 import { InMemoryTripRepository } from "../modules/viajes/index.js";
+import { InMemoryGroupRepository } from "../modules/grupo/index.js";
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
@@ -34,6 +35,7 @@ const app = createApp({
     databaseUrl: "postgres://generate/openapi",
     sentryDsn: undefined,
     geocoderUrl: "https://nominatim.test",
+    inviteBaseUrl: "http://localhost:8788",
     auth: {
       url: "https://auth.invalid/neondb/auth",
       jwksUrl: "https://auth.invalid/neondb/auth/.well-known/jwks.json",
@@ -56,6 +58,7 @@ const app = createApp({
   mapLinks: new LinkMapResolver({ fetch, geocoding }),
   travelEstimator: new StraightLineEstimator(),
   tripRepository: new InMemoryTripRepository(),
+  groupRepository: new InMemoryGroupRepository(),
   timeZones: new LocalTimeZoneLookup(),
 });
 

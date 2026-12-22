@@ -1,19 +1,25 @@
 import { DomainError, daysBetween, nowInZone, tripStatus } from "@app/shared";
+import type { EventBus } from "../../../platform/events.js";
 import type { TimeZoneLookup } from "../../lugares/index.js";
+import type { TripDeleted, TripPlanChanged } from "../domain/events.js";
 import { validateTripDates, type Stop, type Trip, type TripPlace } from "../domain/trip.js";
-import { canAccessTrip } from "./access.js";
+import { loadTrip, loadTripForUpdate } from "./access.js";
+import type { TripMembership, TripRole } from "./trip-membership.js";
 import type { TripRepository } from "./trip-repository.js";
 
 export type TripDeps = {
   repo: TripRepository;
   timeZones: TimeZoneLookup;
   now: () => Date;
+  /** Quién es miembro de cada viaje y con qué rol (lo implementa `grupo`). */
+  membership: TripMembership;
+  events: EventBus;
 };
 
 export type TripStatus = "upcoming" | "ongoing" | "past";
 
-/** Un viaje con su estado según el reloj de su zona horaria. */
-export type TripWithStatus = { trip: Trip; status: TripStatus };
+/** Un viaje con su estado según el reloj de su zona horaria y el rol de quien pregunta. */
+export type TripWithStatus = { trip: Trip; status: TripStatus; role: TripRole };
 export type TripOverview = TripWithStatus & { stopCount: number };
 export type TripDetails = TripWithStatus & { stops: Stop[] };
 
@@ -23,30 +29,29 @@ function statusOf(trip: Trip, now: Date): TripStatus {
   return tripStatus(trip, nowInZone(trip.timeZone, now).date);
 }
 
-/** Carga el viaje; si no existe o no es de esa persona, el mismo 404. */
-export async function loadOwned(
-  repo: TripRepository,
-  profileId: string,
-  tripId: string,
-): Promise<Trip> {
-  const trip = await repo.findById(tripId);
-  if (!trip || !canAccessTrip(trip, profileId)) throw notFound();
-  return trip;
+async function detailsOf(deps: TripDeps, trip: Trip, role: TripRole): Promise<TripDetails> {
+  return {
+    trip,
+    status: statusOf(trip, deps.now()),
+    role,
+    stops: await deps.repo.getStops(trip.id),
+  };
 }
 
-/** Como `loadOwned`, bloqueando la fila del viaje: para el principio de toda transacción que escribe. */
-export async function loadOwnedForUpdate(
-  repo: TripRepository,
-  profileId: string,
-  tripId: string,
-): Promise<Trip> {
-  const trip = await repo.findByIdForUpdate(tripId);
-  if (!trip || !canAccessTrip(trip, profileId)) throw notFound();
-  return trip;
-}
-
-async function detailsOf(deps: TripDeps, trip: Trip): Promise<TripDetails> {
-  return { trip, status: statusOf(trip, deps.now()), stops: await deps.repo.getStops(trip.id) };
+/** Avisa de un cambio del plan ya confirmado. */
+export async function publishPlanChanged(
+  deps: Pick<TripDeps, "events" | "now">,
+  trip: Trip,
+  actorProfileId: string,
+): Promise<void> {
+  const event: TripPlanChanged = {
+    type: "viajes.TripPlanChanged",
+    occurredAt: deps.now(),
+    tripId: trip.id,
+    tripName: trip.name,
+    actorProfileId,
+  };
+  await deps.events.publish(event);
 }
 
 export type CreateTripInput = {
@@ -57,7 +62,10 @@ export type CreateTripInput = {
   endDate: string;
 };
 
-/** `created: false` cuando el `id` ya era de esta persona (reintento de la app): se devuelve tal cual. */
+/**
+ * `created: false` cuando el `id` ya es de un viaje del que la persona es miembro (reintento de la
+ * app): se devuelve tal cual. El autor queda como organizador.
+ */
 export async function createTrip(
   deps: TripDeps,
   profileId: string,
@@ -69,10 +77,11 @@ export async function createTrip(
   const existing = async (): Promise<(TripDetails & { created: boolean }) | null> => {
     const found = await deps.repo.findById(id);
     if (!found) return null;
-    if (!canAccessTrip(found, profileId)) {
-      throw new DomainError("ID_CONFLICT", "Ese identificador ya está en uso", 409);
-    }
-    return { ...(await detailsOf(deps, found)), created: false };
+    // Si la primera vez falló `ensureOrganizer`, el reintento del autor lo completa.
+    if (found.ownerProfileId === profileId) await deps.membership.ensureOrganizer(id, profileId);
+    const role = await deps.membership.roleOf(id, profileId);
+    if (!role) throw new DomainError("ID_CONFLICT", "Ese identificador ya está en uso", 409);
+    return { ...(await detailsOf(deps, found, role)), created: false };
   };
 
   if (input.id !== undefined) {
@@ -101,19 +110,23 @@ export async function createTrip(
     if (raced) return raced;
     throw error;
   }
-  return { trip, status: statusOf(trip, deps.now()), stops: [], created: true };
+  await deps.membership.ensureOrganizer(id, profileId);
+  return { trip, status: statusOf(trip, deps.now()), role: "organizer", stops: [], created: true };
 }
 
 export async function listTrips(deps: TripDeps, profileId: string): Promise<TripOverview[]> {
-  const trips = await deps.repo.listByOwner(profileId);
+  const trips = await deps.repo.listByIds(await deps.membership.tripIdsOf(profileId));
   const now = deps.now();
-  return await Promise.all(
-    trips.map(async (trip) => ({
-      trip,
-      status: statusOf(trip, now),
-      stopCount: (await deps.repo.getStops(trip.id)).length,
-    })),
+  const overviews = await Promise.all(
+    trips.map(async (trip): Promise<TripOverview | null> => {
+      const role = await deps.membership.roleOf(trip.id, profileId);
+      // Salió entre las dos lecturas: ya no es suyo.
+      if (!role) return null;
+      const stopCount = (await deps.repo.getStops(trip.id)).length;
+      return { trip, status: statusOf(trip, now), role, stopCount };
+    }),
   );
+  return overviews.filter((o) => o !== null);
 }
 
 export async function getTrip(
@@ -121,7 +134,8 @@ export async function getTrip(
   profileId: string,
   tripId: string,
 ): Promise<TripDetails> {
-  return await detailsOf(deps, await loadOwned(deps.repo, profileId, tripId));
+  const { trip, role } = await loadTrip(deps, profileId, tripId, "read");
+  return await detailsOf(deps, trip, role);
 }
 
 export type TripPatchInput = {
@@ -143,8 +157,14 @@ export async function updateTrip(
   patch: TripPatchInput,
 ): Promise<TripDetails> {
   // Comprobar los días y guardar van en la misma transacción que las paradas nuevas leen.
-  return await deps.repo.withTransaction(async (repo) => {
-    const current = await loadOwnedForUpdate(repo, profileId, tripId);
+  const details = await deps.repo.withTransaction(async (repo): Promise<TripDetails> => {
+    const { trip: current, role } = await loadTripForUpdate(
+      repo,
+      deps.membership,
+      profileId,
+      tripId,
+      "editPlan",
+    );
     const startDate = patch.startDate ?? current.startDate;
     const endDate = patch.endDate ?? current.endDate;
     validateTripDates(startDate, endDate);
@@ -172,8 +192,10 @@ export async function updateTrip(
       updatedAt: deps.now(),
     };
     if (!(await repo.update(updated))) throw notFound();
-    return { trip: updated, status: statusOf(updated, deps.now()), stops };
+    return { trip: updated, status: statusOf(updated, deps.now()), role, stops };
   });
+  await publishPlanChanged(deps, details.trip, profileId);
+  return details;
 }
 
 async function setArchived(
@@ -182,13 +204,13 @@ async function setArchived(
   tripId: string,
   archived: boolean,
 ): Promise<TripDetails> {
-  const current = await loadOwned(deps.repo, profileId, tripId);
+  const { trip: current, role } = await loadTrip(deps, profileId, tripId, "manage");
   // Ya estaba así: no se toca (y `archivedAt` conserva la fecha original).
-  if ((current.archivedAt !== null) === archived) return await detailsOf(deps, current);
+  if ((current.archivedAt !== null) === archived) return await detailsOf(deps, current, role);
   const at = deps.now();
   const updated: Trip = { ...current, archivedAt: archived ? at : null, updatedAt: at };
   if (!(await deps.repo.update(updated))) throw notFound();
-  return await detailsOf(deps, updated);
+  return await detailsOf(deps, updated, role);
 }
 
 export const archiveTrip = (deps: TripDeps, profileId: string, tripId: string) =>
@@ -198,7 +220,18 @@ export const reopenTrip = (deps: TripDeps, profileId: string, tripId: string) =>
   setArchived(deps, profileId, tripId, false);
 
 export async function deleteTrip(deps: TripDeps, profileId: string, tripId: string): Promise<void> {
-  await loadOwned(deps.repo, profileId, tripId);
-  // Si se borró entre medias, el resultado que la persona quería ya se cumple.
-  await deps.repo.delete(tripId);
+  const { trip } = await loadTrip(deps, profileId, tripId, "manage");
+  // Los destinatarios se leen antes de borrar: después ya no quedaría nadie a quien avisar.
+  const recipientProfileIds = await deps.membership.activeMemberProfileIds(tripId);
+  // Si se borró entre medias, el resultado que la persona quería ya se cumple (y ya se avisó).
+  if (!(await deps.repo.delete(tripId))) return;
+  const event: TripDeleted = {
+    type: "viajes.TripDeleted",
+    occurredAt: deps.now(),
+    tripId,
+    tripName: trip.name,
+    actorProfileId: profileId,
+    recipientProfileIds,
+  };
+  await deps.events.publish(event);
 }

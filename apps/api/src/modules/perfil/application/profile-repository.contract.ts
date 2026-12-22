@@ -63,12 +63,14 @@ export function profileRepositoryContract(name: string, makeSubject: () => Promi
       expect(created?.preferences).toEqual(defaultPreferences());
       expect(await repo.findByAuthId(input.authId)).toEqual(created);
       expect(await repo.findByUsername(input.username)).toEqual(created);
+      expect(await repo.findById(input.id)).toEqual(created);
     });
 
     it("returns null when nothing matches", async () => {
       const { repo } = await create();
       expect(await repo.findByAuthId("auth-nobody")).toBeNull();
       expect(await repo.findByUsername("nobody.at.all")).toBeNull();
+      expect(await repo.findById(crypto.randomUUID())).toBeNull();
     });
 
     it("finds by username without distinguishing case", async () => {

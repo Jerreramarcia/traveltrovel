@@ -1,0 +1,80 @@
+import { createRoute, z } from "@hono/zod-openapi";
+import { ErrorResponseSchema } from "./errors.js";
+
+export const NOTIFICATION_TYPES = [
+  "member_joined",
+  "member_left",
+  "organizer_changed",
+  "role_changed",
+  "plan_changed",
+  "trip_deleted",
+  "invitation_declined",
+] as const;
+
+export const NOTIFICATION_PAGE_SIZE = 30;
+
+export const NotificationSchema = z
+  .object({
+    id: z.uuid(),
+    type: z.enum(NOTIFICATION_TYPES),
+    tripId: z.uuid().nullable(),
+    tripName: z.string(),
+    actorName: z.string().nullable(),
+    role: z.enum(["traveler", "viewer"]).nullable(),
+    createdAt: z.iso.datetime(),
+    read: z.boolean(),
+  })
+  .openapi("Notification");
+export type Notification = z.infer<typeof NotificationSchema>;
+
+export const NotificationPageSchema = z
+  .object({ items: z.array(NotificationSchema), nextCursor: z.string().nullable() })
+  .openapi("NotificationPage");
+export type NotificationPage = z.infer<typeof NotificationPageSchema>;
+
+export const NotificationCursorQuerySchema = z.object({ cursor: z.string().min(1).optional() });
+export const UnreadCountSchema = z
+  .object({ count: z.number().int().min(0) })
+  .openapi("UnreadCount");
+
+const bearer = [{ bearerAuth: [] }];
+const errorContent = { "application/json": { schema: ErrorResponseSchema } };
+const unauthenticated = { content: errorContent, description: "Sin sesión válida" };
+
+export const listNotificationsRoute = createRoute({
+  method: "get",
+  path: "/v1/notificaciones",
+  security: bearer,
+  request: { query: NotificationCursorQuerySchema },
+  responses: {
+    200: {
+      content: { "application/json": { schema: NotificationPageSchema } },
+      description: "Página de 30, de la más nueva a la más antigua",
+    },
+    400: { content: errorContent, description: "Cursor inválido" },
+    401: unauthenticated,
+  },
+});
+
+export const unreadCountRoute = createRoute({
+  method: "get",
+  path: "/v1/notificaciones/sin-leer",
+  security: bearer,
+  responses: {
+    200: {
+      content: { "application/json": { schema: UnreadCountSchema } },
+      description: "Notificaciones sin leer",
+    },
+    401: unauthenticated,
+  },
+});
+
+export const markReadRoute = createRoute({
+  method: "post",
+  path: "/v1/notificaciones/leidas",
+  security: bearer,
+  responses: {
+    204: { description: "Todas marcadas como leídas" },
+    401: unauthenticated,
+  },
+});

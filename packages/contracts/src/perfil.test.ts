@@ -50,6 +50,7 @@ describe("DataExportSchema", () => {
       "acceptances",
       "account",
       "generatedAt",
+      "grupo",
       "preferences",
       "profile",
       "viajes",

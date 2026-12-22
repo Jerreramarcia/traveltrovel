@@ -19,6 +19,9 @@ export const ERROR_CODES = [
   "ID_CONFLICT",
   "PLACES_UNAVAILABLE",
   "PLACE_LINK_UNRECOGNIZED",
+  "INVITATION_EXPIRED",
+  "ORGANIZER_MUST_TRANSFER",
+  "LAST_ACCOUNT_MEMBER",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

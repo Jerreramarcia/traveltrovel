@@ -15,9 +15,10 @@ export class InMemoryTripRepository implements TripRepository {
     return this.findById(id);
   }
 
-  listByOwner(ownerProfileId: string): Promise<Trip[]> {
+  listByIds(ids: string[]): Promise<Trip[]> {
+    const wanted = new Set(ids);
     const trips = [...this.state.trips.values()]
-      .filter((t) => t.ownerProfileId === ownerProfileId)
+      .filter((t) => wanted.has(t.id))
       .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id));
     return Promise.resolve(trips);
   }
@@ -40,13 +41,12 @@ export class InMemoryTripRepository implements TripRepository {
     return Promise.resolve(existed);
   }
 
-  deleteByOwner(ownerProfileId: string): Promise<number> {
-    const ids = [...this.state.trips.values()]
-      .filter((t) => t.ownerProfileId === ownerProfileId)
-      .map((t) => t.id);
-    for (const id of ids) this.state.trips.delete(id);
-    this.dropStopsOf(ids);
-    return Promise.resolve(ids.length);
+  listIdsByOwner(ownerProfileId: string): Promise<string[]> {
+    return Promise.resolve(
+      [...this.state.trips.values()]
+        .filter((t) => t.ownerProfileId === ownerProfileId)
+        .map((t) => t.id),
+    );
   }
 
   getStops(tripId: string): Promise<Stop[]> {
