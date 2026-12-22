@@ -1,13 +1,14 @@
 import { borderWidth, colors, radius, spacing, typography } from "@app/ui";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
+import { useGoBack } from "./useGoBack";
 import { AuthScreen } from "./AuthScreen";
 
 /** Muestra «Términos de uso» o «Política de privacidad» (`/legal/:doc`). */
 export function LegalDocumentScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
+  const goBack = useGoBack("/");
   const { doc } = useLocalSearchParams<{ doc?: string }>();
   const privacy = doc === "privacidad";
   const keys = privacy
@@ -23,14 +24,7 @@ export function LegalDocumentScreen() {
       ] as const);
   const title = privacy ? t("legal.privacy.title") : t("legal.terms.title");
   return (
-    <AuthScreen
-      title={title}
-      subtitle={t("legal.provisional")}
-      label={title}
-      onBack={() => {
-        router.back();
-      }}
-    >
+    <AuthScreen title={title} subtitle={t("legal.provisional")} onBack={goBack}>
       <View style={styles.sections}>
         {keys.map(([sectionTitle, body], index) => (
           <View key={sectionTitle} style={[styles.section, index < keys.length - 1 && styles.rule]}>

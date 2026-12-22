@@ -100,8 +100,9 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
             size="label"
             tone="muted"
             block
+            disabled={busy}
             onPress={() => {
-              if (!busy) void finish({});
+              void finish({});
             }}
           />
         </>

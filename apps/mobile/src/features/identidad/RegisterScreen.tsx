@@ -14,6 +14,7 @@ import { StyleSheet, View } from "react-native";
 import { z } from "zod";
 import { register } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
+import { useGoBack } from "./useGoBack";
 import { AuthScreen, InlinePrompt } from "./AuthScreen";
 import { FieldError, FormCheckbox, FormTextField } from "./fields";
 import { PrivacyLink, TermsLink } from "./LegalLinks";
@@ -32,6 +33,7 @@ type Values = z.infer<typeof schema>;
 export function RegisterScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack("/entrar");
   const [formError, setFormError] = useState<AuthErrorKey | null>(null);
   const {
     control,
@@ -67,9 +69,7 @@ export function RegisterScreen() {
       subtitle={t("auth.register.subtitle")}
       titleSize="largeTitle"
       label={t("auth.labels.register")}
-      onBack={() => {
-        router.back();
-      }}
+      onBack={goBack}
       gap={spacing.md}
       footer={
         <Button

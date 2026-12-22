@@ -9,6 +9,7 @@ import { StyleSheet, Text as NativeText } from "react-native";
 import { z } from "zod";
 import { setNewPassword } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
+import { useGoBack } from "./useGoBack";
 import { AuthScreen } from "./AuthScreen";
 import { FieldError, FormCodeField, FormTextField } from "./fields";
 import { clearRecoveryEmail, peekRecoveryEmail } from "./signupMemory";
@@ -27,6 +28,7 @@ export function NewPasswordScreen() {
 function NewPasswordForm({ email }: { email: string }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack("/entrar");
   const [formError, setFormError] = useState<AuthErrorKey | null>(null);
   const {
     control,
@@ -53,9 +55,7 @@ function NewPasswordForm({ email }: { email: string }) {
       title={t("auth.newPassword.title")}
       subtitle={t("auth.newPassword.subtitle")}
       label={t("auth.labels.newPassword")}
-      onBack={() => {
-        router.back();
-      }}
+      onBack={goBack}
       gap={spacing.md}
       footer={
         <Button

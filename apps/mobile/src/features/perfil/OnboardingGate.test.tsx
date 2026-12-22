@@ -52,6 +52,28 @@ describe("OnboardingGate", () => {
     expect(screen.queryByRole("button", { name: "Ahora no" })).toBeNull();
   });
 
+  it("«Ahora no» is disabled while the answers are being saved", async () => {
+    let release: () => void = () => {};
+    installFakeApi({
+      "GET /v1/perfil/yo": () => reply(200, incomplete()),
+      "PATCH /v1/perfil/yo": () =>
+        new Promise((resolve) => {
+          release = () => {
+            resolve(reply(200, profileFixture()));
+          };
+        }),
+    });
+    await renderApp(app());
+    const skip = await screen.findByRole("button", { name: "Ahora no" });
+    expect(skip.props.accessibilityState).toMatchObject({ disabled: false });
+    await fireEvent.press(screen.getByRole("button", { name: "Empezar" }));
+    expect(screen.getByRole("button", { name: "Ahora no" }).props.accessibilityState).toMatchObject(
+      { disabled: true },
+    );
+    release();
+    expect(await screen.findByText("tabs")).toBeTruthy();
+  });
+
   it("«Empezar» saves the answers together with onboardingCompleted", async () => {
     const calls = installFakeApi({
       "GET /v1/perfil/yo": () => reply(200, incomplete()),

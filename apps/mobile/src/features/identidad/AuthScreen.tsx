@@ -121,6 +121,7 @@ type TextActionProps = {
   /** Fila de 44 de alto con el texto centrado («Explorar sin cuenta»). */
   block?: boolean;
   tone?: "accent" | "muted";
+  disabled?: boolean;
 };
 
 const actionTypography = {
@@ -129,6 +130,12 @@ const actionTypography = {
   small: typography.labelSmall,
 } as const;
 
+// Zona táctil vertical hasta los 44 mínimos, sin cambiar el aspecto del texto.
+export const actionHitSlop = (size: keyof typeof actionTypography) => {
+  const slop = Math.max(0, (controlHeight.min - actionTypography[size].lineHeight) / 2);
+  return { top: slop, bottom: slop };
+};
+
 /** Texto pulsable de una línea («¿Olvidaste tu contraseña?», «Cambiar correo»…). */
 export function TextAction({
   label,
@@ -136,13 +143,16 @@ export function TextAction({
   size = "body",
   block = false,
   tone = "accent",
+  disabled = false,
 }: TextActionProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      hitSlop={8}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={{ ...actionHitSlop(size), left: spacing.sm, right: spacing.sm }}
       style={block ? styles.block : undefined}
     >
       <NativeText

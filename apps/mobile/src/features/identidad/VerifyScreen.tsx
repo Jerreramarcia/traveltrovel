@@ -9,6 +9,7 @@ import { StyleSheet, Text as NativeText, View } from "react-native";
 import { z } from "zod";
 import { acceptLegalDocuments, resendCode, saveNewsByEmail, verifyEmail } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
+import { useGoBack } from "./useGoBack";
 import { AuthScreen } from "./AuthScreen";
 import { FieldError, FormCodeField } from "./fields";
 import { clearPendingSignup, peekPendingSignup, type PendingSignup } from "./signupMemory";
@@ -39,6 +40,7 @@ async function recordAfterVerify(pending: PendingSignup, accessToken: string): P
 function VerifyForm({ pending }: { pending: PendingSignup }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack("/entrar");
   const session = useSession();
   const { remaining, restart } = useCountdown(RESEND_SECONDS);
   const [formError, setFormError] = useState<AuthErrorKey | null>(null);
@@ -94,9 +96,7 @@ function VerifyForm({ pending }: { pending: PendingSignup }) {
       }
       badge="mail"
       label={t("auth.labels.verify")}
-      onBack={() => {
-        router.back();
-      }}
+      onBack={goBack}
       gap={spacing.md}
       footer={
         <Button

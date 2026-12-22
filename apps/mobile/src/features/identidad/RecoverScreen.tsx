@@ -9,6 +9,7 @@ import { StyleSheet, Text as NativeText, View } from "react-native";
 import { z } from "zod";
 import { recoverPassword } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
+import { useGoBack } from "./useGoBack";
 import { AuthScreen, InlinePrompt } from "./AuthScreen";
 import { FieldError, FormTextField } from "./fields";
 import { setRecoveryEmail } from "./signupMemory";
@@ -19,6 +20,7 @@ type Values = z.infer<typeof schema>;
 export function RecoverScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const goBack = useGoBack("/entrar");
   const [formError, setFormError] = useState<AuthErrorKey | null>(null);
   const {
     control,
@@ -43,9 +45,7 @@ export function RecoverScreen() {
       title={t("auth.recover.title")}
       subtitle={t("auth.recover.subtitle")}
       label={t("auth.labels.recover")}
-      onBack={() => {
-        router.back();
-      }}
+      onBack={goBack}
       gap={spacing.md}
       footer={
         <Button
