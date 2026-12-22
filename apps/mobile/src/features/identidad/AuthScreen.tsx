@@ -2,6 +2,7 @@ import {
   borderWidth,
   colors,
   controlHeight,
+  hitSlopTo44,
   IconBadge,
   type IconName,
   ScreenHeader,
@@ -144,7 +145,7 @@ const actionTypography = {
 
 // Zona táctil vertical hasta los 44 mínimos, sin cambiar el aspecto del texto.
 export const actionHitSlop = (size: keyof typeof actionTypography) => {
-  const slop = Math.max(0, (controlHeight.min - actionTypography[size].lineHeight) / 2);
+  const slop = hitSlopTo44(actionTypography[size].lineHeight);
   return { top: slop, bottom: slop };
 };
 

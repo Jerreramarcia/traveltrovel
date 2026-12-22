@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { hitSlopTo44 } from "./hitSlop";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
 import {
@@ -40,9 +41,6 @@ const labelColor = {
   onDark: colors.white,
 } as const;
 
-// Zona táctil extra de la acción compacta (40) hasta los 44 mínimos.
-const compactHitSlop = (controlHeight.min - controlHeight.compact) / 2;
-
 export function Button({
   label,
   onPress,
@@ -58,6 +56,8 @@ export function Button({
   const inactive = disabled || loading;
   const color = labelColor[variant];
   const compact = size === "compact";
+  // La acción compacta (40) amplía su zona táctil hasta los 44 mínimos.
+  const compactSlop = hitSlopTo44(controlHeight.compact);
   return (
     <Pressable
       accessibilityRole="button"
@@ -66,7 +66,7 @@ export function Button({
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
-      hitSlop={compact ? { top: compactHitSlop, bottom: compactHitSlop } : undefined}
+      hitSlop={compact ? { top: compactSlop, bottom: compactSlop } : undefined}
       style={[styles.base, styles[variant], compact && styles.compact, disabled && styles.disabled]}
     >
       {loading ? (

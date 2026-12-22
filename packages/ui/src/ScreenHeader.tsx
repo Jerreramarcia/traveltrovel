@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { CircleIconButton } from "./CircleIconButton";
+import { hitSlopTo44 } from "./hitSlop";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
 import {
@@ -21,9 +23,6 @@ export type ScreenHeaderProps = {
   action?: { icon?: IconName; label: string; onPress: () => void; filled?: boolean };
 };
 
-// Zona táctil extra de la acción compacta (40) hasta los 44 mínimos.
-const actionHitSlop = (controlHeight.min - controlHeight.compact) / 2;
-
 export function ScreenHeader({
   title,
   onBack,
@@ -34,14 +33,7 @@ export function ScreenHeader({
   return (
     <View style={styles.row}>
       {onBack ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={backLabel}
-          onPress={onBack}
-          style={styles.back}
-        >
-          <Icon name="chevron-left" size={iconSize.back} color={colors.text} />
-        </Pressable>
+        <CircleIconButton icon="chevron-left" accessibilityLabel={backLabel} onPress={onBack} />
       ) : null}
       {/* Sin título (solo el círculo de volver) no hay cabecera vacía para el lector de pantalla;
           el hueco se mantiene para que la fila no cambie. */}
@@ -61,7 +53,10 @@ export function ScreenHeader({
           accessibilityRole="button"
           accessibilityLabel={action.label}
           onPress={action.onPress}
-          hitSlop={{ top: actionHitSlop, bottom: actionHitSlop }}
+          hitSlop={{
+            top: hitSlopTo44(controlHeight.compact),
+            bottom: hitSlopTo44(controlHeight.compact),
+          }}
           style={[styles.action, action.filled && styles.actionFilled]}
         >
           {action.icon ? (
@@ -82,16 +77,6 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
     marginBottom: spacing.md2,
-  },
-  back: {
-    width: controlHeight.min,
-    minHeight: controlHeight.min,
-    borderRadius: controlHeight.min / 2,
-    backgroundColor: colors.white,
-    borderColor: colors.border,
-    borderWidth: borderWidth.thin,
-    alignItems: "center",
-    justifyContent: "center",
   },
   title: { ...typography.caption, flex: 1, color: colors.textSecondary },
   spacer: { flex: 1 },

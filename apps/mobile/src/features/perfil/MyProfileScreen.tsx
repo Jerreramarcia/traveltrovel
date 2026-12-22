@@ -1,10 +1,7 @@
 import {
-  borderWidth,
   Button,
+  CircleIconButton,
   colors,
-  controlHeight,
-  Icon,
-  iconSize,
   radius,
   spacing,
   Text,
@@ -13,7 +10,7 @@ import {
 } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
+import { ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import type { Profile } from "./api";
 import { useProfile } from "./useProfile";
 
@@ -55,16 +52,13 @@ function Content({ profile }: { profile: Profile }) {
       contentContainerStyle={{ paddingBottom: clearance }}
     >
       <View style={styles.top}>
-        <Pressable
-          accessibilityRole="button"
+        <CircleIconButton
+          icon="settings"
           accessibilityLabel={t("profile.settings")}
           onPress={() => {
             router.push("/ajustes");
           }}
-          style={styles.gear}
-        >
-          <Icon name="settings" size={iconSize.back} color={colors.text} />
-        </Pressable>
+        />
       </View>
       <View style={styles.header}>
         <View accessibilityLabel={t("profile.avatarLabel")} style={styles.avatar}>
@@ -106,16 +100,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   status: { gap: spacing.md },
   top: { alignItems: "flex-end", marginBottom: spacing.xs },
-  gear: {
-    width: controlHeight.min,
-    minHeight: controlHeight.min,
-    borderRadius: controlHeight.min / 2,
-    backgroundColor: colors.white,
-    borderColor: colors.border,
-    borderWidth: borderWidth.thin,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",

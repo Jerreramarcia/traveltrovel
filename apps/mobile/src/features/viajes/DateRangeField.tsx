@@ -1,6 +1,7 @@
 import { daysBetween } from "@app/shared";
 import {
   borderWidth,
+  CircleIconButton,
   colors,
   controlHeight,
   Icon,
@@ -216,14 +217,15 @@ function MonthButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
+    <CircleIconButton
+      icon={icon}
       accessibilityLabel={label}
       onPress={onPress}
-      style={styles.monthButton}
-    >
-      <Icon name={icon} size={iconSize.row} color={colors.text} />
-    </Pressable>
+      size={CELL}
+      variant="onDark"
+      glyphSize={iconSize.row}
+      noHitSlop
+    />
   );
 }
 
@@ -256,13 +258,6 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: spacing.xs2,
-  },
-  monthButton: {
-    width: CELL,
-    minHeight: CELL,
-    borderRadius: CELL / 2,
-    alignItems: "center",
-    justifyContent: "center",
   },
   monthTitle: { ...typography.monthTitle, color: colors.text },
   week: { flexDirection: "row", marginBottom: spacing.xs },

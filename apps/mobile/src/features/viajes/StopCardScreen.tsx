@@ -1,6 +1,7 @@
 import {
   borderWidth,
   Button,
+  CircleIconButton,
   colors,
   controlHeight,
   coverGradientFor,
@@ -16,7 +17,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
+import { ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, TextAction, useGoBack } from "../identidad";
 import { StateScreen } from "../sistema";
 import type { Stop, Trip } from "./api";
@@ -117,16 +118,16 @@ function StopDetails({
             end={coverGradientPoints.end}
             style={StyleSheet.absoluteFill}
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("viajes.stop.back")}
-            onPress={() => {
-              goBack();
-            }}
-            style={styles.back}
-          >
-            <Icon name="chevron-left" size={iconSize.back} color={colors.text} />
-          </Pressable>
+          <View style={styles.back}>
+            <CircleIconButton
+              icon="chevron-left"
+              variant="onDark"
+              accessibilityLabel={t("viajes.stop.back")}
+              onPress={() => {
+                goBack();
+              }}
+            />
+          </View>
         </View>
         <View style={styles.sheet}>
           <NativeText style={styles.position}>
@@ -253,12 +254,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: spacing.lg,
     left: spacing.lg,
-    width: controlHeight.min,
-    minHeight: controlHeight.min,
-    borderRadius: controlHeight.min / 2,
-    backgroundColor: colors.white,
-    alignItems: "center",
-    justifyContent: "center",
   },
   // La hoja sube sobre la portada con las esquinas de arriba redondeadas.
   sheet: {
