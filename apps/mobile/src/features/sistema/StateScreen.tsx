@@ -1,4 +1,4 @@
-import { Button, colors, type IconName, spacing, typography } from "@app/ui";
+import { Button, colors, type IconName, spacing, typography, useTabBarClearance } from "@app/ui";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, StyleSheet, Text as NativeText, View } from "react-native";
 import { AuthScreen } from "../../ui";
@@ -15,6 +15,8 @@ export type StateScreenProps = {
   /** «Reintentar» en `error` y `offline`; «Continuar» en `success` (los textos se pueden cambiar). */
   primary?: StateAction;
   secondary?: StateAction;
+  /** Pantalla de una barra de pestañas: los botones quedan por encima de la cápsula flotante. */
+  tabs?: boolean;
 };
 
 const BADGES: Record<
@@ -27,8 +29,16 @@ const BADGES: Record<
 };
 
 /** Estados genéricos a pantalla completa: error, éxito, cargando y sin conexión (boceto «Error»). */
-export function StateScreen({ kind, title, message, primary, secondary }: StateScreenProps) {
+export function StateScreen({
+  kind,
+  title,
+  message,
+  primary,
+  secondary,
+  tabs = false,
+}: StateScreenProps) {
   const { t } = useTranslation();
+  const clearance = useTabBarClearance();
   if (kind === "loading") {
     return (
       <View style={styles.loading} accessibilityLiveRegion="polite">
@@ -43,6 +53,24 @@ export function StateScreen({ kind, title, message, primary, secondary }: StateS
     success: { title: t("state.successTitle"), body: t("state.successBody") },
   }[kind];
   const badge = BADGES[kind];
+  const buttons =
+    primary !== undefined || secondary !== undefined ? (
+      <>
+        {primary !== undefined ? <Button label={primary.label} onPress={primary.onPress} /> : null}
+        {secondary !== undefined ? (
+          <Button label={secondary.label} variant="secondary" onPress={secondary.onPress} />
+        ) : null}
+      </>
+    ) : undefined;
+  // El pie ya deja `spacing.lg` abajo: se suma lo que falta hasta librar la cápsula.
+  const footer =
+    tabs && buttons !== undefined ? (
+      <View testID="state-footer" style={{ paddingBottom: clearance - spacing.lg }}>
+        {buttons}
+      </View>
+    ) : (
+      buttons
+    );
   return (
     <View style={styles.screen} accessibilityLiveRegion="polite">
       <AuthScreen
@@ -51,18 +79,7 @@ export function StateScreen({ kind, title, message, primary, secondary }: StateS
         subtitle={message ?? copy.body}
         badge={badge.icon}
         badgeTone={badge.tone}
-        footer={
-          primary !== undefined || secondary !== undefined ? (
-            <>
-              {primary !== undefined ? (
-                <Button label={primary.label} onPress={primary.onPress} />
-              ) : null}
-              {secondary !== undefined ? (
-                <Button label={secondary.label} variant="secondary" onPress={secondary.onPress} />
-              ) : null}
-            </>
-          ) : undefined
-        }
+        footer={footer}
       />
     </View>
   );

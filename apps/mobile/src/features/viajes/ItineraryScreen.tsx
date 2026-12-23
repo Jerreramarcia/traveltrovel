@@ -15,7 +15,7 @@ import { TripScreen, WithTrip } from "./ui";
  */
 export function ItineraryScreen({ tripId }: { tripId: string }) {
   return (
-    <WithTrip tripId={tripId} refreshable>
+    <WithTrip tripId={tripId} refreshable tabs>
       {(trip) => <Itinerary trip={trip} />}
     </WithTrip>
   );

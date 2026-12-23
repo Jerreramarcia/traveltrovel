@@ -31,6 +31,7 @@ export function ExpensesScreen({ tripId }: { tripId: string }) {
     <WithTrip
       tripId={tripId}
       refreshable
+      tabs
       alsoRefresh={[
         async () => {
           await queryClient.refetchQueries({ queryKey: expensesSummaryKey(tripId) });

@@ -40,6 +40,7 @@ export function TripsListScreen() {
     return query.isError ? (
       <QueryFailure
         error={query.error}
+        tabs
         onRetry={() => {
           void query.refetch();
         }}
