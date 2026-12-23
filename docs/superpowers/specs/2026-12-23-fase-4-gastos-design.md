@@ -80,7 +80,8 @@ La fase empieza con una tarea de orden del código y del CI que el usuario acord
    - **cada viaje tiene una moneda** para los saldos. Por defecto es la del perfil de quien lo crea y se elige al crear el viaje. Se puede cambiar en Editar viaje mientras no haya gastos ni pagos; después queda fija;
    - un gasto en otra moneda se convierte a la del viaje con el tipo de cambio de su fecha. Ese tipo se guarda con el gasto, así que los saldos no cambian solos con los días;
    - en fin de semana o festivo se usa el último tipo publicado. Si la fecha es posterior al último tipo publicado, se usa el último;
-   - al editar un gasto, si cambian el importe, la moneda o la fecha, se vuelve a pedir el tipo; si no, se conserva.
+   - al editar un gasto, si cambian el importe, la moneda o la fecha, se vuelve a pedir el tipo; si no, se conserva;
+   - **importe cobrado a mano** [decidido por el usuario, por las comisiones de la tarjeta]: en Añadir gasto y al editar, si el importe está en otra moneda, debajo sale «≈ 31,20 € al cambio del día · Cambiar». Con «Cambiar» se escribe lo que se cobró de verdad en la moneda del viaje, por ejemplo 32,10 €. Ese importe es el que cuenta para los saldos, así que la comisión se reparte entre los que participan. Vale igual con el importe escaneado o escrito, y al editar un gasto ya guardado. El detalle muestra «5.000 ¥ · 32,10 € (importe cobrado)» en vez del tipo del día. Si después cambian el importe original, la moneda o la fecha, el importe cobrado se descarta, se vuelve al cambio del día y la app lo avisa.
 9. **Escanear ticket** (144):
    - se hace una foto o se elige de la galería;
    - la API lee importe, moneda, comercio y fecha, y la app los enseña como en el boceto, con «Repetir» y «Usar estos datos»;
@@ -117,7 +118,6 @@ La fase empieza con una tarea de orden del código y del CI que el usuario acord
 - **Repartir por porcentajes o por partes** («2 partes para Ana»): solo partes iguales e importes exactos.
 - **Mover dinero de verdad**, Bizum integrado o pagos dentro de la app.
 - **Gastos sin conexión**: la sincronización sin conexión es de la fase 5.
-- **Escribir el tipo de cambio a mano.** Si el proveedor no responde, se avisa y se puede reintentar (§6.5).
 
 ## 4. Antiobjetivos
 
@@ -175,7 +175,7 @@ Aunque funcionara técnicamente, sería un fracaso:
 Ya está previsto en el spec §7.4. Es dueño de su esquema `gastos` en Postgres y referencia a las personas siempre por `participant_id` de `grupo`, nunca por perfil (spec §7.9).
 
 - **Tablas** (los nombres finales los decide el constructor):
-  - `expenses`: `id` (UUID v7), `trip_id`, `description`, `category` (`food` | `activities` | `transport` | `lodging`), `amount_minor` y `currency` (lo que se pagó), `rate` (decimal exacto, guardado como texto o `numeric`), `rate_date`, `converted_minor` (en la moneda del viaje), `spent_at`, `paid_by` (participante), `stop_id` (opcional, sin clave foránea), `split_mode` (`equal` | `exact`), `created_by` y `updated_by` (participantes), `created_at` y `updated_at`;
+  - `expenses`: `id` (UUID v7), `trip_id`, `description`, `category` (`food` | `activities` | `transport` | `lodging`), `amount_minor` y `currency` (lo que se pagó), `rate` (decimal exacto, guardado como texto o `numeric`; nulo si el importe es a mano), `rate_date`, `rate_source` (`provider` | `manual`), `converted_minor` (en la moneda del viaje; con `manual` es el importe cobrado que escribió la persona), `spent_at`, `paid_by` (participante), `stop_id` (opcional, sin clave foránea), `split_mode` (`equal` | `exact`), `created_by` y `updated_by` (participantes), `created_at` y `updated_at`;
   - `expense_shares`: `expense_id`, `participant_id`, `position`, `amount_minor` en la moneda del gasto y `converted_minor` en la moneda del viaje. Las dos partes se calculan una vez al guardar el gasto (§6.4) y se guardan, para que un cambio en la lista de participantes, como volver a unirse o deshacer una ficha reclamada, no mueva ni un céntimo [decisión de Claude, tras la revisión];
   - `settlements` (pagos registrados): `id`, `trip_id`, `from_participant`, `to_participant`, `amount_minor` en la moneda del viaje, `method` (`cash` | `transfer` | `other`), `created_by`, `created_at`. Deshacer un pago borra su fila;
   - `exchange_rates`: tipos por fecha de publicación, para no pedir dos veces el mismo día;
@@ -229,7 +229,8 @@ Es una función pura en el dominio de `gastos`, sin base de datos, con tests exh
 
 - Puerto `ExchangeRates` con `rateOn(date, from, to)`. El adaptador usa Frankfurter y guarda en `exchange_rates` cada día que pide.
 - Antes de construirlo, se prueba desde un Worker con `wrangler dev --remote` que Frankfurter responde desde Cloudflare.
-- Si el proveedor no responde: un gasto en la moneda del viaje se guarda igual. Uno en otra moneda da un error claro, «No hemos podido obtener el tipo de cambio. Prueba en un momento», y la app deja reintentar sin perder lo escrito.
+- Si el proveedor no responde: un gasto en la moneda del viaje se guarda igual. Uno en otra moneda da un error claro, «No hemos podido obtener el tipo de cambio. Prueba en un momento, o escribe lo que te cobraron», y la app deja reintentar o poner el importe cobrado a mano (objetivo 8) sin perder lo escrito.
+- Con importe a mano no se llama al proveedor.
 - En los tests, un adaptador en memoria con tipos fijos.
 
 ### 6.6 Escanear tickets (`ReceiptOcr`)
@@ -267,7 +268,7 @@ Es una función pura en el dominio de `gastos`, sin base de datos, con tests exh
    - `main-protegida` sigue exigiendo todas las comprobaciones.
 2. **Barra del viaje:** Plan, Hoy y Gastos cambian de pestaña, «atrás» vuelve a Mis viajes, y los avisos abren su pantalla.
 3. **Saldos correctos con varias divisas:** un viaje en EUR con gastos en EUR, JPY y USD, repartos iguales y exactos, y céntimos sobrantes da balances que suman 0 y la lista de pagos esperada. Lo cubren tests de dominio y un test de integración con la API compuesta.
-4. **Tipo de cambio fijo:** un gasto guardado conserva su tipo aunque el proveedor publique otros después. Editar la descripción no lo cambia; editar el importe, la moneda o la fecha sí.
+4. **Tipo de cambio fijo:** un gasto guardado conserva su tipo aunque el proveedor publique otros después. Editar la descripción no lo cambia; editar el importe, la moneda o la fecha sí. Un importe cobrado a mano cuenta en los saldos en lugar de la conversión, y se descarta, con aviso, si cambian el importe original, la moneda o la fecha.
 5. **Liquidar:** un pago parcial deja el resto pendiente; un pago completo deja a esa persona en 0 y sale en «Pago registrado»; deshacer el pago devuelve el saldo anterior.
 6. **Permisos:** organizador, viajero y Solo gastos editan y eliminan gastos ajenos; un «Solo ver» recibe 403 o 404 en cada ruta de escritura de gastos (tests de API por ruta); alguien de fuera del viaje recibe 404.
 7. **Quien se va:** sale en los saldos como «Ana (ya no está)», se le pueden registrar pagos y no ve el viaje. Si borra su cuenta, aparece como «Antiguo miembro», sin datos personales.
