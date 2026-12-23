@@ -166,6 +166,39 @@ describe("CORS", () => {
     expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
+  it("keeps the CORS header on error responses (4xx and 5xx), so the browser can read them", async () => {
+    const app = appWith([ORIGIN]);
+    app.get("/__test/boom", () => {
+      throw new Error("boom");
+    });
+    const responses = {
+      // Sin sesión: 401 desde el middleware de auth.
+      unauthenticated: await app.request("/v1/viajes", { headers: { Origin: ORIGIN } }),
+      // Ruta que no existe: `app.notFound`.
+      notFound: await app.request("/v1/no-existe", { headers: { Origin: ORIGIN } }),
+      // Error no controlado: `app.onError`.
+      internal: await app.request("/__test/boom", { headers: { Origin: ORIGIN } }),
+    };
+    expect(responses.unauthenticated.status).toBe(401);
+    expect(responses.notFound.status).toBe(404);
+    expect(responses.internal.status).toBe(500);
+    for (const res of Object.values(responses)) {
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBe(ORIGIN);
+    }
+  });
+
+  it("adds no CORS header to error responses without corsOrigins", async () => {
+    const app = appWith([]);
+    app.get("/__test/boom", () => {
+      throw new Error("boom");
+    });
+    for (const path of ["/v1/viajes", "/v1/no-existe", "/__test/boom"]) {
+      const res = await app.request(path, { headers: { Origin: ORIGIN } });
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    }
+  });
+
   it("adds no CORS header without corsOrigins", async () => {
     const app = appWith([]);
     const pre = await preflight(app, ORIGIN);
