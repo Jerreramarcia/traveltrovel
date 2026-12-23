@@ -226,4 +226,22 @@ describe("BookingFormScreen", () => {
     });
     expect(put?.body).not.toHaveProperty("id");
   });
+
+  it("al editar la reserva de otra persona no ofrece «Solo para mí» (el servidor no lo deja)", async () => {
+    const theirs = bookingFixture({ createdBy: { name: "Ana" }, mine: false });
+    const calls = installFakeApi({
+      [`GET ${base}`]: () => reply(200, tripFixture()),
+      [`GET ${base}/reservas/${FLIGHT_ID}`]: () => reply(200, theirs),
+      [`PUT ${base}/reservas/${FLIGHT_ID}`]: () => reply(200, theirs),
+    });
+    await renderApp(<BookingFormScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
+    expect(await screen.findByRole("radio", { name: "Para todo el grupo" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "Solo para mí" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalled();
+    });
+    const put = calls.find((call) => call.key === `PUT ${base}/reservas/${FLIGHT_ID}`);
+    expect(put?.body).toMatchObject({ visibility: "group" });
+  });
 });

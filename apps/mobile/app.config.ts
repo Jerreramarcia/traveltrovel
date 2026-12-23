@@ -33,6 +33,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: APP_IDENTIFIER,
+    // Las reservas privadas, sus ficheros y la caché sin conexión no van a las copias de Google.
+    allowBackup: false,
     adaptiveIcon: {
       backgroundColor: BACKGROUND,
       foregroundImage: "./assets/images/android-icon-foreground.png",
@@ -45,12 +47,14 @@ const config: ExpoConfig = {
     "expo-router",
     "expo-font",
     "expo-web-browser",
-    // Permisos del escáner de tickets (Añadir gasto → Ticket): la cámara y las fotos.
+    // Permisos de la cámara (escanear tickets) y de las fotos (tickets, ficheros de las reservas y
+    // el álbum del viaje).
     [
       "expo-image-picker",
       {
         cameraPermission: "Usamos la cámara para escanear los tickets de tus gastos.",
-        photosPermission: "Usamos tus fotos para leer los tickets de tus gastos.",
+        photosPermission:
+          "Usamos tus fotos para leer los tickets de tus gastos, añadir billetes y códigos a tus reservas y subir las fotos de tus viajes al álbum del grupo.",
         microphonePermission: false,
       },
     ],
