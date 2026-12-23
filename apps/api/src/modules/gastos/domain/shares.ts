@@ -12,15 +12,24 @@ function originalShares(
       ? split.participants.map((participantId) => ({ participantId, amountMinor: 0 }))
       : split.shares;
   if (requested.length === 0) {
-    throw new DomainError("SPLIT_EMPTY", "El reparto necesita al menos una persona", 422);
+    throw new DomainError("INVALID_REQUEST", "El reparto necesita al menos una persona", 400);
+  }
+  for (const { amountMinor } of requested) {
+    if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) {
+      throw new DomainError("INVALID_REQUEST", "Una parte no es un importe válido", 400);
+    }
   }
   const seen = new Set<string>();
   for (const { participantId } of requested) {
     if (seen.has(participantId)) {
-      throw new DomainError("DUPLICATE_PARTICIPANT", "Una persona sale dos veces", 422);
+      throw new DomainError("INVALID_REQUEST", "Una persona sale dos veces en el reparto", 400);
     }
     if (!order.includes(participantId)) {
-      throw new DomainError("UNKNOWN_PARTICIPANT", "Una persona no es del viaje", 422);
+      throw new DomainError(
+        "PARTICIPANT_NOT_ACTIVE",
+        "Una persona del reparto no es del viaje",
+        422,
+      );
     }
     seen.add(participantId);
   }

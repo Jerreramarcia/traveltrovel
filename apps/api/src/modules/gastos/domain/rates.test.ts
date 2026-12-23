@@ -3,7 +3,13 @@ import { convert, crossRate } from "./rates.js";
 
 describe("crossRate", () => {
   it("JPY a EUR: 1 / 162.53 con 12 decimales, mitad hacia arriba", () => {
-    // 1 / 162.53 = 0.00615271027... (a mano: 162.53 × 0.006152710269 = 0.99999999997...)
+    // A mano: 1 / 162,53 con 12 decimales es 10^12 / 162,53 = 10^14 / 16253 en enteros.
+    const quotient = 10n ** 14n / 16253n;
+    const remainder = 10n ** 14n % 16253n;
+    const roundedUp = quotient + (2n * remainder >= 16253n ? 1n : 0n);
+    expect(roundedUp).toBe(6152710269n);
+    expect(String(roundedUp).padStart(12, "0")).toBe("006152710269");
+
     const eurRates = { EUR: "1", JPY: "162.53", USD: "1.0412" };
     expect(crossRate(eurRates, "JPY", "EUR")).toBe("0.006152710269");
   });
@@ -20,13 +26,13 @@ describe("crossRate", () => {
   });
 
   it("redondea mitad hacia arriba en el decimal 12", () => {
-    // 1 / 8 = 0.125; 1 / 3 acaba en ...333 (abajo); 2 / 3 acaba en ...667 (arriba).
+    // 1 / 3 acaba en ...333 (abajo); 1 / 1,5 = 2 / 3 acaba en ...667 (arriba).
     const eurRates = { EUR: "1", USD: "3", GBP: "1.5", CAD: "16384" };
     expect(crossRate(eurRates, "USD", "EUR")).toBe("0.333333333333");
     expect(crossRate(eurRates, "USD", "GBP")).toBe("0.500000000000");
     // 1 / 16384 = 0.00006103515625 exacto en 14 decimales: el decimal 13 es 2 → abajo.
     expect(crossRate(eurRates, "CAD", "EUR")).toBe("0.000061035156");
-    // 3 / 2 con el decimal 13 en 5: 1 / 3 * 2 = 0.6666...67
+    // 1 / 1,5 = 0,666666666666(6...): el decimal 13 es 6, sube.
     expect(crossRate({ EUR: "1", USD: "1.5" }, "USD", "EUR")).toBe("0.666666666667");
   });
 
@@ -36,9 +42,9 @@ describe("crossRate", () => {
     expect(crossRate(eurRates, "USD", "EUR")).toBe("0.000122070313");
   });
 
-  it("falta el tipo de una divisa: RATE_UNAVAILABLE", () => {
+  it("falta el tipo de una divisa: RATES_UNAVAILABLE", () => {
     expect(() => crossRate({ EUR: "1" }, "JPY", "EUR")).toThrow(
-      expect.objectContaining({ code: "RATE_UNAVAILABLE" }),
+      expect.objectContaining({ code: "RATES_UNAVAILABLE" }),
     );
   });
 });

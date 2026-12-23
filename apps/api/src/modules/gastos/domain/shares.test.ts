@@ -83,17 +83,17 @@ describe("buildShares", () => {
     ).toThrow(expect.objectContaining({ code: "SPLIT_MISMATCH", status: 422 }));
   });
 
-  it("un participante fuera de `order` o repetido lanza UNKNOWN_PARTICIPANT / DUPLICATE_PARTICIPANT", () => {
+  it("un participante fuera de `order` o repetido lanza PARTICIPANT_NOT_ACTIVE / INVALID_REQUEST", () => {
     const input = { totalMinor: 100, convertedMinor: 100, order: ORDER };
     expect(() =>
       buildShares({ ...input, split: { mode: "equal", participants: ["a", "z"] } }),
-    ).toThrow(expect.objectContaining({ code: "UNKNOWN_PARTICIPANT", status: 422 }));
+    ).toThrow(expect.objectContaining({ code: "PARTICIPANT_NOT_ACTIVE", status: 422 }));
     expect(() =>
       buildShares({ ...input, split: { mode: "equal", participants: ["a", "a"] } }),
-    ).toThrow(expect.objectContaining({ code: "DUPLICATE_PARTICIPANT", status: 422 }));
+    ).toThrow(expect.objectContaining({ code: "INVALID_REQUEST", status: 400 }));
   });
 
-  it("sin participantes: SPLIT_EMPTY", () => {
+  it("sin participantes: INVALID_REQUEST", () => {
     expect(() =>
       buildShares({
         totalMinor: 100,
@@ -101,7 +101,7 @@ describe("buildShares", () => {
         split: { mode: "equal", participants: [] },
         order: ORDER,
       }),
-    ).toThrow(expect.objectContaining({ code: "SPLIT_EMPTY", status: 422 }));
+    ).toThrow(expect.objectContaining({ code: "INVALID_REQUEST", status: 400 }));
   });
 
   it("JPY: las partes originales no tienen céntimos (enteros)", () => {
@@ -113,5 +113,27 @@ describe("buildShares", () => {
     });
     expect(shares.map((share) => share.amountMinor)).toEqual([1867, 1867, 1866]);
     for (const share of shares) expect(Number.isInteger(share.convertedMinor)).toBe(true);
+  });
+
+  it("exact con partes negativas o no enteras lanza INVALID_REQUEST (400)", () => {
+    const exact = (amounts: number[], total: number) => () =>
+      buildShares({
+        totalMinor: total,
+        convertedMinor: 999,
+        split: {
+          mode: "exact",
+          shares: amounts.map((amountMinor, index) => ({
+            participantId: ORDER[index] ?? "z",
+            amountMinor,
+          })),
+        },
+        order: ORDER,
+      });
+    expect(exact([-1, -1, 1002], 1000)).toThrow(
+      expect.objectContaining({ code: "INVALID_REQUEST", status: 400 }),
+    );
+    expect(exact([0.5, 999.5], 1000)).toThrow(
+      expect.objectContaining({ code: "INVALID_REQUEST", status: 400 }),
+    );
   });
 });

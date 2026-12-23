@@ -9,7 +9,7 @@ type Scaled = { digits: bigint; scale: number };
 
 function parseDecimal(text: string): Scaled {
   if (!/^\d+(\.\d+)?$/.test(text)) {
-    throw new DomainError("RATE_UNAVAILABLE", `Tipo de cambio no válido: ${text}`, 503);
+    throw new DomainError("RATES_UNAVAILABLE", `Tipo de cambio no válido: ${text}`, 503);
   }
   const [whole = "", fraction = ""] = text.split(".");
   return { digits: BigInt(whole + fraction), scale: fraction.length };
@@ -39,11 +39,11 @@ export function crossRate(
   const rateOf = (currency: Currency) => {
     const text = currency === "EUR" ? (eurRates.EUR ?? "1") : eurRates[currency];
     if (text === undefined) {
-      throw new DomainError("RATE_UNAVAILABLE", `No hay tipo de cambio para ${currency}`, 503);
+      throw new DomainError("RATES_UNAVAILABLE", `No hay tipo de cambio para ${currency}`, 503);
     }
     const parsed = parseDecimal(text);
     if (parsed.digits === 0n) {
-      throw new DomainError("RATE_UNAVAILABLE", `Tipo de cambio en 0 para ${currency}`, 503);
+      throw new DomainError("RATES_UNAVAILABLE", `Tipo de cambio en 0 para ${currency}`, 503);
     }
     return parsed;
   };
