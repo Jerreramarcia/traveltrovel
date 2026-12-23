@@ -30,6 +30,7 @@ import {
 } from "./fixtures";
 import { registerCartera } from "./cartera";
 import { registerGastos } from "./gastos";
+import { registerMedios } from "./medios";
 
 // Servidor falso de la maqueta: enruta por "MÉTODO /v1/ruta/:param", guarda el estado en memoria
 // y responde con la forma de los esquemas de `@app/contracts`. No valida cuerpos: solo sirve
@@ -500,6 +501,16 @@ export function createMaquetaServer(
     now,
   });
 
+  registerMedios({
+    route,
+    tripOr404,
+    trips: () => [...trips.values()],
+    reply: json,
+    fail: errorResponse,
+    newId,
+    now,
+  });
+
   // Salir del viaje: desaparece de tu lista con su grupo. La maqueta no mira roles ni sucesor.
   route("POST /v1/viajes/:tripId/salir", ({ params }) =>
     tripOr404(params["tripId"], (trip) => {
@@ -573,9 +584,22 @@ export function createMaquetaServer(
     const segments = url.pathname.split("/");
     const text = await request.clone().text();
     let body: Record<string, unknown> = {};
-    // Una subida de fichero (multipart) no es JSON: la maqueta no lee los ficheros.
+    // Una subida de fichero (multipart) no es JSON: la maqueta lee sus campos de texto, no los
+    // ficheros.
     const upload = (request.headers.get("content-type") ?? "").startsWith("multipart/");
-    if (text !== "" && !upload) {
+    if (upload) {
+      try {
+        // Los tipos de React Native no traen `FormData.forEach`; la maqueta corre en web, que sí.
+        const form = (await request.clone().formData()) as unknown as {
+          forEach: (callback: (value: unknown, key: string) => void) => void;
+        };
+        form.forEach((value, key) => {
+          if (typeof value === "string") body[key] = value;
+        });
+      } catch {
+        return errorResponse(400, "INVALID_REQUEST");
+      }
+    } else if (text !== "") {
       try {
         body = JSON.parse(text) as Record<string, unknown>;
       } catch {

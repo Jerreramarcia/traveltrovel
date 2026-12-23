@@ -1,0 +1,139 @@
+import type { ImagePickerAsset } from "expo-image-picker";
+import { apiBaseUrl } from "../../lib/api";
+import { installFakeApi, reply } from "../../lib/testing";
+import { uploadPhoto } from "./api";
+import { photoFixture, PHOTO_A, STOP_FUSHIMI, TRIP_ID, tripFixture } from "./testing";
+import { pickedPhoto, uploadPickedPhoto } from "./upload";
+
+jest.mock("../../lib/api");
+jest.mock("expo-file-system", () => ({
+  File: jest.fn().mockImplementation(() => ({ size: 1000 })),
+}));
+
+type Mock = { saveAsync: jest.Mock };
+const { saveAsync } = jest.requireMock<{ __mock: Mock }>("expo-image-manipulator").__mock;
+
+const base = `/v1/viajes/${TRIP_ID}`;
+let append: jest.SpyInstance<void, [string, unknown]>;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(apiBaseUrl).mockReturnValue("http://api.test");
+  // El `FormData` de Node convierte las partes `{ uri, name, type }` de React Native en texto: se
+  // miran las llamadas a `append` tal cual.
+  append = jest.spyOn(FormData.prototype, "append");
+});
+
+afterEach(() => {
+  append.mockRestore();
+});
+
+const parts = () => Object.fromEntries(append.mock.calls.map(([key, value]) => [key, value]));
+
+describe("uploadPhoto", () => {
+  it("sends only the fields of the contract, with both images as JPEG parts", async () => {
+    const calls = installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
+    const result = await uploadPhoto(TRIP_ID, {
+      id: PHOTO_A,
+      takenAt: "2030-10-15T09:30",
+      dayNumber: 2,
+      stopId: STOP_FUSHIMI,
+      width: 2048,
+      height: 1536,
+      image: "file:///grande.jpg",
+      thumb: "file:///mini.jpg",
+    });
+    expect(result.ok).toBe(true);
+    expect(calls.map((call) => call.key)).toEqual([`POST ${base}/fotos`]);
+    expect(append.mock.calls.map(([key]) => key)).toEqual([
+      "id",
+      "takenAt",
+      "dayNumber",
+      "stopId",
+      "width",
+      "height",
+      "image",
+      "thumb",
+    ]);
+    expect(parts()).toEqual({
+      id: PHOTO_A,
+      takenAt: "2030-10-15T09:30",
+      dayNumber: "2",
+      stopId: STOP_FUSHIMI,
+      width: "2048",
+      height: "1536",
+      image: { uri: "file:///grande.jpg", name: `${PHOTO_A}.jpg`, type: "image/jpeg" },
+      thumb: { uri: "file:///mini.jpg", name: `${PHOTO_A}-thumb.jpg`, type: "image/jpeg" },
+    });
+  });
+
+  it("leaves out the optional fields that are null", async () => {
+    installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
+    await uploadPhoto(TRIP_ID, {
+      id: PHOTO_A,
+      takenAt: null,
+      dayNumber: null,
+      stopId: null,
+      width: 800,
+      height: 600,
+      image: "file:///grande.jpg",
+      thumb: "file:///mini.jpg",
+    });
+    expect(append.mock.calls.map(([key]) => key)).toEqual([
+      "id",
+      "width",
+      "height",
+      "image",
+      "thumb",
+    ]);
+  });
+});
+
+describe("uploadPickedPhoto", () => {
+  // Foto del 15 de octubre de 2030 hecha a unos metros de Fushimi Inari (día 2).
+  const asset = {
+    uri: "file:///DCIM/IMG_0001.jpg",
+    assetId: "IMG_0001",
+    width: 4032,
+    height: 3024,
+    exif: {
+      DateTimeOriginal: "2030:10:15 09:30:00",
+      GPSLatitude: 34.96715,
+      GPSLatitudeRef: "N",
+      GPSLongitude: 135.77275,
+      GPSLongitudeRef: "E",
+    },
+  } as unknown as ImagePickerAsset;
+
+  it("places the photo on the phone and the coordinates never go into the upload", async () => {
+    saveAsync
+      .mockResolvedValueOnce({ uri: "file:///grande.jpg", width: 2048, height: 1536 })
+      .mockResolvedValueOnce({ uri: "file:///mini.jpg", width: 400, height: 300 });
+    installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
+    const result = await uploadPickedPhoto(tripFixture(), pickedPhoto(asset), PHOTO_A);
+    expect(result.ok).toBe(true);
+    expect(parts()).toMatchObject({
+      takenAt: "2030-10-15T09:30",
+      dayNumber: "2",
+      stopId: STOP_FUSHIMI,
+      width: "2048",
+      height: "1536",
+      image: { uri: "file:///grande.jpg" },
+      thumb: { uri: "file:///mini.jpg" },
+    });
+    // Ni las coordenadas ni el fichero original salen del móvil.
+    const sent = JSON.stringify(append.mock.calls);
+    expect(sent).not.toContain("34.96");
+    expect(sent).not.toContain("135.77");
+    expect(sent).not.toContain("IMG_0001");
+    expect(sent).not.toMatch(/GPS|lat|lng/i);
+  });
+
+  it("does not upload anything when the photo cannot be re-encoded", async () => {
+    saveAsync.mockRejectedValueOnce(new Error("sin memoria"));
+    const calls = installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
+    const result = await uploadPickedPhoto(tripFixture(), pickedPhoto(asset), PHOTO_A);
+    expect(result.ok).toBe(false);
+    expect(calls).toEqual([]);
+  });
+});
