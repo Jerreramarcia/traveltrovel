@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { sessionStore, type StoredSession } from "../../lib/session";
 import { SessionProvider } from "../identidad";
 import { OfflineProvider } from "./OfflineProvider";
-import { cacheKey, dehydrateOptions } from "./persistence";
+import { CACHE_SCHEMA_VERSION, cacheKey, dehydrateOptions } from "./persistence";
 import type { OfflineSources } from "./prefetch";
 
 // Utilidades de los tests sin conexión. La red, el almacén clave-valor y el disco son los falsos
@@ -31,7 +31,10 @@ export async function persistedText(profileId: string): Promise<string | null> {
 export async function seedPersistedCache(
   profileId: string,
   fill: (client: QueryClient) => unknown,
-  { buster = "", timestamp = Date.now() }: { buster?: string; timestamp?: number } = {},
+  {
+    buster = CACHE_SCHEMA_VERSION,
+    timestamp = Date.now(),
+  }: { buster?: string; timestamp?: number } = {},
 ): Promise<void> {
   const client = new QueryClient();
   await fill(client);

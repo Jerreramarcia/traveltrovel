@@ -16,12 +16,22 @@ export const CACHE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 
 export const cacheKey = (profileId: string) => `rq-cache.${profileId}.v1`;
 
+/**
+ * Versión de la forma de lo guardado (el `buster` de TanStack Query): una caché con otra se
+ * descarta. Nunca la versión de la app: cada actualización de la tienda borraría lo que se ve sin
+ * conexión. Se sube solo cuando cambia la forma de los datos guardados (claves o respuestas).
+ */
+export const CACHE_SCHEMA_VERSION = "v1";
+
 const isPersistedRoot = (root: unknown) =>
   typeof root === "string" && (PERSISTED_ROOTS as readonly string[]).includes(root);
 
-/** La vista previa de una invitación lleva el token en la clave: no se guarda. */
-const isInvitationPreview = (key: readonly unknown[]) =>
-  key[0] === "grupo" && key[1] === "invitacion";
+/**
+ * Nunca se guarda lo que lleva el token de una invitación: la vista previa (el token va en la
+ * clave) ni las invitaciones de un viaje (sus URLs lo llevan).
+ */
+const isInvitation = (key: readonly unknown[]) =>
+  key[0] === "grupo" && (key[1] === "invitacion" || key[2] === "invitaciones");
 
 /** Fallo de red (`ApiFailure` con estado 0): no dice nada de los datos, que siguen valiendo. */
 const isNetworkFailure = (error: unknown) =>
@@ -38,7 +48,7 @@ export function shouldPersistQuery(query: Pick<Query, "queryKey" | "state">): bo
     query.state.data !== undefined &&
     (query.state.status !== "error" || isNetworkFailure(query.state.error)) &&
     isPersistedRoot(query.queryKey[0]) &&
-    !isInvitationPreview(query.queryKey)
+    !isInvitation(query.queryKey)
   );
 }
 

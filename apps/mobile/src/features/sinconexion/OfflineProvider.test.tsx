@@ -7,7 +7,12 @@ import { sessionStore } from "../../lib/session";
 import { sessionFixture } from "../../lib/testing";
 import { useSession } from "../identidad";
 import { fileCache } from "./fileCache";
-import { addAccountDataCleaner, CACHE_MAX_AGE, cacheKey } from "./persistence";
+import {
+  addAccountDataCleaner,
+  CACHE_MAX_AGE,
+  CACHE_SCHEMA_VERSION,
+  cacheKey,
+} from "./persistence";
 import {
   diskFiles,
   kvStore,
@@ -119,7 +124,21 @@ describe("OfflineProvider: caché por cuenta", () => {
     expect(saved).not.toContain("perfil");
   });
 
-  it("no restaura una caché de más de 30 días ni la de otra versión de la app", async () => {
+  it("la caché se descarta solo si cambia la forma de lo guardado, no con cada versión de la app", async () => {
+    // Lo guardado lleva la versión del esquema de la caché, no la de la app: actualizar la app
+    // desde la tienda no borra lo que se ve sin conexión.
+    expect(CACHE_SCHEMA_VERSION).toBe("v1");
+    await seedPersistedCache(
+      ANA,
+      (client) => client.setQueryData(["viajes"], [{ id: KIOTO, name: "Kioto guardado" }]),
+      { buster: CACHE_SCHEMA_VERSION },
+    );
+    await setNetwork({ online: false });
+    await renderWithOffline(<TripsProbe />, { session: ana });
+    expect(await screen.findByText("Kioto guardado")).toBeTruthy();
+  });
+
+  it("no restaura una caché de más de 30 días ni la de otra forma de lo guardado", async () => {
     await seedPersistedCache(
       ANA,
       (client) => client.setQueryData(["viajes"], [{ id: KIOTO, name: "Kioto viejo" }]),
@@ -135,7 +154,7 @@ describe("OfflineProvider: caché por cuenta", () => {
     await seedPersistedCache(
       ANA,
       (client) => client.setQueryData(["viajes"], [{ id: KIOTO, name: "Kioto de otra versión" }]),
-      { buster: "0.0.1" },
+      { buster: "v0" },
     );
     listTrips.mockClear();
     await renderWithOffline(<TripsProbe />, { session: ana });

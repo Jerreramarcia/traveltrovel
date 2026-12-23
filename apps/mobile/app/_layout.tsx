@@ -101,7 +101,7 @@ export default function RootLayout() {
                   <PhotosCacheReset />
                   <NotificationsCacheReset />
                   <InvitationMarkersReset />
-                  <OfflineProvider sources={offlineSources} buster={currentVersion}>
+                  <OfflineProvider sources={offlineSources}>
                     <ExpensesOutboxSync />
                     <GoogleTermsGate>
                       <OnboardingGate>
