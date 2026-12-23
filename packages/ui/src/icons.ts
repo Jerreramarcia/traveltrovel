@@ -135,6 +135,10 @@ export const icons = {
     { type: "circle", cx: 18, cy: 18, r: 2.5 },
     { type: "path", d: "M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6" },
   ],
+  wallet: [
+    { type: "rect", x: 3, y: 6, width: 18, height: 13, rx: 3 },
+    { type: "path", d: "M3 10h18M16 14h2" },
+  ],
   copy: [
     { type: "rect", x: 8, y: 8, width: 12, height: 12, rx: 2 },
     { type: "path", d: "M4 16V6a2 2 0 0 1 2-2h10" },

@@ -363,6 +363,11 @@
     "home": "Volver al inicio"
   },
   "viajes": {
+    "tabs": {
+      "plan": "Plan",
+      "today": "Hoy",
+      "expenses": "Gastos"
+    },
     "list": {
       "title": "Mis viajes",
       "newTrip": "Nuevo viaje",

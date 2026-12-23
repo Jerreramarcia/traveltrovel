@@ -54,7 +54,7 @@ function Today({ trip }: { trip: Trip }) {
   const { day } = tripPhase(trip, now);
   if (day === null) {
     return (
-      <TripScreen label={trip.name} title={t("viajes.today.title")} titleSize="largeTitle">
+      <TripScreen tabs label={trip.name} title={t("viajes.today.title")} titleSize="largeTitle">
         <Text>{t("viajes.today.notOngoingTitle")}</Text>
         <Text variant="secondary">
           {t("viajes.today.notOngoingBody", { place: trip.destination.name })}
@@ -65,6 +65,7 @@ function Today({ trip }: { trip: Trip }) {
   const stops = trip.days.find((d) => d.dayNumber === day)?.stops ?? [];
   return (
     <TripScreen
+      tabs
       label={t("viajes.today.subtitle", { trip: trip.name, day })}
       title={t("viajes.today.title")}
       titleSize="largeTitle"

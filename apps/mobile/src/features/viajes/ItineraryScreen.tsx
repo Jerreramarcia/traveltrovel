@@ -30,6 +30,7 @@ function Itinerary({ trip }: { trip: Trip }) {
 
   return (
     <TripScreen
+      tabs
       label={t("viajes.itinerary.title")}
       title={trip.name}
       titleSize="largeTitle"
