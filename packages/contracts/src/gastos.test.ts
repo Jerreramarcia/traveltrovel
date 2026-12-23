@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ERROR_CODES } from "./errors.js";
 import { InvitableRoleSchema } from "./grupo.js";
+import { SignedMoneySchema } from "./schemas.js";
 import {
+  BalancesSchema,
   ExpenseInputSchema,
+  ExpensesSummarySchema,
   ReceiptInputSchema,
   createExpenseRoute,
+  remindDebtRoute,
   readReceiptRoute,
 } from "./gastos.js";
 
@@ -84,5 +88,51 @@ describe("routes", () => {
   it("define the paths the API and the app share", () => {
     expect(createExpenseRoute.path).toBe("/v1/viajes/{tripId}/gastos");
     expect(readReceiptRoute.path).toBe("/v1/viajes/{tripId}/tickets");
+  });
+});
+
+describe("saldos con signo (Ruling 18)", () => {
+  const person = {
+    participantId: id,
+    name: "Ana",
+    kind: "member",
+    active: true,
+    balance: { amountMinor: -1090, currency: "EUR" },
+  };
+  const balances = {
+    currency: "EUR",
+    total: { amountMinor: 1090, currency: "EUR" },
+    myShare: { amountMinor: 545, currency: "EUR" },
+    people: [person],
+    transfers: [],
+    settlements: [],
+  };
+
+  it("BalancesSchema accepts a negative balance", () => {
+    expect(BalancesSchema.safeParse(balances).success).toBe(true);
+  });
+
+  it("ExpensesSummarySchema accepts a negative myBalance", () => {
+    const summary = {
+      currency: "EUR",
+      total: { amountMinor: 0, currency: "EUR" },
+      today: { amountMinor: 0, currency: "EUR" },
+      byCategory: [],
+      myBalance: { amountMinor: -5, currency: "EUR" },
+      recent: [],
+    };
+    expect(ExpensesSummarySchema.safeParse(summary).success).toBe(true);
+  });
+
+  it("SignedMoneySchema keeps integers and the currency check", () => {
+    expect(SignedMoneySchema.safeParse({ amountMinor: -1.5, currency: "EUR" }).success).toBe(false);
+    expect(SignedMoneySchema.safeParse({ amountMinor: -1, currency: "XXX" }).success).toBe(false);
+  });
+});
+
+describe("remind", () => {
+  it("documents NO_PENDING_DEBT with a 409", () => {
+    expect(ERROR_CODES).toContain("NO_PENDING_DEBT");
+    expect(remindDebtRoute.responses[409]).toBeDefined();
   });
 });

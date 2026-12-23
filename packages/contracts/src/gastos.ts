@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ErrorResponseSchema } from "./errors.js";
-import { MoneySchema } from "./schemas.js";
+import { MoneySchema, SignedMoneySchema } from "./schemas.js";
 
 export const EXPENSE_CATEGORIES = ["food", "activities", "transport", "lodging"] as const;
 export const SPLIT_MODES = ["equal", "exact"] as const;
@@ -102,7 +102,7 @@ export const ExpensesSummarySchema = z
     total: MoneySchema,
     today: MoneySchema,
     byCategory: z.array(z.object({ category: ExpenseCategorySchema, total: MoneySchema })),
-    myBalance: MoneySchema,
+    myBalance: SignedMoneySchema,
     // Los últimos 5.
     recent: z.array(ExpenseSchema).max(5),
   })
@@ -143,7 +143,7 @@ export const BalancesSchema = z
         name: z.string(),
         kind: z.enum(["member", "guest"]),
         active: z.boolean(),
-        balance: MoneySchema,
+        balance: SignedMoneySchema,
       }),
     ),
     transfers: z.array(z.object({ from: z.uuid(), to: z.uuid(), amount: MoneySchema })),
@@ -350,6 +350,10 @@ export const remindDebtRoute = createRoute({
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+    409: {
+      content: errorContent,
+      description: "NO_PENDING_DEBT: quien debe no tiene cuenta o no debe a esa persona",
+    },
     422: { content: errorContent, description: "PARTICIPANT_NOT_ACTIVE" },
     429: { content: errorContent, description: "REMINDER_TOO_SOON" },
   },

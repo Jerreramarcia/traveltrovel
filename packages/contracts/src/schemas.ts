@@ -40,6 +40,13 @@ export const MoneySchema = z.object({
 });
 export type Money = z.infer<typeof MoneySchema>;
 
+/** Importe con signo (un saldo: negativo si se debe). Mismo tope en valor absoluto. */
+export const SignedMoneySchema = z.object({
+  amountMinor: z.number().int().min(-100_000_000).max(100_000_000),
+  currency: CurrencySchema,
+});
+export type SignedMoney = z.infer<typeof SignedMoneySchema>;
+
 // Campos editables de una parada, en zod puro: la app los usa para validar su formulario con las
 // mismas reglas que la API (la parte con `place` y los esquemas OpenAPI viven en viajes.ts).
 export const StopTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
