@@ -486,7 +486,9 @@ describe("deleteExpense, getExpense and listExpenses", () => {
     ).toBe("404 NOT_FOUND");
     await deleteExpense(ctx.deps, ctx.luis.profileId as string, TRIP_ID, created.id);
     expect(await listExpenses(ctx.deps, profile, TRIP_ID)).toEqual([]);
-    expect(await code(deleteExpense(ctx.deps, profile, TRIP_ID, created.id))).toBe("404 NOT_FOUND");
+    expect(await code(deleteExpense(ctx.deps, profile, TRIP_ID, created.id))).toBe(
+      "410 EXPENSE_DELETED",
+    );
   });
 
   it("shows «Antiguo miembro» and inactive for someone whose account was deleted", async () => {
@@ -499,5 +501,200 @@ describe("deleteExpense, getExpense and listExpenses", () => {
       name: "Antiguo miembro",
       active: false,
     });
+  });
+});
+
+describe("client ids, versions and possible duplicates", () => {
+  const CLIENT_ID = "01900000-0000-7000-8000-000000000001";
+
+  const failure = async (promise: Promise<unknown>) => {
+    const error = await promise.then(
+      () => null,
+      (e: unknown) => e,
+    );
+    if (!(error instanceof DomainError)) throw new Error("expected a DomainError");
+    return error;
+  };
+
+  // Foco de revisión, caso 1.
+  it("the same create with the same id twice keeps one expense and answers the same", async () => {
+    const ctx = setupGastos();
+    const profile = ctx.ana.profileId as string;
+    const first = await createExpense(ctx.deps, profile, TRIP_ID, { ...input(ctx), id: CLIENT_ID });
+    ctx.clock.now += 60_000;
+    // El reparto llega en otro orden: el contenido normalizado es el mismo.
+    const again = await createExpense(ctx.deps, profile, TRIP_ID, {
+      ...input(ctx, {
+        split: { mode: "equal", participants: [ctx.marta.id, ctx.ana.id, ctx.luis.id] },
+      }),
+      id: CLIENT_ID,
+    });
+    expect(first.id).toBe(CLIENT_ID);
+    expect(again).toEqual(first);
+    expect(await listExpenses(ctx.deps, profile, TRIP_ID)).toHaveLength(1);
+    // El aviso de gasto nuevo sale una sola vez.
+    expect(ctx.published.filter((e) => e.type === "gastos.ExpenseAdded")).toHaveLength(1);
+  });
+
+  it("the same id with another amount, another author or in another trip is 409 ID_CONFLICT with no details", async () => {
+    const ctx = setupGastos();
+    const profile = ctx.ana.profileId as string;
+    await createExpense(ctx.deps, profile, TRIP_ID, { ...input(ctx), id: CLIENT_ID });
+    const otherAmount = await failure(
+      createExpense(ctx.deps, profile, TRIP_ID, {
+        ...input(ctx, { amount: { amountMinor: 3001, currency: "EUR" } }),
+        id: CLIENT_ID,
+      }),
+    );
+    expect(otherAmount).toMatchObject({ code: "ID_CONFLICT", status: 409, details: undefined });
+    expect(
+      await code(
+        createExpense(ctx.deps, ctx.luis.profileId as string, TRIP_ID, {
+          ...input(ctx),
+          id: CLIENT_ID,
+        }),
+      ),
+    ).toBe("409 ID_CONFLICT");
+    const other = "30000000-0000-4000-8000-000000000002";
+    ctx.participants.addTrip(other);
+    const someone = ctx.participants.add(other, "Otra", "organizer");
+    expect(
+      await code(
+        createExpense(ctx.deps, someone.profileId as string, other, {
+          ...input(ctx),
+          paidBy: someone.id,
+          split: { mode: "equal", participants: [someone.id] },
+          id: CLIENT_ID,
+        }),
+      ),
+    ).toBe("409 ID_CONFLICT");
+    const [stored] = await listExpenses(ctx.deps, profile, TRIP_ID);
+    expect(stored?.amount.amountMinor).toBe(3000);
+  });
+
+  it("the id of a deleted expense cannot be created again (409 ID_CONFLICT)", async () => {
+    const ctx = setupGastos();
+    const profile = ctx.ana.profileId as string;
+    await createExpense(ctx.deps, profile, TRIP_ID, { ...input(ctx), id: CLIENT_ID });
+    await deleteExpense(ctx.deps, profile, TRIP_ID, CLIENT_ID);
+    expect(
+      await code(createExpense(ctx.deps, profile, TRIP_ID, { ...input(ctx), id: CLIENT_ID })),
+    ).toBe("409 ID_CONFLICT");
+  });
+
+  it("starts at version 1; PUT with an old baseVersion is 409 with the current one; without it, last wins", async () => {
+    const ctx = setupGastos();
+    const profile = ctx.ana.profileId as string;
+    const created = await createExpense(ctx.deps, profile, TRIP_ID, input(ctx));
+    expect(created.version).toBe(1);
+    const v2 = await updateExpense(
+      ctx.deps,
+      ctx.luis.profileId as string,
+      TRIP_ID,
+      created.id,
+      input(ctx, { description: "Cena 2" }),
+      1,
+    );
+    expect(v2.version).toBe(2);
+    const stale = await failure(
+      updateExpense(ctx.deps, profile, TRIP_ID, created.id, input(ctx, { description: "Mía" }), 1),
+    );
+    expect(stale).toMatchObject({ code: "EXPENSE_CHANGED", status: 409 });
+    expect(stale.details).toEqual({ current: v2 });
+    expect((await getExpense(ctx.deps, profile, TRIP_ID, created.id)).description).toBe("Cena 2");
+    const v3 = await updateExpense(
+      ctx.deps,
+      profile,
+      TRIP_ID,
+      created.id,
+      input(ctx, { description: "Sin versión" }),
+    );
+    expect(v3).toMatchObject({ version: 3, description: "Sin versión" });
+  });
+
+  it("DELETE with an old baseVersion is 409 and deletes nothing; with the current one it deletes", async () => {
+    const ctx = setupGastos();
+    const profile = ctx.ana.profileId as string;
+    const created = await createExpense(ctx.deps, profile, TRIP_ID, input(ctx));
+    await updateExpense(ctx.deps, profile, TRIP_ID, created.id, input(ctx, { description: "B" }));
+    expect(await code(deleteExpense(ctx.deps, profile, TRIP_ID, created.id, 1))).toBe(
+      "409 EXPENSE_CHANGED",
+    );
+    expect(await listExpenses(ctx.deps, profile, TRIP_ID)).toHaveLength(1);
+    expect(await code(deleteExpense(ctx.deps, profile, TRIP_ID, created.id, 2))).toBe("ok");
+    expect(await listExpenses(ctx.deps, profile, TRIP_ID)).toEqual([]);
+  });
+
+  it("PUT or DELETE on a deleted expense is 410 with who deleted it; an id that never existed, 404", async () => {
+    const ctx = setupGastos();
+    const profile = ctx.ana.profileId as string;
+    const created = await createExpense(ctx.deps, profile, TRIP_ID, input(ctx));
+    await deleteExpense(ctx.deps, ctx.luis.profileId as string, TRIP_ID, created.id);
+    const put = await failure(updateExpense(ctx.deps, profile, TRIP_ID, created.id, input(ctx), 1));
+    expect(put).toMatchObject({ code: "EXPENSE_DELETED", status: 410 });
+    expect(put.details).toEqual({ deletedBy: { name: "Luis" } });
+    const del = await failure(deleteExpense(ctx.deps, profile, TRIP_ID, created.id));
+    expect(del).toMatchObject({ code: "EXPENSE_DELETED", status: 410 });
+    expect(del.details).toEqual({ deletedBy: { name: "Luis" } });
+    const never = "60000000-0000-4000-8000-000000000000";
+    expect(await code(updateExpense(ctx.deps, profile, TRIP_ID, never, input(ctx)))).toBe(
+      "404 NOT_FOUND",
+    );
+    expect(await code(deleteExpense(ctx.deps, profile, TRIP_ID, never))).toBe("404 NOT_FOUND");
+  });
+
+  it("410 names a deleter whose account is gone «Antiguo miembro»; another trip sees a 404", async () => {
+    const ctx = setupGastos();
+    const profile = ctx.ana.profileId as string;
+    const created = await createExpense(ctx.deps, profile, TRIP_ID, input(ctx));
+    await deleteExpense(ctx.deps, ctx.luis.profileId as string, TRIP_ID, created.id);
+    ctx.participants.anonymize(TRIP_ID, ctx.luis.id);
+    const gone = await failure(deleteExpense(ctx.deps, profile, TRIP_ID, created.id));
+    expect(gone.details).toEqual({ deletedBy: { name: "Antiguo miembro" } });
+    const other = "30000000-0000-4000-8000-000000000002";
+    ctx.participants.addTrip(other);
+    const someone = ctx.participants.add(other, "Otra", "organizer");
+    expect(
+      await code(deleteExpense(ctx.deps, someone.profileId as string, other, created.id)),
+    ).toBe("404 NOT_FOUND");
+  });
+
+  it("possibleDuplicateOf: same payer and amount on the same local day of the trip, not another day", async () => {
+    // Kioto (Asia/Tokyo, UTC+9).
+    const ctx = setupGastos();
+    const profile = ctx.ana.profileId as string;
+    // 19 a las 20:00 UTC = 20 a las 05:00 en Kioto.
+    const first = await createExpense(ctx.deps, profile, TRIP_ID, input(ctx));
+    expect(first.possibleDuplicateOf).toEqual([]);
+    // 20 a las 10:00 UTC = 20 a las 19:00 en Kioto: otro día en UTC, el mismo en el viaje.
+    const sameDay = await createExpense(
+      ctx.deps,
+      ctx.luis.profileId as string,
+      TRIP_ID,
+      input(ctx, { spentAt: new Date("2026-12-20T10:00:00.000Z"), description: "Otra cena" }),
+    );
+    expect(sameDay.possibleDuplicateOf).toEqual([first.id]);
+    // 20 a las 16:00 UTC = 21 a la 01:00 en Kioto.
+    const nextDay = await createExpense(
+      ctx.deps,
+      profile,
+      TRIP_ID,
+      input(ctx, { spentAt: new Date("2026-12-20T16:00:00.000Z") }),
+    );
+    expect(nextDay.possibleDuplicateOf).toEqual([]);
+    const otherPayer = await createExpense(
+      ctx.deps,
+      profile,
+      TRIP_ID,
+      input(ctx, { paidBy: ctx.luis.id }),
+    );
+    expect(otherPayer.possibleDuplicateOf).toEqual([]);
+    const otherCurrency = await createExpense(
+      ctx.deps,
+      profile,
+      TRIP_ID,
+      input(ctx, { amount: { amountMinor: 3000, currency: "JPY" } }),
+    );
+    expect(otherCurrency.possibleDuplicateOf).toEqual([]);
   });
 });

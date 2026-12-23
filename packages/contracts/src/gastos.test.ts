@@ -4,12 +4,22 @@ import { InvitableRoleSchema } from "./grupo.js";
 import { SignedMoneySchema } from "./schemas.js";
 import {
   BalancesSchema,
+  ExpenseChangedSchema,
+  ExpenseDeletedSchema,
   ExpenseInputSchema,
+  ExpenseSchema,
+  ExpenseUpdateInputSchema,
   ExpensesSummarySchema,
   ReceiptInputSchema,
+  SettlementInputSchema,
+  TripRatesSchema,
   createExpenseRoute,
+  createSettlementRoute,
+  deleteExpenseRoute,
+  deleteSettlementRoute,
   remindDebtRoute,
   readReceiptRoute,
+  updateExpenseRoute,
 } from "./gastos.js";
 
 const id = "3f1c2a52-6f0e-4d7c-9a56-2a3b4c5d6e7f";
@@ -168,19 +178,8 @@ describe("importes grandes (Ruling 22)", () => {
   });
 });
 
-import {
-  ExpenseUpdateInputSchema,
-  TripRatesSchema,
-  deleteExpenseRoute,
-  updateExpenseRoute,
-  deleteSettlementRoute,
-  createSettlementRoute,
-  SettlementInputSchema,
-  ExpenseSchema,
-} from "./gastos.js";
-
 describe("fase 5 gastos", () => {
-  it("update input needs no baseVersion, rejects id and baseVersion 0", () => {
+  it("update input needs no baseVersion, has no id field and rejects baseVersion 0", () => {
     expect(ExpenseUpdateInputSchema.safeParse(base).success).toBe(true);
     expect(ExpenseUpdateInputSchema.safeParse({ ...base, baseVersion: 2 }).success).toBe(true);
     expect(ExpenseUpdateInputSchema.safeParse({ ...base, baseVersion: 0 }).success).toBe(false);
@@ -189,6 +188,51 @@ describe("fase 5 gastos", () => {
   });
   it("expense has version", () => {
     expect(ExpenseSchema.shape.version).toBeDefined();
+  });
+  it("EXPENSE_CHANGED and EXPENSE_DELETED use the error envelope with their details", () => {
+    const expense = {
+      id,
+      tripId: id,
+      version: 2,
+      description: "Cena",
+      category: "food",
+      amount: { amountMinor: 1090, currency: "EUR" },
+      converted: { amountMinor: 1090, currency: "EUR" },
+      rate: "1",
+      rateDate: null,
+      rateSource: "provider",
+      spentAt: "2026-12-23T20:00:00.000Z",
+      paidBy: { participantId: id, name: "Ana", active: true },
+      stopId: null,
+      splitMode: "equal",
+      shares: [],
+      createdBy: { participantId: id, name: "Ana" },
+      updatedBy: null,
+      createdAt: "2026-12-23T20:00:00.000Z",
+      updatedAt: "2026-12-23T20:00:00.000Z",
+    };
+    const changed = {
+      error: { code: "EXPENSE_CHANGED", message: "x", details: { current: expense } },
+    };
+    expect(ExpenseChangedSchema.parse(changed)).toEqual(changed);
+    expect(
+      ExpenseChangedSchema.safeParse({ error: { code: "EXPENSE_CHANGED", message: "x" } }).success,
+    ).toBe(false);
+    expect(
+      ExpenseChangedSchema.safeParse({
+        ...changed,
+        error: { ...changed.error, code: "EXPENSE_DELETED" },
+      }).success,
+    ).toBe(false);
+    const deleted = {
+      error: { code: "EXPENSE_DELETED", message: "x", details: { deletedBy: { name: "Tom" } } },
+    };
+    expect(ExpenseDeletedSchema.parse(deleted)).toEqual(deleted);
+    expect(
+      ExpenseDeletedSchema.safeParse({
+        error: { code: "EXPENSE_DELETED", message: "x", details: {} },
+      }).success,
+    ).toBe(false);
   });
   it("TripRates rejects unknown currency", () => {
     const ok = { currency: "EUR", date: "2026-12-23", rates: { USD: "0.9" } };

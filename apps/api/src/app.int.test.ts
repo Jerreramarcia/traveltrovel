@@ -4,8 +4,13 @@
 // petición tiene un tiempo máximo para que eso falle enseguida en vez de esperar para siempre.
 import {
   BalancesSchema,
+  ExpenseChangedSchema,
+  ExpenseCreatedSchema,
+  ExpenseDeletedSchema,
   ExpenseListSchema,
   ExpenseSchema,
+  SettlementCreatedSchema,
+  TripRatesSchema,
   NotificationPageSchema,
   TravelersSchema,
   TripSchema,
@@ -237,6 +242,7 @@ afterAll(async () => {
         `delete from notificaciones.notifications where trip_id in (${ids})`,
       );
       await cleanup.db.execute(`delete from gastos.expenses where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from gastos.expense_tombstones where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from gastos.settlements where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from gastos.reminders where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.invitations where trip_id in (${ids})`);
@@ -569,6 +575,126 @@ describe("the app on one connection per request (max: 1)", () => {
     } finally {
       await gone.close();
     }
+  });
+
+  it("syncs offline changes on one connection: client ids, versions, deleted, duplicates and rates", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const list = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
+    const idOf = (name: string) =>
+      list.members.find((m) => m.name === name)?.participantId as string;
+    const [anaId, tomId] = [idOf("ana"), idOf("tom")];
+    const id = crypto.randomUUID();
+    const body = (amountMinor: number, description = "Cena") => ({
+      description,
+      category: "food",
+      amount: { amountMinor, currency: "EUR" },
+      spentAt: "2027-10-14T19:00:00.000Z",
+      paidBy: anaId,
+      stopId: null,
+      split: { mode: "equal", participants: [anaId, tomId] },
+    });
+
+    // Foco de revisión, caso 1: reintentar la misma creación.
+    const first = await call("POST", `${base}/gastos`, ana.token, { ...body(3000), id });
+    const second = await call("POST", `${base}/gastos`, ana.token, { ...body(3000), id });
+    expect([first.status, second.status]).toEqual([201, 201]);
+    expect(second.json()).toEqual(first.json());
+    const conflict = await call("POST", `${base}/gastos`, ana.token, { ...body(3001), id });
+    expect(conflict.status).toBe(409);
+    expect(JSON.parse(conflict.text)).toMatchObject({ error: { code: "ID_CONFLICT" } });
+    expect(
+      ExpenseListSchema.parse((await ok("GET", `${base}/gastos/lista`, tom.token)).json()).expenses,
+    ).toHaveLength(1);
+
+    // Otro gasto igual el mismo día: aviso de repetido.
+    const twin = ExpenseCreatedSchema.parse(
+      (await ok("POST", `${base}/gastos`, tom.token, body(3000, "Cena (Tom)"))).json(),
+    );
+    expect(twin.possibleDuplicateOf).toEqual([id]);
+
+    // Versiones: Tom edita (2), Ana edita sobre la 1 (409) y borra sobre la vieja (409).
+    const path = `${base}/gastos/${id}`;
+    await ok("PUT", path, tom.token, { ...body(3000, "Cena de Tom"), baseVersion: 1 });
+    const stale = await call("PUT", path, ana.token, { ...body(3000, "Mía"), baseVersion: 1 });
+    expect(stale.status).toBe(409);
+    expect(ExpenseChangedSchema.parse(stale.json()).error.details.current.version).toBe(2);
+    expect((await call("DELETE", `${path}?baseVersion=1`, ana.token)).status).toBe(409);
+    await ok("DELETE", `${path}?baseVersion=2`, tom.token);
+    const deleted = await call("PUT", path, ana.token, { ...body(3000), baseVersion: 2 });
+    expect(deleted.status).toBe(410);
+    expect(ExpenseDeletedSchema.parse(deleted.json()).error.details.deletedBy.name).toBe("tom");
+
+    // Pagos: repetido en 24 h, y deshacer dos veces.
+    const pay = { from: tomId, to: anaId, amountMinor: 500, method: "cash" };
+    const paid = SettlementCreatedSchema.parse(
+      (
+        await ok("POST", `${base}/pagos`, tom.token, {
+          ...pay,
+          id: crypto.randomUUID(),
+          recordedAt: "2027-10-14T20:00:00.000Z",
+        })
+      ).json(),
+    );
+    expect(paid.recordedAt).toBe("2027-10-14T20:00:00.000Z");
+    const repeated = SettlementCreatedSchema.parse(
+      (
+        await ok("POST", `${base}/pagos`, ana.token, {
+          ...pay,
+          recordedAt: "2027-10-14T21:00:00.000Z",
+        })
+      ).json(),
+    );
+    expect(repeated.possibleDuplicateOf).toEqual([paid.id]);
+    expect((await call("DELETE", `${base}/pagos/${paid.id}`, ana.token)).status).toBe(204);
+    expect((await call("DELETE", `${base}/pagos/${paid.id}`, ana.token)).status).toBe(204);
+
+    // Tipos para el móvil.
+    const rates = TripRatesSchema.parse((await ok("GET", `${base}/tipos`, tom.token)).json());
+    expect(rates.rates.JPY).toBe("0.006152710269");
+  });
+
+  it("two edits of the same expense at once: the row lock keeps versions in order", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const list = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
+    const ids = list.members.map((m) => m.participantId);
+    const body = (description: string) => ({
+      description,
+      category: "food",
+      amount: { amountMinor: 3000, currency: "EUR" },
+      spentAt: "2027-10-14T19:00:00.000Z",
+      paidBy: ids[0],
+      stopId: null,
+      split: { mode: "equal", participants: ids },
+    });
+    const created = ExpenseSchema.parse(
+      (await ok("POST", `${base}/gastos`, ana.token, body("Cena"))).json(),
+    );
+    const path = `${base}/gastos/${created.id}`;
+
+    // Sin baseVersion, cada una en su conexión: las dos se guardan y la versión sube dos veces.
+    const free = await Promise.all([
+      call("PUT", path, ana.token, body("De Ana")),
+      call("PUT", path, tom.token, body("De Tom")),
+    ]);
+    expect(free.map((r) => r.status)).toEqual([200, 200]);
+    const versions = free.map((r) => ExpenseSchema.parse(r.json()).version).sort();
+    expect(versions).toEqual([2, 3]);
+    expect(ExpenseSchema.parse((await ok("GET", path, ana.token)).json()).version).toBe(3);
+
+    // Las dos sobre la versión 3: una gana y la otra recibe 409 con la 4.
+    const raced = await Promise.all([
+      call("PUT", path, ana.token, { ...body("Ana otra vez"), baseVersion: 3 }),
+      call("PUT", path, tom.token, { ...body("Tom otra vez"), baseVersion: 3 }),
+    ]);
+    expect(raced.map((r) => r.status).sort()).toEqual([200, 409]);
+    const lost = raced.find((r) => r.status === 409);
+    expect(ExpenseChangedSchema.parse(lost?.json()).error.details.current.version).toBe(4);
   });
 
   it("refuses to change the trip currency once it has expenses (409)", async () => {

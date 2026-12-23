@@ -1,9 +1,10 @@
-import type { Expense, Settlement } from "../domain/expense.js";
+import type { Expense, ExpenseTombstone, Settlement } from "../domain/expense.js";
 import type { ExpenseRepository, StoredRates } from "../application/expense-repository.js";
 
 type State = {
   expenses: Map<string, Expense>;
   settlements: Map<string, Settlement>;
+  tombstones: Map<string, ExpenseTombstone>;
   rates: Map<string, StoredRates>;
   reminders: Map<string, Date>;
   receiptReads: Map<string, number>;
@@ -21,6 +22,7 @@ const copySettlement = (s: Settlement): Settlement => ({ ...s, amount: { ...s.am
 const emptyState = (): State => ({
   expenses: new Map(),
   settlements: new Map(),
+  tombstones: new Map(),
   rates: new Map(),
   reminders: new Map(),
   receiptReads: new Map(),
@@ -29,10 +31,10 @@ const emptyState = (): State => ({
 export class InMemoryExpenseRepository implements ExpenseRepository {
   private state: State = emptyState();
 
-  insertExpense(e: Expense): Promise<void> {
-    if (this.state.expenses.has(e.id)) return Promise.reject(new Error("Expense already exists"));
+  insertExpense(e: Expense): Promise<boolean> {
+    if (this.state.expenses.has(e.id)) return Promise.resolve(false);
     this.state.expenses.set(e.id, copyExpense(e));
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   updateExpense(e: Expense): Promise<void> {
@@ -40,14 +42,32 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
     return Promise.resolve();
   }
 
-  deleteExpense(id: string): Promise<void> {
-    this.state.expenses.delete(id);
+  deleteExpense(tombstone: ExpenseTombstone): Promise<void> {
+    this.state.expenses.delete(tombstone.id);
+    if (!this.state.tombstones.has(tombstone.id)) {
+      this.state.tombstones.set(tombstone.id, { ...tombstone });
+    }
     return Promise.resolve();
   }
 
+  /** En memoria las transacciones ya van de una en una: `lock` no hace falta. */
   findExpense(id: string): Promise<Expense | null> {
     const found = this.state.expenses.get(id);
     return Promise.resolve(found ? copyExpense(found) : null);
+  }
+
+  findTombstone(id: string): Promise<ExpenseTombstone | null> {
+    const found = this.state.tombstones.get(id);
+    return Promise.resolve(found ? { ...found } : null);
+  }
+
+  forgetDeleter(profileId: string): Promise<void> {
+    for (const [id, t] of this.state.tombstones) {
+      if (t.deletedByProfileId === profileId) {
+        this.state.tombstones.set(id, { ...t, deletedByProfileId: null });
+      }
+    }
+    return Promise.resolve();
   }
 
   listExpenses(tripId: string): Promise<Expense[]> {
@@ -62,12 +82,10 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
     return Promise.resolve(list.map(copyExpense));
   }
 
-  insertSettlement(s: Settlement): Promise<void> {
-    if (this.state.settlements.has(s.id)) {
-      return Promise.reject(new Error("Settlement already exists"));
-    }
+  insertSettlement(s: Settlement): Promise<boolean> {
+    if (this.state.settlements.has(s.id)) return Promise.resolve(false);
     this.state.settlements.set(s.id, copySettlement(s));
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   deleteSettlement(id: string): Promise<void> {
@@ -99,6 +117,9 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
       if (e.tripId === tripId) this.state.expenses.delete(id);
     for (const [id, s] of this.state.settlements) {
       if (s.tripId === tripId) this.state.settlements.delete(id);
+    }
+    for (const [id, t] of this.state.tombstones) {
+      if (t.tripId === tripId) this.state.tombstones.delete(id);
     }
     for (const key of this.state.reminders.keys()) {
       if (key.startsWith(`${tripId}|`)) this.state.reminders.delete(key);
@@ -187,6 +208,7 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
       const snapshot: State = {
         expenses: new Map(this.state.expenses),
         settlements: new Map(this.state.settlements),
+        tombstones: new Map(this.state.tombstones),
         rates: new Map(this.state.rates),
         reminders: new Map(this.state.reminders),
         receiptReads: new Map(this.state.receiptReads),

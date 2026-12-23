@@ -1,12 +1,17 @@
 import {
   BalancesSchema,
+  ExpenseChangedSchema,
+  ExpenseCreatedSchema,
+  ExpenseDeletedSchema,
   ExpenseListSchema,
   ExpenseSchema,
   ExpensesSummarySchema,
   ReceiptReadingSchema,
   InvitationSchema,
+  SettlementCreatedSchema,
   SettlementSchema,
   TravelersSchema,
+  TripRatesSchema,
   TripSchema,
 } from "@app/contracts";
 import { describe, expect, it } from "vitest";
@@ -203,6 +208,7 @@ describe("gastos routes: access", () => {
       `${ctx.base}/gastos/lista`,
       `${ctx.base}/gastos/${expense.id}`,
       `${ctx.base}/saldos`,
+      `${ctx.base}/tipos`,
     ];
     for (const path of paths) {
       expect([path, (await ctx.call("GET", path, ctx.vera.token)).status]).toEqual([path, 200]);
@@ -381,8 +387,9 @@ describe("gastos routes: behaviour", () => {
     expect((await ctx.call("DELETE", `${ctx.base}/pagos/${paid.id}`, ctx.ana.token)).status).toBe(
       204,
     );
+    // Deshacer es idempotente: el segundo también es 204.
     expect((await ctx.call("DELETE", `${ctx.base}/pagos/${paid.id}`, ctx.ana.token)).status).toBe(
-      404,
+      204,
     );
   });
 
@@ -433,7 +440,7 @@ describe("gastos routes: behaviour", () => {
     const ctx = await setup();
     const undo = () =>
       ctx.call("DELETE", `${ctx.base}/pagos/70000000-0000-4000-8000-000000000001`, ctx.ana.token);
-    for (let i = 0; i < 30; i++) expect((await undo()).status).toBe(404);
+    for (let i = 0; i < 30; i++) expect((await undo()).status).toBe(204);
     const limited = await undo();
     expect(limited.status).toBe(429);
     expect(await errorCode(limited)).toBe("RATE_LIMITED");
@@ -611,5 +618,193 @@ describe("gastos routes: tickets", () => {
       expect(text).not.toContain("TICKET-SECRETO");
       expect(text).not.toContain("imageBase64");
     }
+  });
+});
+
+describe("gastos routes: offline sync", () => {
+  const CLIENT_ID = "01900000-0000-7000-8000-0000000000a1";
+
+  // Foco de revisión, caso 1.
+  it("POST with the same id twice: 201 twice with the same body and one expense; another amount, 409 ID_CONFLICT", async () => {
+    const ctx = await setup();
+    const post = (overrides: Record<string, unknown> = {}) =>
+      ctx.call("POST", `${ctx.base}/gastos`, ctx.ana.token, {
+        ...ctx.expenseBody(overrides),
+        id: CLIENT_ID,
+      });
+    const first = await post();
+    expect(first.status).toBe(201);
+    const firstBody = ExpenseCreatedSchema.parse(await first.json());
+    expect(firstBody).toMatchObject({ id: CLIENT_ID, version: 1, possibleDuplicateOf: [] });
+    ctx.clock.now += 60_000;
+    const second = await post();
+    expect(second.status).toBe(201);
+    expect(await second.json()).toEqual(firstBody);
+    expect(await ctx.expenseRepository.listExpenses(ctx.trip.id)).toHaveLength(1);
+
+    const conflict = await post({ amount: { amountMinor: 3001, currency: "EUR" } });
+    expect(conflict.status).toBe(409);
+    const body = await conflict.json<{ error: Record<string, unknown> }>();
+    expect(body.error.code).toBe("ID_CONFLICT");
+    expect(body.error.details).toBeUndefined();
+  });
+
+  it("an id that exists in another trip is 409 ID_CONFLICT without its data", async () => {
+    const ctx = await setup();
+    const other = TripSchema.parse(
+      await (await ctx.call("POST", "/v1/viajes", ctx.zed.token, TRIP)).json(),
+    );
+    const zedId = TravelersSchema.parse(
+      await (await ctx.call("GET", `/v1/viajes/${other.id}/viajeros`, ctx.zed.token)).json(),
+    ).members[0]?.participantId;
+    const secret = await ctx.call("POST", `/v1/viajes/${other.id}/gastos`, ctx.zed.token, {
+      ...ctx.expenseBody({
+        description: "Secreto de Zed",
+        paidBy: zedId,
+        split: { mode: "equal", participants: [zedId] },
+      }),
+      id: CLIENT_ID,
+    });
+    expect(secret.status).toBe(201);
+    const clash = await ctx.call("POST", `${ctx.base}/gastos`, ctx.ana.token, {
+      ...ctx.expenseBody(),
+      id: CLIENT_ID,
+    });
+    expect(clash.status).toBe(409);
+    const text = await clash.text();
+    expect(JSON.parse(text)).toEqual({
+      error: { code: "ID_CONFLICT", message: expect.any(String) as string },
+    });
+    expect(text).not.toContain("Secreto");
+    expect(text).not.toContain(other.id);
+  });
+
+  it("PUT with baseVersion 1 over version 2 is 409 with current.version 2; without baseVersion it saves version 3", async () => {
+    const ctx = await setup();
+    const expense = await ctx.addExpense();
+    const put = (token: string, body: Record<string, unknown>) =>
+      ctx.call("PUT", `${ctx.base}/gastos/${expense.id}`, token, body);
+    const v2 = await put(ctx.tom.token, {
+      ...ctx.expenseBody({ description: "Tom" }),
+      baseVersion: 1,
+    });
+    expect(v2.status).toBe(200);
+    expect(ExpenseSchema.parse(await v2.json()).version).toBe(2);
+    const stale = await put(ctx.ana.token, {
+      ...ctx.expenseBody({ description: "Ana" }),
+      baseVersion: 1,
+    });
+    expect(stale.status).toBe(409);
+    const changed = ExpenseChangedSchema.parse(await stale.json());
+    expect(changed.error.details.current).toMatchObject({ version: 2, description: "Tom" });
+    const v3 = await put(ctx.ana.token, ctx.expenseBody({ description: "Ana" }));
+    expect(v3.status).toBe(200);
+    expect(ExpenseSchema.parse(await v3.json())).toMatchObject({ version: 3, description: "Ana" });
+  });
+
+  it("DELETE with an old baseVersion is 409; PUT or DELETE on a deleted expense is 410 with deletedBy.name; never existed, 404", async () => {
+    const ctx = await setup();
+    const expense = await ctx.addExpense();
+    const path = `${ctx.base}/gastos/${expense.id}`;
+    expect(
+      (await ctx.call("PUT", path, ctx.ana.token, ctx.expenseBody({ description: "B" }))).status,
+    ).toBe(200);
+    const stale = await ctx.call("DELETE", `${path}?baseVersion=1`, ctx.tom.token);
+    expect(stale.status).toBe(409);
+    expect(ExpenseChangedSchema.parse(await stale.json()).error.details.current.version).toBe(2);
+    expect((await ctx.call("DELETE", `${path}?baseVersion=2`, ctx.tom.token)).status).toBe(204);
+
+    const put = await ctx.call("PUT", path, ctx.ana.token, {
+      ...ctx.expenseBody(),
+      baseVersion: 2,
+    });
+    expect(put.status).toBe(410);
+    expect(ExpenseDeletedSchema.parse(await put.json()).error.details.deletedBy).toEqual({
+      name: "Tom",
+    });
+    const again = await ctx.call("DELETE", path, ctx.ana.token);
+    expect(again.status).toBe(410);
+    expect(ExpenseDeletedSchema.parse(await again.json()).error.details.deletedBy.name).toBe("Tom");
+
+    const never = `${ctx.base}/gastos/60000000-0000-4000-8000-000000000000`;
+    expect((await ctx.call("PUT", never, ctx.ana.token, ctx.expenseBody())).status).toBe(404);
+    expect((await ctx.call("DELETE", never, ctx.ana.token)).status).toBe(404);
+  });
+
+  it("possibleDuplicateOf: an equal expense on the same day and payer; another day, empty", async () => {
+    const ctx = await setup();
+    const first = await ctx.addExpense();
+    const res = await ctx.call("POST", `${ctx.base}/gastos`, ctx.tom.token, ctx.expenseBody());
+    expect(ExpenseCreatedSchema.parse(await res.json()).possibleDuplicateOf).toEqual([first.id]);
+    const otherDay = await ctx.call(
+      "POST",
+      `${ctx.base}/gastos`,
+      ctx.tom.token,
+      ctx.expenseBody({ spentAt: "2026-12-17T08:00:00.000Z" }),
+    );
+    expect(ExpenseCreatedSchema.parse(await otherDay.json()).possibleDuplicateOf).toEqual([]);
+  });
+
+  it("a payment repeated within 24 h is flagged, keeps its recordedAt, and undoing it twice is 204 twice", async () => {
+    const ctx = await setup();
+    const pay = (recordedAt: string) =>
+      ctx.call("POST", `${ctx.base}/pagos`, ctx.tom.token, {
+        from: ctx.ids.tom,
+        to: ctx.ids.ana,
+        amountMinor: 500,
+        method: "cash",
+        recordedAt,
+      });
+    const first = SettlementCreatedSchema.parse(
+      await (await pay("2026-12-20T08:00:00.000Z")).json(),
+    );
+    expect(first).toMatchObject({
+      recordedAt: "2026-12-20T08:00:00.000Z",
+      possibleDuplicateOf: [],
+    });
+    const repeated = await pay("2026-12-20T11:00:00.000Z");
+    expect(repeated.status).toBe(201);
+    expect(SettlementCreatedSchema.parse(await repeated.json()).possibleDuplicateOf).toEqual([
+      first.id,
+    ]);
+    const path = `${ctx.base}/pagos/${first.id}`;
+    expect((await ctx.call("DELETE", path, ctx.ana.token)).status).toBe(204);
+    expect((await ctx.call("DELETE", path, ctx.ana.token)).status).toBe(204);
+  });
+
+  it("GET /tipos of a trip in EUR gives rates.JPY with 12 decimals, and a viewer can read it", async () => {
+    const ctx = await setup();
+    const res = await ctx.call("GET", `${ctx.base}/tipos`, ctx.vera.token);
+    expect(res.status).toBe(200);
+    const rates = TripRatesSchema.parse(await res.json());
+    expect(rates.currency).toBe("EUR");
+    expect(rates.rates.JPY).toBe("0.006152710269");
+    expect(rates.rates.JPY).toMatch(/^\d+\.\d{12}$/);
+  });
+
+  it("deleting an account clears its ticket counter and its name from the expenses it deleted", async () => {
+    const ctx = await setup({ receiptReadsPerDay: 1 });
+    const image = { imageBase64: btoa("ticket"), mimeType: "image/jpeg" };
+    expect((await ctx.call("POST", `${ctx.base}/tickets`, ctx.sol.token, image)).status).toBe(200);
+    const expense = await ctx.addExpense();
+    expect(
+      (await ctx.call("DELETE", `${ctx.base}/gastos/${expense.id}`, ctx.sol.token)).status,
+    ).toBe(204);
+    expect((await ctx.expenseRepository.findTombstone(expense.id))?.deletedByProfileId).toBe(
+      ctx.sol.profileId,
+    );
+    const deleted = await ctx.call("DELETE", "/v1/perfil/yo", ctx.sol.token, {
+      confirmation: "ELIMINAR",
+    });
+    expect(deleted.status).toBe(204);
+    // Sin el suscriptor de `identidad.AccountDeleted`, el contador seguiría lleno.
+    expect(
+      await ctx.expenseRepository.incrementReceiptReads(ctx.sol.profileId, "2026-12-20", 1),
+    ).toBe(true);
+    expect((await ctx.expenseRepository.findTombstone(expense.id))?.deletedByProfileId).toBeNull();
+    const gone = await ctx.call("DELETE", `${ctx.base}/gastos/${expense.id}`, ctx.ana.token);
+    expect(ExpenseDeletedSchema.parse(await gone.json()).error.details.deletedBy.name).toBe(
+      "Antiguo miembro",
+    );
   });
 });

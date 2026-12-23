@@ -216,7 +216,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       })),
     tripInfo: async (tripId) => {
       const trip = await deps.tripRepository.findById(tripId);
-      return trip ? { name: trip.name, currency: trip.currency } : null;
+      return trip ? { name: trip.name, currency: trip.currency, timeZone: trip.timeZone } : null;
     },
     participantIdsOf: async (profileId) =>
       (await deps.groupRepository.listParticipationsOf(profileId)).map((p) => p.id),

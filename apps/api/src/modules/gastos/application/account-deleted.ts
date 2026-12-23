@@ -7,10 +7,14 @@ export type AccountDeletedEvent = DomainEvent & {
   profileId: string;
 };
 
-/** Borrar la cuenta borra sus contadores de lecturas de ticket. */
+/**
+ * Borrar la cuenta borra sus contadores de lecturas de ticket y la quita de las lápidas de los
+ * gastos que borró (desde entonces sale como «Antiguo miembro»).
+ */
 export async function handleAccountDeleted(
-  repo: Pick<ExpenseRepository, "deleteReceiptReads">,
+  repo: Pick<ExpenseRepository, "deleteReceiptReads" | "forgetDeleter">,
   event: Pick<AccountDeletedEvent, "profileId">,
 ): Promise<void> {
   await repo.deleteReceiptReads(event.profileId);
+  await repo.forgetDeleter(event.profileId);
 }

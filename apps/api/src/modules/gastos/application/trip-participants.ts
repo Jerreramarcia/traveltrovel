@@ -25,10 +25,14 @@ export interface TripParticipants {
   roleOf(tripId: string, profileId: string): Promise<TripRole | null>;
   /** Todas las personas del viaje, también las que salieron, por `joinedAt` ascendente. */
   list(tripId: string): Promise<ParticipantInfo[]>;
-  tripInfo(tripId: string): Promise<{ name: string; currency: Currency } | null>;
+  /** `timeZone`: zona IANA del destino; con ella se mira el día de un gasto repetido. */
+  tripInfo(tripId: string): Promise<{ name: string; currency: Currency; timeZone: string } | null>;
   /** Ids de participante de una cuenta en todos sus viajes, también de los que salió (exportación). */
   participantIdsOf(profileId: string): Promise<string[]>;
 }
+
+/** El nombre de quien ya no está o no se encuentra: nunca se enseña un id. */
+export const FORMER_MEMBER = "Antiguo miembro";
 
 /** Nombre y estado de cada persona, para pintar un gasto o un pago. */
 export class PeopleIndex {
@@ -49,7 +53,14 @@ export class PeopleIndex {
   }
 
   name(id: string): string {
-    return this.byId.get(id)?.name ?? "Antiguo miembro";
+    return this.byId.get(id)?.name ?? FORMER_MEMBER;
+  }
+
+  /** El nombre de la persona del viaje con esa cuenta, o «Antiguo miembro». */
+  nameOfProfile(profileId: string | null): string {
+    const found =
+      profileId === null ? undefined : this.people.find((p) => p.profileId === profileId);
+    return found?.name ?? FORMER_MEMBER;
   }
 }
 
@@ -57,6 +68,7 @@ export type TripAccess = {
   role: TripRole;
   tripName: string;
   currency: Currency;
+  timeZone: string;
   people: PeopleIndex;
   /** La persona que pregunta, como participante. */
   me: ParticipantInfo;
@@ -87,5 +99,12 @@ export async function loadAccess(
   const people = new PeopleIndex(await participants.list(tripId));
   const me = people.people.find((p) => p.profileId === profileId && p.leftAt === null);
   if (!me) throw notFound();
-  return { role, tripName: info.name, currency: info.currency, people, me };
+  return {
+    role,
+    tripName: info.name,
+    currency: info.currency,
+    timeZone: info.timeZone,
+    people,
+    me,
+  };
 }

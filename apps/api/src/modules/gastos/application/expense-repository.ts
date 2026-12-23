@@ -1,4 +1,4 @@
-import type { Expense, Settlement } from "../domain/expense.js";
+import type { Expense, ExpenseTombstone, Settlement } from "../domain/expense.js";
 
 /** Tipos de un día: EUR como base, valores en texto (decimal con 12 decimales). */
 export type StoredRates = {
@@ -8,17 +8,28 @@ export type StoredRates = {
 };
 
 export interface ExpenseRepository {
-  /** Guarda el gasto con sus partes. */
-  insertExpense(e: Expense): Promise<void>;
-  /** Actualiza el gasto y reemplaza sus partes, todo en la misma transacción. */
+  /**
+   * Guarda el gasto con sus partes y devuelve `true`; si ya hay un gasto con ese id, no escribe
+   * nada y devuelve `false` (también si otra petición lo acaba de guardar).
+   */
+  insertExpense(e: Expense): Promise<boolean>;
+  /** Actualiza el gasto (con la `version` que trae) y reemplaza sus partes, todo junto. */
   updateExpense(e: Expense): Promise<void>;
-  /** Borra el gasto y, en cascada, sus partes. */
-  deleteExpense(id: string): Promise<void>;
-  findExpense(id: string): Promise<Expense | null>;
+  /** Borra el gasto (y, en cascada, sus partes) y deja su lápida, todo junto. */
+  deleteExpense(tombstone: ExpenseTombstone): Promise<void>;
+  /**
+   * Con `lock`, dentro de una transacción, bloquea la fila hasta el final: otra edición o borrado
+   * del mismo gasto espera y luego lee lo que esta dejó.
+   */
+  findExpense(id: string, options?: { lock?: boolean }): Promise<Expense | null>;
+  findTombstone(id: string): Promise<ExpenseTombstone | null>;
+  /** Quita una cuenta borrada de las lápidas de los gastos que borró. */
+  forgetDeleter(profileId: string): Promise<void>;
   /** Del más reciente al más antiguo (`spentAt` descendente, luego `createdAt` descendente). */
   listExpenses(tripId: string): Promise<Expense[]>;
 
-  insertSettlement(s: Settlement): Promise<void>;
+  /** Como `insertExpense`: `false` si ya hay un pago con ese id. */
+  insertSettlement(s: Settlement): Promise<boolean>;
   deleteSettlement(id: string): Promise<void>;
   findSettlement(id: string): Promise<Settlement | null>;
   /** Del más antiguo al más reciente. */
@@ -26,7 +37,7 @@ export interface ExpenseRepository {
 
   /** `true` si el viaje tiene algún gasto o algún pago. */
   hasActivity(tripId: string): Promise<boolean>;
-  /** Borra gastos, partes, pagos y recordatorios del viaje. */
+  /** Borra gastos, partes, lápidas, pagos y recordatorios del viaje. */
   deleteTripData(tripId: string): Promise<void>;
 
   /**

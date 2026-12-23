@@ -91,6 +91,7 @@ export function summaryFixture(overrides: Partial<ExpensesSummary> = {}): Expens
   const person = { participantId: ME_ID, name: "Juanma", active: true };
   const base = {
     tripId: TRIP_ID,
+    version: 1,
     category: "food" as const,
     rate: null,
     rateDate: null,
