@@ -13,6 +13,7 @@ export default defineConfig({
     "notificaciones",
     "gastos",
     "cartera",
+    "medios",
   ],
   dbCredentials: { url: process.env.DATABASE_URL ?? "" },
 });

@@ -29,6 +29,7 @@ function identidadDeps() {
     receiptOcr: identidad.receiptOcr,
     timeZones: identidad.timeZones,
     bookingRepository: identidad.bookingRepository,
+    photoRepository: identidad.photoRepository,
     fileStorage: identidad.fileStorage,
   };
 }
