@@ -28,6 +28,7 @@ function identidadDeps() {
     exchangeRates: identidad.exchangeRates,
     receiptOcr: identidad.receiptOcr,
     timeZones: identidad.timeZones,
+    fileStorage: identidad.fileStorage,
   };
 }
 

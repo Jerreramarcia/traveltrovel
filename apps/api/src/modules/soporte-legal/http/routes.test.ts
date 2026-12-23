@@ -34,6 +34,7 @@ function setup() {
     exchangeRates: identidad.exchangeRates,
     receiptOcr: identidad.receiptOcr,
     timeZones: identidad.timeZones,
+    fileStorage: identidad.fileStorage,
     now: () => identidad.clock.now,
   });
   const call = async (

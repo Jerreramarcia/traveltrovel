@@ -6,6 +6,8 @@
   "compatibility_flags": ["nodejs_compat"],
   // Workers AI: lee los tickets de `gastos` (los bindings no se heredan: cada entorno declara el suyo).
   "ai": { "binding": "AI" },
+  // Ficheros de reservas y fotos (R2); en `wrangler dev` es un R2 simulado en local.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "traveltrovel-files-local" }],
   // Local (`wrangler dev`): Neon Auth de la rama staging, que admite `Origin: http://localhost`.
   // Los secretos AUTH_ADMIN_EMAIL, AUTH_ADMIN_PASSWORD y AUTH_STATE_SECRET van en .dev.vars (ver .env.example).
   "vars": {
@@ -43,6 +45,7 @@
     "staging": {
       "name": "app-api-staging",
       "ai": { "binding": "AI" },
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "traveltrovel-files-staging" }],
       "vars": {
         "ENVIRONMENT": "staging",
         "NEON_AUTH_URL": "https://ep-round-math-bgztw49p.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth",
@@ -77,6 +80,7 @@
     "production": {
       "name": "app-api-production",
       "ai": { "binding": "AI" },
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "traveltrovel-files-production" }],
       "vars": {
         "ENVIRONMENT": "production",
         "NEON_AUTH_URL": "https://ep-late-dawn-bgie257w.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth",

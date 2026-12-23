@@ -43,6 +43,7 @@ import { uuidv7 } from "./platform/uuid.js";
 import type { Config } from "./platform/config.js";
 import { notFound, onError } from "./platform/errors.js";
 import type { EventBus } from "./platform/events.js";
+import type { FileStorage } from "./platform/file-storage.js";
 import type { RateLimiter } from "./platform/rate-limit.js";
 import { defaultHook } from "./platform/validation.js";
 import type { ErrorReporter, Logger } from "./platform/observability.js";
@@ -68,6 +69,8 @@ export type AppDeps = {
   expenseRepository: ExpenseRepository;
   exchangeRates: ExchangeRates;
   receiptOcr: ReceiptOcr;
+  /** Ficheros de reservas y fotos (R2); aún sin módulos que lo usen. */
+  fileStorage: FileStorage;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
   tripExpenses?: TripExpenses;
   /** Reloj en ms; solo lo sustituyen los tests. */

@@ -23,6 +23,7 @@ import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import type { ProfileIdResolver } from "./modules/identidad/index.js";
 import type { Config } from "./platform/config.js";
 import { createEventBus, type EventBus } from "./platform/events.js";
+import { InMemoryFileStorage } from "./platform/in-memory-file-storage.js";
 import { InMemoryRateLimiter, type RateLimiter } from "./platform/rate-limit.js";
 
 export const TEST_STATE_SECRET = "0123456789abcdef0123456789abcdef";
@@ -67,6 +68,7 @@ export type TestIdentidad = {
   exchangeRates: InMemoryExchangeRates;
   receiptOcr: InMemoryReceiptOcr;
   timeZones: TimeZoneLookup;
+  fileStorage: InMemoryFileStorage;
   clock: { now: number };
 };
 
@@ -103,6 +105,7 @@ export function testIdentidad(): TestIdentidad {
       date: "2026-12-19",
     }),
     timeZones: new LocalTimeZoneLookup(),
+    fileStorage: new InMemoryFileStorage(),
     clock,
   };
 }
