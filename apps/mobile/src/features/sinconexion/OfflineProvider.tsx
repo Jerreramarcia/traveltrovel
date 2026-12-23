@@ -10,6 +10,7 @@ import { connectQueryNetwork, getNetwork, useIsOnline, useIsWifi } from "./netwo
 import {
   accountSignedOut,
   CACHE_MAX_AGE,
+  CACHE_SCHEMA_VERSION,
   createPersister,
   dehydrateOptions,
   forgetMissingTrips,
@@ -34,13 +35,10 @@ import { type OfflineSources, prefetchOfflineTrips } from "./prefetch";
 export function OfflineProvider({
   children,
   sources,
-  buster = "",
 }: {
   children: ReactNode;
   /** Lo que se baja por adelantado (lo compone la raíz de la app). Sin él, no se baja nada. */
   sources?: OfflineSources;
-  /** Versión de la app: una caché de otra versión se descarta. */
-  buster?: string;
 }) {
   const queryClient = useQueryClient();
   // Antes de pintar nada que consulte: lo guardado no se recoge de la memoria a los 5 minutos.
@@ -78,6 +76,8 @@ export function OfflineProvider({
     let active = true;
     let unsubscribe: () => void = () => undefined;
     const persister = createPersister(profileId);
+    // Una caché con otra forma de lo guardado se descarta (nunca por la versión de la app).
+    const buster = CACHE_SCHEMA_VERSION;
     const options = { queryClient, persister, maxAge: CACHE_MAX_AGE, buster, dehydrateOptions };
     void persistQueryClientRestore(options)
       .catch(() => undefined)
@@ -91,7 +91,7 @@ export function OfflineProvider({
       unsubscribe();
       persister.close();
     };
-  }, [status, profileId, queryClient, buster]);
+  }, [status, profileId, queryClient]);
 
   const ready = profileId !== null && restored === profileId;
 

@@ -122,6 +122,8 @@ function Form({ trip, booking }: { trip: Trip; booking?: Booking }) {
 
   // Una reserva del grupo que ya era del grupo se puede seguir guardando así.
   const groupAllowed = shareable || booking?.visibility === "group";
+  // La reserva de otra persona no se puede hacer privada (el servidor responde 403).
+  const privateAllowed = booking === undefined || booking.mine;
   const roomForFiles = files.length < BOOKING_MAX_FILES;
 
   const addFile = (file: LocalFile, label: string) => {
@@ -506,13 +508,15 @@ function Form({ trip, booking }: { trip: Trip; booking?: Booking }) {
             }}
           />
         ) : null}
-        <RadioRow
-          label={t("cartera.form.private")}
-          checked={!groupAllowed || visibility === "private"}
-          onPress={() => {
-            setVisibility("private");
-          }}
-        />
+        {privateAllowed ? (
+          <RadioRow
+            label={t("cartera.form.private")}
+            checked={!groupAllowed || visibility === "private"}
+            onPress={() => {
+              setVisibility("private");
+            }}
+          />
+        ) : null}
         {groupAllowed ? null : (
           <NativeText style={styles.hint}>{t("cartera.form.privateOnly")}</NativeText>
         )}

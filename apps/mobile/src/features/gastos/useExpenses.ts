@@ -1,5 +1,5 @@
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useTravelers } from "../grupo";
 import { useSession } from "../identidad";
@@ -235,9 +235,16 @@ export type ChangeResult =
   { ok: true; queued: boolean } | { ok: false; status: number; code?: string };
 
 /**
+ * Sin respuesta (estado 0), 408 o 5xx: la petición pudo llegar al caso de uso y hacerse. 429 no: el
+ * límite se aplica antes.
+ */
+const mayHaveLanded = (status: number) => status === 0 || status === 408 || status >= 500;
+
+/**
  * Hace un cambio de gastos o pagos. Sin red, o con cambios anteriores aún en la cola (tienen que
  * llegar antes), va a la cola. Con red se envía con el id y la versión, y la respuesta se trata
- * como al sincronizar: si la red cae (estado 0) va a la cola; un repetido, un gasto que otra
+ * como al sincronizar: si la red cae (estado 0) o el servidor falla (408, 5xx) va a la cola como
+ * enviado; un repetido, un gasto que otra
  * persona cambió o borró quedan en «Cambios por revisar»; un rechazo vuelve como error.
  */
 function useChange(tripId: string) {
@@ -256,7 +263,7 @@ function useChange(tripId: string) {
       // Borrar algo que otra persona ya borró: queda borrado, que es lo que se quería.
       const alreadyGone = entry.kind === "deleteExpense" && !result.ok && result.status === 410;
       const outcome = alreadyGone ? classify({ ok: true, data: undefined }) : classify(result);
-      if (outcome.type === "wait" && outcome.status === 0) {
+      if (outcome.type === "wait" && mayHaveLanded(outcome.status)) {
         // Puede haber llegado: si al reenviarla choca su id, se reenvía como edición.
         await enqueue(profileId, { ...entry, attempted: true });
         return { ok: true, queued: true };
@@ -289,13 +296,17 @@ function useChange(tripId: string) {
   );
 }
 
-/** Apunta un gasto con un id nuevo del móvil (reenviarlo no lo duplica). */
+/**
+ * Apunta un gasto con un id nuevo del móvil, uno por formulario montado: volver a pulsar tras un
+ * error manda el mismo id (reenviarlo no lo duplica).
+ */
 export function useCreateExpense(tripId: string) {
   const change = useChange(tripId);
+  const [id] = useState(uuidv7);
   return useCallback(
     async (body: ExpenseInput) =>
-      await change({ tripId, kind: "createExpense", targetId: body.id ?? uuidv7(), payload: body }),
-    [change, tripId],
+      await change({ tripId, kind: "createExpense", targetId: body.id ?? id, payload: body }),
+    [change, tripId, id],
   );
 }
 
@@ -324,18 +335,22 @@ export function useDeleteExpense(tripId: string, expenseId: string, baseVersion:
   );
 }
 
-/** Registra un pago con un id nuevo del móvil y la hora en que se registró. */
+/**
+ * Registra un pago con un id nuevo del móvil (uno por formulario montado, como al apuntar un gasto)
+ * y la hora en que se registró.
+ */
 export function useCreateSettlement(tripId: string) {
   const change = useChange(tripId);
+  const [id] = useState(uuidv7);
   return useCallback(
     async (body: Omit<SettlementInput, "id" | "recordedAt">) =>
       await change({
         tripId,
         kind: "recordSettlement",
-        targetId: uuidv7(),
+        targetId: id,
         payload: { ...body, recordedAt: new Date().toISOString() },
       }),
-    [change, tripId],
+    [change, tripId, id],
   );
 }
 

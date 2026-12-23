@@ -158,6 +158,27 @@ describe("ReviewChangesScreen: repetido", () => {
     expect(await outboxOf()).toEqual([]);
   });
 
+  it("«Borrar el mío» descarta la edición retenida detrás y borra sobre la versión creada", async () => {
+    const calls = serve({
+      [`PUT ${base}/gastos/${NEW_EXPENSE}`]: () => reply(200, expenseFixture({ version: 2 })),
+      [`DELETE ${base}/gastos/${NEW_EXPENSE}`]: () => reply(204),
+    });
+    await queue(create, { reason: "duplicate", otherIds: [OTHER_EXPENSE] });
+    // Una edición del gasto recién creado, retenida detrás del aviso.
+    await enqueue(PROFILE_ID, { ...edit(1), targetId: NEW_EXPENSE });
+    await render();
+    await press("Borrar el mío");
+    await waitFor(async () => {
+      expect(await outboxOf()).toEqual([]);
+    });
+    // Sin PUT inútil; el borrado va sobre la versión 1: si otra persona lo editó, 409 y se pregunta.
+    expect(
+      calls
+        .filter((call) => call.key.endsWith(NEW_EXPENSE))
+        .map((call) => `${call.key}${call.search}`),
+    ).toEqual([`DELETE ${base}/gastos/${NEW_EXPENSE}?baseVersion=1`]);
+  });
+
   it("«Son distintos» quita el aviso sin llamar a la API", async () => {
     const calls = serve();
     await queue(create, { reason: "duplicate", otherIds: [OTHER_EXPENSE] });

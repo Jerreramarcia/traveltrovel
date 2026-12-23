@@ -28,6 +28,9 @@ export function lastIntentIsDelete(entries: OutboxEntry[], entry: OutboxEntry): 
   return entry.kind === "deleteExpense" || later.at(-1)?.kind === "deleteExpense";
 }
 
+/** Versión de un gasto recién creado. */
+const CREATED_VERSION = 1;
+
 export type ReviewActions = {
   /** `changed` de una edición: reenviarla sobre la versión de la otra persona. */
   keepMine: (entry: OutboxEntry) => Promise<void>;
@@ -87,13 +90,19 @@ export function useReviewActions(): ReviewActions {
         await invalidate(queryClient, entry.tripId);
       }),
       deleteMine: run(async (profile, entry) => {
+        // Lo que iba detrás para lo mismo (p. ej. una edición retenida) sobra: se va a borrar. El
+        // borrado va sobre la versión creada (la 1): si otra persona lo editó desde entonces, 409 y
+        // se pregunta en vez de borrar su cambio.
         await resolveReview(profile, entry.seq, {
-          dependents: false,
-          append: {
-            tripId: entry.tripId,
-            kind: entry.kind === "recordSettlement" ? "undoSettlement" : "deleteExpense",
-            targetId: entry.targetId,
-          },
+          append:
+            entry.kind === "recordSettlement"
+              ? { tripId: entry.tripId, kind: "undoSettlement", targetId: entry.targetId }
+              : {
+                  tripId: entry.tripId,
+                  kind: "deleteExpense",
+                  targetId: entry.targetId,
+                  baseVersion: CREATED_VERSION,
+                },
         });
       }),
       different: run(async (profile, entry) => {

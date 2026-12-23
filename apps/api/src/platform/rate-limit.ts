@@ -1,3 +1,9 @@
+/**
+ * `Retry-After` de toda respuesta `RATE_LIMITED`: el periodo de los bindings de Workers, al que se
+ * escalan todas las políticas (ver `createWorkersRateLimiter`).
+ */
+export const RATE_LIMIT_RETRY_AFTER_SECONDS = 60;
+
 /** Límite de peticiones por clave: `allowed` es falso cuando la clave ya agotó su cupo. */
 export interface RateLimiter {
   hit(key: string, limit: number, windowSeconds: number): Promise<{ allowed: boolean }>;

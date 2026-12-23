@@ -5047,7 +5047,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description TOO_MANY_PHOTOS (más de 1.000 por viaje) o PHOTO_HAS_METADATA (segmento APP1 Exif) */
+                /** @description TOO_MANY_PHOTOS (más de 1.000 por viaje) o PHOTO_HAS_METADATA (segmento APP1 Exif o XMP, o APP13 IPTC) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -6266,7 +6266,10 @@ export interface components {
             method: components["schemas"]["SettlementMethod"];
             /** Format: uuid */
             id?: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Como mucho 1 día por delante de la hora del servidor
+             */
             recordedAt?: string;
         };
         TripRates: {

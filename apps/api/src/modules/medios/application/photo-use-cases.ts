@@ -1,7 +1,6 @@
 import { TRIP_MAX_PHOTOS } from "@app/contracts";
-import { daysBetween, DomainError } from "@app/shared";
+import { daysBetween, DomainError, inspectJpegMetadata } from "@app/shared";
 import type { FileStorage } from "../../../platform/file-storage.js";
-import { inspectJpegMetadata } from "../../../platform/upload.js";
 import {
   checkPlacement,
   checkTakenAt,
@@ -181,7 +180,10 @@ async function replayOrConflict(
   return viewOf(deps, existing, profileId);
 }
 
-/** Lo que no se puede recorrer se trata como si llevara metadatos: nunca se guarda. */
+/**
+ * Exif o XMP (APP1) o IPTC (APP13) en la foto o en la miniatura: 422. Lo que no se puede recorrer se
+ * trata como si llevara metadatos: nunca se guarda.
+ */
 function checkNoMetadata(files: PhotoFiles): void {
   for (const bytes of [files.image, files.thumb]) {
     if (inspectJpegMetadata(new Uint8Array(bytes)) !== "none") throw hasMetadata();
@@ -253,8 +255,9 @@ export async function uploadPhoto(
     throw error;
   }
   if (outcome.inserted) return viewOf(deps, photo, profileId);
-  // La fila es de otra petición y apunta a sus claves: lo subido aquí sobra.
-  await discard();
+  // La fila es de otra petición y apunta a sus claves: lo subido aquí sobra. Si no se puede borrar,
+  // la respuesta no cambia (lo guardado es de la otra petición).
+  await discard().catch(() => undefined);
   if (!outcome.existing) throw idConflict();
   return replayOrConflict(deps, outcome.existing, profileId, tripId, input, files);
 }

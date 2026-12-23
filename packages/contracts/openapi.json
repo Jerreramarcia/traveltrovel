@@ -3769,7 +3769,8 @@
           },
           "recordedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Como mucho 1 día por delante de la hora del servidor"
           }
         },
         "required": [
@@ -4609,11 +4610,13 @@
           },
           "width": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 65535
           },
           "height": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 65535
           },
           "image": {
             "type": "string",
@@ -10082,7 +10085,7 @@
             }
           },
           "422": {
-            "description": "TOO_MANY_PHOTOS (más de 1.000 por viaje) o PHOTO_HAS_METADATA (segmento APP1 Exif)",
+            "description": "TOO_MANY_PHOTOS (más de 1.000 por viaje) o PHOTO_HAS_METADATA (segmento APP1 Exif o XMP, o APP13 IPTC)",
             "content": {
               "application/json": {
                 "schema": {

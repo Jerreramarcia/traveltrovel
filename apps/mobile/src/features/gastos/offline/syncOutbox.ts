@@ -39,8 +39,9 @@ const isTransient = (status: number) =>
   status === 0 || status === 401 || status === 408 || status === 429 || status >= 500;
 
 /**
- * Veces seguidas que un cambio puede fallar por el servidor (5xx, 429, 408) antes de pasar a
- * «Cambios por revisar» como rechazado: un cambio nunca bloquea la cola para siempre.
+ * Veces seguidas que un cambio puede fallar por el servidor (5xx, 408) antes de pasar a «Cambios
+ * por revisar» como rechazado: un cambio nunca bloquea la cola para siempre. Un 429 no cuenta: es
+ * el límite de escrituras, no un fallo del cambio.
  */
 export const MAX_TRANSIENT_FAILURES = 5;
 
@@ -115,6 +116,11 @@ export type SyncOptions = {
   queryClient?: QueryClient;
   /** Se consulta antes de cada envío: si devuelve false, la cola se para. */
   isActive?: () => boolean;
+  /**
+   * La cola se paró por el límite de escrituras (429): quien la envía la reanuda pasados
+   * `retryAfter` segundos (los de `Retry-After`, si la respuesta los trae).
+   */
+  onRateLimited?: (retryAfter: number | undefined) => void;
 };
 
 /** ¿`current` es lo que pide `input`? (una edición propia que ya llegó). */
@@ -190,7 +196,7 @@ function ownLanded(
 async function deliver(
   profileId: string,
   entry: OutboxEntry,
-  queryClient: QueryClient | undefined,
+  { queryClient, onRateLimited }: SyncOptions,
 ): Promise<"next" | "stop"> {
   let sent: OutboxEntry = entry;
   let result = await sendEntry(entry);
@@ -217,10 +223,18 @@ async function deliver(
       });
       return "stop";
     }
+    if (outcome.status === 429) {
+      // El límite se aplica antes del caso de uso: no llegó, y no cuenta como fallo.
+      await updateOutboxEntry(profileId, entry.seq, { status: "pending" });
+      onRateLimited?.(result.ok ? undefined : result.retryAfter);
+      return "stop";
+    }
+    // 408 y 5xx: la petición pudo llegar al caso de uso y hacerse aunque la respuesta sea un error.
     const failures = (entry.failures ?? 0) + 1;
     if (failures >= MAX_TRANSIENT_FAILURES) {
       await updateOutboxEntry(profileId, entry.seq, {
         status: "review",
+        attempted: true,
         failures,
         review: {
           reason: "rejected",
@@ -230,7 +244,7 @@ async function deliver(
       });
       return "next";
     }
-    await updateOutboxEntry(profileId, entry.seq, { status: "pending", failures });
+    await updateOutboxEntry(profileId, entry.seq, { status: "pending", attempted: true, failures });
     return "stop";
   }
   if (outcome.type === "review") {
@@ -265,7 +279,8 @@ async function deliver(
   return "next";
 }
 
-async function run(profileId: string, { queryClient, isActive }: SyncOptions): Promise<void> {
+async function run(profileId: string, options: SyncOptions): Promise<void> {
+  const { queryClient, isActive } = options;
   const touched = new Map<string, Set<string>>();
   for (;;) {
     if (isActive?.() === false) break;
@@ -276,7 +291,7 @@ async function run(profileId: string, { queryClient, isActive }: SyncOptions): P
     if (entry === null) break;
     let next: "next" | "stop" | undefined;
     try {
-      next = await deliver(profileId, entry, queryClient);
+      next = await deliver(profileId, entry, options);
     } finally {
       // Algo falló a mitad (p. ej. el almacén): nunca se queda «enviando». Puede haber llegado.
       if (next === undefined) {
@@ -306,8 +321,9 @@ const runs = new Map<string, Promise<void>>();
 
 /**
  * Envía la cola de una cuenta: en orden de `seq`, uno a uno. Un fallo de red (estado 0) o pasajero
- * para y deja el resto; un fallo pasajero del servidor que se repite `MAX_TRANSIENT_FAILURES` veces
- * pasa a revisión y deja seguir. 2xx quita la entrada (o la deja por revisar si puede ser
+ * para y deja el resto; un fallo pasajero del servidor (408, 5xx) marca la entrada como enviada
+ * (pudo hacerse) y, si se repite `MAX_TRANSIENT_FAILURES` veces, pasa a revisión y deja seguir; un
+ * 429 para sin contar como fallo y avisa con `onRateLimited`. 2xx quita la entrada (o la deja por revisar si puede ser
  * repetida); 409 `EXPENSE_CHANGED`, 410, 503 `RATES_UNAVAILABLE` y los rechazos (403, 404, 409
  * `ID_CONFLICT`, validación) quedan por revisar. Dos llamadas seguidas se encadenan: nunca se envía
  * lo mismo dos veces a la vez.

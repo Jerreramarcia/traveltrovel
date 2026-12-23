@@ -184,7 +184,11 @@ export const SettlementInputSchema = z
     amountMinor: z.number().int().min(1).max(MAX_INPUT_MINOR),
     method: SettlementMethodSchema,
     id: z.uuid().optional(),
-    recordedAt: z.iso.datetime().optional(),
+    // Como mucho 1 día por delante de la hora del servidor (si no, 400): lo comprueba la API.
+    recordedAt: z.iso
+      .datetime()
+      .optional()
+      .openapi({ description: "Como mucho 1 día por delante de la hora del servidor" }),
   })
   .openapi("SettlementInput");
 export type SettlementInput = z.infer<typeof SettlementInputSchema>;

@@ -225,6 +225,29 @@ describe("settlements: client ids, recordedAt and possible duplicates", () => {
     ).toBe("409 ID_CONFLICT");
   });
 
+  it("recordedAt more than 1 day ahead of now is 400 INVALID_REQUEST (a clock off by hours is fine)", async () => {
+    const ctx = await withDebts();
+    const profile = ctx.luis.profileId as string;
+    const now = ctx.deps.now().getTime();
+    expect(
+      await code(
+        recordSettlement(ctx.deps, profile, TRIP_ID, {
+          ...body(ctx),
+          recordedAt: new Date(now + 24 * HOUR + 1000),
+        }),
+      ),
+    ).toBe("400 INVALID_REQUEST");
+    expect(await ctx.repo.listSettlements(TRIP_ID)).toEqual([]);
+    expect(
+      await code(
+        recordSettlement(ctx.deps, profile, TRIP_ID, {
+          ...body(ctx),
+          recordedAt: new Date(now + 24 * HOUR),
+        }),
+      ),
+    ).toBe("ok");
+  });
+
   it("without recordedAt it is now; a retry without it is still the same payment", async () => {
     const ctx = await withDebts();
     const profile = ctx.luis.profileId as string;

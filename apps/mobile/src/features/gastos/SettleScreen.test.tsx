@@ -208,4 +208,41 @@ describe("SettleScreen", () => {
       },
     ]);
   });
+
+  it("a 5xx after it may have arrived waits in the queue as sent (attempted)", async () => {
+    serve({ [`POST ${base}/pagos`]: () => apiError(504, "GATEWAY_TIMEOUT") });
+    await renderApp(<SettleScreen tripId={TRIP_ID} from={ANA_ID} to={ME_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Marcar como pagado" }));
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalled();
+    });
+    expect(await outboxOf()).toMatchObject([
+      { kind: "recordSettlement", status: "pending", attempted: true },
+    ]);
+  });
+
+  it("trying again by hand after an error sends the same payment id (no repeated payment)", async () => {
+    let first = true;
+    const calls = serve({
+      [`POST ${base}/pagos`]: () => {
+        if (!first) return reply(201, {});
+        first = false;
+        return apiError(403, "FORBIDDEN");
+      },
+    });
+    await renderApp(<SettleScreen tripId={TRIP_ID} from={ANA_ID} to={ME_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Marcar como pagado" }));
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === `POST ${base}/pagos`)).toHaveLength(1);
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Marcar como pagado" }));
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalled();
+    });
+    const ids = calls
+      .filter((c) => c.key === `POST ${base}/pagos`)
+      .map((c) => (c.body as { id: string }).id);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
 });

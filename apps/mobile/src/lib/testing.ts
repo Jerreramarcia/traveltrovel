@@ -1,7 +1,7 @@
 import { createApiClient } from "@app/contracts/client";
 import { act, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
-import { getApiClient } from "./api";
+import { getApiClient, getUploadClient } from "./api";
 import type { StoredSession } from "./session";
 
 // Utilidades de los tests de las pantallas de acceso. Requieren `jest.mock(".../lib/api")`.
@@ -57,6 +57,8 @@ export function installFakeApi(
     },
   });
   jest.mocked(getApiClient).mockReturnValue(client);
+  // Las subidas van por su propio cliente (otro plazo): aquí, el mismo falso servidor.
+  jest.mocked(getUploadClient).mockReturnValue(client);
   return calls;
 }
 

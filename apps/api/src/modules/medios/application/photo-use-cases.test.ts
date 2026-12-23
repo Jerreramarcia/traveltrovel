@@ -1,4 +1,5 @@
 import { TRIP_MAX_PHOTOS } from "@app/contracts";
+import { jpegIos, jpegIosStripped, jpegIptc, jpegXmp } from "@app/shared/testing";
 import { describe, expect, it, vi } from "vitest";
 import {
   exifJpeg,
@@ -83,13 +84,19 @@ describe("uploadPhoto", () => {
     expect(storage.keys()).toEqual([]);
   });
 
-  it("una foto o una miniatura con Exif, o que no se puede recorrer, da 422 PHOTO_HAS_METADATA y no guarda nada", async () => {
+  it("una foto o una miniatura con Exif, XMP o IPTC, o que no se puede recorrer, da 422 PHOTO_HAS_METADATA y no guarda nada", async () => {
     const { deps, tom, storage, repo } = setupMedios();
     const unreadable = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x01, 0xff, 0xda]).buffer;
+    const buffer = (bytes: Uint8Array) => bytes.slice().buffer;
     const cases = [
       { image: exifJpeg(), thumb: jpegOf(64) },
       { image: jpegOf(64), thumb: exifJpeg() },
       { image: unreadable, thumb: jpegOf(64) },
+      { image: buffer(jpegIos()), thumb: jpegOf(64) },
+      { image: buffer(jpegXmp()), thumb: jpegOf(64) },
+      { image: jpegOf(64), thumb: buffer(jpegXmp()) },
+      { image: buffer(jpegIptc()), thumb: jpegOf(64) },
+      { image: jpegOf(64), thumb: buffer(jpegIptc()) },
     ];
     for (const f of cases) {
       const input = photoInput();
@@ -98,6 +105,16 @@ describe("uploadPhoto", () => {
       expect(await repo.find(input.id)).toBeNull();
     }
     expect(storage.keys()).toEqual([]);
+  });
+
+  it("la foto de iOS sin metadatos (JFIF y perfil ICC) se guarda", async () => {
+    const { deps, tom } = setupMedios();
+    const clean = jpegIosStripped().slice().buffer;
+    const photo = await uploadPhoto(deps, tom, TRIP_ID, photoInput(), {
+      image: clean,
+      thumb: clean,
+    });
+    expect(photo.mine).toBe(true);
   });
 
   it("takenAt con forma buena pero fecha que no existe: 400 INVALID_REQUEST", async () => {
@@ -203,6 +220,17 @@ describe("uploadPhoto", () => {
     ]);
     expect(b).toEqual(a);
     expect(storage.keys()).toHaveLength(2);
+  });
+
+  it("quien pierde la carrera responde aunque no pueda borrar lo que subió (R2 falla)", async () => {
+    const { deps, tom, storage } = setupMedios();
+    vi.spyOn(storage, "delete").mockRejectedValue(new Error("R2 no responde"));
+    const input = photoInput();
+    const [a, b] = await Promise.all([
+      uploadPhoto(deps, tom, TRIP_ID, input, files(5)),
+      uploadPhoto(deps, tom, TRIP_ID, input, files(5)),
+    ]);
+    expect(b).toEqual(a);
   });
 
   it("si la transacción falla, borra lo subido", async () => {

@@ -1,5 +1,5 @@
 import type { ImagePickerAsset } from "expo-image-picker";
-import { apiBaseUrl } from "../../lib/api";
+import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
 import { installFakeApi, reply } from "../../lib/testing";
 import { uploadPhoto } from "./api";
 import { photoFixture, PHOTO_A, STOP_FUSHIMI, TRIP_ID, tripFixture } from "./testing";
@@ -7,7 +7,14 @@ import { pickedPhoto, uploadPickedPhoto } from "./upload";
 
 jest.mock("../../lib/api");
 jest.mock("expo-file-system", () => ({
-  File: jest.fn().mockImplementation(() => ({ size: 1000 })),
+  File: jest.fn().mockImplementation(() => ({
+    size: 1000,
+    bytes: () =>
+      Promise.resolve(
+        jest.requireActual<typeof import("@app/shared/testing")>("@app/shared/testing").jpegIos(),
+      ),
+    write: () => Promise.resolve(),
+  })),
 }));
 
 type Mock = { saveAsync: jest.Mock };
@@ -45,6 +52,9 @@ describe("uploadPhoto", () => {
     });
     expect(result.ok).toBe(true);
     expect(calls.map((call) => call.key)).toEqual([`POST ${base}/fotos`]);
+    // Por el cliente de subidas, con su propio plazo (más largo).
+    expect(getUploadClient).toHaveBeenCalledTimes(1);
+    expect(getApiClient).not.toHaveBeenCalled();
     expect(append.mock.calls.map(([key]) => key)).toEqual([
       "id",
       "takenAt",

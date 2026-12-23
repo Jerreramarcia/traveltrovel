@@ -166,6 +166,9 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
     "Content-Length": String(file.size),
     "Cache-Control": FILE_CACHE_CONTROL,
     ETag: `"${file.id}"`,
+    // Siempre un JPEG ya comprobado: el cliente no debe adivinar otro tipo. Se ve en la app.
+    "X-Content-Type-Options": "nosniff",
+    "Content-Disposition": "inline",
   });
   app.openapi(getPhotoImageRoute, async (c) => {
     const { tripId, photoId } = c.req.valid("param");

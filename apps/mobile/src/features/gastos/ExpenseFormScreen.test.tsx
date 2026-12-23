@@ -473,6 +473,45 @@ describe("ExpenseFormScreen · offline and conflicts", () => {
     ]);
   });
 
+  it("a 408 or 5xx while saving may have arrived: it goes to the queue as sent (attempted)", async () => {
+    serve({ [`POST ${base}/gastos`]: () => apiError(502, "BAD_GATEWAY") });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("10,00");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/gastos`);
+    });
+    expect(await outboxOf()).toMatchObject([
+      { kind: "createExpense", status: "pending", attempted: true },
+    ]);
+  });
+
+  it("saving again by hand after an error sends the same expense id (no repeated expense)", async () => {
+    let first = true;
+    const calls = serve({
+      [`POST ${base}/gastos`]: () => {
+        if (!first) return reply(201, expenseFixture());
+        first = false;
+        return apiError(403, "FORBIDDEN");
+      },
+    });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("10,00");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === `POST ${base}/gastos`)).toHaveLength(1);
+    });
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalled();
+    });
+    const ids = calls
+      .filter((c) => c.key === `POST ${base}/gastos`)
+      .map((c) => (c.body as { id: string }).id);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+
   it("an edit someone else changed meanwhile says so and waits in «Cambios por revisar»", async () => {
     const current = expenseFixture({ version: 5, description: "Té de Ana" });
     serve({

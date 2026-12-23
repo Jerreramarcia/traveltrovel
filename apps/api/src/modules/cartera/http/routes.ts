@@ -220,6 +220,9 @@ export function registerCarteraRoutes(app: OpenAPIHono, deps: CarteraRoutesDeps)
       "Content-Length": String(file.size),
       "Cache-Control": FILE_CACHE_CONTROL,
       ETag: `"${file.id}"`,
+      // El tipo es el detectado al subir: el cliente no debe adivinar otro. Se ve en la app.
+      "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": "inline",
     });
   });
 

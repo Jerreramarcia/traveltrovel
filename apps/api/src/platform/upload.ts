@@ -35,48 +35,6 @@ export function detectFileType(bytes: Uint8Array): UploadType | null {
   return null;
 }
 
-const EXIF_HEADER = [0x45, 0x78, 0x69, 0x66, 0x00, 0x00]; // "Exif\0\0"
-
-/**
- * Lo que dicen los segmentos de un JPEG antes de la imagen: `none` sin Exif, `exif` con un APP1
- * que empieza por `Exif\0\0` (la firma tiene que caber en el segmento), y `unreadable` si no se
- * pueden recorrer (no es JPEG, un marcador sin 0xFF o un segmento con longitud menor que 2). Una
- * foto `unreadable` se trata como si tuviera metadatos: lo que no se puede leer no se acepta.
- */
-export type JpegMetadata = "none" | "exif" | "unreadable";
-
-/** Recorre los segmentos hasta `SOS` (empiezan los datos de la imagen). */
-export function inspectJpegMetadata(bytes: Uint8Array): JpegMetadata {
-  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return "unreadable";
-  let i = 2;
-  while (i + 4 <= bytes.length) {
-    if (bytes[i] !== 0xff) return "unreadable";
-    const marker = bytes[i + 1] as number;
-    if (marker === 0xff) {
-      i += 1; // relleno
-      continue;
-    }
-    if (marker === 0xda) return "none"; // SOS
-    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
-      i += 2; // marcadores sin longitud
-      continue;
-    }
-    const length = ((bytes[i + 2] as number) << 8) | (bytes[i + 3] as number);
-    if (length < 2) return "unreadable";
-    if (marker === 0xe1 && length >= 2 + EXIF_HEADER.length) {
-      const start = i + 4;
-      if (EXIF_HEADER.every((b, k) => bytes[start + k] === b)) return "exif";
-    }
-    i += 2 + length;
-  }
-  return "none";
-}
-
-/** `true` solo si hay un APP1 `Exif` legible; para decidir si se acepta, `inspectJpegMetadata`. */
-export function jpegHasExif(bytes: Uint8Array): boolean {
-  return inspectJpegMetadata(bytes) === "exif";
-}
-
 /**
  * `bodyLimit` de Hono para una ruta de subida: corta el cuerpo antes de leerlo. Va como
  * middleware de la ruta, delante del handler que llama a `readUpload`, con el mismo tope.
