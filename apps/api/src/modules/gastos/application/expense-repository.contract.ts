@@ -220,6 +220,20 @@ export function describeExpenseRepositoryContract(
       expect(await repo.findExpense(keep.id)).toEqual(keep);
     });
 
+    it("deleteReceiptReads borra los contadores de ese perfil y no los de otros", async () => {
+      const repo = await setup();
+      const [gone, kept] = [nextId(), nextId()];
+      expect(await repo.incrementReceiptReads(gone, "2026-12-20", 1)).toBe(true);
+      expect(await repo.incrementReceiptReads(gone, "2026-12-21", 1)).toBe(true);
+      expect(await repo.incrementReceiptReads(kept, "2026-12-20", 1)).toBe(true);
+
+      await repo.deleteReceiptReads(gone);
+
+      expect(await repo.incrementReceiptReads(gone, "2026-12-20", 1)).toBe(true);
+      expect(await repo.incrementReceiptReads(gone, "2026-12-21", 1)).toBe(true);
+      expect(await repo.incrementReceiptReads(kept, "2026-12-20", 1)).toBe(false);
+    });
+
     it("touchReminder: true y luego false dentro de 24 h, y true a las 24 h y 1 ms", async () => {
       const repo = await setup();
       const [trip, debtor, creditor] = [nextId(), nextId(), nextId()];

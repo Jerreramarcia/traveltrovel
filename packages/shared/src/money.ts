@@ -81,7 +81,7 @@ export function sumByCurrency(items: (Money | null)[]): Money[] {
 const withThousands = (digits: string) => digits.replace(/\B(?=(\d{3})+$)/g, ".");
 
 /**
- * Importe escrito a mano a unidades menores. Acepta coma o punto como decimal y el otro como
+ * Importe escrito a mano a unidades menores. La parte entera no empieza por 0 salvo que sea exactamente 0. Acepta coma o punto como decimal y el otro como
  * separador de miles (`1.234,56`, `1,234.56`). Con 0 decimales, un punto y tres cifras
  * (`5.600`) es de miles. `null` si no es un número, si queda en 0 o menos o si tiene más
  * decimales que la divisa.
@@ -116,7 +116,10 @@ export function parseAmount(text: string, currency: Currency): number | null {
   if (groups.length > 1 && !(first.length <= 3 && rest.every((group) => group.length === 3))) {
     return null;
   }
-  if (!/^\d+$/.test(groups.join("")) || fraction.length > decimals) return null;
+  const digits = groups.join("");
+  if (!/^\d+$/.test(digits) || fraction.length > decimals) return null;
+  // Sin ceros a la izquierda: `007` o `0.500` en JPY (`0500`) son errores de tecleo.
+  if (/^0\d/.test(digits)) return null;
 
   const amountMinor = Number(groups.join("") + fraction.padEnd(decimals, "0"));
   return Number.isSafeInteger(amountMinor) && amountMinor > 0 ? amountMinor : null;

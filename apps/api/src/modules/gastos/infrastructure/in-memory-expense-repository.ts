@@ -130,6 +130,13 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
     return Promise.resolve(true);
   }
 
+  deleteReceiptReads(profileId: string): Promise<void> {
+    for (const key of this.state.receiptReads.keys()) {
+      if (key.startsWith(`${profileId}|`)) this.state.receiptReads.delete(key);
+    }
+    return Promise.resolve();
+  }
+
   releaseReceiptRead(profileId: string, day: string): Promise<void> {
     const key = `${profileId}|${day}`;
     const count = this.state.receiptReads.get(key) ?? 0;

@@ -45,6 +45,8 @@ export interface ExpenseRepository {
    * devuelve `true`, o `false` si ya llegó a `limit`.
    */
   incrementReceiptReads(profileId: string, day: string, limit: number): Promise<boolean>;
+  /** Borra los contadores de lecturas de ticket de una cuenta borrada. */
+  deleteReceiptReads(profileId: string): Promise<void>;
   /** Devuelve una lectura reservada con `incrementReceiptReads` (el proveedor falló). Nunca baja de 0. */
   releaseReceiptRead(profileId: string, day: string): Promise<void>;
 

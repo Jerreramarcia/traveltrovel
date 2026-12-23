@@ -234,6 +234,10 @@ export class DrizzleExpenseRepository implements ExpenseRepository {
     return rows.length > 0;
   }
 
+  async deleteReceiptReads(profileId: string): Promise<void> {
+    await this.db.delete(receiptReads).where(eq(receiptReads.profileId, profileId));
+  }
+
   async releaseReceiptRead(profileId: string, day: string): Promise<void> {
     await this.db
       .update(receiptReads)

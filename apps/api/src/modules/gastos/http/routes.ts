@@ -45,6 +45,7 @@ import {
   type SettlementView,
 } from "../application/settlement-use-cases.js";
 import { getBalances, getSummary, summaryText, type BalancesView } from "../application/summary.js";
+import { handleAccountDeleted, type AccountDeletedEvent } from "../application/account-deleted.js";
 import { handleTripDeleted, type TripDeletedEvent } from "../application/trip-deleted.js";
 import type { TripParticipants } from "../application/trip-participants.js";
 
@@ -132,6 +133,16 @@ export function registerGastosRoutes(app: OpenAPIHono, deps: GastosRoutesDeps): 
       await handleTripDeleted(deps.repo, event);
     } catch (error) {
       deps.logger.error("gastos: TripDeleted handler failed", {
+        name: error instanceof Error ? error.name : typeof error,
+      });
+    }
+  });
+
+  deps.events.subscribe<AccountDeletedEvent>("identidad.AccountDeleted", async (event) => {
+    try {
+      await handleAccountDeleted(deps.repo, event);
+    } catch (error) {
+      deps.logger.error("gastos: AccountDeleted handler failed", {
         name: error instanceof Error ? error.name : typeof error,
       });
     }
