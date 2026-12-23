@@ -1079,7 +1079,8 @@
       "error": "No pudimos cargar las reservas."
     },
     "today": {
-      "title": "Reservas"
+      "title": "Reservas",
+      "night": "Noche {{n}} de {{of}}"
     },
     "detail": {
       "label": "Reserva",

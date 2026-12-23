@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as Sentry from "@sentry/react-native";
 import * as Location from "expo-location";
-import { Linking } from "react-native";
+import { Linking, Text } from "react-native";
 import "../../lib/i18n";
 import { apiError, installFakeApi, reply, type RecordedCall } from "../../lib/testing";
 import { openInMaps } from "./openInMaps";
@@ -382,5 +382,31 @@ describe("TodayScreen · deslizar para recargar", () => {
     await waitFor(() => {
       expect(calls.filter((c) => c.key === route)).toHaveLength(before + 1);
     });
+  });
+});
+
+describe("TodayScreen · extra", () => {
+  it("muestra `extra` debajo de las paradas", async () => {
+    at("2026-10-14T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await renderApp(<TodayScreen tripId={TRIP_ID} extra={<Text>Reservas del día</Text>} />);
+    expect(await screen.findByText("Ahora · 13:22")).toBeTruthy();
+    expect(screen.getByText("Reservas del día")).toBeTruthy();
+  });
+
+  it("sin `extra` se ve como antes", async () => {
+    at("2026-10-14T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await renderApp(<TodayScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Ahora · 13:22")).toBeTruthy();
+    expect(screen.queryByText("Reservas del día")).toBeNull();
+  });
+
+  it("fuera del viaje no muestra `extra`", async () => {
+    at("2026-09-01T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await renderApp(<TodayScreen tripId={TRIP_ID} extra={<Text>Reservas del día</Text>} />);
+    expect(await screen.findByText("«Hoy» empieza con el viaje")).toBeTruthy();
+    expect(screen.queryByText("Reservas del día")).toBeNull();
   });
 });

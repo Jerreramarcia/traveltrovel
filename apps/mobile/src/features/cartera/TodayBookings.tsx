@@ -1,23 +1,48 @@
+import { nowInZone } from "@app/shared";
 import { colors, radius, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import type { Booking } from "./api";
+import { useTrip } from "../viajes";
+import { type BookingOnDay, bookingsOnDay } from "./bookingsOnDay";
+import { useBookings } from "./useBookings";
 import { bookingSubtitle, KindTile, SectionLabel } from "./parts";
 
+/** Cada minuto se mira si cambió el día del destino. */
+const DAY_TICK_MS = 60_000;
+
 /**
- * Reservas para «Hoy», debajo de las paradas: la ruta de Hoy le pasa las del día (`viajes` no
- * conoce la Cartera). Sin reservas no pinta nada. Cada fila abre su detalle.
+ * Reservas del día de hoy del viaje, para `TodayScreen.extra`: «hoy» es el día del destino, como
+ * en «Hoy». Sin viaje, sin reservas o sin reservas ese día, no pinta nada.
  */
-export function TodayBookings({ tripId, bookings }: { tripId: string; bookings: Booking[] }) {
+export function TodayBookingsOfTrip({ tripId }: { tripId: string }) {
+  const trip = useTrip(tripId);
+  const bookings = useBookings(tripId);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, DAY_TICK_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+  if (trip.data === undefined || bookings.data === undefined) return null;
+  const today = nowInZone(trip.data.timeZone, now).date;
+  return <TodayBookings tripId={tripId} entries={bookingsOnDay(bookings.data, today)} />;
+}
+
+/** Las reservas del día debajo de las paradas de «Hoy». Cada fila abre su detalle. */
+export function TodayBookings({ tripId, entries }: { tripId: string; entries: BookingOnDay[] }) {
   const { t } = useTranslation();
   const router = useRouter();
-  if (bookings.length === 0) return null;
+  if (entries.length === 0) return null;
   return (
     <View style={styles.list}>
       <SectionLabel text={t("cartera.today.title")} />
-      {bookings.map((booking) => {
-        const subtitle = bookingSubtitle(t, booking);
+      {entries.map(({ booking, night }) => {
+        const subtitle = bookingSubtitle(t, booking, night);
         return (
           <Pressable
             key={booking.id}
