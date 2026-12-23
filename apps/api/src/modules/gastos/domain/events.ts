@@ -19,6 +19,8 @@ export type PaymentReminded = DomainEvent & {
   tripName: string;
   debtorProfileId: string;
   creditorName: string;
+  /** Null si quien cobra es una persona sin cuenta. */
+  creditorProfileId: string | null;
   amount: Money;
   actorProfileId: string;
   actorName: string;

@@ -42,11 +42,13 @@ type Draft = {
   actorName?: string | null;
   role?: "traveler" | "spender" | "viewer" | null;
   detail?: NotificationDetail | null;
+  subjectProfileId?: string | null;
   occurredAt: Date;
 };
 
 /**
- * Crea los avisos de los eventos de `grupo`, `viajes` y `gastos` y limpia los de una cuenta borrada.
+ * Crea los avisos de los eventos de `grupo`, `viajes` y `gastos` y limpia los de una cuenta
+ * borrada.
  * Los suscriptores nunca lanzan: el bus es síncrono y un error convertiría en un 500 una escritura
  * ya confirmada. Se registra sin datos personales.
  */
@@ -63,8 +65,8 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
     });
   };
 
-  // La agrupación de `plan_changed` y `expense_added` (comprobar y luego insertar) no es atómica: en el peor caso,
-  // dos eventos concurrentes crean un aviso duplicado.
+  // La agrupación de `plan_changed` y `expense_added` (comprobar y luego insertar) no es
+  // atómica: en el peor caso, dos eventos concurrentes crean un aviso duplicado.
   async function notify(recipients: string[], draft: Draft): Promise<void> {
     const targets = [...new Set(recipients)].filter((id) => id !== draft.actorProfileId);
     if (targets.length === 0) return;
@@ -116,6 +118,7 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
         actorName,
         role: draft.role ?? null,
         detail: draft.detail ?? null,
+        subjectProfileId: draft.subjectProfileId ?? null,
         createdAt: draft.occurredAt,
         readAt: null,
       });
@@ -193,10 +196,12 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
       actorName: e.actorName,
       occurredAt: e.occurredAt,
       detail: { text: null, amount: e.amount, count: null, subjectName: e.creditorName },
+      subjectProfileId: e.creditorProfileId,
     }),
   );
   safely<AccountDeleted>("identidad.AccountDeleted", async (e) => {
     await deps.repo.deleteReceivedBy(e.profileId);
     await deps.repo.anonymizeActor(e.profileId, ANONYMOUS_MEMBER_NAME);
+    await deps.repo.anonymizeSubject(e.profileId, ANONYMOUS_MEMBER_NAME);
   });
 }

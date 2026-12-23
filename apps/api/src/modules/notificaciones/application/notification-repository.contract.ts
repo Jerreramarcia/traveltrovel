@@ -23,6 +23,7 @@ function notice(overrides: Partial<Notification> = {}): Notification {
     actorName: "Ana",
     role: null,
     detail: null,
+    subjectProfileId: null,
     createdAt: BASE,
     readAt: null,
     ...overrides,
@@ -154,6 +155,35 @@ export function describeNotificationRepositoryContract(
       ]);
     });
 
+    it("anonymizes the subject name of the notices that point at a profile", async () => {
+      const repo = await start();
+      const me = nextId();
+      const ana = nextId();
+      const reminder = (subjectProfileId: string | null, subjectName: string) =>
+        notice({
+          recipientProfileId: me,
+          type: "payment_reminder",
+          subjectProfileId,
+          detail: {
+            text: null,
+            amount: { amountMinor: 500, currency: "EUR" },
+            count: null,
+            subjectName,
+          },
+        });
+      const hers = reminder(ana, "Ana");
+      const other = reminder(nextId(), "Tom");
+      await repo.insertMany([hers, other]);
+      await repo.anonymizeSubject(ana, "Antiguo miembro");
+      const stored = await repo.listReceivedBy(me);
+      expect(stored).toContainEqual({
+        ...hers,
+        subjectProfileId: null,
+        detail: { ...hers.detail, subjectName: "Antiguo miembro" },
+      });
+      expect(stored).toContainEqual(other);
+    });
+
     it("round-trips every field", async () => {
       const repo = await start();
       const me = nextId();
@@ -180,6 +210,9 @@ export function describeNotificationRepositoryContract(
       });
       await repo.insertMany([withDetail]);
       expect(await repo.listReceivedBy(me)).toContainEqual(withDetail);
+      const withSubject = notice({ recipientProfileId: me, subjectProfileId: nextId() });
+      await repo.insertMany([withSubject]);
+      expect(await repo.listReceivedBy(me)).toContainEqual(withSubject);
     });
   });
 }

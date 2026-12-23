@@ -86,6 +86,16 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     return Promise.resolve();
   }
 
+  anonymizeSubject(subjectProfileId: string, name: string): Promise<void> {
+    for (const n of this.items) {
+      if (n.subjectProfileId === subjectProfileId) {
+        n.subjectProfileId = null;
+        if (n.detail) n.detail = { ...n.detail, subjectName: name };
+      }
+    }
+    return Promise.resolve();
+  }
+
   anonymizeActor(actorProfileId: string, name: string): Promise<void> {
     for (const n of this.items) {
       if (n.actorProfileId === actorProfileId) {

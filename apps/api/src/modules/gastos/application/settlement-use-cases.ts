@@ -129,6 +129,7 @@ export async function remind(
     tripName: access.tripName,
     debtorProfileId: debtor.profileId,
     creditorName: creditor.name,
+    creditorProfileId: creditor.profileId,
     amount: { amountMinor: Math.min(owed, due), currency: access.currency },
     actorProfileId: profileId,
     actorName: access.me.name,

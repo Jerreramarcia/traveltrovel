@@ -118,6 +118,7 @@ const sample = (
   actorName: "Ana",
   role: null,
   detail: null,
+  subjectProfileId: null,
   createdAt: new Date(Date.parse("2026-09-01T10:00:00Z") + i * 1000),
   readAt: null,
   ...overrides,
@@ -295,6 +296,7 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
       tripName: "Japón",
       debtorProfileId: ctx.tom.profileId,
       creditorName: "Ana",
+      creditorProfileId: ctx.ana.profileId,
       amount: { amountMinor: 1800, currency: "EUR" },
       actorProfileId: ctx.lia.profileId,
       actorName: "Lía",
@@ -369,6 +371,36 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
     });
   });
 
+  it("deleting the creditor's account anonymizes the name in the reminder the debtor holds", async () => {
+    const ctx = await setup();
+    await ctx.join(ctx.tom);
+    const reminded: PaymentReminded = {
+      type: "gastos.PaymentReminded",
+      occurredAt: new Date(ctx.clock.now),
+      tripId: ctx.trip.id,
+      tripName: "Japón",
+      debtorProfileId: ctx.tom.profileId,
+      creditorName: "Ana",
+      creditorProfileId: ctx.ana.profileId,
+      amount: { amountMinor: 700, currency: "EUR" },
+      actorProfileId: ctx.ana.profileId,
+      actorName: "Ana",
+    };
+    await ctx.events.publish(reminded);
+    const deleted: AccountDeleted = {
+      type: "identidad.AccountDeleted",
+      occurredAt: new Date(ctx.clock.now),
+      authId: "auth-ana",
+      profileId: ctx.ana.profileId,
+    };
+    await ctx.events.publish(deleted);
+    const seen = (await ctx.feed(ctx.tom)).items.filter((n) => n.type === "payment_reminder");
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.actorName).toBe("Antiguo miembro");
+    expect(seen[0]?.detail?.subjectName).toBe("Antiguo miembro");
+    expect(JSON.stringify(seen)).not.toContain("Ana");
+  });
+
   it("deleting an account anonymizes it as actor of these notices", async () => {
     const ctx = await setup();
     await ctx.join(ctx.tom);
@@ -380,6 +412,7 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
       tripName: "Japón",
       debtorProfileId: ctx.ana.profileId,
       creditorName: "Lía",
+      creditorProfileId: ctx.lia.profileId,
       amount: { amountMinor: 500, currency: "EUR" },
       actorProfileId: ctx.tom.profileId,
       actorName: "Tomás",

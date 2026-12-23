@@ -125,6 +125,7 @@ describe("remind", () => {
       tripName: "Kioto",
       debtorProfileId: ctx.luis.profileId,
       creditorName: "Ana",
+      creditorProfileId: ctx.ana.profileId,
       amount: { amountMinor: 1000, currency: "EUR" },
       actorProfileId: ctx.ana.profileId,
       actorName: "Ana",

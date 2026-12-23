@@ -32,6 +32,8 @@ export type Notification = {
   actorName: string | null;
   role: "traveler" | "spender" | "viewer" | null;
   detail: NotificationDetail | null;
+  /** La cuenta cuyo nombre sale en `detail.subjectName`, para anonimizarlo; no se publica. */
+  subjectProfileId: string | null;
   createdAt: Date;
   readAt: Date | null;
 };

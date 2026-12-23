@@ -22,6 +22,7 @@ const toNotification = (row: Row): Notification => ({
   actorName: row.actorName,
   role: row.role as Notification["role"],
   detail: row.detail as Notification["detail"],
+  subjectProfileId: row.subjectProfileId,
   createdAt: row.createdAt,
   readAt: row.readAt,
 });
@@ -127,6 +128,16 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     await this.db
       .delete(notifications)
       .where(eq(notifications.recipientProfileId, recipientProfileId));
+  }
+
+  async anonymizeSubject(subjectProfileId: string, name: string): Promise<void> {
+    await this.db
+      .update(notifications)
+      .set({
+        subjectProfileId: null,
+        detail: sql`jsonb_set(${notifications.detail}, '{subjectName}', to_jsonb(${name}::text))`,
+      })
+      .where(eq(notifications.subjectProfileId, subjectProfileId));
   }
 
   async anonymizeActor(actorProfileId: string, name: string): Promise<void> {

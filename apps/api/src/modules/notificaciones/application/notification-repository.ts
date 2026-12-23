@@ -27,4 +27,6 @@ export interface NotificationRepository {
   deleteReceivedBy(recipientProfileId: string): Promise<void>;
   /** Los avisos que causó esa persona quedan con ese nombre y sin `actorProfileId`. */
   anonymizeActor(actorProfileId: string, name: string): Promise<void>;
+  /** El nombre de esa persona en `detail.subjectName` pasa a `name` y se suelta su id. */
+  anonymizeSubject(subjectProfileId: string, name: string): Promise<void>;
 }
