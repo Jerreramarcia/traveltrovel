@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
@@ -138,6 +138,40 @@ describe("PickPhotosScreen", () => {
       "file:///a2.jpg",
     ]);
     expect(uploadedIds()[3]).toBe(failedId);
+  });
+
+  it("leaving mid-upload finishes the uploads but neither navigates nor touches the screen", async () => {
+    serve();
+    setPickedPhotos(TRIP_ID, assets);
+    type Uploaded = Awaited<ReturnType<typeof uploadPickedPhoto>>;
+    let finishFirst: (value: Uploaded) => void = () => {};
+    upload.mockImplementationOnce(
+      async () =>
+        await new Promise<Uploaded>((resolve) => {
+          finishFirst = resolve;
+        }),
+    );
+    const errors = jest.spyOn(console, "error");
+    const { unmount, client } = await renderApp(<PickPhotosScreen tripId={TRIP_ID} />);
+    client.setQueryData(["fotos", TRIP_ID], { pages: [], pageParams: [] });
+    await fireEvent.press(await screen.findByRole("button", { name: "Añadir 3 fotos" }));
+    await waitFor(() => {
+      expect(upload).toHaveBeenCalledTimes(1);
+    });
+    await unmount();
+    await act(async () => {
+      finishFirst({ ok: true, data: photoFixture() });
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
+    // Las subidas en marcha terminan (todas, con sus ids)…
+    expect(uploadedUris()).toEqual(["file:///a1.jpg", "file:///a2.jpg", "file:///a3.jpg"]);
+    // …pero la pantalla ya no está: no se vuelve atrás otra vez ni se toca su estado.
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+    // El álbum se vuelve a pedir y las enseñará.
+    expect(client.getQueryState(["fotos", TRIP_ID])?.isInvalidated).toBe(true);
   });
 
   it("stops at the photo limit of the trip", async () => {

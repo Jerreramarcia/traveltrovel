@@ -1,6 +1,6 @@
 import { Button, colors, Icon, iconSize, radius, spacing, typography } from "@app/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
@@ -57,8 +57,18 @@ function Pick({ trip }: { trip: Trip }) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Lo elegido solo vive mientras dura la pantalla (lleva el EXIF con la ubicación).
-  useEffect(() => clearPickedPhotos, []);
+  // Si se sale a mitad de una subida (círculo de volver o atrás de Android), las fotos en marcha
+  // terminan de subirse, pero la pantalla ya no navega ni cambia su estado: volver otra vez
+  // sacaría a la persona de la pantalla a la que ha ido.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      // Lo elegido solo vive mientras dura la pantalla (lleva el EXIF con la ubicación).
+      clearPickedPhotos();
+    };
+  }, []);
 
   const groups = groupsOf(trip, items, t);
   const grid = groups.flatMap((group) => group.items);
@@ -87,7 +97,7 @@ function Pick({ trip }: { trip: Trip }) {
     const uploaded = new Set<string>();
     let stop: string | null = null;
     for (const [index, item] of queue.entries()) {
-      setProgress({ done: index + 1, total: queue.length });
+      if (mounted.current) setProgress({ done: index + 1, total: queue.length });
       const result = await uploadPickedPhoto(trip, item.photo, item.id);
       if (result.ok) {
         uploaded.add(item.id);
@@ -98,8 +108,10 @@ function Pick({ trip }: { trip: Trip }) {
       else if (result.code === "FILE_TOO_LARGE") stop = t("medios.pick.tooLarge");
       if (stop !== null) break;
     }
-    setProgress(null);
+    // El álbum se vuelve a pedir siempre, también si ya se salió: así enseña las subidas.
     await queryClient.invalidateQueries({ queryKey: photosKey(trip.id) });
+    if (!mounted.current) return;
+    setProgress(null);
     if (uploaded.size === queue.length) {
       clearPickedPhotos();
       goBack();
