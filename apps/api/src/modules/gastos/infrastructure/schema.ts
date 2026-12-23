@@ -24,6 +24,8 @@ export const expenses = gastos.table(
   {
     id: uuid("id").primaryKey(),
     tripId: uuid("trip_id").notNull(),
+    // Sube 1 en cada edición; la cola sin red edita y borra sobre una versión.
+    version: integer("version").notNull().default(1),
     description: text("description").notNull(),
     // food | activities | transport | lodging: lo valida la capa de aplicación.
     category: text("category").notNull(),
@@ -79,10 +81,31 @@ export const settlements = gastos.table(
     currency: text("currency").notNull(),
     // cash | transfer | other
     method: text("method").notNull(),
+    // Cuándo se pagó (lo manda la app si se apuntó sin red). Las filas anteriores toman `created_at`.
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull(),
     createdBy: uuid("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("settlements_trip_id_idx").on(t.tripId)],
+);
+
+/**
+ * Lápidas de los gastos borrados: con ellas editar o borrar sin red un gasto que ya no está da 410
+ * con quién lo borró, y su id no se puede volver a crear. `deleted_by_profile_id` queda en null
+ * al borrar esa cuenta.
+ */
+export const expenseTombstones = gastos.table(
+  "expense_tombstones",
+  {
+    id: uuid("id").primaryKey(),
+    tripId: uuid("trip_id").notNull(),
+    deletedByProfileId: uuid("deleted_by_profile_id"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("expense_tombstones_trip_id_idx").on(t.tripId),
+    index("expense_tombstones_deleted_by_idx").on(t.deletedByProfileId),
+  ],
 );
 
 /** Tipos del BCE de un día: base EUR, valores en texto. */

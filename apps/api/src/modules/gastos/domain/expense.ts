@@ -8,6 +8,8 @@ export type SettlementMethod = "cash" | "transfer" | "other";
 export type Expense = {
   id: string;
   tripId: string;
+  /** Empieza en 1 y sube 1 en cada edición: la cola sin red edita y borra sobre una versión. */
+  version: number;
   description: string;
   category: ExpenseCategory;
   amount: Money;
@@ -36,8 +38,19 @@ export type Settlement = {
   to: string;
   amount: Money;
   method: SettlementMethod;
+  /** Cuándo se pagó: lo manda la app si se apuntó sin red; si no, al guardarlo. */
+  recordedAt: Date;
   createdBy: string;
   createdAt: Date;
+};
+
+/** Lo que queda de un gasto borrado: para responder 410 con quién lo borró. */
+export type ExpenseTombstone = {
+  id: string;
+  tripId: string;
+  /** `null` si quien lo borró ya borró su cuenta. */
+  deletedByProfileId: string | null;
+  deletedAt: Date;
 };
 
 export type { Currency, ExpenseShare, SplitInput, Transfer };

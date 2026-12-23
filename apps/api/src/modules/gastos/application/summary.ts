@@ -1,6 +1,5 @@
 import {
   computeBalances,
-  DomainError,
   formatMoney,
   suggestTransfers,
   type Currency,
@@ -9,6 +8,7 @@ import {
 import type { Expense, ExpenseCategory, Settlement, Transfer } from "../domain/expense.js";
 import { toExpenseView, type ExpenseDeps, type ExpenseView } from "./expense-use-cases.js";
 import { toSettlementView, type SettlementView } from "./settlement-use-cases.js";
+import { dayFormatter } from "./local-day.js";
 import { loadAccess, type TripAccess } from "./trip-participants.js";
 
 /** El orden en que salen las categorías en el resumen. */
@@ -34,26 +34,6 @@ async function tripState(deps: ExpenseDeps, access: TripAccess, tripId: string) 
 
 const totalOf = (expenses: Expense[]) =>
   expenses.reduce((acc, e) => acc + e.converted.amountMinor, 0);
-
-/** Formateador de días `YYYY-MM-DD` en una zona; lanza 400 si la zona no existe. */
-function dayFormatter(tz: string): (date: Date) => string {
-  let formatter: Intl.DateTimeFormat;
-  try {
-    formatter = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-  } catch {
-    throw new DomainError("INVALID_REQUEST", "Zona horaria no válida", 400);
-  }
-  return (date) => {
-    const part = (type: string) =>
-      formatter.formatToParts(date).find((p) => p.type === type)?.value;
-    return `${part("year") ?? ""}-${part("month") ?? ""}-${part("day") ?? ""}`;
-  };
-}
 
 export type SummaryView = {
   currency: Currency;

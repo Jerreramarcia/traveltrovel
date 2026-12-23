@@ -45,6 +45,7 @@ function expense(
   return {
     id,
     tripId: TRIP_IDS.kioto,
+    version: 1,
     description,
     category,
     amount,
@@ -105,6 +106,7 @@ function expenseFrom(
   return {
     id,
     tripId,
+    version: (previous?.version ?? 0) + 1,
     description: body.description,
     category: body.category,
     amount,
@@ -261,7 +263,7 @@ export function registerGastos({
     tripOr404(params["tripId"], (trip) => {
       const created = expenseFrom(newId(), trip.id, body as ExpenseBody, membersOf(trip), now);
       expenses.set(trip.id, [created, ...(expenses.get(trip.id) ?? [])]);
-      return reply(201, created);
+      return reply(201, { ...created, possibleDuplicateOf: [] });
     }),
   );
   route("PUT /v1/viajes/:tripId/gastos/:expenseId", ({ params, body }) =>
@@ -318,11 +320,12 @@ export function registerGastos({
         amount: eur(Number(body["amountMinor"])),
         method:
           body["method"] === "transfer" || body["method"] === "other" ? body["method"] : "cash",
+        recordedAt: now.toISOString(),
         createdBy: { participantId: PARTICIPANT_IDS.yo, name: "Juanma" },
         createdAt: now.toISOString(),
       };
       settlements.set(trip.id, [...(settlements.get(trip.id) ?? []), settlement]);
-      return reply(201, settlement);
+      return reply(201, { ...settlement, possibleDuplicateOf: [] });
     }),
   );
   route("DELETE /v1/viajes/:tripId/pagos/:settlementId", ({ params }) =>

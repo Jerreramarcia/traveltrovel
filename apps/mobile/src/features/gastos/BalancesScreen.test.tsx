@@ -147,6 +147,7 @@ describe("BalancesScreen", () => {
                     to: ME_ID,
                     amount: eur(500),
                     method: "cash",
+                    recordedAt: "2030-10-14T10:00:00.000Z",
                     createdBy: { participantId: ME_ID, name: "Juanma" },
                     createdAt: "2030-10-14T10:00:00.000Z",
                   },
