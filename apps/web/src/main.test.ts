@@ -89,6 +89,39 @@ describe("web", () => {
     }
   });
 
+  it("con binding de servicio: llama a la API por él y le pasa la IP del visitante", async () => {
+    const urlFetch = vi.fn(ok);
+    const service = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(ok);
+    const app = createApp(urlFetch);
+    const res = await app.request(
+      `/i/${TOKEN}`,
+      { headers: { "cf-connecting-ip": "203.0.113.9" } },
+      { ...env, API: { fetch: service } },
+    );
+    expect(res.status).toBe(200);
+    expect(urlFetch).not.toHaveBeenCalled();
+    expect(service).toHaveBeenCalledWith(`https://api.test/v1/invitaciones/${TOKEN}`, {
+      headers: { accept: "application/json", "cf-connecting-ip": "203.0.113.9" },
+    });
+  });
+
+  it("con binding de servicio: un 404 de la API es la página 404, no un 502", async () => {
+    const service = () =>
+      Promise.resolve(json({ error: { code: "NOT_FOUND", message: "No encontrado" } }, 404));
+    const app = createApp(() => Promise.reject(new Error("no debería usarse la URL")));
+    const res = await app.request(`/i/${TOKEN}`, {}, { ...env, API: { fetch: service } });
+    expect(res.status).toBe(404);
+  });
+
+  it("sin binding no pasa ninguna IP a la API", async () => {
+    const { fetchFn } = setup(ok);
+    const app = createApp(fetchFn);
+    await app.request(`/i/${TOKEN}`, { headers: { "cf-connecting-ip": "203.0.113.9" } }, env);
+    expect(fetchFn).toHaveBeenCalledWith(`https://api.test/v1/invitaciones/${TOKEN}`, {
+      headers: { accept: "application/json" },
+    });
+  });
+
   it("GET /health", async () => {
     const { get } = setup(ok);
     const res = await get("/health");

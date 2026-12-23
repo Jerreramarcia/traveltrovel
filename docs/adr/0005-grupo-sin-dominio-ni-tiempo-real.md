@@ -14,6 +14,8 @@ Un viaje pasa a ser de un grupo y se invita con un enlace. Ese enlace tiene que 
 
 Un Worker nuevo, `apps/web` (`app-web-staging` y `app-web-production`), pinta la página pública `GET /i/<token>`. El enlace que se comparte es `${INVITE_BASE_URL}/i/<token>`, con el host de `*.jerreramarcia.workers.dev` de cada entorno (en local, `http://localhost:8788`). No hay enlaces universales ni dominio: ambos quedan para la beta.
 
+En staging y producción el Worker llama a la API por un binding de servicio (`services` → `API`, a `app-api-<entorno>`), no por su URL: Cloudflare no deja que un Worker pida por URL a otro de la misma zona `workers.dev` (error 1042). Por eso la API se despliega antes que la web. Al binding le pasa la `cf-connecting-ip` del visitante para que el límite por IP de la API cuente a cada visitante y no a todos en el cupo del Worker; no abre ninguna vía nueva para falsearla (al binding solo llega este Worker). En local, sin binding, usa `API_URL`.
+
 El Worker pide la vista previa a la API (`GET /v1/invitaciones/{token}`), que solo devuelve lo mínimo (nombre del viaje, fechas, nombre de pila de quien invita, número de miembros, rol y tipo). Un token con formato inválido da 404 sin llamar a la API; uno caducado da 410; si la API no responde, 502 sin datos. Todo texto ajeno se escapa y la respuesta lleva una CSP cerrada (`default-src 'none'`, solo estilos y script en línea), `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` y `Cache-Control: no-store`.
 
 ### «Abrir en la app» con `APP_LINK_BASE`

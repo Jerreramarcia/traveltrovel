@@ -26,17 +26,25 @@ function isPreview(value: unknown): value is InvitationPreview {
   );
 }
 
+/** Cómo se llega a la API: el binding de servicio (`env.API.fetch`) o, sin él, `fetch`. */
+export type PreviewFetch = (url: string, init: RequestInit) => Promise<Response>;
+
 // Pide la vista previa pública a la API. 404 y 410 deciden la página; cualquier otro fallo
-// (red, 5xx, cuerpo raro) es «no disponible» y la página no lleva datos.
+// (red, 5xx, cuerpo raro) es «no disponible» y la página no lleva datos. `clientIp` es la IP del
+// visitante, para que la API le cuente en su propio cupo (solo llega por el binding).
 export async function fetchPreview(
   apiUrl: string,
   token: string,
-  fetchFn: typeof fetch,
+  fetchFn: PreviewFetch,
+  clientIp?: string,
 ): Promise<PreviewResult> {
   let response: Response;
   try {
     response = await fetchFn(`${apiUrl}/v1/invitaciones/${encodeURIComponent(token)}`, {
-      headers: { accept: "application/json" },
+      headers: {
+        accept: "application/json",
+        ...(clientIp ? { "cf-connecting-ip": clientIp } : {}),
+      },
     });
   } catch {
     return { status: "unavailable" };
