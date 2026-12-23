@@ -28,6 +28,7 @@ import {
   travelBetween,
   TRIP_IDS,
 } from "./fixtures";
+import { registerCartera } from "./cartera";
 import { registerGastos } from "./gastos";
 
 // Servidor falso de la maqueta: enruta por "MÉTODO /v1/ruta/:param", guarda el estado en memoria
@@ -489,6 +490,16 @@ export function createMaquetaServer(
     now,
   });
 
+  registerCartera({
+    route,
+    tripOr404,
+    trips: () => [...trips.values()],
+    reply: json,
+    fail: errorResponse,
+    newId,
+    now,
+  });
+
   // Salir del viaje: desaparece de tu lista con su grupo. La maqueta no mira roles ni sucesor.
   route("POST /v1/viajes/:tripId/salir", ({ params }) =>
     tripOr404(params["tripId"], (trip) => {
@@ -562,7 +573,9 @@ export function createMaquetaServer(
     const segments = url.pathname.split("/");
     const text = await request.clone().text();
     let body: Record<string, unknown> = {};
-    if (text !== "") {
+    // Una subida de fichero (multipart) no es JSON: la maqueta no lee los ficheros.
+    const upload = (request.headers.get("content-type") ?? "").startsWith("multipart/");
+    if (text !== "" && !upload) {
       try {
         body = JSON.parse(text) as Record<string, unknown>;
       } catch {

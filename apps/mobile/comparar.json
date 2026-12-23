@@ -442,5 +442,23 @@
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/escanear",
     "boceto": "EscanearTicket.dc.html",
     "sesion": true
+  },
+  {
+    "id": "cartera",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/cartera",
+    "boceto": "Cartera.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "detalle-reserva",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/reserva/e2000000-0000-4000-8000-000000000001",
+    "boceto": "ReservaDetalle.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "codigo-reserva",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/reserva/e2000000-0000-4000-8000-000000000003/codigo",
+    "boceto": "QRReserva.dc.html",
+    "sesion": true
   }
 ]

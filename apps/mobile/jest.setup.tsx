@@ -72,6 +72,18 @@ jest.mock("expo-image-picker", () => ({
   launchImageLibraryAsync: jest.fn(() => Promise.resolve({ canceled: true, assets: null })),
 }));
 
+// Selector de documentos, brillo y lector de códigos de la Cartera: nativos. Por defecto no se
+// elige nada, el brillo es 0,5 y ninguna imagen tiene código.
+jest.mock("expo-document-picker", () => ({
+  getDocumentAsync: jest.fn(() => Promise.resolve({ canceled: true, assets: null })),
+}));
+jest.mock("expo-brightness", () => ({
+  getBrightnessAsync: jest.fn(() => Promise.resolve(0.5)),
+  setBrightnessAsync: jest.fn(() => Promise.resolve()),
+  restoreSystemBrightnessAsync: jest.fn(() => Promise.resolve()),
+}));
+jest.mock("expo-camera", () => ({ scanFromURLAsync: jest.fn(() => Promise.resolve([])) }));
+
 // `ImageManipulator.manipulate(uri).resize(…).renderAsync()` da una imagen que se guarda con
 // `saveAsync`. Cada test cambia lo que devuelve `saveAsync` y mira las llamadas a `resize`.
 jest.mock("expo-image-manipulator", () => {

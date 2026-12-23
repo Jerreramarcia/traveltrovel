@@ -1,6 +1,6 @@
 // Iconos de línea 24×24 copiados de los bocetos (trazo, sin relleno). El nombre describe el
-// dibujo, no la pantalla. Quedan fuera los que solo salen en piezas de otras fases (cartera,
-// tarjeta, valoraciones) y los logotipos de marca (Apple, Google).
+// dibujo, no la pantalla. Quedan fuera los que solo salen en piezas de otras fases (tarjeta,
+// valoraciones) y los logotipos de marca (Apple, Google).
 export type IconShape =
   | { type: "path"; d: string }
   | { type: "circle"; cx: number; cy: number; r: number }
@@ -45,6 +45,9 @@ export const icons = {
   ],
   list: [{ type: "path", d: "M4 6h16M4 12h16M4 18h10" }],
   ticket: [{ type: "path", d: "M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z" }],
+  // Vuelo y alojamiento de la Cartera (boceto 7).
+  plane: [{ type: "path", d: "M3 13l18-8-7 15-2-6z" }],
+  bed: [{ type: "path", d: "M3 18V8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-8v5" }],
   "alert-triangle": [
     { type: "path", d: "M12 4l9 16H3z" },
     { type: "path", d: "M12 10v4M12 17.5v.01" },

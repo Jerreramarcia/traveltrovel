@@ -71,6 +71,17 @@ export const StopFieldsSchema = z.object({
   notes: StopNotesSchema.nullable(),
 });
 
+// Reservas de la Cartera: tipos, visibilidad, formatos de código y topes de ficheros. Aquí y no en
+// cartera.ts para que la app los importe sin hono.
+export const BOOKING_KINDS = ["flight", "lodging", "transport", "activity", "other"] as const;
+export const BOOKING_VISIBILITIES = ["group", "private"] as const;
+export const BOOKING_CODE_FORMATS = ["qr", "aztec", "pdf417", "other"] as const;
+// Tipos que acepta el servidor para los ficheros de una reserva (se comprueba la cabecera real).
+export const BOOKING_FILE_TYPES = ["image/jpeg", "image/png", "application/pdf"] as const;
+// Topes: los aplica la API, no zod.
+export const BOOKING_FILE_MAX_BYTES = 10_485_760;
+export const BOOKING_MAX_FILES = 5;
+
 export const INTENTS = ["plan", "publish"] as const;
 
 export const NotificationsSchema = z.object({

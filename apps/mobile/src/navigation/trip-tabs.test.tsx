@@ -9,7 +9,7 @@ import TripsLayout from "../../app/viajes/_layout";
 import { RootNavigator } from "./RootNavigator";
 import { useTripTabId } from "./tripTabId";
 
-// La barra propia del viaje (Plan · Hoy · Gastos) con el `_layout` de verdad y pantallas de
+// La barra propia del viaje (Plan · Hoy · Cartera · Gastos) con el `_layout` de verdad y pantallas de
 // mentira: se prueba la estructura de rutas, no el contenido de cada pestaña.
 
 // Pantalla de mentira que lee el `tripId` como las rutas de verdad de las pestañas.
@@ -77,6 +77,7 @@ const routes = {
     },
   }),
   "viajes/[tripId]/(pestanas)/hoy": stub("Hoy"),
+  "viajes/[tripId]/(pestanas)/cartera": stub("Cartera"),
   "viajes/[tripId]/(pestanas)/gastos": stub("Gastos"),
   "viajes/[tripId]/ficha": stub("Ficha"),
   "viajes/nuevo": stub("Nuevo", {
@@ -109,11 +110,21 @@ describe("barra del viaje", () => {
     expect(screen.getByRole("tab", { name: "Plan" })).toBeTruthy();
   });
 
+  it("tiene cuatro pestañas en orden: Plan · Hoy · Cartera · Gastos", async () => {
+    await renderRouter(routes, { initialUrl: "/viajes/t1" });
+    expect(await screen.findByText("Plan")).toBeTruthy();
+    const tabs = screen.getAllByRole("tab").map((tab) => tab.props.accessibilityLabel as string);
+    expect(tabs).toEqual(["Plan", "Hoy", "Cartera", "Gastos"]);
+  });
+
   it("cada pestaña abre su pantalla con su URL", async () => {
     await renderRouter(routes, { initialUrl: "/viajes/t1" });
     await fireEvent.press(screen.getByTestId("tab-hoy"));
     expect(await screen.findByText("Hoy")).toBeTruthy();
     expect(screen).toHavePathname("/viajes/t1/hoy");
+    await fireEvent.press(screen.getByTestId("tab-cartera"));
+    expect(await screen.findByText("Cartera")).toBeTruthy();
+    expect(screen).toHavePathname("/viajes/t1/cartera");
     await fireEvent.press(screen.getByTestId("tab-gastos"));
     expect(await screen.findByText("Gastos")).toBeTruthy();
     expect(screen).toHavePathname("/viajes/t1/gastos");
@@ -160,6 +171,7 @@ describe("barra del viaje", () => {
         ...routes,
         "viajes/[tripId]/(pestanas)/index": withTripId("Plan"),
         "viajes/[tripId]/(pestanas)/hoy": withTripId("Hoy"),
+        "viajes/[tripId]/(pestanas)/cartera": withTripId("Cartera"),
         "viajes/[tripId]/(pestanas)/gastos": withTripId("Gastos"),
       },
       { initialUrl: "/viajes/t1" },
@@ -169,5 +181,7 @@ describe("barra del viaje", () => {
     expect(await screen.findByText("Gastos tripId=t1")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("tab-hoy"));
     expect(await screen.findByText("Hoy tripId=t1")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("tab-cartera"));
+    expect(await screen.findByText("Cartera tripId=t1")).toBeTruthy();
   });
 });
