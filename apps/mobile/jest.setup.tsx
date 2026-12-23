@@ -1,3 +1,5 @@
+import { timeoutManager } from "@tanstack/react-query";
+
 // Sustitutos de Jest para los módulos nativos que Expo Go trae pero que el entorno de pruebas no
 // puede cargar (react-native-worklets pide su parte nativa al importarse).
 
@@ -62,3 +64,26 @@ jest.mock("expo-location", () => ({
 }));
 
 jest.mock("expo-clipboard", () => ({ getStringAsync: jest.fn(() => Promise.resolve("")) }));
+
+// TanStack Query programa un temporizador de limpieza de caché (gcTime, 5 min) por consulta, y
+// cada test crea su QueryClient sin destruirlo. Esos temporizadores mantenían vivo el proceso de
+// Jest ("Jest did not exit") y obligaban a usar `--forceExit`. Se desreferencian: el código real
+// no cambia, solo el entorno de pruebas.
+timeoutManager.setTimeoutProvider({
+  setTimeout: (callback, delay) => {
+    const id = setTimeout(callback, delay);
+    (id as { unref?: () => void }).unref?.();
+    return id;
+  },
+  clearTimeout: (id) => {
+    clearTimeout(id);
+  },
+  setInterval: (callback, delay) => {
+    const id = setInterval(callback, delay);
+    (id as { unref?: () => void }).unref?.();
+    return id;
+  },
+  clearInterval: (id) => {
+    clearInterval(id);
+  },
+});
