@@ -1,5 +1,5 @@
-# Flujo de Maestro de las fases 2 y 4: con un usuario de staging ya verificado, crea un viaje,
-# añade una parada buscando el sitio, abre su tarjeta, recorre la barra del viaje (Plan, Hoy y
+# Flujo de Maestro de las fases 2, 4 y 5: con un usuario de staging ya verificado, crea un viaje,
+# añade una parada buscando el sitio, abre su tarjeta, recorre la barra del viaje (Plan, Hoy, Cartera y
 # Gastos), archiva el viaje y lo reabre. Las credenciales llegan por variables, nunca en el repo:
 #   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> apps/mobile/e2e/viajes.yaml
 # Se ejecuta a mano contra un build de staging. No corre en el CI (no hay dispositivo en el plan
@@ -50,13 +50,16 @@ appId: com.jerreramarcia.viajes
 - tapOn: ".* 10 de .* de [0-9]{4}"
 - tapOn: ".* 15 de .* de [0-9]{4}"
 - tapOn: "Guardar viaje"
-# Barra propia del viaje (Plan · Hoy · Gastos): sustituye a la principal, que no se ve dentro del
+# Barra propia del viaje (Plan · Hoy · Cartera · Gastos): sustituye a la principal, que no se ve dentro del
 # viaje. Las pestañas son solo icono; se tocan por id (`tab-<ruta>`, Plan es `tab-index`).
 - assertVisible: "Viaje de prueba Maestro"
 - assertNotVisible:
     id: "tab-mis-viajes"
 - tapOn:
     id: "tab-hoy"
+- tapOn:
+    id: "tab-cartera"
+- assertVisible: "Cartera"
 - tapOn:
     id: "tab-gastos"
 - assertVisible: "Aún no hay gastos"

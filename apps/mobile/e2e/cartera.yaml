@@ -1,0 +1,82 @@
+# Flujo de Maestro de la fase 5 (Cartera): con un usuario de staging ya verificado y un viaje suyo
+# ya creado, guarda una reserva «Solo para mí», la ve en la lista y en su detalle, la edita y la
+# elimina. Las credenciales y el nombre del viaje llegan por variables, nunca en el repo:
+#   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> -e TRIP=<nombre del viaje> apps/mobile/e2e/cartera.yaml
+# Se ejecuta a mano contra un build de staging. No corre en el CI (no hay dispositivo en el plan
+# gratuito) y queda aplazado, como `viajes.yaml`, hasta tener un Android. No adjunta ficheros ni
+# código: el selector de fotos del sistema no se maneja bien con Maestro, así que adjuntar una foto
+# de un QR, ver el QR a pantalla completa y el modo avión se prueban en el móvil. Crear una reserva
+# pide conexión. El viaje no debe tener más reservas con el título «Vuelo Maestro».
+appId: com.jerreramarcia.viajes
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "tab-perfil"
+- tapOn: "Entrar o crear cuenta"
+- tapOn: "Correo"
+- inputText: ${EMAIL}
+- tapOn: "Contraseña"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "login-submit"
+# Abrir el viaje y su pestaña de la Cartera (la tercera de la barra del viaje)
+- tapOn:
+    id: "tab-mis-viajes"
+- tapOn: "${TRIP}.*"
+- tapOn:
+    id: "tab-cartera"
+- assertVisible: "Cartera"
+# Con la lista vacía solo está el estado vacío; con reservas, el botón «Añadir reserva» de la lista.
+- runFlow:
+    when:
+      visible: "Aún no hay reservas"
+    commands:
+      - assertVisible: "Guarda aquí vuelos, hoteles y entradas.*"
+- tapOn: "Añadir reserva"
+# Nueva reserva «Solo para mí»: fecha dd/mm/aaaa y hora hh:mm locales, tal como vienen en el billete
+- assertVisible: "Nueva reserva"
+- tapOn: "Vuelo"
+- tapOn: "Título"
+- inputText: "Vuelo Maestro"
+- tapOn: "Fecha"
+- inputText: "15/03/2027"
+- tapOn: "Hora"
+- inputText: "10:30"
+- tapOn: "Localizador"
+- inputText: "ABC123"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Solo para mí"
+- tapOn: "Solo para mí"
+- tapOn: "Guardar"
+# Vuelve a la lista con la reserva guardada, marcada como privada
+- assertVisible: "RESERVAS GUARDADAS"
+- assertVisible: "Vuelo Maestro"
+- assertVisible: "Localizador ABC123"
+- assertVisible: "Solo para ti"
+# Detalle
+- tapOn: "Ver Vuelo Maestro"
+- assertVisible: "Reserva"
+- assertVisible: "Vuelo Maestro"
+- assertVisible: "ABC123"
+- assertVisible: "Solo para ti"
+# Editar el título
+- tapOn: "Editar"
+- assertVisible: "Editar reserva"
+- tapOn: "Vuelo Maestro"
+- eraseText: 20
+- inputText: "Vuelo Maestro editado"
+- hideKeyboard
+- tapOn: "Guardar"
+- assertVisible: "Vuelo Maestro editado"
+# Eliminar: pide una segunda confirmación
+- tapOn: "Editar"
+- scrollUntilVisible:
+    element: "Eliminar reserva"
+- tapOn: "Eliminar reserva"
+- assertVisible: "No se puede deshacer: se borran también sus ficheros."
+- tapOn: "Sí, eliminar la reserva"
+- assertVisible: "RESERVAS GUARDADAS|Aún no hay reservas"
+- assertNotVisible: "Vuelo Maestro editado"

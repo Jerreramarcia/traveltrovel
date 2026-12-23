@@ -1,0 +1,53 @@
+# Flujo de Maestro de la fase 5 (Fotos): con un usuario de staging ya verificado y un viaje suyo
+# ya creado, entra en las fotos del viaje desde el Plan, abre «Elegir fotos» y vuelve. Las
+# credenciales y el nombre del viaje llegan por variables, nunca en el repo:
+#   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> -e TRIP=<nombre del viaje> apps/mobile/e2e/fotos.yaml
+# Se ejecuta a mano contra un build de staging. No corre en el CI (no hay dispositivo en el plan
+# gratuito) y queda aplazado, como `viajes.yaml`, hasta tener un Android. No elige ni sube fotos:
+# el selector de fotos del sistema no se maneja bien con Maestro, así que la subida, la colocación
+# por día y parada, «Sin ubicación» y el borrado se prueban en el móvil. Si el viaje ya tiene fotos,
+# abre la primera en el visor.
+appId: com.jerreramarcia.viajes
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "tab-perfil"
+- tapOn: "Entrar o crear cuenta"
+- tapOn: "Correo"
+- inputText: ${EMAIL}
+- tapOn: "Contraseña"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "login-submit"
+# Abrir el viaje: la entrada a las fotos está en el Plan
+- tapOn:
+    id: "tab-mis-viajes"
+- tapOn: "${TRIP}.*"
+- tapOn:
+    id: "tab-index"
+- scrollUntilVisible:
+    element: "Fotos del viaje"
+- tapOn: "Fotos del viaje"
+# Álbum: con fotos sale el resumen por día; sin ellas, el estado vacío
+- assertVisible: "Añadir fotos"
+- runFlow:
+    when:
+      visible: "Aún no hay fotos"
+    commands:
+      - assertVisible: "Añade las fotos del viaje.*"
+# Con fotos, la primera se abre en el visor (posición, día y autor) y se cierra
+- runFlow:
+    when:
+      visible: "Foto 1"
+    commands:
+      - tapOn: "Foto 1"
+      - assertVisible: "1 / .*"
+      - assertVisible: "Foto de .*"
+      - tapOn: "Cerrar"
+# Elegir fotos: la pantalla enseña la cuadrícula o el botón para abrir la galería
+- tapOn: "Añadir fotos"
+- assertVisible: "Elegir fotos"
+- tapOn: "Volver"
+- assertVisible: "Añadir fotos"
