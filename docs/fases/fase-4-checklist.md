@@ -45,17 +45,27 @@ Prueba desechable hecha el 2026-12-23 con `wrangler dev --remote` (nada desplega
 ## Probar en dispositivo (móvil, contra staging, dos personas)
 
 - [ ] Criterio 2: Plan, Hoy y Gastos cambian de pestaña y «atrás» vuelve a Mis viajes.
+  - Fallo encontrado en el móvil y arreglado en `fase-4-fix-movil`:
+    - Hoy y Gastos, al abrirse por primera vez desde la barra, recibían `tripId` undefined: la API veía `/v1/viajes/{tripId}` y salía «Algo ha fallado». Ahora el layout de `(pestanas)` reparte el `tripId` con `useTripTabId`.
+    - En una pestaña, la cápsula tapaba «Reintentar». Ahora `StateScreen` acepta `tabs`.
   - OK:
-- [ ] Criterio 3 y 4: un viaje en EUR con gastos en EUR, JPY y USD; los saldos suman 0; un gasto guarda su tipo; un importe cobrado a mano cuenta en los saldos.
-  - OK:
+- [x] Criterio 3 y 4: un viaje en EUR con gastos en EUR, JPY y USD; los saldos suman 0; un gasto guarda su tipo; un importe cobrado a mano cuenta en los saldos.
+  - OK: usuario, 2026-12-23, en el móvil contra staging.
+    - 20 USD dan 18,71 EUR al tipo de Frankfurter del 22/12 (`rate_source` provider). Partes de 9,36 y 9,35: el céntimo sobrante va a la primera.
+    - 20 USD con 19,00 EUR a mano dan `rate_source` manual, sin tipo; las partes suman 19,00.
+    - 22.222 JPY dan 128,57 EUR (unos 172,8 JPY por euro); partes de 11.111 JPY, que son 64,29 y 64,28 EUR.
+    - Los saldos suman 0. La caché de tipos queda vacía porque solo guarda fechas pasadas.
 - [ ] Criterio 5: pago parcial, pago completo y deshacer.
   - OK:
 - [ ] Criterio 6: con «Solo gastos» se editan gastos ajenos; con «Solo ver» no hay botones de escritura.
   - OK:
 - [ ] Criterio 8: Luis crea su cuenta desde una invitación, elige su ficha y ve sus gastos; el organizador deshace y Luis vuelve a no tener cuenta.
   - OK:
-- [ ] Criterio 9: escanear un ticket rellena Añadir gasto y no guarda nada sin confirmar.
-  - OK:
+- [x] Criterio 9: escanear un ticket rellena Añadir gasto y no guarda nada sin confirmar.
+  - OK: usuario, 2026-12-23, con una foto de un ticket de internet.
+    - Workers AI desde el Worker de staging leyó «MERCADONA S.A.», Comida, 32,68 EUR y el 31/10/2017 a las 09:51, y coincidía con el ticket.
+    - Queda verificado contra el servicio real el formato de petición y de respuesta de `@cf/meta/llama-4-scout-17b-16e-instruct`.
+    - Decisión del usuario: la fecha leída se guarda aunque caiga fuera de las fechas del viaje, sin aviso.
 - [ ] Criterio 10: la moneda del viaje se elige al crear y queda fija con un gasto.
   - OK:
 - [ ] Criterio 11: los avisos de gasto, de recordar y de ficha reclamada.
