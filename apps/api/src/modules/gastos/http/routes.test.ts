@@ -443,6 +443,7 @@ describe("gastos routes: behaviour", () => {
     for (let i = 0; i < 30; i++) expect((await undo()).status).toBe(204);
     const limited = await undo();
     expect(limited.status).toBe(429);
+    expect(limited.headers.get("Retry-After")).toBe("60");
     expect(await errorCode(limited)).toBe("RATE_LIMITED");
     expect((await ctx.call("GET", `${ctx.base}/saldos`, ctx.ana.token)).status).toBe(200);
   });
