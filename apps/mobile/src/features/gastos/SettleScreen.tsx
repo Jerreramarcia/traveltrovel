@@ -60,7 +60,11 @@ function Settle({
   const router = useRouter();
   const create = useCreateSettlement(trip.id);
   const remind = useRemindDebt(trip.id);
-  const debt = balances.transfers.find((transfer) => transfer.from === from && transfer.to === to);
+  // La deuda se fija al abrir: al pagarla entera los saldos se recargan sin ella y, si se leyera
+  // de ahí, «Esa deuda ya no existe» parpadearía antes de pasar a «Pago registrado».
+  const [debt] = useState(() =>
+    balances.transfers.find((transfer) => transfer.from === from && transfer.to === to),
+  );
   const [method, setMethod] = useState<SettlementMethod>("cash");
   const [text, setText] = useState(debt === undefined ? "" : formatAmount(debt.amount));
   const [busy, setBusy] = useState(false);

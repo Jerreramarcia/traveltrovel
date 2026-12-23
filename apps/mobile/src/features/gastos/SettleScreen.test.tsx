@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { apiError, installFakeApi, reply } from "../../lib/testing";
 import { SettledScreen } from "./SettledScreen";
@@ -89,11 +89,47 @@ describe("SettleScreen", () => {
       amountMinor: 500,
       method: "transfer",
     });
+    // Los saldos se piden otra vez tras el POST: el pago invalida la caché.
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === `GET ${base}/saldos`).length).toBeGreaterThan(1);
+    });
     await first.unmount();
     await renderApp(<SettledScreen tripId={TRIP_ID} from={ANA_ID} to={ME_ID} />);
     expect(await screen.findByText("Quedan pendientes 4,13 €")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Volver a saldos" }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/saldos`);
+  });
+
+  it("does not flash «Esa deuda ya no existe» when paying the whole debt", async () => {
+    let paid = false;
+    serve({
+      [`POST ${base}/pagos`]: () => {
+        paid = true;
+        return reply(201, {});
+      },
+      [`GET ${base}/saldos`]: () =>
+        reply(
+          200,
+          paid
+            ? balancesFixture({ transfers: [{ from: LUIS_ID, to: ME_ID, amount: eur(2644) }] })
+            : balancesFixture(),
+        ),
+    });
+    await renderApp(<SettleScreen tripId={TRIP_ID} from={ANA_ID} to={ME_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Marcar como pagado" }));
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalled();
+    });
+    // Deja que la recarga de los saldos (sin esa deuda) llegue a pintarse.
+    await act(async () => {
+      await new Promise((resolve) =>
+        setTimeout(() => {
+          resolve(undefined);
+        }, 50),
+      );
+    });
+    expect(screen.queryByText(/Esa deuda ya no existe/)).toBeNull();
+    expect(screen.getByText("Ana te paga 9,13 €")).toBeTruthy();
   });
 
   it("refuses an amount above the debt", async () => {

@@ -119,6 +119,19 @@ describe("BalancesScreen", () => {
     });
   });
 
+  it("enables «Exportar resumen» again when the share sheet rejects", async () => {
+    serve({ [`GET ${base}/gastos/resumen-texto`]: () => reply(200, { text: "Kioto: 148,30 €" }) });
+    share.mockRejectedValueOnce(new Error("share failed"));
+    await renderApp(<BalancesScreen tripId={TRIP_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Exportar resumen" }));
+    await waitFor(() => {
+      expect(share).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Exportar resumen" })).toBeEnabled();
+    });
+  });
+
   it("«Deshacer» deletes the payment and reloads the balances", async () => {
     let paid = true;
     const calls = serve({

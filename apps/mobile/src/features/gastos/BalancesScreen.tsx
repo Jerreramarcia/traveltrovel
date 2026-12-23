@@ -76,10 +76,15 @@ function Saldos({
   async function exportSummary() {
     setBusy(true);
     setNotice(null);
-    const result = await loadText();
-    if (result.ok) await Share.share({ message: result.data.text });
-    else setNotice(t("gastos.balances.exportError"));
-    setBusy(false);
+    try {
+      const result = await loadText();
+      if (result.ok) await Share.share({ message: result.data.text });
+      else setNotice(t("gastos.balances.exportError"));
+    } catch {
+      // El menú de compartir falló o se cerró con error: no hay nada que enseñar.
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function remindDebtor(transfer: Transfer) {
