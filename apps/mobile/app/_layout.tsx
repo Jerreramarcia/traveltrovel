@@ -16,6 +16,7 @@ import { AppState, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { appConfig } from "../src/config";
+import { WalletCacheReset } from "../src/features/cartera";
 import { InvitationMarkersReset } from "../src/features/grupo";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
 import { NotificationsCacheReset } from "../src/features/notificaciones";
@@ -87,6 +88,7 @@ export default function RootLayout() {
                 <SessionProvider>
                   <TripsCacheReset />
                   <ExpensesCacheReset />
+                  <WalletCacheReset />
                   <NotificationsCacheReset />
                   <InvitationMarkersReset />
                   <GoogleTermsGate>
