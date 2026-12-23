@@ -222,6 +222,17 @@ describe("uploadPhoto", () => {
     expect(storage.keys()).toHaveLength(2);
   });
 
+  it("quien pierde la carrera responde aunque no pueda borrar lo que subió (R2 falla)", async () => {
+    const { deps, tom, storage } = setupMedios();
+    vi.spyOn(storage, "delete").mockRejectedValue(new Error("R2 no responde"));
+    const input = photoInput();
+    const [a, b] = await Promise.all([
+      uploadPhoto(deps, tom, TRIP_ID, input, files(5)),
+      uploadPhoto(deps, tom, TRIP_ID, input, files(5)),
+    ]);
+    expect(b).toEqual(a);
+  });
+
   it("si la transacción falla, borra lo subido", async () => {
     const { deps, tom, repo, storage } = setupMedios();
     vi.spyOn(repo, "insert").mockRejectedValueOnce(new Error("se cayó la base"));

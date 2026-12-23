@@ -7,6 +7,8 @@ export const THUMB_MAX_BYTES = 102_400;
 export const TRIP_MAX_PHOTOS = 1000;
 export const PHOTO_LIST_DEFAULT_LIMIT = 100;
 export const PHOTO_LIST_MAX_LIMIT = 200;
+/** Lado mayor que se acepta (el tope de un JPEG): más daría un número que no cabe en la base. */
+export const PHOTO_MAX_SIDE = 65_535;
 
 // Hora local de la cámara, sin zona.
 const TakenAtSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/);
@@ -45,8 +47,8 @@ export const PhotoUploadSchema = z
     takenAt: TakenAtSchema.optional(),
     dayNumber: z.coerce.number().int().min(1).optional(),
     stopId: z.uuid().optional(),
-    width: z.coerce.number().int().min(1),
-    height: z.coerce.number().int().min(1),
+    width: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
+    height: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
     image: imageFile,
     thumb: imageFile,
   })

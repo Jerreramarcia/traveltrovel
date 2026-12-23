@@ -83,6 +83,9 @@ async function created(
   };
 }
 
+/** Cuánto puede adelantarse `recordedAt` a la hora del servidor (relojes del móvil desajustados). */
+const RECORDED_AT_MAX_AHEAD_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Registra un pago entre dos personas del viaje (activas o no) en la moneda del viaje. Con
  * `input.id`, reintentar el mismo pago devuelve el ya guardado.
@@ -103,6 +106,12 @@ export async function recordSettlement(
   }
   if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) {
     throw new DomainError("INVALID_REQUEST", "El importe debe ser mayor que 0", 400);
+  }
+  if (
+    input.recordedAt !== undefined &&
+    input.recordedAt.getTime() > deps.now().getTime() + RECORDED_AT_MAX_AHEAD_MS
+  ) {
+    throw new DomainError("INVALID_REQUEST", "La hora del pago está demasiado en el futuro", 400);
   }
   if (input.id !== undefined) {
     const existing = await deps.repo.findSettlement(input.id);

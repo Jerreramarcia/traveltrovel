@@ -255,8 +255,9 @@ export async function uploadPhoto(
     throw error;
   }
   if (outcome.inserted) return viewOf(deps, photo, profileId);
-  // La fila es de otra petición y apunta a sus claves: lo subido aquí sobra.
-  await discard();
+  // La fila es de otra petición y apunta a sus claves: lo subido aquí sobra. Si no se puede borrar,
+  // la respuesta no cambia (lo guardado es de la otra petición).
+  await discard().catch(() => undefined);
   if (!outcome.existing) throw idConflict();
   return replayOrConflict(deps, outcome.existing, profileId, tripId, input, files);
 }

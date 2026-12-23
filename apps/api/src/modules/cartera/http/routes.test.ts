@@ -247,7 +247,7 @@ describe("reservas: acceso", () => {
 });
 
 describe("reservas: ficheros", () => {
-  it("subir y descargar devuelve los mismos bytes con Content-Type, ETag y Cache-Control", async () => {
+  it("subir y descargar devuelve los mismos bytes con Content-Type, ETag, Cache-Control y nosniff", async () => {
     const { call, base, ana, tom, addBooking, upload } = await setup();
     const b = await addBooking(ana);
     const bytes = pdfOf(2048);
@@ -263,6 +263,8 @@ describe("reservas: ficheros", () => {
     expect(got.headers.get("content-type")).toBe("application/pdf");
     expect(got.headers.get("etag")).toBe(`"${file?.id ?? ""}"`);
     expect(got.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    expect(got.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(got.headers.get("content-disposition")).toBe("inline");
     expect(new Uint8Array(await got.arrayBuffer())).toEqual(bytes);
   });
 
