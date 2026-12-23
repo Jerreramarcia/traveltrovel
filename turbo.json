@@ -1,6 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalDependencies": ["pnpm-lock.yaml", ".nvmrc"],
+  "globalDependencies": ["pnpm-lock.yaml", ".nvmrc", "packages/config/**"],
   "tasks": {
     "lint": {
       "dependsOn": ["^lint"],
