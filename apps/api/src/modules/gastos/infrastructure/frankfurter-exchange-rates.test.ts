@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CURRENCIES, DomainError } from "@app/shared";
 import { InMemoryExpenseRepository } from "./in-memory-expense-repository.js";
+import { crossRate } from "../domain/rates.js";
 import { FrankfurterExchangeRates } from "./frankfurter-exchange-rates.js";
 
 const BASE = "https://rates.test/v1";
@@ -101,11 +102,27 @@ describe("FrankfurterExchangeRates", () => {
     });
   });
 
-  it("si falta una de nuestras divisas, RATES_UNAVAILABLE y no guarda tipos parciales", async () => {
-    const rates: Record<string, number> = {};
-    for (const c of CURRENCIES) if (c !== "EUR" && c !== "THB") rates[c] = 2;
+  it("si falta una divisa, guarda lo que hay y solo falla la conversión que la necesita", async () => {
+    const rates: Record<string, number> = { USD: 1.0852 };
+    for (const c of CURRENCIES) if (c !== "EUR" && c !== "THB" && c !== "USD") rates[c] = 2;
     const { repo, service } = setup(() =>
       Promise.resolve(new Response(JSON.stringify({ base: "EUR", date: "2026-12-18", rates }))),
+    );
+    const { rates: got } = await service.eurRatesOn("2026-12-18");
+    expect(crossRate(got, "USD", "EUR")).toBe("0.921489126428");
+    expect(got.THB).toBeUndefined();
+    expect((await repo.getRates("2026-12-18"))?.rates.THB).toBeUndefined();
+    expect(() => crossRate(got, "THB", "EUR")).toThrow(
+      expect.objectContaining({ code: "RATES_UNAVAILABLE", status: 503 }) as Error,
+    );
+    expect(() => crossRate(got, "EUR", "THB")).toThrow(
+      expect.objectContaining({ code: "RATES_UNAVAILABLE", status: 503 }) as Error,
+    );
+  });
+
+  it("una respuesta sin ninguna divisa aparte del euro da RATES_UNAVAILABLE y no guarda", async () => {
+    const { repo, service } = setup(() =>
+      Promise.resolve(new Response(JSON.stringify({ base: "EUR", date: "2026-12-18", rates: {} }))),
     );
     await expect(service.eurRatesOn("2026-12-18")).rejects.toMatchObject({
       code: "RATES_UNAVAILABLE",

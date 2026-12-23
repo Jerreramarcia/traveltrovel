@@ -1,6 +1,7 @@
 /** Lo que el lector saca de un ticket, tal cual lo escribe el proveedor: sin normalizar. */
 export type RawReceiptReading = {
-  total: string | null;
+  /** Texto tal cual, o un número JSON si el proveedor lo devolvió así: ahí no hay separadores que adivinar. */
+  total: string | number | null;
   currency: string | null;
   merchant: string | null;
   date: string | null;

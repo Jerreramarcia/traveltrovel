@@ -173,6 +173,8 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
       ...base(e),
       type: "guest_claimed",
       detail: { text: null, amount: null, count: null, subjectName: e.guestName },
+      // Quien ocupó la ficha: si borra su cuenta, el nombre de la ficha se anonimiza.
+      subjectProfileId: e.memberProfileId,
     });
     const others = (await deps.activeMembers(e.tripId)).filter((id) => id !== e.organizerProfileId);
     await notify(others, { ...base(e), type: "member_joined" });

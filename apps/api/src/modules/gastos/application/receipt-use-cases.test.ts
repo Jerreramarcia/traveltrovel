@@ -56,6 +56,34 @@ describe("readReceipt", () => {
     expect(reading.amount).toEqual({ amountMinor: 5600, currency: "JPY" });
   });
 
+  it("reads a total printed with a thousands separator in a currency without decimals", async () => {
+    const ctx = setup();
+    const cases: [string | number, "JPY" | "KRW" | "EUR", number][] = [
+      ["1,800", "JPY", 1800],
+      ["12,000", "KRW", 12000],
+      ["1.800", "JPY", 1800],
+      ["1,800.00", "JPY", 1800],
+      ["1.234.567", "JPY", 1234567],
+      [1234.5, "EUR", 123450],
+      [1800, "JPY", 1800],
+      ["1,80", "EUR", 180],
+    ];
+    for (const [total, currency, amountMinor] of cases) {
+      ctx.ocr.reading = { total, currency, merchant: null, date: null };
+      const reading = await readReceipt(ctx.deps, ctx.ana.profileId as string, TRIP_ID, IMAGE);
+      expect(reading.amount, `${String(total)} ${currency}`).toEqual({ amountMinor, currency });
+    }
+  });
+
+  it("gives amount null for a numeric total that is zero, negative, not finite or too big", async () => {
+    const ctx = setup();
+    for (const total of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, 1e12]) {
+      ctx.ocr.reading = { total, currency: "EUR", merchant: "Kiosko", date: null };
+      const reading = await readReceipt(ctx.deps, ctx.ana.profileId as string, TRIP_ID, IMAGE);
+      expect(reading.amount, String(total)).toBeNull();
+    }
+  });
+
   it("accepts the currency in lower case and with spaces", async () => {
     const ctx = setup();
     ctx.ocr.reading = { total: "3,10", currency: " usd ", merchant: null, date: null };

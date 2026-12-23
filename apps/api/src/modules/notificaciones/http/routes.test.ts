@@ -448,6 +448,10 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
       expect(n.actorName).toBe("Antiguo miembro");
       expect(n.actorProfileId).toBeNull();
     }
+    // La ficha reclamada: el nombre de la ficha era el de quien borró la cuenta.
+    const claimed = stored.find((n) => n.type === "guest_claimed");
+    expect(claimed?.detail?.subjectName).toBe("Antiguo miembro");
+    expect(JSON.stringify(stored)).not.toContain("Luis");
   });
 });
 

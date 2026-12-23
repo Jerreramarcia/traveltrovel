@@ -64,9 +64,9 @@ export const StopNotesSchema = z.string().max(1000);
 export const StopFieldsSchema = z.object({
   startTime: StopTimeSchema.nullable(),
   durationMinutes: StopDurationSchema.nullable(),
-  // El coste estimado de una parada conserva su tope de siempre (100 000 000).
+  // Mismo tope que los importes de gastos: 1 500 000 IDR son 150 000 000 en unidades menores.
   estimatedCost: MoneySchema.extend({
-    amountMinor: z.number().int().min(0).max(100_000_000),
+    amountMinor: z.number().int().min(0).max(MAX_INPUT_MINOR),
   }).nullable(),
   notes: StopNotesSchema.nullable(),
 });

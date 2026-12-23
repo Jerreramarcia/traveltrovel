@@ -14,14 +14,20 @@ export const NOW = new Date("2026-12-20T12:00:00.000Z");
  * Un viaje de 3 personas (Ana organiza, Luis viaja, Marta es una persona sin cuenta) con todo en
  * memoria. `clock.now` gobierna el reloj de los casos de uso.
  */
-export function setupGastos(options: { currency?: Currency } = {}) {
+export function setupGastos(
+  options: { currency?: Currency; rates?: Partial<Record<Currency, string>> } = {},
+) {
   const participants = new FakeTripParticipants();
   participants.addTrip(TRIP_ID, "Kioto", options.currency ?? "EUR");
   const ana = participants.add(TRIP_ID, "Ana", "organizer");
   const luis = participants.add(TRIP_ID, "Luis", "traveler");
   const marta = participants.add(TRIP_ID, "Marta", "guest");
   const repo = new InMemoryExpenseRepository();
-  const rates = new InMemoryExchangeRates({ JPY: "162.530000000000", USD: "1.100000000000" });
+  const rates = new InMemoryExchangeRates({
+    JPY: "162.530000000000",
+    USD: "1.100000000000",
+    ...options.rates,
+  });
   const ocr = new InMemoryReceiptOcr();
   const events = createEventBus();
   const published: DomainEvent[] = [];

@@ -57,7 +57,8 @@ function travelerOf(p: Participant, profileId: string, seesContact: boolean): Tr
     role: p.role,
     isMe: p.profileId === profileId,
     contact: seesContact ? p.contact : null,
-    claimedFromName: p.claimedFromName,
+    // Como el contacto, solo lo ve el organizador.
+    claimedFromName: seesContact ? p.claimedFromName : null,
   };
 }
 

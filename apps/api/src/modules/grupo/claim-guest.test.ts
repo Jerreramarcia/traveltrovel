@@ -298,11 +298,15 @@ describe("undoGuestClaim", () => {
     expect(await repo.findParticipantByProfile(TRIP_ID, LUIS)).toMatchObject({ role: "organizer" });
   });
 
-  it("listTravelers shows claimedFromName to everyone", async () => {
+  it("listTravelers shows claimedFromName to the organizer only", async () => {
     const { deps, guest } = await claimed();
-    const { members } = await listTravelers(deps, LUIS, TRIP_ID);
-    expect(members.find((m) => m.participantId === guest.id)).toMatchObject({
+    const asOrganizer = await listTravelers(deps, ANA, TRIP_ID);
+    expect(asOrganizer.members.find((m) => m.participantId === guest.id)).toMatchObject({
       claimedFromName: "Pepa",
+    });
+    const asTraveler = await listTravelers(deps, LUIS, TRIP_ID);
+    expect(asTraveler.members.find((m) => m.participantId === guest.id)).toMatchObject({
+      claimedFromName: null,
     });
   });
 });

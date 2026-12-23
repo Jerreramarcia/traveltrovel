@@ -8,7 +8,7 @@ import {
   TravelRequestSchema,
   TravelSchema,
 } from "./lugares.js";
-import { CURRENCIES, type Currency } from "./schemas.js";
+import { CURRENCIES, MAX_INPUT_MINOR, type Currency } from "./schemas.js";
 import { StopCreateSchema, StopPatchSchema, TripCreateSchema, TripPatchSchema } from "./viajes.js";
 
 const place = {
@@ -70,6 +70,15 @@ describe("StopCreateSchema", () => {
     ).toBe(true);
   });
 
+  it("accepts a cost of 1 500 000 IDR (150 000 000 minor units)", () => {
+    expect(
+      StopCreateSchema.safeParse({
+        ...stop,
+        estimatedCost: { amountMinor: 150_000_000, currency: "IDR" },
+      }).success,
+    ).toBe(true);
+  });
+
   it("requires place and dayNumber", () => {
     expect(StopCreateSchema.safeParse({ dayNumber: 1 }).success).toBe(false);
     expect(StopCreateSchema.safeParse({ place }).success).toBe(false);
@@ -83,7 +92,7 @@ describe("StopCreateSchema", () => {
     for (const durationMinutes of [0, 1441, 1.5]) {
       expect(StopCreateSchema.safeParse({ ...stop, durationMinutes }).success).toBe(false);
     }
-    for (const amountMinor of [1.5, -1, 100_000_001]) {
+    for (const amountMinor of [1.5, -1, MAX_INPUT_MINOR + 1]) {
       expect(
         StopCreateSchema.safeParse({ ...stop, estimatedCost: { amountMinor, currency: "EUR" } })
           .success,

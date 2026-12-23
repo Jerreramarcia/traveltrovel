@@ -95,6 +95,18 @@ describe("createExpense", () => {
     expect(await listExpenses(ctx.deps, profile, TRIP_ID)).toHaveLength(1);
   });
 
+  it("400 INVALID_REQUEST, not a crash, when the converted amount overflows", async () => {
+    const ctx = setupGastos({ currency: "IDR", rates: { IDR: "17000.000000000000" } });
+    const { deps } = ctx;
+    const huge = input(ctx, { amount: { amountMinor: 1_000_000_000_000, currency: "JPY" } });
+    const error = await createExpense(deps, ctx.ana.profileId as string, TRIP_ID, huge).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(DomainError);
+    expect(error).toMatchObject({ code: "INVALID_REQUEST", status: 400 });
+    expect(await listExpenses(deps, ctx.ana.profileId as string, TRIP_ID)).toHaveLength(0);
+  });
+
   it("orders the shares by joinedAt whatever the order of the input", async () => {
     const ctx = setupGastos();
     const e = await createExpense(

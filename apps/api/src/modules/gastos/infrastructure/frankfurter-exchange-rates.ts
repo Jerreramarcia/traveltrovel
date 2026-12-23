@@ -27,7 +27,7 @@ export class FrankfurterExchangeRates implements ExchangeRates {
     const { repo, today } = this.options;
     const stored = await repo.getRates(date);
     if (stored) {
-      const rates = completeRates(stored.rates);
+      const rates = knownRates(stored.rates);
       if (rates) return { rates, publishedDate: stored.publishedDate };
     }
 
@@ -59,15 +59,23 @@ export class FrankfurterExchangeRates implements ExchangeRates {
   }
 }
 
-/** Las 31 divisas con su texto, o `null` si falta alguna. EUR es la base y vale `"1"`. */
-function completeRates(source: Record<string, string>): Record<Currency, string> | null {
-  const out: Partial<Record<Currency, string>> = {};
+/**
+ * Las divisas de la lista que vienen con un texto no vacío; EUR es la base y vale `"1"`. Si el
+ * proveedor omite alguna, se guarda lo que haya y solo falla la conversión que la necesite
+ * (`crossRate` da 503). `null` si no queda ninguna aparte del euro.
+ */
+function knownRates(source: Record<string, string>): Partial<Record<Currency, string>> | null {
+  const out: Partial<Record<Currency, string>> = { EUR: "1" };
+  let others = 0;
   for (const currency of CURRENCIES) {
-    const value = currency === "EUR" ? "1" : source[currency];
-    if (typeof value !== "string" || value === "") return null;
-    out[currency] = value;
+    if (currency === "EUR") continue;
+    const value = source[currency];
+    if (typeof value === "string" && value !== "") {
+      out[currency] = value;
+      others += 1;
+    }
   }
-  return out as Record<Currency, string>;
+  return others > 0 ? out : null;
 }
 
 function parseResponse(json: unknown): EurRates {
@@ -82,7 +90,7 @@ function parseResponse(json: unknown): EurRates {
       asText[code] = String(value);
     }
   }
-  const complete = completeRates(asText);
-  if (!complete) throw unavailable("Faltan divisas en la respuesta del proveedor.");
-  return { rates: complete, publishedDate: date };
+  const known = knownRates(asText);
+  if (!known) throw unavailable("Faltan divisas en la respuesta del proveedor.");
+  return { rates: known, publishedDate: date };
 }

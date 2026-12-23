@@ -176,11 +176,32 @@ async function priceOf(
   const { rates, publishedDate } = await deps.rates.eurRatesOn(utcDay(input.spentAt));
   const rate = crossRate(rates, amount.currency, tripCurrency);
   return {
-    convertedMinor: convert(amount.amountMinor, amount.currency, tripCurrency, rate),
+    convertedMinor: overflowAsInvalid(() =>
+      convert(amount.amountMinor, amount.currency, tripCurrency, rate),
+    ),
     rate,
     rateDate: publishedDate,
     rateSource: "provider",
   };
+}
+
+/**
+ * Un importe dentro del contrato puede salirse de lo que un número entero seguro guarda al
+ * convertirlo (10^12 JPY en un viaje en IDR): el dominio lanza `RangeError`, que aquí es un 400.
+ */
+function overflowAsInvalid<T>(compute: () => T): T {
+  try {
+    return compute();
+  } catch (error) {
+    if (error instanceof RangeError) {
+      throw new DomainError(
+        "INVALID_REQUEST",
+        "El importe es demasiado grande para convertirlo",
+        400,
+      );
+    }
+    throw error;
+  }
 }
 
 function checkInput(input: ExpenseInput): void {
@@ -204,12 +225,14 @@ function build(
   const order = [...access.people.people]
     .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime() || a.id.localeCompare(b.id))
     .map((p) => p.id);
-  const shares = buildShares({
-    totalMinor: input.amount.amountMinor,
-    convertedMinor: pricing.convertedMinor,
-    split: input.split,
-    order,
-  });
+  const shares = overflowAsInvalid(() =>
+    buildShares({
+      totalMinor: input.amount.amountMinor,
+      convertedMinor: pricing.convertedMinor,
+      split: input.split,
+      order,
+    }),
+  );
   const now = deps.now();
   return {
     id: existing?.id ?? deps.newId(),

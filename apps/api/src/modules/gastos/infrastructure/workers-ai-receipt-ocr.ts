@@ -23,12 +23,19 @@ export type WorkersAiReceiptOcrOptions = {
 export const RECEIPT_PROMPT = [
   "You read purchase receipts. Look at the image and answer ONLY with a JSON object, no other text:",
   '{"total": string|null, "currency": string|null, "merchant": string|null, "date": string|null}.',
-  "total: the final amount paid, written as printed on the receipt, digits and separators only.",
+  "total: the final amount paid, as a plain number: a dot as the decimal separator and no thousands",
+  "separators (1234.5, never 1.234,50). No decimals at all for JPY, KRW and ISK (1800, not 1800.00).",
   "currency: the ISO 4217 code of the currency (EUR, USD, JPY...).",
   "merchant: the name of the shop or restaurant.",
   "date: the purchase date as YYYY-MM-DD.",
   "Use null for anything you cannot read. Never guess.",
 ].join("\n");
+
+const totalValue = z
+  .union([z.string(), z.number()])
+  .nullish()
+  .catch(null)
+  .transform((value) => value ?? null);
 
 const text = z
   .union([z.string(), z.number()])
@@ -39,7 +46,7 @@ const text = z
 
 /** Tolera campos que faltan o de otro tipo: cada uno vale `null` si no sirve. */
 const ReadingSchema = z.object({
-  total: text,
+  total: totalValue,
   currency: text,
   merchant: text,
   date: text,

@@ -1,6 +1,6 @@
 import { DomainError } from "@app/shared";
 import { describe, expect, it, vi } from "vitest";
-import { WorkersAiReceiptOcr, type AiBinding } from "./workers-ai-receipt-ocr.js";
+import { RECEIPT_PROMPT, WorkersAiReceiptOcr, type AiBinding } from "./workers-ai-receipt-ocr.js";
 
 const MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const IMAGE = { bytes: new TextEncoder().encode("ticket"), mimeType: "image/png" };
@@ -21,6 +21,11 @@ const unavailable = async (promise: Promise<unknown>) => {
 };
 
 describe("WorkersAiReceiptOcr", () => {
+  it("asks for a plain-number total in the prompt", () => {
+    expect(RECEIPT_PROMPT).toContain("plain number");
+    expect(RECEIPT_PROMPT).toContain("JPY, KRW and ISK");
+  });
+
   it("sends the model the image as a data URL with the extraction prompt", async () => {
     const { ai, ocr } = setup(() =>
       Promise.resolve({
@@ -38,10 +43,10 @@ describe("WorkersAiReceiptOcr", () => {
     expect(text).toContain("date");
   });
 
-  it("reads an object response, tolerating missing fields and numbers", async () => {
+  it("reads an object response, keeping a numeric total as a number and tolerating missing fields", async () => {
     const { ocr } = setup(() => Promise.resolve({ response: { total: 12.5, merchant: "Bar" } }));
     expect(await ocr.read(IMAGE)).toEqual({
-      total: "12.5",
+      total: 12.5,
       currency: null,
       merchant: "Bar",
       date: null,

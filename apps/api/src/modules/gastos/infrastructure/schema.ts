@@ -32,7 +32,8 @@ export const expenses = gastos.table(
     // El importe en la moneda del viaje.
     convertedMinor: bigint("converted_minor", { mode: "number" }).notNull(),
     convertedCurrency: text("converted_currency").notNull(),
-    // Nulos cuando la divisa del gasto es la del viaje.
+    // Con la divisa del viaje: rate es "1" y rateDate nulo. Con importe cobrado a mano (manual):
+    // ambos nulos. Con tipo del proveedor: el cruzado y el día que lo publicó.
     rate: text("rate"),
     rateDate: date("rate_date", { mode: "string" }),
     // provider | manual

@@ -1,5 +1,5 @@
-import type { ReceiptInput, ReceiptReading } from "@app/contracts";
-import { CURRENCIES, DomainError, parseAmount, type Currency } from "@app/shared";
+import { MAX_INPUT_MINOR, type ReceiptInput, type ReceiptReading } from "@app/contracts";
+import { CURRENCIES, DomainError, MINOR_UNITS, parseAmount, type Currency } from "@app/shared";
 import type { ExpenseRepository } from "./expense-repository.js";
 import type { ReceiptOcr } from "./receipt-ocr.js";
 import { loadAccess, type TripParticipants } from "./trip-participants.js";
@@ -31,6 +31,27 @@ function decodeBase64(text: string): Uint8Array | null {
 
 const isCurrency = (code: string): code is Currency =>
   (CURRENCIES as readonly string[]).includes(code);
+
+/**
+ * El total del lector a unidades menores, o `null` si no sirve. Un número JSON ya no tiene
+ * separadores que adivinar. Un texto en una divisa sin decimales (JPY, KRW, ISK) puede traer
+ * miles con coma o punto (`1,800`) y un `.00` sobrante: se limpian antes de `parseAmount`.
+ */
+function totalToMinor(total: string | number, code: Currency): number | null {
+  if (typeof total === "number") {
+    const minor = Math.round(total * 10 ** MINOR_UNITS[code]);
+    return Number.isSafeInteger(minor) && minor > 0 && minor <= MAX_INPUT_MINOR ? minor : null;
+  }
+  const text =
+    MINOR_UNITS[code] === 0
+      ? total
+          .trim()
+          .replace(/[.,](?=\d{3}(?!\d))/g, "")
+          .replace(/[.,]0+$/, "")
+      : total;
+  const minor = parseAmount(text, code);
+  return minor !== null && minor <= MAX_INPUT_MINOR ? minor : null;
+}
 
 /** Solo un `YYYY-MM-DD` que existe en el calendario; cualquier otra cosa es `null`. */
 function validDate(text: string | null): string | null {
@@ -84,7 +105,7 @@ export async function readReceipt(
   }
 
   const code = raw.currency?.trim().toUpperCase() ?? "";
-  const minor = raw.total !== null && isCurrency(code) ? parseAmount(raw.total, code) : null;
+  const minor = raw.total !== null && isCurrency(code) ? totalToMinor(raw.total, code) : null;
   const reading: ReceiptReading = {
     amount: minor !== null && isCurrency(code) ? { amountMinor: minor, currency: code } : null,
     merchant: normalizedMerchant(raw.merchant),
