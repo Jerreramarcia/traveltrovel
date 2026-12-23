@@ -7,12 +7,20 @@ import type {
 
 /** Solo para los tests de `gastos`, que no pueden usar `grupo` ni `viajes`: personas en memoria. */
 export class FakeTripParticipants implements TripParticipants {
-  private readonly trips = new Map<string, { name: string; currency: Currency }>();
+  private readonly trips = new Map<
+    string,
+    { name: string; currency: Currency; timeZone: string }
+  >();
   private readonly people = new Map<string, ParticipantInfo[]>();
   private counter = 0;
 
-  addTrip(tripId: string, name = "Kioto", currency: Currency = "EUR"): void {
-    this.trips.set(tripId, { name, currency });
+  addTrip(
+    tripId: string,
+    name = "Kioto",
+    currency: Currency = "EUR",
+    timeZone = "Asia/Tokyo",
+  ): void {
+    this.trips.set(tripId, { name, currency, timeZone });
     this.people.set(tripId, []);
   }
 
@@ -81,7 +89,7 @@ export class FakeTripParticipants implements TripParticipants {
     return Promise.resolve([...(this.people.get(tripId) ?? [])]);
   }
 
-  tripInfo(tripId: string): Promise<{ name: string; currency: Currency } | null> {
+  tripInfo(tripId: string): Promise<{ name: string; currency: Currency; timeZone: string } | null> {
     return Promise.resolve(this.trips.get(tripId) ?? null);
   }
 

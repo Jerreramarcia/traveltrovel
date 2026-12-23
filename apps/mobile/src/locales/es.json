@@ -178,7 +178,11 @@
     "legalSection": "LEGAL",
     "legal": "Términos y privacidad",
     "signOut": "Cerrar sesión",
-    "done": "Listo"
+    "done": "Listo",
+    "signOutWarning_one": "Tienes {{count}} cambio de gastos sin enviar. Si cierras sesión ahora, se perderá.",
+    "signOutWarning_other": "Tienes {{count}} cambios de gastos sin enviar. Si cierras sesión ahora, se perderán.",
+    "signOutAnyway": "Cerrar sesión igualmente",
+    "signOutCancel": "Cancelar"
   },
   "profile": {
     "title": "Perfil",
@@ -366,6 +370,7 @@
     "tabs": {
       "plan": "Plan",
       "today": "Hoy",
+      "wallet": "Cartera",
       "expenses": "Gastos"
     },
     "list": {
@@ -519,6 +524,7 @@
     "today": {
       "title": "Hoy",
       "subtitle": "{{trip}} · Día {{day}}",
+      "offlineTitle": "Hoy · {{place}}",
       "now": "Ahora · {{time}}",
       "nothingNow": "No hay ninguna parada ahora mismo.",
       "next": "Después",
@@ -655,7 +661,8 @@
       "emptyBody": "Apunta lo que gastéis y la app calcula quién debe a quién.",
       "emptyViewer": "Cuando alguien apunte un gasto lo verás aquí.",
       "error": "No pudimos cargar los gastos.",
-      "help": "Ayuda de gastos y saldos"
+      "help": "Ayuda de gastos y saldos",
+      "unsent": "Sin enviar"
     },
     "balances": {
       "title": "Saldos del grupo",
@@ -770,9 +777,12 @@
         "label": "Lo que te cobraron ({{symbol}})",
         "invalid": "Escribe lo que te cobraron, mayor que 0.",
         "useDaily": "Usar el cambio del día",
-        "reset": "Hemos vuelto al cambio del día"
+        "reset": "Hemos vuelto al cambio del día",
+        "offline": "Sin conexión no tenemos el cambio de {{currency}}: escribe lo que te cobraron."
       },
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "changed": "Otra persona cambió este gasto mientras lo editabas. Lo tienes en «Cambios por revisar».",
+      "deleted": "Otra persona borró este gasto mientras lo editabas. Lo tienes en «Cambios por revisar»."
     },
     "detail": {
       "label": "Gasto",
@@ -801,7 +811,64 @@
       "lead": "{{description}} · {{amount}}. Los saldos del viaje se recalcularán.",
       "submit": "Eliminar gasto",
       "cancel": "Cancelar",
-      "error": "No pudimos eliminar el gasto. Inténtalo de nuevo."
+      "error": "No pudimos eliminar el gasto. Inténtalo de nuevo.",
+      "changed": "Otra persona cambió este gasto. Lo tienes en «Cambios por revisar» para decidir si lo borras igualmente."
+    },
+    "review": {
+      "title": "Cambios por revisar",
+      "row": "Cambios por revisar · {{count}}",
+      "lead": "Cambios que hiciste sin conexión y que el servidor no aceptó tal cual. Tú decides qué hacer con cada uno.",
+      "empty": "No queda nada por revisar.",
+      "entry": {
+        "createExpense": "Gasto nuevo · {{description}}, {{amount}}",
+        "updateExpense": "Cambio en {{description}}",
+        "deleteExpense": "Borrar {{description}}",
+        "recordSettlement": "Pago de {{amount}}",
+        "undoSettlement": "Deshacer un pago",
+        "unknownExpense": "un gasto"
+      },
+      "duplicate": {
+        "expense": "{{name}} ya apuntó {{description}}, {{amount}}. ¿Es el mismo?",
+        "payment": "{{name}} ya registró un pago de {{amount}}. ¿Es el mismo?",
+        "unknown": "Puede que ya estuviera apuntado. ¿Es el mismo?",
+        "deleteMine": "Borrar el mío",
+        "different": "Son distintos"
+      },
+      "changed": {
+        "update": "{{name}} cambió este gasto mientras no tenías conexión.",
+        "someone": "Otra persona",
+        "field": {
+          "payer": "pagó {{value}}",
+          "split": "entre {{value}}",
+          "category": "{{value}}",
+          "date": "el {{value}}"
+        },
+        "mine": "Tu versión: {{description}} · {{amount}}",
+        "theirs": "Su versión: {{description}} · {{amount}}",
+        "keepMine": "Quedarme la mía",
+        "keepTheirs": "Quedarme la suya",
+        "delete": "{{name}} cambió este gasto antes de que lo borraras. Ahora es: {{description}} · {{amount}}.",
+        "deleteAnyway": "Borrarlo igualmente",
+        "keep": "Mantenerlo"
+      },
+      "deleted": {
+        "by": "{{name}} lo borró.",
+        "byUnknown": "Otra persona lo borró.",
+        "alreadyGone": "Este gasto ya no existe.",
+        "alreadyGonePayment": "Este pago ya no existe.",
+        "recreate": "Volver a crearlo con tus cambios"
+      },
+      "rejected": {
+        "forbidden": "Ya no puedes editar gastos en este viaje",
+        "notFound": "El viaje ya no existe",
+        "idConflict": "Este cambio choca con otro ya guardado y no se puede enviar.",
+        "rates": "El tipo de cambio de ese día aún no está disponible. Puedes reintentarlo más tarde o editar el importe cobrado.",
+        "transient": "El servidor no respondió tras varios intentos. Puedes reintentarlo.",
+        "other": "El servidor no aceptó este cambio."
+      },
+      "retry": "Reintentar",
+      "discard": "Descartar",
+      "error": "No pudimos guardar tu decisión. Inténtalo de nuevo."
     },
     "help": {
       "title": "Gastos y saldos",
@@ -837,7 +904,9 @@
       "unavailableBody": "Repítelo en un momento o escríbelo a mano.",
       "permissionTitle": "Necesitamos la cámara para escanear el ticket",
       "permissionBody": "Puedes elegir una foto de la galería o escribirlo a mano."
-    }
+    },
+    "provisional_one": "Provisional · {{count}} cambio sin enviar",
+    "provisional_other": "Provisional · {{count}} cambios sin enviar"
   },
   "grupo": {
     "roles": {
@@ -1051,5 +1120,220 @@
     },
     "error": "No hemos podido cargar los avisos.",
     "moreError": "No hemos podido cargar más avisos."
+  },
+  "cartera": {
+    "title": "Cartera",
+    "tripLabel_one": "{{trip}} · {{count}} día",
+    "tripLabel_other": "{{trip}} · {{count}} días",
+    "kinds": {
+      "flight": "Vuelo",
+      "lodging": "Alojamiento",
+      "transport": "Transporte",
+      "activity": "Actividad",
+      "other": "Otro"
+    },
+    "list": {
+      "saved": "RESERVAS GUARDADAS",
+      "offline": "Disponibles sin conexión",
+      "locator": "Localizador {{locator}}",
+      "private": "Solo para ti",
+      "view": "Ver",
+      "viewQr": "Ver QR",
+      "viewLabel": "Ver {{title}}",
+      "viewQrLabel": "Ver QR {{title}}",
+      "add": "Añadir reserva",
+      "emptyTitle": "Aún no hay reservas",
+      "emptyBody": "Guarda aquí vuelos, hoteles y entradas con su QR para tenerlos a mano durante el viaje.",
+      "error": "No pudimos cargar las reservas."
+    },
+    "today": {
+      "title": "Reservas",
+      "night": "Noche {{n}} de {{of}}"
+    },
+    "detail": {
+      "label": "Reserva",
+      "edit": "Editar",
+      "locator": "Localizador",
+      "price": "Precio",
+      "visibility": "Quién la ve",
+      "group": "Para todo el grupo",
+      "private": "Solo para ti",
+      "notes": "Notas",
+      "files": "FICHEROS",
+      "pdf": "PDF · {{size}}",
+      "openPdf": "Abrir PDF",
+      "openError": "No pudimos abrir el fichero.",
+      "viewQr": "Ver QR",
+      "viewCode": "Ver código",
+      "addedBy": "Añadida por {{name}}",
+      "notFound": "Esta reserva ya no está en la Cartera.",
+      "error": "No pudimos cargar la reserva.",
+      "toWallet": "Volver a la Cartera",
+      "fileUnavailable": "Fichero no disponible sin conexión"
+    },
+    "code": {
+      "label": "Código",
+      "titleQr": "Tu código QR",
+      "title": "Tu código",
+      "body": "Sube el brillo para que se lea mejor. Funciona sin conexión.",
+      "none": "Esta reserva no tiene código guardado.",
+      "imageLabel": "Imagen del código de {{title}}"
+    },
+    "form": {
+      "labelNew": "Nueva reserva",
+      "labelEdit": "Editar reserva",
+      "kind": "Tipo",
+      "title": "Título",
+      "titleRequired": "Ponle un título a la reserva.",
+      "date": "Fecha",
+      "time": "Hora",
+      "endDate": "Fecha de fin",
+      "endTime": "Hora de fin",
+      "dateHint": "dd/mm/aaaa",
+      "timeHint": "hh:mm",
+      "optional": "Opcional",
+      "dateInvalid": "Escribe la fecha como dd/mm/aaaa.",
+      "timeInvalid": "Escribe la hora como hh:mm.",
+      "endBeforeStart": "La fecha de fin no puede ser anterior a la de inicio.",
+      "locator": "Localizador",
+      "price": "Precio",
+      "priceHint": "Solo como dato: no crea un gasto.",
+      "priceInvalid": "Escribe un precio válido.",
+      "currency": "Moneda del precio",
+      "notes": "Notas",
+      "notesHint": "Terminal, asiento, pasajero, plazas…",
+      "files": "Fotos y PDF",
+      "filesHint": "Hasta {{count}} ficheros de 10 MB como mucho.",
+      "addPhoto": "Adjuntar foto",
+      "addPdf": "Adjuntar PDF",
+      "photoName": "Foto {{number}}",
+      "pdfName": "PDF {{number}}",
+      "removeFile": "Quitar {{name}}",
+      "tooLarge": "Ese fichero pasa de 10 MB.",
+      "wrongType": "Solo se admiten fotos JPEG o PNG y PDF.",
+      "imageError": "No pudimos preparar la imagen.",
+      "codeRead": "Código {{format}} leído de la imagen",
+      "codeReadOther": "Código leído de la imagen",
+      "codeNone": "No encontramos ningún código en la imagen.",
+      "removeCode": "Quitar código",
+      "codeFormats": {
+        "qr": "QR",
+        "aztec": "Aztec",
+        "pdf417": "PDF417"
+      },
+      "visibility": "Quién la ve",
+      "group": "Para todo el grupo",
+      "private": "Solo para mí",
+      "privateOnly": "Con tu rol solo puedes guardar reservas para ti.",
+      "save": "Guardar",
+      "offline": "Sin conexión. Guardar una reserva necesita conexión.",
+      "forbidden": "No tienes permiso para guardar esta reserva.",
+      "saveError": "No pudimos guardar la reserva.",
+      "filesError": "La reserva se guardó, pero no pudimos subir los ficheros. Vuelve a guardar para reintentarlo.",
+      "fileTooLarge": "Un fichero pasa de 10 MB.",
+      "tooManyFiles": "Una reserva admite hasta 5 ficheros.",
+      "delete": "Eliminar reserva",
+      "deleteConfirm": "Sí, eliminar la reserva",
+      "deleteWarning": "No se puede deshacer: se borran también sus ficheros.",
+      "deleteError": "No pudimos eliminar la reserva."
+    }
+  },
+  "medios": {
+    "entry": "Fotos del viaje",
+    "album": {
+      "label": "{{trip}} · {{month}}",
+      "title": "Añade tus fotos",
+      "titleViewer": "Fotos del viaje",
+      "subtitle": "Las colocamos por día y lugar con la fecha y la ubicación de cada foto.",
+      "add": "Añadir fotos",
+      "added_one": "{{count}} foto añadida",
+      "added_other": "{{count}} fotos añadidas",
+      "placed_one": "{{count}} colocada",
+      "placed_other": "{{count}} colocadas",
+      "day": "Día {{day}} · {{date}}",
+      "dayStop": "Día {{day}} · {{date}} · {{stop}}",
+      "count_one": "{{count}} foto",
+      "count_other": "{{count}} fotos",
+      "more": "+{{count}}",
+      "photo": "Foto {{n}}",
+      "unplaced": "Sin ubicación",
+      "place": "Colocar",
+      "emptyTitle": "Aún no hay fotos",
+      "emptyBody": "Añade las fotos del viaje: las colocamos por día y lugar para todo el grupo.",
+      "emptyBodyViewer": "Cuando el grupo añada fotos, las verás aquí por día y lugar.",
+      "error": "No pudimos cargar las fotos."
+    },
+    "place": {
+      "title": "Colocar foto",
+      "hint": "Elige el día y, si quieres, una de sus paradas.",
+      "day": "Día",
+      "stop": "Parada",
+      "noStop": "Sin parada",
+      "dayOption": "Día {{day}} · {{date}}",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "error": "No pudimos colocar la foto. Inténtalo de nuevo."
+    },
+    "pick": {
+      "title": "Elegir fotos",
+      "hint": "Te enseñamos las fotos del {{range}}",
+      "day": "Día {{day}} · {{date}}",
+      "other": "Otras fechas",
+      "photo": "Foto {{n}}",
+      "photoSelected": "Foto {{n}}, elegida",
+      "add_one": "Añadir {{count}} foto",
+      "add_other": "Añadir {{count}} fotos",
+      "uploading": "Subiendo {{done}} de {{total}}…",
+      "openGallery": "Abrir la galería",
+      "empty": "Elige en la galería del móvil las fotos que quieras añadir al viaje.",
+      "retry": "Reintentar",
+      "failed_one": "No se pudo subir {{count}} foto. Revisa la conexión y vuelve a intentarlo.",
+      "failed_other": "No se pudieron subir {{count}} fotos. Revisa la conexión y vuelve a intentarlo.",
+      "tooMany": "El viaje ya tiene 1.000 fotos, el máximo.",
+      "forbidden": "No puedes añadir fotos a este viaje.",
+      "tooLarge": "Una de las fotos pesa demasiado incluso reducida. Quítala y vuelve a intentarlo.",
+      "waiting": "Has subido muchas fotos seguidas. Seguimos en unos segundos…",
+      "rateLimited_one": "No se pudo subir {{count}} foto: has superado el límite de subidas. Espera un minuto y vuelve a intentarlo.",
+      "rateLimited_other": "No se pudieron subir {{count}} fotos: has superado el límite de subidas. Espera un minuto y vuelve a intentarlo.",
+      "unsupported_one": "{{count}} foto no es un JPEG y no se subió. Quítala y elige otra.",
+      "unsupported_other": "{{count}} fotos no son JPEG y no se subieron. Quítalas y elige otras.",
+      "unreadable_one": "No se pudo leer {{count}} foto. Quítala y elige otra.",
+      "unreadable_other": "No se pudieron leer {{count}} fotos. Quítalas y elige otras.",
+      "hasMetadata_one": "{{count}} foto aún lleva datos de ubicación y no se subió. Quítala y elige otra.",
+      "hasMetadata_other": "{{count}} fotos aún llevan datos de ubicación y no se subieron. Quítalas y elige otras.",
+      "serverError_one": "No se pudo subir {{count}} foto por un problema del servidor. Inténtalo de nuevo más tarde.",
+      "serverError_other": "No se pudieron subir {{count}} fotos por un problema del servidor. Inténtalo de nuevo más tarde."
+    },
+    "viewer": {
+      "position": "{{index}} / {{total}}",
+      "positionDay": "{{index}} / {{total}} · Día {{day}}",
+      "by": "Foto de {{name}}",
+      "byGone": "Foto de alguien que ya no está",
+      "close": "Cerrar",
+      "delete": "Borrar",
+      "deleteTitle": "¿Borrar esta foto?",
+      "deleteBody": "Se quita del álbum para todo el grupo.",
+      "deleteConfirm": "Borrar foto",
+      "cancel": "Cancelar",
+      "deleteError": "No pudimos borrar la foto. Inténtalo de nuevo.",
+      "viewPlace": "Ver el lugar",
+      "goneTitle": "Esta foto ya no está",
+      "goneBody": "Puede que alguien la haya borrado.",
+      "toAlbum": "Ver las fotos"
+    }
+  },
+  "sinconexion": {
+    "banner": {
+      "title": "Sin conexión.",
+      "body": "Te enseñamos lo que tienes guardado en el móvil."
+    },
+    "needsNetwork": "Necesita conexión",
+    "saved": "Guardado",
+    "onlineOnly": {
+      "title": "Con conexión",
+      "map": "El mapa en directo y las rutas a pie.",
+      "expenses": "Los gastos que añadas se sincronizarán al volver."
+    },
+    "retry": "Reintentar"
   }
 }

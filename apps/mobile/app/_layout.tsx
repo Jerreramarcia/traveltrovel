@@ -16,13 +16,17 @@ import { AppState, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { appConfig } from "../src/config";
+import { WalletCacheReset } from "../src/features/cartera";
 import { InvitationMarkersReset } from "../src/features/grupo";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
+import { PhotosCacheReset, setPickedPhotos } from "../src/features/medios";
 import { NotificationsCacheReset } from "../src/features/notificaciones";
 import { OnboardingGate } from "../src/features/perfil";
-import { ExpensesCacheReset } from "../src/features/gastos";
+import { ExpensesCacheReset, ExpensesOutboxSync } from "../src/features/gastos";
 import { createQueryClient, TripsCacheReset } from "../src/features/viajes";
+import { forceOffline, OfflineProvider } from "../src/features/sinconexion";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
+import { offlineSources } from "../src/navigation/offlineSources";
 import { restoreLanguage } from "../src/lib/language";
 import { RootNavigator } from "../src/navigation/RootNavigator";
 import { initSentry } from "../src/lib/sentry";
@@ -35,7 +39,13 @@ if (appConfig.ok) initSentry(appConfig.value);
 // sesión, salvo con `?sesion=no`. El `require` dentro del `if` lo elimina Metro en producción.
 if (process.env.EXPO_PUBLIC_MAQUETA === "1") {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  (require("../src/maqueta/seed") as typeof import("../src/maqueta/seed")).seedMaqueta();
+  const seed = require("../src/maqueta/seed") as typeof import("../src/maqueta/seed");
+  seed.seedMaqueta();
+  // «Elegir fotos» con fotos de ejemplo: en web no hay galería.
+  const picked = seed.maquetaPickedPhotos();
+  if (picked !== null) setPickedPhotos(picked.tripId, picked.assets);
+  // `?red=no`: el estado sin conexión (boceto SinConexion) con los datos de la maqueta.
+  if (seed.maquetaOptions().sinRed) forceOffline();
 }
 
 const queryClient = createQueryClient();
@@ -87,13 +97,18 @@ export default function RootLayout() {
                 <SessionProvider>
                   <TripsCacheReset />
                   <ExpensesCacheReset />
+                  <WalletCacheReset />
+                  <PhotosCacheReset />
                   <NotificationsCacheReset />
                   <InvitationMarkersReset />
-                  <GoogleTermsGate>
-                    <OnboardingGate>
-                      <RootNavigator />
-                    </OnboardingGate>
-                  </GoogleTermsGate>
+                  <OfflineProvider sources={offlineSources}>
+                    <ExpensesOutboxSync />
+                    <GoogleTermsGate>
+                      <OnboardingGate>
+                        <RootNavigator />
+                      </OnboardingGate>
+                    </GoogleTermsGate>
+                  </OfflineProvider>
                 </SessionProvider>
               </UpdateGate>
             </>

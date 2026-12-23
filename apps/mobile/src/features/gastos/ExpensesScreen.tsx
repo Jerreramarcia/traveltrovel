@@ -16,9 +16,12 @@ import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { QueryErrorCard } from "../../ui";
 import { useTravelers } from "../grupo";
+import { useIsOnline } from "../sinconexion";
 import { canEditExpenses, isOrganizer, type Trip, TripScreen, WithTrip } from "../viajes";
-import type { Expense, ExpensesSummary } from "./api";
-import { categoryLabel, bold, Rich, SectionLabel } from "./parts";
+import type { ExpensesSummary } from "./api";
+import type { LocalExpense } from "./offline/applyPending";
+import { useReviewEntries } from "./offline/useOutbox";
+import { categoryLabel, bold, ProvisionalNote, Rich, SectionLabel } from "./parts";
 import { expensesSummaryKey, useExpensesSummary } from "./useExpenses";
 
 /**
@@ -47,8 +50,10 @@ function Expenses({ trip }: { trip: Trip }) {
   const summary = useExpensesSummary(trip.id);
   const { t } = useTranslation();
   const router = useRouter();
+  const online = useIsOnline();
   const clearance = useTabBarClearance();
   const travelers = useTravelers(trip.id);
+  const reviewCount = useReviewEntries(trip.id).length;
   const count = travelers.data?.members.length;
   const canWrite = canEditExpenses(trip);
   const data = summary.data;
@@ -72,10 +77,28 @@ function Expenses({ trip }: { trip: Trip }) {
                 onPress: () => {
                   router.push(`/viajes/${trip.id}/viajeros`);
                 },
+                // Invitar necesita red.
+                disabled: !online,
+                ...(online ? {} : { hint: t("sinconexion.needsNetwork") }),
               },
             }
           : {})}
       >
+        {reviewCount > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("gastos.review.row", { count: reviewCount })}
+            onPress={() => {
+              router.push(`/viajes/${trip.id}/cambios`);
+            }}
+            style={styles.reviewRow}
+          >
+            <NativeText style={styles.reviewText}>
+              {t("gastos.review.row", { count: reviewCount })}
+            </NativeText>
+            <Icon name="chevron-right" size={iconSize.row} color={colors.accent} />
+          </Pressable>
+        ) : null}
         {data === undefined ? (
           summary.isError ? (
             <QueryErrorCard
@@ -88,7 +111,7 @@ function Expenses({ trip }: { trip: Trip }) {
         ) : isEmpty ? (
           <Empty canWrite={canWrite} onAdd={add} />
         ) : (
-          <Summary trip={trip} summary={data} />
+          <Summary trip={trip} summary={data} pendingCount={summary.pendingCount} />
         )}
         {/* Hueco bajo el último gasto para que el botón flotante no lo tape. */}
         {canWrite && !isEmpty ? <View style={styles.fabSpace} /> : null}
@@ -125,7 +148,16 @@ function Empty({ canWrite, onAdd }: { canWrite: boolean; onAdd: () => void }) {
   );
 }
 
-function Summary({ trip, summary }: { trip: Trip; summary: ExpensesSummary }) {
+function Summary({
+  trip,
+  summary,
+  pendingCount,
+}: {
+  trip: Trip;
+  summary: ExpensesSummary;
+  /** Cambios sin enviar: el resumen lo calculó el móvil (provisional). */
+  pendingCount: number;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const balance = summary.myBalance.amountMinor;
@@ -158,6 +190,7 @@ function Summary({ trip, summary }: { trip: Trip; summary: ExpensesSummary }) {
           style={styles.today}
           text={t("gastos.summary.today", { amount: bold(formatMoney(summary.today)) })}
         />
+        <ProvisionalNote count={pendingCount} />
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={balanceText}
@@ -212,7 +245,7 @@ function ExpenseRow({
   tripCurrency,
   onPress,
 }: {
-  expense: Expense;
+  expense: LocalExpense;
   tripCurrency: string;
   onPress: () => void;
 }) {
@@ -234,7 +267,11 @@ function ExpenseRow({
           {expense.description}
         </NativeText>
         <NativeText numberOfLines={1} style={styles.expenseDetail}>
-          {`${categoryLabel(t, expense.category)} · ${detail}`}
+          {[
+            categoryLabel(t, expense.category),
+            detail,
+            ...(expense.provisional === true ? [t("gastos.summary.unsent")] : []),
+          ].join(" · ")}
         </NativeText>
       </View>
       <NativeText style={styles.expenseAmount}>{formatMoney(expense.converted)}</NativeText>
@@ -291,6 +328,16 @@ const styles = StyleSheet.create({
   },
   fill: { height: spacing.sm, borderRadius: spacing.xs, backgroundColor: colors.accent },
   categoryAmount: { ...typography.labelSmall, color: colors.text, textAlign: "right" },
+  reviewRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: controlHeight.min,
+    paddingHorizontal: spacing.md2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.white,
+  },
+  reviewText: { ...typography.label, color: colors.accent },
   expense: {
     flexDirection: "row",
     alignItems: "center",

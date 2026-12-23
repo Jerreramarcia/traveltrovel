@@ -16,6 +16,7 @@ import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import DraggableFlatList from "react-native-draggable-flatlist";
 import { FieldError } from "../../ui";
 import { useGoBack } from "../../navigation/useGoBack";
+import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import type { Stop, Trip } from "./api";
 import { DayTabs, initialDay, StopRow } from "./ItineraryParts";
 import { formatDateRange } from "./tripDates";
@@ -38,6 +39,8 @@ function Editor({ trip }: { trip: Trip }) {
   const [error, setError] = useState(false);
   const stops = trip.days.find((d) => d.dayNumber === day)?.stops ?? [];
   const base = `/viajes/${trip.id}`;
+  // Añadir paradas necesita red.
+  const online = useIsOnline();
 
   // Movimientos en vuelo: mientras haya alguno no se cambia de día ni se pinta otro orden que el provisional.
   const pending = useRef(0);
@@ -136,17 +139,23 @@ function Editor({ trip }: { trip: Trip }) {
           />
         )}
         ListFooterComponent={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("viajes.itinerary.addStop")}
-            onPress={() => {
-              router.push(`${base}/sitio?dia=${String(day)}`);
-            }}
-            style={styles.add}
-          >
-            <Icon name="plus" size={iconSize.text} color={colors.textBody} />
-            <NativeText style={styles.addLabel}>{t("viajes.itinerary.addStop")}</NativeText>
-          </Pressable>
+          <View style={styles.footer}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("viajes.itinerary.addStop")}
+              {...(online ? {} : { accessibilityHint: t("sinconexion.needsNetwork") })}
+              accessibilityState={{ disabled: !online }}
+              disabled={!online}
+              onPress={() => {
+                router.push(`${base}/sitio?dia=${String(day)}`);
+              }}
+              style={[styles.add, !online && styles.disabled]}
+            >
+              <Icon name="plus" size={iconSize.text} color={colors.textBody} />
+              <NativeText style={styles.addLabel}>{t("viajes.itinerary.addStop")}</NativeText>
+            </Pressable>
+            <NeedsNetwork />
+          </View>
         }
       />
     </View>
@@ -184,4 +193,6 @@ const styles = StyleSheet.create({
     borderColor: colors.borderInput,
   },
   addLabel: { ...typography.label, color: colors.textBody },
+  footer: { gap: spacing.xs2 },
+  disabled: { opacity: 0.5 },
 });

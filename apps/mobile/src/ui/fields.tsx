@@ -24,8 +24,10 @@ type TextFieldProps = {
   icon?: IconName;
   placeholder?: string;
   secureTextEntry?: boolean;
-  keyboardType?: "default" | "email-address" | "numeric" | "numbers-and-punctuation";
-  autoCapitalize?: "none" | "sentences";
+  keyboardType?:
+    "default" | "email-address" | "numeric" | "decimal-pad" | "numbers-and-punctuation";
+  autoCapitalize?: "none" | "sentences" | "characters";
+  maxLength?: number;
   multiline?: boolean;
   returnKeyType?: "default" | "search" | "done";
   onSubmitEditing?: () => void;

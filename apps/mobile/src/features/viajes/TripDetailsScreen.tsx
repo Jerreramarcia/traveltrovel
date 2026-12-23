@@ -14,6 +14,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError } from "../../ui";
+import { useIsOnline } from "../sinconexion";
 import type { Trip } from "./api";
 import { canEditPlan, isOrganizer } from "./roles";
 import { tripBadge } from "./tripBadge";
@@ -62,12 +63,22 @@ function Details({
     router.push(`${base}/editar`);
   };
   const editable = canEditPlan(trip);
+  // Editar el viaje necesita red: sin ella, «Editar» se ve apagado y dice por qué.
+  const online = useIsOnline();
 
   return (
     <TripScreen
       label={t("viajes.details.title")}
       {...(editable
-        ? { action: { icon: "pencil", label: t("viajes.details.edit"), onPress: edit } }
+        ? {
+            action: {
+              icon: "pencil",
+              label: t("viajes.details.edit"),
+              onPress: edit,
+              disabled: !online,
+              ...(online ? {} : { hint: t("sinconexion.needsNetwork") }),
+            },
+          }
         : {})}
       gap={spacing.md}
     >
@@ -84,7 +95,7 @@ function Details({
           icon="calendar"
           title={t("viajes.details.datesAndDestination")}
           body={`${trip.destination.name} · ${dates}`}
-          {...(editable ? { chevron: true, onPress: edit } : {})}
+          {...(editable && online ? { chevron: true, onPress: edit } : {})}
         />
       </Group>
       {travelersSection}

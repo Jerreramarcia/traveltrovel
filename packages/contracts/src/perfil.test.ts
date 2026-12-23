@@ -49,9 +49,11 @@ describe("DataExportSchema", () => {
     expect(Object.keys(DataExportSchema.shape).sort()).toEqual([
       "acceptances",
       "account",
+      "cartera",
       "gastos",
       "generatedAt",
       "grupo",
+      "medios",
       "notificaciones",
       "preferences",
       "profile",

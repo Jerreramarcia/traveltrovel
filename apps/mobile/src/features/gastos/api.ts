@@ -11,6 +11,8 @@ export type ExpensesSummary = Json<paths["/v1/viajes/{tripId}/gastos"]["get"]["r
 export type Expense = ExpensesSummary["recent"][number];
 export type ExpenseCategory = Expense["category"];
 export type Balances = Json<paths["/v1/viajes/{tripId}/saldos"]["get"]["responses"][200]>;
+export type ExpenseList = Json<paths["/v1/viajes/{tripId}/gastos/lista"]["get"]["responses"][200]>;
+export type TripRates = Json<paths["/v1/viajes/{tripId}/tipos"]["get"]["responses"][200]>;
 export type BalancePerson = Balances["people"][number];
 export type Transfer = Balances["transfers"][number];
 export type Settlement = Balances["settlements"][number];
@@ -36,6 +38,18 @@ export const getExpensesSummary = async (tripId: string, tz: string) =>
 export const getBalances = async (tripId: string) =>
   await guarded(
     async () => await getApiClient().GET("/v1/viajes/{tripId}/saldos", tripParams(tripId)),
+  );
+
+/** Todos los gastos del viaje, del más reciente (para calcular sin red). */
+export const getExpensesList = async (tripId: string) =>
+  await guarded(
+    async () => await getApiClient().GET("/v1/viajes/{tripId}/gastos/lista", tripParams(tripId)),
+  );
+
+/** Tipos de cambio al viaje (para gastos en otra divisa sin red). 503 `RATES_UNAVAILABLE`. */
+export const getTripRates = async (tripId: string) =>
+  await guarded(
+    async () => await getApiClient().GET("/v1/viajes/{tripId}/tipos", tripParams(tripId)),
   );
 
 /** Texto para compartir: total, lo de cada uno y quién paga a quién. */
@@ -72,6 +86,9 @@ export const remindDebt = async (tripId: string, body: ReminderInput) =>
 export type ExpenseInput = NonNullable<
   paths["/v1/viajes/{tripId}/gastos"]["post"]["requestBody"]
 >["content"]["application/json"];
+export type ExpenseUpdateInput = NonNullable<
+  paths["/v1/viajes/{tripId}/gastos/{expenseId}"]["put"]["requestBody"]
+>["content"]["application/json"];
 /** Lo leído de un ticket: precarga el formulario de gasto. */
 export type ReceiptReading = Json<paths["/v1/viajes/{tripId}/tickets"]["post"]["responses"][200]>;
 
@@ -95,7 +112,9 @@ export const createExpense = async (tripId: string, body: ExpenseInput) =>
       await getApiClient().POST("/v1/viajes/{tripId}/gastos", { ...tripParams(tripId), body }),
   );
 
-export const updateExpense = async (tripId: string, expenseId: string, body: ExpenseInput) =>
+/** Con `baseVersion`: 409 `EXPENSE_CHANGED` (con `details.current`) si otra persona lo cambió; 410
+ * `EXPENSE_DELETED` (con `details.deletedBy`) si lo borró. */
+export const updateExpense = async (tripId: string, expenseId: string, body: ExpenseUpdateInput) =>
   await guarded(
     async () =>
       await getApiClient().PUT("/v1/viajes/{tripId}/gastos/{expenseId}", {
@@ -104,13 +123,16 @@ export const updateExpense = async (tripId: string, expenseId: string, body: Exp
       }),
   );
 
-export const deleteExpense = async (tripId: string, expenseId: string) =>
+/** Como editar: 409 `EXPENSE_CHANGED` o 410 `EXPENSE_DELETED` si no coincide `baseVersion`. */
+export const deleteExpense = async (tripId: string, expenseId: string, baseVersion?: number) =>
   await guarded<undefined>(
     async () =>
-      await getApiClient().DELETE(
-        "/v1/viajes/{tripId}/gastos/{expenseId}",
-        expenseParams(tripId, expenseId),
-      ),
+      await getApiClient().DELETE("/v1/viajes/{tripId}/gastos/{expenseId}", {
+        params: {
+          path: { tripId, expenseId },
+          ...(baseVersion === undefined ? {} : { query: { baseVersion } }),
+        },
+      }),
   );
 
 export type ReceiptInput = NonNullable<

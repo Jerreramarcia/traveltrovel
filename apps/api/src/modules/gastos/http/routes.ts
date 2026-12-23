@@ -7,6 +7,7 @@ import {
   getExpenseRoute,
   getExpensesSummaryRoute,
   getExpensesTextRoute,
+  getTripRatesRoute,
   listExpensesRoute,
   readReceiptRoute,
   remindDebtRoute,
@@ -14,7 +15,9 @@ import {
   type Balances,
   type Expense as ExpenseResponse,
   type ExpenseInput as ExpenseBody,
+  type ExpenseUpdateInput as ExpenseUpdateBody,
   type Settlement as SettlementResponse,
+  type SettlementInput as SettlementBody,
 } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
@@ -42,9 +45,12 @@ import {
   recordSettlement,
   remind,
   undoSettlement,
+  type SettlementInput,
   type SettlementView,
 } from "../application/settlement-use-cases.js";
+import { getTripRates } from "../application/trip-rates.js";
 import { getBalances, getSummary, summaryText, type BalancesView } from "../application/summary.js";
+import { handleAccountDeleted, type AccountDeletedEvent } from "../application/account-deleted.js";
 import { handleTripDeleted, type TripDeletedEvent } from "../application/trip-deleted.js";
 import type { TripParticipants } from "../application/trip-participants.js";
 
@@ -56,11 +62,14 @@ import type { TripParticipants } from "../application/trip-participants.js";
  * - `remindPerProfile`: recordar un pago (además de la regla de uno al día por deuda).
  * - `receiptPerProfile`: leer un ticket por minuto como mucho 5 veces (el tope diario es el
  *   contador `RECEIPT_READS_PER_DAY`, en base de datos: Workers Rate Limiting no llega a un día).
+ * - `ratesPerProfile`: los tipos para el móvil; los de hoy no se guardan y cada lectura puede
+ *   llegar al proveedor.
  */
 export const GASTOS_RATE_POLICIES = {
   expenseWritePerProfile: { limit: 30, windowSeconds: 60 },
   remindPerProfile: { limit: 5, windowSeconds: 60 },
   receiptPerProfile: { limit: 5, windowSeconds: 60 },
+  ratesPerProfile: { limit: 30, windowSeconds: 60 },
 } as const;
 
 export type GastosRoutesDeps = {
@@ -91,6 +100,7 @@ const expenseOf = (e: ExpenseView): ExpenseResponse => ({
 
 const settlementOf = (s: SettlementView): SettlementResponse => ({
   ...s,
+  recordedAt: s.recordedAt.toISOString(),
   createdAt: s.createdAt.toISOString(),
 });
 
@@ -99,7 +109,7 @@ const balancesOf = (b: BalancesView): Balances => ({
   settlements: b.settlements.map(settlementOf),
 });
 
-const inputOf = (body: ExpenseBody): ExpenseInput => ({
+const inputOf = (body: ExpenseBody | ExpenseUpdateBody): ExpenseInput => ({
   description: body.description,
   category: body.category,
   amount: body.amount,
@@ -108,6 +118,16 @@ const inputOf = (body: ExpenseBody): ExpenseInput => ({
   stopId: body.stopId,
   split: body.split,
   ...(body.chargedMinor === undefined ? {} : { chargedMinor: body.chargedMinor }),
+  ...("id" in body && body.id !== undefined ? { id: body.id } : {}),
+});
+
+const settlementInputOf = (body: SettlementBody): SettlementInput => ({
+  from: body.from,
+  to: body.to,
+  amountMinor: body.amountMinor,
+  method: body.method,
+  ...(body.id === undefined ? {} : { id: body.id }),
+  ...(body.recordedAt === undefined ? {} : { recordedAt: new Date(body.recordedAt) }),
 });
 
 /**
@@ -132,6 +152,16 @@ export function registerGastosRoutes(app: OpenAPIHono, deps: GastosRoutesDeps): 
       await handleTripDeleted(deps.repo, event);
     } catch (error) {
       deps.logger.error("gastos: TripDeleted handler failed", {
+        name: error instanceof Error ? error.name : typeof error,
+      });
+    }
+  });
+
+  deps.events.subscribe<AccountDeletedEvent>("identidad.AccountDeleted", async (event) => {
+    try {
+      await handleAccountDeleted(deps.repo, event);
+    } catch (error) {
+      deps.logger.error("gastos: AccountDeleted handler failed", {
         name: error instanceof Error ? error.name : typeof error,
       });
     }
@@ -178,7 +208,7 @@ export function registerGastosRoutes(app: OpenAPIHono, deps: GastosRoutesDeps): 
       tripId,
       inputOf(c.req.valid("json")),
     );
-    return c.json(expenseOf(created), 201);
+    return c.json({ ...expenseOf(created), possibleDuplicateOf: created.possibleDuplicateOf }, 201);
   });
 
   app.openapi(getExpenseRoute, async (c) => {
@@ -193,12 +223,14 @@ export function registerGastosRoutes(app: OpenAPIHono, deps: GastosRoutesDeps): 
     const { tripId, expenseId } = c.req.valid("param");
     const profileId = currentProfile(c).id;
     await allowWrite(profileId);
+    const body = c.req.valid("json");
     const updated = await updateExpense(
       useCaseDeps,
       profileId,
       tripId,
       expenseId,
-      inputOf(c.req.valid("json")),
+      inputOf(body),
+      body.baseVersion,
     );
     return c.json(expenseOf(updated), 200);
   });
@@ -207,7 +239,8 @@ export function registerGastosRoutes(app: OpenAPIHono, deps: GastosRoutesDeps): 
     const { tripId, expenseId } = c.req.valid("param");
     const profileId = currentProfile(c).id;
     await allowWrite(profileId);
-    await deleteExpense(useCaseDeps, profileId, tripId, expenseId);
+    const { baseVersion } = c.req.valid("query");
+    await deleteExpense(useCaseDeps, profileId, tripId, expenseId, baseVersion);
     return c.body(null, 204);
   });
 
@@ -239,8 +272,16 @@ export function registerGastosRoutes(app: OpenAPIHono, deps: GastosRoutesDeps): 
     const { tripId } = c.req.valid("param");
     const profileId = currentProfile(c).id;
     await allowWrite(profileId);
-    const created = await recordSettlement(useCaseDeps, profileId, tripId, c.req.valid("json"));
-    return c.json(settlementOf(created), 201);
+    const created = await recordSettlement(
+      useCaseDeps,
+      profileId,
+      tripId,
+      settlementInputOf(c.req.valid("json")),
+    );
+    return c.json(
+      { ...settlementOf(created), possibleDuplicateOf: created.possibleDuplicateOf },
+      201,
+    );
   });
 
   app.openapi(deleteSettlementRoute, async (c) => {
@@ -249,6 +290,13 @@ export function registerGastosRoutes(app: OpenAPIHono, deps: GastosRoutesDeps): 
     await allowWrite(profileId);
     await undoSettlement(useCaseDeps, profileId, tripId, settlementId);
     return c.body(null, 204);
+  });
+
+  app.openapi(getTripRatesRoute, async (c) => {
+    const { tripId } = c.req.valid("param");
+    const profileId = currentProfile(c).id;
+    await allow(`gastos:tipos:${profileId}`, GASTOS_RATE_POLICIES.ratesPerProfile);
+    return c.json(await getTripRates(useCaseDeps, profileId, tripId), 200);
   });
 
   app.openapi(remindDebtRoute, async (c) => {

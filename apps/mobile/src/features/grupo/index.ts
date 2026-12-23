@@ -13,6 +13,7 @@ export { TravelersSection } from "./TravelersSection";
 export { shareInvitation } from "./share";
 export {
   invitationsQueryKey,
+  prefetchTravelersForOffline,
   travelersQueryKey,
   useAddGuest,
   useCancelInvitation,

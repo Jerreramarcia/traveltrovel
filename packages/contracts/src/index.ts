@@ -9,3 +9,5 @@ export * from "./viajes.js";
 export * from "./grupo.js";
 export * from "./notificaciones.js";
 export * from "./gastos.js";
+export * from "./cartera.js";
+export * from "./medios.js";

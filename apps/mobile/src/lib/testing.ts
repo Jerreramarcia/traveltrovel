@@ -1,7 +1,7 @@
 import { createApiClient } from "@app/contracts/client";
 import { act, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
-import { getApiClient } from "./api";
+import { getApiClient, getUploadClient } from "./api";
 import type { StoredSession } from "./session";
 
 // Utilidades de los tests de las pantallas de acceso. Requieren `jest.mock(".../lib/api")`.
@@ -45,9 +45,11 @@ export function installFakeApi(
       const url = new URL(request.url);
       const key = `${request.method} ${url.pathname}`;
       const text = await request.clone().text();
+      // Una subida (`multipart/form-data`) se guarda como texto: no es JSON.
+      const isJson = !(request.headers.get("content-type") ?? "").startsWith("multipart/");
       calls.push({
         key,
-        body: text === "" ? undefined : (JSON.parse(text) as unknown),
+        body: text === "" ? undefined : isJson ? (JSON.parse(text) as unknown) : text,
         auth: request.headers.get("authorization"),
         search: url.search,
       });
@@ -55,6 +57,8 @@ export function installFakeApi(
     },
   });
   jest.mocked(getApiClient).mockReturnValue(client);
+  // Las subidas van por su propio cliente (otro plazo): aquí, el mismo falso servidor.
+  jest.mocked(getUploadClient).mockReturnValue(client);
   return calls;
 }
 

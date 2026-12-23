@@ -25,15 +25,18 @@ export class FrankfurterExchangeRates implements ExchangeRates {
 
   async eurRatesOn(date: string): Promise<EurRates> {
     const { repo, today } = this.options;
-    const stored = await repo.getRates(date);
-    if (stored) {
+    // La caché es un atajo: si falla leerla o guardarla, se sirve igual lo que dio el proveedor.
+    const stored = await repo.getRates(date).catch(() => null);
+    if (stored && isComplete(stored.rates)) {
       const rates = knownRates(stored.rates);
       if (rates) return { rates, publishedDate: stored.publishedDate };
     }
 
     const isPast = date < today();
     const fetched = await this.fetchRates(isPast ? date : "latest");
-    if (isPast) await repo.putRates(date, fetched.rates, fetched.publishedDate);
+    if (isPast) {
+      await repo.putRates(date, fetched.rates, fetched.publishedDate).catch(() => {});
+    }
     return fetched;
   }
 
@@ -57,6 +60,15 @@ export class FrankfurterExchangeRates implements ExchangeRates {
       clearTimeout(timer);
     }
   }
+}
+
+/** Un registro guardado vale si trae todas las divisas de la lista (salvo EUR, la base). */
+function isComplete(source: Record<string, string>): boolean {
+  return CURRENCIES.every((currency) => {
+    if (currency === "EUR") return true;
+    const value = source[currency];
+    return typeof value === "string" && value !== "";
+  });
 }
 
 /**

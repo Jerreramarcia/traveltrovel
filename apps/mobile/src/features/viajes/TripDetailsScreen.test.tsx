@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Text } from "react-native";
 import "../../lib/i18n";
+import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../lib/testing";
 import { pullToRefresh, renderApp, TRIP_ID, tripFixture } from "./testing";
 import { TripDetailsScreen } from "./TripDetailsScreen";
@@ -21,8 +22,9 @@ jest.mock("expo-router", () => ({
   },
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await setNetwork({ online: true });
 });
 
 const trip = `GET /v1/viajes/${TRIP_ID}`;
@@ -41,6 +43,17 @@ describe("TripDetailsScreen", () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/viajes/${TRIP_ID}/archivar`);
     await fireEvent.press(screen.getByRole("button", { name: /Eliminar viaje/ }));
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/viajes/${TRIP_ID}/eliminar`);
+  });
+
+  it("offline, «Editar» (the trip) is disabled with its reason", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture()) });
+    await setNetwork({ online: false });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
+    const edit = await screen.findByRole("button", { name: "Editar" });
+    expect(edit.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(edit.props.accessibilityHint).toBe("Necesita conexión");
+    await fireEvent.press(edit);
+    expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
   it("offers «Reabrir viaje» instead of Archivar when it is archived", async () => {

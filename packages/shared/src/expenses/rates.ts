@@ -1,4 +1,5 @@
-import { DomainError, MINOR_UNITS, type Currency } from "@app/shared";
+import { DomainError } from "../domain-error.js";
+import { MINOR_UNITS, type Currency } from "../money.js";
 
 /** Decimales del tipo de cambio que se guarda y se envía. */
 const RATE_DECIMALS = 12;

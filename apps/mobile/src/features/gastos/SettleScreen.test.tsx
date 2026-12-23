@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
+import { setNetwork } from "../../lib/offlineTesting";
 import { apiError, installFakeApi, reply } from "../../lib/testing";
 import { SettledScreen } from "./SettledScreen";
 import { SettleScreen } from "./SettleScreen";
@@ -13,6 +14,8 @@ import {
   TRIP_ID,
   travelersFixture,
   tripFixture,
+  outboxOf,
+  resetOutbox,
 } from "./testing";
 
 jest.mock("../../lib/api");
@@ -39,6 +42,12 @@ jest.mock("expo-router", () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+});
+
+// La cola y la red de cada test se restablecen aunque el test falle a mitad.
+afterEach(async () => {
+  await setNetwork({ online: true });
+  await resetOutbox();
 });
 
 const base = `/v1/viajes/${TRIP_ID}`;
@@ -83,12 +92,13 @@ describe("SettleScreen", () => {
         `/viajes/${TRIP_ID}/pagado?from=${ANA_ID}&to=${ME_ID}`,
       );
     });
-    expect(calls.find((c) => c.key === `POST ${base}/pagos`)?.body).toEqual({
-      from: ANA_ID,
-      to: ME_ID,
-      amountMinor: 500,
-      method: "transfer",
-    });
+    const body = calls.find((c) => c.key === `POST ${base}/pagos`)?.body as Record<string, unknown>;
+    expect(body).toMatchObject({ from: ANA_ID, to: ME_ID, amountMinor: 500, method: "transfer" });
+    // Con el id del móvil y la hora en que se registró: reenviarlo no lo duplica.
+    expect(body["id"]).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(Number.isNaN(Date.parse(String(body["recordedAt"])))).toBe(false);
     // Los saldos se piden otra vez tras el POST: el pago invalida la caché.
     await waitFor(() => {
       expect(calls.filter((c) => c.key === `GET ${base}/saldos`).length).toBeGreaterThan(1);
@@ -176,5 +186,63 @@ describe("SettleScreen", () => {
     serve({}, balancesFixture({ transfers: [] }));
     await renderApp(<SettledScreen tripId={TRIP_ID} from={ANA_ID} to={ME_ID} />);
     expect(await screen.findByText("Ana ya no te debe nada")).toBeTruthy();
+  });
+
+  it("offline, the payment waits in the queue and «Pago registrado» opens", async () => {
+    const calls = serve();
+    await renderApp(<SettleScreen tripId={TRIP_ID} from={ANA_ID} to={ME_ID} />);
+    const button = await screen.findByRole("button", { name: "Marcar como pagado" });
+    await setNetwork({ online: false });
+    await fireEvent.press(button);
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith(
+        `/viajes/${TRIP_ID}/pagado?from=${ANA_ID}&to=${ME_ID}`,
+      );
+    });
+    expect(calls.some((c) => c.key === `POST ${base}/pagos`)).toBe(false);
+    expect(await outboxOf()).toMatchObject([
+      {
+        kind: "recordSettlement",
+        status: "pending",
+        payload: { from: ANA_ID, to: ME_ID, amountMinor: 913, method: "cash" },
+      },
+    ]);
+  });
+
+  it("a 5xx after it may have arrived waits in the queue as sent (attempted)", async () => {
+    serve({ [`POST ${base}/pagos`]: () => apiError(504, "GATEWAY_TIMEOUT") });
+    await renderApp(<SettleScreen tripId={TRIP_ID} from={ANA_ID} to={ME_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Marcar como pagado" }));
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalled();
+    });
+    expect(await outboxOf()).toMatchObject([
+      { kind: "recordSettlement", status: "pending", attempted: true },
+    ]);
+  });
+
+  it("trying again by hand after an error sends the same payment id (no repeated payment)", async () => {
+    let first = true;
+    const calls = serve({
+      [`POST ${base}/pagos`]: () => {
+        if (!first) return reply(201, {});
+        first = false;
+        return apiError(403, "FORBIDDEN");
+      },
+    });
+    await renderApp(<SettleScreen tripId={TRIP_ID} from={ANA_ID} to={ME_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Marcar como pagado" }));
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === `POST ${base}/pagos`)).toHaveLength(1);
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Marcar como pagado" }));
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalled();
+    });
+    const ids = calls
+      .filter((c) => c.key === `POST ${base}/pagos`)
+      .map((c) => (c.body as { id: string }).id);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
   });
 });

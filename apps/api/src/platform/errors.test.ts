@@ -38,6 +38,30 @@ describe("onError", () => {
     expect(ErrorResponseSchema.parse(await res.json()).error.code).toBe("USERNAME_TAKEN");
   });
 
+  it("every RATE_LIMITED carries Retry-After: 60 (a DomainError of any module or an HTTPException 429)", async () => {
+    const { app } = setup();
+    app.get("/domain", () => {
+      throw new DomainError("RATE_LIMITED", "Demasiadas peticiones", 429);
+    });
+    app.get("/http", () => {
+      throw new HTTPException(429);
+    });
+    for (const path of ["/domain", "/http"]) {
+      const res = await app.request(path);
+      expect(res.status).toBe(429);
+      expect(res.headers.get("Retry-After")).toBe("60");
+      expect(ErrorResponseSchema.parse(await res.json()).error.code).toBe("RATE_LIMITED");
+    }
+  });
+
+  it("other errors carry no Retry-After", async () => {
+    const { app } = setup();
+    app.get("/x", () => {
+      throw new DomainError("USERNAME_TAKEN", "ocupado", 409);
+    });
+    expect((await app.request("/x")).headers.get("Retry-After")).toBeNull();
+  });
+
   it("defaults DomainError to 400", async () => {
     const { app } = setup();
     app.get("/x", () => {

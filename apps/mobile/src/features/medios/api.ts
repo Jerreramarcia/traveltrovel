@@ -1,0 +1,116 @@
+import type { paths } from "@app/contracts/client";
+import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
+import { guarded } from "../../lib/apiResult";
+
+// Llamadas del álbum de fotos de un viaje. Ninguna lanza: devuelven `ApiResult`. Nunca se registra
+// lo que viaja. Los tipos salen del cliente generado.
+
+type Json<T> = T extends { content: { "application/json": infer B } } ? B : never;
+type Body<T> = NonNullable<T> extends { content: { "application/json": infer B } } ? B : never;
+
+const LIST = "/v1/viajes/{tripId}/fotos";
+const ONE = "/v1/viajes/{tripId}/fotos/{photoId}";
+
+/** Topes de la API: foto grande hasta 1 MB y miniatura hasta 100 KB. */
+export const PHOTO_MAX_BYTES = 1_048_576;
+export const THUMB_MAX_BYTES = 102_400;
+/** Fotos por página: el máximo que admite la API (un viaje tiene como mucho 1.000). */
+const PAGE_LIMIT = 200;
+
+export type PhotoList = Json<paths[typeof LIST]["get"]["responses"][200]>;
+export type Photo = PhotoList["photos"][number];
+/** Dónde se coloca una foto (`PATCH`). */
+export type PhotoPlacement = Body<paths[typeof ONE]["patch"]["requestBody"]>;
+
+/**
+ * Lo que se sube de una foto: solo estos campos y las dos imágenes recodificadas (ficheros
+ * locales). Nunca coordenadas ni el fichero original.
+ */
+export type PhotoUploadInput = PhotoPlacement & {
+  id: string;
+  takenAt: string | null;
+  width: number;
+  height: number;
+  image: string;
+  thumb: string;
+};
+type PhotoUploadBody = NonNullable<
+  paths[typeof LIST]["post"]["requestBody"]
+>["content"]["multipart/form-data"];
+
+const photoParams = (tripId: string, photoId: string) => ({
+  params: { path: { tripId, photoId } },
+});
+
+/** Una página del álbum (por `takenAt`, las que no tienen fecha al final). */
+export const listPhotos = async (tripId: string, cursor: string | null) =>
+  await guarded(
+    async () =>
+      await getApiClient().GET(LIST, {
+        params: {
+          path: { tripId },
+          query: { limit: PAGE_LIMIT, ...(cursor === null ? {} : { cursor }) },
+        },
+      }),
+  );
+
+/** El formulario de la subida. Los campos nulos no se mandan. */
+export function photoForm(upload: PhotoUploadInput): FormData {
+  const form = new FormData();
+  form.append("id", upload.id);
+  if (upload.takenAt !== null) form.append("takenAt", upload.takenAt);
+  if (upload.dayNumber !== null) form.append("dayNumber", String(upload.dayNumber));
+  if (upload.stopId !== null) form.append("stopId", upload.stopId);
+  form.append("width", String(upload.width));
+  form.append("height", String(upload.height));
+  // React Native sube cada fichero desde su `uri`.
+  form.append("image", {
+    uri: upload.image,
+    name: `${upload.id}.jpg`,
+    type: "image/jpeg",
+  });
+  form.append("thumb", {
+    uri: upload.thumb,
+    name: `${upload.id}-thumb.jpg`,
+    type: "image/jpeg",
+  });
+  return form;
+}
+
+/**
+ * Sube una foto (`multipart/form-data`) con su `id` del cliente: repetirla no la duplica.
+ * 413 `FILE_TOO_LARGE`, 415 `UNSUPPORTED_FILE_TYPE`, 422 `TOO_MANY_PHOTOS` o `PHOTO_HAS_METADATA`.
+ */
+export const uploadPhoto = async (tripId: string, upload: PhotoUploadInput) =>
+  await guarded(
+    async () =>
+      // El cliente manda el `FormData` tal cual: el tipo generado describe sus campos. Por el
+      // cliente de subidas, con su propio plazo.
+      await getUploadClient().POST(LIST, {
+        params: { path: { tripId } },
+        body: photoForm(upload) as unknown as PhotoUploadBody,
+      }),
+  );
+
+/** Recoloca una foto (día y parada). */
+export const updatePhoto = async (tripId: string, photoId: string, body: PhotoPlacement) =>
+  await guarded(
+    async () => await getApiClient().PATCH(ONE, { ...photoParams(tripId, photoId), body }),
+  );
+
+export const deletePhoto = async (tripId: string, photoId: string) =>
+  await guarded<undefined>(
+    async () => await getApiClient().DELETE(ONE, photoParams(tripId, photoId)),
+  );
+
+/**
+ * Dirección de la foto o de su miniatura en la API. Se pide con la cabecera de la sesión (las
+ * fotos nunca son públicas).
+ */
+export function photoUri(tripId: string, photoId: string, size: "image" | "thumb"): string {
+  const path = ONE.replace("{tripId}", encodeURIComponent(tripId)).replace(
+    "{photoId}",
+    encodeURIComponent(photoId),
+  );
+  return `${apiBaseUrl()}${path}/${size === "image" ? "imagen" : "miniatura"}`;
+}

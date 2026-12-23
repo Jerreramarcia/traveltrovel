@@ -1,0 +1,199 @@
+import {
+  deletePhotoRoute,
+  getPhotoImageRoute,
+  getPhotoThumbRoute,
+  listPhotosRoute,
+  PHOTO_MAX_BYTES,
+  THUMB_MAX_BYTES,
+  updatePhotoRoute,
+  uploadPhotoRoute,
+  type Photo as PhotoResponse,
+} from "@app/contracts";
+import { DomainError } from "@app/shared";
+import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { DataExportRegistry } from "../../../platform/data-export.js";
+import type { EventBus } from "../../../platform/events.js";
+import type { FileStorage } from "../../../platform/file-storage.js";
+import type { Logger } from "../../../platform/observability.js";
+import type { RateLimiter } from "../../../platform/rate-limit.js";
+import { readUpload, uploadBodyLimit } from "../../../platform/upload.js";
+import { currentProfile } from "../../perfil/index.js";
+import {
+  handleAccountDeleted,
+  type AccountDeletedEvent,
+  type MediosCleanup,
+  type TripDeletedEvent,
+} from "../application/cleanup.js";
+import { registerPhotoExport } from "../application/export.js";
+import type { PhotoRepository } from "../application/photo-repository.js";
+import {
+  deletePhoto,
+  getPhotoFile,
+  listPhotos,
+  updatePhoto,
+  uploadPhoto,
+  type MediosDeps,
+  type PhotoView,
+} from "../application/photo-use-cases.js";
+import type { TripMembers } from "../application/trip-members.js";
+
+/**
+ * Límites de `medios`, por perfil. Deben escalar (`scaledLimit`) a un binding de
+ * `RATE_LIMIT_BINDINGS`: 30 por 60 s ya existe.
+ * - `photoUploadPerProfile`: subir fotos (la app sube de una en una y espera si se pasa).
+ * - `photoEditPerProfile`: recolocar y borrar fotos (comparten el cupo).
+ */
+export const MEDIOS_RATE_POLICIES = {
+  photoUploadPerProfile: { limit: 30, windowSeconds: 60 },
+  photoEditPerProfile: { limit: 30, windowSeconds: 60 },
+} as const;
+
+export type MediosRoutesDeps = {
+  repo: PhotoRepository;
+  /** Personas y plan del viaje (lo implementa `app.ts` sobre `grupo` y `viajes`). */
+  members: TripMembers;
+  storage: FileStorage;
+  /** Borrado de las fotos de un viaje (filas y prefijo de ficheros). */
+  cleanup: MediosCleanup;
+  events: EventBus;
+  /** Aquí registra `medios` su sección de la descarga de datos. */
+  dataExport: DataExportRegistry;
+  /** Para los fallos de los suscriptores, que nunca se propagan. */
+  logger: Pick<Logger, "error">;
+  rateLimiter: RateLimiter;
+  newId(): string;
+  now(): Date;
+};
+
+/** Los ficheros no cambian nunca (cada foto tiene su id): la app los guarda para siempre. */
+const FILE_CACHE_CONTROL = "private, max-age=31536000, immutable";
+
+/** La foto grande y la miniatura van en la misma petición. */
+const UPLOAD_MAX_BYTES = PHOTO_MAX_BYTES + THUMB_MAX_BYTES;
+
+const photoOf = (p: PhotoView): PhotoResponse => ({ ...p, createdAt: p.createdAt.toISOString() });
+
+/**
+ * Las rutas de `medios`. Van detrás de `registerViajesRoutes`: su middleware de `/v1/viajes/*`
+ * ya deja la sesión y el perfil.
+ */
+export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): void {
+  const useCaseDeps: MediosDeps = {
+    repo: deps.repo,
+    members: deps.members,
+    storage: deps.storage,
+    newId: () => deps.newId(),
+    now: () => deps.now(),
+  };
+
+  registerPhotoExport(deps.dataExport, { repo: deps.repo });
+
+  // El bus es síncrono y un error convertiría en un 500 una escritura ya confirmada.
+  const safely = <E extends TripDeletedEvent | AccountDeletedEvent>(
+    type: E["type"],
+    handle: (e: E) => Promise<void>,
+  ) => {
+    deps.events.subscribe<E>(type, async (event) => {
+      try {
+        await handle(event);
+      } catch (error) {
+        deps.logger.error(`medios: ${type} handler failed`, {
+          name: error instanceof Error ? error.name : typeof error,
+        });
+      }
+    });
+  };
+  safely<TripDeletedEvent>("viajes.TripDeleted", (e) => deps.cleanup.deleteTripData(e.tripId));
+  safely<AccountDeletedEvent>("identidad.AccountDeleted", (e) =>
+    handleAccountDeleted({ repo: deps.repo }, e),
+  );
+
+  const allow = async (key: string, policy: { limit: number; windowSeconds: number }) => {
+    const { allowed } = await deps.rateLimiter.hit(key, policy.limit, policy.windowSeconds);
+    if (!allowed) throw new DomainError("RATE_LIMITED", "Demasiadas peticiones", 429);
+  };
+  const allowEdit = (profileId: string) =>
+    allow(`medios:editar:${profileId}`, MEDIOS_RATE_POLICIES.photoEditPerProfile);
+
+  app.openapi(listPhotosRoute, async (c) => {
+    const { tripId } = c.req.valid("param");
+    const { limit, cursor } = c.req.valid("query");
+    const page = await listPhotos(useCaseDeps, currentProfile(c).id, tripId, {
+      limit,
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+    return c.json({ photos: page.photos.map(photoOf), nextCursor: page.nextCursor }, 200);
+  });
+
+  // El tope del cuerpo va delante de todo: se corta antes de leerlo.
+  app.openapi(
+    { ...uploadPhotoRoute, middleware: [uploadBodyLimit(UPLOAD_MAX_BYTES)] },
+    async (c) => {
+      const { tripId } = c.req.valid("param");
+      const profileId = currentProfile(c).id;
+      await allow(`medios:subir:${profileId}`, MEDIOS_RATE_POLICIES.photoUploadPerProfile);
+      const form = c.req.valid("form");
+      const read = (field: string, maxBytes: number) =>
+        readUpload(c, {
+          field,
+          maxBytes,
+          types: ["image/jpeg"],
+          bodyMaxBytes: UPLOAD_MAX_BYTES,
+        });
+      const photo = await uploadPhoto(
+        useCaseDeps,
+        profileId,
+        tripId,
+        {
+          id: form.id,
+          takenAt: form.takenAt ?? null,
+          dayNumber: form.dayNumber ?? null,
+          stopId: form.stopId ?? null,
+          width: form.width,
+          height: form.height,
+        },
+        async () => ({
+          image: (await read("image", PHOTO_MAX_BYTES)).bytes,
+          thumb: (await read("thumb", THUMB_MAX_BYTES)).bytes,
+        }),
+      );
+      return c.json(photoOf(photo), 201);
+    },
+  );
+
+  const headersOf = (file: { id: string; size: number }) => ({
+    "Content-Type": "image/jpeg",
+    "Content-Length": String(file.size),
+    "Cache-Control": FILE_CACHE_CONTROL,
+    ETag: `"${file.id}"`,
+    // Siempre un JPEG ya comprobado: el cliente no debe adivinar otro tipo. Se ve en la app.
+    "X-Content-Type-Options": "nosniff",
+    "Content-Disposition": "inline",
+  });
+  app.openapi(getPhotoImageRoute, async (c) => {
+    const { tripId, photoId } = c.req.valid("param");
+    const file = await getPhotoFile(useCaseDeps, currentProfile(c).id, tripId, photoId, "image");
+    return c.body(file.body, 200, headersOf(file));
+  });
+  app.openapi(getPhotoThumbRoute, async (c) => {
+    const { tripId, photoId } = c.req.valid("param");
+    const file = await getPhotoFile(useCaseDeps, currentProfile(c).id, tripId, photoId, "thumb");
+    return c.body(file.body, 200, headersOf(file));
+  });
+
+  app.openapi(updatePhotoRoute, async (c) => {
+    const { tripId, photoId } = c.req.valid("param");
+    const profileId = currentProfile(c).id;
+    await allowEdit(profileId);
+    const photo = await updatePhoto(useCaseDeps, profileId, tripId, photoId, c.req.valid("json"));
+    return c.json(photoOf(photo), 200);
+  });
+
+  app.openapi(deletePhotoRoute, async (c) => {
+    const { tripId, photoId } = c.req.valid("param");
+    const profileId = currentProfile(c).id;
+    await allowEdit(profileId);
+    await deletePhoto(useCaseDeps, profileId, tripId, photoId);
+    return c.body(null, 204);
+  });
+}

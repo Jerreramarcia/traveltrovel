@@ -30,6 +30,7 @@ const env = {
   RATE_LIMIT_5: { limit: () => Promise.resolve({ success: true }) },
   RATE_LIMIT_30: { limit: () => Promise.resolve({ success: true }) },
   RATE_LIMIT_GEOCODER: { limit: () => Promise.resolve({ success: true }) },
+  FILES: {},
 };
 
 describe("Workers entry point", () => {

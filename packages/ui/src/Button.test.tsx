@@ -37,6 +37,13 @@ describe("Button", () => {
     expect(buttonProps().accessibilityState.disabled).toBe(true);
   });
 
+  it("reads the hint (why it is disabled) to the screen reader", async () => {
+    await render(
+      <Button label="Añadir fotos" onPress={() => {}} disabled hint="Necesita conexión" />,
+    );
+    expect(screen.getByRole("button").props.accessibilityHint).toBe("Necesita conexión");
+  });
+
   it("meets touch-target height and the pill radius token", async () => {
     await render(<Button label="Continuar" onPress={() => {}} />);
     const style = buttonStyle();

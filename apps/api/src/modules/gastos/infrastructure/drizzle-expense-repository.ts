@@ -2,11 +2,12 @@ import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { Currency } from "@app/shared";
 import type { ExpenseRepository, StoredRates } from "../application/expense-repository.js";
-import type { Expense, ExpenseShare, Settlement } from "../domain/expense.js";
+import type { Expense, ExpenseShare, ExpenseTombstone, Settlement } from "../domain/expense.js";
 import {
   exchangeRates,
   expenseShares,
   expenses,
+  expenseTombstones,
   receiptReads,
   reminders,
   settlements,
@@ -31,6 +32,7 @@ const toShare = (row: ShareRow): ExpenseShare => ({
 const toExpense = (row: ExpenseRow, shares: ShareRow[]): Expense => ({
   id: row.id,
   tripId: row.tripId,
+  version: row.version,
   description: row.description,
   category: row.category as Expense["category"],
   amount: { amountMinor: row.amountMinor, currency: row.currency as Currency },
@@ -52,6 +54,7 @@ const toExpense = (row: ExpenseRow, shares: ShareRow[]): Expense => ({
 const fromExpense = (e: Expense): typeof expenses.$inferInsert => ({
   id: e.id,
   tripId: e.tripId,
+  version: e.version,
   description: e.description,
   category: e.category,
   amountMinor: e.amount.amountMinor,
@@ -87,6 +90,7 @@ const toSettlement = (row: SettlementRow): Settlement => ({
   to: row.toParticipantId,
   amount: { amountMinor: row.amountMinor, currency: row.currency as Currency },
   method: row.method as Settlement["method"],
+  recordedAt: row.recordedAt,
   createdBy: row.createdBy,
   createdAt: row.createdAt,
 });
@@ -99,6 +103,7 @@ const fromSettlement = (s: Settlement): typeof settlements.$inferInsert => ({
   amountMinor: s.amount.amountMinor,
   currency: s.amount.currency,
   method: s.method,
+  recordedAt: s.recordedAt,
   createdBy: s.createdBy,
   createdAt: s.createdAt,
 });
@@ -125,10 +130,17 @@ export class DrizzleExpenseRepository implements ExpenseRepository {
     return rows.map((r) => toExpense(r, byExpense.get(r.id) ?? []));
   }
 
-  insertExpense(e: Expense): Promise<void> {
+  insertExpense(e: Expense): Promise<boolean> {
     return this.db.transaction(async (tx) => {
-      await tx.insert(expenses).values(fromExpense(e));
+      // Si otra petición guarda el mismo id a la vez, esta espera a que acabe y no inserta.
+      const inserted = await tx
+        .insert(expenses)
+        .values(fromExpense(e))
+        .onConflictDoNothing({ target: expenses.id })
+        .returning({ id: expenses.id });
+      if (inserted.length === 0) return false;
       if (e.shares.length > 0) await tx.insert(expenseShares).values(fromShares(e));
+      return true;
     });
   }
 
@@ -140,14 +152,34 @@ export class DrizzleExpenseRepository implements ExpenseRepository {
     });
   }
 
-  async deleteExpense(id: string): Promise<void> {
-    // Las partes se van en cascada.
-    await this.db.delete(expenses).where(eq(expenses.id, id));
+  deleteExpense(tombstone: ExpenseTombstone): Promise<void> {
+    return this.db.transaction(async (tx) => {
+      // Las partes se van en cascada.
+      await tx.delete(expenses).where(eq(expenses.id, tombstone.id));
+      await tx.insert(expenseTombstones).values(tombstone).onConflictDoNothing();
+    });
   }
 
-  async findExpense(id: string): Promise<Expense | null> {
-    const rows = await this.db.select().from(expenses).where(eq(expenses.id, id)).limit(1);
+  async findExpense(id: string, options: { lock?: boolean } = {}): Promise<Expense | null> {
+    const query = this.db.select().from(expenses).where(eq(expenses.id, id)).limit(1);
+    const rows = await (options.lock ? query.for("update") : query);
     return (await this.withShares(rows))[0] ?? null;
+  }
+
+  async findTombstone(id: string): Promise<ExpenseTombstone | null> {
+    const rows = await this.db
+      .select()
+      .from(expenseTombstones)
+      .where(eq(expenseTombstones.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async forgetDeleter(profileId: string): Promise<void> {
+    await this.db
+      .update(expenseTombstones)
+      .set({ deletedByProfileId: null })
+      .where(eq(expenseTombstones.deletedByProfileId, profileId));
   }
 
   async listExpenses(tripId: string): Promise<Expense[]> {
@@ -159,8 +191,13 @@ export class DrizzleExpenseRepository implements ExpenseRepository {
     return this.withShares(rows);
   }
 
-  async insertSettlement(s: Settlement): Promise<void> {
-    await this.db.insert(settlements).values(fromSettlement(s));
+  async insertSettlement(s: Settlement): Promise<boolean> {
+    const inserted = await this.db
+      .insert(settlements)
+      .values(fromSettlement(s))
+      .onConflictDoNothing({ target: settlements.id })
+      .returning({ id: settlements.id });
+    return inserted.length > 0;
   }
 
   async deleteSettlement(id: string): Promise<void> {
@@ -195,6 +232,7 @@ export class DrizzleExpenseRepository implements ExpenseRepository {
     await this.db.transaction(async (tx) => {
       // Las partes se van en cascada con sus gastos.
       await tx.delete(expenses).where(eq(expenses.tripId, tripId));
+      await tx.delete(expenseTombstones).where(eq(expenseTombstones.tripId, tripId));
       await tx.delete(settlements).where(eq(settlements.tripId, tripId));
       await tx.delete(reminders).where(eq(reminders.tripId, tripId));
     });
@@ -232,6 +270,10 @@ export class DrizzleExpenseRepository implements ExpenseRepository {
       })
       .returning({ count: receiptReads.count });
     return rows.length > 0;
+  }
+
+  async deleteReceiptReads(profileId: string): Promise<void> {
+    await this.db.delete(receiptReads).where(eq(receiptReads.profileId, profileId));
   }
 
   async releaseReceiptRead(profileId: string, day: string): Promise<void> {

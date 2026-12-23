@@ -9,7 +9,7 @@ export { NewTripScreen } from "./NewTripScreen";
 export { PasteLinkScreen } from "./PasteLinkScreen";
 export { StopCardScreen } from "./StopCardScreen";
 export { TimelineScreen } from "./TimelineScreen";
-export { TodayScreen } from "./TodayScreen";
+export { TodayScreen, type TodayOffline } from "./TodayScreen";
 export { TripArchivedScreen } from "./TripArchivedScreen";
 export { TripDeletedScreen } from "./TripDeletedScreen";
 export {
@@ -29,6 +29,8 @@ export {
   useDeleteTrip,
   useMoveStop,
   useReopenTrip,
+  fetchTripsForOffline,
+  prefetchTripForOffline,
   tripQueryKey,
   tripsQueryKey,
   useSearchPlaces,
@@ -40,6 +42,7 @@ export {
 export type { Place, Stop, Trip, TripSummary } from "./api";
 export { canEditExpenses, canEditPlan, isOrganizer } from "./roles";
 export { formatDateRange } from "./tripDates";
+export { uuidv7 } from "./uuid";
 export { TripScreen, WithTrip } from "./ui";
 export { createQueryClient } from "./queryClient";
 export { TripsCacheReset } from "./TripsCacheReset";

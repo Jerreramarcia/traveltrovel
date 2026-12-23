@@ -18,6 +18,7 @@ import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { AppRefreshControl, AuthScreen } from "../../ui";
 import { usePullToRefresh, useRefetchOnFocus } from "../../lib/refresh";
 import { useGoBack } from "../../navigation/useGoBack";
+import { OfflineBanner } from "../sinconexion";
 import { StateScreen } from "../sistema";
 import type { Place, Trip } from "./api";
 import { ApiFailure, useTrip } from "./useTrips";
@@ -53,7 +54,7 @@ export function TripScreen({
   action?: ScreenHeaderProps["action"];
   footer?: ReactNode;
   gap?: number;
-  titleSize?: "title" | "largeTitle";
+  titleSize?: "title" | "largeTitle" | "headline";
   /** Sin círculo de volver (pantallas a las que no se vuelve). */
   back?: boolean;
   /** Pantalla de la barra del viaje: deja abajo el hueco de la cápsula flotante. */
@@ -91,6 +92,7 @@ export function TripScreen({
       {...(gap === undefined ? {} : { gap })}
       {...(titleSize === undefined ? {} : { titleSize })}
       {...(refreshControl === undefined ? {} : { refreshControl })}
+      notice={<OfflineBanner />}
     >
       {children}
       {tabs && footer === undefined ? <View style={{ height: clearance - spacing.xl }} /> : null}

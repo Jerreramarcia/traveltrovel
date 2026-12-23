@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CURRENCIES, DomainError } from "@app/shared";
+import { CURRENCIES, crossRate, DomainError } from "@app/shared";
 import { InMemoryExpenseRepository } from "./in-memory-expense-repository.js";
-import { crossRate } from "../domain/rates.js";
 import { FrankfurterExchangeRates } from "./frankfurter-exchange-rates.js";
 
 const BASE = "https://rates.test/v1";
@@ -70,6 +69,26 @@ describe("FrankfurterExchangeRates", () => {
     expect(await repo.getRates("2026-12-22")).toBeNull();
     await service.eurRatesOn(TODAY);
     expect(fetchFake).toHaveBeenCalledTimes(2);
+  });
+
+  it("un día pasado guardado sin USD se vuelve a pedir y se guarda completo", async () => {
+    const { fetchFake, repo, service } = setup(ok("2026-12-18"));
+    await repo.putRates("2026-12-18", { EUR: "1", JPY: "162.53" }, "2026-12-18");
+    const { rates } = await service.eurRatesOn("2026-12-18");
+    expect(fetchFake).toHaveBeenCalledTimes(1);
+    expect(rates.USD).toBe("1.0852");
+    expect(Object.keys((await repo.getRates("2026-12-18"))?.rates ?? {}).sort()).toEqual(
+      [...CURRENCIES].sort(),
+    );
+  });
+
+  it("si getRates o putRates lanzan, devuelve igual la respuesta buena", async () => {
+    const { repo, service } = setup(ok("2026-12-18"));
+    vi.spyOn(repo, "getRates").mockRejectedValue(new Error("db down"));
+    vi.spyOn(repo, "putRates").mockRejectedValue(new Error("db down"));
+    const { rates, publishedDate } = await service.eurRatesOn("2026-12-18");
+    expect(rates.USD).toBe("1.0852");
+    expect(publishedDate).toBe("2026-12-18");
   });
 
   it("fecha futura pide latest y no guarda", async () => {

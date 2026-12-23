@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
 import { ExpenseDetailScreen } from "./ExpenseDetailScreen";
@@ -54,6 +54,44 @@ const jpy = (amountMinor: number) => ({ amountMinor, currency: "JPY" as const })
 const eur = (amountMinor: number) => ({ amountMinor, currency: "EUR" as const });
 
 describe("ExpenseDetailScreen", () => {
+  it("does not stay on «Cargando…» when the expense arrives before the trip", async () => {
+    // Llegan en este orden: los viajeros, el gasto y, por último, el viaje.
+    const gate = () => {
+      let open: () => void = () => undefined;
+      const opened = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      return { open, opened };
+    };
+    const expense = gate();
+    const trip = gate();
+    installFakeApi({
+      [`GET ${base}`]: async () => {
+        await trip.opened;
+        return reply(200, tripFixture());
+      },
+      [`GET ${base}/viajeros`]: () => reply(200, travelersFixture()),
+      [`GET ${base}/gastos/${EXPENSE_ID}`]: async () => {
+        await expense.opened;
+        return reply(200, expenseFixture());
+      },
+    });
+    await renderApp(<ExpenseDetailScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);
+    const settle = async () => {
+      await act(async () => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 20);
+        });
+      });
+    };
+    await settle();
+    expense.open();
+    await settle();
+    trip.open();
+    await settle();
+    expect(await screen.findByText("Ceremonia del té")).toBeTruthy();
+  });
+
   it("shows the amounts, who paid and the split", async () => {
     serve();
     await renderApp(<ExpenseDetailScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);

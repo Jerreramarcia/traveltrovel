@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { Expense, Settlement } from "../domain/expense.js";
+import type { Expense, ExpenseTombstone, Settlement } from "../domain/expense.js";
 import type { ExpenseRepository } from "./expense-repository.js";
 
 type Subject = {
@@ -35,6 +35,7 @@ function newExpense(overrides: Partial<Expense> = {}): Expense {
     paidBy: a,
     stopId: null,
     splitMode: "equal",
+    version: 1,
     shares: [
       { participantId: a, position: 0, amountMinor: 3000, convertedMinor: 19 },
       { participantId: b, position: 1, amountMinor: 3000, convertedMinor: 18 },
@@ -56,9 +57,19 @@ function newSettlement(overrides: Partial<Settlement> = {}): Settlement {
     to: nextId(),
     amount: { amountMinor: 1090, currency: "EUR" },
     method: "cash",
+    recordedAt: new Date(NOW.getTime() - HOUR),
     createdBy: nextId(),
     createdAt: NOW,
     ...overrides,
+  };
+}
+
+function tombstoneOf(e: Expense, deletedByProfileId: string | null = nextId()): ExpenseTombstone {
+  return {
+    id: e.id,
+    tripId: e.tripId,
+    deletedByProfileId,
+    deletedAt: new Date(NOW.getTime() + HOUR),
   };
 }
 
@@ -149,12 +160,61 @@ export function describeExpenseRepositoryContract(
       const repo = await setup();
       const e = newExpense();
       await repo.insertExpense(e);
-      await repo.deleteExpense(e.id);
+      await repo.deleteExpense(tombstoneOf(e));
       expect(await repo.findExpense(e.id)).toBeNull();
       expect(await repo.listExpenses(e.tripId)).toEqual([]);
       // Si quedaran partes huérfanas, reinsertar el mismo id chocaría con la clave de las partes.
       await repo.insertExpense(e);
       expect(await repo.findExpense(e.id)).toEqual(e);
+    });
+
+    it("insertExpense devuelve true y, con un id que ya existe, false sin tocar el guardado", async () => {
+      const repo = await setup();
+      const e = newExpense();
+      expect(await repo.insertExpense(e)).toBe(true);
+      expect(await repo.insertExpense({ ...e, description: "Otra", shares: [] })).toBe(false);
+      expect(await repo.findExpense(e.id)).toEqual(e);
+    });
+
+    it("guarda la versión que trae el gasto al actualizar", async () => {
+      const repo = await setup();
+      const e = newExpense();
+      await repo.insertExpense(e);
+      await repo.updateExpense({ ...e, version: 2, description: "Cena 2" });
+      expect(await repo.findExpense(e.id)).toMatchObject({ version: 2, description: "Cena 2" });
+    });
+
+    it("borrar deja una lápida con quién y cuándo; sin lápida, null", async () => {
+      const repo = await setup();
+      const e = newExpense();
+      await repo.insertExpense(e);
+      const tombstone = tombstoneOf(e);
+      await repo.deleteExpense(tombstone);
+      expect(await repo.findTombstone(e.id)).toEqual(tombstone);
+      expect(await repo.findTombstone(nextId())).toBeNull();
+    });
+
+    it("forgetDeleter quita la cuenta borrada de sus lápidas y no de las de otros", async () => {
+      const repo = await setup();
+      const [gone, kept] = [nextId(), nextId()];
+      const mine = newExpense();
+      const theirs = newExpense();
+      for (const x of [mine, theirs]) await repo.insertExpense(x);
+      await repo.deleteExpense(tombstoneOf(mine, gone));
+      await repo.deleteExpense(tombstoneOf(theirs, kept));
+      await repo.forgetDeleter(gone);
+      expect((await repo.findTombstone(mine.id))?.deletedByProfileId).toBeNull();
+      expect((await repo.findTombstone(theirs.id))?.deletedByProfileId).toBe(kept);
+    });
+
+    it("findExpense con bloqueo dentro de una transacción lee el gasto", async () => {
+      const repo = await setup();
+      const e = newExpense();
+      await repo.insertExpense(e);
+      expect(await repo.withTransaction((tx) => tx.findExpense(e.id, { lock: true }))).toEqual(e);
+      expect(
+        await repo.withTransaction((tx) => tx.findExpense(nextId(), { lock: true })),
+      ).toBeNull();
     });
 
     it("lista los gastos del viaje del más reciente al más antiguo", async () => {
@@ -179,8 +239,11 @@ export function describeExpenseRepositoryContract(
         method: "transfer",
         createdAt: new Date(NOW.getTime() + HOUR),
       });
-      await repo.insertSettlement(second);
+      expect(await repo.insertSettlement(second)).toBe(true);
       await repo.insertSettlement(first);
+      expect(
+        await repo.insertSettlement({ ...first, amount: { amountMinor: 1, currency: "EUR" } }),
+      ).toBe(false);
       expect(await repo.findSettlement(first.id)).toEqual(first);
       expect((await repo.listSettlements(tripId)).map((s) => s.id)).toEqual([first.id, second.id]);
       await repo.deleteSettlement(first.id);
@@ -207,9 +270,15 @@ export function describeExpenseRepositoryContract(
       const e = newExpense();
       const s = newSettlement({ tripId: e.tripId });
       const keep = newExpense();
+      const gone = newExpense({ tripId: e.tripId });
+      const keptGone = newExpense();
       await repo.insertExpense(e);
       await repo.insertSettlement(s);
       await repo.insertExpense(keep);
+      for (const x of [gone, keptGone]) {
+        await repo.insertExpense(x);
+        await repo.deleteExpense(tombstoneOf(x));
+      }
       await repo.touchReminder(e.tripId, nextId(), nextId(), NOW, 24 * HOUR);
 
       await repo.deleteTripData(e.tripId);
@@ -218,6 +287,22 @@ export function describeExpenseRepositoryContract(
       expect(await repo.listSettlements(e.tripId)).toEqual([]);
       expect(await repo.hasActivity(e.tripId)).toBe(false);
       expect(await repo.findExpense(keep.id)).toEqual(keep);
+      expect(await repo.findTombstone(gone.id)).toBeNull();
+      expect(await repo.findTombstone(keptGone.id)).not.toBeNull();
+    });
+
+    it("deleteReceiptReads borra los contadores de ese perfil y no los de otros", async () => {
+      const repo = await setup();
+      const [gone, kept] = [nextId(), nextId()];
+      expect(await repo.incrementReceiptReads(gone, "2026-12-20", 1)).toBe(true);
+      expect(await repo.incrementReceiptReads(gone, "2026-12-21", 1)).toBe(true);
+      expect(await repo.incrementReceiptReads(kept, "2026-12-20", 1)).toBe(true);
+
+      await repo.deleteReceiptReads(gone);
+
+      expect(await repo.incrementReceiptReads(gone, "2026-12-20", 1)).toBe(true);
+      expect(await repo.incrementReceiptReads(gone, "2026-12-21", 1)).toBe(true);
+      expect(await repo.incrementReceiptReads(kept, "2026-12-20", 1)).toBe(false);
     });
 
     it("touchReminder: true y luego false dentro de 24 h, y true a las 24 h y 1 ms", async () => {

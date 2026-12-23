@@ -95,6 +95,7 @@ describe("recordSettlement and undoSettlement", () => {
       "403 FORBIDDEN",
     );
     expect(await code(undoSettlement(ctx.deps, outsider, TRIP_ID, s.id))).toBe("404 NOT_FOUND");
+    // Idempotente: un pago que no existe (o ya se deshizo) da igual para quien es miembro.
     expect(
       await code(
         undoSettlement(
@@ -104,7 +105,7 @@ describe("recordSettlement and undoSettlement", () => {
           "60000000-0000-4000-8000-000000000000",
         ),
       ),
-    ).toBe("404 NOT_FOUND");
+    ).toBe("ok");
   });
 });
 
@@ -177,5 +178,139 @@ describe("remind", () => {
     expect(
       await code(remind(ctx.deps, "99999999-0000-4000-8000-000000000000", TRIP_ID, body)),
     ).toBe("404 NOT_FOUND");
+  });
+});
+
+describe("settlements: client ids, recordedAt and possible duplicates", () => {
+  const CLIENT_ID = "01900000-0000-7000-8000-000000000002";
+  const HOUR = 60 * 60 * 1000;
+  const body = (ctx: Awaited<ReturnType<typeof withDebts>>) =>
+    ({ from: ctx.luis.id, to: ctx.ana.id, amountMinor: 400, method: "cash" }) as const;
+
+  it("the same id twice records one payment and answers the same; another amount is 409 ID_CONFLICT", async () => {
+    const ctx = await withDebts();
+    const profile = ctx.luis.profileId as string;
+    const recordedAt = new Date("2026-12-20T08:00:00.000Z");
+    const first = await recordSettlement(ctx.deps, profile, TRIP_ID, {
+      ...body(ctx),
+      id: CLIENT_ID,
+      recordedAt,
+    });
+    expect(first).toMatchObject({ id: CLIENT_ID, recordedAt, possibleDuplicateOf: [] });
+    ctx.clock.now += 60_000;
+    const again = await recordSettlement(ctx.deps, profile, TRIP_ID, {
+      ...body(ctx),
+      id: CLIENT_ID,
+      recordedAt,
+    });
+    expect(again).toEqual(first);
+    expect(await ctx.repo.listSettlements(TRIP_ID)).toHaveLength(1);
+    expect(
+      await code(
+        recordSettlement(ctx.deps, profile, TRIP_ID, {
+          ...body(ctx),
+          amountMinor: 401,
+          id: CLIENT_ID,
+        }),
+      ),
+    ).toBe("409 ID_CONFLICT");
+    expect(
+      await code(
+        recordSettlement(ctx.deps, ctx.ana.profileId as string, TRIP_ID, {
+          ...body(ctx),
+          id: CLIENT_ID,
+          recordedAt,
+        }),
+      ),
+    ).toBe("409 ID_CONFLICT");
+  });
+
+  it("recordedAt more than 1 day ahead of now is 400 INVALID_REQUEST (a clock off by hours is fine)", async () => {
+    const ctx = await withDebts();
+    const profile = ctx.luis.profileId as string;
+    const now = ctx.deps.now().getTime();
+    expect(
+      await code(
+        recordSettlement(ctx.deps, profile, TRIP_ID, {
+          ...body(ctx),
+          recordedAt: new Date(now + 24 * HOUR + 1000),
+        }),
+      ),
+    ).toBe("400 INVALID_REQUEST");
+    expect(await ctx.repo.listSettlements(TRIP_ID)).toEqual([]);
+    expect(
+      await code(
+        recordSettlement(ctx.deps, profile, TRIP_ID, {
+          ...body(ctx),
+          recordedAt: new Date(now + 24 * HOUR),
+        }),
+      ),
+    ).toBe("ok");
+  });
+
+  it("without recordedAt it is now; a retry without it is still the same payment", async () => {
+    const ctx = await withDebts();
+    const profile = ctx.luis.profileId as string;
+    const first = await recordSettlement(ctx.deps, profile, TRIP_ID, {
+      ...body(ctx),
+      id: CLIENT_ID,
+    });
+    expect(first.recordedAt).toEqual(ctx.deps.now());
+    ctx.clock.now += 60_000;
+    expect(
+      await recordSettlement(ctx.deps, profile, TRIP_ID, { ...body(ctx), id: CLIENT_ID }),
+    ).toEqual(first);
+  });
+
+  it("marks the same pair and amount within 24 h of recordedAt, not later nor another pair", async () => {
+    const ctx = await withDebts();
+    const profile = ctx.ana.profileId as string;
+    const at = (ms: number) => new Date(Date.parse("2026-12-20T08:00:00.000Z") + ms);
+    const first = await recordSettlement(ctx.deps, profile, TRIP_ID, {
+      ...body(ctx),
+      recordedAt: at(0),
+    });
+    expect(first.possibleDuplicateOf).toEqual([]);
+    const repeated = await recordSettlement(ctx.deps, profile, TRIP_ID, {
+      ...body(ctx),
+      recordedAt: at(24 * HOUR - 1),
+    });
+    expect(repeated.possibleDuplicateOf).toEqual([first.id]);
+    const later = await recordSettlement(ctx.deps, profile, TRIP_ID, {
+      ...body(ctx),
+      recordedAt: at(-24 * HOUR),
+    });
+    expect(later.possibleDuplicateOf).toEqual([]);
+    const otherPair = await recordSettlement(ctx.deps, profile, TRIP_ID, {
+      ...body(ctx),
+      from: ctx.marta.id,
+      recordedAt: at(0),
+    });
+    expect(otherPair.possibleDuplicateOf).toEqual([]);
+  });
+
+  it("undoing twice succeeds twice", async () => {
+    const ctx = await withDebts();
+    const profile = ctx.ana.profileId as string;
+    const s = await recordSettlement(ctx.deps, profile, TRIP_ID, body(ctx));
+    expect(await code(undoSettlement(ctx.deps, profile, TRIP_ID, s.id))).toBe("ok");
+    expect(await code(undoSettlement(ctx.deps, profile, TRIP_ID, s.id))).toBe("ok");
+    expect(await ctx.repo.listSettlements(TRIP_ID)).toEqual([]);
+  });
+
+  it("a payment of another trip is not undone from this one", async () => {
+    const ctx = await withDebts();
+    const other = "30000000-0000-4000-8000-000000000002";
+    ctx.participants.addTrip(other);
+    const someone = ctx.participants.add(other, "Otra", "organizer");
+    const guest = ctx.participants.add(other, "Pepa", "guest");
+    const foreign = await recordSettlement(ctx.deps, someone.profileId as string, other, {
+      from: guest.id,
+      to: someone.id,
+      amountMinor: 100,
+      method: "cash",
+    });
+    await undoSettlement(ctx.deps, ctx.ana.profileId as string, TRIP_ID, foreign.id);
+    expect(await ctx.repo.listSettlements(other)).toHaveLength(1);
   });
 });

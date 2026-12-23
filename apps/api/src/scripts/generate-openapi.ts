@@ -12,6 +12,8 @@ import {
 } from "../modules/lugares/index.js";
 import { InMemoryTripRepository } from "../modules/viajes/index.js";
 import { InMemoryGroupRepository } from "../modules/grupo/index.js";
+import { InMemoryBookingRepository } from "../modules/cartera/index.js";
+import { InMemoryPhotoRepository } from "../modules/medios/index.js";
 import { InMemoryNotificationRepository } from "../modules/notificaciones/index.js";
 import {
   InMemoryExchangeRates,
@@ -21,6 +23,7 @@ import {
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
+import { InMemoryFileStorage } from "../platform/in-memory-file-storage.js";
 import { createEventBus } from "../platform/events.js";
 import { InMemoryRateLimiter } from "../platform/rate-limit.js";
 import { createConsoleLogger, noopErrorReporter } from "../platform/observability.js";
@@ -74,6 +77,9 @@ const app = createApp({
   exchangeRates: new InMemoryExchangeRates(),
   receiptOcr: new InMemoryReceiptOcr(),
   timeZones: new LocalTimeZoneLookup(),
+  fileStorage: new InMemoryFileStorage(),
+  bookingRepository: new InMemoryBookingRepository(),
+  photoRepository: new InMemoryPhotoRepository(),
 });
 
 const document = app.getOpenAPI31Document({

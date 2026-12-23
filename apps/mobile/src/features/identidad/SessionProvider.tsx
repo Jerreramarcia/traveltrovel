@@ -36,7 +36,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const session = await sessionStore.load();
-    await sessionStore.clear();
+    // Cierre a propósito: la app borra del móvil lo guardado de la cuenta.
+    await sessionStore.clear("signOut");
     if (session !== null) void revokeSession(apiBaseUrl(), session);
   }, []);
 

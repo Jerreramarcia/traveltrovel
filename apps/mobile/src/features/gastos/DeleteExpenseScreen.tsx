@@ -24,7 +24,7 @@ function Confirm({ trip, expense }: { trip: Trip; expense: Expense }) {
   const { t } = useTranslation();
   const router = useRouter();
   const goBack = useGoBack(`/viajes/${trip.id}/gasto/${expense.id}`);
-  const remove = useDeleteExpense(trip.id, expense.id);
+  const remove = useDeleteExpense(trip.id, expense.id, expense.version);
   const queryClient = useQueryClient();
   const deleted = useRef(false);
   // El gasto ya no existe: al salir se quita de la caché para que no quede su detalle.
@@ -42,7 +42,9 @@ function Confirm({ trip, expense }: { trip: Trip; expense: Expense }) {
     setError(null);
     const result = await remove();
     if (!result.ok) {
-      setError(t("gastos.delete.error"));
+      setError(
+        result.code === "EXPENSE_CHANGED" ? t("gastos.delete.changed") : t("gastos.delete.error"),
+      );
       setBusy(false);
       return;
     }

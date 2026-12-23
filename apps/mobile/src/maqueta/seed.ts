@@ -3,14 +3,15 @@ import { SESSION_KEY, TERMS_KEY } from "../lib/session";
 // Import explícito del `.web`: la maqueta solo corre en web y `seedSecureStore` solo existe ahí.
 // Es el mismo módulo que Metro resuelve para `./secureStore` en web, así que comparte el almacén.
 import { seedSecureStore } from "../lib/secureStore.web";
-import { fixtureSession } from "./fixtures";
+import { addDays, fixtureSession, todayIn, TRIP_IDS } from "./fixtures";
 
 /**
  * Opciones de la URL, solo en web (sin librería DOM en el tsconfig: se lee `location` desde
  * `globalThis`): `?sesion=no` (sin sesión, para ver las pantallas de acceso),
  * `?terminos=pendientes` (con la marca de términos de Google sin aceptar), `?viajes=no` (sin
  * viajes, para ver el estado vacío), `?error=servidor` (el viaje falla con un 500), `?error=red`
- * (la API no responde: sin conexión) y `?ubicacion=denegada` (permiso de ubicación negado).
+ * (la API no responde: sin conexión), `?ubicacion=denegada` (permiso de ubicación negado) y
+ * `?red=no` (el móvil sin red: la app enseña lo guardado con el aviso de sin conexión).
  */
 export function maquetaOptions(): {
   sesion: boolean;
@@ -18,6 +19,7 @@ export function maquetaOptions(): {
   sinViajes: boolean;
   error: "servidor" | "red" | null;
   ubicacionDenegada: boolean;
+  sinRed: boolean;
 } {
   const { location } = globalThis as { location?: { search: string } };
   const query = new URLSearchParams(Platform.OS === "web" ? (location?.search ?? "") : "");
@@ -29,6 +31,7 @@ export function maquetaOptions(): {
       query.get("error"),
     ),
     ubicacionDenegada: query.get("ubicacion") === "denegada",
+    sinRed: query.get("red") === "no",
   };
 }
 
@@ -50,6 +53,33 @@ function limitWidth(): void {
   const style = document.createElement("style");
   style.textContent = `#root{width:${String(width)}px !important;overflow-x:hidden}`;
   document.head.appendChild(style);
+}
+
+/**
+ * Fotos de ejemplo para «Elegir fotos» (`/fotos/elegir`): nueve de los dos primeros días de Kioto,
+ * como si vinieran de la galería (en web no hay galería que abrir). Sin imagen: la app pinta el
+ * degradado del hueco. `null` en cualquier otra ruta. La ruta raíz las deja elegidas.
+ */
+export function maquetaPickedPhotos(): {
+  tripId: string;
+  // Forma de `ImagePickerAsset` (sin importar el paquete: su nombre no puede salir en el bundle).
+  assets: { uri: string; assetId: string; width: number; height: number; exif: object }[];
+} | null {
+  const { location } = globalThis as { location?: { pathname: string } };
+  if (Platform.OS !== "web" || location?.pathname.endsWith("/fotos/elegir") !== true) return null;
+  const start = addDays(todayIn("Asia/Tokyo"), -1);
+  const exifDate = (day: number, hour: number) =>
+    `${addDays(start, day - 1).replaceAll("-", ":")} ${String(hour).padStart(2, "0")}:00:00`;
+  return {
+    tripId: TRIP_IDS.kioto,
+    assets: [1, 1, 1, 1, 1, 1, 2, 2, 2].map((day, index) => ({
+      uri: "",
+      assetId: `maqueta-${String(index)}`,
+      width: 4032,
+      height: 3024,
+      exif: { DateTimeOriginal: exifDate(day, 9 + index) },
+    })),
+  };
 }
 
 /**

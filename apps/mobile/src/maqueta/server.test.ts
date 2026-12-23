@@ -440,6 +440,76 @@ describe("maqueta", () => {
     expect((await call(fetch, "GET", `${kioto}/gastos/${expense.id}`)).status).toBe(404);
   });
 
+  it("gastos: como la API, ids del cliente, versiones (409 y 410) y pagos idempotentes", async () => {
+    const { fetch } = installMaqueta();
+    const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
+    const id = "0190a000-0000-7000-8000-0000000000c9";
+    const input = {
+      description: "Cena en Pontocho",
+      category: "food",
+      amount: { amountMinor: 1000, currency: "EUR" },
+      spentAt: "2030-10-14T18:00:00.000Z",
+      paidBy: PARTICIPANT_IDS.yo,
+      stopId: null,
+      split: { mode: "equal", participants: [PARTICIPANT_IDS.yo, PARTICIPANT_IDS.ana] },
+    };
+    const body = { ...input, id };
+    const first = await call(fetch, "POST", `${kioto}/gastos`, body);
+    expect(first.status).toBe(201);
+    const created = (await first.json()) as { id: string; version: number };
+    expect(created).toMatchObject({ id, version: 1, possibleDuplicateOf: [] });
+    // Reintento tras un corte: el mismo gasto, sin duplicar.
+    const again = await call(fetch, "POST", `${kioto}/gastos`, body);
+    expect(again.status).toBe(201);
+    expect(await again.json()).toEqual(created);
+    const conflict = await call(fetch, "POST", `${kioto}/gastos`, {
+      ...body,
+      amount: { amountMinor: 2000, currency: "EUR" },
+    });
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toMatchObject({ error: { code: "ID_CONFLICT" } });
+    // Editar sobre la versión 1 la sube a 2; volver a editar sobre la 1 es un 409 con la actual.
+    const edited = await call(fetch, "PUT", `${kioto}/gastos/${id}`, { ...input, baseVersion: 1 });
+    expect(ExpenseSchema.parse(await edited.json())).toMatchObject({ version: 2 });
+    const stale = await call(fetch, "PUT", `${kioto}/gastos/${id}`, { ...input, baseVersion: 1 });
+    expect(stale.status).toBe(409);
+    const changed = (await stale.json()) as {
+      error: { code: string; details: { current: unknown } };
+    };
+    expect(changed.error.code).toBe("EXPENSE_CHANGED");
+    expect(ExpenseSchema.parse(changed.error.details.current)).toMatchObject({ version: 2 });
+    expect((await call(fetch, "DELETE", `${kioto}/gastos/${id}?baseVersion=1`)).status).toBe(409);
+    expect((await call(fetch, "DELETE", `${kioto}/gastos/${id}?baseVersion=2`)).status).toBe(204);
+    // Sobre un gasto borrado: 410 con quién lo borró.
+    const gone = await call(fetch, "PUT", `${kioto}/gastos/${id}`, { ...input, baseVersion: 2 });
+    expect(gone.status).toBe(410);
+    expect(await gone.json()).toMatchObject({
+      error: { code: "EXPENSE_DELETED", details: { deletedBy: { name: "Juanma" } } },
+    });
+    // Pagos con id y hora del cliente; deshacer uno que ya no existe es 204.
+    const paymentId = "0190a000-0000-7000-8000-0000000000d9";
+    const payment = {
+      id: paymentId,
+      from: PARTICIPANT_IDS.ana,
+      to: PARTICIPANT_IDS.yo,
+      amountMinor: 500,
+      method: "cash",
+      recordedAt: "2030-10-14T21:00:00.000Z",
+    };
+    const paid = await call(fetch, "POST", `${kioto}/pagos`, payment);
+    expect(paid.status).toBe(201);
+    expect(await paid.json()).toMatchObject({
+      id: paymentId,
+      recordedAt: "2030-10-14T21:00:00.000Z",
+      possibleDuplicateOf: [],
+    });
+    expect((await call(fetch, "POST", `${kioto}/pagos`, payment)).status).toBe(201);
+    const after = BalancesSchema.parse(await (await call(fetch, "GET", `${kioto}/saldos`)).json());
+    expect(after.settlements.filter((s) => s.id === paymentId)).toHaveLength(1);
+    expect((await call(fetch, "DELETE", `${kioto}/pagos/${paymentId}`)).status).toBe(204);
+    expect((await call(fetch, "DELETE", `${kioto}/pagos/${paymentId}`)).status).toBe(204);
+  });
+
   it("gastos: un ticket se lee con el contrato de la lectura, sin guardar ningún gasto", async () => {
     const { fetch } = installMaqueta();
     const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
@@ -456,6 +526,89 @@ describe("maqueta", () => {
       await call(fetch, "GET", `${kioto}/gastos?tz=Europe/Madrid`)
     ).json();
     expect(ExpensesSummarySchema.parse(list).recent).toHaveLength(3);
+  });
+
+  it("cartera: las reservas de Kioto y crear, editar, subir y eliminar una", async () => {
+    const { fetch } = installMaqueta();
+    const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
+    type Listed = { bookings: { id: string; title: string; code: unknown; startDate: string }[] };
+    const list = (await (await call(fetch, "GET", `${kioto}/reservas`)).json()) as Listed;
+    expect(list.bookings.map((booking) => booking.title)).toEqual([
+      "Vuelo Madrid → Osaka",
+      "Hotel en Gion · 3 noches",
+      "Ceremonia del té",
+      "Seguro de viaje",
+    ]);
+    expect(list.bookings[2]?.code).toEqual({ text: "TT-TE-2-PLAZAS-1530", format: "qr" });
+    const body = {
+      id: "e2000000-0000-4000-8000-0000000000aa",
+      kind: "activity",
+      title: "Museo Manga",
+      startDate: list.bookings[0]?.startDate,
+      startTime: "10:00",
+      endDate: null,
+      endTime: null,
+      locator: null,
+      notes: null,
+      price: null,
+      code: null,
+      visibility: "private",
+    };
+    const created = await call(fetch, "POST", `${kioto}/reservas`, body);
+    expect(created.status).toBe(201);
+    // Mismo id: la misma reserva, sin duplicarla.
+    expect((await call(fetch, "POST", `${kioto}/reservas`, body)).status).toBe(201);
+    const path = `${kioto}/reservas/${body.id}`;
+    const updated = await call(fetch, "PUT", path, {
+      ...body,
+      title: "Museo Internacional del Manga",
+    });
+    expect(((await updated.json()) as { title: string }).title).toBe(
+      "Museo Internacional del Manga",
+    );
+    const form = new FormData();
+    form.append("id", "e2000000-0000-4000-8000-0000000000ab");
+    form.append("file", "%PDF-1.7");
+    const uploaded = await fetch(
+      new Request(`${BASE}${path}/ficheros`, { method: "POST", body: form }),
+    );
+    expect(uploaded.status).toBe(201);
+    expect((await call(fetch, "DELETE", path)).status).toBe(204);
+    expect((await call(fetch, "GET", path)).status).toBe(404);
+    const after = (await (await call(fetch, "GET", `${kioto}/reservas`)).json()) as Listed;
+    expect(after.bookings).toHaveLength(4);
+  });
+
+  it("fotos: el álbum de Kioto y subir, recolocar y borrar una", async () => {
+    const { fetch } = installMaqueta();
+    const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
+    type Listed = { photos: { id: string; dayNumber: number | null; stopId: string | null }[] };
+    const list = (await (await call(fetch, "GET", `${kioto}/fotos`)).json()) as Listed;
+    expect(list.photos).toHaveLength(34);
+    expect(list.photos.filter((photo) => photo.dayNumber === 1)).toHaveLength(12);
+    expect(list.photos.filter((photo) => photo.dayNumber === 2)).toHaveLength(19);
+    expect(list.photos.filter((photo) => photo.dayNumber === null)).toHaveLength(3);
+    const id = "f3000000-0000-4000-8000-0000000000aa";
+    const form = new FormData();
+    form.append("id", id);
+    form.append("takenAt", "2030-10-15T09:30");
+    form.append("dayNumber", "2");
+    form.append("width", "2048");
+    form.append("height", "1536");
+    const upload = async () =>
+      await fetch(new Request(`${BASE}${kioto}/fotos`, { method: "POST", body: form }));
+    const created = await upload();
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ id, dayNumber: 2, stopId: null, mine: true });
+    // Mismo id: la misma foto, sin duplicarla.
+    expect((await upload()).status).toBe(201);
+    const path = `${kioto}/fotos/${id}`;
+    const moved = await call(fetch, "PATCH", path, { dayNumber: 3, stopId: null });
+    expect(await moved.json()).toMatchObject({ dayNumber: 3, stopId: null });
+    expect((await call(fetch, "DELETE", path)).status).toBe(204);
+    expect((await call(fetch, "DELETE", path)).status).toBe(404);
+    const after = (await (await call(fetch, "GET", `${kioto}/fotos`)).json()) as Listed;
+    expect(after.photos).toHaveLength(34);
   });
 
   it("el arranque registra la cadena centinela", () => {

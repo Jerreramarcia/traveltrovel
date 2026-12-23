@@ -60,13 +60,17 @@ describe("parseAmount", () => {
     ["1.234", "USD", null],
     ["0,05", "EUR", 5],
     ["5600", "JPY", 5600],
-    ["007", "EUR", 700],
+    ["0,50", "EUR", 50],
+    ["12.000", "JPY", 12000],
   ] as const)("%j en %s da %j", (text, currency, expected) => {
     expect(parseAmount(text, currency)).toBe(expected);
   });
 
   it.each([
     ["0", "EUR"],
+    ["0.500", "JPY"],
+    ["007", "EUR"],
+    ["05,50", "EUR"],
     ["0,00", "EUR"],
     ["12,345", "EUR"],
     ["12,5", "JPY"],

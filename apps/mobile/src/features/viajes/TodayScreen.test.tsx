@@ -1,9 +1,10 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as Sentry from "@sentry/react-native";
 import * as Location from "expo-location";
-import { Linking } from "react-native";
+import { Linking, Text } from "react-native";
 import "../../lib/i18n";
 import { apiError, installFakeApi, reply, type RecordedCall } from "../../lib/testing";
+import { setNetwork } from "../../lib/offlineTesting";
 import { openInMaps } from "./openInMaps";
 import { pullToRefresh, renderApp, stopFixture, TRIP_ID, tripWithStops } from "./testing";
 import { TodayScreen } from "./TodayScreen";
@@ -152,6 +153,42 @@ describe("TodayScreen · hora del destino", () => {
     await renderApp(<TodayScreen tripId={TRIP_ID} />);
     expect(await screen.findByText("«Hoy» empieza con el viaje")).toBeTruthy();
     expect(screen.queryByText(/Ahora ·/)).toBeNull();
+  });
+});
+
+describe("TodayScreen · sin conexión", () => {
+  const offline = {
+    savedRow: (stop: { id: string; time: string; name: string }) => (
+      <Text key={stop.id}>{`guardada ${stop.time} ${stop.name}`}</Text>
+    ),
+    onlineOnly: <Text>tarjeta con conexión</Text>,
+    onRetry: jest.fn(),
+  };
+
+  it("offline, lists the day's stops as saved, the online-only card and «Reintentar»", async () => {
+    at("2026-10-14T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await setNetwork({ online: false });
+    await renderApp(<TodayScreen tripId={TRIP_ID} offline={offline} />);
+
+    expect(await screen.findByRole("header", { name: /^Hoy · / })).toBeTruthy();
+    expect(screen.getByText("guardada 10:30 Santuario Yasaka")).toBeTruthy();
+    expect(screen.getByText("guardada 13:30 Check-in en el hotel")).toBeTruthy();
+    expect(screen.getByText("guardada 15:30 Ceremonia del té")).toBeTruthy();
+    expect(screen.queryByText(/Fushimi Inari/)).toBeNull();
+    expect(screen.queryByText(/Ahora ·/)).toBeNull();
+    expect(screen.getByText("tarjeta con conexión")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Reintentar" }));
+    expect(offline.onRetry).toHaveBeenCalled();
+  });
+
+  it("online, the slot changes nothing", async () => {
+    at("2026-10-14T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await setNetwork({ online: true });
+    await renderApp(<TodayScreen tripId={TRIP_ID} offline={offline} />);
+    expect(await screen.findByText("Ahora · 13:22")).toBeTruthy();
+    expect(screen.queryByText("tarjeta con conexión")).toBeNull();
   });
 });
 
@@ -382,5 +419,31 @@ describe("TodayScreen · deslizar para recargar", () => {
     await waitFor(() => {
       expect(calls.filter((c) => c.key === route)).toHaveLength(before + 1);
     });
+  });
+});
+
+describe("TodayScreen · extra", () => {
+  it("muestra `extra` debajo de las paradas", async () => {
+    at("2026-10-14T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await renderApp(<TodayScreen tripId={TRIP_ID} extra={<Text>Reservas del día</Text>} />);
+    expect(await screen.findByText("Ahora · 13:22")).toBeTruthy();
+    expect(screen.getByText("Reservas del día")).toBeTruthy();
+  });
+
+  it("sin `extra` se ve como antes", async () => {
+    at("2026-10-14T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await renderApp(<TodayScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Ahora · 13:22")).toBeTruthy();
+    expect(screen.queryByText("Reservas del día")).toBeNull();
+  });
+
+  it("fuera del viaje no muestra `extra`", async () => {
+    at("2026-09-01T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await renderApp(<TodayScreen tripId={TRIP_ID} extra={<Text>Reservas del día</Text>} />);
+    expect(await screen.findByText("«Hoy» empieza con el viaje")).toBeTruthy();
+    expect(screen.queryByText("Reservas del día")).toBeNull();
   });
 });

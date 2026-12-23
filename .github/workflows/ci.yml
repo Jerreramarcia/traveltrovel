@@ -21,19 +21,13 @@ jobs:
       TURBO_CACHE_DIR: .turbo/cache
     steps:
       - uses: actions/checkout@v7
-      # La versión de pnpm sale de `packageManager` en el package.json raíz.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
+      - uses: ./.github/actions/setup
       # Caché de Turborepo: restaura la más reciente del trabajo y guarda una por commit.
       - uses: actions/cache@v5
         with:
           path: .turbo
           key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
-      - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
@@ -47,19 +41,13 @@ jobs:
       TURBO_CACHE_DIR: .turbo/cache
     steps:
       - uses: actions/checkout@v7
-      # La versión de pnpm sale de `packageManager` en el package.json raíz.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
+      - uses: ./.github/actions/setup
       # Caché de Turborepo: restaura la más reciente del trabajo y guarda una por commit.
       - uses: actions/cache@v5
         with:
           path: .turbo
           key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
-      - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
   integracion:
@@ -85,19 +73,13 @@ jobs:
       DATABASE_URL: postgres://app:app@localhost:5432/app
     steps:
       - uses: actions/checkout@v7
-      # La versión de pnpm sale de `packageManager` en el package.json raíz.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
+      - uses: ./.github/actions/setup
       # Caché de Turborepo: restaura la más reciente del trabajo y guarda una por commit.
       - uses: actions/cache@v5
         with:
           path: .turbo
           key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
-      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @app/api db:migrate
       - run: pnpm test:int
       - name: Las migraciones están al día con el esquema
@@ -117,19 +99,13 @@ jobs:
       TURBO_CACHE_DIR: .turbo/cache
     steps:
       - uses: actions/checkout@v7
-      # La versión de pnpm sale de `packageManager` en el package.json raíz.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
+      - uses: ./.github/actions/setup
       # Caché de Turborepo: restaura la más reciente del trabajo y guarda una por commit.
       - uses: actions/cache@v5
         with:
           path: .turbo
           key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
-      - run: pnpm install --frozen-lockfile
       - name: El contrato generado está al día
         run: |
           pnpm contracts:generate
@@ -206,13 +182,7 @@ jobs:
       DATABASE_URL_CI_AUTH: ${{ secrets.DATABASE_URL_CI_AUTH }}
     steps:
       - uses: actions/checkout@v7
-      # La versión de pnpm sale de `packageManager` en el package.json raíz.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       # Sin secretos solo se admite omitir el contrato en PRs desde un fork (no los reciben).
       # En un push a main o en una PR del propio repo, faltar es un error: nunca verde sin probar.
       - name: Comprobar los secretos de ci-auth

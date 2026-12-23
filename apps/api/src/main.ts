@@ -12,6 +12,8 @@ import { NeonAuthProvider } from "./modules/identidad/index.js";
 import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
 import { DrizzleTripRepository } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
+import { DrizzleBookingRepository } from "./modules/cartera/index.js";
+import { DrizzlePhotoRepository } from "./modules/medios/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import {
   DrizzleExpenseRepository,
@@ -23,6 +25,7 @@ import { DrizzleAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
 import { loadConfig, type AuthConfig } from "./platform/config.js";
 import { createEventBus } from "./platform/events.js";
+import { R2FileStorage, type R2BucketLike } from "./platform/r2-file-storage.js";
 import {
   createWorkersRateLimiter,
   type RateLimitBinding,
@@ -160,6 +163,9 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           memory: searchMemory,
           ...(cache ? { cache } : {}),
         });
+        // Sin el bucket no se sirven ni se guardan ficheros: es un error de configuración.
+        const filesBucket = env["FILES"] as R2BucketLike | undefined;
+        if (!filesBucket) throw new Error("Falta el binding FILES");
         const expenseRepository = new DrizzleExpenseRepository(database.db);
         const app = buildApp({
           config,
@@ -194,6 +200,9 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
             logger,
           }),
           timeZones: new LocalTimeZoneLookup(),
+          fileStorage: new R2FileStorage(filesBucket),
+          bookingRepository: new DrizzleBookingRepository(database.db),
+          photoRepository: new DrizzlePhotoRepository(database.db),
         });
         const serve = () => app.fetch(request, env, ctx);
 
