@@ -108,9 +108,22 @@ export function useUpdateExpense(tripId: string, expenseId: string) {
   return useExpensesMutation(tripId, call);
 }
 
+/**
+ * Elimina el gasto e invalida el resto de los gastos del viaje. La consulta del propio gasto no se
+ * recarga (daría 404 y pintaría un error); quien lo borra la quita de la caché al salir.
+ */
 export function useDeleteExpense(tripId: string, expenseId: string) {
-  const call = useCallback(async () => await deleteExpense(tripId, expenseId), [tripId, expenseId]);
-  return useExpensesMutation(tripId, call);
+  const queryClient = useQueryClient();
+  return useCallback(async () => {
+    const result = await deleteExpense(tripId, expenseId);
+    if (result.ok) {
+      await queryClient.invalidateQueries({
+        queryKey: ["gastos", tripId],
+        predicate: (query) => query.queryKey[3] !== expenseId,
+      });
+    }
+    return result;
+  }, [queryClient, tripId, expenseId]);
 }
 
 export function useCreateSettlement(tripId: string) {

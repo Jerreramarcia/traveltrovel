@@ -263,6 +263,51 @@ describe("ExpenseFormScreen · edit", () => {
     });
   });
 
+  it("keeps the original spentAt exactly when only the description changes", async () => {
+    const original = "2030-10-14T10:00:00.123Z";
+    const calls = serve({
+      [`GET ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, expenseFixture({ spentAt: original })),
+      [`PUT ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, expenseFixture()),
+    });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);
+    await fireEvent.changeText(await screen.findByLabelText("Descripción"), "Té con Ana");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === `PUT ${base}/gastos/${EXPENSE_ID}`)).toBe(true);
+    });
+    const body = calls.find((c) => c.key === `PUT ${base}/gastos/${EXPENSE_ID}`)?.body as {
+      spentAt: string;
+    };
+    expect(body.spentAt).toBe(original);
+  });
+
+  it("sends the typed date when it is changed", async () => {
+    const calls = serve({
+      [`GET ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, expenseFixture()),
+      [`PUT ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, expenseFixture()),
+    });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);
+    await fireEvent.changeText(await screen.findByLabelText("Fecha"), "02/11/2030");
+    await fireEvent.changeText(screen.getByLabelText("Hora"), "09:05");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === `PUT ${base}/gastos/${EXPENSE_ID}`)).toBe(true);
+    });
+    const body = calls.find((c) => c.key === `PUT ${base}/gastos/${EXPENSE_ID}`)?.body as {
+      spentAt: string;
+    };
+    expect(new Date(body.spentAt).getTime()).toBe(new Date(2030, 10, 2, 9, 5).getTime());
+  });
+
+  it("uses a keyboard that can type the slashes and colons of date and time", async () => {
+    serve();
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    expect((await screen.findByLabelText("Fecha")).props.keyboardType).toBe(
+      "numbers-and-punctuation",
+    );
+    expect(screen.getByLabelText("Hora").props.keyboardType).toBe("numbers-and-punctuation");
+  });
+
   it("does not offer someone who already left in a new expense", async () => {
     serve({ [`GET ${base}/viajeros`]: () => reply(200, withoutLuis()) });
     await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);

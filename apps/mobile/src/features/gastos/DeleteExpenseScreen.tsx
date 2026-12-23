@@ -1,13 +1,14 @@
 import { formatMoney } from "@app/shared";
 import { Button, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FieldError } from "../../ui";
 import { useGoBack } from "../../navigation/useGoBack";
 import { type Trip, TripScreen } from "../viajes";
 import type { Expense } from "./api";
-import { useDeleteExpense } from "./useExpenses";
+import { expenseKey, useDeleteExpense } from "./useExpenses";
 import { WithExpense } from "./WithExpense";
 
 /** «Eliminar gasto» (boceto 116): lo confirma con su descripción y su importe. */
@@ -24,6 +25,15 @@ function Confirm({ trip, expense }: { trip: Trip; expense: Expense }) {
   const router = useRouter();
   const goBack = useGoBack(`/viajes/${trip.id}/gasto/${expense.id}`);
   const remove = useDeleteExpense(trip.id, expense.id);
+  const queryClient = useQueryClient();
+  const deleted = useRef(false);
+  // El gasto ya no existe: al salir se quita de la caché para que no quede su detalle.
+  useEffect(
+    () => () => {
+      if (deleted.current) queryClient.removeQueries({ queryKey: expenseKey(trip.id, expense.id) });
+    },
+    [queryClient, trip.id, expense.id],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,6 +46,7 @@ function Confirm({ trip, expense }: { trip: Trip; expense: Expense }) {
       setBusy(false);
       return;
     }
+    deleted.current = true;
     // El detalle del gasto ya no existe: se vuelve a Gastos, saltando lo que haya entre medias.
     router.dismissTo(`/viajes/${trip.id}/gastos`);
   }

@@ -24,7 +24,7 @@ type TextFieldProps = {
   icon?: IconName;
   placeholder?: string;
   secureTextEntry?: boolean;
-  keyboardType?: "default" | "email-address" | "numeric";
+  keyboardType?: "default" | "email-address" | "numeric" | "numbers-and-punctuation";
   autoCapitalize?: "none" | "sentences";
   multiline?: boolean;
   returnKeyType?: "default" | "search" | "done";

@@ -283,7 +283,14 @@ function Form({
       description: description.trim(),
       category,
       amount: { amountMinor, currency },
-      spentAt: when.toISOString(),
+      // Sin tocar fecha ni hora se conserva el instante original (segundos y la hora repetida del
+      // cambio horario se perderían al releerlo de lo escrito).
+      spentAt:
+        expense !== undefined &&
+        dateText === formatLocalDate(spentAt) &&
+        timeText === formatLocalTime(spentAt)
+          ? expense.spentAt
+          : when.toISOString(),
       paidBy,
       stopId: stopId === NO_STOP ? null : stopId,
       split:
@@ -448,7 +455,7 @@ function Form({
               dropCharged();
             }}
             placeholder={t("gastos.form.dateHint")}
-            keyboardType="numeric"
+            keyboardType="numbers-and-punctuation"
           />
         </View>
         <View style={styles.whenField}>
@@ -457,7 +464,7 @@ function Form({
             value={timeText}
             onChangeText={setTimeText}
             placeholder={t("gastos.form.timeHint")}
-            keyboardType="numeric"
+            keyboardType="numbers-and-punctuation"
           />
         </View>
       </View>

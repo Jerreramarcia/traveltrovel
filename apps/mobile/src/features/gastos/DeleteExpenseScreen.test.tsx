@@ -12,6 +12,7 @@ import {
   tripFixture,
 } from "./testing";
 import { ExpensesScreen } from "./ExpensesScreen";
+import { expenseKey } from "./useExpenses";
 
 jest.mock("../../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -78,6 +79,23 @@ describe("DeleteExpenseScreen", () => {
     await waitFor(() => {
       expect(calls.filter((c) => c.key === `GET ${base}/gastos`).length).toBeGreaterThan(1);
     });
+  });
+
+  it("does not reload the deleted expense (no 404 flash) and drops it from the cache on leaving", async () => {
+    const calls = serve({
+      [`DELETE ${base}/gastos/${EXPENSE_ID}`]: () => reply(204),
+    });
+    const { client, unmount } = await renderApp(
+      <DeleteExpenseScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />,
+    );
+    await fireEvent.press(await screen.findByRole("button", { name: "Eliminar gasto" }));
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalled();
+    });
+    expect(calls.filter((c) => c.key === `GET ${base}/gastos/${EXPENSE_ID}`)).toHaveLength(1);
+    expect(screen.queryByText("No pudimos cargar el gasto.")).toBeNull();
+    await unmount();
+    expect(client.getQueryData(expenseKey(TRIP_ID, EXPENSE_ID))).toBeUndefined();
   });
 
   it("stays and says so when it cannot delete", async () => {
