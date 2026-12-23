@@ -1,4 +1,4 @@
-import type { Expense, Settlement, Transfer } from "./expense.js";
+import type { BalanceExpense, BalanceSettlement, Transfer } from "./types.js";
 
 /**
  * Saldo de cada participante en la moneda del viaje: lo pagado − lo que le toca + pagos hechos
@@ -6,8 +6,8 @@ import type { Expense, Settlement, Transfer } from "./expense.js";
  * en un gasto o un pago sin estar en `participants` también entra.
  */
 export function computeBalances(
-  expenses: Expense[],
-  settlements: Settlement[],
+  expenses: BalanceExpense[],
+  settlements: BalanceSettlement[],
   participants: string[],
 ): Map<string, number> {
   const balances = new Map<string, number>(participants.map((id) => [id, 0]));

@@ -1,7 +1,12 @@
-import { DomainError, type Currency, type Money } from "@app/shared";
+import {
+  buildShares,
+  convert,
+  crossRate,
+  DomainError,
+  type Currency,
+  type Money,
+} from "@app/shared";
 import type { EventBus } from "../../../platform/events.js";
-import { convert, crossRate } from "../domain/rates.js";
-import { buildShares } from "../domain/shares.js";
 import type { ExpenseAdded } from "../domain/events.js";
 import type {
   Expense,

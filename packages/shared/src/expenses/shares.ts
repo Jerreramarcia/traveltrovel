@@ -1,5 +1,6 @@
-import { DomainError, splitEqually } from "@app/shared";
-import type { ExpenseShare, SplitInput } from "./expense.js";
+import { DomainError } from "../domain-error.js";
+import { splitEqually } from "../money.js";
+import type { ExpenseShare, SplitInput } from "./types.js";
 
 /** Partes originales `{ participantId, amountMinor }` en el orden de `order`. */
 function originalShares(

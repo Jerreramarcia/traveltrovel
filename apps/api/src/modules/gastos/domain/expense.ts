@@ -1,25 +1,9 @@
-import type { Currency, Money } from "@app/shared";
+import type { Currency, ExpenseShare, Money, SplitInput, Transfer } from "@app/shared";
 
 export type ExpenseCategory = "food" | "activities" | "transport" | "lodging";
 export type SplitMode = "equal" | "exact";
 export type RateSource = "provider" | "manual";
 export type SettlementMethod = "cash" | "transfer" | "other";
-
-/**
- * Parte de un gasto de un participante. `amountMinor` está en la divisa del gasto y
- * `convertedMinor` en la del viaje. `position` es su lugar en el orden del reparto.
- */
-export type ExpenseShare = {
-  participantId: string;
-  position: number;
-  amountMinor: number;
-  convertedMinor: number;
-};
-
-/** Cómo se reparte un gasto, con ids de participante (la API pone los nombres después). */
-export type SplitInput =
-  | { mode: "equal"; participants: string[] }
-  | { mode: "exact"; shares: { participantId: string; amountMinor: number }[] };
 
 export type Expense = {
   id: string;
@@ -56,6 +40,4 @@ export type Settlement = {
   createdAt: Date;
 };
 
-export type Transfer = { from: string; to: string; amountMinor: number };
-
-export type { Currency };
+export type { Currency, ExpenseShare, SplitInput, Transfer };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Currency } from "@app/shared";
+import type { Currency } from "../money.js";
 import { computeBalances, suggestTransfers } from "./balances.js";
-import type { Expense, Settlement } from "./expense.js";
+import type { BalanceExpense as Expense, BalanceSettlement as Settlement } from "./types.js";
 import { convert, crossRate } from "./rates.js";
 import { buildShares } from "./shares.js";
 
@@ -12,46 +12,22 @@ function at<T>(items: readonly T[], index: number): T {
   return item;
 }
 
-const NOW = new Date("2026-12-20T10:00:00.000Z");
-
 function expense(paidBy: string, shares: Record<string, number>): Expense {
   const total = Object.values(shares).reduce((sum, value) => sum + value, 0);
   return {
-    id: `e-${paidBy}-${String(total)}`,
-    tripId: "t1",
-    description: "x",
-    category: "food",
-    amount: { amountMinor: total, currency: "EUR" },
-    converted: { amountMinor: total, currency: "EUR" },
-    rate: null,
-    rateDate: null,
-    rateSource: "provider",
-    spentAt: NOW,
     paidBy,
-    stopId: null,
-    splitMode: "exact",
-    shares: Object.entries(shares).map(([participantId, amountMinor], position) => ({
+    converted: { amountMinor: total },
+    shares: Object.entries(shares).map(([participantId, amountMinor]) => ({
       participantId,
-      position,
-      amountMinor,
       convertedMinor: amountMinor,
     })),
-    createdBy: paidBy,
-    updatedBy: null,
-    createdAt: NOW,
-    updatedAt: NOW,
   };
 }
 
 const settlement = (from: string, to: string, amountMinor: number): Settlement => ({
-  id: `s-${from}-${to}-${String(amountMinor)}`,
-  tripId: "t1",
   from,
   to,
-  amount: { amountMinor, currency: "EUR" },
-  method: "cash",
-  createdBy: from,
-  createdAt: NOW,
+  amount: { amountMinor },
 });
 
 describe("computeBalances", () => {
@@ -154,7 +130,7 @@ describe("propiedad: la suma de saldos es 0 y el orden de los gastos no importa"
 
     for (let caseIndex = 0; caseIndex < 200; caseIndex += 1) {
       const people = Array.from({ length: int(2, 6) }, (_, index) => `p${String(index)}`);
-      const expenses: Expense[] = Array.from({ length: int(1, 8) }, (_, index) => {
+      const expenses: Expense[] = Array.from({ length: int(1, 8) }, () => {
         const currency = at(currencies, int(0, 2));
         const total = int(1, currency === "JPY" ? 200_000 : 50_000);
         const rate = crossRate(eurRates, currency, "EUR");
@@ -169,9 +145,7 @@ describe("propiedad: la suma de saldos es 0 y el orden de los gastos no importa"
         });
         return {
           ...expense(at(people, int(0, people.length - 1)), {}),
-          id: `e${String(index)}`,
-          amount: { amountMinor: total, currency },
-          converted: { amountMinor: converted, currency: "EUR" },
+          converted: { amountMinor: converted },
           shares,
         };
       });

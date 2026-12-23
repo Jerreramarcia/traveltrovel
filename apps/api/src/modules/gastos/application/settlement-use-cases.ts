@@ -1,5 +1,4 @@
-import { DomainError, type Money } from "@app/shared";
-import { computeBalances } from "../domain/balances.js";
+import { computeBalances, DomainError, type Money } from "@app/shared";
 import type { PaymentReminded } from "../domain/events.js";
 import type { Settlement, SettlementMethod } from "../domain/expense.js";
 import type { ExpenseDeps, PersonRef } from "./expense-use-cases.js";

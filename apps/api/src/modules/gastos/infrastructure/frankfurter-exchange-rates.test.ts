@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CURRENCIES, DomainError } from "@app/shared";
+import { CURRENCIES, crossRate, DomainError } from "@app/shared";
 import { InMemoryExpenseRepository } from "./in-memory-expense-repository.js";
-import { crossRate } from "../domain/rates.js";
 import { FrankfurterExchangeRates } from "./frankfurter-exchange-rates.js";
 
 const BASE = "https://rates.test/v1";
