@@ -10,7 +10,7 @@ import {
   typography,
 } from "@app/ui";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import type { Stop, Trip } from "./api";
@@ -39,16 +39,20 @@ function useNow(): Date {
   return now;
 }
 
-/** «Hoy»: qué toca ahora y qué viene después, con la hora del destino (nunca la del teléfono). */
-export function TodayScreen({ tripId }: { tripId: string }) {
+/**
+ * «Hoy»: qué toca ahora y qué viene después, con la hora del destino (nunca la del teléfono).
+ * `extra` (lo que la ruta quiera añadir, p. ej. las reservas) sale debajo de las paradas, solo
+ * mientras el viaje está en curso.
+ */
+export function TodayScreen({ tripId, extra }: { tripId: string; extra?: ReactNode }) {
   return (
     <WithTrip tripId={tripId} refreshable tabs>
-      {(trip) => <Today trip={trip} />}
+      {(trip) => <Today trip={trip} extra={extra} />}
     </WithTrip>
   );
 }
 
-function Today({ trip }: { trip: Trip }) {
+function Today({ trip, extra }: { trip: Trip; extra?: ReactNode }) {
   const { t } = useTranslation();
   const now = useNow();
   const { day } = tripPhase(trip, now);
@@ -71,6 +75,7 @@ function Today({ trip }: { trip: Trip }) {
       titleSize="largeTitle"
     >
       <TodayDay stops={stops} time={nowInZone(trip.timeZone, now).time} />
+      {extra}
     </TripScreen>
   );
 }

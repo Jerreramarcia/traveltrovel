@@ -17,10 +17,16 @@ const KIND_ICONS: Record<BookingKind, IconName> = {
 
 export const kindLabel = (t: TFunction, kind: BookingKind): string => t(`cartera.kinds.${kind}`);
 
-/** Subtítulo de una fila: cuándo, el localizador y si es solo tuya. */
-export function bookingSubtitle(t: TFunction, booking: Booking): string {
+/**
+ * Subtítulo de una fila: cuándo (o «Noche n de N» en Hoy), el localizador y si es solo tuya.
+ */
+export function bookingSubtitle(
+  t: TFunction,
+  booking: Booking,
+  night?: { n: number; of: number },
+): string {
   return [
-    listWhen(booking),
+    night === undefined ? listWhen(booking) : t("cartera.today.night", night),
     booking.locator === null ? null : t("cartera.list.locator", { locator: booking.locator }),
     booking.visibility === "private" ? t("cartera.list.private") : null,
   ]
