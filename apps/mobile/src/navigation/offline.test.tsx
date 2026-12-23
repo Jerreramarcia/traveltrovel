@@ -4,7 +4,7 @@ import { File } from "expo-file-system";
 import type { ReactElement } from "react";
 import { apiBaseUrl } from "../lib/api";
 import "../lib/i18n";
-import { installFakeApi, reply, sessionFixture } from "../lib/testing";
+import { installFakeApi, pullToRefresh, reply, sessionFixture } from "../lib/testing";
 import { bookingFixture, IMAGE_FILE_ID } from "../features/cartera/testing";
 import { balancesFixture, summaryFixture as expensesFixture } from "../features/gastos/testing";
 import { travelersFixture } from "../features/grupo/testing";
@@ -30,6 +30,13 @@ import { prefetchOfflineTrips } from "../features/sinconexion";
 import { ItineraryScreen, TodayScreen } from "../features/viajes";
 import { offlineSources } from "./offlineSources";
 import { todayOffline } from "./offlineToday";
+
+/** El `RefreshControl` del scroll de la pantalla. */
+function refreshControl(): ReactElement<{ refreshing: boolean }> {
+  const [scroll] = screen.container.queryAll((node) => node.props["refreshControl"] !== undefined);
+  if (scroll === undefined) throw new Error("ningún scroll con refreshControl");
+  return scroll.props["refreshControl"] as ReactElement<{ refreshing: boolean }>;
+}
 
 // Sin conexión de punta a punta: la descarga por adelantado con las fuentes reales de cada
 // feature y, después, las pantallas de un viaje guardado con la red cortada.
@@ -225,6 +232,16 @@ describe("un viaje guardado, con la red cortada", () => {
     expect(screen.getByText("Con conexión")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
     expect(screen.getByText(BANNER)).toBeTruthy();
+  });
+
+  it("sin red, deslizar para recargar no se queda girando", async () => {
+    await openOffline(<ItineraryScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Fushimi Inari")).toBeTruthy();
+    await pullToRefresh();
+    await waitFor(() => {
+      expect(refreshControl().props.refreshing).toBe(false);
+    });
+    expect(screen.getByText("Fushimi Inari")).toBeTruthy();
   });
 
   it("Cartera enseña las reservas, disponibles sin conexión", async () => {

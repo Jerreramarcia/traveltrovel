@@ -236,9 +236,10 @@ describe("OfflineProvider: caché por cuenta", () => {
     expect(await screen.findByText("Kioto de Ana")).toBeTruthy();
   });
 
-  it("si la recarga falla con datos, se guardan los datos (y vuelven como buenos)", async () => {
+  it("si la recarga falla por la red con datos, se guardan los datos (y vuelven como buenos)", async () => {
     await seedAna();
-    listTrips.mockRejectedValue(new Error("503"));
+    // Un fallo de red (estado 0): los datos siguen valiendo.
+    listTrips.mockRejectedValue(Object.assign(new Error("api: 0"), { status: 0 }));
     const { client, unmount } = await renderWithOffline(<TripsProbe />, { session: ana });
     await waitFor(() => {
       expect(client.getQueryState(["viajes"])?.status).toBe("error");
@@ -257,6 +258,32 @@ describe("OfflineProvider: caché por cuenta", () => {
     const reopened = await renderWithOffline(<TripsProbe />, { session: ana });
     expect(await screen.findByText("Kioto de Ana")).toBeTruthy();
     expect(reopened.client.getQueryState(["viajes"])?.status).toBe("success");
+  });
+
+  it("si la recarga dice que ya no existe (404), no se guarda como bueno", async () => {
+    await seedPersistedCache(ANA, (client) => {
+      client.setQueryData(["viajes"], [{ id: KIOTO, name: "Kioto de Ana" }]);
+      client.setQueryData(["cartera", KIOTO, "b1"], { id: "b1", title: "Vuelo borrado" });
+    });
+    const gone = jest.fn(() =>
+      Promise.reject(Object.assign(new Error("api: 404"), { status: 404 })),
+    );
+    function BookingProbe() {
+      const booking = useQuery({ queryKey: ["cartera", KIOTO, "b1"], queryFn: gone });
+      return <Text>{booking.isError ? "borrada" : "cargando"}</Text>;
+    }
+    listTrips.mockResolvedValue([{ id: KIOTO, name: "Kioto de Ana" }]);
+    const { client, unmount } = await renderWithOffline(<BookingProbe />, { session: ana });
+    expect(await screen.findByText("borrada")).toBeTruthy();
+    await act(async () => {
+      await Promise.resolve();
+      client.setQueryData(["gastos", KIOTO, "saldos"], { people: [] });
+    });
+    await waitFor(async () => {
+      expect(await persistedText(ANA)).toContain("saldos");
+    }, PERSIST_WAIT);
+    expect(await persistedText(ANA)).not.toContain("Vuelo borrado");
+    await unmount();
   });
 
   it("sin red y sin nada guardado, la consulta falla (no se queda cargando)", async () => {

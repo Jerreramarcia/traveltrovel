@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react-native";
 import { usePullToRefresh, useRefetchOnFocus } from "./refresh";
 
@@ -33,6 +34,39 @@ describe("usePullToRefresh", () => {
 
     await act(async () => {
       rejectB(new Error("fallo"));
+      await Promise.resolve();
+    });
+    expect(result.current.refreshing).toBe(false);
+  });
+});
+
+describe("usePullToRefresh sin red", () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it("offline, it stops refreshing at once (a paused refetch waits for the network)", async () => {
+    onlineManager.setOnline(false);
+    const paused = jest.fn(() => new Promise<void>(() => undefined));
+    const { result } = await renderHook(() => usePullToRefresh([paused]));
+    await act(async () => {
+      result.current.onRefresh();
+      await Promise.resolve();
+    });
+    expect(paused).toHaveBeenCalledTimes(1);
+    expect(result.current.refreshing).toBe(false);
+  });
+
+  it("if the network drops while refreshing, it stops refreshing", async () => {
+    const paused = jest.fn(() => new Promise<void>(() => undefined));
+    const { result } = await renderHook(() => usePullToRefresh([paused]));
+    await act(async () => {
+      result.current.onRefresh();
+      await Promise.resolve();
+    });
+    expect(result.current.refreshing).toBe(true);
+    await act(async () => {
+      onlineManager.setOnline(false);
       await Promise.resolve();
     });
     expect(result.current.refreshing).toBe(false);

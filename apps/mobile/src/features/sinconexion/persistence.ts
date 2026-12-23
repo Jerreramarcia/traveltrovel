@@ -23,13 +23,20 @@ const isPersistedRoot = (root: unknown) =>
 const isInvitationPreview = (key: readonly unknown[]) =>
   key[0] === "grupo" && key[1] === "invitacion";
 
+/** Fallo de red (`ApiFailure` con estado 0): no dice nada de los datos, que siguen valiendo. */
+const isNetworkFailure = (error: unknown) =>
+  typeof error === "object" && error !== null && (error as { status?: unknown }).status === 0;
+
 /**
- * Se guarda toda consulta de esas raíces que tenga datos, aunque su última recarga fallara: si no,
- * un viaje mirado sin red (recarga fallida) desaparecería de lo guardado al siguiente guardado.
+ * Se guarda toda consulta de esas raíces que tenga datos, aunque su última recarga fallara por la
+ * red: si no, un viaje mirado sin red desaparecería de lo guardado al siguiente guardado. Si falló
+ * con una respuesta (p. ej. 404: otra persona borró la reserva), no se guarda: lo guardado no
+ * puede enseñar como presente algo que ya no existe.
  */
 export function shouldPersistQuery(query: Pick<Query, "queryKey" | "state">): boolean {
   return (
     query.state.data !== undefined &&
+    (query.state.status !== "error" || isNetworkFailure(query.state.error)) &&
     isPersistedRoot(query.queryKey[0]) &&
     !isInvitationPreview(query.queryKey)
   );
@@ -53,8 +60,9 @@ export function keepPersistedQueries(queryClient: QueryClient): void {
 }
 
 /**
- * Lo guardado se restaura como bueno: una consulta con datos cuya última recarga falló se guarda
- * con sus datos y sin el error (el error no sobrevive a JSON y taparía los datos al restaurar).
+ * Lo guardado se restaura como bueno: una consulta con datos cuya última recarga falló por la red
+ * se guarda con sus datos y sin el error (el error no sobrevive a JSON y taparía los datos al
+ * restaurar).
  */
 function asSaved(client: PersistedClient): PersistedClient {
   const queries = client.clientState.queries.map((query) =>
