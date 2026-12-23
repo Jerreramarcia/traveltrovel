@@ -306,6 +306,86 @@ describe("PickPhotosScreen", () => {
     });
   });
 
+  describe("fix round 1", () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it("leaving while the limited upload is still in flight starts no wait and no retry", async () => {
+      serve();
+      setPickedPhotos(TRIP_ID, assets);
+      type Uploaded = Awaited<ReturnType<typeof uploadPickedPhoto>>;
+      let finishFirst: (value: Uploaded) => void = () => {};
+      upload.mockImplementationOnce(
+        async () =>
+          await new Promise<Uploaded>((resolve) => {
+            finishFirst = resolve;
+          }),
+      );
+      const { unmount } = await renderApp(<PickPhotosScreen tripId={TRIP_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Añadir 3 fotos" }));
+      await waitFor(() => {
+        expect(upload).toHaveBeenCalledTimes(1);
+      });
+      await unmount();
+      await act(async () => {
+        finishFirst({ ok: false, status: 429, code: "RATE_LIMITED" });
+        await jest.advanceTimersByTimeAsync(300_000);
+      });
+      expect(upload).toHaveBeenCalledTimes(1);
+      expect(jest.getTimerCount()).toBe(0);
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    });
+
+    it("rate-limit message agrees in number", async () => {
+      serve();
+      setPickedPhotos(TRIP_ID, assets);
+      upload.mockImplementation(() =>
+        Promise.resolve({ ok: false as const, status: 429, code: "RATE_LIMITED" }),
+      );
+      await renderApp(<PickPhotosScreen tripId={TRIP_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Añadir 3 fotos" }));
+      for (let i = 0; i < 40; i += 1)
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(60_000);
+        });
+      expect(
+        await screen.findByText(
+          "No se pudieron subir 3 fotos: has superado el límite de subidas. Espera un minuto y vuelve a intentarlo.",
+        ),
+      ).toBeTruthy();
+    });
+
+    it("counts only the failures of the reason it names", async () => {
+      serve();
+      setPickedPhotos(TRIP_ID, assets);
+      upload
+        .mockResolvedValueOnce({ ok: false, status: 422, code: "PHOTO_UNREADABLE" })
+        .mockResolvedValueOnce({ ok: false, status: 0 })
+        .mockResolvedValueOnce({ ok: false, status: 0 });
+      await renderApp(<PickPhotosScreen tripId={TRIP_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Añadir 3 fotos" }));
+      expect(await screen.findByText("No se pudo leer 1 foto. Quítala y elige otra.")).toBeTruthy();
+    });
+
+    it("an unsupported file type is permanent: own message and not chosen again", async () => {
+      serve();
+      setPickedPhotos(TRIP_ID, assets);
+      upload
+        .mockResolvedValueOnce({ ok: false, status: 415, code: "UNSUPPORTED_FILE_TYPE" })
+        .mockResolvedValue({ ok: true, data: photoFixture() });
+      await renderApp(<PickPhotosScreen tripId={TRIP_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Añadir 3 fotos" }));
+      expect(
+        await screen.findByText("1 foto no es un JPEG y no se subió. Quítala y elige otra."),
+      ).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Foto 1" })).toBeTruthy();
+    });
+  });
+
   describe("permanent errors", () => {
     it.each([
       [

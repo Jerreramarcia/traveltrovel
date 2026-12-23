@@ -30,13 +30,14 @@ const RATE_WAIT_MS = 60_000;
 const MAX_RETRY_AFTER_S = 120;
 
 /** Por qué no se subió una foto, si no es por falta de red. */
-type Reason = "tooLarge" | "unreadable" | "hasMetadata" | "rateLimited" | "server";
+type Reason = "tooLarge" | "unreadable" | "hasMetadata" | "rateLimited" | "unsupported" | "server";
 
 function reasonOf(result: { status: number; code?: string }): Reason | null {
   if (result.status === 0) return null;
   if (result.status === 413 || result.code === "FILE_TOO_LARGE") return "tooLarge";
   if (result.code === "PHOTO_UNREADABLE") return "unreadable";
   if (result.code === "PHOTO_HAS_METADATA") return "hasMetadata";
+  if (result.status === 415 || result.code === "UNSUPPORTED_FILE_TYPE") return "unsupported";
   if (result.status === 429) return "rateLimited";
   return "server";
 }
@@ -83,6 +84,7 @@ function Pick({ trip }: { trip: Trip }) {
   // terminan de subirse, pero la pantalla ya no navega ni cambia su estado: volver otra vez
   // sacaría a la persona de la pantalla a la que ha ido.
   const mounted = useRef(true);
+  const isMounted = () => mounted.current;
   // La espera por el límite de la API: salir de la pantalla la corta sin dejar temporizadores.
   const sleeping = useRef<(() => void) | null>(null);
   const sleep = async (ms: number): Promise<boolean> =>
@@ -135,7 +137,6 @@ function Pick({ trip }: { trip: Trip }) {
     // Fallidas para siempre (no se reintentan solas): salen de lo elegido.
     const rejected = new Set<string>();
     const reasons: Reason[] = [];
-    let failedCount = 0;
     let stop: string | null = null;
     let cancelled = false;
     for (const [index, item] of queue.entries()) {
@@ -148,9 +149,14 @@ function Pick({ trip }: { trip: Trip }) {
         retries += 1
       ) {
         if (retries >= MAX_RATE_RETRIES) break;
-        if (mounted.current) setWaiting(true);
+        // Se salió mientras la subida seguía en marcha: ni espera ni más fotos.
+        if (!mounted.current) {
+          cancelled = true;
+          break;
+        }
+        setWaiting(true);
         const ready = await sleep(delayOf(result.retryAfter));
-        if (mounted.current) setWaiting(false);
+        if (isMounted()) setWaiting(false);
         if (!ready) {
           cancelled = true;
           break;
@@ -162,10 +168,14 @@ function Pick({ trip }: { trip: Trip }) {
         uploaded.add(item.id);
         continue;
       }
-      failedCount += 1;
       const reason = reasonOf(result);
       if (reason !== null) reasons.push(reason);
-      if (reason === "tooLarge" || reason === "unreadable" || reason === "hasMetadata")
+      if (
+        reason === "tooLarge" ||
+        reason === "unreadable" ||
+        reason === "hasMetadata" ||
+        reason === "unsupported"
+      )
         rejected.add(item.id);
       if (result.code === "TOO_MANY_PHOTOS") stop = t("medios.pick.tooMany");
       else if (result.status === 403) stop = t("medios.pick.forbidden");
@@ -192,7 +202,7 @@ function Pick({ trip }: { trip: Trip }) {
           : first === "tooLarge"
             ? t("medios.pick.tooLarge")
             : t(`medios.pick.${first === "server" ? "serverError" : first}`, {
-                count: failedCount,
+                count: reasons.filter((reason) => reason === first).length,
               })),
     );
   };
