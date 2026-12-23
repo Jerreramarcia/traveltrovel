@@ -20,7 +20,15 @@ export type ScreenHeaderProps = {
   // El título es texto plano (no cabecera) cuando la pantalla ya tiene su propio título.
   plainTitle?: boolean;
   // `filled` es la acción oscura de cerrar una edición («Listo»); sin `icon` solo lleva texto.
-  action?: { icon?: IconName; label: string; onPress: () => void; filled?: boolean };
+  /** `disabled` la deja apagada; `hint` dice por qué al lector de pantalla. */
+  action?: {
+    icon?: IconName;
+    label: string;
+    onPress: () => void;
+    filled?: boolean;
+    disabled?: boolean;
+    hint?: string;
+  };
 };
 
 export function ScreenHeader({
@@ -52,12 +60,19 @@ export function ScreenHeader({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={action.label}
+          {...(action.hint === undefined ? {} : { accessibilityHint: action.hint })}
+          accessibilityState={{ disabled: action.disabled === true }}
+          disabled={action.disabled === true}
           onPress={action.onPress}
           hitSlop={{
             top: hitSlopTo44(controlHeight.compact),
             bottom: hitSlopTo44(controlHeight.compact),
           }}
-          style={[styles.action, action.filled && styles.actionFilled]}
+          style={[
+            styles.action,
+            action.filled && styles.actionFilled,
+            action.disabled === true && styles.actionDisabled,
+          ]}
         >
           {action.icon ? (
             <Icon name={action.icon} size={iconSize.action} color={colors.text} />
@@ -92,6 +107,7 @@ export const styles = StyleSheet.create({
     gap: spacing.xs2,
   },
   actionFilled: { backgroundColor: colors.text },
+  actionDisabled: { opacity: 0.5 },
   actionLabel: { ...typography.labelSmall, color: colors.text },
   actionLabelFilled: { color: colors.white },
 });

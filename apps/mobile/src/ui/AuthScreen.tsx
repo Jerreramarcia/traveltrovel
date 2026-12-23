@@ -50,6 +50,8 @@ type AuthScreenProps = {
   gap?: number;
   /** «Deslizar para recargar» del contenido que se desplaza. */
   refreshControl?: ReactElement<RefreshControlProps>;
+  /** Aviso bajo la fila superior, antes del título (sin conexión). */
+  notice?: ReactNode;
 };
 
 /** Marco común de las pantallas de acceso: título, subtítulo y contenido que se desplaza. */
@@ -69,6 +71,7 @@ export function AuthScreen({
   titleSize = "title",
   gap = spacing.lg,
   refreshControl,
+  notice,
 }: AuthScreenProps) {
   const { t } = useTranslation();
   const centered = badge !== undefined;
@@ -97,6 +100,7 @@ export function AuthScreen({
       >
         {hero}
         <View style={[styles.inner, hasHeader && styles.innerBelowHeader]}>
+          {notice}
           {centered ? (
             <View style={[styles.badge, anchor === "top" && styles.badgeTop]}>
               <IconBadge icon={badge} tone={badgeTone} />
@@ -140,6 +144,8 @@ type TextActionProps = {
   block?: boolean;
   tone?: "accent" | "muted";
   disabled?: boolean;
+  /** Lo que lee el lector de pantalla además de la etiqueta (por qué está desactivado). */
+  hint?: string;
 };
 
 const actionTypography = {
@@ -162,11 +168,13 @@ export function TextAction({
   block = false,
   tone = "accent",
   disabled = false,
+  hint,
 }: TextActionProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      {...(hint === undefined ? {} : { accessibilityHint: hint })}
       onPress={onPress}
       accessibilityState={{ disabled }}
       disabled={disabled}
@@ -177,6 +185,7 @@ export function TextAction({
         style={[
           actionTypography[size],
           { color: tone === "accent" ? colors.accent : colors.textSecondary },
+          disabled && styles.disabled,
         ]}
       >
         {label}
@@ -196,6 +205,7 @@ export function InlinePrompt({ text, action }: { text: string; action: TextActio
 }
 
 const styles = StyleSheet.create({
+  disabled: { opacity: 0.5 },
   prompt: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
   promptText: { ...typography.secondary, color: colors.textBody },
   flex: { flex: 1, backgroundColor: colors.background },

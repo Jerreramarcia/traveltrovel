@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { QueryErrorCard } from "../../ui";
 import { useTravelers } from "../grupo";
+import { useIsOnline } from "../sinconexion";
 import { canEditExpenses, isOrganizer, type Trip, TripScreen, WithTrip } from "../viajes";
 import type { Expense, ExpensesSummary } from "./api";
 import { categoryLabel, bold, Rich, SectionLabel } from "./parts";
@@ -47,6 +48,7 @@ function Expenses({ trip }: { trip: Trip }) {
   const summary = useExpensesSummary(trip.id);
   const { t } = useTranslation();
   const router = useRouter();
+  const online = useIsOnline();
   const clearance = useTabBarClearance();
   const travelers = useTravelers(trip.id);
   const count = travelers.data?.members.length;
@@ -72,6 +74,9 @@ function Expenses({ trip }: { trip: Trip }) {
                 onPress: () => {
                   router.push(`/viajes/${trip.id}/viajeros`);
                 },
+                // Invitar necesita red.
+                disabled: !online,
+                ...(online ? {} : { hint: t("sinconexion.needsNetwork") }),
               },
             }
           : {})}

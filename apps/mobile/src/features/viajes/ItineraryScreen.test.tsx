@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-
 import { Text } from "react-native";
 import { refocus } from "../../lib/focusEffectMock";
 import "../../lib/i18n";
+import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply, type RecordedCall } from "../../lib/testing";
 import { ItineraryEditScreen } from "./ItineraryEditScreen";
 import { ItineraryScreen } from "./ItineraryScreen";
@@ -38,8 +39,9 @@ jest.mock("expo-router", () => ({
   },
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await setNetwork({ online: true });
 });
 
 const A = "0190a000-0000-7000-8000-0000000000a1";
@@ -122,6 +124,15 @@ describe("ItineraryScreen (lectura)", () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/parada/${D}`);
   });
 
+  it("offline, «Editar itinerario» is disabled with its reason", async () => {
+    installFakeApi({ [route]: () => reply(200, trip()) });
+    await setNetwork({ online: false });
+    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
+    const edit = await screen.findByRole("button", { name: "Editar itinerario" });
+    expect(edit.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByText("Necesita conexión")).toBeTruthy();
+  });
+
   it("says an empty day has no stops", async () => {
     installFakeApi({ [route]: () => reply(200, trip()) });
     await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
@@ -176,6 +187,18 @@ describe("ItineraryScreen · Plan y Hoy", () => {
 describe("ItineraryEditScreen", () => {
   const moveRoute = `POST /v1/viajes/${TRIP_ID}/paradas/${A}/mover`;
   const find = (calls: RecordedCall[], key: string) => calls.find((c) => c.key === key);
+
+  it("offline, «Añadir parada» is disabled with its reason", async () => {
+    installFakeApi({ [route]: () => reply(200, trip()) });
+    await setNetwork({ online: false });
+    await renderApp(<ItineraryEditScreen tripId={TRIP_ID} />);
+    const add = await screen.findByRole("button", { name: "Añadir parada" });
+    expect(add.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(add.props.accessibilityHint).toBe("Necesita conexión");
+    expect(screen.getByText("Necesita conexión")).toBeTruthy();
+    await fireEvent.press(add);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
 
   it("drops a dragged stop by calling `mover` and paints the returned trip (the API cleared its time)", async () => {
     const moved = tripWithStops([paseo, museo, { ...cafe, startTime: null }, dayTwo], {

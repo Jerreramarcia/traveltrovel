@@ -33,6 +33,22 @@ describe("ScreenHeader", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it("una acción desactivada no responde y dice por qué", async () => {
+    const onPress = jest.fn();
+    await render(
+      <ScreenHeader
+        title="Ficha"
+        backLabel="Volver"
+        action={{ label: "Editar", onPress, disabled: true, hint: "Necesita conexión" }}
+      />,
+    );
+    const action = screen.getByRole("button", { name: "Editar" });
+    expect(action.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(action.props.accessibilityHint).toBe("Necesita conexión");
+    await fireEvent.press(action);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
   it("con el título vacío no expone ninguna cabecera", async () => {
     await render(<ScreenHeader title="" backLabel="Volver" onBack={jest.fn()} />);
     expect(screen.queryByRole("header")).toBeNull();

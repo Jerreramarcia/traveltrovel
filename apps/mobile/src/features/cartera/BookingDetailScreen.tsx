@@ -14,11 +14,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Image, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError } from "../../ui";
+import { useSession } from "../identidad";
 import { type Trip, TripScreen } from "../viajes";
 import type { Booking, BookingFile } from "./api";
 import { detailWhen } from "./bookingDates";
 import { openBookingFile } from "./openFile";
-import { kindLabel, SectionLabel, useBookingFileSource } from "./parts";
+import { kindLabel, SectionLabel, useBookingFile } from "./parts";
 import { canEditBooking } from "./roles";
 import { WithBooking } from "./WithBooking";
 
@@ -127,17 +128,33 @@ const formatSize = (bytes: number): string =>
     ? `${(bytes / 1_048_576).toFixed(1).replace(".", ",")} MB`
     : `${String(Math.max(1, Math.round(bytes / 1024)))} KB`;
 
-/** Una imagen se ve entera; un PDF se abre con el visor del sistema. */
+/**
+ * Una imagen se ve entera; un PDF se abre con el visor del sistema. Sin red y sin guardar en el
+ * móvil: «Fichero no disponible sin conexión».
+ */
 function FileView({ trip, booking, file }: { trip: Trip; booking: Booking; file: BookingFile }) {
   const { t } = useTranslation();
-  const source = useBookingFileSource(trip.id, booking.id, file.id);
+  const { session } = useSession();
+  const { key, uri, shown } = useBookingFile(trip.id, booking.id, file);
   const [failed, setFailed] = useState(false);
+  if (shown.kind === "unavailable") {
+    return (
+      <View style={styles.unavailable}>
+        <Icon name="file" size={iconSize.row} color={colors.textSecondary} />
+        <NativeText style={styles.unavailableText}>
+          {t("cartera.detail.fileUnavailable")}
+        </NativeText>
+      </View>
+    );
+  }
   if (file.contentType !== "application/pdf") {
     return (
       <Image
         testID={`booking-file-${file.id}`}
         accessibilityIgnoresInvertColors
-        source={source}
+        source={
+          shown.kind === "local" ? { uri: shown.uri } : { uri: shown.uri, headers: shown.headers }
+        }
         resizeMode="contain"
         style={styles.image}
       />
@@ -149,7 +166,8 @@ function FileView({ trip, booking, file }: { trip: Trip; booking: Booking; file:
         accessibilityRole="button"
         accessibilityLabel={t("cartera.detail.openPdf")}
         onPress={() => {
-          void openBookingFile(source, file).then((ok) => {
+          if (session === null) return;
+          void openBookingFile(session.user.id, { key, uri }, file).then((ok) => {
             setFailed(!ok);
           });
         }}
@@ -205,5 +223,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   pdfText: { ...typography.rowTitle, color: colors.text, flex: 1 },
+  unavailable: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: controlHeight.row,
+    paddingHorizontal: spacing.md2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.white,
+  },
+  unavailableText: { ...typography.secondary, color: colors.textSecondary, flex: 1 },
   footnote: { ...typography.captionSmall, color: colors.textSecondary },
 });

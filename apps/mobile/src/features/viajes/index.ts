@@ -29,6 +29,8 @@ export {
   useDeleteTrip,
   useMoveStop,
   useReopenTrip,
+  fetchTripsForOffline,
+  prefetchTripForOffline,
   tripQueryKey,
   tripsQueryKey,
   useSearchPlaces,

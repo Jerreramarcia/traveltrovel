@@ -15,6 +15,8 @@ export {
   expensesListKey,
   expensesSummaryKey,
   invalidateTripExpenses,
+  prefetchExpensesForOffline,
+  ratesKey,
   useBalances,
   useExpensesSummary,
 } from "./useExpenses";

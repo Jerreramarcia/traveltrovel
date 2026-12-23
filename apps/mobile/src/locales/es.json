@@ -1100,7 +1100,8 @@
       "addedBy": "Añadida por {{name}}",
       "notFound": "Esta reserva ya no está en la Cartera.",
       "error": "No pudimos cargar la reserva.",
-      "toWallet": "Volver a la Cartera"
+      "toWallet": "Volver a la Cartera",
+      "fileUnavailable": "Fichero no disponible sin conexión"
     },
     "code": {
       "label": "Código",
@@ -1241,5 +1242,12 @@
       "goneBody": "Puede que alguien la haya borrado.",
       "toAlbum": "Ver las fotos"
     }
+  },
+  "sinconexion": {
+    "banner": {
+      "title": "Sin conexión.",
+      "body": "Te enseñamos lo que tienes guardado en el móvil."
+    },
+    "needsNetwork": "Necesita conexión"
   }
 }

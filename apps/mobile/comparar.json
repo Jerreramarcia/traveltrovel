@@ -318,6 +318,12 @@
     "sesion": true
   },
   {
+    "id": "sin-conexion",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/hoy?red=no",
+    "boceto": "SinConexion.dc.html",
+    "sesion": true
+  },
+  {
     "id": "estado-error",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001?error=servidor",
     "boceto": "Error.dc.html",

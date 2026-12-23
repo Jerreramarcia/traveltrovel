@@ -1,0 +1,85 @@
+// Fábrica de `jest.mock("expo-file-system", ...)`: un disco en memoria con `File`, `Directory` y
+// `Paths`. Guarda rutas, no contenido. `File.downloadFileAsync` crea el fichero de destino; un test
+// la cambia para simular un fallo (`jest.mocked(File.downloadFileAsync).mockRejectedValue(...)`).
+
+type Part = string | { uri: string };
+
+const join = (parts: Part[]): string => {
+  const path = parts.map((part) => (typeof part === "string" ? part : part.uri)).join("/");
+  const [, scheme = "", rest = path] = /^([a-z]+:\/\/)(.*)$/.exec(path) ?? [];
+  return scheme + rest.replace(/\/{2,}/g, "/").replace(/\/$/, "");
+};
+
+export function fileSystemMock() {
+  const files = new Set<string>();
+  const dirs = new Set<string>();
+
+  class Directory {
+    readonly uri: string;
+    constructor(...parts: Part[]) {
+      this.uri = join(parts);
+    }
+    get exists(): boolean {
+      return dirs.has(this.uri);
+    }
+    get name(): string {
+      return this.uri.slice(this.uri.lastIndexOf("/") + 1);
+    }
+    create(): void {
+      // Siempre con las carpetas intermedias.
+      let path = this.uri;
+      while (path.includes("/") && !path.endsWith(":/")) {
+        dirs.add(path);
+        path = path.slice(0, path.lastIndexOf("/"));
+      }
+    }
+    delete(): void {
+      for (const file of [...files]) if (file.startsWith(`${this.uri}/`)) files.delete(file);
+      for (const dir of [...dirs])
+        if (dir === this.uri || dir.startsWith(`${this.uri}/`)) dirs.delete(dir);
+    }
+    list(): Directory[] {
+      const prefix = `${this.uri}/`;
+      return [...dirs]
+        .filter((dir) => dir.startsWith(prefix) && !dir.slice(prefix.length).includes("/"))
+        .map((dir) => new Directory(dir));
+    }
+  }
+
+  class File {
+    readonly uri: string;
+    constructor(...parts: Part[]) {
+      this.uri = join(parts);
+    }
+    get exists(): boolean {
+      return files.has(this.uri);
+    }
+    get parentDirectory(): Directory {
+      return new Directory(this.uri.slice(0, this.uri.lastIndexOf("/")));
+    }
+    create(): void {
+      this.parentDirectory.create();
+      files.add(this.uri);
+    }
+    delete(): void {
+      files.delete(this.uri);
+    }
+    static downloadFileAsync = jest.fn((_url: string, destination: File) => {
+      destination.create();
+      return Promise.resolve(destination);
+    });
+  }
+
+  return {
+    __esModule: true,
+    File,
+    Directory,
+    Paths: { document: new Directory("file:///document"), cache: new Directory("file:///cache") },
+    /** Rutas de los ficheros que hay ahora en el disco falso. */
+    __files: () => [...files].sort(),
+    __reset: () => {
+      files.clear();
+      dirs.clear();
+    },
+  };
+}

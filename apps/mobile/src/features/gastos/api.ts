@@ -11,6 +11,8 @@ export type ExpensesSummary = Json<paths["/v1/viajes/{tripId}/gastos"]["get"]["r
 export type Expense = ExpensesSummary["recent"][number];
 export type ExpenseCategory = Expense["category"];
 export type Balances = Json<paths["/v1/viajes/{tripId}/saldos"]["get"]["responses"][200]>;
+export type ExpenseList = Json<paths["/v1/viajes/{tripId}/gastos/lista"]["get"]["responses"][200]>;
+export type TripRates = Json<paths["/v1/viajes/{tripId}/tipos"]["get"]["responses"][200]>;
 export type BalancePerson = Balances["people"][number];
 export type Transfer = Balances["transfers"][number];
 export type Settlement = Balances["settlements"][number];
@@ -36,6 +38,18 @@ export const getExpensesSummary = async (tripId: string, tz: string) =>
 export const getBalances = async (tripId: string) =>
   await guarded(
     async () => await getApiClient().GET("/v1/viajes/{tripId}/saldos", tripParams(tripId)),
+  );
+
+/** Todos los gastos del viaje, del más reciente (para calcular sin red). */
+export const getExpensesList = async (tripId: string) =>
+  await guarded(
+    async () => await getApiClient().GET("/v1/viajes/{tripId}/gastos/lista", tripParams(tripId)),
+  );
+
+/** Tipos de cambio al viaje (para gastos en otra divisa sin red). 503 `RATES_UNAVAILABLE`. */
+export const getTripRates = async (tripId: string) =>
+  await guarded(
+    async () => await getApiClient().GET("/v1/viajes/{tripId}/tipos", tripParams(tripId)),
   );
 
 /** Texto para compartir: total, lo de cada uno y quién paga a quién. */
