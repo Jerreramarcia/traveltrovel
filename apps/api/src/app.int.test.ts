@@ -14,6 +14,8 @@ import {
   SettlementCreatedSchema,
   TripRatesSchema,
   NotificationPageSchema,
+  PhotoListSchema,
+  PhotoSchema,
   TravelersSchema,
   TripSchema,
 } from "@app/contracts";
@@ -32,6 +34,7 @@ import { DrizzleTripRepository, type Stop } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import { DrizzleBookingRepository } from "./modules/cartera/index.js";
+import { DrizzlePhotoRepository } from "./modules/medios/index.js";
 import {
   DrizzleExpenseRepository,
   InMemoryExchangeRates,
@@ -115,6 +118,7 @@ async function call(method: string, path: string, token?: string, body?: unknown
     timeZones: new LocalTimeZoneLookup(),
     fileStorage,
     bookingRepository: new DrizzleBookingRepository(database.db),
+    photoRepository: new DrizzlePhotoRepository(database.db),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -264,6 +268,7 @@ afterAll(async () => {
       await cleanup.db.execute(`delete from gastos.settlements where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from gastos.reminders where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from cartera.bookings where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from medios.photos where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.invitations where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.participants where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from viajes.trips where id in (${ids})`);
@@ -842,6 +847,102 @@ describe("the app on one connection per request (max: 1)", () => {
     try {
       const rows = await check.db.execute(
         `select id from cartera.bookings where trip_id = '${trip.id}'`,
+      );
+      expect(rows.length).toBe(0);
+    } finally {
+      await check.close();
+    }
+  });
+
+  it("keeps photos on one connection: metadata, client ids, a race, list, download, move, delete and accounts", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("A", 35.01),
+      dayNumber: 2,
+    });
+    const stopId = stopsOf(added.json())[0]?.id ?? "";
+    const jpeg = (fill: number, size = 64) => {
+      const bytes = new Uint8Array(size).fill(fill);
+      bytes.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+      return bytes;
+    };
+    const exif = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0xff, 0xda, 0x00,
+      0x02,
+    ]);
+    const form = (id: string, image: Uint8Array<ArrayBuffer>, takenAt?: string) => {
+      const fd = new FormData();
+      fd.append("id", id);
+      if (takenAt) fd.append("takenAt", takenAt);
+      fd.append("dayNumber", "2");
+      fd.append("stopId", stopId);
+      fd.append("width", "2048");
+      fd.append("height", "1536");
+      fd.append("image", new File([image], "foto.jpg", { type: "image/jpeg" }));
+      fd.append("thumb", new File([jpeg(9, 16)], "mini.jpg", { type: "image/jpeg" }));
+      return fd;
+    };
+    const photosOf = `${base}/fotos`;
+    const tripKeys = () => fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`));
+
+    // Con Exif: 422 y nada guardado.
+    const withExif = await call("POST", photosOf, tom.token, form(crypto.randomUUID(), exif));
+    expect(withExif.status).toBe(422);
+    expect(tripKeys()).toEqual([]);
+
+    // Mismo id dos veces: una sola foto y el mismo 201.
+    const id = "01900000-0000-7000-8000-00000000fa01";
+    const first = await call("POST", photosOf, tom.token, form(id, jpeg(1), "2027-10-15T09:00"));
+    const again = await call("POST", photosOf, tom.token, form(id, jpeg(1), "2027-10-15T09:00"));
+    expect([first.status, again.status]).toEqual([201, 201]);
+    expect(again.json()).toEqual(first.json());
+
+    // El mismo id nuevo subido a la vez con otros bytes: uno gana y lo guardado es lo suyo.
+    const raceId = "01900000-0000-7000-8000-00000000fa02";
+    const racing = await Promise.all(
+      [jpeg(2), jpeg(3)].map((bytes) => call("POST", photosOf, ana.token, form(raceId, bytes))),
+    );
+    expect(racing.map((r) => r.status).sort()).toEqual([201, 409]);
+    const winner = racing.findIndex((r) => r.status === 201);
+    const raced = await call("GET", `${photosOf}/${raceId}/imagen`, tom.token);
+    expect(raced.bytes).toEqual(jpeg(winner === 0 ? 2 : 3));
+    expect(fileStorage.keys().filter((k) => k.includes(raceId))).toHaveLength(2);
+
+    // La lista: la de fecha primero, la sin fecha al final, de una en una.
+    const page1 = PhotoListSchema.parse((await ok("GET", `${photosOf}?limit=1`, ana.token)).json());
+    expect(page1.photos.map((p) => p.id)).toEqual([id]);
+    const next = encodeURIComponent(page1.nextCursor ?? "");
+    const page2 = PhotoListSchema.parse(
+      (await ok("GET", `${photosOf}?limit=1&cursor=${next}`, ana.token)).json(),
+    );
+    expect(page2.photos.map((p) => p.id)).toEqual([raceId]);
+    expect(page2.nextCursor).toBeNull();
+
+    // Descarga, recolocar y borrar.
+    const got = await call("GET", `${photosOf}/${id}/imagen`, ana.token);
+    expect(got.headers.get("etag")).toBe(`"${id}"`);
+    expect(got.bytes).toEqual(jpeg(1));
+    const moved = await ok("PATCH", `${photosOf}/${id}`, ana.token, { dayNumber: 3, stopId: null });
+    expect(PhotoSchema.parse(moved.json())).toMatchObject({ dayNumber: 3, stopId: null });
+    expect((await call("DELETE", `${photosOf}/${raceId}`, tom.token)).status).toBe(403);
+    await ok("DELETE", `${photosOf}/${raceId}`, ana.token);
+    expect(fileStorage.keys().filter((k) => k.includes(raceId))).toEqual([]);
+
+    // Tom borra su cuenta: su foto se queda sin autor.
+    await ok("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" });
+    const kept = PhotoListSchema.parse((await ok("GET", photosOf, ana.token)).json());
+    expect(kept.photos.map((p) => [p.id, p.uploadedBy])).toEqual([[id, null]]);
+
+    // Ana borra la suya, la última del viaje: el viaje se va con sus fotos y ficheros.
+    await ok("DELETE", "/v1/perfil/yo", ana.token, { confirmation: "ELIMINAR" });
+    expect(tripKeys()).toEqual([]);
+    const check = createDb(databaseUrl);
+    try {
+      const rows = await check.db.execute(
+        `select id from medios.photos where trip_id = '${trip.id}'`,
       );
       expect(rows.length).toBe(0);
     } finally {

@@ -38,6 +38,12 @@ import {
   type TripMembers,
 } from "./modules/cartera/index.js";
 import {
+  createMediosCleanup,
+  registerMediosRoutes,
+  type PhotoRepository,
+  type PhotoTripMembers,
+} from "./modules/medios/index.js";
+import {
   registerNotificacionesRoutes,
   type NotificationRepository,
 } from "./modules/notificaciones/index.js";
@@ -78,6 +84,7 @@ export type AppDeps = {
   /** Ficheros de reservas y fotos (R2). */
   fileStorage: FileStorage;
   bookingRepository: BookingRepository;
+  photoRepository: PhotoRepository;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
   tripExpenses?: TripExpenses;
   /** Reloj en ms; solo lo sustituyen los tests. */
@@ -172,6 +179,10 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     repo: deps.bookingRepository,
     storage: deps.fileStorage,
   });
+  const mediosCleanup = createMediosCleanup({
+    repo: deps.photoRepository,
+    storage: deps.fileStorage,
+  });
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
     membership,
@@ -198,10 +209,11 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     logger: deps.logger,
     deleteTrip: async (tripId) => {
       await deps.tripRepository.delete(tripId);
-      // Un viaje que se borra al borrar una cuenta no pasa por `TripDeleted`: sus gastos y su
-      // Cartera (filas y ficheros), aquí.
+      // Un viaje que se borra al borrar una cuenta no pasa por `TripDeleted`: sus gastos, su
+      // Cartera y sus fotos (filas y ficheros), aquí.
       await deps.expenseRepository.deleteTripData(tripId);
       await carteraCleanup.deleteTripData(tripId);
+      await mediosCleanup.deleteTripData(tripId);
     },
     ownedTripIds: (profileId) => deps.tripRepository.listIdsByOwner(profileId),
     rateLimiter: deps.rateLimiter,
@@ -265,6 +277,30 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     members: tripMembers,
     storage: deps.fileStorage,
     cleanup: carteraCleanup,
+    events: deps.events,
+    dataExport,
+    logger: deps.logger,
+    rateLimiter: deps.rateLimiter,
+    newId,
+    now,
+  });
+  // `medios` pregunta por las personas y el plan por este puerto; nunca importa `grupo` ni `viajes`.
+  const photoTripMembers: PhotoTripMembers = {
+    roleOf: (tripId, profileId) => tripMembers.roleOf(tripId, profileId),
+    namesOf: (tripId) => tripMembers.namesOf(tripId),
+    planOf: async (tripId) => {
+      const trip = await deps.tripRepository.findById(tripId);
+      if (!trip) return null;
+      const stops = await deps.tripRepository.getStops(tripId);
+      return { startDate: trip.startDate, endDate: trip.endDate, stopIds: stops.map((s) => s.id) };
+    },
+  };
+  // Después de `viajes`: sus rutas cuelgan de su middleware de sesión y perfil.
+  registerMediosRoutes(app, {
+    repo: deps.photoRepository,
+    members: photoTripMembers,
+    storage: deps.fileStorage,
+    cleanup: mediosCleanup,
     events: deps.events,
     dataExport,
     logger: deps.logger,

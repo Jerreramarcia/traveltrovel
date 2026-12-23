@@ -37,31 +37,44 @@ export function detectFileType(bytes: Uint8Array): UploadType | null {
 
 const EXIF_HEADER = [0x45, 0x78, 0x69, 0x66, 0x00, 0x00]; // "Exif\0\0"
 
-/** Recorre los segmentos hasta `SOS`: `true` si hay un APP1 que empieza por `Exif\0\0`. */
-export function jpegHasExif(bytes: Uint8Array): boolean {
-  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return false;
+/**
+ * Lo que dicen los segmentos de un JPEG antes de la imagen: `none` sin Exif, `exif` con un APP1
+ * que empieza por `Exif\0\0` (la firma tiene que caber en el segmento), y `unreadable` si no se
+ * pueden recorrer (no es JPEG, un marcador sin 0xFF o un segmento con longitud menor que 2). Una
+ * foto `unreadable` se trata como si tuviera metadatos: lo que no se puede leer no se acepta.
+ */
+export type JpegMetadata = "none" | "exif" | "unreadable";
+
+/** Recorre los segmentos hasta `SOS` (empiezan los datos de la imagen). */
+export function inspectJpegMetadata(bytes: Uint8Array): JpegMetadata {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return "unreadable";
   let i = 2;
   while (i + 4 <= bytes.length) {
-    if (bytes[i] !== 0xff) return false;
+    if (bytes[i] !== 0xff) return "unreadable";
     const marker = bytes[i + 1] as number;
     if (marker === 0xff) {
       i += 1; // relleno
       continue;
     }
-    if (marker === 0xda) return false; // SOS: empiezan los datos de la imagen
+    if (marker === 0xda) return "none"; // SOS
     if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
       i += 2; // marcadores sin longitud
       continue;
     }
     const length = ((bytes[i + 2] as number) << 8) | (bytes[i + 3] as number);
-    if (length < 2) return false;
-    if (marker === 0xe1) {
+    if (length < 2) return "unreadable";
+    if (marker === 0xe1 && length >= 2 + EXIF_HEADER.length) {
       const start = i + 4;
-      if (EXIF_HEADER.every((b, k) => bytes[start + k] === b)) return true;
+      if (EXIF_HEADER.every((b, k) => bytes[start + k] === b)) return "exif";
     }
     i += 2 + length;
   }
-  return false;
+  return "none";
+}
+
+/** `true` solo si hay un APP1 `Exif` legible; para decidir si se acepta, `inspectJpegMetadata`. */
+export function jpegHasExif(bytes: Uint8Array): boolean {
+  return inspectJpegMetadata(bytes) === "exif";
 }
 
 /**
@@ -80,13 +93,21 @@ export function uploadBodyLimit(maxBytes: number): MiddlewareHandler {
 /**
  * Lee el campo `field` de un `multipart/form-data`: tope de tamaño (cabecera y bytes reales) y
  * tipo por magic bytes. Lanza `FILE_TOO_LARGE` (413) o `UNSUPPORTED_FILE_TYPE` (415).
+ * `bodyMaxBytes` (por defecto `maxBytes`): el tope de todos los ficheros del formulario juntos,
+ * cuando lleva más de uno; el mismo que se pasa a `uploadBodyLimit`.
  */
 export async function readUpload(
   c: Context,
-  options: { field: string; maxBytes: number; types: readonly UploadType[] },
+  options: {
+    field: string;
+    maxBytes: number;
+    types: readonly UploadType[];
+    bodyMaxBytes?: number;
+  },
 ): Promise<{ bytes: ArrayBuffer; contentType: UploadType }> {
   const declared = Number(c.req.header("content-length"));
-  if (Number.isFinite(declared) && declared > options.maxBytes + MULTIPART_OVERHEAD) {
+  const bodyMax = options.bodyMaxBytes ?? options.maxBytes;
+  if (Number.isFinite(declared) && declared > bodyMax + MULTIPART_OVERHEAD) {
     throw tooLarge();
   }
   let form: FormData;

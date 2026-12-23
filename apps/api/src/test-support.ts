@@ -20,6 +20,7 @@ import {
   InMemoryReceiptOcr,
 } from "./modules/gastos/index.js";
 import { InMemoryBookingRepository } from "./modules/cartera/index.js";
+import { InMemoryPhotoRepository } from "./modules/medios/index.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import type { ProfileIdResolver } from "./modules/identidad/index.js";
 import type { Config } from "./platform/config.js";
@@ -71,6 +72,7 @@ export type TestIdentidad = {
   timeZones: TimeZoneLookup;
   fileStorage: InMemoryFileStorage;
   bookingRepository: InMemoryBookingRepository;
+  photoRepository: InMemoryPhotoRepository;
   clock: { now: number };
 };
 
@@ -109,6 +111,7 @@ export function testIdentidad(): TestIdentidad {
     timeZones: new LocalTimeZoneLookup(),
     fileStorage: new InMemoryFileStorage(),
     bookingRepository: new InMemoryBookingRepository(),
+    photoRepository: new InMemoryPhotoRepository(),
     clock,
   };
 }

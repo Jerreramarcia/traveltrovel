@@ -43,6 +43,8 @@ export type DataExportResult = {
   gastos?: { expenses: Record<string, unknown>[]; settlements: Record<string, unknown>[] };
   /** Sección de `cartera`, si el módulo está montado. */
   cartera?: { bookings: Record<string, unknown>[] };
+  /** Sección de `medios`, si el módulo está montado. */
+  medios?: { photos: Record<string, unknown>[] };
 };
 
 export type ExportDataDeps = {
@@ -93,6 +95,7 @@ export async function exportData(
   const notificaciones = sections["notificaciones"] as DataExportResult["notificaciones"];
   const gastos = sections["gastos"] as DataExportResult["gastos"];
   const cartera = sections["cartera"] as DataExportResult["cartera"];
+  const medios = sections["medios"] as DataExportResult["medios"];
   if (!perfil || !legal) throw new Error("data export: missing section");
   return ok({
     generatedAt: (deps.now ?? (() => new Date()))().toISOString(),
@@ -105,5 +108,6 @@ export async function exportData(
     ...(notificaciones && { notificaciones }),
     ...(gastos && { gastos }),
     ...(cartera && { cartera }),
+    ...(medios && { medios }),
   });
 }
