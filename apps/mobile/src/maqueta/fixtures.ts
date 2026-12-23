@@ -1,4 +1,14 @@
-import type { Invitation, Place, Profile, Session, Stop, Travel, Traveler, Trip } from "./types";
+import type {
+  AppNotification,
+  Invitation,
+  Place,
+  Profile,
+  Session,
+  Stop,
+  Travel,
+  Traveler,
+  Trip,
+} from "./types";
 import { PreferencesSchema } from "@app/contracts/schemas";
 
 // Datos de ejemplo de la maqueta (solo desarrollo web). Imitan los bocetos, no los copian.
@@ -403,4 +413,72 @@ export function fixtureGroups(now: Date = new Date()): Map<string, GroupRecord> 
     },
   });
   return groups;
+}
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * Avisos de ejemplo (boceto 39, solo con avisos del grupo): dos sin leer de Kioto y otros ya
+ * leídos, uno de un viaje eliminado (no lleva a ningún sitio).
+ */
+export function fixtureNotifications(now: Date = new Date()): AppNotification[] {
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  const id = (n: number) => `a2000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const base = { tripId: TRIP_IDS.kioto, tripName: "Kioto", role: null };
+  return [
+    {
+      ...base,
+      id: id(1),
+      type: "member_joined",
+      actorName: "Ana",
+      createdAt: ago(20 * 60_000),
+      read: false,
+    },
+    {
+      ...base,
+      id: id(2),
+      type: "plan_changed",
+      actorName: "Ana",
+      createdAt: ago(2 * HOUR_MS),
+      read: false,
+    },
+    {
+      ...base,
+      id: id(3),
+      type: "invitation_declined",
+      actorName: "Carlos",
+      createdAt: ago(DAY_MS),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(4),
+      type: "member_left",
+      tripId: TRIP_IDS.oporto,
+      tripName: "Oporto",
+      actorName: "Pablo",
+      createdAt: ago(DAY_MS + HOUR_MS),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(5),
+      type: "trip_deleted",
+      tripId: null,
+      tripName: "Fin de semana en Sevilla",
+      actorName: "Ana",
+      createdAt: ago(2 * DAY_MS),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(6),
+      type: "organizer_changed",
+      tripId: TRIP_IDS.lisboa,
+      tripName: "Lisboa",
+      actorName: null,
+      createdAt: ago(3 * DAY_MS),
+      read: true,
+    },
+  ];
 }

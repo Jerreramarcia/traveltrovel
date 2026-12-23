@@ -1,4 +1,5 @@
 import type {
+  AppNotification,
   Invitation,
   Place,
   Profile,
@@ -15,6 +16,7 @@ import {
   fixtureProfile,
   fixtureSession,
   fixtureGroups,
+  fixtureNotifications,
   fixtureTrips,
   type GroupRecord,
   INVITATION_TOKENS,
@@ -109,6 +111,7 @@ export function createMaquetaServer(
   );
   let profile: Profile = fixtureProfile(now);
   const groups = fixtureGroups(now);
+  let notifications: AppNotification[] = fixtureNotifications(now);
   let idCounter = 0;
   const newId = () => `d1000000-0000-4000-8000-${String(++idCounter).padStart(12, "0")}`;
 
@@ -506,6 +509,16 @@ export function createMaquetaServer(
   route("POST /v1/invitaciones/:token/rechazar", ({ params }) =>
     receivedOr(params["token"], () => json(204)),
   );
+
+  // Avisos: una sola página (son pocos); marcarlos como leídos deja el contador a 0.
+  route("GET /v1/notificaciones", () => json(200, { items: notifications, nextCursor: null }));
+  route("GET /v1/notificaciones/sin-leer", () =>
+    json(200, { count: notifications.filter((n) => !n.read).length }),
+  );
+  route("POST /v1/notificaciones/leidas", () => {
+    notifications = notifications.map((n) => ({ ...n, read: true }));
+    return json(204);
+  });
 
   return async (request) => {
     const url = new URL(request.url);

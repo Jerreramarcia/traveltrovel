@@ -11,7 +11,6 @@ import {
 } from "@app/ui";
 import type { TFunction } from "i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { TextAction } from "../../ui";
 import type { InvitableRole, Traveler } from "./api";
 
 // Piezas comunes de las pantallas del grupo: avatar con inicial, nombre del rol y el selector
@@ -125,26 +124,6 @@ export function SectionLabel({ text }: { text: string }) {
   );
 }
 
-/** Aviso de una consulta del grupo que falló, con «Reintentar». */
-export function QueryErrorCard({
-  t,
-  message,
-  onRetry,
-}: {
-  t: TFunction;
-  message: string;
-  onRetry: () => void;
-}) {
-  return (
-    <View style={styles.errorCard}>
-      <NativeText accessibilityRole="alert" style={styles.errorText}>
-        {message}
-      </NativeText>
-      <TextAction size="small" label={t("grupo.section.retry")} onPress={onRetry} />
-    </View>
-  );
-}
-
 // Avatares de los bocetos: 32 con la inicial a 14 (ficha) y 40 con la inicial a 18 (invitar).
 const AVATAR_SMALL = 32;
 const AVATAR_LARGE = 40;
@@ -176,14 +155,6 @@ const styles = StyleSheet.create({
   },
   chipLabel: { ...typography.label, color: colors.text },
   chipLabelActive: { color: colors.white },
-  errorCard: {
-    gap: spacing.xs,
-    alignItems: "flex-start",
-    backgroundColor: colors.white,
-    borderRadius: radius.sm,
-    padding: spacing.md,
-  },
-  errorText: { ...typography.caption, color: colors.textSecondary },
   sectionLabel: {
     ...typography.labelSmall,
     color: colors.textSecondary,

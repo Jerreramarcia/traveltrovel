@@ -4,10 +4,10 @@ import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import { TextAction } from "../../ui";
+import { QueryErrorCard, TextAction } from "../../ui";
 import { isOrganizer, tripQueryKey, type Trip } from "../viajes";
 import type { Travelers } from "./api";
-import { Avatar, avatarColor, QueryErrorCard, roleLabel, SectionLabel } from "./parts";
+import { Avatar, avatarColor, roleLabel, SectionLabel } from "./parts";
 import { useTravelers } from "./useGroup";
 
 /**
@@ -27,7 +27,6 @@ export function TravelersSection({ trip }: { trip: Trip }) {
         <TravelersList travelers={query.data} canInvite={isOrganizer(trip)} base={base} />
       ) : query.isError ? (
         <QueryErrorCard
-          t={t}
           message={t("grupo.section.error")}
           onRetry={() => {
             void query.refetch();

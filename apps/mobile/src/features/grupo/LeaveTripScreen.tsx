@@ -4,10 +4,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
-import { AuthScreen, FieldError, RadioRow } from "../../ui";
+import { AuthScreen, FieldError, QueryErrorCard, RadioRow } from "../../ui";
 import { isOrganizer, type Trip, WithTrip } from "../viajes";
 import type { Traveler } from "./api";
-import { QueryErrorCard, roleLabel } from "./parts";
+import { roleLabel } from "./parts";
 import { useLeaveTrip, useTravelers } from "./useGroup";
 
 /**
@@ -132,7 +132,6 @@ function Leave({ trip }: { trip: Trip }) {
           ) : null}
           {travelers.isError ? (
             <QueryErrorCard
-              t={t}
               message={t("grupo.section.error")}
               onRetry={() => {
                 void travelers.refetch();

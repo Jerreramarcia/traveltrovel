@@ -6,7 +6,8 @@
     "profile": "Perfil",
     "soonTitle": "Muy pronto",
     "discoverSoon": "Descubrir llegará muy pronto.",
-    "savedSoon": "Guardados llegará muy pronto."
+    "savedSoon": "Guardados llegará muy pronto.",
+    "brand": "TravelTrovel"
   },
   "update": {
     "title": "Actualiza la app",
@@ -623,8 +624,7 @@
       "unnamed": "Invitación personal",
       "leave": "Salir del viaje",
       "leaveBody": "Dejas de ver el plan",
-      "error": "No hemos podido cargar los viajeros.",
-      "retry": "Reintentar"
+      "error": "No hemos podido cargar los viajeros."
     },
     "travelers": {
       "label": "{{trip}} · {{dates}}",
@@ -752,5 +752,42 @@
       "body": "Si quieres volver, pide que te inviten de nuevo.",
       "toTrips": "Ir a Mis viajes"
     }
+  },
+  "notificaciones": {
+    "label": "Notificaciones",
+    "title": "Novedades",
+    "bell": {
+      "label": "Notificaciones",
+      "unread": "Notificaciones, {{count}} sin leer"
+    },
+    "someone": "Alguien",
+    "items": {
+      "member_joined": "{{actor}} se ha unido a {{trip}}",
+      "member_left": "{{actor}} ha salido de {{trip}}",
+      "organizer_changed": "Ahora organizas {{trip}}",
+      "role_changed": "Ahora eres {{role}} en {{trip}}",
+      "plan_changed": "{{actor}} ha cambiado el plan de {{trip}}",
+      "trip_deleted": "{{actor}} ha eliminado {{trip}}",
+      "invitation_declined": "{{actor}} ha rechazado tu invitación a {{trip}}"
+    },
+    "roleChanged": "Tu rol ha cambiado en {{trip}}",
+    "roles": {
+      "traveler": "«Viajero»",
+      "viewer": "«Solo ver»"
+    },
+    "unread": "Sin leer",
+    "time": {
+      "now": "Ahora",
+      "minutes": "Hace {{count}} min",
+      "hours": "Hace {{count}} h",
+      "yesterday": "Ayer",
+      "days": "Hace {{count}} días"
+    },
+    "empty": {
+      "title": "Sin avisos todavía",
+      "body": "Aquí verás quién se une a tus viajes, quién sale y quién cambia el plan."
+    },
+    "error": "No hemos podido cargar los avisos.",
+    "moreError": "No hemos podido cargar más avisos."
   }
 }

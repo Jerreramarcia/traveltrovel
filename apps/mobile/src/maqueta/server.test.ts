@@ -56,6 +56,11 @@ const TravelerSchema = contract("Traveler");
 const InvitationListSchema = contract("InvitationList");
 const InvitationPreviewSchema = contract("InvitationPreview");
 const AcceptedInvitationSchema = contract("AcceptedInvitation");
+const NotificationPageSchema = contract("NotificationPage") as z.ZodType<{
+  items: { read: boolean; tripId: string | null }[];
+  nextCursor: string | null;
+}>;
+const UnreadCountSchema = contract("UnreadCount") as z.ZodType<{ count: number }>;
 const InvitationSchema = contract("Invitation") as z.ZodType<{
   id: string;
   url: string;
@@ -301,6 +306,22 @@ describe("maqueta", () => {
     expect(
       (await call(fetch, "POST", `/v1/invitaciones/${INVITATION_TOKENS.valida}/rechazar`)).status,
     ).toBe(204);
+  });
+
+  it("los avisos de ejemplo: dos sin leer; marcarlos deja el contador a 0", async () => {
+    const { fetch } = installMaqueta();
+    const page = NotificationPageSchema.parse(
+      await (await call(fetch, "GET", "/v1/notificaciones")).json(),
+    );
+    expect(page.nextCursor).toBeNull();
+    expect(page.items.filter((n) => !n.read)).toHaveLength(2);
+    const unread = async () =>
+      UnreadCountSchema.parse(
+        await (await call(fetch, "GET", "/v1/notificaciones/sin-leer")).json(),
+      );
+    expect(await unread()).toEqual({ count: 2 });
+    expect((await call(fetch, "POST", "/v1/notificaciones/leidas")).status).toBe(204);
+    expect(await unread()).toEqual({ count: 0 });
   });
 
   it("el arranque registra la cadena centinela", () => {

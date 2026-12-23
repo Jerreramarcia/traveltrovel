@@ -186,6 +186,12 @@
     "sesion": true
   },
   {
+    "id": "descubrir-cabecera",
+    "ruta": "/descubrir",
+    "boceto": "Descubrir.dc.html",
+    "sesion": true
+  },
+  {
     "id": "guardados",
     "ruta": "/guardados",
     "boceto": "MisViajesVacio.dc.html",
@@ -375,6 +381,12 @@
     "id": "salido",
     "ruta": "/viajes/salido?trip=Kioto&organizer=Ana",
     "boceto": "ExitoSalir.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "notificaciones",
+    "ruta": "/notificaciones",
+    "boceto": "Notificaciones.dc.html",
     "sesion": true
   }
 ]

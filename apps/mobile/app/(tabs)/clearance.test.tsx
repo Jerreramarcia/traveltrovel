@@ -12,7 +12,11 @@ import Perfil from "./perfil";
 
 jest.mock("../../src/features/identidad", () => ({ useSession: jest.fn() }));
 jest.mock("../../src/features/viajes", () => ({ TripsListScreen: () => null }));
-jest.mock("../../src/features/perfil", () => ({ MyProfileScreen: () => null }));
+jest.mock("../../src/features/perfil", () => ({
+  MyProfileScreen: () => null,
+  useProfile: () => ({ data: undefined }),
+}));
+jest.mock("../../src/features/notificaciones", () => ({ NotificationBell: () => null }));
 jest.mock("expo-router", () => ({
   ...jest.requireActual<object>("expo-router"),
   useRouter: () => ({ push: jest.fn() }),

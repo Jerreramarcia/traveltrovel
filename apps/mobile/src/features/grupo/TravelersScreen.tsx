@@ -18,10 +18,10 @@ import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { setStringAsync } from "../../lib/clipboard";
 import { usePullToRefresh, useRefetchOnFocus } from "../../lib/refresh";
 import { useGoBack } from "../../navigation/useGoBack";
-import { AppRefreshControl, AuthScreen, FieldError, TextAction } from "../../ui";
+import { AppRefreshControl, AuthScreen, FieldError, QueryErrorCard, TextAction } from "../../ui";
 import { formatDateRange, isOrganizer, WithTrip, type Trip } from "../viajes";
 import type { InvitableRole, Invitation, Traveler, Travelers } from "./api";
-import { Avatar, avatarColor, QueryErrorCard, RoleChips, roleLabel, SectionLabel } from "./parts";
+import { Avatar, avatarColor, RoleChips, roleLabel, SectionLabel } from "./parts";
 import { shareInvitation } from "./share";
 import {
   useCancelInvitation,
@@ -75,7 +75,6 @@ function TravelersContent({ trip }: { trip: Trip }) {
     >
       {organizer && invitations.isError && invitations.data === undefined ? (
         <QueryErrorCard
-          t={t}
           message={t("grupo.travelers.invitationsError")}
           onRetry={() => {
             void invitations.refetch();
@@ -107,7 +106,6 @@ function TravelersContent({ trip }: { trip: Trip }) {
         />
       ) : travelers.isError ? (
         <QueryErrorCard
-          t={t}
           message={t("grupo.section.error")}
           onRetry={() => {
             void travelers.refetch();

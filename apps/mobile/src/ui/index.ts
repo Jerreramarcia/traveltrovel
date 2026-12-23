@@ -12,3 +12,4 @@ export {
   TextField,
 } from "./fields";
 export { AppRefreshControl } from "./AppRefreshControl";
+export { QueryErrorCard } from "./QueryErrorCard";

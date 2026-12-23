@@ -22,6 +22,12 @@ const SHARED_LITERALS = new Set([
   "/v1/viajes/{tripId}/paradas",
   "/v1/viajes/{tripId}/paradas/{stopId}",
   "/v1/identidad/renovar",
+  "/v1/notificaciones",
+  "/v1/viajes/{tripId}/viajeros",
+  "/v1/viajes/{tripId}/invitaciones/enlace",
+  // Tipos de aviso del contrato: la app pinta su texto e icono por tipo.
+  "invitation_declined",
+  "organizer_changed",
   // Títulos de los documentos legales: vienen del contrato (`@app/contracts`) y de `es.json`.
   "Política de privacidad",
   "Soy mayor de 18 años",
