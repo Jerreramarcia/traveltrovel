@@ -22,6 +22,7 @@ const NOW = new Date("2026-09-01T10:00:00.000Z");
 const deps = {
   repo,
   membership: new FakeTripMembership(),
+  expenses: { hasActivity: () => Promise.resolve(false) },
   events: createEventBus(),
   timeZones: new LocalTimeZoneLookup(),
   estimator: new StraightLineEstimator(),
@@ -43,7 +44,13 @@ const place = (name: string, lat: number) => ({
   ref: null,
 });
 const KYOTO = { ...place("Kioto", 35.0116), source: "search" as const };
-const INPUT = { name: "Japón", destination: KYOTO, startDate: "2026-10-14", endDate: "2026-10-17" };
+const INPUT = {
+  name: "Japón",
+  destination: KYOTO,
+  startDate: "2026-10-14",
+  endDate: "2026-10-17",
+  currency: "EUR",
+} as const;
 
 afterAll(async () => {
   try {

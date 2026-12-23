@@ -1,6 +1,11 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ErrorResponseSchema } from "./errors.js";
-import { MoneySchema } from "./schemas.js";
+import {
+  AggregateMoneySchema,
+  MAX_INPUT_MINOR,
+  MoneySchema,
+  SignedMoneySchema,
+} from "./schemas.js";
 
 export const EXPENSE_CATEGORIES = ["food", "activities", "transport", "lodging"] as const;
 export const SPLIT_MODES = ["equal", "exact"] as const;
@@ -20,7 +25,7 @@ export type SettlementMethod = z.infer<typeof SettlementMethodSchema>;
 
 /** Importe de un gasto o un pago: siempre mayor que 0. */
 const PositiveMoneySchema = MoneySchema.extend({
-  amountMinor: z.number().int().min(1).max(100_000_000),
+  amountMinor: z.number().int().min(1).max(MAX_INPUT_MINOR),
 });
 const PersonRefSchema = z.object({ participantId: z.uuid(), name: z.string() });
 
@@ -32,7 +37,7 @@ export const ExpenseSplitInputSchema = z.discriminatedUnion("mode", [
       .array(
         z.object({
           participantId: z.uuid(),
-          amountMinor: z.number().int().min(0).max(100_000_000),
+          amountMinor: z.number().int().min(0).max(MAX_INPUT_MINOR),
         }),
       )
       .min(1)
@@ -50,7 +55,7 @@ export const ExpenseInputSchema = z
     stopId: z.uuid().nullable(),
     split: ExpenseSplitInputSchema,
     // Importe cobrado en la moneda del viaje (comisión de la tarjeta): fija el tipo a mano.
-    chargedMinor: z.number().int().min(1).max(100_000_000).optional(),
+    chargedMinor: z.number().int().min(1).max(MAX_INPUT_MINOR).optional(),
   })
   .openapi("ExpenseInput");
 export type ExpenseInput = z.infer<typeof ExpenseInputSchema>;
@@ -61,7 +66,7 @@ export const ExpenseShareSchema = z
     name: z.string(),
     active: z.boolean(),
     amount: MoneySchema,
-    converted: MoneySchema,
+    converted: AggregateMoneySchema,
   })
   .openapi("ExpenseShare");
 export type ExpenseShare = z.infer<typeof ExpenseShareSchema>;
@@ -73,7 +78,7 @@ export const ExpenseSchema = z
     description: z.string(),
     category: ExpenseCategorySchema,
     amount: MoneySchema,
-    converted: MoneySchema,
+    converted: AggregateMoneySchema,
     // Moneda del viaje por unidad mayor de la del gasto: decimal en texto, 12 decimales.
     rate: z.string().nullable(),
     rateDate: z.string().nullable(),
@@ -99,10 +104,10 @@ export type ExpenseList = z.infer<typeof ExpenseListSchema>;
 export const ExpensesSummarySchema = z
   .object({
     currency: MoneySchema.shape.currency,
-    total: MoneySchema,
-    today: MoneySchema,
-    byCategory: z.array(z.object({ category: ExpenseCategorySchema, total: MoneySchema })),
-    myBalance: MoneySchema,
+    total: AggregateMoneySchema,
+    today: AggregateMoneySchema,
+    byCategory: z.array(z.object({ category: ExpenseCategorySchema, total: AggregateMoneySchema })),
+    myBalance: SignedMoneySchema,
     // Los últimos 5.
     recent: z.array(ExpenseSchema).max(5),
   })
@@ -126,7 +131,7 @@ export const SettlementInputSchema = z
   .object({
     from: z.uuid(),
     to: z.uuid(),
-    amountMinor: z.number().int().min(1).max(100_000_000),
+    amountMinor: z.number().int().min(1).max(MAX_INPUT_MINOR),
     method: SettlementMethodSchema,
   })
   .openapi("SettlementInput");
@@ -135,18 +140,18 @@ export type SettlementInput = z.infer<typeof SettlementInputSchema>;
 export const BalancesSchema = z
   .object({
     currency: MoneySchema.shape.currency,
-    total: MoneySchema,
-    myShare: MoneySchema,
+    total: AggregateMoneySchema,
+    myShare: AggregateMoneySchema,
     people: z.array(
       z.object({
         participantId: z.uuid(),
         name: z.string(),
         kind: z.enum(["member", "guest"]),
         active: z.boolean(),
-        balance: MoneySchema,
+        balance: SignedMoneySchema,
       }),
     ),
-    transfers: z.array(z.object({ from: z.uuid(), to: z.uuid(), amount: MoneySchema })),
+    transfers: z.array(z.object({ from: z.uuid(), to: z.uuid(), amount: AggregateMoneySchema })),
     settlements: z.array(SettlementSchema),
   })
   .openapi("Balances");
@@ -350,6 +355,10 @@ export const remindDebtRoute = createRoute({
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+    409: {
+      content: errorContent,
+      description: "NO_PENDING_DEBT: quien debe no tiene cuenta o no debe a esa persona",
+    },
     422: { content: errorContent, description: "PARTICIPANT_NOT_ACTIVE" },
     429: { content: errorContent, description: "REMINDER_TOO_SOON" },
   },
@@ -368,5 +377,10 @@ export const readReceiptRoute = createRoute({
     404: notFound,
     422: { content: errorContent, description: "RECEIPT_UNREADABLE" },
     429: { content: errorContent, description: "RECEIPT_LIMIT" },
+    503: {
+      content: errorContent,
+      description:
+        "RECEIPT_UNAVAILABLE: el proveedor de lectura no responde; no gasta la lectura del día",
+    },
   },
 });

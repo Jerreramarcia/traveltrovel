@@ -1,0 +1,2 @@
+ALTER TABLE "notificaciones"."notifications" ADD COLUMN "subject_profile_id" uuid;--> statement-breakpoint
+CREATE INDEX "notifications_subject_idx" ON "notificaciones"."notifications" USING btree ("subject_profile_id");

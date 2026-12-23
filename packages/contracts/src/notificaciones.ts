@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ErrorResponseSchema } from "./errors.js";
 import { InvitableRoleSchema } from "./grupo.js";
-import { MoneySchema } from "./schemas.js";
+import { AggregateMoneySchema } from "./schemas.js";
 
 export const NOTIFICATION_TYPES = [
   "member_joined",
@@ -22,7 +22,8 @@ export const NOTIFICATION_PAGE_SIZE = 30;
 export const NotificationDetailSchema = z
   .object({
     text: z.string().nullable(),
-    amount: z.union([MoneySchema, z.null()]),
+    // Agregado: el importe de un recordatorio sale de saldos sumados, no de la entrada de un usuario.
+    amount: z.union([AggregateMoneySchema, z.null()]),
     count: z.number().int().nullable(),
     subjectName: z.string().nullable(),
   })

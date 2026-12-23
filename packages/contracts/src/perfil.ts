@@ -85,6 +85,13 @@ export const DataExportSchema = z
       .optional(),
     // Avisos recibidos dentro de la app, objetos abiertos.
     notificaciones: z.array(z.record(z.string(), z.unknown())).optional(),
+    // Gastos y pagos en que interviene la persona, objetos abiertos.
+    gastos: z
+      .object({
+        expenses: z.array(z.record(z.string(), z.unknown())),
+        settlements: z.array(z.record(z.string(), z.unknown())),
+      })
+      .optional(),
   })
   .openapi("DataExport");
 export type DataExport = z.infer<typeof DataExportSchema>;

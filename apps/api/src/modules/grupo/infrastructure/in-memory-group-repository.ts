@@ -1,4 +1,4 @@
-import type { GroupRepository, Reactivation } from "../application/group-repository.js";
+import type { GroupRepository, GuestClaim, Reactivation } from "../application/group-repository.js";
 import { invitationState, type Invitation } from "../domain/invitation.js";
 import type { Participant, ParticipantRole } from "../domain/participant.js";
 
@@ -16,6 +16,13 @@ export class InMemoryGroupRepository implements GroupRepository {
       (p) => p.tripId === tripId && p.profileId === profileId,
     );
     return Promise.resolve(found ?? null);
+  }
+
+  listParticipants(tripId: string): Promise<Participant[]> {
+    const list = [...this.state.participants.values()]
+      .filter((p) => p.tripId === tripId)
+      .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime() || a.id.localeCompare(b.id));
+    return Promise.resolve(list);
   }
 
   listActiveParticipants(tripId: string): Promise<Participant[]> {
@@ -73,9 +80,33 @@ export class InMemoryGroupRepository implements GroupRepository {
     return true;
   }
 
+  claimGuest(id: string, claim: GuestClaim): Promise<boolean> {
+    const p = this.state.participants.get(id);
+    if (!p || p.profileId !== null || p.role !== "guest" || p.leftAt !== null) {
+      return Promise.resolve(false);
+    }
+    return this.putParticipant({ ...p, ...claim }).then(() => true);
+  }
+
+  async releaseClaim(id: string): Promise<boolean> {
+    const p = this.state.participants.get(id);
+    if (!p || p.claimedFromName === null) return false;
+    await this.putParticipant({
+      ...p,
+      profileId: null,
+      role: "guest",
+      displayName: p.claimedFromName,
+      claimedFromName: null,
+      leftAt: null,
+    });
+    return true;
+  }
+
   anonymizeParticipant(id: string, displayName: string): Promise<void> {
     const p = this.state.participants.get(id);
-    if (p) this.state.participants.set(id, { ...p, displayName, contact: null });
+    if (p) {
+      this.state.participants.set(id, { ...p, displayName, contact: null, claimedFromName: null });
+    }
     return Promise.resolve();
   }
 

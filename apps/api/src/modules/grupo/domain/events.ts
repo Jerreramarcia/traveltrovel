@@ -22,5 +22,13 @@ export type InvitationDeclined = GroupEventBase & {
   inviteeName: string;
 };
 
+/** Una cuenta ocupó la ficha de una persona sin cuenta: se avisa al organizador. */
+export type GuestClaimed = GroupEventBase & {
+  type: "grupo.GuestClaimed";
+  organizerProfileId: string;
+  guestName: string;
+  memberProfileId: string;
+};
+
 export type GroupEvent =
-  MemberJoined | MemberLeft | OrganizerChanged | RoleChanged | InvitationDeclined;
+  MemberJoined | MemberLeft | OrganizerChanged | RoleChanged | InvitationDeclined | GuestClaimed;

@@ -1,5 +1,5 @@
 import type { TripMembership, TripRole } from "../../viajes/index.js";
-import type { Participant } from "../domain/participant.js";
+import type { Participant, ParticipantRole } from "../domain/participant.js";
 import type { GroupRepository } from "./group-repository.js";
 
 export type TripMembershipDeps = {
@@ -10,6 +10,22 @@ export type TripMembershipDeps = {
   now(): Date;
 };
 
+/** Una persona del viaje tal como la ve `gastos`: con o sin cuenta, activa o no. */
+export type TripParticipant = {
+  id: string;
+  profileId: string | null;
+  displayName: string;
+  role: ParticipantRole;
+  joinedAt: Date;
+  leftAt: Date | null;
+};
+
+/** El puerto `TripMembership` de `viajes` más lo que necesitan otros módulos de `grupo`. */
+export type GroupMembership = TripMembership & {
+  /** Todas las personas del viaje, también las que salieron, por `joinedAt` ascendente. */
+  participantsOf(tripId: string): Promise<TripParticipant[]>;
+};
+
 /** Rol de viajes de un participante activo con cuenta; `null` para quien salió o no tiene cuenta. */
 function tripRoleOf(p: Participant | null): TripRole | null {
   if (!p || p.leftAt !== null || p.profileId === null || p.role === "guest") return null;
@@ -17,7 +33,7 @@ function tripRoleOf(p: Participant | null): TripRole | null {
 }
 
 /** Implementa el puerto `TripMembership` de `viajes` sobre los participantes de `grupo`. */
-export function createTripMembership(deps: TripMembershipDeps): TripMembership {
+export function createTripMembership(deps: TripMembershipDeps): GroupMembership {
   return {
     async roleOf(tripId, profileId) {
       return tripRoleOf(await deps.repo.findParticipantByProfile(tripId, profileId));
@@ -42,6 +58,18 @@ export function createTripMembership(deps: TripMembershipDeps): TripMembership {
       return list.flatMap((p) => (p.profileId === null ? [] : [p.profileId]));
     },
 
+    async participantsOf(tripId) {
+      const list = await deps.repo.listParticipants(tripId);
+      return list.map((p) => ({
+        id: p.id,
+        profileId: p.profileId,
+        displayName: p.displayName,
+        role: p.role,
+        joinedAt: p.joinedAt,
+        leftAt: p.leftAt,
+      }));
+    },
+
     async ensureOrganizer(tripId, profileId) {
       // Quien ya tiene fila (aunque saliera) o un viaje con miembros: no se toca nada.
       if (await deps.repo.findParticipantByProfile(tripId, profileId)) return;
@@ -53,6 +81,7 @@ export function createTripMembership(deps: TripMembershipDeps): TripMembership {
         displayName: await deps.profileName(profileId),
         contact: null,
         role: "organizer",
+        claimedFromName: null,
         joinedAt: deps.now(),
         leftAt: null,
       };

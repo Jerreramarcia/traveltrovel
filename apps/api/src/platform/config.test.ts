@@ -37,6 +37,9 @@ describe("loadConfig", () => {
       databaseUrl: "postgresql://u:p@h/db",
       sentryDsn: undefined,
       geocoderUrl: "https://nominatim.test",
+      ratesUrl: "https://api.frankfurter.dev/v1",
+      receiptModel: "@cf/meta/llama-4-scout-17b-16e-instruct",
+      receiptReadsPerDay: 20,
       inviteBaseUrl: "https://web.test",
       corsOrigins: [],
       auth: {
@@ -48,6 +51,35 @@ describe("loadConfig", () => {
         stateSecret: "0123456789abcdef0123456789abcdef",
       },
     });
+  });
+
+  it("reads RATES_URL, strips the trailing slash and defaults to Frankfurter", () => {
+    expect(loadConfig({ ...BASE_ENV, RATES_URL: "https://rates.test/v1/" }).ratesUrl).toBe(
+      "https://rates.test/v1",
+    );
+    expect(loadConfig({ ...BASE_ENV, RATES_URL: "" }).ratesUrl).toBe(
+      "https://api.frankfurter.dev/v1",
+    );
+    expect(() => loadConfig({ ...BASE_ENV, RATES_URL: "http://rates.test" })).toThrow(/RATES_URL/);
+  });
+
+  it("reads RECEIPT_MODEL and RECEIPT_READS_PER_DAY, with the values of the phase 4 test as default", () => {
+    const config = loadConfig({
+      ...BASE_ENV,
+      RECEIPT_MODEL: "@cf/x/y",
+      RECEIPT_READS_PER_DAY: "7",
+    });
+    expect(config.receiptModel).toBe("@cf/x/y");
+    expect(config.receiptReadsPerDay).toBe(7);
+    const defaults = loadConfig({ ...BASE_ENV, RECEIPT_MODEL: "", RECEIPT_READS_PER_DAY: "" });
+    expect(defaults.receiptModel).toBe("@cf/meta/llama-4-scout-17b-16e-instruct");
+    expect(defaults.receiptReadsPerDay).toBe(20);
+    expect(() => loadConfig({ ...BASE_ENV, RECEIPT_READS_PER_DAY: "0" })).toThrow(
+      /RECEIPT_READS_PER_DAY/,
+    );
+    expect(() => loadConfig({ ...BASE_ENV, RECEIPT_READS_PER_DAY: "abc" })).toThrow(
+      /RECEIPT_READS_PER_DAY/,
+    );
   });
 
   it("names every missing auth variable", () => {

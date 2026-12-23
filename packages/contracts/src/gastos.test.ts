@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ERROR_CODES } from "./errors.js";
 import { InvitableRoleSchema } from "./grupo.js";
+import { SignedMoneySchema } from "./schemas.js";
 import {
+  BalancesSchema,
   ExpenseInputSchema,
+  ExpensesSummarySchema,
   ReceiptInputSchema,
   createExpenseRoute,
+  remindDebtRoute,
   readReceiptRoute,
 } from "./gastos.js";
 
@@ -73,6 +77,7 @@ describe("grupo and errors additions", () => {
       "REMINDER_TOO_SOON",
       "RECEIPT_LIMIT",
       "RECEIPT_UNREADABLE",
+      "RECEIPT_UNAVAILABLE",
       "GUEST_ALREADY_CLAIMED",
     ]) {
       expect(ERROR_CODES).toContain(code);
@@ -84,5 +89,81 @@ describe("routes", () => {
   it("define the paths the API and the app share", () => {
     expect(createExpenseRoute.path).toBe("/v1/viajes/{tripId}/gastos");
     expect(readReceiptRoute.path).toBe("/v1/viajes/{tripId}/tickets");
+    expect(Object.keys(readReceiptRoute.responses)).toContain("503");
+  });
+});
+
+describe("saldos con signo (Ruling 18)", () => {
+  const person = {
+    participantId: id,
+    name: "Ana",
+    kind: "member",
+    active: true,
+    balance: { amountMinor: -1090, currency: "EUR" },
+  };
+  const balances = {
+    currency: "EUR",
+    total: { amountMinor: 1090, currency: "EUR" },
+    myShare: { amountMinor: 545, currency: "EUR" },
+    people: [person],
+    transfers: [],
+    settlements: [],
+  };
+
+  it("BalancesSchema accepts a negative balance", () => {
+    expect(BalancesSchema.safeParse(balances).success).toBe(true);
+  });
+
+  it("ExpensesSummarySchema accepts a negative myBalance", () => {
+    const summary = {
+      currency: "EUR",
+      total: { amountMinor: 0, currency: "EUR" },
+      today: { amountMinor: 0, currency: "EUR" },
+      byCategory: [],
+      myBalance: { amountMinor: -5, currency: "EUR" },
+      recent: [],
+    };
+    expect(ExpensesSummarySchema.safeParse(summary).success).toBe(true);
+  });
+
+  it("SignedMoneySchema keeps integers and the currency check", () => {
+    expect(SignedMoneySchema.safeParse({ amountMinor: -1.5, currency: "EUR" }).success).toBe(false);
+    expect(SignedMoneySchema.safeParse({ amountMinor: -1, currency: "XXX" }).success).toBe(false);
+  });
+});
+
+describe("remind", () => {
+  it("documents NO_PENDING_DEBT with a 409", () => {
+    expect(ERROR_CODES).toContain("NO_PENDING_DEBT");
+    expect(remindDebtRoute.responses[409]).toBeDefined();
+  });
+});
+
+describe("importes grandes (Ruling 22)", () => {
+  it("accepts an IDR expense of 50.000.000 (5 x 10^9 minor units) and rejects 10^12 + 1", () => {
+    const idr = { ...base, amount: { amountMinor: 5_000_000_000, currency: "IDR" } };
+    expect(ExpenseInputSchema.safeParse(idr).success).toBe(true);
+    const max = { ...base, amount: { amountMinor: 1_000_000_000_000, currency: "IDR" } };
+    expect(ExpenseInputSchema.safeParse(max).success).toBe(true);
+    const over = { ...base, amount: { amountMinor: 1_000_000_000_001, currency: "IDR" } };
+    expect(ExpenseInputSchema.safeParse(over).success).toBe(false);
+  });
+
+  it("aggregates and balances go up to the safe integer, in both signs", () => {
+    const big = Number.MAX_SAFE_INTEGER;
+    const summary = {
+      currency: "EUR",
+      total: { amountMinor: 5_000_000_000_000, currency: "EUR" },
+      today: { amountMinor: big, currency: "EUR" },
+      byCategory: [
+        { category: "food", total: { amountMinor: 5_000_000_000_000, currency: "EUR" } },
+      ],
+      myBalance: { amountMinor: -big, currency: "EUR" },
+      recent: [],
+    };
+    expect(ExpensesSummarySchema.safeParse(summary).success).toBe(true);
+    expect(SignedMoneySchema.safeParse({ amountMinor: big + 1, currency: "EUR" }).success).toBe(
+      false,
+    );
   });
 });

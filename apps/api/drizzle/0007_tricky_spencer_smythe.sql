@@ -1,0 +1,1 @@
+ALTER TABLE "grupo"."participants" ADD COLUMN "claimed_from_name" text;

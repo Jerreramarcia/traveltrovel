@@ -2,7 +2,14 @@
 // los repositorios Drizzle sobre él). Si un caso de uso consulta la base fuera de la transacción
 // que tiene abierta, la única conexión está reservada y la petición se queda colgada: aquí cada
 // petición tiene un tiempo máximo para que eso falle enseguida en vez de esperar para siempre.
-import { TravelersSchema, TripSchema } from "@app/contracts";
+import {
+  BalancesSchema,
+  ExpenseListSchema,
+  ExpenseSchema,
+  NotificationPageSchema,
+  TravelersSchema,
+  TripSchema,
+} from "@app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
@@ -16,6 +23,11 @@ import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/per
 import { DrizzleTripRepository, type Stop } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
+import {
+  DrizzleExpenseRepository,
+  InMemoryExchangeRates,
+  InMemoryReceiptOcr,
+} from "./modules/gastos/index.js";
 import { DrizzleAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
 import { createDb } from "./platform/db.js";
@@ -48,6 +60,15 @@ const TRIP = {
 // Compartidos entre peticiones como en producción: la identidad vive fuera de la base.
 const auth = new InMemoryAuthProvider();
 const geocoding = new InMemoryGeocoding();
+// Tipos fijos y sin red: JPY a 162,53 por euro.
+const exchangeRates = new InMemoryExchangeRates({ JPY: "162.530000000000" });
+// Lector de tickets falso: el real es Workers AI.
+const receiptOcr = new InMemoryReceiptOcr({
+  total: "5.600",
+  currency: "JPY",
+  merchant: "Ramen",
+  date: "2026-12-19",
+});
 const createdProfiles: string[] = [];
 const createdTrips: string[] = [];
 let people = 0;
@@ -77,6 +98,9 @@ async function call(method: string, path: string, token?: string, body?: unknown
     tripRepository: new DrizzleTripRepository(database.db),
     groupRepository: new DrizzleGroupRepository(database.db),
     notificationRepository: new DrizzleNotificationRepository(database.db),
+    expenseRepository: new DrizzleExpenseRepository(database.db),
+    exchangeRates,
+    receiptOcr,
     timeZones: new LocalTimeZoneLookup(),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -137,6 +161,12 @@ async function newTrip(token: string) {
   createdTrips.push(trip.id);
   return { trip, base: `/v1/viajes/${trip.id}` };
 }
+
+/** Los avisos que ve una persona, del tipo dado, leídos por la API contra Postgres. */
+const noticesOf = async (token: string, type: string) =>
+  NotificationPageSchema.parse((await ok("GET", "/v1/notificaciones", token)).json()).items.filter(
+    (n) => n.type === type,
+  );
 
 /** Todas las paradas del viaje, día tras día. */
 const stopsOf = (body: unknown) => TripSchema.parse(body).days.flatMap((d) => d.stops);
@@ -204,6 +234,9 @@ afterAll(async () => {
       await cleanup.db.execute(
         `delete from notificaciones.notifications where trip_id in (${ids})`,
       );
+      await cleanup.db.execute(`delete from gastos.expenses where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from gastos.settlements where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from gastos.reminders where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.invitations where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.participants where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from viajes.trips where id in (${ids})`);
@@ -316,5 +349,266 @@ describe("the app on one connection per request (max: 1)", () => {
     const deleted = await call("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" });
     expect(deleted.status).toBe(204);
     expect(TripSchema.parse((await ok("GET", base, bea.token)).json()).myRole).toBe("organizer");
+  });
+
+  it("claims a guest sheet on accept and the organizer undoes it, without hanging", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { base } = await newTrip(ana.token);
+    const guest = (
+      await ok("POST", `${base}/viajeros/sin-cuenta`, ana.token, { name: "Pepa" })
+    ).json() as { participantId: string };
+    const link = (
+      await ok("PUT", `${base}/invitaciones/enlace`, ana.token, { role: "spender" })
+    ).json() as { url: string };
+    const token = link.url.slice(link.url.lastIndexOf("/") + 1);
+
+    const claimable = (await ok("GET", `/v1/invitaciones/${token}/sin-cuenta`, tom.token)).json();
+    expect(claimable).toEqual({ guests: [{ id: guest.participantId, displayName: "Pepa" }] });
+    await ok("POST", `/v1/invitaciones/${token}/aceptar`, tom.token, {
+      claimGuestId: guest.participantId,
+    });
+    expect(TripSchema.parse((await ok("GET", base, tom.token)).json()).myRole).toBe("spender");
+    expect(await noticesOf(ana.token, "guest_claimed")).toEqual([
+      expect.objectContaining({
+        actorName: "tom",
+        detail: { text: null, amount: null, count: null, subjectName: "Pepa" },
+      }),
+    ]);
+    const claimed = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
+    expect(claimed.members.find((m) => m.participantId === guest.participantId)).toMatchObject({
+      name: "tom",
+      claimedFromName: "Pepa",
+    });
+
+    await ok("POST", `${base}/viajeros/${guest.participantId}/deshacer-union`, ana.token);
+    const undone = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
+    expect(undone.members.find((m) => m.participantId === guest.participantId)).toMatchObject({
+      name: "Pepa",
+      role: "guest",
+      claimedFromName: null,
+    });
+    expect(TripSchema.parse((await ok("GET", base, tom.token)).json()).myRole).toBe("spender");
+  });
+
+  it("splits expenses in two currencies, records a payment and sums the balances to 0", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const marta = (
+      await ok("POST", `${base}/viajeros/sin-cuenta`, ana.token, { name: "Marta" })
+    ).json() as { participantId: string };
+    const list = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
+    const idOf = (name: string) =>
+      list.members.find((m) => m.name === name)?.participantId as string;
+    const [anaId, tomId, martaId] = [idOf("ana"), idOf("tom"), marta.participantId];
+
+    // 30,00 EUR a partes iguales, paga Ana (la moneda del viaje es EUR).
+    const dinner = await ok("POST", `${base}/gastos`, ana.token, {
+      description: "Cena",
+      category: "food",
+      amount: { amountMinor: 3000, currency: "EUR" },
+      spentAt: "2027-10-14T19:00:00.000Z",
+      paidBy: anaId,
+      stopId: null,
+      split: { mode: "equal", participants: [anaId, tomId, martaId] },
+    });
+    expect(ExpenseSchema.parse(dinner.json()).rate).toBe("1");
+    // Tom, que no pagó, recibe el aviso con el gasto; Ana, que lo apuntó, no.
+    expect(await noticesOf(tom.token, "expense_added")).toEqual([
+      expect.objectContaining({
+        actorName: "ana",
+        detail: {
+          text: "Cena",
+          amount: { amountMinor: 3000, currency: "EUR" },
+          count: 1,
+          subjectName: null,
+        },
+      }),
+    ]);
+    expect(await noticesOf(ana.token, "expense_added")).toEqual([]);
+
+    // 4.500 JPY con importes exactos, paga Ana; Tom lo apunta (escribe cualquier miembro).
+    const yen = ExpenseSchema.parse(
+      (
+        await ok("POST", `${base}/gastos`, tom.token, {
+          description: "Ramen y templos",
+          category: "activities",
+          amount: { amountMinor: 4500, currency: "JPY" },
+          spentAt: "2027-10-15T10:00:00.000Z",
+          paidBy: anaId,
+          stopId: null,
+          split: {
+            mode: "exact",
+            shares: [
+              { participantId: anaId, amountMinor: 2000 },
+              { participantId: tomId, amountMinor: 2000 },
+              { participantId: martaId, amountMinor: 500 },
+            ],
+          },
+        })
+      ).json(),
+    );
+    expect(yen.rateSource).toBe("provider");
+    expect(yen.converted).toEqual({ amountMinor: 2769, currency: "EUR" });
+    expect(yen.shares.map((s) => s.converted.amountMinor)).toEqual([1231, 1231, 307]);
+    expect(exchangeRates.requested).toContain("2027-10-15");
+
+    // Pago parcial: Tom paga 10,00 € a Ana.
+    await ok("POST", `${base}/pagos`, tom.token, {
+      from: tomId,
+      to: anaId,
+      amountMinor: 1000,
+      method: "cash",
+    });
+
+    const balances = BalancesSchema.parse((await ok("GET", `${base}/saldos`, tom.token)).json());
+    const byName = Object.fromEntries(balances.people.map((p) => [p.name, p.balance.amountMinor]));
+    expect(byName).toEqual({ ana: 2538, tom: -1231, Marta: -1307 });
+    expect(balances.people.reduce((acc, p) => acc + p.balance.amountMinor, 0)).toBe(0);
+    expect(balances.transfers).toEqual([
+      { from: martaId, to: anaId, amount: { amountMinor: 1307, currency: "EUR" } },
+      { from: tomId, to: anaId, amount: { amountMinor: 1231, currency: "EUR" } },
+    ]);
+
+    // Recordar usa la base de verdad: una vez sí, la segunda el mismo día no; sin cuenta, nunca.
+    const remind = (from: string) =>
+      call("POST", `${base}/saldos/recordar`, ana.token, { from, to: anaId });
+    expect((await remind(tomId)).status).toBe(204);
+    const reminders = await noticesOf(tom.token, "payment_reminder");
+    expect(reminders.map((n) => [n.actorName, n.detail?.subjectName])).toEqual([["ana", "ana"]]);
+    expect((await remind(tomId)).status).toBe(429);
+    expect((await remind(martaId)).status).toBe(409);
+
+    const summary = (await ok("GET", `${base}/gastos?tz=Europe/Madrid`, tom.token)).json() as {
+      total: { amountMinor: number };
+      myBalance: { amountMinor: number };
+    };
+    expect(summary.total.amountMinor).toBe(5769);
+    expect(summary.myBalance.amountMinor).toBe(-1231);
+
+    // Detalle y lista.
+    const detail = ExpenseSchema.parse(
+      (await ok("GET", `${base}/gastos/${yen.id}`, tom.token)).json(),
+    );
+    expect(detail.shares.map((x) => x.name)).toEqual(["ana", "tom", "Marta"]);
+    const listed = ExpenseListSchema.parse(
+      (await ok("GET", `${base}/gastos/lista`, tom.token)).json(),
+    );
+    expect(listed.expenses).toHaveLength(2);
+
+    // Resumen en texto y exportación de datos (con la sección gastos).
+    const shared = (await ok("GET", `${base}/gastos/resumen-texto`, tom.token)).json() as {
+      text: string;
+    };
+    expect(shared.text).toContain("Total: 57,69 €");
+    const exported = (await ok("GET", "/v1/perfil/yo/datos", tom.token)).json() as {
+      gastos: { expenses: unknown[]; settlements: unknown[] };
+    };
+    expect(exported.gastos.expenses).toHaveLength(2);
+    expect(exported.gastos.settlements).toHaveLength(1);
+
+    // Editar solo la descripción conserva el tipo y no pide tipos; cambiar el importe sí.
+    const yenBody = (amountMinor: number, shares: number[], description: string) => ({
+      description,
+      category: "activities",
+      amount: { amountMinor, currency: "JPY" },
+      spentAt: "2027-10-15T10:00:00.000Z",
+      paidBy: anaId,
+      stopId: null,
+      split: {
+        mode: "exact",
+        shares: [anaId, tomId, martaId].map((participantId, i) => ({
+          participantId,
+          amountMinor: shares[i],
+        })),
+      },
+    });
+    const asked = exchangeRates.requested.length;
+    const renamed = ExpenseSchema.parse(
+      (
+        await ok(
+          "PUT",
+          `${base}/gastos/${yen.id}`,
+          tom.token,
+          yenBody(4500, [2000, 2000, 500], "Ramen"),
+        )
+      ).json(),
+    );
+    expect(renamed).toMatchObject({ description: "Ramen", rate: yen.rate, rateDate: yen.rateDate });
+    expect(renamed.converted).toEqual(yen.converted);
+    expect(exchangeRates.requested).toHaveLength(asked);
+    const bigger = ExpenseSchema.parse(
+      (
+        await ok(
+          "PUT",
+          `${base}/gastos/${yen.id}`,
+          tom.token,
+          yenBody(9000, [4000, 4000, 1000], "Ramen"),
+        )
+      ).json(),
+    );
+    expect(bigger.converted).toEqual({ amountMinor: 5537, currency: "EUR" });
+    expect(exchangeRates.requested).toHaveLength(asked + 1);
+
+    // Deshacer el pago y borrar un gasto.
+    await ok("DELETE", `${base}/pagos/${balances.settlements[0]?.id ?? ""}`, ana.token);
+    await ok("DELETE", `${base}/gastos/${yen.id}`, ana.token);
+    const after = BalancesSchema.parse((await ok("GET", `${base}/saldos`, tom.token)).json());
+    expect(after.settlements).toEqual([]);
+    expect(after.total.amountMinor).toBe(3000);
+
+    // Borrar el viaje se lleva sus gastos.
+    await ok("DELETE", base, ana.token);
+    const gone = createDb(databaseUrl);
+    try {
+      expect(await new DrizzleExpenseRepository(gone.db).hasActivity(trip.id)).toBe(false);
+    } finally {
+      await gone.close();
+    }
+  });
+
+  it("refuses to change the trip currency once it has expenses (409)", async () => {
+    const ana = await person("ana");
+    const { base } = await newTrip(ana.token);
+    const me = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
+    const anaId = me.members[0]?.participantId as string;
+    // Sin gastos, cambiarla es libre.
+    await ok("PATCH", base, ana.token, { currency: "USD" });
+    await ok("PATCH", base, ana.token, { currency: "EUR" });
+    await ok("POST", `${base}/gastos`, ana.token, {
+      description: "Taxi",
+      category: "transport",
+      amount: { amountMinor: 1500, currency: "EUR" },
+      spentAt: "2027-10-14T08:00:00.000Z",
+      paidBy: anaId,
+      stopId: null,
+      split: { mode: "equal", participants: [anaId] },
+    });
+    const locked = await call("PATCH", base, ana.token, { currency: "USD" });
+    expect(locked.status).toBe(409);
+    expect(JSON.parse(locked.text)).toMatchObject({ error: { code: "TRIP_CURRENCY_LOCKED" } });
+  });
+
+  it("reads a ticket on one connection, counts it and gives it back on a provider failure", async () => {
+    const ana = await person("ana");
+    const { base } = await newTrip(ana.token);
+    const image = { imageBase64: btoa("ticket"), mimeType: "image/jpeg" };
+    const first = await ok("POST", `${base}/tickets`, ana.token, image);
+    expect(JSON.parse(first.text)).toEqual({
+      amount: { amountMinor: 5600, currency: "JPY" },
+      merchant: "Ramen",
+      date: "2026-12-19",
+    });
+    receiptOcr.failWith503();
+    try {
+      const down = await call("POST", `${base}/tickets`, ana.token, image);
+      expect(down.status).toBe(503);
+      expect(JSON.parse(down.text)).toMatchObject({ error: { code: "RECEIPT_UNAVAILABLE" } });
+    } finally {
+      receiptOcr.recover();
+    }
+    await ok("POST", `${base}/tickets`, ana.token, image);
   });
 });

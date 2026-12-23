@@ -29,6 +29,8 @@ export type TravelerView = {
   isMe: boolean;
   /** Solo lo ve el organizador; para los demás es `null`. */
   contact: string | null;
+  /** El nombre de la ficha sin cuenta que ocupó esta cuenta; `null` si no ocupó ninguna. */
+  claimedFromName: string | null;
 };
 
 export type PendingInvitationView = {
@@ -55,6 +57,7 @@ function travelerOf(p: Participant, profileId: string, seesContact: boolean): Tr
     role: p.role,
     isMe: p.profileId === profileId,
     contact: seesContact ? p.contact : null,
+    claimedFromName: p.claimedFromName,
   };
 }
 
@@ -130,6 +133,7 @@ export async function addGuest(
     displayName: input.name,
     contact: input.contact ? input.contact : null,
     role: "guest",
+    claimedFromName: null,
     joinedAt: deps.now(),
     leftAt: null,
   };
@@ -164,6 +168,46 @@ export async function removeGuest(
   if (p.role !== "guest") throw forbidden();
   // Condicional: quitarla dos veces a la vez no cambia la fecha de la primera.
   await deps.repo.markParticipantLeft(p.id, deps.now(), ["guest"]);
+}
+
+/**
+ * Deshace la unión de una cuenta con una ficha sin cuenta: la ficha vuelve a ser una persona sin
+ * cuenta con su nombre de antes (conserva su id y sus gastos) y la cuenta recibe una fila nueva con
+ * el rol que tenía, desde ahora. Solo el organizador. 404 si la ficha no se ocupó. Se autoriza
+ * antes de abrir la transacción; dentro, la liberación es condicional: dos deshacer a la vez
+ * dejan una sola fila nueva.
+ */
+export async function undoGuestClaim(
+  deps: MemberDeps,
+  profileId: string,
+  tripId: string,
+  participantId: string,
+): Promise<TravelerView> {
+  await access(deps, profileId, tripId, "manage");
+  const now = deps.now();
+  const id = deps.newId();
+  return await deps.repo.withTransaction(async (repo) => {
+    const claimed = await repo.findParticipant(participantId);
+    if (!claimed || claimed.tripId !== tripId || claimed.claimedFromName === null) {
+      throw notFound();
+    }
+    if (claimed.profileId === null) throw notFound();
+    if (!(await repo.releaseClaim(claimed.id))) throw notFound();
+    await repo.insertParticipant({
+      id,
+      tripId,
+      profileId: claimed.profileId,
+      displayName: claimed.displayName,
+      contact: null,
+      role: claimed.role,
+      claimedFromName: null,
+      joinedAt: now,
+      leftAt: claimed.leftAt,
+    });
+    const restored = await repo.findParticipant(claimed.id);
+    if (!restored) throw notFound();
+    return travelerOf(restored, profileId, true);
+  });
 }
 
 /** Cambia el rol de un miembro con cuenta entre `traveler`, `spender` y `viewer`. Solo el organizador. */

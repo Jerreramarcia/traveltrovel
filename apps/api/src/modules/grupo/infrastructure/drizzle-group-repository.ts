@@ -1,6 +1,6 @@
-import { and, asc, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import type { GroupRepository, Reactivation } from "../application/group-repository.js";
+import type { GroupRepository, GuestClaim, Reactivation } from "../application/group-repository.js";
 import type { Invitation } from "../domain/invitation.js";
 import type { Participant, ParticipantRole } from "../domain/participant.js";
 import { invitations, participants } from "./schema.js";
@@ -20,6 +20,7 @@ const toParticipant = (row: ParticipantRow): Participant => ({
   displayName: row.displayName,
   contact: row.contact,
   role: row.role as Participant["role"],
+  claimedFromName: row.claimedFromName,
   joinedAt: row.joinedAt,
   leftAt: row.leftAt,
 });
@@ -31,6 +32,7 @@ const fromParticipant = (p: Participant): typeof participants.$inferInsert => ({
   displayName: p.displayName,
   contact: p.contact,
   role: p.role,
+  claimedFromName: p.claimedFromName,
   joinedAt: p.joinedAt,
   leftAt: p.leftAt,
 });
@@ -80,6 +82,15 @@ export class DrizzleGroupRepository implements GroupRepository {
       .where(and(eq(participants.tripId, tripId), eq(participants.profileId, profileId)))
       .limit(1);
     return rows[0] ? toParticipant(rows[0]) : null;
+  }
+
+  async listParticipants(tripId: string): Promise<Participant[]> {
+    const rows = await this.db
+      .select()
+      .from(participants)
+      .where(eq(participants.tripId, tripId))
+      .orderBy(asc(participants.joinedAt), asc(participants.id));
+    return rows.map(toParticipant);
   }
 
   async listActiveParticipants(tripId: string): Promise<Participant[]> {
@@ -158,10 +169,42 @@ export class DrizzleGroupRepository implements GroupRepository {
     return rows.length > 0;
   }
 
+  async claimGuest(id: string, claim: GuestClaim): Promise<boolean> {
+    // Condicional: de dos ocupaciones a la vez, la segunda espera a la primera y no toca nada.
+    const rows = await this.db
+      .update(participants)
+      .set(claim)
+      .where(
+        and(
+          eq(participants.id, id),
+          isNull(participants.profileId),
+          eq(participants.role, "guest"),
+          isNull(participants.leftAt),
+        ),
+      )
+      .returning({ id: participants.id });
+    return rows.length > 0;
+  }
+
+  async releaseClaim(id: string): Promise<boolean> {
+    const rows = await this.db
+      .update(participants)
+      .set({
+        profileId: null,
+        role: "guest",
+        displayName: sql`${participants.claimedFromName}`,
+        claimedFromName: null,
+        leftAt: null,
+      })
+      .where(and(eq(participants.id, id), isNotNull(participants.claimedFromName)))
+      .returning({ id: participants.id });
+    return rows.length > 0;
+  }
+
   async anonymizeParticipant(id: string, displayName: string): Promise<void> {
     await this.db
       .update(participants)
-      .set({ displayName, contact: null })
+      .set({ displayName, contact: null, claimedFromName: null })
       .where(eq(participants.id, id));
   }
 

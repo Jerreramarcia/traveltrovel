@@ -9,6 +9,8 @@ import {
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../app.js";
 import { testConfig, testIdentidad } from "../../../test-support.js";
+import type { ExpenseAdded, PaymentReminded } from "../../gastos/index.js";
+import type { GuestClaimed } from "../../grupo/index.js";
 import type { AccountDeleted } from "../../identidad/index.js";
 import { InMemorySettingsRepository } from "../../sistema/index.js";
 import type { Notification } from "../domain/notification.js";
@@ -115,6 +117,8 @@ const sample = (
   actorProfileId: null,
   actorName: "Ana",
   role: null,
+  detail: null,
+  subjectProfileId: null,
   createdAt: new Date(Date.parse("2026-09-01T10:00:00Z") + i * 1000),
   readAt: null,
   ...overrides,
@@ -201,6 +205,249 @@ describe("notificaciones: who is told", () => {
     expect((await ctx.feed(ctx.ana)).items).toEqual([
       expect.objectContaining({ type: "invitation_declined", actorName: "Luis" }),
     ]);
+  });
+});
+
+describe("notificaciones: gastos y fichas reclamadas", () => {
+  type Ctx = Awaited<ReturnType<typeof setup>>;
+  const expenseAdded = (
+    ctx: Ctx,
+    actor: { profileId: string },
+    recipients: string[],
+    over: Partial<ExpenseAdded> = {},
+  ): ExpenseAdded => ({
+    type: "gastos.ExpenseAdded",
+    occurredAt: new Date(ctx.clock.now),
+    tripId: ctx.trip.id,
+    tripName: "Japón",
+    expenseId: "00000000-0000-7000-8000-0000000000aa",
+    description: "Cena",
+    converted: { amountMinor: 4200, currency: "EUR" },
+    actorProfileId: actor.profileId,
+    recipientProfileIds: recipients,
+    ...over,
+  });
+  const mine = async (ctx: Ctx, who: { profileId: string }, type: string) =>
+    (await ctx.notificationRepository.listReceivedBy(who.profileId)).filter((n) => n.type === type);
+
+  it("an ExpenseAdded notifies each recipient with the expense, never the author", async () => {
+    const ctx = await setup();
+    await ctx.join(ctx.tom);
+    await ctx.events.publish(expenseAdded(ctx, ctx.tom, [ctx.ana.profileId, ctx.tom.profileId]));
+    expect(await mine(ctx, ctx.tom, "expense_added")).toEqual([]);
+    expect(await mine(ctx, ctx.lia, "expense_added")).toEqual([]);
+    const seen = (await ctx.feed(ctx.ana)).items.filter((n) => n.type === "expense_added");
+    expect(seen).toEqual([
+      expect.objectContaining({
+        actorName: "Tomás",
+        tripId: ctx.trip.id,
+        detail: {
+          text: "Cena",
+          amount: { amountMinor: 4200, currency: "EUR" },
+          count: 1,
+          subjectName: null,
+        },
+      }),
+    ]);
+  });
+
+  it("three ExpenseAdded in a row by the same author give one notice with count 3", async () => {
+    const ctx = await setup();
+    await ctx.join(ctx.tom);
+    for (const description of ["Cena", "Taxi", "Museo"]) {
+      await ctx.events.publish(expenseAdded(ctx, ctx.tom, [ctx.ana.profileId], { description }));
+      ctx.clock.now += 3 * MINUTE;
+    }
+    const notices = await mine(ctx, ctx.ana, "expense_added");
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.detail).toEqual({ text: null, amount: null, count: 3, subjectName: null });
+    expect(notices[0]?.createdAt.getTime()).toBe(ctx.clock.now - 3 * MINUTE);
+  });
+
+  it("a grouped notice that was read becomes unread again", async () => {
+    const ctx = await setup();
+    await ctx.join(ctx.tom);
+    await ctx.events.publish(expenseAdded(ctx, ctx.tom, [ctx.ana.profileId]));
+    await ctx.notificationRepository.markAllRead(ctx.ana.profileId, new Date(ctx.clock.now));
+    ctx.clock.now += MINUTE;
+    await ctx.events.publish(expenseAdded(ctx, ctx.tom, [ctx.ana.profileId]));
+    expect((await mine(ctx, ctx.ana, "expense_added"))[0]?.readAt).toBeNull();
+  });
+
+  it("another author or a gap over the window gives a separate notice", async () => {
+    const ctx = await setup();
+    await ctx.join(ctx.tom);
+    await ctx.join(ctx.lia);
+    await ctx.events.publish(expenseAdded(ctx, ctx.tom, [ctx.ana.profileId]));
+    await ctx.events.publish(expenseAdded(ctx, ctx.lia, [ctx.ana.profileId]));
+    ctx.clock.now += 31 * MINUTE;
+    await ctx.events.publish(expenseAdded(ctx, ctx.tom, [ctx.ana.profileId]));
+    expect(await mine(ctx, ctx.ana, "expense_added")).toHaveLength(3);
+  });
+
+  it("a PaymentReminded reaches only the debtor, with the creditor and the sender", async () => {
+    const ctx = await setup();
+    await ctx.join(ctx.tom);
+    await ctx.join(ctx.lia);
+    const event: PaymentReminded = {
+      type: "gastos.PaymentReminded",
+      occurredAt: new Date(ctx.clock.now),
+      tripId: ctx.trip.id,
+      tripName: "Japón",
+      debtorProfileId: ctx.tom.profileId,
+      creditorName: "Ana",
+      creditorProfileId: ctx.ana.profileId,
+      amount: { amountMinor: 1800, currency: "EUR" },
+      actorProfileId: ctx.lia.profileId,
+      actorName: "Lía",
+    };
+    await ctx.events.publish(event);
+    expect(await mine(ctx, ctx.ana, "payment_reminder")).toEqual([]);
+    expect(await mine(ctx, ctx.lia, "payment_reminder")).toEqual([]);
+    expect((await ctx.feed(ctx.tom)).items.filter((n) => n.type === "payment_reminder")).toEqual([
+      expect.objectContaining({
+        type: "payment_reminder",
+        actorName: "Lía",
+        detail: {
+          text: null,
+          amount: { amountMinor: 1800, currency: "EUR" },
+          count: null,
+          subjectName: "Ana",
+        },
+      }),
+    ]);
+  });
+
+  describe("GuestClaimed", () => {
+    const claimed = (ctx: Ctx): GuestClaimed => ({
+      type: "grupo.GuestClaimed",
+      occurredAt: new Date(ctx.clock.now),
+      tripId: ctx.trip.id,
+      tripName: "Japón",
+      actorProfileId: ctx.lia.profileId,
+      organizerProfileId: ctx.ana.profileId,
+      guestName: "Luis",
+      memberProfileId: ctx.lia.profileId,
+    });
+
+    it("tells the organizer which sheet was claimed and the rest of the group who joined", async () => {
+      const ctx = await setup();
+      await ctx.join(ctx.tom);
+      await ctx.join(ctx.lia);
+      const joinedBefore = {
+        ana: (await mine(ctx, ctx.ana, "member_joined")).length,
+        tom: (await mine(ctx, ctx.tom, "member_joined")).length,
+      };
+      await ctx.events.publish(claimed(ctx));
+      const forAna = await mine(ctx, ctx.ana, "guest_claimed");
+      expect(forAna).toEqual([
+        expect.objectContaining({
+          actorName: "Lía",
+          detail: { text: null, amount: null, count: null, subjectName: "Luis" },
+        }),
+      ]);
+      // El organizador no recibe además el «se unió»; el resto del grupo sí.
+      expect(await mine(ctx, ctx.ana, "member_joined")).toHaveLength(joinedBefore.ana);
+      const forTom = await mine(ctx, ctx.tom, "member_joined");
+      expect(forTom).toHaveLength(joinedBefore.tom + 1);
+      expect(forTom).toContainEqual(
+        expect.objectContaining({
+          actorName: "Lía",
+          detail: null,
+          createdAt: new Date(ctx.clock.now),
+        }),
+      );
+      expect(await mine(ctx, ctx.lia, "guest_claimed")).toEqual([]);
+      expect(await mine(ctx, ctx.tom, "guest_claimed")).toEqual([]);
+    });
+
+    it("with only the organizer and the joiner, nobody else gets a joined notice", async () => {
+      const ctx = await setup();
+      await ctx.join(ctx.lia);
+      const before = (await mine(ctx, ctx.ana, "member_joined")).length;
+      await ctx.events.publish(claimed(ctx));
+      expect(await mine(ctx, ctx.ana, "member_joined")).toHaveLength(before);
+      expect(await mine(ctx, ctx.ana, "guest_claimed")).toHaveLength(1);
+    });
+  });
+
+  it("deleting the creditor's account anonymizes the name in the reminder the debtor holds", async () => {
+    const ctx = await setup();
+    await ctx.join(ctx.tom);
+    const reminded: PaymentReminded = {
+      type: "gastos.PaymentReminded",
+      occurredAt: new Date(ctx.clock.now),
+      tripId: ctx.trip.id,
+      tripName: "Japón",
+      debtorProfileId: ctx.tom.profileId,
+      creditorName: "Ana",
+      creditorProfileId: ctx.ana.profileId,
+      amount: { amountMinor: 700, currency: "EUR" },
+      actorProfileId: ctx.ana.profileId,
+      actorName: "Ana",
+    };
+    await ctx.events.publish(reminded);
+    const deleted: AccountDeleted = {
+      type: "identidad.AccountDeleted",
+      occurredAt: new Date(ctx.clock.now),
+      authId: "auth-ana",
+      profileId: ctx.ana.profileId,
+    };
+    await ctx.events.publish(deleted);
+    const seen = (await ctx.feed(ctx.tom)).items.filter((n) => n.type === "payment_reminder");
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.actorName).toBe("Antiguo miembro");
+    expect(seen[0]?.detail?.subjectName).toBe("Antiguo miembro");
+    expect(JSON.stringify(seen)).not.toContain("Ana");
+  });
+
+  it("deleting an account anonymizes it as actor of these notices", async () => {
+    const ctx = await setup();
+    await ctx.join(ctx.tom);
+    await ctx.events.publish(expenseAdded(ctx, ctx.tom, [ctx.ana.profileId]));
+    const reminded: PaymentReminded = {
+      type: "gastos.PaymentReminded",
+      occurredAt: new Date(ctx.clock.now),
+      tripId: ctx.trip.id,
+      tripName: "Japón",
+      debtorProfileId: ctx.ana.profileId,
+      creditorName: "Lía",
+      creditorProfileId: ctx.lia.profileId,
+      amount: { amountMinor: 500, currency: "EUR" },
+      actorProfileId: ctx.tom.profileId,
+      actorName: "Tomás",
+    };
+    await ctx.events.publish(reminded);
+    const taken: GuestClaimed = {
+      type: "grupo.GuestClaimed",
+      occurredAt: new Date(ctx.clock.now),
+      tripId: ctx.trip.id,
+      tripName: "Japón",
+      actorProfileId: ctx.tom.profileId,
+      organizerProfileId: ctx.ana.profileId,
+      guestName: "Luis",
+      memberProfileId: ctx.tom.profileId,
+    };
+    await ctx.events.publish(taken);
+    const deleted: AccountDeleted = {
+      type: "identidad.AccountDeleted",
+      occurredAt: new Date(ctx.clock.now),
+      authId: "auth-tom",
+      profileId: ctx.tom.profileId,
+    };
+    await ctx.events.publish(deleted);
+    const stored = (await ctx.notificationRepository.listReceivedBy(ctx.ana.profileId)).filter(
+      (n) => ["expense_added", "payment_reminder", "guest_claimed"].includes(n.type),
+    );
+    expect(stored.map((n) => n.type).sort()).toEqual([
+      "expense_added",
+      "guest_claimed",
+      "payment_reminder",
+    ]);
+    for (const n of stored) {
+      expect(n.actorName).toBe("Antiguo miembro");
+      expect(n.actorProfileId).toBeNull();
+    }
   });
 });
 

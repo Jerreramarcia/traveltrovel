@@ -1,5 +1,5 @@
 import { desc } from "drizzle-orm";
-import { index, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, jsonb, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const notificaciones = pgSchema("notificaciones");
 
@@ -17,6 +17,10 @@ export const notifications = notificaciones.table(
     actorName: text("actor_name"),
     // traveler | spender | viewer
     role: text("role"),
+    // { text, amount, count, subjectName } de los avisos de gastos y fichas; nulo en el resto.
+    detail: jsonb("detail"),
+    // La cuenta cuyo nombre va en `detail.subjectName`; solo para anonimizarlo al borrarla.
+    subjectProfileId: uuid("subject_profile_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     readAt: timestamp("read_at", { withTimezone: true }),
   },
@@ -27,5 +31,6 @@ export const notifications = notificaciones.table(
       desc(t.id),
     ),
     index("notifications_actor_idx").on(t.actorProfileId),
+    index("notifications_subject_idx").on(t.subjectProfileId),
   ],
 );

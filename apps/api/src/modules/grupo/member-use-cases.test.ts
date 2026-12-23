@@ -36,6 +36,7 @@ const TRIP: Trip = {
     ref: null,
   },
   timeZone: "Asia/Tokyo",
+  currency: "EUR",
   startDate: "2026-10-14",
   endDate: "2026-10-17",
   archivedAt: null,
@@ -80,6 +81,7 @@ async function subject() {
       displayName: "Alguien",
       contact: null,
       role: "traveler",
+      claimedFromName: null,
       joinedAt: now(),
       leftAt: null,
       ...overrides,
@@ -119,14 +121,29 @@ describe("member use cases", () => {
 
       const list = await listTravelers(deps, ANA, TRIP_ID);
       expect(list.members).toEqual([
-        { participantId: ana.id, name: "Ana", role: "organizer", isMe: true, contact: null },
-        { participantId: tom.id, name: "Tomás", role: "traveler", isMe: false, contact: null },
+        {
+          participantId: ana.id,
+          name: "Ana",
+          role: "organizer",
+          isMe: true,
+          contact: null,
+          claimedFromName: null,
+        },
+        {
+          participantId: tom.id,
+          name: "Tomás",
+          role: "traveler",
+          isMe: false,
+          contact: null,
+          claimedFromName: null,
+        },
         {
           participantId: pepa.id,
           name: "Pepa",
           role: "guest",
           isMe: false,
           contact: "pepa@example.com",
+          claimedFromName: null,
         },
       ]);
       expect(list.pending).toEqual([

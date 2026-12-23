@@ -15,6 +15,7 @@ function trip(id: string, startDate: string): Trip {
     name: `Viaje ${id}`,
     destination: { name: "Kioto", address: null, lat: 35, lng: 135, source: "search", ref: null },
     timeZone: "Asia/Tokyo",
+    currency: "EUR",
     startDate,
     endDate: startDate,
     archivedAt: null,
@@ -51,6 +52,7 @@ describe("listTrips", () => {
     const deps = {
       repo,
       membership: spy,
+      expenses: { hasActivity: () => Promise.resolve(false) },
       events: createEventBus(),
       timeZones: new LocalTimeZoneLookup(),
       now: () => NOW,

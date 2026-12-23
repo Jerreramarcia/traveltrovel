@@ -24,6 +24,7 @@ import { currentProfile, requireProfile, type EnsureProfileDeps } from "../../pe
 import type { Stop } from "../domain/trip.js";
 import { registerTripExport } from "../application/trip-export.js";
 import { addStop, deleteStop, moveStopTo, updateStop } from "../application/stop-use-cases.js";
+import type { TripExpenses } from "../application/trip-expenses.js";
 import type { TripMembership } from "../application/trip-membership.js";
 import type { TripRepository } from "../application/trip-repository.js";
 import {
@@ -42,6 +43,8 @@ export type ViajesRoutesDeps = {
   repo: TripRepository;
   /** Quién es miembro de cada viaje y con qué rol (lo implementa `grupo`; se conecta en `app.ts`). */
   membership: TripMembership;
+  /** Si un viaje ya tiene gastos (lo implementa `gastos`; se conecta en `app.ts`). */
+  expenses: TripExpenses;
   timeZones: TimeZoneLookup;
   /** Calcula el traslado entre paradas consecutivas. */
   estimator: TravelTimeEstimator;
@@ -68,8 +71,7 @@ function summaryOf({ trip, status, role, stopCount }: TripOverview): TripSummary
     dayCount: daysBetween(trip.startDate, trip.endDate) + 1,
     stopCount,
     myRole: role,
-    // Se guardará por viaje al implementar la moneda del viaje (tarea de viajes).
-    currency: "EUR",
+    currency: trip.currency,
   };
 }
 
@@ -104,6 +106,7 @@ export function registerViajesRoutes(app: OpenAPIHono, deps: ViajesRoutesDeps): 
   const useCaseDeps = {
     repo: deps.repo,
     membership: deps.membership,
+    expenses: deps.expenses,
     events: deps.events,
     timeZones: deps.timeZones,
     estimator: deps.estimator,
@@ -120,11 +123,12 @@ export function registerViajesRoutes(app: OpenAPIHono, deps: ViajesRoutesDeps): 
   });
 
   app.openapi(createTripRoute, async (c) => {
-    const { created, ...details } = await createTrip(
-      useCaseDeps,
-      currentProfile(c).id,
-      c.req.valid("json"),
-    );
+    const profile = currentProfile(c);
+    const input = c.req.valid("json");
+    const { created, ...details } = await createTrip(useCaseDeps, profile.id, {
+      ...input,
+      currency: input.currency ?? profile.currency,
+    });
     return c.json(tripOf(details), created ? 201 : 200);
   });
 

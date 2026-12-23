@@ -12,13 +12,25 @@ import {
   type TimeZoneLookup,
   type TravelTimeEstimator,
 } from "./modules/lugares/index.js";
-import { registerViajesRoutes, type TripRepository } from "./modules/viajes/index.js";
+import {
+  registerViajesRoutes,
+  type TripExpenses,
+  type TripRepository,
+} from "./modules/viajes/index.js";
 import {
   createTripMembership,
   newInvitationToken,
   registerGrupoRoutes,
   type GroupRepository,
 } from "./modules/grupo/index.js";
+import {
+  createTripExpenses,
+  registerGastosRoutes,
+  type ExchangeRates,
+  type ReceiptOcr,
+  type ExpenseRepository,
+  type TripParticipants,
+} from "./modules/gastos/index.js";
 import {
   registerNotificacionesRoutes,
   type NotificationRepository,
@@ -53,6 +65,11 @@ export type AppDeps = {
   groupRepository: GroupRepository;
   notificationRepository: NotificationRepository;
   timeZones: TimeZoneLookup;
+  expenseRepository: ExpenseRepository;
+  exchangeRates: ExchangeRates;
+  receiptOcr: ReceiptOcr;
+  /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
+  tripExpenses?: TripExpenses;
   /** Reloj en ms; solo lo sustituyen los tests. */
   now?: () => number;
 };
@@ -144,6 +161,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
     membership,
+    expenses: deps.tripExpenses ?? createTripExpenses(deps.expenseRepository),
     timeZones: deps.timeZones,
     estimator: deps.travelEstimator,
     auth: deps.auth,
@@ -166,6 +184,8 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     logger: deps.logger,
     deleteTrip: async (tripId) => {
       await deps.tripRepository.delete(tripId);
+      // Un viaje que se borra al borrar una cuenta no pasa por `TripDeleted`: sus gastos, aquí.
+      await deps.expenseRepository.deleteTripData(tripId);
     },
     ownedTripIds: (profileId) => deps.tripRepository.listIdsByOwner(profileId),
     rateLimiter: deps.rateLimiter,
@@ -177,6 +197,39 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     inviteBaseUrl: deps.config.inviteBaseUrl,
     newId,
     newToken: () => newInvitationToken((n) => crypto.getRandomValues(new Uint8Array(n))),
+    now,
+  });
+  // `gastos` pregunta por las personas y el viaje por este puerto; nunca importa `grupo` ni `viajes`.
+  const tripParticipants: TripParticipants = {
+    roleOf: (tripId, profileId) => membership.roleOf(tripId, profileId),
+    list: async (tripId) =>
+      (await membership.participantsOf(tripId)).map((p) => ({
+        id: p.id,
+        profileId: p.profileId,
+        name: p.displayName,
+        role: p.role,
+        joinedAt: p.joinedAt,
+        leftAt: p.leftAt,
+      })),
+    tripInfo: async (tripId) => {
+      const trip = await deps.tripRepository.findById(tripId);
+      return trip ? { name: trip.name, currency: trip.currency } : null;
+    },
+    participantIdsOf: async (profileId) =>
+      (await deps.groupRepository.listParticipationsOf(profileId)).map((p) => p.id),
+  };
+  // Después de `viajes`: sus rutas cuelgan de su middleware de sesión y perfil.
+  registerGastosRoutes(app, {
+    repo: deps.expenseRepository,
+    participants: tripParticipants,
+    rates: deps.exchangeRates,
+    receiptOcr: deps.receiptOcr,
+    receiptReadsPerDay: deps.config.receiptReadsPerDay,
+    events: deps.events,
+    dataExport,
+    logger: deps.logger,
+    rateLimiter: deps.rateLimiter,
+    newId,
     now,
   });
   // Después de `grupo` y `viajes`: sus suscriptores van detrás de los de borrado de cuenta y viaje.
