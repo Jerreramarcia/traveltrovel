@@ -1,5 +1,6 @@
 // Reglas de campo en zod puro (sin @hono/zod-openapi): la app móvil las importa
 // desde "@app/contracts/schemas" para validar formularios con las mismas reglas.
+import { CURRENCIES } from "@app/shared";
 import { z } from "zod";
 
 export const EmailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
@@ -28,7 +29,7 @@ export const LANGUAGES = ["es", "en", "pt", "fr", "de", "it"] as const;
 export const LanguageSchema = z.enum(LANGUAGES);
 export type Language = z.infer<typeof LanguageSchema>;
 
-export const CURRENCIES = ["EUR", "USD", "GBP", "JPY"] as const;
+export { CURRENCIES };
 export const CurrencySchema = z.enum(CURRENCIES);
 export type Currency = z.infer<typeof CurrencySchema>;
 

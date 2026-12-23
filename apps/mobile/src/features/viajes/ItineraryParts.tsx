@@ -1,9 +1,10 @@
+import { formatMoney } from "@app/shared";
 import { colors, controlHeight, radius, SegmentedTabs, spacing, Text, typography } from "@app/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import type { Stop, Trip } from "./api";
-import { formatDuration, formatMoney, formatTravel } from "./format";
+import { formatDuration, formatTravel } from "./format";
 import { tripPhase } from "./tripDates";
 
 /** Día con el que abre el itinerario: el de hoy si el viaje está en curso (reloj del destino), si no el 1. */

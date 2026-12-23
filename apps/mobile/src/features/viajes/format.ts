@@ -1,25 +1,9 @@
-import { MINOR_UNITS, type Money } from "@app/shared";
-
-// Formato fijo en español, sin `Intl` (en Hermes no es fiable): coma decimal y símbolo detrás.
-
-const SYMBOLS: Record<Money["currency"], string> = { EUR: "€", USD: "US$", GBP: "£", JPY: "¥" };
+// Formato fijo en español, sin `Intl` (en Hermes no es fiable). El de los importes está en `@app/shared`.
 
 /** Por encima de esta distancia el traslado se muestra solo como distancia. */
 const WALK_MINUTES_LIMIT_METERS = 3000;
 
 const withComma = (value: string) => value.replace(".", ",");
-
-/** El número de un importe, sin símbolo: `12,50`, `6`, `3000`. */
-export function formatAmount({ amountMinor, currency }: Money): string {
-  const decimals = MINOR_UNITS[currency];
-  const major = amountMinor / 10 ** decimals;
-  return withComma(Number.isInteger(major) ? String(major) : major.toFixed(decimals));
-}
-
-/** `12,50 €`, `6 €`, `3000 ¥`, `9,99 US$`. */
-export function formatMoney(money: Money): string {
-  return `${formatAmount(money)} ${SYMBOLS[money.currency]}`;
-}
 
 /** `≈ 1,2 km · 15 min a pie`; por encima de 3 km solo `≈ 5,4 km`. */
 export function formatTravel(

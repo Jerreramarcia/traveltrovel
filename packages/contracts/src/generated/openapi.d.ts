@@ -3371,7 +3371,7 @@ export interface components {
             /** @enum {string} */
             language: "es" | "en" | "pt" | "fr" | "de" | "it";
             /** @enum {string} */
-            currency: "EUR" | "USD" | "GBP" | "JPY";
+            currency: "EUR" | "USD" | "GBP" | "JPY" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "ISK" | "KRW" | "MXN" | "MYR" | "NOK" | "NZD" | "PHP" | "PLN" | "RON" | "SEK" | "SGD" | "THB" | "TRY" | "ZAR";
             onboardingCompleted: boolean;
             preferences: {
                 /** @default [] */
@@ -3431,7 +3431,7 @@ export interface components {
             /** @enum {string} */
             language?: "es" | "en" | "pt" | "fr" | "de" | "it";
             /** @enum {string} */
-            currency?: "EUR" | "USD" | "GBP" | "JPY";
+            currency?: "EUR" | "USD" | "GBP" | "JPY" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "ISK" | "KRW" | "MXN" | "MYR" | "NOK" | "NZD" | "PHP" | "PLN" | "RON" | "SEK" | "SGD" | "THB" | "TRY" | "ZAR";
             /** @enum {boolean} */
             onboardingCompleted?: true;
             preferences?: {
@@ -3632,7 +3632,7 @@ export interface components {
             estimatedCost: {
                 amountMinor: number;
                 /** @enum {string} */
-                currency: "EUR" | "USD" | "GBP" | "JPY";
+                currency: "EUR" | "USD" | "GBP" | "JPY" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "ISK" | "KRW" | "MXN" | "MYR" | "NOK" | "NZD" | "PHP" | "PLN" | "RON" | "SEK" | "SGD" | "THB" | "TRY" | "ZAR";
             } | null;
             notes: string | null;
             travelFromPrevious: components["schemas"]["Travel"] | null;
@@ -3662,7 +3662,7 @@ export interface components {
             estimatedCost?: {
                 amountMinor: number;
                 /** @enum {string} */
-                currency: "EUR" | "USD" | "GBP" | "JPY";
+                currency: "EUR" | "USD" | "GBP" | "JPY" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "ISK" | "KRW" | "MXN" | "MYR" | "NOK" | "NZD" | "PHP" | "PLN" | "RON" | "SEK" | "SGD" | "THB" | "TRY" | "ZAR";
             } | null;
             notes?: string | null;
             /** Format: uuid */
@@ -3676,7 +3676,7 @@ export interface components {
             estimatedCost?: {
                 amountMinor: number;
                 /** @enum {string} */
-                currency: "EUR" | "USD" | "GBP" | "JPY";
+                currency: "EUR" | "USD" | "GBP" | "JPY" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "ISK" | "KRW" | "MXN" | "MYR" | "NOK" | "NZD" | "PHP" | "PLN" | "RON" | "SEK" | "SGD" | "THB" | "TRY" | "ZAR";
             } | null;
             notes?: string | null;
         };

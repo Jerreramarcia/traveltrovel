@@ -1,4 +1,4 @@
-import { formatDuration, formatMoney, formatStopTime, formatTravel } from "./format";
+import { formatDuration, formatStopTime, formatTravel } from "./format";
 
 describe("formatTravel", () => {
   it("keeps the minutes above 3 km when asked to (Hoy)", () => {
@@ -18,19 +18,6 @@ describe("formatTravel", () => {
   });
   it("uses metres under a kilometre", () => {
     expect(formatTravel({ distanceMeters: 450, minutes: 7 })).toBe("≈ 450 m · 7 min a pie");
-  });
-});
-
-describe("formatMoney", () => {
-  it.each([
-    [{ amountMinor: 1250, currency: "EUR" as const }, "12,50 €"],
-    [{ amountMinor: 600, currency: "EUR" as const }, "6 €"],
-    [{ amountMinor: 3000, currency: "JPY" as const }, "3000 ¥"],
-    [{ amountMinor: 999, currency: "USD" as const }, "9,99 US$"],
-    [{ amountMinor: 1205, currency: "GBP" as const }, "12,05 £"],
-    [{ amountMinor: 0, currency: "EUR" as const }, "0 €"],
-  ])("formats %j as %s", (money, expected) => {
-    expect(formatMoney(money)).toBe(expected);
   });
 });
 

@@ -1,8 +1,9 @@
 export const LANGUAGES = ["es", "en", "pt", "fr", "de", "it"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-export const CURRENCIES = ["EUR", "USD", "GBP", "JPY"] as const;
-export type Currency = (typeof CURRENCIES)[number];
+import type { Currency } from "@app/shared";
+
+export { CURRENCIES, type Currency } from "@app/shared";
 
 export type Preferences = {
   interests: string[];

@@ -1,5 +1,5 @@
 import { StopFieldsSchema } from "@app/contracts/schemas";
-import { MINOR_UNITS, type Currency, type Money } from "@app/shared";
+import { parseAmount, type Currency, type Money } from "@app/shared";
 
 export type StopFieldsInput = {
   startTime: string;
@@ -23,15 +23,10 @@ export type ParsedStopFields =
   | { ok: true; value: StopFieldsValue }
   | { ok: false; errors: Partial<Record<StopFieldName, true>> };
 
-/** Convierte «12,50» en unidades menores según la divisa; `null` si no es un importe válido. */
+/** Convierte «12,50» o «1.800» en unidades menores; un coste de 0 es válido. `null` si no es un importe. */
 function parseCost(text: string, currency: Currency): number | null {
-  const decimals = MINOR_UNITS[currency];
-  const match = /^(\d+)(?:[.,](\d+))?$/.exec(text);
-  if (match === null) return null;
-  const [, whole = "", fraction = ""] = match;
-  if (fraction.length > decimals) return null;
-  const minor = Number(whole + fraction.padEnd(decimals, "0"));
-  return Number.isSafeInteger(minor) ? minor : null;
+  if (/^0+(?:[.,]0*)?$/.test(text)) return 0;
+  return parseAmount(text, currency);
 }
 
 const FIELD_OF = {

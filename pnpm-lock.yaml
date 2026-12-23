@@ -295,6 +295,9 @@ importers:
 
   packages/contracts:
     dependencies:
+      '@app/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@hono/zod-openapi':
         specifier: 1.6.4
         version: 1.6.4(hono@5.0.3)(zod@4.6.7)
@@ -311,9 +314,6 @@ importers:
       '@app/config':
         specifier: workspace:*
         version: link:../config
-      '@app/shared':
-        specifier: workspace:*
-        version: link:../shared
       eslint:
         specifier: 10.17.0
         version: 10.17.0(supports-color@10.2.2)

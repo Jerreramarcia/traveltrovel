@@ -1,4 +1,4 @@
-import type { Currency } from "@app/shared";
+import { formatAmount, type Currency } from "@app/shared";
 import { borderWidth, Button, colors, controlHeight, radius, spacing, typography } from "@app/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,13 +6,12 @@ import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, TextField } from "../../ui";
 import { useProfile } from "../perfil";
 import type { Place, Stop, StopPatch, Trip } from "./api";
-import { formatAmount } from "./format";
 import { DayTabs } from "./ItineraryParts";
 import { parseStopFields, type StopFieldName } from "./stopFields";
 import { useAddStop, useUpdateStop } from "./useTrips";
 import { uuidv7 } from "./uuid";
 
-const CURRENCIES: readonly Currency[] = ["EUR", "USD", "GBP", "JPY"];
+const QUICK_CURRENCIES: readonly Currency[] = ["EUR", "USD", "GBP", "JPY"];
 
 type StopFormProps = { trip: Trip; onSaved: () => void } & (
   | { place: Place; initialDay: number; stop?: undefined }
@@ -122,7 +121,10 @@ export function StopForm(props: StopFormProps) {
           error={fieldError("cost")}
         />
         <View accessibilityRole="radiogroup" style={styles.currencies}>
-          {CURRENCIES.map((code) => (
+          {(QUICK_CURRENCIES.includes(currency)
+            ? QUICK_CURRENCIES
+            : [...QUICK_CURRENCIES, currency]
+          ).map((code) => (
             <Pressable
               key={code}
               accessibilityRole="radio"

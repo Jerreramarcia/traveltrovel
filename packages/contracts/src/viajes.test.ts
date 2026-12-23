@@ -90,7 +90,7 @@ describe("StopCreateSchema", () => {
       ).toBe(false);
     }
     expect(
-      StopCreateSchema.safeParse({ ...stop, estimatedCost: { amountMinor: 1, currency: "CHF" } })
+      StopCreateSchema.safeParse({ ...stop, estimatedCost: { amountMinor: 1, currency: "BGN" } })
         .success,
     ).toBe(false);
     expect(StopCreateSchema.safeParse({ ...stop, notes: "x".repeat(1001) }).success).toBe(false);

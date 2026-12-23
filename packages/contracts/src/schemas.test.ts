@@ -45,7 +45,8 @@ describe("EmailSchema, LanguageSchema, CurrencySchema", () => {
     expect(LanguageSchema.safeParse("it").success).toBe(true);
     expect(LanguageSchema.safeParse("ja").success).toBe(false);
     expect(CurrencySchema.safeParse("JPY").success).toBe(true);
-    expect(CurrencySchema.safeParse("CHF").success).toBe(false);
+    expect(CurrencySchema.safeParse("CHF").success).toBe(true);
+    expect(CurrencySchema.safeParse("BGN").success).toBe(false);
   });
 });
 
