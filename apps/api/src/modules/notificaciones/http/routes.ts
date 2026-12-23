@@ -66,6 +66,7 @@ export function registerNotificacionesRoutes(
     tripName: n.tripName,
     actorName: n.actorName,
     role: n.role,
+    detail: null,
     createdAt: n.createdAt.toISOString(),
     read: n.readAt !== null,
   });

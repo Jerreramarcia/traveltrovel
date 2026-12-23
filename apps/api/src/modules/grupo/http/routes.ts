@@ -138,6 +138,8 @@ export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): vo
     role: t.role,
     isMe: t.isMe,
     contact: t.contact,
+    // Las fichas ocupadas se rellenan al implementar unir fichas (tarea de grupo).
+    claimedFromName: null,
   });
 
   const invitationOf = (i: Invitation): InvitationResponse => ({

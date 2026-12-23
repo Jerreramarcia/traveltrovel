@@ -3000,7 +3000,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AcceptInvitationBody"];
+                };
+            };
             responses: {
                 /** @description Te has unido al viaje */
                 200: {
@@ -3031,6 +3035,15 @@ export interface paths {
                 };
                 /** @description Token inventado */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description GUEST_ALREADY_CLAIMED */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3610,9 +3623,11 @@ export interface components {
             dayCount: number;
             stopCount: number;
             myRole: components["schemas"]["TripRole"];
+            /** @enum {string} */
+            currency: "EUR" | "USD" | "GBP" | "JPY" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "ISK" | "KRW" | "MXN" | "MYR" | "NOK" | "NZD" | "PHP" | "PLN" | "RON" | "SEK" | "SGD" | "THB" | "TRY" | "ZAR";
         };
         /** @enum {string} */
-        TripRole: "organizer" | "traveler" | "viewer";
+        TripRole: "organizer" | "traveler" | "spender" | "viewer";
         Trip: components["schemas"]["TripSummary"] & {
             days: {
                 dayNumber: number;
@@ -3644,6 +3659,8 @@ export interface components {
             startDate: string;
             /** Format: date */
             endDate: string;
+            /** @enum {string} */
+            currency?: "EUR" | "USD" | "GBP" | "JPY" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "ISK" | "KRW" | "MXN" | "MYR" | "NOK" | "NZD" | "PHP" | "PLN" | "RON" | "SEK" | "SGD" | "THB" | "TRY" | "ZAR";
             /** Format: uuid */
             id?: string;
         };
@@ -3654,6 +3671,8 @@ export interface components {
             startDate?: string;
             /** Format: date */
             endDate?: string;
+            /** @enum {string} */
+            currency?: "EUR" | "USD" | "GBP" | "JPY" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "ISK" | "KRW" | "MXN" | "MYR" | "NOK" | "NZD" | "PHP" | "PLN" | "RON" | "SEK" | "SGD" | "THB" | "TRY" | "ZAR";
         };
         StopCreate: {
             place: components["schemas"]["Place"];
@@ -3700,7 +3719,7 @@ export interface components {
             expiresAt: string;
         };
         /** @enum {string} */
-        InvitableRole: "traveler" | "viewer";
+        InvitableRole: "traveler" | "spender" | "viewer";
         InvitationLinkPut: {
             role: components["schemas"]["InvitableRole"];
         };
@@ -3724,9 +3743,10 @@ export interface components {
             participantId: string;
             name: string;
             /** @enum {string} */
-            role: "organizer" | "traveler" | "viewer" | "guest";
+            role: "organizer" | "traveler" | "spender" | "viewer" | "guest";
             isMe: boolean;
             contact: string | null;
+            claimedFromName: string | null;
         };
         UncountedTravelerCreate: {
             name: string;
@@ -3757,6 +3777,10 @@ export interface components {
             /** Format: uuid */
             tripId: string;
         };
+        AcceptInvitationBody: {
+            /** Format: uuid */
+            claimGuestId?: string;
+        };
         NotificationPage: {
             items: components["schemas"]["Notification"][];
             nextCursor: string | null;
@@ -3765,15 +3789,26 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            type: "member_joined" | "member_left" | "organizer_changed" | "role_changed" | "plan_changed" | "trip_deleted" | "invitation_declined";
+            type: "member_joined" | "member_left" | "organizer_changed" | "role_changed" | "plan_changed" | "trip_deleted" | "invitation_declined" | "expense_added" | "payment_reminder" | "guest_claimed";
             /** Format: uuid */
             tripId: string | null;
             tripName: string;
             actorName: string | null;
             role: components["schemas"]["InvitableRole"] | null;
+            detail: components["schemas"]["NotificationDetail"] | null;
             /** Format: date-time */
             createdAt: string;
             read: boolean;
+        };
+        NotificationDetail: {
+            text: string | null;
+            amount: {
+                amountMinor: number;
+                /** @enum {string} */
+                currency: "EUR" | "USD" | "GBP" | "JPY" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "ISK" | "KRW" | "MXN" | "MYR" | "NOK" | "NZD" | "PHP" | "PLN" | "RON" | "SEK" | "SGD" | "THB" | "TRY" | "ZAR";
+            } | null;
+            count: number | null;
+            subjectName: string | null;
         };
         UnreadCount: {
             count: number;

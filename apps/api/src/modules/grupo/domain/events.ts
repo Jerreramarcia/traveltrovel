@@ -14,7 +14,7 @@ export type OrganizerChanged = GroupEventBase & {
 export type RoleChanged = GroupEventBase & {
   type: "grupo.RoleChanged";
   targetProfileId: string;
-  role: "organizer" | "traveler" | "viewer";
+  role: "organizer" | "traveler" | "spender" | "viewer";
 };
 export type InvitationDeclined = GroupEventBase & {
   type: "grupo.InvitationDeclined";

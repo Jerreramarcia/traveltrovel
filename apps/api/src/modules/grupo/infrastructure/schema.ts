@@ -16,7 +16,7 @@ export const participants = grupo.table(
     profileId: uuid("profile_id"),
     displayName: text("display_name").notNull(),
     contact: text("contact"),
-    // organizer | traveler | viewer | guest: lo valida la capa de aplicación.
+    // organizer | traveler | spender | viewer | guest: lo valida la capa de aplicación.
     role: text("role").notNull(),
     joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
     leftAt: timestamp("left_at", { withTimezone: true }),
@@ -39,7 +39,7 @@ export const invitations = grupo.table(
     tripId: uuid("trip_id").notNull(),
     // link | personal
     kind: text("kind").notNull(),
-    // traveler | viewer
+    // traveler | spender | viewer
     role: text("role").notNull(),
     inviteeName: text("invitee_name"),
     token: text("token").notNull(),

@@ -1,5 +1,5 @@
 /** Rol de una persona con cuenta en un viaje. */
-export type TripRole = "organizer" | "traveler" | "viewer";
+export type TripRole = "organizer" | "traveler" | "spender" | "viewer";
 
 /**
  * Puerto por el que `viajes` pregunta quién es miembro de un viaje y con qué rol. Lo implementa

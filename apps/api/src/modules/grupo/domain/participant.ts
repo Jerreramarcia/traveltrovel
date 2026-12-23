@@ -1,4 +1,4 @@
-export type ParticipantRole = "organizer" | "traveler" | "viewer" | "guest";
+export type ParticipantRole = "organizer" | "traveler" | "spender" | "viewer" | "guest";
 /** Roles de quien tiene cuenta: «guest» es una persona sin cuenta. */
 export type MemberRole = Exclude<ParticipantRole, "guest">;
 

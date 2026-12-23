@@ -4,7 +4,7 @@ export type Invitation = {
   id: string;
   tripId: string;
   kind: "link" | "personal";
-  role: "traveler" | "viewer";
+  role: "traveler" | "spender" | "viewer";
   inviteeName: string | null;
   token: string;
   createdBy: string;

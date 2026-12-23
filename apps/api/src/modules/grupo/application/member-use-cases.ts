@@ -39,7 +39,7 @@ export type PendingInvitationView = {
 };
 
 /** Roles que el organizador puede dar a un miembro con cuenta. */
-export type AssignableRole = "traveler" | "viewer";
+export type AssignableRole = "traveler" | "spender" | "viewer";
 
 /** Acceso al viaje según el rol (404 si no es miembro activo, 403 si no basta). */
 const access = (deps: MemberDeps, profileId: string, tripId: string, action: TripAction) =>
@@ -162,7 +162,7 @@ export async function removeGuest(
   await deps.repo.markParticipantLeft(p.id, deps.now(), ["guest"]);
 }
 
-/** Cambia el rol de un miembro con cuenta entre `traveler` y `viewer`. Solo el organizador. */
+/** Cambia el rol de un miembro con cuenta entre `traveler`, `spender` y `viewer`. Solo el organizador. */
 export async function changeRole(
   deps: MemberDeps,
   profileId: string,
@@ -176,7 +176,7 @@ export async function changeRole(
   if (p.role === "organizer" || p.role === "guest" || p.profileId === null) throw forbidden();
   if (p.role === role) return travelerOf(p, profileId, true);
   // Condicional: si salió entretanto no vuelve, y a quien acaban de nombrar organizador no se le baja.
-  if (!(await deps.repo.updateParticipantRole(p.id, role, ["traveler", "viewer"]))) {
+  if (!(await deps.repo.updateParticipantRole(p.id, role, ["traveler", "spender", "viewer"]))) {
     const fresh = await deps.repo.findParticipant(p.id);
     if (!fresh || fresh.leftAt !== null) throw notFound();
     throw forbidden();
@@ -244,7 +244,7 @@ async function leaveAsMember(leaving: Leaving): Promise<LeaveOutcome> {
   const me = await deps.repo.findParticipantByProfile(tripId, profileId);
   // Otra petición ya le sacó (doble toque): nada que hacer ni que avisar.
   if (!me || me.leftAt !== null) return { kind: "none" };
-  if (await deps.repo.markParticipantLeft(me.id, now, ["traveler", "viewer"])) {
+  if (await deps.repo.markParticipantLeft(me.id, now, ["traveler", "spender", "viewer"])) {
     return { kind: "left" };
   }
   // No salió: o ya había salido, o le acaban de nombrar organizador y tiene que pasar el cargo.

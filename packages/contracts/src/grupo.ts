@@ -5,7 +5,9 @@ export const INVITATION_TTL_DAYS = 7;
 // 16 bytes aleatorios en base64url: 22 caracteres.
 export const INVITATION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
-export const InvitableRoleSchema = z.enum(["traveler", "viewer"]).openapi("InvitableRole");
+export const InvitableRoleSchema = z
+  .enum(["traveler", "spender", "viewer"])
+  .openapi("InvitableRole");
 export type InvitableRole = z.infer<typeof InvitableRoleSchema>;
 
 const PersonNameSchema = z.string().trim().min(1).max(60);
@@ -43,10 +45,13 @@ export const TravelerSchema = z
   .object({
     participantId: z.uuid(),
     name: z.string(),
-    role: z.enum(["organizer", "traveler", "viewer", "guest"]),
+    role: z.enum(["organizer", "traveler", "spender", "viewer", "guest"]),
     isMe: z.boolean(),
     // Solo lo ve el organizador; para los demás es null.
     contact: z.string().nullable(),
+    // Nombre de la ficha sin cuenta que esta persona ocupó al unirse. Solo lo ve el organizador;
+    // para los demás es null.
+    claimedFromName: z.string().nullable(),
   })
   .openapi("Traveler");
 export type Traveler = z.infer<typeof TravelerSchema>;
@@ -95,6 +100,16 @@ export const AcceptedInvitationSchema = z
   .object({ tripId: z.uuid() })
   .openapi("AcceptedInvitation");
 export type AcceptedInvitation = z.infer<typeof AcceptedInvitationSchema>;
+
+export const AcceptInvitationBodySchema = z
+  .object({ claimGuestId: z.uuid().optional() })
+  .openapi("AcceptInvitationBody");
+export type AcceptInvitationBody = z.infer<typeof AcceptInvitationBodySchema>;
+
+export const ClaimableGuestsSchema = z
+  .object({ guests: z.array(z.object({ id: z.uuid(), displayName: z.string() })) })
+  .openapi("ClaimableGuests");
+export type ClaimableGuests = z.infer<typeof ClaimableGuestsSchema>;
 
 export const InvitationTokenParamsSchema = z.object({
   token: z.string().regex(INVITATION_TOKEN_PATTERN),
@@ -284,12 +299,17 @@ export const acceptInvitationRoute = createRoute({
   method: "post",
   path: "/v1/invitaciones/{token}/aceptar",
   security: bearer,
-  request: { params: InvitationTokenParamsSchema },
+  // El cuerpo es opcional: sin él te unes como persona nueva.
+  request: {
+    params: InvitationTokenParamsSchema,
+    body: { content: json(AcceptInvitationBodySchema), required: false },
+  },
   responses: {
     200: { content: json(AcceptedInvitationSchema), description: "Te has unido al viaje" },
     400: invalid,
     401: unauthenticated,
     404: { content: errorContent, description: "Token inventado" },
+    409: { content: errorContent, description: "GUEST_ALREADY_CLAIMED" },
     410: { content: errorContent, description: "INVITATION_EXPIRED" },
     429: rateLimited,
   },
@@ -305,5 +325,37 @@ export const declineInvitationRoute = createRoute({
     404: { content: errorContent, description: "Token inventado" },
     410: { content: errorContent, description: "INVITATION_EXPIRED" },
     429: rateLimited,
+  },
+});
+
+export const listClaimableGuestsRoute = createRoute({
+  method: "get",
+  path: "/v1/invitaciones/{token}/sin-cuenta",
+  security: bearer,
+  request: { params: InvitationTokenParamsSchema },
+  responses: {
+    200: {
+      content: json(ClaimableGuestsSchema),
+      description: "Fichas sin cuenta que se pueden ocupar",
+    },
+    400: invalid,
+    401: unauthenticated,
+    404: { content: errorContent, description: "Token inventado" },
+    410: { content: errorContent, description: "INVITATION_EXPIRED" },
+    429: rateLimited,
+  },
+});
+
+export const undoClaimRoute = createRoute({
+  method: "post",
+  path: "/v1/viajes/{tripId}/viajeros/{participantId}/deshacer-union",
+  security: bearer,
+  request: { params: ParticipantParamsSchema },
+  responses: {
+    200: { content: json(TravelerSchema), description: "Ficha sin cuenta restaurada" },
+    400: invalid,
+    401: unauthenticated,
+    403: forbidden,
+    404: notFound,
   },
 });

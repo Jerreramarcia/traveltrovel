@@ -37,7 +37,7 @@ type Draft = {
   actorProfileId: string | null;
   /** Si no viene, se resuelve con `profileName(actorProfileId)`. */
   actorName?: string | null;
-  role?: "traveler" | "viewer" | null;
+  role?: "traveler" | "spender" | "viewer" | null;
   occurredAt: Date;
 };
 

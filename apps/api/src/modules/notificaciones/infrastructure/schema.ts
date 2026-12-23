@@ -15,7 +15,7 @@ export const notifications = notificaciones.table(
     tripName: text("trip_name").notNull(),
     actorProfileId: uuid("actor_profile_id"),
     actorName: text("actor_name"),
-    // traveler | viewer
+    // traveler | spender | viewer
     role: text("role"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     readAt: timestamp("read_at", { withTimezone: true }),

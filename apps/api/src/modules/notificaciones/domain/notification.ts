@@ -17,7 +17,7 @@ export type Notification = {
   actorProfileId: string | null;
   /** Se guarda tal cual al crear el aviso: no cambia si la persona cambia de nombre. */
   actorName: string | null;
-  role: "traveler" | "viewer" | null;
+  role: "traveler" | "spender" | "viewer" | null;
   createdAt: Date;
   readAt: Date | null;
 };

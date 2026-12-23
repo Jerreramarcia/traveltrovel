@@ -1189,6 +1189,41 @@
           },
           "myRole": {
             "$ref": "#/components/schemas/TripRole"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "GBP",
+              "JPY",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "ZAR"
+            ]
           }
         },
         "required": [
@@ -1202,7 +1237,8 @@
           "archived",
           "dayCount",
           "stopCount",
-          "myRole"
+          "myRole",
+          "currency"
         ]
       },
       "TripRole": {
@@ -1210,6 +1246,7 @@
         "enum": [
           "organizer",
           "traveler",
+          "spender",
           "viewer"
         ]
       },
@@ -1389,6 +1426,41 @@
             "type": "string",
             "format": "date"
           },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "GBP",
+              "JPY",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "ZAR"
+            ]
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -1419,6 +1491,41 @@
           "endDate": {
             "type": "string",
             "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "GBP",
+              "JPY",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "ZAR"
+            ]
           }
         }
       },
@@ -1685,6 +1792,7 @@
         "type": "string",
         "enum": [
           "traveler",
+          "spender",
           "viewer"
         ]
       },
@@ -1777,6 +1885,7 @@
             "enum": [
               "organizer",
               "traveler",
+              "spender",
               "viewer",
               "guest"
             ]
@@ -1789,6 +1898,12 @@
               "string",
               "null"
             ]
+          },
+          "claimedFromName": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1796,7 +1911,8 @@
           "name",
           "role",
           "isMe",
-          "contact"
+          "contact",
+          "claimedFromName"
         ]
       },
       "UncountedTravelerCreate": {
@@ -1898,6 +2014,15 @@
           "tripId"
         ]
       },
+      "AcceptInvitationBody": {
+        "type": "object",
+        "properties": {
+          "claimGuestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "NotificationPage": {
         "type": "object",
         "properties": {
@@ -1935,7 +2060,10 @@
               "role_changed",
               "plan_changed",
               "trip_deleted",
-              "invitation_declined"
+              "invitation_declined",
+              "expense_added",
+              "payment_reminder",
+              "guest_claimed"
             ]
           },
           "tripId": {
@@ -1964,6 +2092,16 @@
               }
             ]
           },
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1979,8 +2117,94 @@
           "tripName",
           "actorName",
           "role",
+          "detail",
           "createdAt",
           "read"
+        ]
+      },
+      "NotificationDetail": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "amountMinor": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000000
+                  },
+                  "currency": {
+                    "type": "string",
+                    "enum": [
+                      "EUR",
+                      "USD",
+                      "GBP",
+                      "JPY",
+                      "AUD",
+                      "BRL",
+                      "CAD",
+                      "CHF",
+                      "CNY",
+                      "CZK",
+                      "DKK",
+                      "HKD",
+                      "HUF",
+                      "IDR",
+                      "ILS",
+                      "INR",
+                      "ISK",
+                      "KRW",
+                      "MXN",
+                      "MYR",
+                      "NOK",
+                      "NZD",
+                      "PHP",
+                      "PLN",
+                      "RON",
+                      "SEK",
+                      "SGD",
+                      "THB",
+                      "TRY",
+                      "ZAR"
+                    ]
+                  }
+                },
+                "required": [
+                  "amountMinor",
+                  "currency"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "subjectName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "amount",
+          "count",
+          "subjectName"
         ]
       },
       "UnreadCount": {
@@ -4896,6 +5120,16 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInvitationBody"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Te has unido al viaje",
@@ -4929,6 +5163,16 @@
           },
           "404": {
             "description": "Token inventado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "GUEST_ALREADY_CLAIMED",
             "content": {
               "application/json": {
                 "schema": {

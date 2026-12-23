@@ -68,6 +68,8 @@ function summaryOf({ trip, status, role, stopCount }: TripOverview): TripSummary
     dayCount: daysBetween(trip.startDate, trip.endDate) + 1,
     stopCount,
     myRole: role,
+    // Se guardará por viaje al implementar la moneda del viaje (tarea de viajes).
+    currency: "EUR",
   };
 }
 

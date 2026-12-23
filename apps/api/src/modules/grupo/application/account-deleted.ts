@@ -126,7 +126,7 @@ async function decide(repo: GroupRepository, participantId: string, now: Date): 
   if (me.leftAt !== null) return { kind: "done" };
 
   if (me.role !== "organizer") {
-    if (await repo.markParticipantLeft(me.id, now, ["traveler", "viewer"])) {
+    if (await repo.markParticipantLeft(me.id, now, ["traveler", "spender", "viewer"])) {
       return { kind: "done" };
     }
     // Le acaban de nombrar organizador: se repite por la rama del organizador.
