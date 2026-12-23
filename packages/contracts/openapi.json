@@ -1825,15 +1825,12 @@
             ]
           },
           "role": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/InvitableRole"
               },
               {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": "null"
               }
             ]
           },

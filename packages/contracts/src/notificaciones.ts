@@ -21,7 +21,9 @@ export const NotificationSchema = z
     tripId: z.uuid().nullable(),
     tripName: z.string(),
     actorName: z.string().nullable(),
-    role: InvitableRoleSchema.nullable(),
+    // Unión y no `.nullable()`: con `.nullable()` sobre el componente `InvitableRole` sale
+    // `allOf` y el tipo generado pierde el null.
+    role: z.union([InvitableRoleSchema, z.null()]),
     createdAt: z.iso.datetime(),
     read: z.boolean(),
   })

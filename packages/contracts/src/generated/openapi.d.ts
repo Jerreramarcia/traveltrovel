@@ -3759,7 +3759,7 @@ export interface components {
             tripId: string | null;
             tripName: string;
             actorName: string | null;
-            role: components["schemas"]["InvitableRole"] & (string | null);
+            role: components["schemas"]["InvitableRole"] | null;
             /** Format: date-time */
             createdAt: string;
             read: boolean;
