@@ -88,6 +88,75 @@ describe("ExpensesOutboxSync", () => {
     expect(isActive?.()).toBe(false);
   });
 
+  describe("tras un 429", () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+    const rateLimited = async (retryAfter: number | undefined) => {
+      await act(async () => {
+        await Promise.resolve();
+        sync.mock.calls[0]?.[1]?.onRateLimited?.(retryAfter);
+      });
+    };
+
+    it("vuelve a enviar pasado Retry-After", async () => {
+      await renderSync();
+      await rateLimited(5);
+      sync.mockClear();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(4_999);
+      });
+      expect(sync).not.toHaveBeenCalled();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1);
+      });
+      expect(sync).toHaveBeenCalledTimes(1);
+    });
+
+    it("sin Retry-After, pasados 60 s", async () => {
+      await renderSync();
+      await rateLimited(undefined);
+      sync.mockClear();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(59_999);
+      });
+      expect(sync).not.toHaveBeenCalled();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1);
+      });
+      expect(sync).toHaveBeenCalledTimes(1);
+    });
+
+    it("al desmontar o al cerrar sesión, la reanudación se cancela", async () => {
+      const view = await render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ExpensesOutboxSync />
+        </QueryClientProvider>,
+      );
+      await rateLimited(5);
+      await view.unmount();
+      sync.mockClear();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(60_000);
+      });
+      expect(sync).not.toHaveBeenCalled();
+
+      await renderSync();
+      sync.mock.calls[0]?.[1]?.onRateLimited?.(5);
+      mockProfileId = null;
+      await setNetwork({ online: false });
+      await setNetwork({ online: true });
+      sync.mockClear();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(60_000);
+      });
+      expect(sync).not.toHaveBeenCalled();
+    });
+  });
+
   it("sin sesión no envía nada", async () => {
     mockProfileId = null;
     await renderSync();

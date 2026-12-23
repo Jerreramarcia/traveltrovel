@@ -108,7 +108,8 @@ describe("DeleteExpenseScreen", () => {
   });
 
   it("stays and says so when it cannot delete", async () => {
-    serve({ [`DELETE ${base}/gastos/${EXPENSE_ID}`]: () => apiError(500, "INTERNAL") });
+    // Un rechazo; un 5xx pudo llegar y va a la cola como enviado (useExpenses).
+    serve({ [`DELETE ${base}/gastos/${EXPENSE_ID}`]: () => apiError(403, "FORBIDDEN") });
     await renderApp(<DeleteExpenseScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);
     await fireEvent.press(await screen.findByRole("button", { name: "Eliminar gasto" }));
     expect(

@@ -228,6 +228,56 @@ describe("syncOutbox", () => {
     expect((await readOutbox(ME)).map((entry) => entry.status)).toEqual(["pending", "pending"]);
   });
 
+  it("un 408 o un 5xx pudo llegar al servidor: la entrada queda como enviada (attempted)", async () => {
+    for (const status of [408, 500, 502, 504]) {
+      await kv().clear();
+      forgetOutboxMemory();
+      await enqueue(ME, create(A));
+      installFakeApi({ [`POST ${base}/gastos`]: () => apiError(status, "X") });
+      await syncOutbox(ME);
+      expect(await readOutbox(ME)).toMatchObject([
+        { status: "pending", attempted: true, failures: 1 },
+      ]);
+    }
+  });
+
+  it("crear (502 tras llegar) y borrar sin red: no se anulan, manda el POST y luego el DELETE", async () => {
+    await enqueue(ME, create(A));
+    installFakeApi({ [`POST ${base}/gastos`]: () => apiError(502, "BAD_GATEWAY") });
+    await syncOutbox(ME);
+    await enqueue(ME, { tripId: TRIP_ID, kind: "deleteExpense", targetId: A, baseVersion: 1 });
+    expect(await readOutbox(ME)).toHaveLength(2);
+  });
+
+  it("un 429 se rechaza antes del caso de uso: ni attempted ni fallo, y avisa de cuándo reintentar", async () => {
+    await enqueue(ME, create(A));
+    installFakeApi({
+      [`POST ${base}/gastos`]: () =>
+        new Response(JSON.stringify({ error: { code: "RATE_LIMITED", message: "" } }), {
+          status: 429,
+          headers: { "Content-Type": "application/json", "Retry-After": "60" },
+        }),
+    });
+    const onRateLimited = jest.fn();
+    for (let attempt = 0; attempt < MAX_TRANSIENT_FAILURES + 2; attempt++) {
+      await syncOutbox(ME, { onRateLimited });
+    }
+    const [entry] = await readOutbox(ME);
+    expect(entry?.status).toBe("pending");
+    expect(entry?.failures).toBeUndefined();
+    expect(entry?.attempted).toBeUndefined();
+    expect(onRateLimited).toHaveBeenCalledTimes(MAX_TRANSIENT_FAILURES + 2);
+    expect(onRateLimited).toHaveBeenLastCalledWith(60);
+  });
+
+  it("un 429 sin Retry-After avisa sin segundos", async () => {
+    await enqueue(ME, create(A));
+    installFakeApi({ [`POST ${base}/gastos`]: () => apiError(429, "RATE_LIMITED") });
+    const onRateLimited = jest.fn();
+    await syncOutbox(ME, { onRateLimited });
+    expect(onRateLimited).toHaveBeenCalledWith(undefined);
+  });
+
   it("ID_CONFLICT de una creación nunca enviada queda rechazada", async () => {
     await enqueue(ME, create(A));
     installFakeApi({ [`POST ${base}/gastos`]: () => apiError(409, "ID_CONFLICT") });
