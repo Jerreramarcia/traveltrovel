@@ -40,6 +40,6 @@ export {
 export type { Place, Stop, Trip, TripSummary } from "./api";
 export { canEditPlan, isOrganizer } from "./roles";
 export { formatDateRange } from "./tripDates";
-export { WithTrip } from "./ui";
+export { TripScreen, WithTrip } from "./ui";
 export { createQueryClient } from "./queryClient";
 export { TripsCacheReset } from "./TripsCacheReset";

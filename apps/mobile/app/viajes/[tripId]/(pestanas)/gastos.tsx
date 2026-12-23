@@ -1,13 +1,12 @@
-import { useTranslation } from "react-i18next";
+import { useLocalSearchParams } from "expo-router";
+import { ExpensesScreen } from "../../../../src/features/gastos";
 import { PrivateScreen } from "../../../../src/features/perfil";
-import { AuthScreen } from "../../../../src/ui";
 
-// Marcador: la tarea 16 lo sustituye por la pantalla de Gastos.
 export default function Route() {
-  const { t } = useTranslation();
+  const { tripId } = useLocalSearchParams<{ tripId: string }>();
   return (
     <PrivateScreen>
-      <AuthScreen label={t("viajes.tabs.expenses")} title={t("viajes.tabs.expenses")} />
+      <ExpensesScreen tripId={tripId} />
     </PrivateScreen>
   );
 }

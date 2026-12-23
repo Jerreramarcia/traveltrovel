@@ -28,6 +28,7 @@ import {
   travelBetween,
   TRIP_IDS,
 } from "./fixtures";
+import { registerGastos } from "./gastos";
 
 // Servidor falso de la maqueta: enruta por "MÉTODO /v1/ruta/:param", guarda el estado en memoria
 // y responde con la forma de los esquemas de `@app/contracts`. No valida cuerpos: solo sirve
@@ -477,6 +478,16 @@ export function createMaquetaServer(
       return json(204);
     }),
   );
+
+  registerGastos({
+    route,
+    tripOr404,
+    membersOf: (trip) => groupOf(trip).members,
+    reply: json,
+    fail: errorResponse,
+    newId,
+    now,
+  });
 
   // Salir del viaje: desaparece de tu lista con su grupo. La maqueta no mira roles ni sucesor.
   route("POST /v1/viajes/:tripId/salir", ({ params }) =>

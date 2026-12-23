@@ -1,0 +1,102 @@
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import type { ApiResult } from "../../lib/apiResult";
+import { useSession } from "../identidad";
+import { ApiFailure } from "../viajes";
+import {
+  type Balances,
+  createSettlement,
+  deleteSettlement,
+  type ExpensesSummary,
+  getBalances,
+  getExpensesSummary,
+  getExpensesText,
+  remindDebt,
+  type ReminderInput,
+  type SettlementInput,
+} from "./api";
+
+/** Claves de la caché de los gastos de un viaje. */
+export const expensesSummaryKey = (tripId: string) => ["gastos", tripId, "resumen"] as const;
+export const expensesListKey = (tripId: string) => ["gastos", tripId, "lista"] as const;
+export const balancesKey = (tripId: string) => ["gastos", tripId, "saldos"] as const;
+
+function unwrap<T>(result: ApiResult<T>): T {
+  if (!result.ok) throw new ApiFailure(result);
+  return result.data;
+}
+
+/**
+ * Invalida el resumen, la lista y los saldos de un viaje: cualquier gasto o pago nuevo, editado o
+ * eliminado los cambia a todos.
+ */
+export async function invalidateTripExpenses(
+  queryClient: QueryClient,
+  tripId: string,
+): Promise<void> {
+  await queryClient.invalidateQueries({ queryKey: ["gastos", tripId] });
+}
+
+/** Zona IANA del móvil, con la que la API cuenta lo gastado «hoy». */
+export const deviceTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export function useExpensesSummary(tripId: string) {
+  const { status } = useSession();
+  return useQuery({
+    queryKey: expensesSummaryKey(tripId),
+    enabled: status === "signedIn",
+    queryFn: async (): Promise<ExpensesSummary> =>
+      unwrap(await getExpensesSummary(tripId, deviceTimeZone())),
+  });
+}
+
+export function useBalances(tripId: string) {
+  const { status } = useSession();
+  return useQuery({
+    queryKey: balancesKey(tripId),
+    enabled: status === "signedIn",
+    queryFn: async (): Promise<Balances> => unwrap(await getBalances(tripId)),
+  });
+}
+
+/** Ejecuta una llamada y, si va bien, invalida los gastos del viaje. */
+function useExpensesMutation<Args extends unknown[], T>(
+  tripId: string,
+  call: (...args: Args) => Promise<ApiResult<T>>,
+) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (...args: Args) => {
+      const result = await call(...args);
+      if (result.ok) await invalidateTripExpenses(queryClient, tripId);
+      return result;
+    },
+    [queryClient, tripId, call],
+  );
+}
+
+export function useCreateSettlement(tripId: string) {
+  const call = useCallback(
+    async (body: SettlementInput) => await createSettlement(tripId, body),
+    [tripId],
+  );
+  return useExpensesMutation(tripId, call);
+}
+
+export function useDeleteSettlement(tripId: string) {
+  const call = useCallback(
+    async (settlementId: string) => await deleteSettlement(tripId, settlementId),
+    [tripId],
+  );
+  return useExpensesMutation(tripId, call);
+}
+
+/** Recordar no cambia ningún saldo: no invalida nada. */
+export function useRemindDebt(tripId: string) {
+  return useCallback(async (body: ReminderInput) => await remindDebt(tripId, body), [tripId]);
+}
+
+/** Texto del resumen para compartir (se pide al pulsar «Exportar», no se guarda). */
+export function useExpensesText(tripId: string) {
+  return useCallback(async () => await getExpensesText(tripId), [tripId]);
+}

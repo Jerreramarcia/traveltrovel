@@ -25,6 +25,10 @@ const SHARED_LITERALS = new Set([
   "/v1/notificaciones",
   "/v1/viajes/{tripId}/viajeros",
   "/v1/viajes/{tripId}/invitaciones/enlace",
+  "/v1/viajes/{tripId}/gastos",
+  "/v1/viajes/{tripId}/saldos",
+  // Código de error del contrato que la app traduce a «Ya se lo recordaste hoy».
+  "REMINDER_TOO_SOON",
   // Tipos de aviso del contrato: la app pinta su texto e icono por tipo.
   "invitation_declined",
   "organizer_changed",

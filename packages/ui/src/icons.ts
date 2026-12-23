@@ -139,6 +139,15 @@ export const icons = {
     { type: "rect", x: 3, y: 6, width: 18, height: 13, rx: 3 },
     { type: "path", d: "M3 10h18M16 14h2" },
   ],
+  // Importe (el signo de la moneda partido por dos rayas) y pago con tarjeta o transferencia.
+  euro: [
+    { type: "path", d: "M17 6a7 7 0 1 0 0 12" },
+    { type: "path", d: "M4 10h9M4 14h9" },
+  ],
+  card: [
+    { type: "rect", x: 3, y: 6, width: 18, height: 12, rx: 2.5 },
+    { type: "path", d: "M3 10.5h18" },
+  ],
   copy: [
     { type: "rect", x: 8, y: 8, width: 12, height: 12, rx: 2 },
     { type: "path", d: "M4 16V6a2 2 0 0 1 2-2h10" },
