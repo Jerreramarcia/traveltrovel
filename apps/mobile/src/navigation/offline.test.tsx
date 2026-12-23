@@ -230,6 +230,7 @@ describe("un viaje guardado, con la red cortada", () => {
     expect(screen.getAllByText("Guardado")).not.toHaveLength(0);
     expect(await screen.findByText("Ryokan Gion")).toBeTruthy();
     expect(screen.getByText("Con conexión")).toBeTruthy();
+    expect(screen.getByText("Los gastos que añadas se sincronizarán al volver.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
     expect(screen.getByText(BANNER)).toBeTruthy();
   });

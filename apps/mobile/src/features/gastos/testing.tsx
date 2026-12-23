@@ -6,6 +6,7 @@ import { sessionFixture } from "../../lib/testing";
 import { SessionProvider } from "../identidad";
 import type { Trip } from "../viajes";
 import type { Balances, Expense, ExpensesSummary } from "./api";
+import { clearOutbox, readOutbox } from "./offline/outbox";
 
 // Utilidades de los tests de gastos. Requieren `jest.mock("../../lib/api")` y un almacén seguro
 // en memoria (`secureStoreMock`). Los datos son los del boceto de Saldos: 148,30 € en total, te
@@ -167,3 +168,14 @@ export async function renderApp(ui: ReactElement) {
   );
   return { ...view, client };
 }
+
+/** Cuenta de la sesión de prueba: dueña de la cola de cambios. */
+export const PROFILE_ID = sessionFixture().user.id;
+
+/** Vacía la cola de cambios de la cuenta de prueba (memoria y almacén). */
+export async function resetOutbox(): Promise<void> {
+  await clearOutbox(PROFILE_ID);
+}
+
+/** La cola de cambios de la cuenta de prueba. */
+export const outboxOf = () => readOutbox(PROFILE_ID);

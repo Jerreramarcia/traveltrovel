@@ -1,5 +1,6 @@
-import { colors, coverGradients, fonts, spacing, typography } from "@app/ui";
+import { colors, coverGradients, fonts, radius, spacing, typography } from "@app/ui";
 import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import type { BalancePerson, ExpenseCategory } from "./api";
 
@@ -45,6 +46,20 @@ export function SectionLabel({ text }: { text: string }) {
   );
 }
 
+/**
+ * «Provisional · N cambios sin enviar»: lo que se ve lo calculó el móvil con los cambios que aún
+ * esperan en la cola. Sin cambios no pinta nada.
+ */
+export function ProvisionalNote({ count }: { count: number }) {
+  const { t } = useTranslation();
+  if (count === 0) return null;
+  return (
+    <View style={styles.provisional}>
+      <NativeText style={styles.provisionalText}>{t("gastos.provisional", { count })}</NativeText>
+    </View>
+  );
+}
+
 /** Círculo de 48 con la inicial, el de la cabecera de Liquidar. */
 export function BigAvatar({ name }: { name: string }) {
   const initial = name.trim().charAt(0).toLocaleUpperCase("es") || "?";
@@ -74,6 +89,14 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     color: colors.textSecondary,
   },
+  provisional: {
+    alignSelf: "flex-start",
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.warningLight,
+  },
+  provisionalText: { ...typography.captionStrong, color: colors.warning },
   avatar: {
     width: spacing.xl * 2,
     height: spacing.xl * 2,

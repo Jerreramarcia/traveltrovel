@@ -178,7 +178,11 @@
     "legalSection": "LEGAL",
     "legal": "Términos y privacidad",
     "signOut": "Cerrar sesión",
-    "done": "Listo"
+    "done": "Listo",
+    "signOutWarning_one": "Tienes {{count}} cambio de gastos sin enviar. Si cierras sesión ahora, se perderá.",
+    "signOutWarning_other": "Tienes {{count}} cambios de gastos sin enviar. Si cierras sesión ahora, se perderán.",
+    "signOutAnyway": "Cerrar sesión igualmente",
+    "signOutCancel": "Cancelar"
   },
   "profile": {
     "title": "Perfil",
@@ -657,7 +661,8 @@
       "emptyBody": "Apunta lo que gastéis y la app calcula quién debe a quién.",
       "emptyViewer": "Cuando alguien apunte un gasto lo verás aquí.",
       "error": "No pudimos cargar los gastos.",
-      "help": "Ayuda de gastos y saldos"
+      "help": "Ayuda de gastos y saldos",
+      "unsent": "Sin enviar"
     },
     "balances": {
       "title": "Saldos del grupo",
@@ -772,9 +777,12 @@
         "label": "Lo que te cobraron ({{symbol}})",
         "invalid": "Escribe lo que te cobraron, mayor que 0.",
         "useDaily": "Usar el cambio del día",
-        "reset": "Hemos vuelto al cambio del día"
+        "reset": "Hemos vuelto al cambio del día",
+        "offline": "Sin conexión no tenemos el cambio de {{currency}}: escribe lo que te cobraron."
       },
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "changed": "Otra persona cambió este gasto mientras lo editabas. Lo tienes en «Cambios por revisar».",
+      "deleted": "Otra persona borró este gasto mientras lo editabas. Lo tienes en «Cambios por revisar»."
     },
     "detail": {
       "label": "Gasto",
@@ -803,7 +811,8 @@
       "lead": "{{description}} · {{amount}}. Los saldos del viaje se recalcularán.",
       "submit": "Eliminar gasto",
       "cancel": "Cancelar",
-      "error": "No pudimos eliminar el gasto. Inténtalo de nuevo."
+      "error": "No pudimos eliminar el gasto. Inténtalo de nuevo.",
+      "changed": "Otra persona cambió este gasto. Lo tienes en «Cambios por revisar» para decidir si lo borras igualmente."
     },
     "help": {
       "title": "Gastos y saldos",
@@ -839,7 +848,9 @@
       "unavailableBody": "Repítelo en un momento o escríbelo a mano.",
       "permissionTitle": "Necesitamos la cámara para escanear el ticket",
       "permissionBody": "Puedes elegir una foto de la galería o escribirlo a mano."
-    }
+    },
+    "provisional_one": "Provisional · {{count}} cambio sin enviar",
+    "provisional_other": "Provisional · {{count}} cambios sin enviar"
   },
   "grupo": {
     "roles": {
@@ -1264,7 +1275,8 @@
     "saved": "Guardado",
     "onlineOnly": {
       "title": "Con conexión",
-      "map": "El mapa en directo y las rutas a pie."
+      "map": "El mapa en directo y las rutas a pie.",
+      "expenses": "Los gastos que añadas se sincronizarán al volver."
     },
     "retry": "Reintentar"
   }

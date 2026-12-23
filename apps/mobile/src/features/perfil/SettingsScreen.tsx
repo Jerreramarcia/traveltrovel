@@ -1,13 +1,20 @@
-import { ListRow, ListSection } from "@app/ui";
+import { Button, colors, ListRow, ListSection, radius, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, Text as NativeText, View } from "react-native";
 import { useSession } from "../identidad";
 import { LANGUAGE_NAMES } from "./languages";
 import { SubScreen } from "./ui";
 import { useProfile } from "./useProfile";
 
-/** Ajustes. «Cobros y datos fiscales» y «Centro de ayuda» llegan en fases futuras. */
-export function SettingsScreen() {
+/**
+ * Ajustes. «Cobros y datos fiscales» y «Centro de ayuda» llegan en fases futuras. Con cambios de
+ * gastos sin enviar (`unsentChanges`, de la cola de la ruta), cerrar sesión avisa antes: si se
+ * confirma, se pierden.
+ */
+export function SettingsScreen({ unsentChanges = 0 }: { unsentChanges?: number }) {
+  const [confirming, setConfirming] = useState(false);
   const { t } = useTranslation();
   const router = useRouter();
   const session = useSession();
@@ -82,10 +89,42 @@ export function SettingsScreen() {
           tone="danger"
           label={t("settings.signOut")}
           onPress={() => {
-            void session.signOut();
+            if (unsentChanges > 0) setConfirming(true);
+            else void session.signOut();
           }}
         />
       </ListSection>
+      {confirming && unsentChanges > 0 ? (
+        <View style={styles.warning}>
+          <NativeText accessibilityRole="alert" style={styles.warningText}>
+            {t("settings.signOutWarning", { count: unsentChanges })}
+          </NativeText>
+          <Button
+            label={t("settings.signOutAnyway")}
+            variant="danger"
+            onPress={() => {
+              void session.signOut();
+            }}
+          />
+          <Button
+            label={t("settings.signOutCancel")}
+            variant="secondary"
+            onPress={() => {
+              setConfirming(false);
+            }}
+          />
+        </View>
+      ) : null}
     </SubScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  warning: {
+    gap: spacing.sm2,
+    padding: spacing.md2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.warningLight,
+  },
+  warningText: { ...typography.bodySmall, color: colors.warning },
+});

@@ -67,4 +67,23 @@ describe("SettingsScreen", () => {
     });
     expect(revokeSession).toHaveBeenCalledTimes(1);
   });
+
+  it("with unsent expense changes, warns before signing out and only signs out on confirm", async () => {
+    await renderApp(<SettingsScreen unsentChanges={2} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Cerrar sesión" }));
+    expect(
+      screen.getByText(
+        "Tienes 2 cambios de gastos sin enviar. Si cierras sesión ahora, se perderán.",
+      ),
+    ).toBeTruthy();
+    expect(await sessionStore.load()).not.toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByText(/sin enviar/)).toBeNull();
+    expect(await sessionStore.load()).not.toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Cerrar sesión" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Cerrar sesión igualmente" }));
+    await waitFor(async () => {
+      expect(await sessionStore.load()).toBeNull();
+    });
+  });
 });

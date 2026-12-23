@@ -23,21 +23,18 @@ export function WithExpense({
   children: (trip: Trip, expense: Expense, meId: string | undefined) => ReactNode;
 }) {
   const { t } = useTranslation();
-  const expense = useExpense(tripId, expenseId);
+  // Se leen aquí, no dentro de `children`: si el gasto llega antes que el viaje, react-query solo
+  // vuelve a pintar por lo que se leyó al pintar este componente (se quedaría en «Cargando…»).
+  const { data, error, isError, refetch } = useExpense(tripId, expenseId);
   const travelers = useTravelers(tripId);
+  const travelersPending = travelers.isPending;
   const meId = travelers.data?.members.find((member) => member.isMe)?.participantId;
   return (
-    <WithTrip
-      tripId={tripId}
-      refreshable={refreshable}
-      alsoRefresh={[expense.refetch, travelers.refetch]}
-    >
+    <WithTrip tripId={tripId} refreshable={refreshable} alsoRefresh={[refetch, travelers.refetch]}>
       {(trip) => {
-        if (expense.data !== undefined && !travelers.isPending) {
-          return children(trip, expense.data, meId);
-        }
-        if (expense.isError) {
-          const status = expense.error instanceof ApiFailure ? expense.error.status : 500;
+        if (data !== undefined && !travelersPending) return children(trip, data, meId);
+        if (isError) {
+          const status = error instanceof ApiFailure ? error.status : 500;
           return (
             <StateScreen
               kind={status === 0 ? "offline" : "error"}
@@ -45,7 +42,7 @@ export function WithExpense({
               primary={{
                 label: t("state.retry"),
                 onPress: () => {
-                  void expense.refetch();
+                  void refetch();
                 },
               }}
             />

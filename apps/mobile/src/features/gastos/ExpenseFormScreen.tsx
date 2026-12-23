@@ -6,15 +6,24 @@ import {
   parseAmount,
 } from "@app/shared";
 import { borderWidth, Button, colors, Icon, radius, spacing, typography } from "@app/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, TextInput, View } from "react-native";
 import { CurrencyPicker, FieldError, TextField } from "../../ui";
+import { getNetwork } from "../sinconexion";
 import { StateScreen } from "../sistema";
 import { type Traveler, useTravelers } from "../grupo";
 import { canEditExpenses, type Trip, TripScreen, WithTrip } from "../viajes";
-import type { Expense, ExpenseCategory, ExpenseInput, ReceiptReading } from "./api";
+import type {
+  Expense,
+  ExpenseCategory,
+  ExpenseInput,
+  ExpenseList,
+  ReceiptReading,
+  TripRates,
+} from "./api";
 import { ChargedAmountField } from "./ChargedAmountField";
 import {
   computeSplit,
@@ -27,7 +36,13 @@ import {
 import { categoryLabel } from "./parts";
 import { SelectField } from "./SelectField";
 import { SplitEditor, type SplitPerson } from "./SplitEditor";
-import { useCreateExpense, useExpensesSummary, useUpdateExpense } from "./useExpenses";
+import {
+  expensesListKey,
+  ratesKey,
+  useCreateExpense,
+  useExpensesSummary,
+  useUpdateExpense,
+} from "./useExpenses";
 import { WithExpense } from "./WithExpense";
 
 const CATEGORIES: ExpenseCategory[] = ["food", "activities", "transport", "lodging"];
@@ -138,7 +153,8 @@ function Form({
   const { t } = useTranslation();
   const router = useRouter();
   const create = useCreateExpense(trip.id);
-  const update = useUpdateExpense(trip.id, expense?.id ?? "");
+  const update = useUpdateExpense(trip.id, expense?.id ?? "", expense?.version ?? 1);
+  const queryClient = useQueryClient();
   const summary = useExpensesSummary(trip.id);
   const tripCurrency = trip.currency;
 
@@ -267,6 +283,17 @@ function Form({
     ),
   ];
 
+  /** ¿Hay un tipo guardado para `code` (los tipos del viaje o un gasto guardado en esa moneda)? */
+  function hasSavedRate(code: Currency): boolean {
+    const rates = queryClient.getQueryData<TripRates>(ratesKey(trip.id));
+    if (rates?.currency === tripCurrency && rates.rates[code] !== undefined) return true;
+    const saved = [
+      ...(queryClient.getQueryData<ExpenseList>(expensesListKey(trip.id))?.expenses ?? []),
+      ...(summary.data?.recent ?? []),
+    ];
+    return saved.some((item) => item.amount.currency === code && item.rate !== null);
+  }
+
   async function submit() {
     if (amountMinor === null || !split.valid) return;
     const errors: typeof fieldErrors = {};
@@ -276,8 +303,20 @@ function Form({
     const chargedMinor =
       foreign && charged !== null ? parseAmount(charged, tripCurrency) : undefined;
     if (chargedMinor === null) errors.charged = t("gastos.form.charged.invalid");
+    // Sin red, en otra moneda, el gasto se calcula con el último tipo guardado: si no hay ninguno,
+    // hace falta lo que cobraron.
+    if (foreign && chargedMinor === undefined && !getNetwork().online && !hasSavedRate(currency)) {
+      errors.charged = t("gastos.form.charged.offline", { currency });
+    }
     setFieldErrors(errors);
-    if (when === null || chargedMinor === null || errors.description !== undefined) return;
+    if (
+      when === null ||
+      chargedMinor === null ||
+      errors.description !== undefined ||
+      errors.charged !== undefined
+    ) {
+      return;
+    }
 
     const body: ExpenseInput = {
       description: description.trim(),
@@ -304,15 +343,19 @@ function Form({
     const result = await (expense === undefined ? create(body) : update(body));
     if (!result.ok) {
       setError(
-        result.code === "RATES_UNAVAILABLE"
-          ? t("gastos.form.ratesUnavailable")
-          : result.code === "SPLIT_MISMATCH"
-            ? t("gastos.form.splitMismatch")
-            : result.code === "PARTICIPANT_NOT_ACTIVE"
-              ? t("gastos.form.notActive")
-              : result.status === 403
-                ? t("gastos.form.forbidden")
-                : t("gastos.form.saveError"),
+        result.code === "EXPENSE_CHANGED"
+          ? t("gastos.form.changed")
+          : result.code === "EXPENSE_DELETED"
+            ? t("gastos.form.deleted")
+            : result.code === "RATES_UNAVAILABLE"
+              ? t("gastos.form.ratesUnavailable")
+              : result.code === "SPLIT_MISMATCH"
+                ? t("gastos.form.splitMismatch")
+                : result.code === "PARTICIPANT_NOT_ACTIVE"
+                  ? t("gastos.form.notActive")
+                  : result.status === 403
+                    ? t("gastos.form.forbidden")
+                    : t("gastos.form.saveError"),
       );
       setBusy(false);
       return;
