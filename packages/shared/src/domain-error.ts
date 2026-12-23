@@ -1,4 +1,4 @@
-export type DomainErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 422 | 429 | 503;
+export type DomainErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 415 | 422 | 429 | 503;
 
 export class DomainError extends Error {
   constructor(

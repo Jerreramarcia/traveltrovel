@@ -12,6 +12,7 @@ import {
 } from "@app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
+import { InMemoryFileStorage } from "./platform/in-memory-file-storage.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import {
   InMemoryGeocoding,
@@ -102,6 +103,7 @@ async function call(method: string, path: string, token?: string, body?: unknown
     exchangeRates,
     receiptOcr,
     timeZones: new LocalTimeZoneLookup(),
+    fileStorage: new InMemoryFileStorage(),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
