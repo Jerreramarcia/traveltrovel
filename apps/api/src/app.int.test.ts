@@ -4,6 +4,8 @@
 // petición tiene un tiempo máximo para que eso falle enseguida en vez de esperar para siempre.
 import {
   BalancesSchema,
+  BookingListSchema,
+  BookingSchema,
   ExpenseChangedSchema,
   ExpenseCreatedSchema,
   ExpenseDeletedSchema,
@@ -29,6 +31,7 @@ import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/per
 import { DrizzleTripRepository, type Stop } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
+import { DrizzleBookingRepository } from "./modules/cartera/index.js";
 import {
   DrizzleExpenseRepository,
   InMemoryExchangeRates,
@@ -75,6 +78,8 @@ const receiptOcr = new InMemoryReceiptOcr({
   merchant: "Ramen",
   date: "2026-12-19",
 });
+// Compartido entre peticiones como R2: lo que una sube, otra lo descarga.
+const fileStorage = new InMemoryFileStorage();
 const createdProfiles: string[] = [];
 const createdTrips: string[] = [];
 let people = 0;
@@ -108,7 +113,8 @@ async function call(method: string, path: string, token?: string, body?: unknown
     exchangeRates,
     receiptOcr,
     timeZones: new LocalTimeZoneLookup(),
-    fileStorage: new InMemoryFileStorage(),
+    fileStorage,
+    bookingRepository: new DrizzleBookingRepository(database.db),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -121,10 +127,14 @@ async function call(method: string, path: string, token?: string, body?: unknown
       method,
       headers: {
         "cf-connecting-ip": "203.0.113.7",
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(body === undefined || body instanceof FormData
+          ? {}
+          : { "content-type": "application/json" }),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined
+        ? {}
+        : { body: body instanceof FormData ? body : JSON.stringify(body) }),
     }),
     timeout,
   ]).catch((error: unknown) => {
@@ -133,9 +143,17 @@ async function call(method: string, path: string, token?: string, body?: unknown
     throw error;
   });
   clearTimeout(timer);
-  const text = await response.text();
+  // En bytes: las descargas de ficheros no son texto.
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const text = new TextDecoder().decode(bytes);
   await database.close();
-  return { status: response.status, json: () => JSON.parse(text) as unknown, text };
+  return {
+    status: response.status,
+    headers: response.headers,
+    bytes,
+    json: () => JSON.parse(text) as unknown,
+    text,
+  };
 }
 
 async function ok(method: string, path: string, token?: string, body?: unknown) {
@@ -245,6 +263,7 @@ afterAll(async () => {
       await cleanup.db.execute(`delete from gastos.expense_tombstones where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from gastos.settlements where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from gastos.reminders where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from cartera.bookings where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.invitations where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.participants where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from viajes.trips where id in (${ids})`);
@@ -717,6 +736,117 @@ describe("the app on one connection per request (max: 1)", () => {
     const locked = await call("PATCH", base, ana.token, { currency: "USD" });
     expect(locked.status).toBe(409);
     expect(JSON.parse(locked.text)).toMatchObject({ error: { code: "TRIP_CURRENCY_LOCKED" } });
+  });
+
+  it("keeps bookings and their files on one connection: private ones, client ids, leave and delete", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const booking = (overrides: Record<string, unknown> = {}) => ({
+      kind: "lodging",
+      title: "Ryokan Hiiragiya",
+      startDate: "2027-10-14",
+      startTime: "15:00",
+      endDate: "2027-10-17",
+      endTime: "11:00",
+      locator: "HY-2231",
+      notes: null,
+      price: { amountMinor: 54000, currency: "EUR" },
+      code: { text: "HY-2231", format: "qr" },
+      visibility: "group",
+      ...overrides,
+    });
+    const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 1, 2, 3]);
+    const formWith = (id?: string) => {
+      const fd = new FormData();
+      if (id) fd.append("id", id);
+      fd.append("file", new File([pdf], "reserva.pdf", { type: "application/pdf" }));
+      return fd;
+    };
+
+    // Tom guarda una privada dos veces con el mismo id: una sola, y el mismo 201.
+    const privId = "01900000-0000-7000-8000-00000000ca01";
+    const priv = booking({ id: privId, visibility: "private" });
+    const first = await call("POST", `${base}/reservas`, tom.token, priv);
+    const again = await call("POST", `${base}/reservas`, tom.token, priv);
+    expect([first.status, again.status]).toEqual([201, 201]);
+    expect(again.json()).toEqual(first.json());
+    expect((await call("POST", `${base}/reservas`, ana.token, priv)).status).toBe(409);
+
+    // Ana no la ve: no sale en su lista y el detalle da 404.
+    const group = BookingSchema.parse(
+      (await ok("POST", `${base}/reservas`, ana.token, booking())).json(),
+    );
+    const anaList = BookingListSchema.parse(
+      (await ok("GET", `${base}/reservas`, ana.token)).json(),
+    );
+    expect(anaList.bookings.map((b) => b.id)).toEqual([group.id]);
+    expect((await call("GET", `${base}/reservas/${privId}`, ana.token)).status).toBe(404);
+
+    // Ficheros: Tom sube uno a la del grupo (con id, dos veces) y Ana lo descarga igual.
+    const fileId = "01900000-0000-7000-8000-00000000cf01";
+    const filesOf = `${base}/reservas/${group.id}/ficheros`;
+    expect((await call("POST", filesOf, tom.token, formWith(fileId))).status).toBe(201);
+    const upAgain = await call("POST", filesOf, tom.token, formWith(fileId));
+    expect(upAgain.status).toBe(201);
+    expect(BookingSchema.parse(upAgain.json()).files.map((f) => f.id)).toEqual([fileId]);
+    const got = await call("GET", `${filesOf}/${fileId}`, ana.token);
+    expect(got.status).toBe(200);
+    expect(got.headers.get("content-type")).toBe("application/pdf");
+    expect(got.headers.get("etag")).toBe(`"${fileId}"`);
+    expect(got.bytes).toEqual(pdf);
+
+    // Una privada con fichero: al salir Tom se borran la fila y el fichero.
+    await ok("POST", `${base}/reservas/${privId}/ficheros`, tom.token, formWith());
+    await ok("POST", `${base}/salir`, tom.token, {});
+    expect(fileStorage.keys().filter((k) => k.includes(privId))).toEqual([]);
+    const after = BookingListSchema.parse((await ok("GET", `${base}/reservas`, ana.token)).json());
+    expect(after.bookings.map((b) => b.id)).toEqual([group.id]);
+
+    // Borrar la reserva borra sus ficheros; borrar el viaje, todo su prefijo.
+    const hotel = BookingSchema.parse(
+      (await ok("POST", `${base}/reservas`, ana.token, booking({ title: "Hotel" }))).json(),
+    );
+    await ok("DELETE", `${base}/reservas/${group.id}`, ana.token);
+    expect(fileStorage.keys().filter((k) => k.includes(group.id))).toEqual([]);
+    await ok("POST", `${base}/reservas/${hotel.id}/ficheros`, ana.token, formWith());
+    await ok("DELETE", base, ana.token);
+    expect(fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`))).toEqual([]);
+  });
+
+  it("deleting the last account of a trip also deletes its bookings and files", async () => {
+    const bea = await person("bea");
+    const { trip, base } = await newTrip(bea.token);
+    const created = await ok("POST", `${base}/reservas`, bea.token, {
+      kind: "other",
+      title: "Entradas",
+      startDate: "2027-10-15",
+      startTime: null,
+      endDate: null,
+      endTime: null,
+      locator: null,
+      notes: null,
+      price: null,
+      code: null,
+      visibility: "group",
+    });
+    const b = BookingSchema.parse(created.json());
+    const fd = new FormData();
+    fd.append("file", new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0])], "e.png"));
+    await ok("POST", `${base}/reservas/${b.id}/ficheros`, bea.token, fd);
+    const deleted = await call("DELETE", "/v1/perfil/yo", bea.token, { confirmation: "ELIMINAR" });
+    expect(deleted.status).toBe(204);
+    expect(fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`))).toEqual([]);
+    const check = createDb(databaseUrl);
+    try {
+      const rows = await check.db.execute(
+        `select id from cartera.bookings where trip_id = '${trip.id}'`,
+      );
+      expect(rows.length).toBe(0);
+    } finally {
+      await check.close();
+    }
   });
 
   it("reads a ticket on one connection, counts it and gives it back on a provider failure", async () => {

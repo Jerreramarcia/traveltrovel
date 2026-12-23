@@ -91,7 +91,8 @@ export async function readUpload(
   }
   let form: FormData;
   try {
-    form = await c.req.raw.formData();
+    // Por `c.req`: si el validador de la ruta ya leyó el formulario, se reutiliza.
+    form = await c.req.formData();
   } catch {
     throw new DomainError("INVALID_REQUEST", "Petición no válida", 400);
   }

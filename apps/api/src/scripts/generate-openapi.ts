@@ -12,6 +12,7 @@ import {
 } from "../modules/lugares/index.js";
 import { InMemoryTripRepository } from "../modules/viajes/index.js";
 import { InMemoryGroupRepository } from "../modules/grupo/index.js";
+import { InMemoryBookingRepository } from "../modules/cartera/index.js";
 import { InMemoryNotificationRepository } from "../modules/notificaciones/index.js";
 import {
   InMemoryExchangeRates,
@@ -76,6 +77,7 @@ const app = createApp({
   receiptOcr: new InMemoryReceiptOcr(),
   timeZones: new LocalTimeZoneLookup(),
   fileStorage: new InMemoryFileStorage(),
+  bookingRepository: new InMemoryBookingRepository(),
 });
 
 const document = app.getOpenAPI31Document({

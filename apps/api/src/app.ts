@@ -32,6 +32,12 @@ import {
   type TripParticipants,
 } from "./modules/gastos/index.js";
 import {
+  createCarteraCleanup,
+  registerCarteraRoutes,
+  type BookingRepository,
+  type TripMembers,
+} from "./modules/cartera/index.js";
+import {
   registerNotificacionesRoutes,
   type NotificationRepository,
 } from "./modules/notificaciones/index.js";
@@ -69,8 +75,9 @@ export type AppDeps = {
   expenseRepository: ExpenseRepository;
   exchangeRates: ExchangeRates;
   receiptOcr: ReceiptOcr;
-  /** Ficheros de reservas y fotos (R2); aún sin módulos que lo usen. */
+  /** Ficheros de reservas y fotos (R2). */
   fileStorage: FileStorage;
+  bookingRepository: BookingRepository;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
   tripExpenses?: TripExpenses;
   /** Reloj en ms; solo lo sustituyen los tests. */
@@ -161,6 +168,10 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     newId,
     now,
   });
+  const carteraCleanup = createCarteraCleanup({
+    repo: deps.bookingRepository,
+    storage: deps.fileStorage,
+  });
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
     membership,
@@ -187,8 +198,10 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     logger: deps.logger,
     deleteTrip: async (tripId) => {
       await deps.tripRepository.delete(tripId);
-      // Un viaje que se borra al borrar una cuenta no pasa por `TripDeleted`: sus gastos, aquí.
+      // Un viaje que se borra al borrar una cuenta no pasa por `TripDeleted`: sus gastos y su
+      // Cartera (filas y ficheros), aquí.
       await deps.expenseRepository.deleteTripData(tripId);
+      await carteraCleanup.deleteTripData(tripId);
     },
     ownedTripIds: (profileId) => deps.tripRepository.listIdsByOwner(profileId),
     rateLimiter: deps.rateLimiter,
@@ -228,6 +241,30 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     rates: deps.exchangeRates,
     receiptOcr: deps.receiptOcr,
     receiptReadsPerDay: deps.config.receiptReadsPerDay,
+    events: deps.events,
+    dataExport,
+    logger: deps.logger,
+    rateLimiter: deps.rateLimiter,
+    newId,
+    now,
+  });
+  // `cartera` pregunta por las personas por este puerto; nunca importa `grupo` ni `viajes`.
+  const tripMembers: TripMembers = {
+    roleOf: (tripId, profileId) => membership.roleOf(tripId, profileId),
+    namesOf: async (tripId) => {
+      const names = new Map<string, string>();
+      for (const p of await membership.participantsOf(tripId)) {
+        if (p.profileId !== null) names.set(p.profileId, p.displayName);
+      }
+      return names;
+    },
+  };
+  // Después de `viajes`: sus rutas cuelgan de su middleware de sesión y perfil.
+  registerCarteraRoutes(app, {
+    repo: deps.bookingRepository,
+    members: tripMembers,
+    storage: deps.fileStorage,
+    cleanup: carteraCleanup,
     events: deps.events,
     dataExport,
     logger: deps.logger,

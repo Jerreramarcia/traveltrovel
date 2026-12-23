@@ -12,6 +12,7 @@ import { NeonAuthProvider } from "./modules/identidad/index.js";
 import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
 import { DrizzleTripRepository } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
+import { DrizzleBookingRepository } from "./modules/cartera/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import {
   DrizzleExpenseRepository,
@@ -199,6 +200,7 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           }),
           timeZones: new LocalTimeZoneLookup(),
           fileStorage: new R2FileStorage(filesBucket),
+          bookingRepository: new DrizzleBookingRepository(database.db),
         });
         const serve = () => app.fetch(request, env, ctx);
 
