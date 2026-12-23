@@ -651,23 +651,27 @@ describe("the app on one connection per request (max: 1)", () => {
     expect(deleted.status).toBe(410);
     expect(ExpenseDeletedSchema.parse(deleted.json()).error.details.deletedBy.name).toBe("tom");
 
-    // Pagos: repetido en 24 h, y deshacer dos veces.
+    // Pagos: repetido en 24 h, y deshacer dos veces. `recordedAt` es la hora del móvil: pasada
+    // (más de 1 día por delante de la del servidor da 400).
     const pay = { from: tomId, to: anaId, amountMinor: 500, method: "cash" };
+    const hoursAgo = (hours: number) =>
+      new Date(Math.floor(Date.now() / 1000) * 1000 - hours * 3_600_000).toISOString();
+    const recordedAt = hoursAgo(2);
     const paid = SettlementCreatedSchema.parse(
       (
         await ok("POST", `${base}/pagos`, tom.token, {
           ...pay,
           id: crypto.randomUUID(),
-          recordedAt: "2027-10-14T20:00:00.000Z",
+          recordedAt,
         })
       ).json(),
     );
-    expect(paid.recordedAt).toBe("2027-10-14T20:00:00.000Z");
+    expect(paid.recordedAt).toBe(recordedAt);
     const repeated = SettlementCreatedSchema.parse(
       (
         await ok("POST", `${base}/pagos`, ana.token, {
           ...pay,
-          recordedAt: "2027-10-14T21:00:00.000Z",
+          recordedAt: hoursAgo(1),
         })
       ).json(),
     );
