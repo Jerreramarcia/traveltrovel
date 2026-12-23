@@ -23,6 +23,27 @@ export function PickPhotosScreen({ tripId }: { tripId: string }) {
   return <WithTrip tripId={tripId}>{(trip) => <Pick trip={trip} />}</WithTrip>;
 }
 
+/** Reintentos de una foto frenada por el límite de la API antes de darla por fallida. */
+const MAX_RATE_RETRIES = 3;
+/** Espera cuando la API no dice cuánto: la ventana del límite es de un minuto. */
+const RATE_WAIT_MS = 60_000;
+const MAX_RETRY_AFTER_S = 120;
+
+/** Por qué no se subió una foto, si no es por falta de red. */
+type Reason = "tooLarge" | "unreadable" | "hasMetadata" | "rateLimited" | "server";
+
+function reasonOf(result: { status: number; code?: string }): Reason | null {
+  if (result.status === 0) return null;
+  if (result.status === 413 || result.code === "FILE_TOO_LARGE") return "tooLarge";
+  if (result.code === "PHOTO_UNREADABLE") return "unreadable";
+  if (result.code === "PHOTO_HAS_METADATA") return "hasMetadata";
+  if (result.status === 429) return "rateLimited";
+  return "server";
+}
+
+const delayOf = (retryAfter?: number) =>
+  retryAfter === undefined ? RATE_WAIT_MS : Math.min(retryAfter, MAX_RETRY_AFTER_S) * 1000;
+
 type Item = {
   /** Id de la foto, generado una vez en el móvil: reintentar no la duplica. */
   id: string;
@@ -56,15 +77,31 @@ function Pick({ trip }: { trip: Trip }) {
   );
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
 
   // Si se sale a mitad de una subida (círculo de volver o atrás de Android), las fotos en marcha
   // terminan de subirse, pero la pantalla ya no navega ni cambia su estado: volver otra vez
   // sacaría a la persona de la pantalla a la que ha ido.
   const mounted = useRef(true);
+  // La espera por el límite de la API: salir de la pantalla la corta sin dejar temporizadores.
+  const sleeping = useRef<(() => void) | null>(null);
+  const sleep = async (ms: number): Promise<boolean> =>
+    await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        sleeping.current = null;
+        resolve(true);
+      }, ms);
+      sleeping.current = () => {
+        clearTimeout(timer);
+        sleeping.current = null;
+        resolve(false);
+      };
+    });
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      sleeping.current?.();
       // Lo elegido solo vive mientras dura la pantalla (lleva el EXIF con la ubicación).
       clearPickedPhotos();
     };
@@ -95,17 +132,43 @@ function Pick({ trip }: { trip: Trip }) {
     if (queue.length === 0) return;
     setError(null);
     const uploaded = new Set<string>();
+    // Fallidas para siempre (no se reintentan solas): salen de lo elegido.
+    const rejected = new Set<string>();
+    const reasons: Reason[] = [];
+    let failedCount = 0;
     let stop: string | null = null;
+    let cancelled = false;
     for (const [index, item] of queue.entries()) {
       if (mounted.current) setProgress({ done: index + 1, total: queue.length });
-      const result = await uploadPickedPhoto(trip, item.photo, item.id);
+      let result = await uploadPickedPhoto(trip, item.photo, item.id);
+      // Frenada por el límite de subidas: espera y repite la misma foto (mismo id), sin perderla.
+      for (
+        let retries = 0;
+        !result.ok && result.code === "RATE_LIMITED" && result.status === 429;
+        retries += 1
+      ) {
+        if (retries >= MAX_RATE_RETRIES) break;
+        if (mounted.current) setWaiting(true);
+        const ready = await sleep(delayOf(result.retryAfter));
+        if (mounted.current) setWaiting(false);
+        if (!ready) {
+          cancelled = true;
+          break;
+        }
+        result = await uploadPickedPhoto(trip, item.photo, item.id);
+      }
+      if (cancelled) break;
       if (result.ok) {
         uploaded.add(item.id);
         continue;
       }
+      failedCount += 1;
+      const reason = reasonOf(result);
+      if (reason !== null) reasons.push(reason);
+      if (reason === "tooLarge" || reason === "unreadable" || reason === "hasMetadata")
+        rejected.add(item.id);
       if (result.code === "TOO_MANY_PHOTOS") stop = t("medios.pick.tooMany");
       else if (result.status === 403) stop = t("medios.pick.forbidden");
-      else if (result.code === "FILE_TOO_LARGE") stop = t("medios.pick.tooLarge");
       if (stop !== null) break;
     }
     // El álbum se vuelve a pedir siempre, también si ya se salió: así enseña las subidas.
@@ -117,10 +180,21 @@ function Pick({ trip }: { trip: Trip }) {
       goBack();
       return;
     }
-    // Las subidas salen de la lista; quedan elegidas las que faltan.
+    // Las subidas salen de la lista; quedan elegidas las que faltan (menos las rechazadas).
     setItems((current) => current.filter((item) => !uploaded.has(item.id)));
-    setSelected((current) => current.filter((id) => !uploaded.has(id)));
-    setError(stop ?? t("medios.pick.failed", { count: queue.length - uploaded.size }));
+    setSelected((current) => current.filter((id) => !uploaded.has(id) && !rejected.has(id)));
+    const count = queue.length - uploaded.size;
+    const first = reasons[0];
+    setError(
+      stop ??
+        (first === undefined
+          ? t("medios.pick.failed", { count })
+          : first === "tooLarge"
+            ? t("medios.pick.tooLarge")
+            : t(`medios.pick.${first === "server" ? "serverError" : first}`, {
+                count: failedCount,
+              })),
+    );
   };
 
   const busy = progress !== null;
@@ -133,6 +207,11 @@ function Pick({ trip }: { trip: Trip }) {
         : {
             footer: (
               <>
+                {waiting ? (
+                  <NativeText accessibilityLiveRegion="polite" style={styles.waiting}>
+                    {t("medios.pick.waiting")}
+                  </NativeText>
+                ) : null}
                 {error === null ? null : <FieldError message={error} />}
                 <Button
                   label={
@@ -275,6 +354,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.accentLight,
   },
+  waiting: { ...typography.caption, color: colors.textBody },
   hintText: { ...typography.caption, color: colors.accentDark, flex: 1 },
   group: { gap: spacing.sm },
   groupTitle: { ...typography.labelSmall, color: colors.text },

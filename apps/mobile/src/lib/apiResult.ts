@@ -3,19 +3,37 @@
 
 export type ApiResult<T> =
   | { ok: true; data: T }
-  | { ok: false; status: number; code?: string; details?: Record<string, unknown> };
+  | {
+      ok: false;
+      status: number;
+      code?: string;
+      details?: Record<string, unknown>;
+      /** Segundos de `Retry-After`, si la respuesta lo trae. */
+      retryAfter?: number;
+    };
 
-type Raw<T> = { data?: T; error?: unknown; response: { ok: boolean; status: number } };
+type Raw<T> = {
+  data?: T;
+  error?: unknown;
+  response: { ok: boolean; status: number; headers?: { get(name: string): string | null } };
+};
+
+function retryAfterOf(raw: Raw<unknown>): number | undefined {
+  const value = Number(raw.response.headers?.get("Retry-After"));
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
 
 function toResult<T>(raw: Raw<T>): ApiResult<T> {
   if (raw.response.ok) return { ok: true, data: raw.data as T };
   const body = raw.error as { error?: { code?: unknown; details?: unknown } } | undefined;
   const code = body?.error?.code;
   const details = body?.error?.details;
+  const retryAfter = retryAfterOf(raw);
   return {
     ok: false,
     status: raw.response.status,
     ...(typeof code === "string" ? { code } : {}),
+    ...(retryAfter === undefined ? {} : { retryAfter }),
     ...(typeof details === "object" && details !== null && !Array.isArray(details)
       ? { details: details as Record<string, unknown> }
       : {}),

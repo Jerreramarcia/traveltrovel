@@ -1,12 +1,15 @@
+import type { paths } from "@app/contracts/client";
 import { apiBaseUrl, getApiClient } from "../../lib/api";
 import { guarded } from "../../lib/apiResult";
 
 // Llamadas del álbum de fotos de un viaje. Ninguna lanza: devuelven `ApiResult`. Nunca se registra
-// lo que viaja.
-//
-// Los tipos y topes copian `packages/contracts/src/medios.ts` (la app no puede importar la raíz del
-// paquete): cuando las rutas de fotos estén en el cliente generado (`pnpm contracts:generate` tras
-// registrarlas en la API) se sustituyen por los de `paths`.
+// lo que viaja. Los tipos salen del cliente generado.
+
+type Json<T> = T extends { content: { "application/json": infer B } } ? B : never;
+type Body<T> = NonNullable<T> extends { content: { "application/json": infer B } } ? B : never;
+
+const LIST = "/v1/viajes/{tripId}/fotos";
+const ONE = "/v1/viajes/{tripId}/fotos/{photoId}";
 
 /** Topes de la API: foto grande hasta 1 MB y miniatura hasta 100 KB. */
 export const PHOTO_MAX_BYTES = 1_048_576;
@@ -14,22 +17,10 @@ export const THUMB_MAX_BYTES = 102_400;
 /** Fotos por página: el máximo que admite la API (un viaje tiene como mucho 1.000). */
 const PAGE_LIMIT = 200;
 
-export type Photo = {
-  id: string;
-  tripId: string;
-  dayNumber: number | null;
-  stopId: string | null;
-  /** `YYYY-MM-DDTHH:mm`, hora local de la cámara, sin zona. */
-  takenAt: string | null;
-  width: number;
-  height: number;
-  /** `null` si quien la subió ya no tiene cuenta. */
-  uploadedBy: { name: string } | null;
-  mine: boolean;
-  createdAt: string;
-};
-export type PhotoList = { photos: Photo[]; nextCursor: string | null };
-export type PhotoPlacement = { dayNumber: number | null; stopId: string | null };
+export type PhotoList = Json<paths[typeof LIST]["get"]["responses"][200]>;
+export type Photo = PhotoList["photos"][number];
+/** Dónde se coloca una foto (`PATCH`). */
+export type PhotoPlacement = Body<paths[typeof ONE]["patch"]["requestBody"]>;
 
 /**
  * Lo que se sube de una foto: solo estos campos y las dos imágenes recodificadas (ficheros
@@ -43,25 +34,9 @@ export type PhotoUploadInput = PhotoPlacement & {
   image: string;
   thumb: string;
 };
-
-type Raw<T> = { data?: T; error?: unknown; response: Response };
-type Init = {
-  params: { path: Record<string, string>; query?: Record<string, string | number> };
-  body?: unknown;
-};
-// El cliente tipado aún no conoce las rutas de fotos (ver arriba): se llaman sin sus tipos.
-type UntypedClient = Record<
-  "GET" | "POST" | "PATCH" | "DELETE",
-  (path: string, init: Init) => Promise<Raw<unknown>>
->;
-
-async function call<T>(method: keyof UntypedClient, path: string, init: Init): Promise<Raw<T>> {
-  const client = getApiClient() as unknown as UntypedClient;
-  return (await client[method](path, init)) as Raw<T>;
-}
-
-const LIST = "/v1/viajes/{tripId}/fotos";
-const ONE = "/v1/viajes/{tripId}/fotos/{photoId}";
+type PhotoUploadBody = NonNullable<
+  paths[typeof LIST]["post"]["requestBody"]
+>["content"]["multipart/form-data"];
 
 const photoParams = (tripId: string, photoId: string) => ({
   params: { path: { tripId, photoId } },
@@ -71,7 +46,7 @@ const photoParams = (tripId: string, photoId: string) => ({
 export const listPhotos = async (tripId: string, cursor: string | null) =>
   await guarded(
     async () =>
-      await call<PhotoList>("GET", LIST, {
+      await getApiClient().GET(LIST, {
         params: {
           path: { tripId },
           query: { limit: PAGE_LIMIT, ...(cursor === null ? {} : { cursor }) },
@@ -109,18 +84,22 @@ export function photoForm(upload: PhotoUploadInput): FormData {
 export const uploadPhoto = async (tripId: string, upload: PhotoUploadInput) =>
   await guarded(
     async () =>
-      await call<Photo>("POST", LIST, { params: { path: { tripId } }, body: photoForm(upload) }),
+      // El cliente manda el `FormData` tal cual: el tipo generado describe sus campos.
+      await getApiClient().POST(LIST, {
+        params: { path: { tripId } },
+        body: photoForm(upload) as unknown as PhotoUploadBody,
+      }),
   );
 
 /** Recoloca una foto (día y parada). */
 export const updatePhoto = async (tripId: string, photoId: string, body: PhotoPlacement) =>
   await guarded(
-    async () => await call<Photo>("PATCH", ONE, { ...photoParams(tripId, photoId), body }),
+    async () => await getApiClient().PATCH(ONE, { ...photoParams(tripId, photoId), body }),
   );
 
 export const deletePhoto = async (tripId: string, photoId: string) =>
   await guarded<undefined>(
-    async () => await call<undefined>("DELETE", ONE, photoParams(tripId, photoId)),
+    async () => await getApiClient().DELETE(ONE, photoParams(tripId, photoId)),
   );
 
 /**

@@ -191,4 +191,156 @@ describe("PickPhotosScreen", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Abrir la galería" }));
     expect(await screen.findByRole("button", { name: "Añadir 1 foto" })).toBeTruthy();
   });
+
+  describe("with the API rate limit", () => {
+    const limited = { ok: false, status: 429, code: "RATE_LIMITED" } as const;
+    const flush = async (ms: number) => {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(ms);
+      });
+    };
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it("waits, retries the same photo with the same id and finishes the batch", async () => {
+      serve();
+      setPickedPhotos(TRIP_ID, assets);
+      upload
+        .mockResolvedValueOnce({ ok: true, data: photoFixture() })
+        .mockResolvedValueOnce(limited)
+        .mockResolvedValue({ ok: true, data: photoFixture() });
+      await renderApp(<PickPhotosScreen tripId={TRIP_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Añadir 3 fotos" }));
+      expect(
+        await screen.findByText("Has subido muchas fotos seguidas. Seguimos en unos segundos…"),
+      ).toBeTruthy();
+      // El progreso sigue a la vista y no se llama hasta que pase la espera.
+      expect(screen.getByRole("button", { name: "Subiendo 2 de 3…" })).toBeTruthy();
+      expect(upload).toHaveBeenCalledTimes(2);
+      await flush(59_000);
+      expect(upload).toHaveBeenCalledTimes(2);
+      await flush(1_000);
+      await waitFor(() => {
+        expect(mockRouter.back).toHaveBeenCalled();
+      });
+      expect(uploadedUris()).toEqual([
+        "file:///a1.jpg",
+        "file:///a2.jpg",
+        "file:///a2.jpg",
+        "file:///a3.jpg",
+      ]);
+      expect(uploadedIds()[2]).toBe(uploadedIds()[1]);
+      expect(
+        screen.queryByText("Has subido muchas fotos seguidas. Seguimos en unos segundos…"),
+      ).toBeNull();
+    });
+
+    it("uses Retry-After when it arrives", async () => {
+      serve();
+      setPickedPhotos(TRIP_ID, assets);
+      upload
+        .mockResolvedValueOnce({ ...limited, retryAfter: 5 })
+        .mockResolvedValue({ ok: true, data: photoFixture() });
+      await renderApp(<PickPhotosScreen tripId={TRIP_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Añadir 3 fotos" }));
+      await screen.findByText("Has subido muchas fotos seguidas. Seguimos en unos segundos…");
+      await flush(4_900);
+      expect(upload).toHaveBeenCalledTimes(1);
+      await flush(100);
+      await waitFor(() => {
+        expect(upload).toHaveBeenCalledTimes(4);
+      });
+    });
+
+    it("gives up on a photo that keeps being limited and carries on with the rest", async () => {
+      serve();
+      setPickedPhotos(TRIP_ID, assets);
+      upload.mockImplementation((_trip, picked) =>
+        Promise.resolve(
+          picked.asset.uri === "file:///a2.jpg"
+            ? limited
+            : { ok: true as const, data: photoFixture() },
+        ),
+      );
+      await renderApp(<PickPhotosScreen tripId={TRIP_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Añadir 3 fotos" }));
+      for (let i = 0; i < 3; i += 1) await flush(60_000);
+      expect(
+        await screen.findByText(
+          "No se pudo subir 1 foto: has superado el límite de subidas. Espera un minuto y vuelve a intentarlo.",
+        ),
+      ).toBeTruthy();
+      // 1 + 4 intentos de la segunda (el primero y 3 reintentos) + la tercera.
+      expect(uploadedUris()).toEqual([
+        "file:///a1.jpg",
+        "file:///a2.jpg",
+        "file:///a2.jpg",
+        "file:///a2.jpg",
+        "file:///a2.jpg",
+        "file:///a3.jpg",
+      ]);
+      expect(mockRouter.back).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+    });
+
+    it("leaving while it waits cancels the wait: no more calls and no navigation", async () => {
+      serve();
+      setPickedPhotos(TRIP_ID, assets);
+      upload.mockResolvedValueOnce(limited);
+      const errors = jest.spyOn(console, "error");
+      const { unmount } = await renderApp(<PickPhotosScreen tripId={TRIP_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Añadir 3 fotos" }));
+      await screen.findByText("Has subido muchas fotos seguidas. Seguimos en unos segundos…");
+      await unmount();
+      await flush(300_000);
+      expect(upload).toHaveBeenCalledTimes(1);
+      expect(mockRouter.back).not.toHaveBeenCalled();
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+      expect(errors).not.toHaveBeenCalled();
+      errors.mockRestore();
+      expect(jest.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe("permanent errors", () => {
+    it.each([
+      [
+        "413",
+        { ok: false, status: 413, code: "FILE_TOO_LARGE" } as const,
+        "Una de las fotos pesa demasiado incluso reducida. Quítala y vuelve a intentarlo.",
+      ],
+      [
+        "unreadable",
+        { ok: false, status: 422, code: "PHOTO_UNREADABLE" } as const,
+        "No se pudo leer 1 foto. Quítala y elige otra.",
+      ],
+      [
+        "metadata",
+        { ok: false, status: 422, code: "PHOTO_HAS_METADATA" } as const,
+        "1 foto aún lleva datos de ubicación y no se subió. Quítala y elige otra.",
+      ],
+      [
+        "server",
+        { ok: false, status: 500 } as const,
+        "No se pudo subir 1 foto por un problema del servidor. Inténtalo de nuevo más tarde.",
+      ],
+    ])("%s has its own message, not the connection one", async (_name, failure, text) => {
+      serve();
+      setPickedPhotos(TRIP_ID, assets);
+      upload
+        .mockResolvedValueOnce({ ok: true, data: photoFixture() })
+        .mockResolvedValueOnce(failure)
+        .mockResolvedValueOnce({ ok: true, data: photoFixture() });
+      await renderApp(<PickPhotosScreen tripId={TRIP_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Añadir 3 fotos" }));
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(screen.queryByText(/Revisa la conexión/)).toBeNull();
+      // El resto del lote sigue.
+      expect(upload).toHaveBeenCalledTimes(3);
+    });
+  });
 });
