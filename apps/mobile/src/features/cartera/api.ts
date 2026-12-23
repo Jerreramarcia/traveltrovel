@@ -1,5 +1,5 @@
 import type { paths } from "@app/contracts/client";
-import { apiBaseUrl, getApiClient } from "../../lib/api";
+import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
 import { guarded } from "../../lib/apiResult";
 
 // Llamadas de la Cartera de un viaje. Ninguna lanza: devuelven `ApiResult`. Nunca se registra lo
@@ -72,8 +72,9 @@ export const uploadBookingFile = async (
     form.append("id", fileId);
     // React Native sube el fichero desde su `uri`.
     form.append("file", file);
-    // El cliente manda el `FormData` tal cual: el tipo generado describe sus campos.
-    return await getApiClient().POST(FILES, {
+    // El cliente manda el `FormData` tal cual: el tipo generado describe sus campos. Por el
+    // cliente de subidas, con su propio plazo.
+    return await getUploadClient().POST(FILES, {
       ...bookingParams(tripId, bookingId),
       body: form as unknown as BookingFileUpload,
     });

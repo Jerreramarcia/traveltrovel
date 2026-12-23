@@ -1,5 +1,5 @@
 import type { paths } from "@app/contracts/client";
-import { apiBaseUrl, getApiClient } from "../../lib/api";
+import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
 import { guarded } from "../../lib/apiResult";
 
 // Llamadas del álbum de fotos de un viaje. Ninguna lanza: devuelven `ApiResult`. Nunca se registra
@@ -84,8 +84,9 @@ export function photoForm(upload: PhotoUploadInput): FormData {
 export const uploadPhoto = async (tripId: string, upload: PhotoUploadInput) =>
   await guarded(
     async () =>
-      // El cliente manda el `FormData` tal cual: el tipo generado describe sus campos.
-      await getApiClient().POST(LIST, {
+      // El cliente manda el `FormData` tal cual: el tipo generado describe sus campos. Por el
+      // cliente de subidas, con su propio plazo.
+      await getUploadClient().POST(LIST, {
         params: { path: { tripId } },
         body: photoForm(upload) as unknown as PhotoUploadBody,
       }),

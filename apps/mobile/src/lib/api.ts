@@ -9,7 +9,18 @@ type NewPassword = { currentPassword: string; newPassword: string };
 export type ChangePasswordResult =
   { ok: true; session: StoredSession } | { ok: false; status: number; code?: string };
 
+/**
+ * Plazo de las subidas `multipart/form-data` (fotos de hasta ~1,1 MB y ficheros de reservas de
+ * hasta 10 MB): con datos móviles no caben en los 10 s del resto de peticiones.
+ */
+export const UPLOAD_TIMEOUT_MS = 120_000;
+
 export type AuthedClient = ApiClient & {
+  /**
+   * El mismo cliente (sesión, Bearer y una sola renovación compartida) con el plazo de las subidas,
+   * `UPLOAD_TIMEOUT_MS`.
+   */
+  uploads: ApiClient;
   /**
    * `cambiar-clave`: manda el token de renovación guardado (`X-Refresh-Token`, obligatorio) y,
    * si va bien, sustituye la sesión guardada por la nueva (la anterior queda invalidada).
@@ -90,6 +101,11 @@ export function createAuthedClient(baseUrl: string, options: ApiClientOptions = 
   };
 
   const client = createApiClient(baseUrl, { ...options, fetch: authedFetch });
+  const uploads = createApiClient(baseUrl, {
+    ...options,
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+    fetch: authedFetch,
+  });
 
   async function changePassword(body: NewPassword): Promise<ChangePasswordResult> {
     const session = await sessionStore.load();
@@ -120,7 +136,7 @@ export function createAuthedClient(baseUrl: string, options: ApiClientOptions = 
     return { ok: true, session: data };
   }
 
-  return Object.assign(client, { changePassword });
+  return Object.assign(client, { changePassword, uploads });
 }
 
 /**
@@ -167,6 +183,11 @@ function authedClient(): AuthedClient {
 
 export function getApiClient(): ApiClient {
   return authedClient();
+}
+
+/** Para las subidas `multipart/form-data`: el mismo cliente con `UPLOAD_TIMEOUT_MS`. */
+export function getUploadClient(): ApiClient {
+  return authedClient().uploads;
 }
 
 /** Para la pantalla de cambiar contraseña (tarea 12): ver `AuthedClient.changePassword`. */

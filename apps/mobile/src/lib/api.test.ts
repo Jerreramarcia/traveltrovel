@@ -1,4 +1,4 @@
-import { createAuthedClient, revokeSession } from "./api";
+import { createAuthedClient, revokeSession, UPLOAD_TIMEOUT_MS } from "./api";
 import { lastSignOutReason, sessionStore, subscribeSession, type StoredSession } from "./session";
 
 jest.mock("expo-secure-store", () => {
@@ -202,6 +202,55 @@ describe("authenticated client", () => {
     const client = createAuthedClient(BASE, { fetch: server.fetchFn });
     await client.POST("/v1/identidad/renovar", { body: { refreshToken: "refresh-1" } });
     expect(server.calls).toHaveLength(1);
+  });
+});
+
+describe("uploads client", () => {
+  const never = () => new Promise<Response>(() => undefined);
+
+  it("cuts ordinary requests at 10 s but gives multipart uploads 120 s", async () => {
+    jest.useFakeTimers();
+    try {
+      await sessionStore.save(sessionOf(1));
+      const client = createAuthedClient(BASE, { fetch: never });
+      const ordinary = client.GET("/v1/identidad/cuentas").catch((e: unknown) => e);
+      const upload = client.uploads
+        .GET("/v1/identidad/cuentas")
+        .then(() => "resolved")
+        .catch((e: unknown) => e);
+      let uploadSettled = false;
+      void upload.then(() => {
+        uploadSettled = true;
+      });
+      await jest.advanceTimersByTimeAsync(10_000);
+      expect((await ordinary) as Error).toMatchObject({ name: "TimeoutError" });
+      await jest.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS - 10_001);
+      expect(uploadSettled).toBe(false);
+      await jest.advanceTimersByTimeAsync(1);
+      expect((await upload) as Error).toMatchObject({ name: "TimeoutError" });
+      expect(UPLOAD_TIMEOUT_MS).toBe(120_000);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("shares the session and its single renewal with the ordinary client", async () => {
+    await sessionStore.save(sessionOf(1));
+    const server = fakeServer((call) =>
+      call.path === "/v1/identidad/renovar"
+        ? json(200, sessionOf(2))
+        : call.auth === "Bearer access-2"
+          ? json(200, accounts)
+          : json(401, {}),
+    );
+    const client = createAuthedClient(BASE, { fetch: server.fetchFn });
+    const [a, b] = await Promise.all([
+      client.GET("/v1/identidad/cuentas"),
+      client.uploads.GET("/v1/identidad/cuentas"),
+    ]);
+    expect(a.data).toEqual(accounts);
+    expect(b.data).toEqual(accounts);
+    expect(server.calls.filter((c) => c.path === "/v1/identidad/renovar")).toHaveLength(1);
   });
 });
 
