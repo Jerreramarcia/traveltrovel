@@ -414,6 +414,8 @@
       "start": "Inicio",
       "end": "Fin",
       "submit": "Guardar viaje",
+      "currency": "Moneda de los gastos",
+      "currencyLocked": "No se puede cambiar: el viaje ya tiene gastos",
       "nameInvalid": "Escribe un nombre de hasta 80 caracteres",
       "destinationRequired": "Elige un destino",
       "dateInvalid": "Elige una fecha",

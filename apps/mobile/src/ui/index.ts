@@ -12,4 +12,5 @@ export {
   TextField,
 } from "./fields";
 export { AppRefreshControl } from "./AppRefreshControl";
+export { CurrencyPicker, useCurrencyLabel } from "./CurrencyPicker";
 export { QueryErrorCard } from "./QueryErrorCard";
