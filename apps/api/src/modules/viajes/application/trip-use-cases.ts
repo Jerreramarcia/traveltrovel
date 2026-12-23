@@ -3,7 +3,7 @@ import type { EventBus } from "../../../platform/events.js";
 import type { TimeZoneLookup } from "../../lugares/index.js";
 import type { TripDeleted, TripPlanChanged } from "../domain/events.js";
 import { validateTripDates, type Stop, type Trip, type TripPlace } from "../domain/trip.js";
-import { loadTrip, loadTripForUpdate } from "./access.js";
+import { loadTrip, lockTrip } from "./access.js";
 import type { TripMembership, TripRole } from "./trip-membership.js";
 import type { TripRepository } from "./trip-repository.js";
 
@@ -156,15 +156,11 @@ export async function updateTrip(
   tripId: string,
   patch: TripPatchInput,
 ): Promise<TripDetails> {
-  // Comprobar los días y guardar van en la misma transacción que las paradas nuevas leen.
+  // El acceso, antes de abrir la transacción (ver `lockTrip`). Comprobar los días y guardar van
+  // en la misma transacción que las paradas nuevas leen.
+  const { role } = await loadTrip(deps, profileId, tripId, "editPlan");
   const details = await deps.repo.withTransaction(async (repo): Promise<TripDetails> => {
-    const { trip: current, role } = await loadTripForUpdate(
-      repo,
-      deps.membership,
-      profileId,
-      tripId,
-      "editPlan",
-    );
+    const current = await lockTrip(repo, tripId);
     const startDate = patch.startDate ?? current.startDate;
     const endDate = patch.endDate ?? current.endDate;
     validateTripDates(startDate, endDate);

@@ -2,7 +2,7 @@ export type { Stop, Trip } from "./domain/trip.js";
 export type { TripDeleted, TripEvent, TripPlanChanged } from "./domain/events.js";
 export type { TripRepository } from "./application/trip-repository.js";
 export type { TripMembership, TripRole } from "./application/trip-membership.js";
-export { can, loadTrip, loadTripForUpdate, type TripAction } from "./application/access.js";
+export { can, loadTrip, type TripAction } from "./application/access.js";
 export {
   archiveTrip,
   createTrip,

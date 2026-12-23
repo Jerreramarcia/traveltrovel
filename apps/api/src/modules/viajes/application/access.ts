@@ -44,13 +44,17 @@ export async function loadTrip(
   return await authorize(await deps.repo.findById(tripId), deps.membership, profileId, action);
 }
 
-/** Como `loadTrip`, bloqueando la fila del viaje: para el principio de toda transacción que escribe. */
-export async function loadTripForUpdate(
-  repo: TripRepository,
-  membership: TripMembership,
-  profileId: string,
-  tripId: string,
-  action: TripAction,
-): Promise<{ trip: Trip; role: TripRole }> {
-  return await authorize(await repo.findByIdForUpdate(tripId), membership, profileId, action);
+/**
+ * Dentro de una transacción que escribe: bloquea la fila del viaje con el repositorio de la
+ * transacción y la devuelve; si ya no existe, 404. El acceso se decide antes con `loadTrip`, fuera
+ * de la transacción: en Workers cada petición tiene una sola conexión, y la transacción la ocupa
+ * entera, así que dentro no se puede preguntar a nada que use la conexión de fuera (como
+ * `TripMembership`) sin quedarse esperando para siempre. Si el rol cambia entre las dos cosas, la
+ * escritura se hace con el permiso que tenía al empezar (la misma carrera que ya aceptan archivar,
+ * reabrir y borrar).
+ */
+export async function lockTrip(repo: TripRepository, tripId: string): Promise<Trip> {
+  const trip = await repo.findByIdForUpdate(tripId);
+  if (!trip) throw notFound();
+  return trip;
 }

@@ -237,6 +237,14 @@ export async function acceptInvitation(
   const isActive = async (repo: GroupRepository, tripId: string) =>
     (await repo.findParticipantByProfile(tripId, profileId))?.leftAt === null;
 
+  // El viaje y el nombre se leen antes de abrir la transacción: salen de otros módulos, que usan
+  // la conexión de fuera, y en Workers la transacción ocupa la única que tiene la petición.
+  // Dentro solo se usa el repositorio de la transacción (si no, se esperaría a sí misma).
+  const found = await deps.repo.findInvitationByToken(token);
+  if (!found) throw notFound();
+  const trip = await deps.trips.findById(found.tripId);
+  const displayName = await deps.profileName(profileId);
+
   let outcome: Outcome;
   try {
     outcome = await deps.repo.withTransaction(async (repo): Promise<Outcome> => {
@@ -246,14 +254,14 @@ export async function acceptInvitation(
       const existing = await repo.findParticipantByProfile(tripId, profileId);
       if (existing && existing.leftAt === null) return { tripId, joined: false };
       if (invitationState(invitation, now) !== "valid") throw expired();
-      const trip = await deps.trips.findById(tripId);
-      if (!trip) throw notFound();
+      // El viaje de una invitación no cambia nunca: el leído fuera es el suyo. Leerlo dentro
+      // tampoco lo bloqueaba, así que un borrado a la vez es la misma carrera de antes.
+      if (!trip || trip.id !== tripId) throw notFound();
       if (invitation.kind === "personal" && !(await repo.markInvitationUsed(invitation.id, now))) {
         // La misma persona aceptó a la vez desde otro sitio: ya está dentro.
         if (await isActive(repo, tripId)) return { tripId, joined: false };
         throw expired();
       }
-      const displayName = await deps.profileName(profileId);
       if (existing) {
         const reactivated = await repo.reactivateParticipant(existing.id, {
           role: invitation.role,

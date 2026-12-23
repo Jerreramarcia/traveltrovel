@@ -2,7 +2,7 @@ import { DomainError, daysBetween, type Money } from "@app/shared";
 import type { TravelTimeEstimator } from "../../lugares/index.js";
 import { fitsInPlace, insertByTime, moveStop, renumber } from "../domain/stop-order.js";
 import type { Stop, Trip, TripPlace } from "../domain/trip.js";
-import { loadTripForUpdate } from "./access.js";
+import { loadTrip, lockTrip } from "./access.js";
 import type { TripRepository } from "./trip-repository.js";
 import { getTrip, publishPlanChanged, type TripDeps, type TripDetails } from "./trip-use-cases.js";
 
@@ -31,14 +31,12 @@ export async function withTravel(day: Stop[], estimator: TravelTimeEstimator): P
   return result;
 }
 
-/** Abre la transacción que escribe en el plan: bloquea el viaje y exige poder editarlo. */
-async function lockForPlan(
-  repo: TripRepository,
-  deps: StopDeps,
-  profileId: string,
-  tripId: string,
-): Promise<Trip> {
-  return (await loadTripForUpdate(repo, deps.membership, profileId, tripId, "editPlan")).trip;
+/**
+ * Escribir en el plan exige poder editarlo. Se comprueba antes de abrir la transacción, nunca
+ * dentro (ver `lockTrip`); dentro solo se bloquea el viaje.
+ */
+async function requireEditPlan(deps: StopDeps, profileId: string, tripId: string): Promise<void> {
+  await loadTrip(deps, profileId, tripId, "editPlan");
 }
 
 /** Dentro de la transacción que escribe: así el día se comprueba contra el viaje que se va a guardar. */
@@ -86,9 +84,10 @@ export async function addStop(
   const id = input.id ?? crypto.randomUUID();
   // El viaje si se guardó la parada; `null` si era un reintento y no cambió nada.
   let saved: Trip | null = null;
+  await requireEditPlan(deps, profileId, tripId);
   try {
     saved = await deps.repo.withTransaction(async (repo) => {
-      const trip = await lockForPlan(repo, deps, profileId, tripId);
+      const trip = await lockTrip(repo, tripId);
       const stops = await repo.getStops(tripId);
       if (input.id !== undefined) {
         if (stops.some((s) => s.id === id)) return null;
@@ -117,8 +116,8 @@ export async function addStop(
       return trip;
     });
   } catch (error) {
-    // Sin acceso no hay reintento que valga: un `viewer` que repite un id ya guardado recibe su
-    // 403 (y quien no es miembro, su 404), no el viaje.
+    // Sin acceso no hay reintento que valga: el 403 de un `viewer` (y el 404 de quien no es
+    // miembro) ya salen antes de la transacción; dentro, un 404 es un viaje borrado entretanto.
     if (
       error instanceof DomainError &&
       (error.code === "FORBIDDEN" || error.code === "NOT_FOUND")
@@ -161,8 +160,9 @@ export async function updateStop(
   stopId: string,
   patch: StopPatchInput,
 ): Promise<TripDetails> {
+  await requireEditPlan(deps, profileId, tripId);
   const trip = await deps.repo.withTransaction(async (repo) => {
-    const trip = await lockForPlan(repo, deps, profileId, tripId);
+    const trip = await lockTrip(repo, tripId);
     const { stops, stop } = await loadStop(repo, tripId, stopId);
     const updated: Stop = {
       ...stop,
@@ -195,8 +195,9 @@ export async function deleteStop(
   tripId: string,
   stopId: string,
 ): Promise<TripDetails> {
+  await requireEditPlan(deps, profileId, tripId);
   const trip = await deps.repo.withTransaction(async (repo) => {
-    const trip = await lockForPlan(repo, deps, profileId, tripId);
+    const trip = await lockTrip(repo, tripId);
     const { stops, stop } = await loadStop(repo, tripId, stopId);
     const day = dayOf(stops, stop.dayNumber).filter((s) => s.id !== stopId);
     await saveDays(repo, deps.estimator, tripId, new Map([[stop.dayNumber, day]]));
@@ -217,8 +218,9 @@ export async function moveStopTo(
   stopId: string,
   target: { dayNumber: number; index: number },
 ): Promise<TripDetails> {
+  await requireEditPlan(deps, profileId, tripId);
   const trip = await deps.repo.withTransaction(async (repo) => {
-    const trip = await lockForPlan(repo, deps, profileId, tripId);
+    const trip = await lockTrip(repo, tripId);
     const { stops, stop } = await loadStop(repo, tripId, stopId);
     requireDayWithin(trip, target.dayNumber);
     const moved: Stop = { ...stop, dayNumber: target.dayNumber, updatedAt: deps.now() };
