@@ -1,0 +1,452 @@
+import {
+  BalancesSchema,
+  ExpenseListSchema,
+  ExpenseSchema,
+  ExpensesSummarySchema,
+  InvitationSchema,
+  SettlementSchema,
+  TravelersSchema,
+  TripSchema,
+} from "@app/contracts";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../../app.js";
+import { testConfig, testIdentidad } from "../../../test-support.js";
+import { InMemorySettingsRepository } from "../../sistema/index.js";
+
+const PASSWORD = "clave-segura-1";
+const DOCS = ["terminos-uso@2026-12-19", "privacidad@2026-12-19", "mayoria-edad@2026-12-19"];
+const TRIP = {
+  name: "Kioto en grupo",
+  destination: {
+    name: "Kioto",
+    address: "Japón",
+    lat: 35.0116,
+    lng: 135.7681,
+    source: "search",
+    ref: null,
+  },
+  startDate: "2026-12-14",
+  endDate: "2026-12-24",
+  currency: "EUR",
+};
+
+async function setup() {
+  const identidad = testIdentidad();
+  identidad.clock.now = Date.parse("2026-12-20T12:00:00Z");
+  const logged: string[] = [];
+  const app = createApp({
+    config: testConfig(),
+    settings: new InMemorySettingsRepository("0.1.0"),
+    errorReporter: { capture() {} },
+    logger: {
+      info() {},
+      error(msg) {
+        logged.push(msg);
+      },
+    },
+    ...identidad,
+    now: () => identidad.clock.now,
+  });
+
+  const call = async (method: string, path: string, token?: string, body?: unknown) =>
+    await app.request(path, {
+      method,
+      headers: {
+        "cf-connecting-ip": "203.0.113.7",
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+
+  async function person(email: string, name: string) {
+    await call("POST", "/v1/identidad/registro", undefined, {
+      name,
+      email,
+      password: PASSWORD,
+      acceptedDocuments: DOCS,
+    });
+    await call("POST", "/v1/identidad/verificar", undefined, {
+      email,
+      code: identidad.auth.readCode(email),
+    });
+    const session = await identidad.auth.signIn(email, PASSWORD);
+    if (!session.ok) throw new Error("signIn falló");
+    const me = await call("GET", "/v1/perfil/yo", session.value.accessToken);
+    return { token: session.value.accessToken, profileId: (await me.json<{ id: string }>()).id };
+  }
+
+  const ana = await person("ana@example.test", "Ana");
+  const tom = await person("tom@example.test", "Tom");
+  const sol = await person("sol@example.test", "Sol");
+  const vera = await person("vera@example.test", "Vera");
+  const zed = await person("zed@example.test", "Zed");
+  const trip = TripSchema.parse(await (await call("POST", "/v1/viajes", ana.token, TRIP)).json());
+  const base = `/v1/viajes/${trip.id}`;
+
+  const join = async (who: { token: string }, role: "traveler" | "spender" | "viewer") => {
+    const put = await call("PUT", `${base}/invitaciones/enlace`, ana.token, { role });
+    const url = InvitationSchema.parse(await put.json()).url;
+    const res = await call(
+      "POST",
+      `/v1/invitaciones/${url.slice(url.lastIndexOf("/") + 1)}/aceptar`,
+      who.token,
+    );
+    expect(res.status).toBe(200);
+  };
+  await join(tom, "traveler");
+  await join(sol, "spender");
+  await join(vera, "viewer");
+  const guest = await call("POST", `${base}/viajeros/sin-cuenta`, ana.token, { name: "Marta" });
+  expect(guest.status).toBe(201);
+
+  const travelers = TravelersSchema.parse(
+    await (await call("GET", `${base}/viajeros`, ana.token)).json(),
+  );
+  const idOf = (name: string) => {
+    const found = travelers.members.find((m) => m.name === name);
+    if (!found) throw new Error(`falta ${name}`);
+    return found.participantId;
+  };
+  const ids = { ana: idOf("Ana"), tom: idOf("Tom"), sol: idOf("Sol"), marta: idOf("Marta") };
+
+  const expenseBody = (overrides: Record<string, unknown> = {}) => ({
+    description: "Cena",
+    category: "food",
+    amount: { amountMinor: 3000, currency: "EUR" },
+    spentAt: "2026-12-19T20:00:00.000Z",
+    paidBy: ids.ana,
+    stopId: null,
+    split: { mode: "equal", participants: [ids.ana, ids.tom, ids.marta] },
+    ...overrides,
+  });
+  const addExpense = async (overrides: Record<string, unknown> = {}, who = ana) => {
+    const res = await call("POST", `${base}/gastos`, who.token, expenseBody(overrides));
+    expect(res.status).toBe(201);
+    return ExpenseSchema.parse(await res.json());
+  };
+
+  return {
+    ...identidad,
+    app,
+    call,
+    logged,
+    ana,
+    tom,
+    sol,
+    vera,
+    zed,
+    trip,
+    base,
+    ids,
+    expenseBody,
+    addExpense,
+  };
+}
+
+const errorCode = async (res: Response) =>
+  (await res.json<{ error: { code: string } }>()).error.code;
+
+describe("gastos routes: access", () => {
+  it("every write route: a viewer gets 403, an outsider 404 and no session 401", async () => {
+    const ctx = await setup();
+    const expense = await ctx.addExpense();
+    const settlement = SettlementSchema.parse(
+      await (
+        await ctx.call("POST", `${ctx.base}/pagos`, ctx.ana.token, {
+          from: ctx.ids.tom,
+          to: ctx.ids.ana,
+          amountMinor: 100,
+          method: "cash",
+        })
+      ).json(),
+    );
+    const routes: [string, string, string, unknown][] = [
+      ["POST", "create expense", `${ctx.base}/gastos`, ctx.expenseBody()],
+      ["PUT", "update expense", `${ctx.base}/gastos/${expense.id}`, ctx.expenseBody()],
+      ["DELETE", "delete expense", `${ctx.base}/gastos/${expense.id}`, undefined],
+      [
+        "POST",
+        "create settlement",
+        `${ctx.base}/pagos`,
+        { from: ctx.ids.tom, to: ctx.ids.ana, amountMinor: 100, method: "cash" },
+      ],
+      ["DELETE", "delete settlement", `${ctx.base}/pagos/${settlement.id}`, undefined],
+      ["POST", "remind", `${ctx.base}/saldos/recordar`, { from: ctx.ids.tom, to: ctx.ids.ana }],
+      ["GET", "text summary", `${ctx.base}/gastos/resumen-texto`, undefined],
+    ];
+    for (const [method, name, path, body] of routes) {
+      const viewer = await ctx.call(method, path, ctx.vera.token, body);
+      expect([name, viewer.status]).toEqual([name, 403]);
+      const outsider = await ctx.call(method, path, ctx.zed.token, body);
+      expect([name, outsider.status]).toEqual([name, 404]);
+      const anonymous = await ctx.call(method, path, undefined, body);
+      expect([name, anonymous.status]).toEqual([name, 401]);
+    }
+    // Y nada se tocó.
+    expect(await ctx.expenseRepository.listExpenses(ctx.trip.id)).toHaveLength(1);
+    expect(await ctx.expenseRepository.listSettlements(ctx.trip.id)).toHaveLength(1);
+  });
+
+  it("every read route: a viewer reads, an outsider gets 404", async () => {
+    const ctx = await setup();
+    const expense = await ctx.addExpense();
+    const paths = [
+      `${ctx.base}/gastos?tz=UTC`,
+      `${ctx.base}/gastos/lista`,
+      `${ctx.base}/gastos/${expense.id}`,
+      `${ctx.base}/saldos`,
+    ];
+    for (const path of paths) {
+      expect([path, (await ctx.call("GET", path, ctx.vera.token)).status]).toEqual([path, 200]);
+      expect([path, (await ctx.call("GET", path, ctx.zed.token)).status]).toEqual([path, 404]);
+    }
+  });
+
+  it("a spender writes: creates, edits an expense of someone else and records a payment", async () => {
+    const ctx = await setup();
+    const expense = await ctx.addExpense({}, ctx.ana);
+    const edited = await ctx.call(
+      "PUT",
+      `${ctx.base}/gastos/${expense.id}`,
+      ctx.sol.token,
+      ctx.expenseBody({ description: "Cena de Sol" }),
+    );
+    expect(edited.status).toBe(200);
+    const parsed = ExpenseSchema.parse(await edited.json());
+    expect(parsed.description).toBe("Cena de Sol");
+    expect(parsed.createdBy.name).toBe("Ana");
+    expect(parsed.updatedBy?.name).toBe("Sol");
+    await ctx.addExpense({ description: "De Sol" }, ctx.sol);
+    const paid = await ctx.call("POST", `${ctx.base}/pagos`, ctx.sol.token, {
+      from: ctx.ids.sol,
+      to: ctx.ids.ana,
+      amountMinor: 50,
+      method: "other",
+    });
+    expect(paid.status).toBe(201);
+  });
+});
+
+describe("gastos routes: behaviour", () => {
+  it("responses validate against the real schemas, negative balances included", async () => {
+    const ctx = await setup();
+    await ctx.addExpense();
+    const summary = ExpensesSummarySchema.parse(
+      await (await ctx.call("GET", `${ctx.base}/gastos?tz=UTC`, ctx.tom.token)).json(),
+    );
+    expect(summary.myBalance.amountMinor).toBe(-1000);
+    expect(
+      ExpenseListSchema.parse(
+        await (await ctx.call("GET", `${ctx.base}/gastos/lista`, ctx.tom.token)).json(),
+      ).expenses,
+    ).toHaveLength(1);
+    const balances = BalancesSchema.parse(
+      await (await ctx.call("GET", `${ctx.base}/saldos`, ctx.tom.token)).json(),
+    );
+    // Todos entran con el mismo reloj: el orden de la lista no es el de las altas.
+    expect(Object.fromEntries(balances.people.map((p) => [p.name, p.balance.amountMinor]))).toEqual(
+      {
+        Ana: 2000,
+        Tom: -1000,
+        Marta: -1000,
+        Sol: 0,
+        Vera: 0,
+      },
+    );
+    expect(balances.people.find((p) => p.name === "Marta")?.kind).toBe("guest");
+    expect(balances.transfers).toHaveLength(2);
+  });
+
+  it("a foreign-currency expense uses the provider rate; RATES_UNAVAILABLE is a 503 that spares the trip currency", async () => {
+    const ctx = await setup();
+    const yen = await ctx.addExpense({ amount: { amountMinor: 5000, currency: "JPY" } });
+    expect(yen.rateSource).toBe("provider");
+    expect(yen.converted).toEqual({ amountMinor: 3076, currency: "EUR" });
+    expect(ctx.exchangeRates.requested).toEqual(["2026-12-19"]);
+    ctx.exchangeRates.failWith503();
+    const failed = await ctx.call(
+      "POST",
+      `${ctx.base}/gastos`,
+      ctx.ana.token,
+      ctx.expenseBody({ amount: { amountMinor: 5000, currency: "JPY" } }),
+    );
+    expect(failed.status).toBe(503);
+    expect(await errorCode(failed)).toBe("RATES_UNAVAILABLE");
+    await ctx.addExpense();
+  });
+
+  it("people who left stay in the expense, flagged inactive, and cannot be added", async () => {
+    const ctx = await setup();
+    const expense = await ctx.addExpense();
+    expect((await ctx.call("POST", `${ctx.base}/salir`, ctx.tom.token, {})).status).toBe(204);
+    const read = ExpenseSchema.parse(
+      await (await ctx.call("GET", `${ctx.base}/gastos/${expense.id}`, ctx.ana.token)).json(),
+    );
+    expect(read.shares.find((s) => s.name === "Tom")?.active).toBe(false);
+    const keep = await ctx.call(
+      "PUT",
+      `${ctx.base}/gastos/${expense.id}`,
+      ctx.ana.token,
+      ctx.expenseBody({ description: "Misma cena" }),
+    );
+    expect(keep.status).toBe(200);
+    const added = await ctx.call(
+      "POST",
+      `${ctx.base}/gastos`,
+      ctx.ana.token,
+      ctx.expenseBody({ description: "Otra" }),
+    );
+    expect(added.status).toBe(422);
+    expect(await errorCode(added)).toBe("PARTICIPANT_NOT_ACTIVE");
+    expect((await ctx.call("GET", `${ctx.base}/gastos/lista`, ctx.tom.token)).status).toBe(404);
+  });
+
+  it("invalid bodies are a 400 INVALID_REQUEST and unequal exact shares a 422 SPLIT_MISMATCH", async () => {
+    const ctx = await setup();
+    const bad = await ctx.call(
+      "POST",
+      `${ctx.base}/gastos`,
+      ctx.ana.token,
+      ctx.expenseBody({ amount: { amountMinor: 0, currency: "EUR" } }),
+    );
+    expect(bad.status).toBe(400);
+    expect(await errorCode(bad)).toBe("INVALID_REQUEST");
+    const mismatch = await ctx.call(
+      "POST",
+      `${ctx.base}/gastos`,
+      ctx.ana.token,
+      ctx.expenseBody({
+        split: { mode: "exact", shares: [{ participantId: ctx.ids.ana, amountMinor: 10 }] },
+      }),
+    );
+    expect(mismatch.status).toBe(422);
+    expect(await errorCode(mismatch)).toBe("SPLIT_MISMATCH");
+  });
+
+  // Foco de revisión, caso 5.
+  it("tz: a missing or unknown zone is a 400 INVALID_REQUEST (not a 500), Kiritimati counts its own day", async () => {
+    const ctx = await setup();
+    // Ahora: 2026-12-20T12:00Z. En Kiritimati (UTC+14) ya es el 21 a las 02:00.
+    await ctx.addExpense({ spentAt: "2026-12-20T05:00:00.000Z" });
+    await ctx.addExpense({ spentAt: "2026-12-21T01:00:00.000Z" });
+    const get = async (query: string) =>
+      await ctx.call("GET", `${ctx.base}/gastos${query}`, ctx.ana.token);
+    for (const query of ["", "?tz=Mars/Base", "?tz="]) {
+      const res = await get(query);
+      expect([query, res.status]).toEqual([query, 400]);
+      expect(await errorCode(res)).toBe("INVALID_REQUEST");
+    }
+    const utc = ExpensesSummarySchema.parse(await (await get("?tz=UTC")).json());
+    const kiritimati = ExpensesSummarySchema.parse(
+      await (await get("?tz=Pacific%2FKiritimati")).json(),
+    );
+    expect(utc.today.amountMinor).toBe(3000);
+    expect(kiritimati.today.amountMinor).toBe(3000);
+    expect(kiritimati.total.amountMinor).toBe(6000);
+  });
+
+  it("the text summary is shareable text and a settlement can be undone", async () => {
+    const ctx = await setup();
+    await ctx.addExpense();
+    const res = await ctx.call("GET", `${ctx.base}/gastos/resumen-texto`, ctx.sol.token);
+    expect(res.status).toBe(200);
+    const { text } = await res.json<{ text: string }>();
+    expect(text.startsWith("Kioto en grupo\nTotal: 30,00 €\n")).toBe(true);
+    expect(text).toContain("Tom paga 10,00 € a Ana");
+    const paid = SettlementSchema.parse(
+      await (
+        await ctx.call("POST", `${ctx.base}/pagos`, ctx.tom.token, {
+          from: ctx.ids.tom,
+          to: ctx.ids.ana,
+          amountMinor: 1000,
+          method: "transfer",
+        })
+      ).json(),
+    );
+    expect((await ctx.call("DELETE", `${ctx.base}/pagos/${paid.id}`, ctx.ana.token)).status).toBe(
+      204,
+    );
+    expect((await ctx.call("DELETE", `${ctx.base}/pagos/${paid.id}`, ctx.ana.token)).status).toBe(
+      404,
+    );
+  });
+
+  it("remind: 204, a notice for who owes is published, a second one is 429, a guest is 409", async () => {
+    const ctx = await setup();
+    await ctx.addExpense();
+    const remind = (from: string) =>
+      ctx.call("POST", `${ctx.base}/saldos/recordar`, ctx.ana.token, { from, to: ctx.ids.ana });
+    expect((await remind(ctx.ids.tom)).status).toBe(204);
+    const again = await remind(ctx.ids.tom);
+    expect(again.status).toBe(429);
+    expect(await errorCode(again)).toBe("REMINDER_TOO_SOON");
+    const guest = await remind(ctx.ids.marta);
+    expect(guest.status).toBe(409);
+    expect(await errorCode(guest)).toBe("NO_PENDING_DEBT");
+  });
+
+  it("deleting the trip deletes its expenses and payments", async () => {
+    const ctx = await setup();
+    await ctx.addExpense();
+    await ctx.call("POST", `${ctx.base}/pagos`, ctx.ana.token, {
+      from: ctx.ids.tom,
+      to: ctx.ids.ana,
+      amountMinor: 100,
+      method: "cash",
+    });
+    expect(await ctx.expenseRepository.hasActivity(ctx.trip.id)).toBe(true);
+    expect((await ctx.call("DELETE", ctx.base, ctx.ana.token)).status).toBe(204);
+    expect(await ctx.expenseRepository.hasActivity(ctx.trip.id)).toBe(false);
+    expect(await ctx.expenseRepository.listExpenses(ctx.trip.id)).toEqual([]);
+  });
+
+  it("the trip currency cannot change once there are expenses (409 TRIP_CURRENCY_LOCKED)", async () => {
+    const ctx = await setup();
+    const patch = () => ctx.call("PATCH", ctx.base, ctx.ana.token, { currency: "USD" });
+    // Sin gastos todavía sí se puede.
+    expect((await patch()).status).toBe(200);
+    expect((await ctx.call("PATCH", ctx.base, ctx.ana.token, { currency: "EUR" })).status).toBe(
+      200,
+    );
+    await ctx.addExpense();
+    const locked = await patch();
+    expect(locked.status).toBe(409);
+    expect(await errorCode(locked)).toBe("TRIP_CURRENCY_LOCKED");
+  });
+
+  it("writes are limited per profile (429 RATE_LIMITED) and reads are not", async () => {
+    const ctx = await setup();
+    const undo = () =>
+      ctx.call("DELETE", `${ctx.base}/pagos/70000000-0000-4000-8000-000000000001`, ctx.ana.token);
+    for (let i = 0; i < 30; i++) expect((await undo()).status).toBe(404);
+    const limited = await undo();
+    expect(limited.status).toBe(429);
+    expect(await errorCode(limited)).toBe("RATE_LIMITED");
+    expect((await ctx.call("GET", `${ctx.base}/saldos`, ctx.ana.token)).status).toBe(200);
+  });
+
+  it("the data export carries my expenses and payments, not other people's names", async () => {
+    const ctx = await setup();
+    await ctx.addExpense();
+    await ctx.call("POST", `${ctx.base}/pagos`, ctx.tom.token, {
+      from: ctx.ids.tom,
+      to: ctx.ids.ana,
+      amountMinor: 100,
+      method: "cash",
+    });
+    const res = await ctx.call("GET", "/v1/perfil/yo/datos", ctx.tom.token);
+    expect(res.status).toBe(200);
+    const data = await res.json<{
+      gastos: {
+        expenses: { paidByMe: boolean; myShares: unknown[] }[];
+        settlements: { paidByMe: boolean }[];
+      };
+    }>();
+    expect(data.gastos.expenses).toHaveLength(1);
+    expect(data.gastos.expenses[0]).toMatchObject({ paidByMe: false });
+    expect(data.gastos.expenses[0]?.myShares).toHaveLength(1);
+    expect(data.gastos.settlements[0]).toMatchObject({ paidByMe: true });
+    expect(JSON.stringify(data.gastos)).not.toContain("Ana");
+  });
+});

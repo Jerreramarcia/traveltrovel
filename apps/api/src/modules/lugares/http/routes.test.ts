@@ -48,6 +48,8 @@ function setup(options: SetupOptions = {}) {
     tripRepository: identidad.tripRepository,
     groupRepository: identidad.groupRepository,
     notificationRepository: identidad.notificationRepository,
+    expenseRepository: identidad.expenseRepository,
+    exchangeRates: identidad.exchangeRates,
     timeZones: identidad.timeZones,
     now: () => identidad.clock.now,
   });

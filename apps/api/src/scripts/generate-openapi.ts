@@ -13,6 +13,7 @@ import {
 import { InMemoryTripRepository } from "../modules/viajes/index.js";
 import { InMemoryGroupRepository } from "../modules/grupo/index.js";
 import { InMemoryNotificationRepository } from "../modules/notificaciones/index.js";
+import { InMemoryExchangeRates, InMemoryExpenseRepository } from "../modules/gastos/index.js";
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
@@ -63,6 +64,8 @@ const app = createApp({
   tripRepository: new InMemoryTripRepository(),
   groupRepository: new InMemoryGroupRepository(),
   notificationRepository: new InMemoryNotificationRepository(),
+  expenseRepository: new InMemoryExpenseRepository(),
+  exchangeRates: new InMemoryExchangeRates(),
   timeZones: new LocalTimeZoneLookup(),
 });
 
