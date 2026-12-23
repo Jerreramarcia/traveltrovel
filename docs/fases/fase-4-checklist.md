@@ -133,6 +133,8 @@ Además:
 - **Cuota de Workers AI:** es de la cuenta; revisar al abrir la beta (Ruling 6).
 - **Migración 0006:** pone `trips.currency` NOT NULL y el deploy migra antes de desplegar el Worker: unos segundos en que el Worker antiguo da 500 al crear viaje; desplegar fuera de uso.
 - **Borrado de cuenta y tickets:** `gastos.receipt_reads` conserva filas con el `profile_id` de una cuenta borrada: borrarlas en un suscriptor de `AccountDeleted` antes de la beta.
+- **Tipos parciales de Frankfurter:** si un día pasado llegó sin alguna divisa, se guarda así para siempre y esa divisa da 503 ese día; volver a pedirlo cuando el registro guardado esté incompleto.
+- **Ticket en divisa sin decimales:** `"0.500"` en JPY se lee como 500 (lo mismo que `parseAmount`, tarea 4).
 
 ## Despliegue
 
