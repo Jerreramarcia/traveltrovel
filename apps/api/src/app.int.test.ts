@@ -2,7 +2,13 @@
 // los repositorios Drizzle sobre él). Si un caso de uso consulta la base fuera de la transacción
 // que tiene abierta, la única conexión está reservada y la petición se queda colgada: aquí cada
 // petición tiene un tiempo máximo para que eso falle enseguida en vez de esperar para siempre.
-import { BalancesSchema, ExpenseSchema, TravelersSchema, TripSchema } from "@app/contracts";
+import {
+  BalancesSchema,
+  ExpenseListSchema,
+  ExpenseSchema,
+  TravelersSchema,
+  TripSchema,
+} from "@app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
@@ -441,6 +447,77 @@ describe("the app on one connection per request (max: 1)", () => {
     };
     expect(summary.total.amountMinor).toBe(5769);
     expect(summary.myBalance.amountMinor).toBe(-1231);
+
+    // Detalle y lista.
+    const detail = ExpenseSchema.parse(
+      (await ok("GET", `${base}/gastos/${yen.id}`, tom.token)).json(),
+    );
+    expect(detail.shares.map((x) => x.name)).toEqual(["ana", "tom", "Marta"]);
+    const listed = ExpenseListSchema.parse(
+      (await ok("GET", `${base}/gastos/lista`, tom.token)).json(),
+    );
+    expect(listed.expenses).toHaveLength(2);
+
+    // Resumen en texto y exportación de datos (con la sección gastos).
+    const shared = (await ok("GET", `${base}/gastos/resumen-texto`, tom.token)).json() as {
+      text: string;
+    };
+    expect(shared.text).toContain("Total: 57,69 €");
+    const exported = (await ok("GET", "/v1/perfil/yo/datos", tom.token)).json() as {
+      gastos: { expenses: unknown[]; settlements: unknown[] };
+    };
+    expect(exported.gastos.expenses).toHaveLength(2);
+    expect(exported.gastos.settlements).toHaveLength(1);
+
+    // Editar solo la descripción conserva el tipo y no pide tipos; cambiar el importe sí.
+    const yenBody = (amountMinor: number, shares: number[], description: string) => ({
+      description,
+      category: "activities",
+      amount: { amountMinor, currency: "JPY" },
+      spentAt: "2027-10-15T10:00:00.000Z",
+      paidBy: anaId,
+      stopId: null,
+      split: {
+        mode: "exact",
+        shares: [anaId, tomId, martaId].map((participantId, i) => ({
+          participantId,
+          amountMinor: shares[i],
+        })),
+      },
+    });
+    const asked = exchangeRates.requested.length;
+    const renamed = ExpenseSchema.parse(
+      (
+        await ok(
+          "PUT",
+          `${base}/gastos/${yen.id}`,
+          tom.token,
+          yenBody(4500, [2000, 2000, 500], "Ramen"),
+        )
+      ).json(),
+    );
+    expect(renamed).toMatchObject({ description: "Ramen", rate: yen.rate, rateDate: yen.rateDate });
+    expect(renamed.converted).toEqual(yen.converted);
+    expect(exchangeRates.requested).toHaveLength(asked);
+    const bigger = ExpenseSchema.parse(
+      (
+        await ok(
+          "PUT",
+          `${base}/gastos/${yen.id}`,
+          tom.token,
+          yenBody(9000, [4000, 4000, 1000], "Ramen"),
+        )
+      ).json(),
+    );
+    expect(bigger.converted).toEqual({ amountMinor: 5537, currency: "EUR" });
+    expect(exchangeRates.requested).toHaveLength(asked + 1);
+
+    // Deshacer el pago y borrar un gasto.
+    await ok("DELETE", `${base}/pagos/${balances.settlements[0]?.id ?? ""}`, ana.token);
+    await ok("DELETE", `${base}/gastos/${yen.id}`, ana.token);
+    const after = BalancesSchema.parse((await ok("GET", `${base}/saldos`, tom.token)).json());
+    expect(after.settlements).toEqual([]);
+    expect(after.total.amountMinor).toBe(3000);
 
     // Borrar el viaje se lleva sus gastos.
     await ok("DELETE", base, ana.token);

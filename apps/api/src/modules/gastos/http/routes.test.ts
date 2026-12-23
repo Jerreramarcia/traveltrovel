@@ -328,8 +328,13 @@ describe("gastos routes: behaviour", () => {
   it("tz: a missing or unknown zone is a 400 INVALID_REQUEST (not a 500), Kiritimati counts its own day", async () => {
     const ctx = await setup();
     // Ahora: 2026-12-20T12:00Z. En Kiritimati (UTC+14) ya es el 21 a las 02:00.
-    await ctx.addExpense({ spentAt: "2026-12-20T05:00:00.000Z" });
-    await ctx.addExpense({ spentAt: "2026-12-21T01:00:00.000Z" });
+    // Ahora: 2026-12-20T12:00Z. En Los Ángeles (UTC-8) son las 04:00 del 20.
+    const at = (spentAt: string, amountMinor: number) =>
+      ctx.addExpense({ spentAt, amount: { amountMinor, currency: "EUR" } });
+    await at("2026-12-20T05:00:00.000Z", 1000); // UTC: hoy. Kiritimati: el 20 (no). Los Ángeles: el 19 (no).
+    await at("2026-12-21T01:00:00.000Z", 4000); // UTC: mañana. Kiritimati: hoy. Los Ángeles: hoy.
+    await at("2026-12-20T20:00:00.000Z", 2000); // hoy en las tres.
+    await at("2026-12-20T09:00:00.000Z", 8000); // UTC: hoy. Kiritimati: el 20 (no). Los Ángeles: hoy.
     const get = async (query: string) =>
       await ctx.call("GET", `${ctx.base}/gastos${query}`, ctx.ana.token);
     for (const query of ["", "?tz=Mars/Base", "?tz="]) {
@@ -341,9 +346,11 @@ describe("gastos routes: behaviour", () => {
     const kiritimati = ExpensesSummarySchema.parse(
       await (await get("?tz=Pacific%2FKiritimati")).json(),
     );
-    expect(utc.today.amountMinor).toBe(3000);
-    expect(kiritimati.today.amountMinor).toBe(3000);
-    expect(kiritimati.total.amountMinor).toBe(6000);
+    const la = ExpensesSummarySchema.parse(await (await get("?tz=America%2FLos_Angeles")).json());
+    expect(utc.today.amountMinor).toBe(1000 + 2000 + 8000);
+    expect(kiritimati.today.amountMinor).toBe(4000 + 2000);
+    expect(la.today.amountMinor).toBe(4000 + 2000 + 8000);
+    expect(la.total.amountMinor).toBe(15_000);
   });
 
   it("the text summary is shareable text and a settlement can be undone", async () => {
@@ -424,6 +431,36 @@ describe("gastos routes: behaviour", () => {
     expect(limited.status).toBe(429);
     expect(await errorCode(limited)).toBe("RATE_LIMITED");
     expect((await ctx.call("GET", `${ctx.base}/saldos`, ctx.ana.token)).status).toBe(200);
+  });
+
+  it("deleting the account of the owner of an orphan trip (only a guest left) deletes its expenses", async () => {
+    const ctx = await setup();
+    const trip = TripSchema.parse(
+      await (await ctx.call("POST", "/v1/viajes", ctx.zed.token, TRIP)).json(),
+    );
+    const base = `/v1/viajes/${trip.id}`;
+    await ctx.call("POST", `${base}/viajeros/sin-cuenta`, ctx.zed.token, { name: "Pepa" });
+    const travelers = TravelersSchema.parse(
+      await (await ctx.call("GET", `${base}/viajeros`, ctx.zed.token)).json(),
+    );
+    const zedId = travelers.members.find((m) => m.name === "Zed")?.participantId;
+    const pepaId = travelers.members.find((m) => m.name === "Pepa")?.participantId;
+    const created = await ctx.call(
+      "POST",
+      `${base}/gastos`,
+      ctx.zed.token,
+      ctx.expenseBody({ paidBy: zedId, split: { mode: "equal", participants: [zedId, pepaId] } }),
+    );
+    expect(created.status).toBe(201);
+    expect(await ctx.expenseRepository.hasActivity(trip.id)).toBe(true);
+
+    const deleted = await ctx.call("DELETE", "/v1/perfil/yo", ctx.zed.token, {
+      confirmation: "ELIMINAR",
+    });
+    expect(deleted.status).toBe(204);
+    expect(await ctx.tripRepository.findById(trip.id)).toBeNull();
+    expect(await ctx.expenseRepository.hasActivity(trip.id)).toBe(false);
+    expect(await ctx.expenseRepository.listExpenses(trip.id)).toEqual([]);
   });
 
   it("the data export carries my expenses and payments, not other people's names", async () => {

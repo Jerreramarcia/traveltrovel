@@ -136,3 +136,32 @@ describe("remind", () => {
     expect(remindDebtRoute.responses[409]).toBeDefined();
   });
 });
+
+describe("importes grandes (Ruling 22)", () => {
+  it("accepts an IDR expense of 50.000.000 (5 x 10^9 minor units) and rejects 10^12 + 1", () => {
+    const idr = { ...base, amount: { amountMinor: 5_000_000_000, currency: "IDR" } };
+    expect(ExpenseInputSchema.safeParse(idr).success).toBe(true);
+    const max = { ...base, amount: { amountMinor: 1_000_000_000_000, currency: "IDR" } };
+    expect(ExpenseInputSchema.safeParse(max).success).toBe(true);
+    const over = { ...base, amount: { amountMinor: 1_000_000_000_001, currency: "IDR" } };
+    expect(ExpenseInputSchema.safeParse(over).success).toBe(false);
+  });
+
+  it("aggregates and balances go up to the safe integer, in both signs", () => {
+    const big = Number.MAX_SAFE_INTEGER;
+    const summary = {
+      currency: "EUR",
+      total: { amountMinor: 5_000_000_000_000, currency: "EUR" },
+      today: { amountMinor: big, currency: "EUR" },
+      byCategory: [
+        { category: "food", total: { amountMinor: 5_000_000_000_000, currency: "EUR" } },
+      ],
+      myBalance: { amountMinor: -big, currency: "EUR" },
+      recent: [],
+    };
+    expect(ExpensesSummarySchema.safeParse(summary).success).toBe(true);
+    expect(SignedMoneySchema.safeParse({ amountMinor: big + 1, currency: "EUR" }).success).toBe(
+      false,
+    );
+  });
+});

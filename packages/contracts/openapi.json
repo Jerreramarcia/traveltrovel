@@ -2117,7 +2117,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 9007199254740991
               },
               "currency": {
                 "type": "string",
@@ -2166,7 +2166,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 9007199254740991
               },
               "currency": {
                 "type": "string",
@@ -2223,7 +2223,7 @@
                     "amountMinor": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 100000000
+                      "maximum": 9007199254740991
                     },
                     "currency": {
                       "type": "string",
@@ -2278,8 +2278,8 @@
             "properties": {
               "amountMinor": {
                 "type": "integer",
-                "minimum": -100000000,
-                "maximum": 100000000
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
               },
               "currency": {
                 "type": "string",
@@ -2371,7 +2371,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 1000000000000
               },
               "currency": {
                 "type": "string",
@@ -2420,7 +2420,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 9007199254740991
               },
               "currency": {
                 "type": "string",
@@ -2620,7 +2620,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 1000000000000
               },
               "currency": {
                 "type": "string",
@@ -2669,7 +2669,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 9007199254740991
               },
               "currency": {
                 "type": "string",
@@ -2763,7 +2763,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 100000000
+                "maximum": 1000000000000
               },
               "currency": {
                 "type": "string",
@@ -2868,7 +2868,7 @@
                         "amountMinor": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 100000000
+                          "maximum": 1000000000000
                         }
                       },
                       "required": [
@@ -2890,7 +2890,7 @@
           "chargedMinor": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 100000000
+            "maximum": 1000000000000
           }
         },
         "required": [
@@ -2947,7 +2947,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 9007199254740991
               },
               "currency": {
                 "type": "string",
@@ -2996,7 +2996,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 9007199254740991
               },
               "currency": {
                 "type": "string",
@@ -3066,8 +3066,8 @@
                   "properties": {
                     "amountMinor": {
                       "type": "integer",
-                      "minimum": -100000000,
-                      "maximum": 100000000
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "currency": {
                       "type": "string",
@@ -3139,7 +3139,7 @@
                     "amountMinor": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 100000000
+                      "maximum": 9007199254740991
                     },
                     "currency": {
                       "type": "string",
@@ -3227,7 +3227,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 1000000000000
               },
               "currency": {
                 "type": "string",
@@ -3326,7 +3326,7 @@
           "amountMinor": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 100000000
+            "maximum": 1000000000000
           },
           "method": {
             "$ref": "#/components/schemas/SettlementMethod"
@@ -3472,7 +3472,7 @@
                   "amountMinor": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 100000000
+                    "maximum": 1000000000000
                   },
                   "currency": {
                     "type": "string",
