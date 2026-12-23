@@ -35,6 +35,8 @@ Prueba desechable hecha el 2026-12-23 con `wrangler dev --remote` (nada desplega
 
 ### Lectura de tickets con Workers AI
 
+- **Pendiente (T20 paso 5):** la prueba de arriba usó un script desechable. El formato de petición y de respuesta de `@cf/meta/llama-4-scout-17b-16e-instruct` que usa el adaptador `workers-ai-receipt-ocr.ts` **no se ha verificado todavía contra el servicio real** desde el Worker de staging; lo confirma la prueba de humo (un ticket del conjunto). Lo mismo vale para Frankfurter desde staging (un gasto en JPY).
+
 - **ESCANEO = sí**
 - **RECEIPT_MODEL = `@cf/meta/llama-4-scout-17b-16e-instruct`** (no hizo falta el de reserva).
 - **Aciertos: 18 de 20** (umbral 15). Conjunto `naver-clova-ix/cord-v2` (CC BY 4.0), split `test`, filas 0 a 20 salvo la 9, que no tiene `total_price`. Total comparado sin separadores. Fallos: fila 4 (verdad 174.600, leyó 200000) y fila 13 (verdad 51.300, leyó 5200). Algunas imágenes devolvieron una divisa distinta de IDR (USD, KRW, VND): el total acertó igual, así que la divisa leída solo es una sugerencia que la persona confirma.
@@ -62,17 +64,80 @@ Prueba desechable hecha el 2026-12-23 con `wrangler dev --remote` (nada desplega
 
 ## Decisiones de la ejecución
 
-1. Frankfurter no publica `BGN`: se retira de `CURRENCIES` (Ruling de la tarea 3).
+Cada línea: decisión — motivo — coste si falla.
+
+1. Frankfurter no publica `BGN`: se retira de `CURRENCIES` (30 divisas) — gana la lista de Frankfurter (Ruling de la tarea 3, Ruling 5) — ninguno.
 2. El escaneo entra (`ESCANEO = sí`) con `@cf/meta/llama-4-scout-17b-16e-instruct` y `RECEIPT_READS_PER_DAY = 20`.
+
+### Rulings
+
+1. `Expense` de salida lleva `paidBy: { participantId, name, active }` y cada reparto `{ participantId, name, active, amount, converted }`; la entrada sigue con uuids — el detalle y la edición necesitan el nombre y «(ya no está)» — si la forma cambia, se cambia el contrato antes que la app.
+2. `remind` exige saldo < 0 en quien debe y > 0 en quien cobra; no se rastrean deudas por pareja — los saldos son netos (§6.4) — se puede recordar entre dos que no están emparejados en `transfers`; inocuo.
+3. El paso 4 de la tarea 2 (tiempos y FULL TURBO) se comprueba en la PR de la fase — no hay PR hasta el final — un fallo de YAML aparece tarde; se mitiga abriendo la PR como borrador pronto.
+4. Las tareas 1, 2 y 3 se hicieron en paralelo (T2 en un worktree aparte) — el usuario pidió paralelizar — conflicto en `apps/mobile/package.json`, resuelto al mergear.
+5. `CURRENCIES` son 30 (sin `BGN`, Bulgaria usa el euro) — el plan dice que gana Frankfurter — ninguno.
+6. La cuota de Workers AI es por cuenta (unas 164 lecturas al día al peor caso); se deja 20 por persona — vale para el estado actual — con muchos usuarios se agota la cuota; el error del proveedor sale como 503 claro.
+7. `formatMoney` muestra siempre los decimales de la divisa (`6,00 €`) — los bocetos de gastos lo hacen (`35,00 €`) — los costes de parada pasan de «6 €» a «6,00 €».
+8. Un `spender` puede heredar el cargo de organizador (al salir el organizador o al borrar su cuenta), como traveler y viewer — es miembro con cuenta — ninguno.
+9. La zona `tz` se valida como IANA en la API; el contrato solo limita la longitud — ya estaba en el plan — ninguno.
+10. Iconos de la barra del viaje según los bocetos (`list`, `clock`, `wallet`) y no los del plan — en lo visual mandan los bocetos — ninguno.
+11. Crear o editar un gasto no bloquea la fila del viaje: `gastos` no puede (frontera de módulo y sin puertos dentro de la transacción) — se acepta la carrera mínima con el PATCH de moneda, documentada en un comentario, como ya pasa al archivar o borrar — un gasto convertido a la moneda anterior en una ventana de milisegundos.
+12. El caso de `app.int.test` «cambiar moneda con gastos -> 409» se añadió con los gastos reales (T11) — antes no había gastos que lo probasen — ninguno.
+13. Saldos, Liquidar y Pagado son pantallas de Stack fuera de `(pestanas)` — sus bocetos no muestran la barra, que solo enseña Plan, Hoy y Gastos — ninguno.
+14. Al unir una ficha se avisa al organizador (`guest_claimed`) y al resto del grupo con el aviso de «se unió» de siempre — no perder el aviso al grupo — un aviso más.
+15. Tras deshacer la unión, la cuenta sigue en el viaje como persona nueva sin gastos; los gastos apuntados mientras estaba unida se quedan en la ficha — spec — ninguno.
+16. Las cantidades convertidas de `buildShares` se reparten por resto mayor (suelo y céntimos al mayor resto, empate a la posición menor), no «desde la primera posición» — el ejemplo `[1026,1025,1025]` del plan lo exige y el spec solo fija el primero para el reparto original — ninguno, la suma sale exacta igual. `DomainErrorStatus` gana 422 en `@app/shared`.
+17. Todo código que lanza el dominio está en el catálogo del contrato (`UNKNOWN_PARTICIPANT` -> `PARTICIPANT_NOT_ACTIVE`; `SPLIT_EMPTY` y `DUPLICATE_PARTICIPANT` -> `INVALID_REQUEST`, que es el 400 de validación; no existe `VALIDATION`) — la app solo conoce el catálogo — ninguno.
+18. `SignedMoneySchema` para saldos (pueden ser negativos; `MoneySchema` tiene `min(0)`) en `Balances.people[].balance` y `ExpensesSummary.myBalance` — hecho en T11; al unir líneas ganan los esquemas generados de la API — ninguno.
+19. `canEditPlan` deja editar el plan solo a organizer y traveler, y `canEditExpenses` añade `spender` — la app trata a spender como viewer para el plan y como traveler para gastos — ninguno.
+20. Dos fallos visibles se tratan como Important en T16: `Share.share` sin `try/finally` y el destello «Esa deuda ya no existe» al pagar todo — los ve el usuario — ninguno.
+21. El destello de error al eliminar un gasto se trata como Important (T17), igual que en T16 — lo ve el usuario — ninguno.
+22. `MoneySchema` ya no topa en 10^8, que rompía el IDR: las entradas llegan a 10^12 y los agregados y `SignedMoney` hasta `MAX_SAFE_INTEGER` — solo ensancha, compatible — ninguno.
+23. El test de borrado de los gastos de un viaje huérfano (privacidad) se trata como Important — es un dato personal — ninguno.
+24. `NotificationDetail.amount` usa `AggregateMoneySchema` (T13) — mismo motivo que el Ruling 22 — ninguno.
+25. Un fallo de Workers AI es 503 `RECEIPT_UNAVAILABLE` (código nuevo del catálogo) y no gasta cupo si la lectura no ocurrió — no cobrar una lectura que no se hizo — ninguno.
+26. Si la consulta de fichas sin cuenta falla (y no es 410), se muestra el error y se reintenta; no se une como persona nueva — unirse como nuevo en silencio quita la opción de reclamar la ficha — un reintento manual tras un fallo de red.
+27. Al borrar una cuenta, su nombre desaparece de todos los avisos, también `detail.subjectName` del recordatorio (acreedor); `PaymentReminded` gana `creditorProfileId` — antiobjetivo de privacidad — un campo en el evento y un método de repositorio (migración 0010).
 
 ## Pendiente / revisar
 
-(Se rellena durante la fase.)
+Pendientes de otras tareas (`minor (deferred)`), por tarea:
+
+- **Tarea 2:** los pasos de setup se copian cuatro veces en `ci.yml` (cabe una acción compuesta).
+- **Tarea 4:** `parseAmount` con `"0.500"` en JPY da 500 y `"007"` da 700 (ceros a la izquierda); `stopFields` no recorta `" 0"`; `splitEqually` y `formatAmount` no validan enteros; USD pasa a «US$» en `CurrencyScreen`.
+- **Tarea 5:** los tests de contrato no cubren los esquemas de salida (Ruling 1) ni `ExpensesSummaryQuery`; la API debe serializar fechas con `toISOString`; aceptar una invitación sin cuerpo ni `Content-Type` sigue dando 200 (visto en T7); iconos provisionales de `expense_added` y `payment_reminder` (T19); la maqueta fija la moneda del resumen en EUR.
+- **Tarea 6:** `backfill.int.test` restaura `NOT NULL` en `afterAll` sin `try/finally` propio; docblock de `updateTrip` mal reflujado; falta el test de que `hasActivity` no se llama si la moneda no cambia.
+- **Tarea 7:** sin-cuenta reutiliza `invitationPreviewPerIp` con clave por perfil; sin test que fije `claimedFromName` fuera del export; 409 frente a 404 distingue ficha ocupada.
+- **Tarea 8:** un tipo mal formado en `convert` daría 503; el test de propiedad solo genera repartos iguales (añadir exactos y comprobar que `suggestTransfers` deja todo a 0).
+- **Tarea 9:** el test de `deleteTripData` no comprueba los recordatorios; falta el borde exacto de 24 h; `updateExpense` sobre un id inexistente difiere entre memoria y Drizzle; la memoria no valida partes duplicadas.
+- **Tarea 10:** restos de «31 divisas» en tests y comentarios; `getRates` y `putRates` fuera del `try` (un fallo de caché tumba una respuesta buena); `String(n)` exponencial sin rechazo; sin test de abort durante el cuerpo; validar el formato de `date` en la ruta (T11).
+- **Tarea 11:** el rate limit va antes de `loadAccess` (un viewer gasta cupo); `chargedMinor` con la moneda del viaje se ignora en silencio; `stopId` no se valida contra el viaje; adaptador `TripParticipants` en línea en `createApp`; el suscriptor `TripDeleted` traga errores (patrón existente); `summary.ts` suma sin `isSafeInteger`; comentario «400 VALIDATION» en `gastos.ts` (es `INVALID_REQUEST`); comentario duplicado en `routes.test`.
+- **Tarea 12:** el timeout no cancela la inferencia (comentario); un total numérico «1.234» es ambiguo (mirar al probar tickets); sin `bodyLimit` previo a zod; el rate limit va antes del acceso, como el resto.
+- **Tarea 13:** `anonymizeSubject` sin guarda `detail IS NOT NULL AND detail ? 'subjectName'`.
+- **Tarea 14:** `ui.tsx` (líneas 297 y 272): `spacing.xl` puede dar un hueco negativo (`Math.max`); los estados de carga y error de Plan y Hoy salen sin `tabs`.
+- **Tarea 15:** crear un viaje con el perfil sin cargar muestra EUR pero la API usa la del perfil (desactivar o estado de carga); la pista del 409 no dice que lo demás no se guardó; `useProfile` también al editar.
+- **Tarea 16:** faltan tests de «Debes» y «Estás en paz» en Saldos, de las variantes payer y third de Pagado y `SettlementRow`, y de 0 o texto inválido en Liquidar; un viewer por enlace en Liquidar ve «Esa deuda ya no existe»; texto `settled.thirdDone` forzado; `expense()` de la maqueta repite `amount`; mock de `expo-router` duplicado; `openapi.json` cambió -952 líneas al regenerar (revisado al unir con la API); `catch` vacío en `exportSummary` traga el fallo de `loadText`; Liquidar con deuda fijada muestra el importe viejo si otro liquidó (error genérico).
+- **Tarea 17:** `dropCharged` en cada pulsación de fecha; `ExpenseFormScreen` tiene 502 líneas (extraer `useExpenseDraft`); el reparto exacto no precarga desde iguales; sin rango razonable de fechas.
+- **Tarea 18:** «Usar estos datos» remonta el formulario y pierde lo ya escrito; el JPEG reducido queda en la caché de la app; sin comprobación de montado tras un `await`; color `#6FD3BF` a mano.
+- **Tarea 19:** doble toque sin guarda con `ref`; «No, dejarlo así» activo durante `working`; `useClaimableGuests` es una capa sobrante; comentarios de más de 100 columnas; la maqueta no tiene deshacer-unión.
+
+Además:
+
+- **`estimatedCost` de las paradas** (fase 2) mantiene el tope de 10^8: en IDR no caben más de unos 57 € (spec: revisión final). Subirlo como el Ruling 22.
+- **Resultado del escaneo (T18):** hay que comprobar en Expo Go cómo se ve el estado con el resultado leído.
+- **Prueba en el móvil de la fase 3 con dos personas:** sigue pendiente.
+- **Workers AI en staging:** formato de petición y respuesta sin verificar contra el servicio real (ver «Prueba de proveedores»).
+- **Cuota de Workers AI:** es de la cuenta; revisar al abrir la beta (Ruling 6).
 
 ## Despliegue
 
-(Se rellena al final de la fase.)
+Pendiente (T20 pasos 4 a 7): PR de `fase-4` a `main`, despliegue automático a staging, prueba de humo (`GET /v1/sistema/estado`, un gasto en JPY y un ticket) y etiqueta `v0.5.0`, solo con el sí del usuario.
 
 ## Tests
 
-(Se rellena al final de la fase.)
+Tiempos del CI (se rellenan con la ejecución de la PR):
+
+| Ejecución | Trabajo más largo | Total | Notas |
+| --- | --- | --- | --- |
+| Primera (caché fría) | pendiente | pendiente | |
+| Segunda, sin cambios (caché caliente) | pendiente | pendiente | |

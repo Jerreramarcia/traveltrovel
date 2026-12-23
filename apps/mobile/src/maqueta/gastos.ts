@@ -73,18 +73,9 @@ function expense(
 // Tipo de la maqueta para pasar yenes a euros; las demás monedas, 1 a 1.
 const JPY_TO_EUR = 0.0061;
 
-type ExpenseBody = {
-  description: string;
-  category: Expense["category"];
-  amount: { amountMinor: number; currency: Currency };
-  spentAt: string;
-  paidBy: string;
-  stopId: string | null;
-  split:
-    | { mode: "equal"; participants: string[] }
-    | { mode: "exact"; shares: { participantId: string; amountMinor: number }[] };
-  chargedMinor?: number;
-};
+type ExpenseBody = NonNullable<
+  paths["/v1/viajes/{tripId}/gastos"]["post"]["requestBody"]
+>["content"]["application/json"];
 
 /** El gasto de una petición de crear o editar, con el reparto y la conversión de la maqueta. */
 function expenseFrom(

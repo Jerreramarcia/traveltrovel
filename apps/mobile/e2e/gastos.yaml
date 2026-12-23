@@ -1,0 +1,48 @@
+# Flujo de Maestro de la fase 4: con un usuario de staging ya verificado y un viaje suyo ya creado
+# (sin gastos), apunta un gasto en la moneda del viaje y lo ve en Gastos y en Saldos. Las
+# credenciales y el nombre del viaje llegan por variables, nunca en el repo:
+#   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> -e TRIP=<nombre del viaje> apps/mobile/e2e/gastos.yaml
+# Se ejecuta a mano contra un build de staging. No corre en el CI (no hay dispositivo en el plan
+# gratuito) y queda aplazado, como `viajes.yaml`, hasta tener un Android. Un viaje nuevo (por
+# ejemplo el de `viajes.yaml` antes de archivarlo) sirve: sale el estado vacío «Aún no hay gastos».
+appId: com.jerreramarcia.viajes
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "tab-perfil"
+- tapOn: "Entrar o crear cuenta"
+- tapOn: "Correo"
+- inputText: ${EMAIL}
+- tapOn: "Contraseña"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "login-submit"
+# Abrir el viaje y su pestaña de gastos
+- tapOn:
+    id: "tab-mis-viajes"
+- tapOn: "${TRIP}.*"
+- tapOn:
+    id: "tab-gastos"
+- assertVisible: "Aún no hay gastos"
+# Añadir un gasto: el reparto por defecto son partes iguales entre quienes participan
+- tapOn: "Añadir gasto"
+- tapOn: "Importe"
+- inputText: "12,50"
+- tapOn: "Descripción"
+- inputText: "Cena Maestro"
+- hideKeyboard
+- tapOn: "Guardar gasto"
+# Vuelve a Gastos con el gasto en la lista
+- assertVisible: "Últimos gastos"
+- assertVisible: "Cena Maestro.*"
+# Saldos: el resumen enlaza con «Ver saldos» (o «Estás en paz» si el grupo es solo uno)
+- runFlow:
+    when:
+      visible: ".*Ver saldos"
+    commands:
+      - tapOn: ".*Ver saldos"
+      - assertVisible: "Saldos del grupo"
+      - assertVisible: "Total del viaje"
+      - assertVisible: "Balance por persona"
