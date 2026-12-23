@@ -26,8 +26,8 @@ let append: jest.SpyInstance<void, [string, unknown]>;
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(apiBaseUrl).mockReturnValue("http://api.test");
-  // El `FormData` de Node convierte las partes `{ uri, name, type }` de React Native en texto: se
-  // miran las llamadas a `append` tal cual.
+  // El `FormData` de Node convierte en texto las partes que no son `Blob`: se miran las llamadas a
+  // `append` tal cual.
   append = jest.spyOn(FormData.prototype, "append");
 });
 
@@ -37,8 +37,21 @@ afterEach(() => {
 
 const parts = () => Object.fromEntries(append.mock.calls.map(([key, value]) => [key, value]));
 
+// Cualquier función que lea los bytes del fichero.
+const readsBytes: unknown = expect.any(Function);
+
+type FilePart = { name: string; type: string; bytes: () => Promise<Uint8Array> };
+
+/** El fichero del móvil del que lee sus bytes una parte (`File` de expo-file-system). */
+async function sourceOf(part: unknown): Promise<string> {
+  const { File } = jest.requireMock<{ File: jest.Mock }>("expo-file-system");
+  File.mockClear();
+  await (part as FilePart).bytes();
+  return (File.mock.calls[0] as [string])[0];
+}
+
 describe("uploadPhoto", () => {
-  it("sends only the fields of the contract, with both images as JPEG parts", async () => {
+  it("sends only the fields of the contract, with both images as JPEG parts expo/fetch can send", async () => {
     const calls = installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
     const result = await uploadPhoto(TRIP_ID, {
       id: PHOTO_A,
@@ -72,9 +85,12 @@ describe("uploadPhoto", () => {
       stopId: STOP_FUSHIMI,
       width: "2048",
       height: "1536",
-      image: { uri: "file:///grande.jpg", name: `${PHOTO_A}.jpg`, type: "image/jpeg" },
-      thumb: { uri: "file:///mini.jpg", name: `${PHOTO_A}-thumb.jpg`, type: "image/jpeg" },
+      // Sin `uri`: el `fetch` de Expo rechaza la parte `{ uri }` de React Native antes de enviar.
+      image: { name: `${PHOTO_A}.jpg`, type: "image/jpeg", bytes: readsBytes },
+      thumb: { name: `${PHOTO_A}-thumb.jpg`, type: "image/jpeg", bytes: readsBytes },
     });
+    expect(await sourceOf(parts().image)).toBe("file:///grande.jpg");
+    expect(await sourceOf(parts().thumb)).toBe("file:///mini.jpg");
   });
 
   it("leaves out the optional fields that are null", async () => {
@@ -128,9 +144,10 @@ describe("uploadPickedPhoto", () => {
       stopId: STOP_FUSHIMI,
       width: "2048",
       height: "1536",
-      image: { uri: "file:///grande.jpg" },
-      thumb: { uri: "file:///mini.jpg" },
     });
+    // Se suben los ficheros recodificados, nunca el original.
+    expect(await sourceOf(parts().image)).toBe("file:///grande.jpg");
+    expect(await sourceOf(parts().thumb)).toBe("file:///mini.jpg");
     // Ni las coordenadas ni el fichero original salen del móvil.
     const sent = JSON.stringify(append.mock.calls);
     expect(sent).not.toContain("34.96");

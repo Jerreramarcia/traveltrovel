@@ -1,6 +1,7 @@
 import type { paths } from "@app/contracts/client";
 import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
 import { guarded } from "../../lib/apiResult";
+import { localFilePart } from "../../lib/localFilePart";
 
 // Llamadas de la Cartera de un viaje. Ninguna lanza: devuelven `ApiResult`. Nunca se registra lo
 // que viaja (títulos, localizadores, códigos ni ficheros). Los tipos salen del cliente generado.
@@ -70,8 +71,8 @@ export const uploadBookingFile = async (
   await guarded(async () => {
     const form = new FormData();
     form.append("id", fileId);
-    // React Native sube el fichero desde su `uri`.
-    form.append("file", file);
+    // Se lee del disco al enviar (`localFilePart`, lo que entiende el `fetch` de Expo).
+    form.append("file", localFilePart(file));
     // El cliente manda el `FormData` tal cual: el tipo generado describe sus campos. Por el
     // cliente de subidas, con su propio plazo.
     return await getUploadClient().POST(FILES, {
