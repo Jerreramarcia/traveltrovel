@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { Currency } from "@app/shared";
 import type { ExpenseRepository, StoredRates } from "../application/expense-repository.js";
@@ -232,6 +232,19 @@ export class DrizzleExpenseRepository implements ExpenseRepository {
       })
       .returning({ count: receiptReads.count });
     return rows.length > 0;
+  }
+
+  async releaseReceiptRead(profileId: string, day: string): Promise<void> {
+    await this.db
+      .update(receiptReads)
+      .set({ count: sql`${receiptReads.count} - 1` })
+      .where(
+        and(
+          eq(receiptReads.profileId, profileId),
+          eq(receiptReads.day, day),
+          sql`${receiptReads.count} > 0`,
+        ),
+      );
   }
 
   async getRates(date: string): Promise<StoredRates | null> {

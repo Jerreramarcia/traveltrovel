@@ -23,6 +23,10 @@ export type Config = {
   geocoderUrl: string;
   /** Base de Frankfurter, el proveedor de tipos de cambio (solo la conoce su adaptador). */
   ratesUrl: string;
+  /** Modelo de Workers AI que lee los tickets (solo lo conoce su adaptador). */
+  receiptModel: string;
+  /** Lecturas de ticket por perfil y día UTC. */
+  receiptReadsPerDay: number;
   /** Base de la web mínima de las invitaciones: el enlace que se comparte es `<base>/i/<token>`. */
   inviteBaseUrl: string;
   /** Orígenes web con CORS (solo local y staging, para probar la app en Chrome); vacío = sin CORS. */
@@ -31,6 +35,9 @@ export type Config = {
 };
 
 const DEFAULT_RATES_URL = "https://api.frankfurter.dev/v1";
+// Los de la prueba de proveedores de la fase 4 (docs/fases/fase-4-checklist.md).
+const DEFAULT_RECEIPT_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
+const DEFAULT_RECEIPT_READS_PER_DAY = 20;
 
 const EnvSchema = z
   .object({
@@ -48,6 +55,15 @@ const EnvSchema = z
     RATES_URL: z.preprocess(
       (v) => (v === "" ? undefined : v),
       z.url({ protocol: /^https$/, error: "debe ser una URL https" }).default(DEFAULT_RATES_URL),
+    ),
+    // Una variable vacía cuenta como ausente: se usa el modelo de la prueba.
+    RECEIPT_MODEL: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.string().min(1).default(DEFAULT_RECEIPT_MODEL),
+    ),
+    RECEIPT_READS_PER_DAY: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.coerce.number().int().min(1).max(1000).default(DEFAULT_RECEIPT_READS_PER_DAY),
     ),
     AUTH_ORIGIN: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
     INVITE_BASE_URL: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
@@ -106,6 +122,8 @@ export function loadConfig(env: Record<string, unknown>): Config {
     sentryDsn: data.SENTRY_DSN,
     geocoderUrl: data.GEOCODER_URL,
     ratesUrl: data.RATES_URL.replace(/\/+$/, ""),
+    receiptModel: data.RECEIPT_MODEL,
+    receiptReadsPerDay: data.RECEIPT_READS_PER_DAY,
     // Sin barra final: el enlace se arma con `/i/<token>`.
     inviteBaseUrl: data.INVITE_BASE_URL.replace(/\/+$/, ""),
     corsOrigins: parseOrigins(data.CORS_ORIGINS),

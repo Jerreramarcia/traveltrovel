@@ -8,6 +8,7 @@ import {
   getExpensesSummaryRoute,
   getExpensesTextRoute,
   listExpensesRoute,
+  readReceiptRoute,
   remindDebtRoute,
   updateExpenseRoute,
   type Balances,
@@ -35,6 +36,8 @@ import {
   type ExpenseView,
 } from "../application/expense-use-cases.js";
 import type { ExpenseRepository } from "../application/expense-repository.js";
+import type { ReceiptOcr } from "../application/receipt-ocr.js";
+import { readReceipt } from "../application/receipt-use-cases.js";
 import {
   recordSettlement,
   remind,
@@ -51,10 +54,13 @@ import type { TripParticipants } from "../application/trip-participants.js";
  * - `expenseWritePerProfile`: crear, editar y borrar gastos, registrar y deshacer pagos, y el
  *   resumen en texto (comparten el cupo).
  * - `remindPerProfile`: recordar un pago (además de la regla de uno al día por deuda).
+ * - `receiptPerProfile`: leer un ticket por minuto como mucho 5 veces (el tope diario es el
+ *   contador `RECEIPT_READS_PER_DAY`, en base de datos: Workers Rate Limiting no llega a un día).
  */
 export const GASTOS_RATE_POLICIES = {
   expenseWritePerProfile: { limit: 30, windowSeconds: 60 },
   remindPerProfile: { limit: 5, windowSeconds: 60 },
+  receiptPerProfile: { limit: 5, windowSeconds: 60 },
 } as const;
 
 export type GastosRoutesDeps = {
@@ -62,6 +68,10 @@ export type GastosRoutesDeps = {
   /** Personas y viaje (lo implementa `app.ts` sobre `grupo` y `viajes`). */
   participants: TripParticipants;
   rates: ExchangeRates;
+  /** Lector de tickets (Workers AI en producción). */
+  receiptOcr: ReceiptOcr;
+  /** Lecturas de ticket por perfil y día (`RECEIPT_READS_PER_DAY`). */
+  receiptReadsPerDay: number;
   events: EventBus;
   /** Aquí registra `gastos` su sección de la descarga de datos. */
   dataExport: DataExportRegistry;
@@ -199,6 +209,25 @@ export function registerGastosRoutes(app: OpenAPIHono, deps: GastosRoutesDeps): 
     await allowWrite(profileId);
     await deleteExpense(useCaseDeps, profileId, tripId, expenseId);
     return c.body(null, 204);
+  });
+
+  app.openapi(readReceiptRoute, async (c) => {
+    const { tripId } = c.req.valid("param");
+    const profileId = currentProfile(c).id;
+    await allow(`gastos:tickets:${profileId}`, GASTOS_RATE_POLICIES.receiptPerProfile);
+    const reading = await readReceipt(
+      {
+        repo: deps.repo,
+        participants: deps.participants,
+        ocr: deps.receiptOcr,
+        dailyLimit: deps.receiptReadsPerDay,
+        now: () => deps.now(),
+      },
+      profileId,
+      tripId,
+      c.req.valid("json"),
+    );
+    return c.json(reading, 200);
   });
 
   app.openapi(getBalancesRoute, async (c) => {

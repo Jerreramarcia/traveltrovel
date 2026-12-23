@@ -77,6 +77,7 @@ describe("grupo and errors additions", () => {
       "REMINDER_TOO_SOON",
       "RECEIPT_LIMIT",
       "RECEIPT_UNREADABLE",
+      "RECEIPT_UNAVAILABLE",
       "GUEST_ALREADY_CLAIMED",
     ]) {
       expect(ERROR_CODES).toContain(code);
@@ -88,6 +89,7 @@ describe("routes", () => {
   it("define the paths the API and the app share", () => {
     expect(createExpenseRoute.path).toBe("/v1/viajes/{tripId}/gastos");
     expect(readReceiptRoute.path).toBe("/v1/viajes/{tripId}/tickets");
+    expect(Object.keys(readReceiptRoute.responses)).toContain("503");
   });
 });
 

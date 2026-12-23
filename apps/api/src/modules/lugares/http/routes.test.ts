@@ -50,6 +50,7 @@ function setup(options: SetupOptions = {}) {
     notificationRepository: identidad.notificationRepository,
     expenseRepository: identidad.expenseRepository,
     exchangeRates: identidad.exchangeRates,
+    receiptOcr: identidad.receiptOcr,
     timeZones: identidad.timeZones,
     now: () => identidad.clock.now,
   });

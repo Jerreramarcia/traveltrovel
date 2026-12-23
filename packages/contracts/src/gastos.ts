@@ -377,5 +377,10 @@ export const readReceiptRoute = createRoute({
     404: notFound,
     422: { content: errorContent, description: "RECEIPT_UNREADABLE" },
     429: { content: errorContent, description: "RECEIPT_LIMIT" },
+    503: {
+      content: errorContent,
+      description:
+        "RECEIPT_UNAVAILABLE: el proveedor de lectura no responde; no gasta la lectura del día",
+    },
   },
 });

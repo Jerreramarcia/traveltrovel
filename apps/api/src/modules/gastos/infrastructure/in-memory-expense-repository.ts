@@ -130,6 +130,13 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
     return Promise.resolve(true);
   }
 
+  releaseReceiptRead(profileId: string, day: string): Promise<void> {
+    const key = `${profileId}|${day}`;
+    const count = this.state.receiptReads.get(key) ?? 0;
+    if (count > 0) this.state.receiptReads.set(key, count - 1);
+    return Promise.resolve();
+  }
+
   getRates(date: string): Promise<StoredRates | null> {
     const found = this.state.rates.get(date);
     return Promise.resolve(found ? { ...found, rates: { ...found.rates } } : null);

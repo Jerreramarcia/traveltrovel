@@ -3,6 +3,7 @@ import {
   ExpenseListSchema,
   ExpenseSchema,
   ExpensesSummarySchema,
+  ReceiptReadingSchema,
   InvitationSchema,
   SettlementSchema,
   TravelersSchema,
@@ -30,18 +31,24 @@ const TRIP = {
   currency: "EUR",
 };
 
-async function setup() {
+async function setup(options: { receiptReadsPerDay?: number } = {}) {
   const identidad = testIdentidad();
   identidad.clock.now = Date.parse("2026-12-20T12:00:00Z");
   const logged: string[] = [];
   const app = createApp({
-    config: testConfig(),
+    config: testConfig(
+      options.receiptReadsPerDay === undefined
+        ? {}
+        : { receiptReadsPerDay: options.receiptReadsPerDay },
+    ),
     settings: new InMemorySettingsRepository("0.1.0"),
     errorReporter: { capture() {} },
     logger: {
-      info() {},
-      error(msg) {
-        logged.push(msg);
+      info(msg, fields) {
+        logged.push(msg + JSON.stringify(fields ?? {}));
+      },
+      error(msg, fields) {
+        logged.push(msg + JSON.stringify(fields ?? {}));
       },
     },
     ...identidad,
@@ -485,5 +492,124 @@ describe("gastos routes: behaviour", () => {
     expect(data.gastos.expenses[0]?.myShares).toHaveLength(1);
     expect(data.gastos.settlements[0]).toMatchObject({ paidByMe: true });
     expect(JSON.stringify(data.gastos)).not.toContain("Ana");
+  });
+});
+
+describe("gastos routes: tickets", () => {
+  // Una imagen reconocible: ni ella ni su base64 pueden salir en logs ni en respuestas.
+  const IMAGE_BASE64 = btoa("TICKET-SECRETO-".repeat(8));
+  const image = { imageBase64: IMAGE_BASE64, mimeType: "image/jpeg" };
+  const FRAGMENT = IMAGE_BASE64.slice(0, 24);
+
+  it("reads a ticket and answers the reading", async () => {
+    const ctx = await setup();
+    ctx.receiptOcr.reading = {
+      total: "5.600",
+      currency: "JPY",
+      merchant: "Ramen",
+      date: "2026-12-19",
+    };
+    const res = await ctx.call("POST", `${ctx.base}/tickets`, ctx.sol.token, image);
+    expect(res.status).toBe(200);
+    expect(ReceiptReadingSchema.parse(await res.json())).toEqual({
+      amount: { amountMinor: 5600, currency: "JPY" },
+      merchant: "Ramen",
+      date: "2026-12-19",
+    });
+  });
+
+  it("a viewer gets 403, an outsider 404 and no session 401", async () => {
+    const ctx = await setup();
+    expect((await ctx.call("POST", `${ctx.base}/tickets`, ctx.vera.token, image)).status).toBe(403);
+    expect((await ctx.call("POST", `${ctx.base}/tickets`, ctx.zed.token, image)).status).toBe(404);
+    expect((await ctx.call("POST", `${ctx.base}/tickets`, undefined, image)).status).toBe(401);
+    expect(ctx.receiptOcr.calls).toHaveLength(0);
+  });
+
+  it("400 for a body that is not valid, and for a base64 that does not decode", async () => {
+    const ctx = await setup();
+    const bad = await ctx.call("POST", `${ctx.base}/tickets`, ctx.ana.token, {
+      imageBase64: IMAGE_BASE64,
+      mimeType: "image/gif",
+    });
+    expect(bad.status).toBe(400);
+    const notBase64 = await ctx.call("POST", `${ctx.base}/tickets`, ctx.ana.token, {
+      imageBase64: "###no-es-base64###",
+      mimeType: "image/png",
+    });
+    expect(notBase64.status).toBe(400);
+    expect(await errorCode(notBase64)).toBe("INVALID_REQUEST");
+  });
+
+  it("429 RATE_LIMITED when sent too fast, before touching the reader", async () => {
+    const ctx = await setup();
+    for (let i = 0; i < 5; i += 1) {
+      expect((await ctx.call("POST", `${ctx.base}/tickets`, ctx.ana.token, image)).status).toBe(
+        200,
+      );
+    }
+    const res = await ctx.call("POST", `${ctx.base}/tickets`, ctx.ana.token, image);
+    expect(res.status).toBe(429);
+    expect(await errorCode(res)).toBe("RATE_LIMITED");
+    expect(ctx.receiptOcr.calls).toHaveLength(5);
+  });
+
+  it("429 RECEIPT_LIMIT once the day's reads are used", async () => {
+    const ctx = await setup({ receiptReadsPerDay: 2 });
+    for (let i = 0; i < 2; i += 1) {
+      expect((await ctx.call("POST", `${ctx.base}/tickets`, ctx.ana.token, image)).status).toBe(
+        200,
+      );
+    }
+    const res = await ctx.call("POST", `${ctx.base}/tickets`, ctx.ana.token, image);
+    expect(res.status).toBe(429);
+    expect(await errorCode(res)).toBe("RECEIPT_LIMIT");
+  });
+
+  it("422 RECEIPT_UNREADABLE and 503 RECEIPT_UNAVAILABLE, with their codes", async () => {
+    const ctx = await setup();
+    ctx.receiptOcr.reading = { total: null, currency: null, merchant: null, date: null };
+    const unreadable = await ctx.call("POST", `${ctx.base}/tickets`, ctx.ana.token, image);
+    expect(unreadable.status).toBe(422);
+    expect(await errorCode(unreadable)).toBe("RECEIPT_UNREADABLE");
+    ctx.receiptOcr.failWith503();
+    const down = await ctx.call("POST", `${ctx.base}/tickets`, ctx.tom.token, image);
+    expect(down.status).toBe(503);
+    expect(await errorCode(down)).toBe("RECEIPT_UNAVAILABLE");
+  });
+
+  it("never writes the image or its base64 to the logs, in any error path", async () => {
+    const ctx = await setup({ receiptReadsPerDay: 2 });
+    const bodies: string[] = [];
+    const send = async (token: string | undefined, body: unknown = image) => {
+      // Un minuto entre envíos: aquí no se prueba el límite por minuto.
+      ctx.clock.now += 61_000;
+      const res = await ctx.call("POST", `${ctx.base}/tickets`, token, body);
+      bodies.push(await res.text());
+      return res.status;
+    };
+    expect(await send(ctx.vera.token)).toBe(403);
+    expect(await send(ctx.zed.token)).toBe(404);
+    expect(await send(undefined)).toBe(401);
+    expect(await send(ctx.ana.token, { ...image, mimeType: "image/gif" })).toBe(400);
+    expect(await send(ctx.ana.token, { ...image, imageBase64: `${FRAGMENT}###` })).toBe(400);
+    ctx.receiptOcr.failWith503();
+    expect(await send(ctx.ana.token)).toBe(503);
+    // Un error inesperado del lector acaba en el 500 genérico, que sí escribe al log.
+    ctx.receiptOcr.failWith(new Error("lector roto"));
+    expect(await send(ctx.ana.token)).toBe(500);
+    ctx.receiptOcr.recover();
+    ctx.receiptOcr.reading = { total: null, currency: null, merchant: null, date: null };
+    expect(await send(ctx.ana.token)).toBe(422);
+    ctx.receiptOcr.reading = { total: "1", currency: "EUR", merchant: null, date: null };
+    expect(await send(ctx.ana.token)).toBe(200);
+    expect(await send(ctx.ana.token)).toBe(429);
+
+    expect(ctx.logged.length).toBeGreaterThan(0);
+    for (const text of [...ctx.logged, ...bodies]) {
+      expect(text).not.toContain(FRAGMENT);
+      expect(text).not.toContain("TICKET-SECRETO");
+      expect(text).not.toContain("imageBase64");
+    }
   });
 });

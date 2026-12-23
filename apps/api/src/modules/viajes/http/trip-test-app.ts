@@ -46,6 +46,7 @@ export function setup(nowIso = "2026-09-01T10:00:00Z", tripExpenses?: TripExpens
     notificationRepository: identidad.notificationRepository,
     expenseRepository: identidad.expenseRepository,
     exchangeRates: identidad.exchangeRates,
+    receiptOcr: identidad.receiptOcr,
     timeZones: identidad.timeZones,
     ...(tripExpenses ? { tripExpenses } : {}),
     now: () => identidad.clock.now,

@@ -27,6 +27,7 @@ import {
   createTripExpenses,
   registerGastosRoutes,
   type ExchangeRates,
+  type ReceiptOcr,
   type ExpenseRepository,
   type TripParticipants,
 } from "./modules/gastos/index.js";
@@ -66,6 +67,7 @@ export type AppDeps = {
   timeZones: TimeZoneLookup;
   expenseRepository: ExpenseRepository;
   exchangeRates: ExchangeRates;
+  receiptOcr: ReceiptOcr;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
   tripExpenses?: TripExpenses;
   /** Reloj en ms; solo lo sustituyen los tests. */
@@ -221,6 +223,8 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     repo: deps.expenseRepository,
     participants: tripParticipants,
     rates: deps.exchangeRates,
+    receiptOcr: deps.receiptOcr,
+    receiptReadsPerDay: deps.config.receiptReadsPerDay,
     events: deps.events,
     dataExport,
     logger: deps.logger,

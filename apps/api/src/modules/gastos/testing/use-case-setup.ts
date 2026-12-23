@@ -3,6 +3,7 @@ import { createEventBus } from "../../../platform/events.js";
 import type { DomainEvent } from "@app/shared";
 import type { ExpenseDeps } from "../application/expense-use-cases.js";
 import { InMemoryExchangeRates } from "../infrastructure/in-memory-exchange-rates.js";
+import { InMemoryReceiptOcr } from "../infrastructure/in-memory-receipt-ocr.js";
 import { InMemoryExpenseRepository } from "../infrastructure/in-memory-expense-repository.js";
 import { FakeTripParticipants } from "./fake-trip-participants.js";
 
@@ -21,6 +22,7 @@ export function setupGastos(options: { currency?: Currency } = {}) {
   const marta = participants.add(TRIP_ID, "Marta", "guest");
   const repo = new InMemoryExpenseRepository();
   const rates = new InMemoryExchangeRates({ JPY: "162.530000000000", USD: "1.100000000000" });
+  const ocr = new InMemoryReceiptOcr();
   const events = createEventBus();
   const published: DomainEvent[] = [];
   for (const type of ["gastos.ExpenseAdded", "gastos.PaymentReminded"]) {
@@ -39,5 +41,5 @@ export function setupGastos(options: { currency?: Currency } = {}) {
     newId: () => `40000000-0000-4000-8000-${String(++ids).padStart(12, "0")}`,
     now: () => new Date(clock.now),
   };
-  return { deps, participants, repo, rates, published, clock, ana, luis, marta };
+  return { deps, participants, repo, rates, ocr, published, clock, ana, luis, marta };
 }

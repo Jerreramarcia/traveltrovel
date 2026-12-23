@@ -256,6 +256,21 @@ export function describeExpenseRepositoryContract(
       expect(await repo.incrementReceiptReads(nextId(), "2026-12-20", 2)).toBe(true);
     });
 
+    it("releaseReceiptRead devuelve una lectura y nunca baja de 0", async () => {
+      const repo = await setup();
+      const profile = nextId();
+      expect(await repo.incrementReceiptReads(profile, "2026-12-20", 1)).toBe(true);
+      expect(await repo.incrementReceiptReads(profile, "2026-12-20", 1)).toBe(false);
+      await repo.releaseReceiptRead(profile, "2026-12-20");
+      expect(await repo.incrementReceiptReads(profile, "2026-12-20", 1)).toBe(true);
+      // Sin contador, o ya a 0, no hace nada.
+      await repo.releaseReceiptRead(profile, "2026-12-20");
+      await repo.releaseReceiptRead(profile, "2026-12-20");
+      await repo.releaseReceiptRead(nextId(), "2026-12-20");
+      expect(await repo.incrementReceiptReads(profile, "2026-12-20", 1)).toBe(true);
+      expect(await repo.incrementReceiptReads(profile, "2026-12-20", 1)).toBe(false);
+    });
+
     it("incrementReceiptReads con límite 0 no deja pasar ninguna", async () => {
       const repo = await setup();
       expect(await repo.incrementReceiptReads(nextId(), "2026-12-20", 0)).toBe(false);

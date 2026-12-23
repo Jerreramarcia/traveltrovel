@@ -22,7 +22,11 @@ import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/per
 import { DrizzleTripRepository, type Stop } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
-import { DrizzleExpenseRepository, InMemoryExchangeRates } from "./modules/gastos/index.js";
+import {
+  DrizzleExpenseRepository,
+  InMemoryExchangeRates,
+  InMemoryReceiptOcr,
+} from "./modules/gastos/index.js";
 import { DrizzleAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
 import { createDb } from "./platform/db.js";
@@ -57,6 +61,13 @@ const auth = new InMemoryAuthProvider();
 const geocoding = new InMemoryGeocoding();
 // Tipos fijos y sin red: JPY a 162,53 por euro.
 const exchangeRates = new InMemoryExchangeRates({ JPY: "162.530000000000" });
+// Lector de tickets falso: el real es Workers AI.
+const receiptOcr = new InMemoryReceiptOcr({
+  total: "5.600",
+  currency: "JPY",
+  merchant: "Ramen",
+  date: "2026-12-19",
+});
 const createdProfiles: string[] = [];
 const createdTrips: string[] = [];
 let people = 0;
@@ -88,6 +99,7 @@ async function call(method: string, path: string, token?: string, body?: unknown
     notificationRepository: new DrizzleNotificationRepository(database.db),
     expenseRepository: new DrizzleExpenseRepository(database.db),
     exchangeRates,
+    receiptOcr,
     timeZones: new LocalTimeZoneLookup(),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -549,5 +561,26 @@ describe("the app on one connection per request (max: 1)", () => {
     const locked = await call("PATCH", base, ana.token, { currency: "USD" });
     expect(locked.status).toBe(409);
     expect(JSON.parse(locked.text)).toMatchObject({ error: { code: "TRIP_CURRENCY_LOCKED" } });
+  });
+
+  it("reads a ticket on one connection, counts it and gives it back on a provider failure", async () => {
+    const ana = await person("ana");
+    const { base } = await newTrip(ana.token);
+    const image = { imageBase64: btoa("ticket"), mimeType: "image/jpeg" };
+    const first = await ok("POST", `${base}/tickets`, ana.token, image);
+    expect(JSON.parse(first.text)).toEqual({
+      amount: { amountMinor: 5600, currency: "JPY" },
+      merchant: "Ramen",
+      date: "2026-12-19",
+    });
+    receiptOcr.failWith503();
+    try {
+      const down = await call("POST", `${base}/tickets`, ana.token, image);
+      expect(down.status).toBe(503);
+      expect(JSON.parse(down.text)).toMatchObject({ error: { code: "RECEIPT_UNAVAILABLE" } });
+    } finally {
+      receiptOcr.recover();
+    }
+    await ok("POST", `${base}/tickets`, ana.token, image);
   });
 });

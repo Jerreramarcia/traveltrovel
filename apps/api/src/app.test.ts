@@ -26,6 +26,7 @@ function identidadDeps() {
     notificationRepository: identidad.notificationRepository,
     expenseRepository: identidad.expenseRepository,
     exchangeRates: identidad.exchangeRates,
+    receiptOcr: identidad.receiptOcr,
     timeZones: identidad.timeZones,
   };
 }

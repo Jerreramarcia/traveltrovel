@@ -45,6 +45,8 @@ export interface ExpenseRepository {
    * devuelve `true`, o `false` si ya llegó a `limit`.
    */
   incrementReceiptReads(profileId: string, day: string, limit: number): Promise<boolean>;
+  /** Devuelve una lectura reservada con `incrementReceiptReads` (el proveedor falló). Nunca baja de 0. */
+  releaseReceiptRead(profileId: string, day: string): Promise<void>;
 
   /** Tipos guardados de un día (`YYYY-MM-DD`), o `null`. */
   getRates(date: string): Promise<StoredRates | null>;
