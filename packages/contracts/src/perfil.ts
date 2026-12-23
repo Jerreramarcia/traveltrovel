@@ -92,6 +92,8 @@ export const DataExportSchema = z
         settlements: z.array(z.record(z.string(), z.unknown())),
       })
       .optional(),
+    // Reservas que creó la persona (sin ficheros), objetos abiertos.
+    cartera: z.object({ bookings: z.array(z.record(z.string(), z.unknown())) }).optional(),
   })
   .openapi("DataExport");
 export type DataExport = z.infer<typeof DataExportSchema>;
