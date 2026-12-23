@@ -94,7 +94,7 @@ describe("ItineraryScreen (lectura)", () => {
     expect(screen.getByRole("tab", { name: "Día 3" })).toBeTruthy();
     const stops = screen.getAllByRole("button", { name: /Café|Paseo|Museo/ });
     expect(stops.map((s) => s.props.accessibilityLabel as string)).toEqual([
-      "09:00, Café en la Baixa, 1 h · ≈ 6 €",
+      "09:00, Café en la Baixa, 1 h · ≈ 6,00 €",
       "11:00, Paseo por Alfama, 2 h · gratis",
       "Museo del Azulejo",
     ]);
@@ -187,7 +187,7 @@ describe("ItineraryEditScreen", () => {
     });
     const labels = await waitFor(() => {
       const rows = screen.getAllByRole("button", { name: /Café|Paseo|Museo/ });
-      expect(rows[2]?.props.accessibilityLabel).toBe("Café en la Baixa, 1 h · ≈ 6 €");
+      expect(rows[2]?.props.accessibilityLabel).toBe("Café en la Baixa, 1 h · ≈ 6,00 €");
       return rows.map((r) => r.props.accessibilityLabel as string);
     });
     expect(labels[0]).toMatch(/^11:00, Paseo/);

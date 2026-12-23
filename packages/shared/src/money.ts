@@ -124,7 +124,7 @@ export function parseAmount(text: string, currency: Currency): number | null {
 
 /**
  * El número de un importe, sin símbolo, en español y sin `Intl` (en Hermes no es fiable):
- * `12,50`, `6`, `1.800`, `-10,90`. Sin decimales si es entero.
+ * `12,50`, `6,00`, `1.800`, `-10,90`. Siempre con los decimales de la divisa.
  */
 export function formatAmount({ amountMinor, currency }: Money): string {
   const factor = 10 ** MINOR_UNITS[currency];
@@ -132,11 +132,11 @@ export function formatAmount({ amountMinor, currency }: Money): string {
   const whole = withThousands(String(Math.floor(abs / factor)));
   const fraction = abs % factor;
   const sign = amountMinor < 0 ? "-" : "";
-  if (fraction === 0) return `${sign}${whole}`;
+  if (MINOR_UNITS[currency] === 0) return `${sign}${whole}`;
   return `${sign}${whole},${String(fraction).padStart(MINOR_UNITS[currency], "0")}`;
 }
 
-/** `12,50 €`, `6 €`, `1.800 ¥`, `9,99 US$`, `12,50 CHF`. */
+/** `12,50 €`, `6,00 €`, `1.800 ¥`, `9,99 US$`, `12,50 CHF`. */
 export function formatMoney(money: Money): string {
   return `${formatAmount(money)} ${CURRENCY_SYMBOLS[money.currency] ?? money.currency}`;
 }
