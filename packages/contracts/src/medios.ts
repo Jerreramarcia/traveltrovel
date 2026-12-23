@@ -118,7 +118,7 @@ export const uploadPhotoRoute = createRoute({
     422: {
       content: errorContent,
       description:
-        "TOO_MANY_PHOTOS (más de 1.000 por viaje) o PHOTO_HAS_METADATA (segmento APP1 Exif)",
+        "TOO_MANY_PHOTOS (más de 1.000 por viaje) o PHOTO_HAS_METADATA (segmento APP1 Exif o XMP, o APP13 IPTC)",
     },
   },
 });

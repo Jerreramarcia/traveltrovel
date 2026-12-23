@@ -90,8 +90,9 @@ jest.mock("expo-image-manipulator", () => {
   const saveAsync = jest.fn(() =>
     Promise.resolve({ uri: "file:///reducida.jpg", width: 1600, height: 1200, base64: "QUJD" }),
   );
-  const context: { resize: jest.Mock; renderAsync: jest.Mock } = {
+  const context: { resize: jest.Mock; rotate: jest.Mock; renderAsync: jest.Mock } = {
     resize: jest.fn(() => context),
+    rotate: jest.fn(() => context),
     renderAsync: jest.fn(() => Promise.resolve({ saveAsync })),
   };
   return {

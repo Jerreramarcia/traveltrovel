@@ -1,24 +1,10 @@
 import { DomainError } from "@app/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import {
-  detectFileType,
-  inspectJpegMetadata,
-  jpegHasExif,
-  readUpload,
-  uploadBodyLimit,
-} from "./upload.js";
+import { detectFileType, readUpload, uploadBodyLimit } from "./upload.js";
 import { onError } from "./errors.js";
 
 const JPEG_PLAIN = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02, 0x11];
-// SOI, APP1 con "Exif\0\0" (longitud 8 = 2 + 6), SOS.
-const JPEG_EXIF = [
-  0xff, 0xd8, 0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0xff, 0xda, 0x00, 0x02,
-];
-// SOI, APP1 con XMP (no Exif), SOS.
-const JPEG_XMP = [
-  0xff, 0xd8, 0xff, 0xe1, 0x00, 0x08, 0x68, 0x74, 0x74, 0x70, 0x3a, 0x2f, 0xff, 0xda, 0x00, 0x02,
-];
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31];
 const GIF = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61];
@@ -33,55 +19,6 @@ describe("detectFileType", () => {
     expect(detectFileType(new Uint8Array(GIF))).toBeNull();
     expect(detectFileType(new Uint8Array([0xff, 0xd8]))).toBeNull();
     expect(detectFileType(new Uint8Array())).toBeNull();
-  });
-});
-
-describe("jpegHasExif", () => {
-  it("true con APP1 Exif", () => {
-    expect(jpegHasExif(new Uint8Array(JPEG_EXIF))).toBe(true);
-  });
-  it("false sin Exif, con APP1 de otro tipo o sin segmentos", () => {
-    expect(jpegHasExif(new Uint8Array(JPEG_PLAIN))).toBe(false);
-    expect(jpegHasExif(new Uint8Array(JPEG_XMP))).toBe(false);
-    expect(jpegHasExif(new Uint8Array([0xff, 0xd8, 0xff, 0xda]))).toBe(false);
-  });
-  it("no se sale de los bytes con un segmento truncado", () => {
-    expect(jpegHasExif(new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff]))).toBe(false);
-    expect(jpegHasExif(new Uint8Array([0xff, 0xd8, 0xff]))).toBe(false);
-  });
-  it("false si no es JPEG", () => {
-    expect(jpegHasExif(new Uint8Array(PNG))).toBe(false);
-  });
-});
-
-describe("inspectJpegMetadata", () => {
-  it("none sin Exif, exif con APP1 Exif", () => {
-    expect(inspectJpegMetadata(new Uint8Array(JPEG_PLAIN))).toBe("none");
-    expect(inspectJpegMetadata(new Uint8Array(JPEG_XMP))).toBe("none");
-    expect(inspectJpegMetadata(new Uint8Array(JPEG_EXIF))).toBe("exif");
-  });
-  it("unreadable si un marcador no empieza por 0xFF", () => {
-    // SOI, APP0 de longitud 4 y luego un byte que no es 0xFF donde va el siguiente marcador.
-    const bytes = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0x12, 0xe1, 0x00, 0x08];
-    expect(inspectJpegMetadata(new Uint8Array([...bytes, ...JPEG_EXIF.slice(6)]))).toBe(
-      "unreadable",
-    );
-    expect(jpegHasExif(new Uint8Array(bytes))).toBe(false);
-  });
-  it("unreadable si un segmento declara una longitud menor que 2", () => {
-    const bytes = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x01, 0xff, 0xe1, 0x00, 0x08];
-    expect(inspectJpegMetadata(new Uint8Array([...bytes, ...JPEG_EXIF.slice(6)]))).toBe(
-      "unreadable",
-    );
-  });
-  it("Exif solo cuenta dentro de la longitud del APP1", () => {
-    // APP1 de longitud 4: solo "Ex" es suyo; "if\0\0" queda fuera, donde va el siguiente marcador.
-    const bytes = [0xff, 0xd8, 0xff, 0xe1, 0x00, 0x04, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00];
-    expect(jpegHasExif(new Uint8Array(bytes))).toBe(false);
-    expect(inspectJpegMetadata(new Uint8Array(bytes))).toBe("unreadable");
-  });
-  it("unreadable si no es JPEG", () => {
-    expect(inspectJpegMetadata(new Uint8Array(PNG))).toBe("unreadable");
   });
 });
 

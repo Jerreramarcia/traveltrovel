@@ -8,6 +8,7 @@ import {
   TRIP_MAX_PHOTOS,
   TripSchema,
 } from "@app/contracts";
+import { jpegIptc, jpegXmp } from "@app/shared/testing";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../app.js";
 import { testConfig, testIdentidad } from "../../../test-support.js";
@@ -175,11 +176,13 @@ const errorCode = async (res: Response) =>
   (await res.json<{ error: { code: string } }>()).error.code;
 
 describe("fotos: subir", () => {
-  it("una foto con segmento APP1 Exif da 422 PHOTO_HAS_METADATA y no guarda nada", async () => {
+  it("una foto con segmento APP1 Exif o XMP, o APP13 IPTC, da 422 PHOTO_HAS_METADATA y no guarda nada", async () => {
     const { call, base, ana, upload, storage } = await setup();
     for (const fields of [
       { image: withHead(JPEG_EXIF_HEAD, 4096) },
       { thumb: withHead(JPEG_EXIF_HEAD, 512) },
+      { image: jpegXmp() },
+      { thumb: jpegIptc() },
     ]) {
       const res = await upload(ana, fields);
       expect(res.status).toBe(422);

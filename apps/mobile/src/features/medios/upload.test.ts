@@ -7,7 +7,14 @@ import { pickedPhoto, uploadPickedPhoto } from "./upload";
 
 jest.mock("../../lib/api");
 jest.mock("expo-file-system", () => ({
-  File: jest.fn().mockImplementation(() => ({ size: 1000 })),
+  File: jest.fn().mockImplementation(() => ({
+    size: 1000,
+    bytes: () =>
+      Promise.resolve(
+        jest.requireActual<typeof import("@app/shared/testing")>("@app/shared/testing").jpegIos(),
+      ),
+    write: () => Promise.resolve(),
+  })),
 }));
 
 type Mock = { saveAsync: jest.Mock };
