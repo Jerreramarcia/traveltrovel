@@ -37,6 +37,7 @@ describe("loadConfig", () => {
       databaseUrl: "postgresql://u:p@h/db",
       sentryDsn: undefined,
       geocoderUrl: "https://nominatim.test",
+      ratesUrl: "https://api.frankfurter.dev/v1",
       inviteBaseUrl: "https://web.test",
       corsOrigins: [],
       auth: {
@@ -48,6 +49,16 @@ describe("loadConfig", () => {
         stateSecret: "0123456789abcdef0123456789abcdef",
       },
     });
+  });
+
+  it("reads RATES_URL, strips the trailing slash and defaults to Frankfurter", () => {
+    expect(loadConfig({ ...BASE_ENV, RATES_URL: "https://rates.test/v1/" }).ratesUrl).toBe(
+      "https://rates.test/v1",
+    );
+    expect(loadConfig({ ...BASE_ENV, RATES_URL: "" }).ratesUrl).toBe(
+      "https://api.frankfurter.dev/v1",
+    );
+    expect(() => loadConfig({ ...BASE_ENV, RATES_URL: "http://rates.test" })).toThrow(/RATES_URL/);
   });
 
   it("names every missing auth variable", () => {

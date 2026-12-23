@@ -28,6 +28,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     databaseUrl: "postgres://x/y",
     sentryDsn: undefined,
     geocoderUrl: "https://nominatim.test",
+    ratesUrl: "https://rates.test/v1",
     inviteBaseUrl: "http://localhost:8788",
     corsOrigins: [],
     auth: {

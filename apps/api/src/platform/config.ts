@@ -21,12 +21,16 @@ export type Config = {
   sentryDsn: string | undefined;
   /** Base de Nominatim, el proveedor de búsqueda de sitios (solo la conoce su adaptador). */
   geocoderUrl: string;
+  /** Base de Frankfurter, el proveedor de tipos de cambio (solo la conoce su adaptador). */
+  ratesUrl: string;
   /** Base de la web mínima de las invitaciones: el enlace que se comparte es `<base>/i/<token>`. */
   inviteBaseUrl: string;
   /** Orígenes web con CORS (solo local y staging, para probar la app en Chrome); vacío = sin CORS. */
   corsOrigins: string[];
   auth: AuthConfig;
 };
+
+const DEFAULT_RATES_URL = "https://api.frankfurter.dev/v1";
 
 const EnvSchema = z
   .object({
@@ -40,6 +44,11 @@ const EnvSchema = z
     NEON_AUTH_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
     NEON_AUTH_JWKS_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
     GEOCODER_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
+    // Una variable vacía cuenta como ausente: se usa Frankfurter.
+    RATES_URL: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.url({ protocol: /^https$/, error: "debe ser una URL https" }).default(DEFAULT_RATES_URL),
+    ),
     AUTH_ORIGIN: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
     INVITE_BASE_URL: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
     // Orígenes permitidos por CORS, separados por comas. Una variable vacía cuenta como ausente.
@@ -96,6 +105,7 @@ export function loadConfig(env: Record<string, unknown>): Config {
     databaseUrl: data.DATABASE_URL,
     sentryDsn: data.SENTRY_DSN,
     geocoderUrl: data.GEOCODER_URL,
+    ratesUrl: data.RATES_URL.replace(/\/+$/, ""),
     // Sin barra final: el enlace se arma con `/i/<token>`.
     inviteBaseUrl: data.INVITE_BASE_URL.replace(/\/+$/, ""),
     corsOrigins: parseOrigins(data.CORS_ORIGINS),
