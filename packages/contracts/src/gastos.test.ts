@@ -167,3 +167,70 @@ describe("importes grandes (Ruling 22)", () => {
     );
   });
 });
+
+import {
+  ExpenseUpdateInputSchema,
+  TripRatesSchema,
+  deleteExpenseRoute,
+  updateExpenseRoute,
+  deleteSettlementRoute,
+  createSettlementRoute,
+  SettlementInputSchema,
+  ExpenseSchema,
+} from "./gastos.js";
+
+describe("fase 5 gastos", () => {
+  it("update input needs no baseVersion, rejects id and baseVersion 0", () => {
+    expect(ExpenseUpdateInputSchema.safeParse(base).success).toBe(true);
+    expect(ExpenseUpdateInputSchema.safeParse({ ...base, baseVersion: 2 }).success).toBe(true);
+    expect(ExpenseUpdateInputSchema.safeParse({ ...base, baseVersion: 0 }).success).toBe(false);
+    expect("id" in ExpenseUpdateInputSchema.shape).toBe(false);
+    expect(ExpenseInputSchema.safeParse({ ...base, id }).success).toBe(true);
+  });
+  it("expense has version", () => {
+    expect(ExpenseSchema.shape.version).toBeDefined();
+  });
+  it("TripRates rejects unknown currency", () => {
+    const ok = { currency: "EUR", date: "2026-12-23", rates: { USD: "0.9" } };
+    expect(TripRatesSchema.safeParse(ok).success).toBe(true);
+    const bad = { currency: "EUR", date: "2026-12-23", rates: { XXX: "1" } };
+    expect(TripRatesSchema.safeParse(bad).success).toBe(false);
+  });
+  it("settlement input takes id and recordedAt", () => {
+    const s = {
+      from: id,
+      to: id,
+      amountMinor: 5,
+      method: "cash",
+      id,
+      recordedAt: "2026-12-23T10:00:00.000Z",
+    };
+    expect(SettlementInputSchema.safeParse(s).success).toBe(true);
+  });
+  it("documents conflicts", () => {
+    expect(Object.keys(updateExpenseRoute.responses)).toEqual(
+      expect.arrayContaining(["409", "410"]),
+    );
+    expect(Object.keys(deleteExpenseRoute.responses)).toEqual(
+      expect.arrayContaining(["409", "410"]),
+    );
+    expect(Object.keys(createExpenseRoute.responses)).toEqual(expect.arrayContaining(["409"]));
+    expect(Object.keys(createSettlementRoute.responses)).toEqual(expect.arrayContaining(["409"]));
+    expect(Object.keys(deleteSettlementRoute.responses)).toEqual(
+      expect.arrayContaining(["204", "404"]),
+    );
+  });
+  it("new error codes", () => {
+    for (const c of [
+      "ID_CONFLICT",
+      "EXPENSE_CHANGED",
+      "EXPENSE_DELETED",
+      "FILE_TOO_LARGE",
+      "UNSUPPORTED_FILE_TYPE",
+      "TOO_MANY_FILES",
+      "TOO_MANY_PHOTOS",
+      "PHOTO_HAS_METADATA",
+    ])
+      expect(ERROR_CODES).toContain(c);
+  });
+});
