@@ -1,3 +1,4 @@
+import { spacing, TabBarClearanceProvider } from "@app/ui";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { StateScreen } from "./StateScreen";
@@ -36,5 +37,23 @@ describe("StateScreen", () => {
     await render(<StateScreen kind="loading" />);
     expect(screen.queryByRole("header")).toBeNull();
     expect(screen.getByText("Cargando…")).toBeTruthy();
+  });
+
+  it("en una pestaña, los botones quedan por encima de la cápsula flotante", async () => {
+    await render(
+      <TabBarClearanceProvider value={120}>
+        <StateScreen kind="error" tabs primary={{ label: "Reintentar", onPress: jest.fn() }} />
+      </TabBarClearanceProvider>,
+    );
+    expect(screen.getByTestId("state-footer")).toHaveStyle({ paddingBottom: 120 - spacing.lg });
+  });
+
+  it("fuera de las pestañas, los botones no dejan hueco extra", async () => {
+    await render(
+      <TabBarClearanceProvider value={120}>
+        <StateScreen kind="error" primary={{ label: "Reintentar", onPress: jest.fn() }} />
+      </TabBarClearanceProvider>,
+    );
+    expect(screen.queryByTestId("state-footer")).toBeNull();
   });
 });

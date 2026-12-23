@@ -99,7 +99,16 @@ export function TripScreen({
 }
 
 /** Aviso de una consulta fallida: sin red, no existe o fallo del servidor, con «Reintentar». */
-export function QueryFailure({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+export function QueryFailure({
+  error,
+  onRetry,
+  tabs = false,
+}: {
+  error: unknown;
+  onRetry: () => void;
+  /** Pantalla de una barra de pestañas: ver `StateScreen`. */
+  tabs?: boolean;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const status = error instanceof ApiFailure ? error.status : 500;
@@ -107,6 +116,7 @@ export function QueryFailure({ error, onRetry }: { error: unknown; onRetry: () =
     return (
       <StateScreen
         kind="error"
+        tabs={tabs}
         title={t("viajes.details.notFoundTitle")}
         message={t("viajes.details.notFoundBody")}
         primary={{
@@ -121,6 +131,7 @@ export function QueryFailure({ error, onRetry }: { error: unknown; onRetry: () =
   return (
     <StateScreen
       kind={status === 0 ? "offline" : "error"}
+      tabs={tabs}
       primary={{ label: t("state.retry"), onPress: onRetry }}
     />
   );
@@ -131,6 +142,7 @@ export function WithTrip({
   tripId,
   refreshable = false,
   alsoRefresh = [],
+  tabs = false,
   children,
 }: {
   tripId: string;
@@ -138,6 +150,8 @@ export function WithTrip({
   refreshable?: boolean;
   /** Recargas de las consultas propias de la pantalla, que se hacen junto a la del viaje. */
   alsoRefresh?: (() => Promise<unknown>)[];
+  /** Pestaña de la barra del viaje: el aviso de fallo deja hueco a la cápsula. */
+  tabs?: boolean;
   children: (trip: Trip) => ReactNode;
 }) {
   const query = useTrip(tripId);
@@ -157,6 +171,7 @@ export function WithTrip({
     return (
       <QueryFailure
         error={query.error}
+        tabs={tabs}
         onRetry={() => {
           void query.refetch();
         }}

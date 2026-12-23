@@ -7,9 +7,18 @@ import TabsLayout from "../../app/(tabs)/_layout";
 import TripTabsLayout from "../../app/viajes/[tripId]/(pestanas)/_layout";
 import TripsLayout from "../../app/viajes/_layout";
 import { RootNavigator } from "./RootNavigator";
+import { useTripTabId } from "./tripTabId";
 
 // La barra propia del viaje (Plan · Hoy · Gastos) con el `_layout` de verdad y pantallas de
 // mentira: se prueba la estructura de rutas, no el contenido de cada pestaña.
+
+// Pantalla de mentira que lee el `tripId` como las rutas de verdad de las pestañas.
+function withTripId(name: string) {
+  return function WithTripId() {
+    const tripId = useTripTabId();
+    return <Text>{`${name} tripId=${tripId}`}</Text>;
+  };
+}
 
 function stub(
   name: string,
@@ -143,5 +152,22 @@ describe("barra del viaje", () => {
     await press("volver");
     expect(await screen.findByText("Mis viajes")).toBeTruthy();
     expect(router.canGoBack()).toBe(true);
+  });
+
+  it("cada pestaña recibe el tripId del viaje, también la primera vez que se abre", async () => {
+    await renderRouter(
+      {
+        ...routes,
+        "viajes/[tripId]/(pestanas)/index": withTripId("Plan"),
+        "viajes/[tripId]/(pestanas)/hoy": withTripId("Hoy"),
+        "viajes/[tripId]/(pestanas)/gastos": withTripId("Gastos"),
+      },
+      { initialUrl: "/viajes/t1" },
+    );
+    expect(await screen.findByText("Plan tripId=t1")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("tab-gastos"));
+    expect(await screen.findByText("Gastos tripId=t1")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("tab-hoy"));
+    expect(await screen.findByText("Hoy tripId=t1")).toBeTruthy();
   });
 });
