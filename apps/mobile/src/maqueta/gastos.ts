@@ -352,4 +352,14 @@ export function registerGastos({
       return reply(204);
     }),
   );
+  // Lectura falsa de un ticket: siempre la misma, sin mirar la imagen.
+  route("POST /v1/viajes/:tripId/tickets", ({ params }) =>
+    tripOr404(params["tripId"], () =>
+      reply(200, {
+        amount: { amountMinor: 5600, currency: "JPY" as const },
+        merchant: "Gion Tea House",
+        date: now.toISOString().slice(0, 10),
+      }),
+    ),
+  );
 }

@@ -65,6 +65,30 @@ jest.mock("expo-location", () => ({
 
 jest.mock("expo-clipboard", () => ({ getStringAsync: jest.fn(() => Promise.resolve("")) }));
 
+// El selector de fotos y el reductor de imágenes son nativos: los tests mandan lo que devuelven.
+jest.mock("expo-image-picker", () => ({
+  requestCameraPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true })),
+  launchCameraAsync: jest.fn(() => Promise.resolve({ canceled: true, assets: null })),
+  launchImageLibraryAsync: jest.fn(() => Promise.resolve({ canceled: true, assets: null })),
+}));
+
+// `ImageManipulator.manipulate(uri).resize(…).renderAsync()` da una imagen que se guarda con
+// `saveAsync`. Cada test cambia lo que devuelve `saveAsync` y mira las llamadas a `resize`.
+jest.mock("expo-image-manipulator", () => {
+  const saveAsync = jest.fn(() =>
+    Promise.resolve({ uri: "file:///reducida.jpg", width: 1600, height: 1200, base64: "QUJD" }),
+  );
+  const context: { resize: jest.Mock; renderAsync: jest.Mock } = {
+    resize: jest.fn(() => context),
+    renderAsync: jest.fn(() => Promise.resolve({ saveAsync })),
+  };
+  return {
+    SaveFormat: { JPEG: "jpeg", PNG: "png", WEBP: "webp" },
+    ImageManipulator: { manipulate: jest.fn(() => context) },
+    __mock: { saveAsync, context },
+  };
+});
+
 // TanStack Query programa un temporizador de limpieza de caché (gcTime, 5 min) por consulta, y
 // cada test crea su QueryClient sin destruirlo. Esos temporizadores mantenían vivo el proceso de
 // Jest ("Jest did not exit") y obligaban a usar `--forceExit`. Se desreferencian: el código real

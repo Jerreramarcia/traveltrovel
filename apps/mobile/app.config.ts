@@ -45,6 +45,15 @@ const config: ExpoConfig = {
     "expo-router",
     "expo-font",
     "expo-web-browser",
+    // Permisos del escáner de tickets (Añadir gasto → Ticket): la cámara y las fotos.
+    [
+      "expo-image-picker",
+      {
+        cameraPermission: "Usamos la cámara para escanear los tickets de tus gastos.",
+        photosPermission: "Usamos tus fotos para leer los tickets de tus gastos.",
+        microphonePermission: false,
+      },
+    ],
     [
       "expo-splash-screen",
       {

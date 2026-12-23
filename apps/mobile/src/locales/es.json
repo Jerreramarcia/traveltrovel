@@ -771,7 +771,8 @@
         "invalid": "Escribe lo que te cobraron, mayor que 0.",
         "useDaily": "Usar el cambio del día",
         "reset": "Hemos vuelto al cambio del día"
-      }
+      },
+      "ticket": "Ticket"
     },
     "detail": {
       "label": "Gasto",
@@ -810,6 +811,32 @@
       "settleBody": "Marca como pagado cuando alguien te devuelva el dinero.",
       "exportTitle": "Exportar",
       "exportBody": "Puedes descargar un resumen del viaje."
+    },
+    "scan": {
+      "title": "Escanear ticket",
+      "close": "Cerrar cámara",
+      "gallery": "Elegir una foto de la galería",
+      "back": "Volver",
+      "photo": "Foto del ticket",
+      "idleTitle": "Haz una foto del ticket",
+      "idleBody": "Encuadra el ticket entero y con buena luz. Podrás revisar lo que leamos antes de guardar nada.",
+      "take": "Hacer foto",
+      "reading": "Leyendo el ticket…",
+      "done": "Hemos leído el ticket",
+      "amount": "Importe",
+      "merchant": "Comercio",
+      "date": "Fecha",
+      "check": "Revisa los datos: podrás corregirlos antes de guardar el gasto.",
+      "repeat": "Repetir",
+      "use": "Usar estos datos",
+      "byHand": "Escribirlo a mano",
+      "limitTitle": "Has llegado al máximo de tickets de hoy. Puedes escribirlo a mano",
+      "unreadableTitle": "No hemos podido leer el ticket",
+      "unreadableBody": "Prueba con más luz y con el ticket entero en la foto.",
+      "unavailableTitle": "No hemos podido leer el ticket ahora",
+      "unavailableBody": "Repítelo en un momento o escríbelo a mano.",
+      "permissionTitle": "Necesitamos la cámara para escanear el ticket",
+      "permissionBody": "Puedes elegir una foto de la galería o escribirlo a mano."
     }
   },
   "grupo": {

@@ -1,6 +1,6 @@
 // Iconos de línea 24×24 copiados de los bocetos (trazo, sin relleno). El nombre describe el
 // dibujo, no la pantalla. Quedan fuera los que solo salen en piezas de otras fases (cartera,
-// tarjeta, fotos, valoraciones) y los logotipos de marca (Apple, Google).
+// tarjeta, valoraciones) y los logotipos de marca (Apple, Google).
 export type IconShape =
   | { type: "path"; d: string }
   | { type: "circle"; cx: number; cy: number; r: number }
@@ -157,6 +157,17 @@ export const icons = {
     { type: "rect", x: 8, y: 8, width: 12, height: 12, rx: 2 },
     { type: "path", d: "M4 16V6a2 2 0 0 1 2-2h10" },
   ],
+  // Escanear un ticket: cámara, galería y cerrar.
+  camera: [
+    { type: "path", d: "M4 8h4l2-3h4l2 3h4v11H4z" },
+    { type: "circle", cx: 12, cy: 13, r: 3.5 },
+  ],
+  image: [
+    { type: "rect", x: 3, y: 4, width: 18, height: 16, rx: 2 },
+    { type: "circle", cx: 9, cy: 10, r: 1.8 },
+    { type: "path", d: "M4 18l5-5 4 4 3-3 4 4" },
+  ],
+  close: [{ type: "path", d: "M6 6l12 12M18 6L6 18" }],
 } as const satisfies Record<string, readonly IconShape[]>;
 
 export type IconName = keyof typeof icons;

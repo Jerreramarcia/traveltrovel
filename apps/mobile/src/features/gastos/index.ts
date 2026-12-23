@@ -5,6 +5,8 @@ export { ExpenseFormScreen } from "./ExpenseFormScreen";
 export { ExpensesCacheReset } from "./ExpensesCacheReset";
 export { ExpensesHelpScreen } from "./ExpensesHelpScreen";
 export { ExpensesScreen } from "./ExpensesScreen";
+export { prefillFromParams } from "./receiptPrefill";
+export { ScanReceiptScreen } from "./ScanReceiptScreen";
 export { SettledScreen } from "./SettledScreen";
 export { SettleScreen } from "./SettleScreen";
 export {

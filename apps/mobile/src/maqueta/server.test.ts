@@ -69,6 +69,11 @@ const ExpensesSummarySchema = contract("ExpensesSummary") as z.ZodType<{
   myBalance: { amountMinor: number };
   recent: unknown[];
 }>;
+const ReceiptReadingSchema = contract("ReceiptReading") as z.ZodType<{
+  amount: { amountMinor: number; currency: string } | null;
+  merchant: string | null;
+  date: string | null;
+}>;
 // A mano: en el contrato `MoneySchema` exige amountMinor >= 0 y un saldo de quien debe es negativo.
 const BalancesSchema = z.object({
   transfers: z.array(
@@ -406,6 +411,24 @@ describe("maqueta", () => {
     expect(edited.converted).toEqual({ amountMinor: 3210, currency: "EUR" });
     expect((await call(fetch, "DELETE", `${kioto}/gastos/${expense.id}`)).status).toBe(204);
     expect((await call(fetch, "GET", `${kioto}/gastos/${expense.id}`)).status).toBe(404);
+  });
+
+  it("gastos: un ticket se lee con el contrato de la lectura, sin guardar ningún gasto", async () => {
+    const { fetch } = installMaqueta();
+    const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
+    const reading = await call(fetch, "POST", `${kioto}/tickets`, {
+      imageBase64: "QUJD",
+      mimeType: "image/jpeg",
+    });
+    expect(reading.status).toBe(200);
+    expect(ReceiptReadingSchema.parse(await reading.json())).toMatchObject({
+      amount: { amountMinor: 5600, currency: "JPY" },
+      merchant: "Gion Tea House",
+    });
+    const list: unknown = await (
+      await call(fetch, "GET", `${kioto}/gastos?tz=Europe/Madrid`)
+    ).json();
+    expect(ExpensesSummarySchema.parse(list).recent).toHaveLength(3);
   });
 
   it("el arranque registra la cadena centinela", () => {

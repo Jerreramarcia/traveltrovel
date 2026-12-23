@@ -331,3 +331,62 @@ describe("ExpenseFormScreen · edit", () => {
     expect(screen.getByDisplayValue("Pontocho")).toBeTruthy();
   });
 });
+
+describe("ExpenseFormScreen · «Ticket»", () => {
+  const withRole = (myRole: "organizer" | "traveler" | "spender" | "viewer") =>
+    serve({ [`GET ${base}`]: () => reply(200, tripFixture({ myRole })) });
+
+  it.each(["organizer", "traveler", "spender"] as const)(
+    "offers «Ticket» to a %s and opens the scanner",
+    async (role) => {
+      withRole(role);
+      await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Ticket" }));
+      expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/escanear`);
+    },
+  );
+
+  it("does not offer «Ticket» to a viewer", async () => {
+    withRole("viewer");
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await screen.findByLabelText("Importe");
+    expect(screen.queryByRole("button", { name: "Ticket" })).toBeNull();
+  });
+
+  it("does not offer «Ticket» when editing an expense", async () => {
+    serve({ [`GET ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, expenseFixture()) });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);
+    await screen.findByDisplayValue("Ceremonia del té");
+    expect(screen.queryByRole("button", { name: "Ticket" })).toBeNull();
+  });
+
+  it("keeps a scanned amount editable and saves nothing until «Guardar gasto»", async () => {
+    const calls = serve();
+    await renderApp(
+      <ExpenseFormScreen
+        tripId={TRIP_ID}
+        prefill={{
+          amount: { amountMinor: 5600, currency: "JPY" },
+          merchant: "Gion Tea House",
+          date: "2030-10-14",
+        }}
+      />,
+    );
+    expect(await screen.findByDisplayValue("5.600")).toBeTruthy();
+    expect(screen.getByDisplayValue("Gion Tea House")).toBeTruthy();
+    expect(screen.getByDisplayValue("14/10/2030")).toBeTruthy();
+    expect(calls.some((c) => c.key === `POST ${base}/gastos`)).toBe(false);
+    // Una lectura con un dígito mal se corrige a mano.
+    await fireEvent.changeText(amountField(), "5.800");
+    expect(screen.getByDisplayValue("5.800")).toBeTruthy();
+    expect(calls.some((c) => c.key === `POST ${base}/gastos`)).toBe(false);
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === `POST ${base}/gastos`)).toBe(true);
+    });
+    expect(calls.find((c) => c.key === `POST ${base}/gastos`)?.body).toMatchObject({
+      description: "Gion Tea House",
+      amount: { amountMinor: 5800, currency: "JPY" },
+    });
+  });
+});

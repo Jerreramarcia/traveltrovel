@@ -5,7 +5,7 @@ import {
   type Money,
   parseAmount,
 } from "@app/shared";
-import { borderWidth, Button, colors, radius, spacing, typography } from "@app/ui";
+import { borderWidth, Button, colors, Icon, radius, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +13,7 @@ import { Pressable, StyleSheet, Text as NativeText, TextInput, View } from "reac
 import { CurrencyPicker, FieldError, TextField } from "../../ui";
 import { StateScreen } from "../sistema";
 import { type Traveler, useTravelers } from "../grupo";
-import { type Trip, TripScreen, WithTrip } from "../viajes";
+import { canEditExpenses, type Trip, TripScreen, WithTrip } from "../viajes";
 import type { Expense, ExpenseCategory, ExpenseInput, ReceiptReading } from "./api";
 import { ChargedAmountField } from "./ChargedAmountField";
 import {
@@ -37,7 +37,7 @@ const NO_STOP = "";
  * «Añadir gasto» (boceto) y su edición: importe y moneda, descripción, categoría, quién pagó,
  * entre quién se divide, parada del plan y fecha. En otra moneda se convierte al cambio del día o
  * a lo que cobró el banco (`ChargedAmountField`). `prefill` precarga lo leído de un ticket.
- * El botón de ticket llega con su pantalla (Escanear).
+ * «Ticket» abre «Escanear ticket» (solo al añadir, y a quien puede apuntar gastos).
  */
 export function ExpenseFormScreen({
   tripId,
@@ -359,6 +359,20 @@ function Form({
           <NativeText style={styles.amountSymbol}>
             {CURRENCY_SYMBOLS[currency] ?? currency}
           </NativeText>
+          {expense === undefined && canEditExpenses(trip) ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("gastos.form.ticket")}
+              onPress={() => {
+                router.push(`/viajes/${trip.id}/escanear`);
+              }}
+              hitSlop={{ top: 2, bottom: 2 }}
+              style={styles.ticket}
+            >
+              <Icon name="camera" size={16} color={colors.text} />
+              <NativeText style={styles.ticketText}>{t("gastos.form.ticket")}</NativeText>
+            </Pressable>
+          ) : null}
         </View>
         <NativeText style={styles.amountHint}>{t("gastos.form.amountHint")}</NativeText>
       </View>
@@ -490,6 +504,19 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   amountSymbol: { ...typography.display, fontSize: 28, lineHeight: 32, color: colors.text },
+  ticket: {
+    marginLeft: "auto",
+    alignSelf: "center",
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs2,
+    paddingHorizontal: spacing.md2,
+    borderRadius: radius.chip,
+    borderWidth: borderWidth.strong,
+    borderColor: colors.text,
+  },
+  ticketText: { ...typography.captionStrong, color: colors.text },
   amountHint: { ...typography.caption, color: colors.textSecondary },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   chip: {

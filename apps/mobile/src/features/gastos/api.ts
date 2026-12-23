@@ -112,3 +112,17 @@ export const deleteExpense = async (tripId: string, expenseId: string) =>
         expenseParams(tripId, expenseId),
       ),
   );
+
+export type ReceiptInput = NonNullable<
+  paths["/v1/viajes/{tripId}/tickets"]["post"]["requestBody"]
+>["content"]["application/json"];
+
+/**
+ * Lee un ticket. Nunca se registra ni se guarda la imagen. 422 `RECEIPT_UNREADABLE`, 429
+ * `RECEIPT_LIMIT`; un fallo del proveedor llega como 503.
+ */
+export const readReceipt = async (tripId: string, body: ReceiptInput) =>
+  await guarded(
+    async () =>
+      await getApiClient().POST("/v1/viajes/{tripId}/tickets", { ...tripParams(tripId), body }),
+  );
