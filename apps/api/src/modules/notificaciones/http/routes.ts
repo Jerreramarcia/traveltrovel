@@ -95,7 +95,8 @@ export function registerNotificacionesRoutes(
   );
 
   app.openapi(markReadRoute, async (c) => {
-    await markAllRead(deps, me(c));
+    const { upTo } = c.req.valid("query");
+    await markAllRead(deps, me(c), upTo === undefined ? undefined : new Date(upTo));
     return c.body(null, 204);
   });
 }

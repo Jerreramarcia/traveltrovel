@@ -515,8 +515,12 @@ export function createMaquetaServer(
   route("GET /v1/notificaciones/sin-leer", () =>
     json(200, { count: notifications.filter((n) => !n.read).length }),
   );
-  route("POST /v1/notificaciones/leidas", () => {
-    notifications = notifications.map((n) => ({ ...n, read: true }));
+  route("POST /v1/notificaciones/leidas", ({ query }) => {
+    const upTo = query.get("upTo");
+    const until = upTo === null ? Number.POSITIVE_INFINITY : Date.parse(upTo);
+    notifications = notifications.map((n) =>
+      Date.parse(n.createdAt) <= until ? { ...n, read: true } : n,
+    );
     return json(204);
   });
 

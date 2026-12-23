@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { NotificationRepository } from "../application/notification-repository.js";
 import type { Cursor, Notification } from "../domain/notification.js";
@@ -86,12 +86,16 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     return row?.n ?? 0;
   }
 
-  async markAllRead(recipientProfileId: string, at: Date): Promise<void> {
+  async markAllRead(recipientProfileId: string, at: Date, upTo?: Date): Promise<void> {
     await this.db
       .update(notifications)
       .set({ readAt: at })
       .where(
-        and(eq(notifications.recipientProfileId, recipientProfileId), isNull(notifications.readAt)),
+        and(
+          eq(notifications.recipientProfileId, recipientProfileId),
+          isNull(notifications.readAt),
+          upTo === undefined ? undefined : lte(notifications.createdAt, upTo),
+        ),
       );
   }
 

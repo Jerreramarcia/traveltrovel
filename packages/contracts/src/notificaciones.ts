@@ -36,6 +36,8 @@ export const NotificationPageSchema = z
 export type NotificationPage = z.infer<typeof NotificationPageSchema>;
 
 export const NotificationCursorQuerySchema = z.object({ cursor: z.string().min(1).optional() });
+/** Hasta qué aviso marcar: el `createdAt` del más nuevo que se ha visto. Sin él, todos. */
+export const MarkReadQuerySchema = z.object({ upTo: z.iso.datetime().optional() });
 export const UnreadCountSchema = z
   .object({ count: z.number().int().min(0) })
   .openapi("UnreadCount");
@@ -76,8 +78,10 @@ export const markReadRoute = createRoute({
   method: "post",
   path: "/v1/notificaciones/leidas",
   security: bearer,
+  request: { query: MarkReadQuerySchema },
   responses: {
-    204: { description: "Todas marcadas como leídas" },
+    204: { description: "Marcadas como leídas todas, o las creadas hasta `upTo` incluido" },
+    400: { content: errorContent, description: "`upTo` inválido" },
     401: unauthenticated,
   },
 });

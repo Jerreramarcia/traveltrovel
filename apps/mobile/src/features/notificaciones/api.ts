@@ -24,6 +24,12 @@ export const listNotifications = async (cursor: string | null) =>
 export const getUnreadCount = async () =>
   await guarded(async () => await getApiClient().GET("/v1/notificaciones/sin-leer"));
 
-/** Marca todas como leídas. */
-export const markAllRead = async () =>
-  await guarded<undefined>(async () => await getApiClient().POST("/v1/notificaciones/leidas"));
+/**
+ * Marca como leídas las creadas hasta `upTo` (el `createdAt` del aviso más nuevo que se ha visto):
+ * las que lleguen mientras tanto siguen sin leer.
+ */
+export const markReadUpTo = async (upTo: string) =>
+  await guarded<undefined>(
+    async () =>
+      await getApiClient().POST("/v1/notificaciones/leidas", { params: { query: { upTo } } }),
+  );

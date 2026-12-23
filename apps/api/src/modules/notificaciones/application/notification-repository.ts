@@ -12,7 +12,8 @@ export interface NotificationRepository {
   /** De la más nueva a la más antigua (`createdAt`, `id`), a partir de `after` sin incluirlo. */
   list(recipientProfileId: string, after: Cursor | null, limit: number): Promise<Notification[]>;
   countUnread(recipientProfileId: string): Promise<number>;
-  markAllRead(recipientProfileId: string, at: Date): Promise<void>;
+  /** Marca las no leídas; con `upTo`, solo las creadas hasta ese momento (incluido). */
+  markAllRead(recipientProfileId: string, at: Date, upTo?: Date): Promise<void>;
   /** Todos los recibidos, para la descarga de datos. */
   listReceivedBy(recipientProfileId: string): Promise<Notification[]>;
   deleteReceivedBy(recipientProfileId: string): Promise<void>;

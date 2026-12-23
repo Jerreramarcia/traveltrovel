@@ -29,8 +29,8 @@ import {
 
 /**
  * Avisos del grupo (boceto 39). Sin las pestañas del boceto (Todas / Mis viajes / Mis planes):
- * con solo avisos de los viajes no separan nada. Al cargar la lista se marcan todos como leídos,
- * pero los que eran nuevos conservan su punto mientras la pantalla sigue abierta.
+ * con solo avisos de los viajes no separan nada. Lo que se ve se marca como leído, pero los que
+ * eran nuevos conservan su punto mientras la pantalla sigue abierta.
  */
 export function NotificationsScreen() {
   const { t } = useTranslation();
@@ -41,7 +41,11 @@ export function NotificationsScreen() {
   const refresh = usePullToRefresh([refetchFromStart]);
   // Al volver de un viaje. Sin cancelar una petición que ya esté en marcha.
   useRefetchOnFocus(() => list.refetch({ cancelRefetch: false }));
-  useMarkReadOnce(list.data !== undefined);
+  // Solo con datos pedidos en esta visita: la caché de una visita anterior no cuenta como vista.
+  useMarkSeenAsRead(
+    list.data?.pages[0]?.items[0]?.createdAt,
+    list.isFetchedAfterMount && list.isSuccess && !list.isFetching,
+  );
 
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
   const now = new Date();
@@ -141,15 +145,22 @@ export function NotificationsScreen() {
   );
 }
 
-/** Marca todo como leído una sola vez, en cuanto la lista se ha cargado. */
-function useMarkReadOnce(loaded: boolean) {
+/**
+ * Marca como leído lo que se ha visto: tras cada carga terminada (`fresh`), hasta el aviso más
+ * nuevo (`newest`), si es más nuevo que lo ya marcado. Una recarga que trae avisos nuevos los
+ * marca también; los que lleguen después siguen sin leer.
+ */
+function useMarkSeenAsRead(newest: string | undefined, fresh: boolean) {
   const markAllRead = useMarkAllRead();
-  const done = useRef(false);
+  const marked = useRef(Number.NEGATIVE_INFINITY);
   useEffect(() => {
-    if (!loaded || done.current) return;
-    done.current = true;
-    void markAllRead();
-  }, [loaded, markAllRead]);
+    if (!fresh || newest === undefined) return;
+    const time = Date.parse(newest);
+    if (time <= marked.current) return;
+    marked.current = time;
+    // Si falla se ignora a propósito: la campana sigue con su punto y la próxima visita lo reintenta.
+    void markAllRead(newest);
+  }, [fresh, newest, markAllRead]);
 }
 
 /**

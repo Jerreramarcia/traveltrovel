@@ -75,6 +75,22 @@ export function describeNotificationRepositoryContract(
       ).toBe(true);
     });
 
+    it("with upTo marks only the ones created up to that moment, inclusive", async () => {
+      const repo = await start();
+      const me = nextId();
+      const at = (ms: number) => new Date(BASE.getTime() + ms);
+      const seen = notice({ recipientProfileId: me, createdAt: at(0) });
+      const edge = notice({ recipientProfileId: me, createdAt: at(1000) });
+      const later = notice({ recipientProfileId: me, createdAt: at(1001) });
+      await repo.insertMany([seen, edge, later]);
+      await repo.markAllRead(me, at(5000), at(1000));
+      const byId = new Map((await repo.list(me, null, 10)).map((n) => [n.id, n.readAt]));
+      expect(byId.get(seen.id)?.getTime()).toBe(at(5000).getTime());
+      expect(byId.get(edge.id)?.getTime()).toBe(at(5000).getTime());
+      expect(byId.get(later.id)).toBeNull();
+      expect(await repo.countUnread(me)).toBe(1);
+    });
+
     it("finds a plan_changed of the same recipient, trip and actor only since the given time", async () => {
       const repo = await start();
       const me = nextId();

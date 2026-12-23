@@ -306,6 +306,23 @@ describe("notificaciones: list and read", () => {
     expect(await count(ctx.ana)).toBe(1);
   });
 
+  it("marking with upTo leaves the newer ones unread; a bad upTo is a 400", async () => {
+    const ctx = await setup();
+    await ctx.notificationRepository.insertMany([
+      sample(ctx.tom.profileId, 1),
+      sample(ctx.tom.profileId, 2),
+      sample(ctx.tom.profileId, 3),
+    ]);
+    // Tom vio hasta el segundo (`createdAt` del más nuevo que tenía en pantalla).
+    const upTo = sample(ctx.tom.profileId, 2).createdAt.toISOString();
+    const res = await ctx.call("POST", `/v1/notificaciones/leidas?upTo=${upTo}`, ctx.tom.token);
+    expect(res.status).toBe(204);
+    const feed = (await ctx.feed(ctx.tom)).items;
+    expect(feed.map((n) => n.read)).toEqual([false, true, true]);
+    const bad = await ctx.call("POST", "/v1/notificaciones/leidas?upTo=ayer", ctx.tom.token);
+    expect(bad.status).toBe(400);
+  });
+
   it("a person never sees another's notices; no session is a 401", async () => {
     const ctx = await setup();
     await ctx.notificationRepository.insertMany([sample(ctx.ana.profileId, 1)]);

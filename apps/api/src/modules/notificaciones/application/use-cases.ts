@@ -28,5 +28,6 @@ export async function listNotifications(
 export const unreadCount = (deps: NotificationDeps, profileId: string) =>
   deps.repo.countUnread(profileId);
 
-export const markAllRead = (deps: NotificationDeps, profileId: string) =>
-  deps.repo.markAllRead(profileId, deps.now());
+/** Con `upTo` (el aviso más nuevo que se vio) no se marcan los que llegaron después. */
+export const markAllRead = (deps: NotificationDeps, profileId: string, upTo?: Date) =>
+  deps.repo.markAllRead(profileId, deps.now(), upTo);

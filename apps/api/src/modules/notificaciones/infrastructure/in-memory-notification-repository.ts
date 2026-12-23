@@ -51,9 +51,11 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     );
   }
 
-  markAllRead(recipientProfileId: string, at: Date): Promise<void> {
+  markAllRead(recipientProfileId: string, at: Date, upTo?: Date): Promise<void> {
     for (const n of this.items) {
-      if (n.recipientProfileId === recipientProfileId && n.readAt === null) n.readAt = at;
+      if (n.recipientProfileId !== recipientProfileId || n.readAt !== null) continue;
+      if (upTo !== undefined && n.createdAt.getTime() > upTo.getTime()) continue;
+      n.readAt = at;
     }
     return Promise.resolve();
   }

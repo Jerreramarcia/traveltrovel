@@ -10,7 +10,7 @@ import { useSession } from "../identidad";
 import {
   getUnreadCount,
   listNotifications,
-  markAllRead,
+  markReadUpTo,
   type NotificationPage,
   type UnreadCount,
 } from "./api";
@@ -85,17 +85,26 @@ export function useUnreadCount() {
   });
 }
 
-/** Marca todos los avisos como leídos y, si va bien, deja el contador de la caché a 0. */
+/**
+ * Marca como leídos los avisos hasta `upTo` (el más nuevo que se ha visto). Si va bien, el
+ * contador de la caché pasa a 0 y se vuelve a pedir, por si llegó alguno después.
+ */
 export function useMarkAllRead() {
   const queryClient = useQueryClient();
   const { session } = useSession();
   const userId = session?.user.id;
-  return useCallback(async () => {
-    const queryKey = unreadCountQueryKey(userId);
-    // Un contador que se estuviera pidiendo traería el número de antes de marcar.
-    await queryClient.cancelQueries({ queryKey });
-    const result = await markAllRead();
-    if (result.ok) queryClient.setQueryData<UnreadCount>(queryKey, { count: 0 });
-    return result;
-  }, [queryClient, userId]);
+  return useCallback(
+    async (upTo: string) => {
+      const queryKey = unreadCountQueryKey(userId);
+      // Un contador que se estuviera pidiendo traería el número de antes de marcar.
+      await queryClient.cancelQueries({ queryKey });
+      const result = await markReadUpTo(upTo);
+      if (result.ok) {
+        queryClient.setQueryData<UnreadCount>(queryKey, { count: 0 });
+        await queryClient.invalidateQueries({ queryKey });
+      }
+      return result;
+    },
+    [queryClient, userId],
+  );
 }

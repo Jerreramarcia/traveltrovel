@@ -57,7 +57,7 @@ const InvitationListSchema = contract("InvitationList");
 const InvitationPreviewSchema = contract("InvitationPreview");
 const AcceptedInvitationSchema = contract("AcceptedInvitation");
 const NotificationPageSchema = contract("NotificationPage") as z.ZodType<{
-  items: { read: boolean; tripId: string | null }[];
+  items: { read: boolean; tripId: string | null; createdAt: string }[];
   nextCursor: string | null;
 }>;
 const UnreadCountSchema = contract("UnreadCount") as z.ZodType<{ count: number }>;
@@ -320,6 +320,10 @@ describe("maqueta", () => {
         await (await call(fetch, "GET", "/v1/notificaciones/sin-leer")).json(),
       );
     expect(await unread()).toEqual({ count: 2 });
+    // Con `upTo` solo hasta ese aviso: el más nuevo sigue sin leer.
+    const upTo = encodeURIComponent(page.items[1]?.createdAt ?? "");
+    expect((await call(fetch, "POST", `/v1/notificaciones/leidas?upTo=${upTo}`)).status).toBe(204);
+    expect(await unread()).toEqual({ count: 1 });
     expect((await call(fetch, "POST", "/v1/notificaciones/leidas")).status).toBe(204);
     expect(await unread()).toEqual({ count: 0 });
   });

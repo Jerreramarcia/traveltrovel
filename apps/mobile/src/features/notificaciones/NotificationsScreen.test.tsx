@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { refocus } from "../../lib/focusEffectMock";
 import "../../lib/i18n";
 import { installFakeApi, pullToRefresh, reply, type RecordedCall } from "../../lib/testing";
@@ -9,9 +9,10 @@ import {
   notificationFixture,
   pageFixture,
   renderApp,
+  testQueryClient,
   USER_ID,
 } from "./testing";
-import { unreadCountQueryKey } from "./useNotifications";
+import { notificationsQueryKey, unreadCountQueryKey } from "./useNotifications";
 
 jest.mock("../../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -36,6 +37,8 @@ beforeEach(() => {
 const listRoute = "GET /v1/notificaciones";
 const readRoute = "POST /v1/notificaciones/leidas";
 const callsTo = (calls: RecordedCall[], key: string) => calls.filter((c) => c.key === key);
+const upToOf = (call: RecordedCall | undefined) =>
+  new URLSearchParams(call?.search ?? "").get("upTo");
 
 const joined = notificationFixture();
 const planChanged = notificationFixture({
@@ -108,9 +111,9 @@ describe("NotificationsScreen", () => {
     expect(screen.getByText("Carlos ha rechazado tu invitación a Kioto")).toBeTruthy();
   });
 
-  it("opening the list marks everything as read once and sets the cached count to 0", async () => {
+  it("opening the list marks what is shown as read, once, and sets the cached count to 0", async () => {
     const calls = installFakeApi({
-      [listRoute]: () => reply(200, pageFixture([joined])),
+      [listRoute]: () => reply(200, pageFixture([joined, planChanged])),
       [readRoute]: () => reply(204),
     });
     const { client } = await renderApp(<NotificationsScreen />);
@@ -119,15 +122,93 @@ describe("NotificationsScreen", () => {
     await waitFor(() => {
       expect(callsTo(calls, readRoute)).toHaveLength(1);
     });
+    // Hasta el más nuevo que se ve: lo que llegue después sigue sin leer.
+    expect(upToOf(callsTo(calls, readRoute)[0])).toBe(joined.createdAt);
     await waitFor(() => {
       expect(client.getQueryData(unreadCountQueryKey(USER_ID))).toEqual({ count: 0 });
     });
-    // Recargar la lista no lo vuelve a marcar.
+    // Recargar sin nada nuevo no lo vuelve a marcar.
     await pullToRefresh();
     await waitFor(() => {
       expect(callsTo(calls, listRoute)).toHaveLength(2);
     });
     expect(callsTo(calls, readRoute)).toHaveLength(1);
+  });
+
+  it("with the previous visit in the cache it marks only after the fresh list arrives", async () => {
+    const newer = notificationFixture({
+      type: "member_left",
+      actorName: "Luis",
+      createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    });
+    const client = testQueryClient();
+    client.setQueryData(notificationsQueryKey(USER_ID), {
+      pages: [pageFixture([{ ...joined, read: true }])],
+      pageParams: [null],
+    });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls = installFakeApi({
+      [listRoute]: async () => {
+        await gate;
+        return reply(200, pageFixture([newer, { ...joined, read: true }]));
+      },
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />, client);
+    expect(await screen.findByText("Ana se ha unido a Kioto")).toBeTruthy();
+    await waitFor(() => {
+      expect(callsTo(calls, listRoute)).toHaveLength(1);
+    });
+    // La caché de antes no cuenta como vista: nada se marca hasta que llega la lista nueva.
+    expect(callsTo(calls, readRoute)).toHaveLength(0);
+    await act(async () => {
+      release();
+      await gate;
+    });
+    expect(await screen.findByText("Luis ha salido de Kioto")).toBeTruthy();
+    await waitFor(() => {
+      expect(callsTo(calls, readRoute)).toHaveLength(1);
+    });
+    expect(upToOf(callsTo(calls, readRoute)[0])).toBe(newer.createdAt);
+    // El que llegó desde la última visita conserva su punto.
+    expect(screen.getAllByTestId("unread-dot")).toHaveLength(1);
+  });
+
+  it("a refresh that brings newer notifications marks again up to the newest", async () => {
+    const newer = notificationFixture({
+      type: "member_left",
+      actorName: "Luis",
+      createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    });
+    let items = [joined];
+    const calls = installFakeApi({
+      [listRoute]: () => reply(200, pageFixture(items)),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    await waitFor(() => {
+      expect(callsTo(calls, readRoute)).toHaveLength(1);
+    });
+    items = [newer, { ...joined, read: true }];
+    await pullToRefresh();
+    expect(await screen.findByText("Luis ha salido de Kioto")).toBeTruthy();
+    await waitFor(() => {
+      expect(callsTo(calls, readRoute)).toHaveLength(2);
+    });
+    expect(upToOf(callsTo(calls, readRoute)[1])).toBe(newer.createdAt);
+  });
+
+  it("an empty list marks nothing", async () => {
+    const calls = installFakeApi({
+      [listRoute]: () => reply(200, pageFixture([])),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText("Sin avisos todavía");
+    expect(callsTo(calls, readRoute)).toHaveLength(0);
   });
 
   it("tapping a notification with a trip opens the trip", async () => {

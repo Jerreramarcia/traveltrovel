@@ -4980,9 +4980,30 @@
             "bearerAuth": []
           }
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "required": false,
+            "name": "upTo",
+            "in": "query"
+          }
+        ],
         "responses": {
           "204": {
-            "description": "Todas marcadas como leídas"
+            "description": "Marcadas como leídas todas, o las creadas hasta `upTo` incluido"
+          },
+          "400": {
+            "description": "`upTo` inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
             "description": "Sin sesión válida",

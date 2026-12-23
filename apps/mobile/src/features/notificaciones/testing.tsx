@@ -38,11 +38,17 @@ export function pageFixture(
   return { items, nextCursor };
 }
 
-/** Pinta `ui` con la sesión guardada, `SessionProvider` y react-query (sin reintentos). */
-export async function renderApp(ui: ReactElement) {
+/** Cliente de react-query de los tests, sin reintentos. */
+export const testQueryClient = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+/**
+ * Pinta `ui` con la sesión guardada, `SessionProvider` y react-query. `client` sirve para
+ * empezar con datos en la caché (una visita anterior).
+ */
+export async function renderApp(ui: ReactElement, client: QueryClient = testQueryClient()) {
   await sessionStore.clear();
   await sessionStore.save(sessionFixture());
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = await render(
     <QueryClientProvider client={client}>
       <SessionProvider>{ui}</SessionProvider>
