@@ -1,5 +1,5 @@
 {
-  "id": "62434e5e-3625-478e-9eca-3fe2313e8e71",
+  "id": "cba1a04b-508a-4f60-99c0-a872eb76ba06",
   "prevId": "9303b51b-992b-4f6e-bacd-57bf10e3e88b",
   "version": "7",
   "dialect": "postgresql",
@@ -464,7 +464,8 @@
           "name": "recorded_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         "created_by": {
           "name": "created_by",

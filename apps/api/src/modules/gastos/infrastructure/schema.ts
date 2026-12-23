@@ -81,8 +81,9 @@ export const settlements = gastos.table(
     currency: text("currency").notNull(),
     // cash | transfer | other
     method: text("method").notNull(),
-    // Cuándo se pagó (lo manda la app si se apuntó sin red). Las filas anteriores toman `created_at`.
-    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull(),
+    // Cuándo se pagó (lo manda la app si se apuntó sin red). Las filas anteriores toman
+    // `created_at`. El default cubre al Worker anterior mientras se despliega, que no la manda.
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
     createdBy: uuid("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
