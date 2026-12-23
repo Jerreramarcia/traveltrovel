@@ -117,8 +117,10 @@ describe("NotificationsScreen", () => {
       [listRoute]: () => reply(200, pageFixture([joined, planChanged])),
       [readRoute]: () => reply(204),
     });
-    const { client } = await renderApp(<NotificationsScreen />);
+    // Con el contador ya en la caché antes de pintar: si no, la marca y la siembra compiten.
+    const client = testQueryClient();
     client.setQueryData(unreadCountQueryKey(USER_ID), { count: 2 });
+    await renderApp(<NotificationsScreen />, client);
     await screen.findByText("Ana se ha unido a Kioto");
     await waitFor(() => {
       expect(callsTo(calls, readRoute)).toHaveLength(1);

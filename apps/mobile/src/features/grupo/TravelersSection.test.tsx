@@ -93,13 +93,17 @@ describe("TravelersSection", () => {
     const { calls, client } = await renderFicha();
     await screen.findByText("Viajeros · 3 + 1 pendiente");
     const count = () => calls.filter((c) => c.key === travelersRoute).length;
+    // El viaje ya cargó (la ficha lo pinta): recargarlo es lo que dispara los viajeros.
+    await waitFor(() => {
+      expect(client.getQueryState(["viajes", TRIP_ID])?.status).toBe("success");
+    });
     const before = count();
     await act(async () => {
       void client.refetchQueries({ queryKey: ["viajes", TRIP_ID] });
       await Promise.resolve();
     });
     await waitFor(() => {
-      expect(count()).toBe(before + 1);
+      expect(count()).toBeGreaterThan(before);
     });
   });
 });

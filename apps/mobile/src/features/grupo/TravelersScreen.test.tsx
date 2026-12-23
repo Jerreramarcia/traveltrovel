@@ -327,6 +327,7 @@ describe("TravelersScreen · fallos y estados", () => {
 });
 
 describe("TravelersScreen · unión de una ficha sin cuenta", () => {
+  const balancesRoute = `GET ${base}/saldos`;
   const undoRoute = `POST ${base}/viajeros/${CLAIMED_ID}/deshacer-union`;
   const withClaimed = {
     [travelersRoute]: () => reply(200, travelersFixture({ members: [me, claimed] })),
@@ -352,6 +353,27 @@ describe("TravelersScreen · unión de una ficha sin cuenta", () => {
     });
     await waitFor(() => {
       expect(callsTo(calls, travelersRoute).length).toBeGreaterThan(1);
+    });
+  });
+
+  it("undoing refreshes the expenses and the trip, which change with it", async () => {
+    const { calls, client } = await renderScreen({
+      ...withClaimed,
+      [balancesRoute]: () => reply(200, {}),
+      [undoRoute]: () => reply(200, { ...claimed, claimedFromName: null }),
+    });
+    // Saldos de una visita anterior a Gastos.
+    client.setQueryData(["gastos", TRIP_ID, "saldos"], { stale: true });
+    const tripCalls = callsTo(calls, tripRoute).length;
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Deshacer la unión de Marta" }),
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Sí, deshacer" }));
+    await waitFor(() => {
+      expect(client.getQueryState(["gastos", TRIP_ID, "saldos"])?.isInvalidated).toBe(true);
+    });
+    await waitFor(() => {
+      expect(callsTo(calls, tripRoute).length).toBeGreaterThan(tripCalls);
     });
   });
 

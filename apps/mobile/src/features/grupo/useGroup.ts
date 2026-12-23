@@ -68,8 +68,8 @@ const NONE: readonly GroupKey[] = [];
 const BOTH: readonly GroupKey[] = ["viajeros", "invitaciones"];
 
 /**
- * Ejecuta una llamada y, si va bien, invalida las claves del grupo indicadas. Ninguna cambia el
- * viaje en sí (`tripQueryKey`): ni tu rol ni sus datos.
+ * Ejecuta una llamada y, si va bien, invalida las claves del grupo indicadas. Ninguna toca los
+ * datos del viaje en sí (`tripQueryKey`), salvo la que lo hace por su cuenta (`useUndoClaim`).
  */
 function useGroupMutation<Args extends unknown[], T>(
   tripId: string,
@@ -153,11 +153,27 @@ export function useRemoveGuest(tripId: string) {
 
 /** El organizador devuelve a una persona su ficha sin cuenta: se recargan los viajeros. */
 export function useUndoClaim(tripId: string) {
+  const queryClient = useQueryClient();
   const call = useCallback(
     async (participantId: string) => await undoClaim(tripId, participantId),
     [tripId],
   );
-  return useGroupMutation(tripId, call, TRAVELERS);
+  const run = useGroupMutation(tripId, call, TRAVELERS);
+  return useCallback(
+    async (participantId: string) => {
+      const result = await run(participantId);
+      if (result.ok) {
+        // La ficha recupera sus gastos (saldos, resumen, nombres) y cambia el número de miembros.
+        // Clave literal: `grupo` no importa de `gastos` (frontera entre features).
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["gastos", tripId] }),
+          queryClient.invalidateQueries({ queryKey: tripQueryKey(tripId), exact: true }),
+        ]);
+      }
+      return result;
+    },
+    [queryClient, run, tripId],
+  );
 }
 
 /** El organizador cambia el rol de un miembro con cuenta: Viajero, Solo gastos o Solo ver. */
