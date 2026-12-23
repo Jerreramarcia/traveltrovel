@@ -57,6 +57,13 @@
       "when": 1797996133892,
       "tag": "0007_tricky_spencer_smythe",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798001642422,
+      "tag": "0008_true_penance",
+      "breakpoints": true
     }
   ]
 }
