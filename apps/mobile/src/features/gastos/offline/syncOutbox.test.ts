@@ -8,6 +8,7 @@ import {
   forgetOutboxMemory,
   type NewOutboxEntry,
   readOutbox,
+  requeueReview,
   updateOutboxEntry,
 } from "./outbox";
 import { MAX_TRANSIENT_FAILURES, syncOutbox } from "./syncOutbox";
@@ -476,5 +477,42 @@ describe("syncOutbox", () => {
     expect(await readOutbox(ME)).toMatchObject([{ status: "pending", attempted: true }]);
     forgetOutboxMemory();
     expect(await readOutbox(ME)).toMatchObject([{ status: "pending" }]);
+  });
+});
+
+describe("syncOutbox: lo que va detrás de un cambio por revisar espera", () => {
+  it("una edición posterior del mismo gasto no se envía mientras la anterior espera revisión; al resolverla salen las dos en orden", async () => {
+    const theirs = landedEdit("Cena en Nishiki");
+    await enqueue(ME, update(B, "Cena en Gion", 2));
+    await enqueue(ME, update(A, "Taxi", 1));
+    const calls = installFakeApi({
+      [`PUT ${base}/gastos/${B}`]: (() => {
+        let first = true;
+        return () => {
+          if (!first) return reply(200, landedEdit("Cena en Gion"));
+          first = false;
+          return reply(409, {
+            error: { code: "EXPENSE_CHANGED", message: "", details: { current: theirs } },
+          });
+        };
+      })(),
+      [`PUT ${base}/gastos/${A}`]: () => reply(200, { ...landedEdit("Taxi"), id: A, version: 2 }),
+    });
+    await syncOutbox(ME);
+    // Una edición posterior de B, con la misma versión base.
+    await enqueue(ME, update(B, "Cena en Gion 2", 3));
+    await syncOutbox(ME);
+    expect(calls.map((call) => call.key)).toEqual([
+      `PUT ${base}/gastos/${B}`,
+      `PUT ${base}/gastos/${A}`,
+    ]);
+    expect((await readOutbox(ME)).map((entry) => [entry.targetId, entry.status])).toEqual([
+      [B, "review"],
+      [B, "pending"],
+    ]);
+    await requeueReview(ME, 1, { baseVersion: 3 });
+    await syncOutbox(ME);
+    expect(calls.filter((call) => call.key === `PUT ${base}/gastos/${B}`)).toHaveLength(3);
+    expect(await readOutbox(ME)).toEqual([]);
   });
 });

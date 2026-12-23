@@ -1,15 +1,18 @@
-import { formatMoney, type Money } from "@app/shared";
+import { type Currency, formatMoney, type Money } from "@app/shared";
 import { Button, colors, radius, spacing, typography } from "@app/ui";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
+import { FieldError } from "../../../ui";
+import { useTravelers } from "../../grupo";
 import { TripScreen, WithTrip } from "../../viajes";
 import type { Expense, Settlement } from "../api";
+import { categoryLabel } from "../parts";
 import { useSavedExpenseData } from "../useExpenses";
 import type { OutboxEntry } from "./outbox";
-import { type ReviewActions, useReviewActions } from "./reviewActions";
-import { useReviewEntries } from "./useOutbox";
+import { lastIntentIsDelete, type ReviewActions, useReviewActions } from "./reviewActions";
+import { useOutbox, useProfileId, useReviewEntries } from "./useOutbox";
 
 /**
  * «Cambios por revisar» (spec §2.5): lo hecho sin conexión que el servidor no aceptó tal cual. Cada
@@ -19,16 +22,26 @@ import { useReviewEntries } from "./useOutbox";
 export function ReviewChangesScreen({ tripId }: { tripId: string }) {
   return (
     <WithTrip tripId={tripId}>
-      {(trip) => <Review tripId={trip.id} tripName={trip.name} />}
+      {(trip) => <Review tripId={trip.id} tripName={trip.name} currency={trip.currency} />}
     </WithTrip>
   );
 }
 
-function Review({ tripId, tripName }: { tripId: string; tripName: string }) {
+function Review({
+  tripId,
+  tripName,
+  currency,
+}: {
+  tripId: string;
+  tripName: string;
+  currency: Currency;
+}) {
   const { t } = useTranslation();
   const entries = useReviewEntries(tripId);
   const actions = useReviewActions();
   const saved = useSavedExpenseData(tripId);
+  const queue = useOutbox(useProfileId());
+  const people = useTravelers(tripId).data?.members ?? [];
   return (
     <TripScreen
       label={tripName}
@@ -44,6 +57,9 @@ function Review({ tripId, tripName }: { tripId: string; tripName: string }) {
             key={entry.seq}
             entry={entry}
             actions={actions}
+            currency={currency}
+            people={people}
+            canRecreate={!lastIntentIsDelete(queue, entry)}
             expenses={saved.expenses ?? []}
             settlements={saved.settlements ?? []}
           />
@@ -58,7 +74,12 @@ const payloadOf = (entry: OutboxEntry): Payload => entry.payload ?? {};
 
 const money = (expense: { amount: Money }) => formatMoney(expense.amount);
 
-function entryTitle(t: TFunction, entry: OutboxEntry, expenses: Expense[]): string {
+function entryTitle(
+  t: TFunction,
+  entry: OutboxEntry,
+  expenses: Expense[],
+  currency: Currency,
+): string {
   const payload = payloadOf(entry);
   const known = expenses.find((expense) => expense.id === entry.targetId)?.description;
   const description = payload.description ?? known ?? t("gastos.review.entry.unknownExpense");
@@ -69,7 +90,6 @@ function entryTitle(t: TFunction, entry: OutboxEntry, expenses: Expense[]): stri
         amount: payload.amount === undefined ? "" : formatMoney(payload.amount),
       });
     case "recordSettlement": {
-      const currency = expenses[0]?.converted.currency ?? "EUR";
       return t("gastos.review.entry.recordSettlement", {
         amount: formatMoney({ amountMinor: payload.amountMinor ?? 0, currency }),
       });
@@ -83,22 +103,33 @@ function entryTitle(t: TFunction, entry: OutboxEntry, expenses: Expense[]): stri
 function ReviewCard({
   entry,
   actions,
+  currency,
+  people,
+  canRecreate,
   expenses,
   settlements,
 }: {
   entry: OutboxEntry;
   actions: ReviewActions;
+  currency: Currency;
+  people: { participantId: string; name: string }[];
+  canRecreate: boolean;
   expenses: Expense[];
   settlements: Settlement[];
 }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const { review } = entry;
   if (review === undefined) return null;
   const act = (run: (entry: OutboxEntry) => Promise<void>) => () => {
     setBusy(true);
+    setFailed(false);
     run(entry)
-      .catch(() => undefined)
+      .catch(() => {
+        // No se pudo guardar la decisión: nada quedó a medias, se puede repetir.
+        setFailed(true);
+      })
       .finally(() => {
         setBusy(false);
       });
@@ -124,6 +155,7 @@ function ReviewCard({
       if (entry.kind === "deleteExpense") {
         body = [
           t("gastos.review.changed.delete", {
+            name: whoChanged(t, review.current),
             description: review.current.description,
             amount: money(review.current),
           }),
@@ -134,15 +166,8 @@ function ReviewCard({
         ];
       } else {
         body = [
-          t("gastos.review.changed.update"),
-          t("gastos.review.changed.mine", {
-            description: payload.description ?? "",
-            amount: payload.amount === undefined ? "" : formatMoney(payload.amount),
-          }),
-          t("gastos.review.changed.theirs", {
-            description: review.current.description,
-            amount: money(review.current),
-          }),
+          t("gastos.review.changed.update", { name: whoChanged(t, review.current) }),
+          ...versionLines(t, payload, review.current, people),
         ];
         buttons = [
           button(t("gastos.review.changed.keepMine"), actions.keepMine, "primary"),
@@ -152,12 +177,20 @@ function ReviewCard({
       break;
     }
     case "deleted": {
-      const recreate = entry.kind === "updateExpense";
+      const recreate = entry.kind === "updateExpense" && canRecreate;
       body = [
         review.deletedBy === ""
           ? t("gastos.review.deleted.byUnknown")
           : t("gastos.review.deleted.by", { name: review.deletedBy }),
-        ...(recreate ? [] : [t("gastos.review.deleted.alreadyGone")]),
+        ...(entry.kind === "updateExpense"
+          ? []
+          : [
+              t(
+                entry.kind === "undoSettlement"
+                  ? "gastos.review.deleted.alreadyGonePayment"
+                  : "gastos.review.deleted.alreadyGone",
+              ),
+            ]),
       ];
       buttons = [
         ...(recreate
@@ -181,16 +214,103 @@ function ReviewCard({
   return (
     <View style={styles.card}>
       <NativeText accessibilityRole="header" style={styles.title}>
-        {entryTitle(t, entry, expenses)}
+        {entryTitle(t, entry, expenses, currency)}
       </NativeText>
       {body.map((line) => (
         <NativeText key={line} style={styles.body}>
           {line}
         </NativeText>
       ))}
+      {failed ? <FieldError message={t("gastos.review.error")} /> : null}
       <View style={styles.actions}>{buttons}</View>
     </View>
   );
+}
+
+/** Quién cambió el gasto, o «Otra persona» si no consta. */
+const whoChanged = (t: TFunction, current: Expense): string =>
+  current.updatedBy?.name ?? t("gastos.review.changed.someone");
+
+type Facts = Record<"payer" | "split" | "category" | "date", string>;
+const FACTS = ["payer", "split", "category", "date"] as const;
+
+type EditPayload = {
+  description?: string;
+  amount?: Money;
+  category?: Expense["category"];
+  spentAt?: string;
+  paidBy?: string;
+  split?: {
+    mode: "equal" | "exact";
+    participants?: string[];
+    shares?: { participantId: string; amountMinor: number }[];
+  };
+};
+
+/**
+ * «Tu versión» y «Su versión»: descripción e importe siempre, y de lo demás (quién pagó, reparto,
+ * categoría y día) solo lo que difiere, para que no se lean iguales cuando no lo son.
+ */
+function versionLines(
+  t: TFunction,
+  mine: Payload,
+  current: Expense,
+  people: { participantId: string; name: string }[],
+): string[] {
+  const edit = mine as EditPayload;
+  const known = new Map<string, string>([
+    ...people.map((person) => [person.participantId, person.name] as [string, string]),
+    [current.paidBy.participantId, current.paidBy.name],
+    ...current.shares.map((share) => [share.participantId, share.name] as [string, string]),
+  ]);
+  const name = (id: string) => known.get(id) ?? id;
+  const list = (items: string[]) => [...items].sort((a, b) => a.localeCompare(b)).join(", ");
+  const currency = edit.amount?.currency ?? current.amount.currency;
+  const mineFacts: Facts = {
+    payer: edit.paidBy === undefined ? "" : name(edit.paidBy),
+    split:
+      edit.split === undefined
+        ? ""
+        : edit.split.mode === "equal"
+          ? list((edit.split.participants ?? []).map(name))
+          : list(
+              (edit.split.shares ?? []).map(
+                (share) =>
+                  `${name(share.participantId)} ${formatMoney({ amountMinor: share.amountMinor, currency })}`,
+              ),
+            ),
+    category: edit.category === undefined ? "" : categoryLabel(t, edit.category),
+    date: edit.spentAt?.slice(0, 10) ?? "",
+  };
+  const theirFacts: Facts = {
+    payer: current.paidBy.name,
+    split:
+      current.splitMode === "equal"
+        ? list(current.shares.map((share) => share.name))
+        : list(current.shares.map((share) => `${share.name} ${formatMoney(share.amount)}`)),
+    category: categoryLabel(t, current.category),
+    date: current.spentAt.slice(0, 10),
+  };
+  const differing = FACTS.filter((fact) => mineFacts[fact] !== theirFacts[fact]);
+  const line = (key: "mine" | "theirs", description: string, amount: string, facts: Facts) =>
+    t(`gastos.review.changed.${key}`, {
+      description,
+      amount: [
+        amount,
+        ...differing.map((fact) =>
+          t(`gastos.review.changed.field.${fact}`, { value: facts[fact] }),
+        ),
+      ].join(" · "),
+    });
+  return [
+    line(
+      "mine",
+      edit.description ?? "",
+      edit.amount === undefined ? "" : formatMoney(edit.amount),
+      mineFacts,
+    ),
+    line("theirs", current.description, money(current), theirFacts),
+  ];
 }
 
 /** Fallos pasajeros del servidor (5xx, 429, 408) y la falta de tipo de cambio: pueden arreglarse solos. */
@@ -234,7 +354,7 @@ function duplicateText(
     : t("gastos.review.duplicate.expense", {
         name: other.createdBy.name,
         description: other.description,
-        amount: formatMoney(other.converted),
+        amount: formatMoney(other.amount),
       });
 }
 

@@ -1,6 +1,7 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
+import { formatMoney } from "@app/shared";
 import { installFakeApi, reply } from "../../../lib/testing";
 import type { Expense } from "../api";
 import {
@@ -190,8 +191,8 @@ describe("ReviewChangesScreen: otra persona lo cambió", () => {
     });
     await queue(edit(), { reason: "changed", current: theirs });
     await render();
-    expect(await screen.findByText("Tu versión: Cena en Gion · 60,00 €")).toBeTruthy();
-    expect(screen.getByText("Su versión: Cena en Nishiki · 55,00 €")).toBeTruthy();
+    expect(await screen.findByText(/^Tu versión: Cena en Gion · 60,00 €/)).toBeTruthy();
+    expect(screen.getByText(/^Su versión: Cena en Nishiki · 55,00 €/)).toBeTruthy();
     await press("Quedarme la mía");
     await waitFor(() => {
       expect(calls.map((call) => call.key)).toContain(`PUT ${base}/gastos/${EXPENSE_ID}`);
@@ -376,8 +377,156 @@ describe("ReviewChangesScreen: vacío", () => {
     await render();
     await press("Descartar");
     expect(await screen.findByText("No queda nada por revisar.")).toBeTruthy();
-    await act(async () => {
-      await Promise.resolve();
+  });
+});
+
+const failNextWrite = () =>
+  jest
+    .requireMock<{ Storage: { setItem: jest.Mock } }>("expo-sqlite/kv-store")
+    .Storage.setItem.mockImplementationOnce(() => Promise.reject(new Error("disco lleno")));
+
+describe("ReviewChangesScreen: si no se puede guardar", () => {
+  it("lo dice, no deja nada a medias y al repetirlo se crea una sola vez", async () => {
+    const calls = serve({
+      [`POST ${base}/gastos`]: () =>
+        reply(201, { ...expenseFixture({ id: "x" }), possibleDuplicateOf: [] }),
     });
+    await queue(edit(), { reason: "deleted", deletedBy: "Ana" });
+    await render();
+    await screen.findByText("Ana lo borró.");
+    failNextWrite();
+    await press("Volver a crearlo con tus cambios");
+    expect(
+      await screen.findByText("No pudimos guardar tu decisión. Inténtalo de nuevo."),
+    ).toBeTruthy();
+    expect(await outboxOf()).toMatchObject([{ status: "review", kind: "updateExpense" }]);
+    await press("Volver a crearlo con tus cambios");
+    await waitFor(async () => {
+      expect(await outboxOf()).toEqual([]);
+    });
+    expect(calls.filter((call) => call.key === `POST ${base}/gastos`)).toHaveLength(1);
+  });
+});
+
+describe("ReviewChangesScreen: textos y datos", () => {
+  it("dice quién cambió el gasto, y «Otra persona» si no consta", async () => {
+    serve();
+    await queue(edit(), {
+      reason: "changed",
+      current: expenseFixture({ version: 3, updatedBy: { participantId: ANA_ID, name: "Ana" } }),
+    });
+    await render();
+    expect(
+      await screen.findByText("Ana cambió este gasto mientras no tenías conexión."),
+    ).toBeTruthy();
+  });
+
+  it("sin autor de la edición dice «Otra persona»", async () => {
+    serve();
+    await queue(edit(), { reason: "changed", current: { ...theirs, updatedBy: null } });
+    await render();
+    expect(
+      await screen.findByText("Otra persona cambió este gasto mientras no tenías conexión."),
+    ).toBeTruthy();
+  });
+
+  it("enseña en cada versión lo que difiere: quién pagó y entre quién se reparte", async () => {
+    serve();
+    const current = expenseFixture({
+      version: 3,
+      description: "Cena en Gion",
+      category: "food",
+      amount: eur(6000),
+      converted: eur(6000),
+      paidBy: { participantId: ANA_ID, name: "Ana", active: true },
+      shares: [
+        {
+          participantId: ANA_ID,
+          name: "Ana",
+          active: true,
+          amount: eur(6000),
+          converted: eur(6000),
+        },
+      ],
+    });
+    await queue(edit(), { reason: "changed", current });
+    await render();
+    // Mismo texto y importe; cambian el pagador y el reparto.
+    expect(
+      await screen.findByText(
+        "Tu versión: Cena en Gion · 60,00 € · pagó Juanma · entre Ana, Juanma",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Su versión: Cena en Gion · 60,00 € · pagó Ana · entre Ana"),
+    ).toBeTruthy();
+  });
+
+  it("el título de un pago usa la moneda del viaje", async () => {
+    installFakeApi({
+      [`GET ${base}`]: () => reply(200, tripFixture({ currency: "JPY" })),
+      [`GET ${base}/viajeros`]: () => reply(200, travelersFixture()),
+      [`GET ${base}/gastos/lista`]: () => reply(200, { expenses: [] }),
+      [`GET ${base}/saldos`]: () => reply(200, balancesFixture({ currency: "JPY" })),
+    });
+    await queue(payment, { reason: "rejected", status: 403, code: "FORBIDDEN" });
+    await render();
+    expect(
+      await screen.findByText(`Pago de ${formatMoney({ amountMinor: 1000, currency: "JPY" })}`),
+    ).toBeTruthy();
+  });
+
+  it("el repetido enseña lo que escribió esa persona, no lo convertido", async () => {
+    const yen = { amountMinor: 1800, currency: "JPY" as const };
+    serve({
+      [`GET ${base}/gastos/lista`]: () =>
+        reply(200, { expenses: [{ ...anasDinner, amount: yen, converted: eur(1090) }] }),
+    });
+    await queue(create, { reason: "duplicate", otherIds: [OTHER_EXPENSE] });
+    await render();
+    expect(
+      await screen.findByText(`Ana ya apuntó Cena, ${formatMoney(yen)}. ¿Es el mismo?`),
+    ).toBeTruthy();
+  });
+
+  it("un pago que ya no existe tiene su propio texto", async () => {
+    serve();
+    await queue(
+      { tripId: TRIP_ID, kind: "undoSettlement", targetId: PAYMENT },
+      { reason: "deleted", deletedBy: "Ana" },
+    );
+    await render();
+    expect(await screen.findByText("Este pago ya no existe.")).toBeTruthy();
+    expect(screen.queryByText("Este gasto ya no existe.")).toBeNull();
+  });
+});
+
+describe("ReviewChangesScreen: volver a crearlo", () => {
+  it("crea con lo último que se editó", async () => {
+    const calls = serve({
+      [`POST ${base}/gastos`]: () =>
+        reply(201, { ...expenseFixture({ id: "x" }), possibleDuplicateOf: [] }),
+    });
+    await queue(edit(), { reason: "deleted", deletedBy: "Ana" });
+    await enqueue(PROFILE_ID, { ...edit(1), payload: input("Cena en Gion 3", 7000) });
+    await render();
+    await press("Volver a crearlo con tus cambios");
+    await waitFor(() => {
+      expect(calls.map((call) => call.key)).toContain(`POST ${base}/gastos`);
+    });
+    expect(calls.find((call) => call.key === `POST ${base}/gastos`)?.body).toMatchObject({
+      description: "Cena en Gion 3",
+      amount: eur(7000),
+    });
+  });
+
+  it("si lo último que se pidió fue borrarlo, no se ofrece: solo «Descartar»", async () => {
+    serve();
+    await queue(edit(), { reason: "deleted", deletedBy: "Ana" });
+    await enqueue(PROFILE_ID, { ...remove, baseVersion: 1 });
+    await render();
+    await screen.findByText("Ana lo borró.");
+    expect(screen.queryByRole("button", { name: "Volver a crearlo con tus cambios" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Descartar" })).toBeTruthy();
   });
 });

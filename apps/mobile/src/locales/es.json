@@ -835,12 +835,19 @@
         "different": "Son distintos"
       },
       "changed": {
-        "update": "Otra persona cambió este gasto mientras lo editabas.",
+        "update": "{{name}} cambió este gasto mientras no tenías conexión.",
+        "someone": "Otra persona",
+        "field": {
+          "payer": "pagó {{value}}",
+          "split": "entre {{value}}",
+          "category": "{{value}}",
+          "date": "el {{value}}"
+        },
         "mine": "Tu versión: {{description}} · {{amount}}",
         "theirs": "Su versión: {{description}} · {{amount}}",
         "keepMine": "Quedarme la mía",
         "keepTheirs": "Quedarme la suya",
-        "delete": "Otra persona cambió este gasto antes de que lo borraras. Ahora es: {{description}} · {{amount}}.",
+        "delete": "{{name}} cambió este gasto antes de que lo borraras. Ahora es: {{description}} · {{amount}}.",
         "deleteAnyway": "Borrarlo igualmente",
         "keep": "Mantenerlo"
       },
@@ -848,6 +855,7 @@
         "by": "{{name}} lo borró.",
         "byUnknown": "Otra persona lo borró.",
         "alreadyGone": "Este gasto ya no existe.",
+        "alreadyGonePayment": "Este pago ya no existe.",
         "recreate": "Volver a crearlo con tus cambios"
       },
       "rejected": {
@@ -859,7 +867,8 @@
         "other": "El servidor no aceptó este cambio."
       },
       "retry": "Reintentar",
-      "discard": "Descartar"
+      "discard": "Descartar",
+      "error": "No pudimos guardar tu decisión. Inténtalo de nuevo."
     },
     "help": {
       "title": "Gastos y saldos",

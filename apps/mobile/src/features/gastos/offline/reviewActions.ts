@@ -2,13 +2,31 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { getNetwork } from "../../sinconexion";
 import { uuidv7 } from "../../viajes";
-import { discardReview, enqueue, type OutboxEntry, readOutbox, requeueReview } from "./outbox";
+import {
+  discardReview,
+  type OutboxEntry,
+  readOutbox,
+  requeueReview,
+  resolveReview,
+} from "./outbox";
 import { syncOutbox } from "./syncOutbox";
 import { useProfileId } from "./useOutbox";
 
 // Lo que la persona decide en «Cambios por revisar» (spec §2.5). Todo pasa por la cola: la entrada
 // vuelve a `pending` (o se crea una nueva) y, con red, se envía; sin red espera. Nunca se llama a la
 // API por fuera de la cola.
+
+/**
+ * ¿Lo último que se pidió para ese gasto, después del cambio por revisar, fue borrarlo? Entonces no
+ * se ofrece volver a crearlo: la última intención era que no existiera.
+ */
+export function lastIntentIsDelete(entries: OutboxEntry[], entry: OutboxEntry): boolean {
+  const later = entries.filter(
+    (other) =>
+      other.seq > entry.seq && other.tripId === entry.tripId && other.targetId === entry.targetId,
+  );
+  return entry.kind === "deleteExpense" || later.at(-1)?.kind === "deleteExpense";
+}
 
 export type ReviewActions = {
   /** `changed` de una edición: reenviarla sobre la versión de la otra persona. */
@@ -62,22 +80,21 @@ export function useReviewActions(): ReviewActions {
             other.kind === "updateExpense",
         );
         const payload = (later.at(-1) ?? entry).payload;
-        await enqueue(profile, {
-          tripId: entry.tripId,
-          kind: "createExpense",
-          targetId: uuidv7(),
-          payload,
+        // De una vez: si el guardado falla no queda un gasto nuevo en la cola con el aviso aún a la vista.
+        await resolveReview(profile, entry.seq, {
+          append: { tripId: entry.tripId, kind: "createExpense", targetId: uuidv7(), payload },
         });
-        await discardReview(profile, entry.seq);
         await invalidate(queryClient, entry.tripId);
       }),
       deleteMine: run(async (profile, entry) => {
-        await enqueue(profile, {
-          tripId: entry.tripId,
-          kind: entry.kind === "recordSettlement" ? "undoSettlement" : "deleteExpense",
-          targetId: entry.targetId,
+        await resolveReview(profile, entry.seq, {
+          dependents: false,
+          append: {
+            tripId: entry.tripId,
+            kind: entry.kind === "recordSettlement" ? "undoSettlement" : "deleteExpense",
+            targetId: entry.targetId,
+          },
         });
-        await discardReview(profile, entry.seq, { dependents: false });
       }),
       different: run(async (profile, entry) => {
         await discardReview(profile, entry.seq, { dependents: false });
