@@ -18,6 +18,8 @@ export const participants = grupo.table(
     contact: text("contact"),
     // organizer | traveler | spender | viewer | guest: lo valida la capa de aplicación.
     role: text("role").notNull(),
+    // Nombre de la ficha sin cuenta que ocupó esta cuenta; permite deshacer la unión.
+    claimedFromName: text("claimed_from_name"),
     joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
     leftAt: timestamp("left_at", { withTimezone: true }),
   },

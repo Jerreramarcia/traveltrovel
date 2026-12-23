@@ -317,4 +317,38 @@ describe("the app on one connection per request (max: 1)", () => {
     expect(deleted.status).toBe(204);
     expect(TripSchema.parse((await ok("GET", base, bea.token)).json()).myRole).toBe("organizer");
   });
+
+  it("claims a guest sheet on accept and the organizer undoes it, without hanging", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { base } = await newTrip(ana.token);
+    const guest = (
+      await ok("POST", `${base}/viajeros/sin-cuenta`, ana.token, { name: "Pepa" })
+    ).json() as { participantId: string };
+    const link = (
+      await ok("PUT", `${base}/invitaciones/enlace`, ana.token, { role: "spender" })
+    ).json() as { url: string };
+    const token = link.url.slice(link.url.lastIndexOf("/") + 1);
+
+    const claimable = (await ok("GET", `/v1/invitaciones/${token}/sin-cuenta`, tom.token)).json();
+    expect(claimable).toEqual({ guests: [{ id: guest.participantId, displayName: "Pepa" }] });
+    await ok("POST", `/v1/invitaciones/${token}/aceptar`, tom.token, {
+      claimGuestId: guest.participantId,
+    });
+    expect(TripSchema.parse((await ok("GET", base, tom.token)).json()).myRole).toBe("spender");
+    const claimed = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
+    expect(claimed.members.find((m) => m.participantId === guest.participantId)).toMatchObject({
+      name: "tom",
+      claimedFromName: "Pepa",
+    });
+
+    await ok("POST", `${base}/viajeros/${guest.participantId}/deshacer-union`, ana.token);
+    const undone = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
+    expect(undone.members.find((m) => m.participantId === guest.participantId)).toMatchObject({
+      name: "Pepa",
+      role: "guest",
+      claimedFromName: null,
+    });
+    expect(TripSchema.parse((await ok("GET", base, tom.token)).json()).myRole).toBe("spender");
+  });
 });

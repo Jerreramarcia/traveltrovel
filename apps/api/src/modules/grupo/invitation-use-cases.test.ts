@@ -90,6 +90,7 @@ async function subject() {
       displayName: "Alguien",
       contact: null,
       role: "traveler",
+      claimedFromName: null,
       joinedAt: now(),
       leftAt: null,
       ...overrides,

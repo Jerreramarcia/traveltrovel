@@ -188,4 +188,40 @@ describe("acceptInvitation on Postgres", () => {
     });
     expect([...a.joined, ...b.joined]).toEqual([tom]);
   });
+
+  it("two accounts claiming one guest sheet at once: one claims it, the other gets 409", async () => {
+    const { tripId, organizer } = await tripWithOrganizer();
+    const gate = gatedTrips();
+    const a = depsOn(connA.db, gate);
+    const b = depsOn(connB.db, gate);
+    const guest = {
+      id: newId(),
+      tripId,
+      profileId: null,
+      displayName: "Pepa",
+      contact: null,
+      role: "guest",
+      claimedFromName: null,
+      joinedAt: NOW,
+      leftAt: null,
+    } as const;
+    await a.repo.insertParticipant(guest);
+    const link = await upsertLinkInvitation(depsOn(connA.db).deps, organizer, tripId, "traveler");
+    const luis = newId();
+    const eva = newId();
+    const results = await Promise.allSettled([
+      acceptInvitation(a.deps, luis, link.token, { claimGuestId: guest.id }),
+      acceptInvitation(b.deps, eva, link.token, { claimGuestId: guest.id }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const failed = results.find((r) => r.status === "rejected");
+    expect(failed?.reason).toMatchObject({ status: 409, code: "GUEST_ALREADY_CLAIMED" });
+    const claimed = await a.repo.findParticipant(guest.id);
+    expect(claimed).toMatchObject({ claimedFromName: "Pepa" });
+    expect([luis, eva]).toContain(claimed?.profileId);
+    // Quien perdió no se queda dentro: la transacción entera se deshizo.
+    const loser = claimed?.profileId === luis ? eva : luis;
+    expect(await a.repo.findParticipantByProfile(tripId, loser)).toBeNull();
+    expect(await a.repo.listActiveParticipants(tripId)).toHaveLength(2);
+  });
 });

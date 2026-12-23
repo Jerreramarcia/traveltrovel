@@ -128,6 +128,7 @@ async function tripWith(...people: Array<Partial<Participant>>) {
       displayName: "Alguien",
       contact: null,
       role: "traveler",
+      claimedFromName: null,
       joinedAt: NOW,
       leftAt: null,
       ...overrides,

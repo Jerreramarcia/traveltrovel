@@ -23,6 +23,7 @@ async function sharedTrip() {
       profileId,
       displayName: "Alguien",
       contact: null,
+      claimedFromName: null,
       role,
       joinedAt: new Date(ctx.clock.now),
       leftAt,
