@@ -86,7 +86,7 @@ Menores que salieron en las revisiones y se dejaron fuera a propósito.
 - Si falla un suscriptor tras confirmar, el error se propaga como 500 (los nuevos ya lo capturan).
 - Un viaje puede quedar huérfano si falla el alta del organizador sin id del cliente.
 - Actualizar un viaje publica el aviso de cambio incluso con cambios vacíos.
-- Archivar, reabrir y eliminar comprueban el rol fuera del bloqueo.
+- Archivar, reabrir y eliminar, y también editar el viaje y el plan, comprueban el rol antes de abrir la transacción y fuera del bloqueo: con una sola conexión por petición no se puede preguntar a `grupo` desde dentro (se colgaría; lo comprueba `app.int.test.ts`).
 - El listado de viajes consulta el rol uno a uno.
 - El doble de pruebas `fake-trip-membership.ts` vive en una carpeta de producción (`fake-trip-membership.ts`).
 - El 403 no está documentado en el OpenAPI de viajes.
@@ -110,6 +110,7 @@ Menores que salieron en las revisiones y se dejaron fuera a propósito.
 ### Web y despliegue
 
 - El smoke de la web va antes del de la API en `deploy.yml`.
+- Desplegar producción en un momento tranquilo: un viaje creado por el Worker viejo entre la migración y el despliegue se quedaría sin participante.
 - `/health` y los 500 salen sin cabeceras de seguridad.
 - El build usa `--env=""`.
 - El degradado de la página usa colores fuera de la paleta.
