@@ -1,11 +1,15 @@
 import { accountSignedOut } from "../../sinconexion";
-import { ANA_ID, ME_ID, TRIP_ID } from "../testing";
+import { ANA_ID, expenseFixture, ME_ID, TRIP_ID } from "../testing";
 import {
   enqueue,
   forgetOutboxMemory,
   type NewOutboxEntry,
   outboxKey,
+  discardReview,
   readOutbox,
+  claimNext,
+  requeueReview,
+  resolveReview,
   updateOutboxEntry,
 } from "./outbox";
 
@@ -228,5 +232,105 @@ describe("almacén que falla", () => {
     expect(await readOutbox(ME)).toHaveLength(1);
     forgetOutboxMemory();
     expect(await readOutbox(ME)).toHaveLength(1);
+  });
+});
+
+describe("revisar: volver a la cola o descartar", () => {
+  const OTHER_EXPENSE = "0190a000-0000-7000-8000-0000000000ca";
+  const shape = async () =>
+    (await readOutbox(ME)).map((entry) => [entry.seq, entry.kind, entry.status, entry.targetId]);
+
+  it("requeueReview deja la entrada pendiente, sin su revisión ni sus fallos, con la versión nueva", async () => {
+    await enqueue(ME, update("Cena", 1));
+    await updateOutboxEntry(ME, 1, {
+      status: "review",
+      failures: 5,
+      review: { reason: "rejected", status: 503, code: "X" },
+    });
+    await requeueReview(ME, 1, { baseVersion: 4 });
+    const [entry] = await readOutbox(ME);
+    expect(entry).toMatchObject({ status: "pending", baseVersion: 4 });
+    expect(entry).not.toHaveProperty("review");
+    expect(entry).not.toHaveProperty("failures");
+  });
+
+  it("discardReview quita la entrada y lo que se encoló después para el mismo gasto", async () => {
+    await enqueue(ME, create("Cena"));
+    await enqueue(ME, { ...create("Taxi"), targetId: OTHER_EXPENSE });
+    await updateOutboxEntry(ME, 1, {
+      status: "review",
+      review: { reason: "rejected", status: 403, code: "FORBIDDEN" },
+    });
+    // Después de pasar a revisión ya no se junta: va detrás, como un cambio más del mismo gasto.
+    await enqueue(ME, update("Cena en Gion", 1));
+    await enqueue(ME, remove(1));
+    expect((await shape()).map((row) => row[1])).toEqual([
+      "createExpense",
+      "createExpense",
+      "deleteExpense",
+    ]);
+    await discardReview(ME, 1);
+    expect(await shape()).toEqual([[2, "createExpense", "pending", OTHER_EXPENSE]]);
+  });
+
+  it("discardReview sin dependientes solo quita esa entrada", async () => {
+    await enqueue(ME, create("Cena"));
+    await updateOutboxEntry(ME, 1, {
+      status: "review",
+      review: { reason: "duplicate", otherIds: [OTHER_EXPENSE] },
+    });
+    await enqueue(ME, update("Cena en Gion", 2));
+    await discardReview(ME, 1, { dependents: false });
+    expect(await shape()).toEqual([[2, "updateExpense", "pending", EXPENSE]]);
+  });
+});
+
+describe("resolveReview: de una vez", () => {
+  const OTHER_EXPENSE = "0190a000-0000-7000-8000-0000000000ca";
+  const failNextWrite = () =>
+    jest
+      .requireMock<{ Storage: { setItem: jest.Mock } }>("expo-sqlite/kv-store")
+      .Storage.setItem.mockImplementationOnce(() => Promise.reject(new Error("disco lleno")));
+
+  it("añade lo nuevo y quita lo revisado, con lo que dependía de ello, en un solo guardado", async () => {
+    await enqueue(ME, update("Cena", 1));
+    await updateOutboxEntry(ME, 1, {
+      status: "review",
+      review: { reason: "deleted", deletedBy: "Ana" },
+    });
+    await enqueue(ME, update("Cena 2", 1));
+    await resolveReview(ME, 1, { append: { ...create("Cena"), targetId: OTHER_EXPENSE } });
+    expect(await readOutbox(ME)).toMatchObject([
+      { seq: 3, kind: "createExpense", targetId: OTHER_EXPENSE, status: "pending" },
+    ]);
+  });
+
+  it("si no se puede guardar, no queda a medias: ni lo nuevo ni nada quitado", async () => {
+    await enqueue(ME, update("Cena", 1));
+    await updateOutboxEntry(ME, 1, {
+      status: "review",
+      review: { reason: "deleted", deletedBy: "Ana" },
+    });
+    failNextWrite();
+    await expect(
+      resolveReview(ME, 1, { append: { ...create("Cena"), targetId: OTHER_EXPENSE } }),
+    ).rejects.toThrow("disco lleno");
+    expect(await readOutbox(ME)).toMatchObject([{ seq: 1, status: "review" }]);
+    forgetOutboxMemory();
+    expect(await readOutbox(ME)).toMatchObject([{ seq: 1, status: "review" }]);
+  });
+});
+
+describe("claimNext: lo posterior de un gasto por revisar espera", () => {
+  it("salta lo pendiente del mismo gasto detrás de una revisión y coge lo de otros gastos", async () => {
+    await enqueue(ME, update("Cena", 1));
+    await updateOutboxEntry(ME, 1, {
+      status: "review",
+      review: { reason: "changed", current: expenseFixture() },
+    });
+    await enqueue(ME, update("Cena 2", 1));
+    await enqueue(ME, { ...update("Taxi", 1), targetId: "0190a000-0000-7000-8000-0000000000ca" });
+    expect(await claimNext(ME)).toMatchObject({ seq: 3, kind: "updateExpense" });
+    expect(await claimNext(ME)).toBeNull();
   });
 });

@@ -1,9 +1,9 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, pullToRefresh, reply } from "../../lib/testing";
 import { ExpensesScreen } from "./ExpensesScreen";
-import { enqueue } from "./offline/outbox";
+import { addReview, discardReview, enqueue, readOutbox } from "./offline/outbox";
 import {
   ANA_ID,
   balancesFixture,
@@ -197,5 +197,40 @@ describe("ExpensesScreen", () => {
     expect(screen.getByText("Comida · dividido entre 2 · Sin enviar")).toBeTruthy();
     // 35,00 + 10,90 + 60,00.
     expect(screen.getByText("105,90 €")).toBeTruthy();
+  });
+
+  it("with changes to review shows «Cambios por revisar · N», opens them, and hides the row when none is left", async () => {
+    await resetOutbox();
+    await addReview(
+      PROFILE_ID,
+      { tripId: TRIP_ID, kind: "deleteExpense", targetId: NEW_EXPENSE, baseVersion: 1 },
+      { reason: "deleted", deletedBy: "Ana" },
+    );
+    serve();
+    await renderApp(<ExpensesScreen tripId={TRIP_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Cambios por revisar · 1" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/cambios`);
+    const [entry] = await readOutbox(PROFILE_ID);
+    await discardReview(PROFILE_ID, entry?.seq ?? 0);
+    await waitFor(() => {
+      expect(screen.queryByText(/Cambios por revisar/)).toBeNull();
+    });
+  });
+
+  it("does not show the row of another trip’s changes", async () => {
+    await resetOutbox();
+    await addReview(
+      PROFILE_ID,
+      {
+        tripId: "0190a000-0000-7000-8000-0000000009ff",
+        kind: "deleteExpense",
+        targetId: NEW_EXPENSE,
+      },
+      { reason: "deleted", deletedBy: "Ana" },
+    );
+    serve();
+    await renderApp(<ExpensesScreen tripId={TRIP_ID} />);
+    await screen.findByText("148,30 €");
+    expect(screen.queryByText(/Cambios por revisar/)).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ export { ExpensesCacheReset } from "./ExpensesCacheReset";
 export { ExpensesHelpScreen } from "./ExpensesHelpScreen";
 export { ExpensesScreen } from "./ExpensesScreen";
 export { ExpensesOutboxSync } from "./offline/ExpensesOutboxSync";
+export { ReviewChangesScreen } from "./offline/ReviewChangesScreen";
 export type { OutboxEntry, OutboxKind, Review } from "./offline/outbox";
 export { useUnsentChanges } from "./offline/useOutbox";
 export { prefillFromParams } from "./receiptPrefill";

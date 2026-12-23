@@ -185,6 +185,23 @@ export function useBalances(tripId: string) {
   return { ...query, data: local?.balances ?? query.data, pendingCount: pending.length };
 }
 
+/** Lo último guardado de los gastos y de los pagos de un viaje (sin los cambios sin enviar). */
+export function useSavedExpenseData(tripId: string) {
+  const { status } = useSession();
+  const enabled = status === "signedIn";
+  const list = useQuery({
+    queryKey: expensesListKey(tripId),
+    enabled,
+    queryFn: listQueryFn(tripId),
+  });
+  const balances = useQuery({
+    queryKey: balancesKey(tripId),
+    enabled,
+    queryFn: balancesQueryFn(tripId),
+  });
+  return { expenses: list.data?.expenses, settlements: balances.data?.settlements };
+}
+
 /**
  * Un gasto. Con cambios sin enviar sobre él, el calculado en el móvil; si no se cargó nunca su
  * detalle, el de la lista guardada (sin red se puede abrir igual).
