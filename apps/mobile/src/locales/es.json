@@ -520,6 +520,7 @@
     "today": {
       "title": "Hoy",
       "subtitle": "{{trip}} · Día {{day}}",
+      "offlineTitle": "Hoy · {{place}}",
       "now": "Ahora · {{time}}",
       "nothingNow": "No hay ninguna parada ahora mismo.",
       "next": "Después",
@@ -1248,6 +1249,12 @@
       "title": "Sin conexión.",
       "body": "Te enseñamos lo que tienes guardado en el móvil."
     },
-    "needsNetwork": "Necesita conexión"
+    "needsNetwork": "Necesita conexión",
+    "saved": "Guardado",
+    "onlineOnly": {
+      "title": "Con conexión",
+      "map": "El mapa en directo y las rutas a pie."
+    },
+    "retry": "Reintentar"
   }
 }

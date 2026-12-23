@@ -5,10 +5,11 @@ import {
 } from "@tanstack/react-query-persist-client";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSession } from "../identidad";
-import { getNetwork, useIsOnline, useIsWifi } from "./network";
+import { lastSignOutReason } from "../../lib/session";
+import { connectQueryNetwork, getNetwork, useIsOnline, useIsWifi } from "./network";
 import {
+  accountSignedOut,
   CACHE_MAX_AGE,
-  clearAccountData,
   createPersister,
   dehydrateOptions,
   forgetMissingTrips,
@@ -24,7 +25,9 @@ import { type OfflineSources, prefetchOfflineTrips } from "./prefetch";
  * - hasta saber de quién es la sesión no restaura nada, y restaura solo el almacén de esa cuenta;
  *   mientras restaura, las consultas esperan (`IsRestoringProvider`);
  * - al cambiar de cuenta, apaga el almacén anterior y olvida de la memoria sus datos antes de
- *   abrir el nuevo; al cerrar sesión borra del móvil los datos de la cuenta (`clearAccountData`);
+ *   abrir el nuevo; al cerrar sesión la persona borra del móvil los datos de la cuenta (si la
+ *   sesión caduca, se conservan, aislados por la cuenta: `accountSignedOut`);
+ * - conecta TanStack Query con la red del móvil (`connectQueryNetwork`);
  * - con red, al abrir la app y al volver la red, baja los viajes de los próximos días;
  * - si la lista de viajes ya no trae uno guardado, borra su caché y sus ficheros.
  */
@@ -45,6 +48,17 @@ export function OfflineProvider({
     keepPersistedQueries(queryClient);
     return null;
   });
+  // También antes de pintar nada que consulte (cada consulta fija su modo de red al crearse): sin
+  // red, lo que tiene datos espera en vez de fallar.
+  const disconnect = useRef<(() => void) | null>(null);
+  disconnect.current ??= connectQueryNetwork(queryClient);
+  useEffect(() => {
+    disconnect.current ??= connectQueryNetwork(queryClient);
+    return () => {
+      disconnect.current?.();
+      disconnect.current = null;
+    };
+  }, [queryClient]);
   const { status, session } = useSession();
   const profileId = status === "signedIn" ? (session?.user.id ?? null) : null;
   const [restored, setRestored] = useState<string | null>(null);
@@ -58,7 +72,7 @@ export function OfflineProvider({
     previous.current = profileId;
     if (before !== null && before !== profileId) {
       for (const root of PERSISTED_ROOTS) queryClient.removeQueries({ queryKey: [root] });
-      if (profileId === null) void clearAccountData(before);
+      if (profileId === null) void accountSignedOut(before, lastSignOutReason());
     }
     if (profileId === null) return;
     let active = true;

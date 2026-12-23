@@ -29,6 +29,7 @@ import { BalancesScreen, ExpensesScreen } from "../features/gastos";
 import { prefetchOfflineTrips } from "../features/sinconexion";
 import { ItineraryScreen, TodayScreen } from "../features/viajes";
 import { offlineSources } from "./offlineSources";
+import { todayOffline } from "./offlineToday";
 
 // Sin conexión de punta a punta: la descarga por adelantado con las fuentes reales de cada
 // feature y, después, las pantallas de un viaje guardado con la red cortada.
@@ -210,12 +211,19 @@ describe("un viaje guardado, con la red cortada", () => {
     expect(screen.getByText(BANNER)).toBeTruthy();
   });
 
-  it("Hoy enseña las paradas y las reservas del día", async () => {
+  it("Hoy enseña las paradas guardadas, las reservas del día y qué necesita red", async () => {
     await openOffline(
-      <TodayScreen tripId={TRIP_ID} extra={<TodayBookingsOfTrip tripId={TRIP_ID} />} />,
+      <TodayScreen
+        tripId={TRIP_ID}
+        extra={<TodayBookingsOfTrip tripId={TRIP_ID} />}
+        offline={todayOffline}
+      />,
     );
     expect(await screen.findByText("Fushimi Inari")).toBeTruthy();
+    expect(screen.getAllByText("Guardado")).not.toHaveLength(0);
     expect(await screen.findByText("Ryokan Gion")).toBeTruthy();
+    expect(screen.getByText("Con conexión")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
     expect(screen.getByText(BANNER)).toBeTruthy();
   });
 

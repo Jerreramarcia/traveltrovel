@@ -158,13 +158,13 @@ describe("OfflineProvider: caché por cuenta", () => {
     expect(await screen.findByText("Kioto de Ana")).toBeTruthy();
 
     await act(async () => {
-      await sessionStore.clear();
+      await sessionStore.clear("signOut");
     });
     await waitFor(async () => {
       expect(await kvStore().getItem(cacheKey(ANA))).toBeNull();
     });
     expect(diskFiles()).toEqual([]);
-    expect(extra).toHaveBeenCalledWith(ANA);
+    expect(extra).toHaveBeenCalledWith(ANA, "signOut");
     expect(client.getQueryData(["viajes"])).toBeUndefined();
 
     await act(async () => {
@@ -175,6 +175,107 @@ describe("OfflineProvider: caché por cuenta", () => {
     });
     expect((await persistedText(LUIS)) ?? "").not.toContain("de Ana");
     removeCleaner();
+  });
+
+  it("si la sesión caduca, lo guardado se queda en el móvil (aislado) y vuelve si entra la misma cuenta", async () => {
+    await seedAna();
+    await fileCache.get(ANA, `trips/${KIOTO}/bookings/b1/f1.pdf`, (target: File) => {
+      target.create();
+      return Promise.resolve();
+    });
+    const extra = jest.fn(() => Promise.resolve());
+    const removeCleaner = addAccountDataCleaner(extra);
+    await setNetwork({ online: false });
+    const { client } = await renderWithOffline(<TripsProbe />, { session: ana });
+    expect(await screen.findByText("Kioto de Ana")).toBeTruthy();
+
+    await act(async () => {
+      await sessionStore.clear("expired");
+    });
+    await waitFor(() => {
+      expect(extra).toHaveBeenCalledWith(ANA, "expired");
+    });
+    // Fuera de la memoria (la pantalla ya no es de nadie), pero no del móvil.
+    expect(client.getQueryData(["viajes"])).toBeUndefined();
+    expect(await persistedText(ANA)).toContain("Kioto de Ana");
+    expect(diskFiles()).toEqual([
+      `file:///document/files/${ANA}/trips/${KIOTO}/bookings/b1/f1.pdf`,
+    ]);
+
+    await act(async () => {
+      await sessionStore.save(ana);
+    });
+    expect(await screen.findByText("Kioto de Ana")).toBeTruthy();
+    removeCleaner();
+  });
+
+  it("sin red, mirar un viaje guardado no lo saca de lo guardado (la recarga espera a la red)", async () => {
+    await seedAna();
+    await setNetwork({ online: false });
+    const { client, unmount } = await renderWithOffline(<TripsProbe />, { session: ana });
+    expect(await screen.findByText("Kioto de Ana")).toBeTruthy();
+    // La recarga no sale: espera a la red, con los datos y sin error.
+    expect(listTrips).not.toHaveBeenCalled();
+    expect(client.getQueryState(["viajes"])).toMatchObject({
+      status: "success",
+      fetchStatus: "paused",
+    });
+    // Algo cambia y se vuelve a guardar: Kioto sigue ahí.
+    await act(async () => {
+      await Promise.resolve();
+      client.setQueryData(["gastos", KIOTO, "saldos"], { people: [] });
+    });
+    await waitFor(async () => {
+      expect(await persistedText(ANA)).toContain("saldos");
+    }, PERSIST_WAIT);
+    expect(await persistedText(ANA)).toContain("Kioto de Ana");
+    await unmount();
+
+    // La app se cierra y se vuelve a abrir sin red: sigue viéndolo.
+    await renderWithOffline(<TripsProbe />, { session: ana });
+    expect(await screen.findByText("Kioto de Ana")).toBeTruthy();
+  });
+
+  it("si la recarga falla con datos, se guardan los datos (y vuelven como buenos)", async () => {
+    await seedAna();
+    listTrips.mockRejectedValue(new Error("503"));
+    const { client, unmount } = await renderWithOffline(<TripsProbe />, { session: ana });
+    await waitFor(() => {
+      expect(client.getQueryState(["viajes"])?.status).toBe("error");
+    });
+    await act(async () => {
+      await Promise.resolve();
+      client.setQueryData(["gastos", KIOTO, "saldos"], { people: [] });
+    });
+    await waitFor(async () => {
+      expect(await persistedText(ANA)).toContain("saldos");
+    }, PERSIST_WAIT);
+    expect(await persistedText(ANA)).toContain("Kioto de Ana");
+    await unmount();
+
+    await setNetwork({ online: false });
+    const reopened = await renderWithOffline(<TripsProbe />, { session: ana });
+    expect(await screen.findByText("Kioto de Ana")).toBeTruthy();
+    expect(reopened.client.getQueryState(["viajes"])?.status).toBe("success");
+  });
+
+  it("sin red y sin nada guardado, la consulta falla (no se queda cargando)", async () => {
+    await setNetwork({ online: false });
+    const { client } = await renderWithOffline(<TripsProbe />, { session: ana });
+    await waitFor(() => {
+      expect(client.getQueryState(["viajes"])?.status).toBe("error");
+    });
+    expect(listTrips).toHaveBeenCalled();
+  });
+
+  it("al volver la red, lo que esperaba se recarga solo", async () => {
+    await seedAna();
+    await setNetwork({ online: false });
+    await renderWithOffline(<TripsProbe />, { session: ana });
+    expect(await screen.findByText("Kioto de Ana")).toBeTruthy();
+    listTrips.mockResolvedValue([{ id: KIOTO, name: "Kioto al día" }]);
+    await setNetwork({ online: true });
+    expect(await screen.findByText("Kioto al día")).toBeTruthy();
   });
 
   it("si al recargar la lista falta un viaje guardado, borra su caché y sus ficheros", async () => {

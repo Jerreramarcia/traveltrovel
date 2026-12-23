@@ -41,7 +41,8 @@ export function DeleteAccountScreen() {
     // pantalla privada que siguiera montada redirigiría a Entrar.
     if (router.canDismiss()) router.dismissAll();
     router.replace("/ajustes/cuenta-eliminada");
-    await sessionStore.clear();
+    // La cuenta ya no existe: como cerrar sesión, se borra del móvil lo guardado.
+    await sessionStore.clear("signOut");
     forgetProfile();
   }
 

@@ -9,7 +9,7 @@ export { NewTripScreen } from "./NewTripScreen";
 export { PasteLinkScreen } from "./PasteLinkScreen";
 export { StopCardScreen } from "./StopCardScreen";
 export { TimelineScreen } from "./TimelineScreen";
-export { TodayScreen } from "./TodayScreen";
+export { TodayScreen, type TodayOffline } from "./TodayScreen";
 export { TripArchivedScreen } from "./TripArchivedScreen";
 export { TripDeletedScreen } from "./TripDeletedScreen";
 export {

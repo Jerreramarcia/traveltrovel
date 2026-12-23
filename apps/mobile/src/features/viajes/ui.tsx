@@ -54,7 +54,7 @@ export function TripScreen({
   action?: ScreenHeaderProps["action"];
   footer?: ReactNode;
   gap?: number;
-  titleSize?: "title" | "largeTitle";
+  titleSize?: "title" | "largeTitle" | "headline";
   /** Sin círculo de volver (pantallas a las que no se vuelve). */
   back?: boolean;
   /** Pantalla de la barra del viaje: deja abajo el hueco de la cápsula flotante. */

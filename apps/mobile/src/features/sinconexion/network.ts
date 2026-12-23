@@ -1,4 +1,5 @@
 import NetInfo, { type NetInfoState, NetInfoStateType } from "@react-native-community/netinfo";
+import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
 // Estado de la red del móvil (NetInfo), compartido por toda la app. Mientras NetInfo no ha dicho
@@ -32,11 +33,14 @@ function publish(next: Network): void {
   });
 }
 
+/** Publica un estado de NetInfo (el de su aviso o el de `NetInfo.refresh()`). */
+export function showNetwork(state: NetInfoState): void {
+  publish(forcedOffline ? { online: false, wifi: false } : toNetwork(state));
+}
+
 function startListening(): void {
   if (stopNetInfo !== null) return;
-  stopNetInfo = NetInfo.addEventListener((state) => {
-    publish(forcedOffline ? { online: false, wifi: false } : toNetwork(state));
-  });
+  stopNetInfo = NetInfo.addEventListener(showNetwork);
 }
 
 /** Estado de la red ahora mismo. */
@@ -69,4 +73,44 @@ export function useIsOnline(): boolean {
 /** ¿Hay wifi (con red)? Las miniaturas de las fotos solo se guardan con wifi. */
 export function useIsWifi(): boolean {
   return useSyncExternalStore(subscribeNetwork, () => getNetwork().wifi);
+}
+
+/**
+ * TanStack Query con la red del móvil (en React Native, sin esto, siempre cree que hay red):
+ * - sin red, una consulta que ya tiene datos (guardados o de antes) se queda en pausa con ellos, en
+ *   vez de fallar y taparlos con un error; al volver la red se reanuda sola;
+ * - una consulta sin nada que enseñar se intenta igual (`networkMode: "always"`) y falla como
+ *   siempre, con su aviso y «Reintentar»: no se queda cargando para siempre (p. ej. el perfil al
+ *   abrir la app sin red);
+ * - las mutaciones tampoco esperan a la red: fallan al momento, como antes.
+ * Una consulta que fija su propio `networkMode` lo conserva. Devuelve la baja.
+ */
+export function connectQueryNetwork(queryClient: QueryClient): () => void {
+  onlineManager.setEventListener((setOnline) => {
+    setOnline(getNetwork().online);
+    return subscribeNetwork(() => {
+      setOnline(getNetwork().online);
+    });
+  });
+  const defaults = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({
+    ...defaults,
+    mutations: { ...defaults.mutations, networkMode: "always" },
+  });
+  const defaultQueryOptions = queryClient.defaultQueryOptions.bind(queryClient);
+  queryClient.defaultQueryOptions = (options) => {
+    const defaulted = defaultQueryOptions(options);
+    if (defaulted.networkMode !== undefined) return defaulted;
+    const cached = queryClient.getQueryCache().get(defaulted.queryHash);
+    return { ...defaulted, networkMode: cached?.state.data === undefined ? "always" : "online" };
+  };
+  return () => {
+    queryClient.defaultQueryOptions = defaultQueryOptions;
+    queryClient.setDefaultOptions(defaults);
+    // Fuera de la app (tests) se vuelve a «siempre hay red», lo de React Native por defecto.
+    onlineManager.setEventListener((setOnline) => {
+      setOnline(true);
+      return () => undefined;
+    });
+  };
 }

@@ -19,8 +19,9 @@ export function netInfoMock() {
       listeners.delete(listener);
     };
   };
-  const fetch = () => Promise.resolve(state);
-  const api = { addEventListener, fetch };
+  const fetch = jest.fn(() => Promise.resolve(state));
+  const refresh = jest.fn(() => Promise.resolve(state));
+  const api = { addEventListener, fetch, refresh };
   const NetInfoStateType = { unknown: "unknown", none: "none", cellular: "cellular", wifi: "wifi" };
   return {
     __esModule: true,

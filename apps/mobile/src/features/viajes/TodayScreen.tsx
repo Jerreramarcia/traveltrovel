@@ -20,6 +20,7 @@ import { openInMaps } from "./openInMaps";
 import { leaveInMinutes, pickNowAndNext } from "./today";
 import { tripPhase } from "./tripDates";
 import { useDeviceLocation } from "./useDeviceLocation";
+import { useIsOnline } from "../sinconexion";
 import { TripScreen, WithTrip } from "./ui";
 import { useTravel } from "./useTrips";
 
@@ -40,21 +41,52 @@ function useNow(): Date {
 }
 
 /**
+ * «Hoy» sin red (boceto SinConexion): las piezas las pone la ruta, que las compone con lo que
+ * guarda el móvil. Sin red, «Hoy» enseña las paradas del día como guardadas, qué necesita red y
+ * «Reintentar», en vez de «Ahora» y «Después» (que piden la ubicación y el traslado).
+ */
+export type TodayOffline = {
+  /** Fila de una parada guardada en el móvil. */
+  savedRow: (stop: { id: string; time: string; name: string }) => ReactNode;
+  /** Lo que necesita red («Con conexión»). */
+  onlineOnly: ReactNode;
+  /** «Reintentar»: vuelve a mirar la red. */
+  onRetry: () => void;
+};
+
+/**
  * «Hoy»: qué toca ahora y qué viene después, con la hora del destino (nunca la del teléfono).
  * `extra` (lo que la ruta quiera añadir, p. ej. las reservas) sale debajo de las paradas, solo
- * mientras el viaje está en curso.
+ * mientras el viaje está en curso. Con `offline`, sin red se ve la vista sin conexión.
  */
-export function TodayScreen({ tripId, extra }: { tripId: string; extra?: ReactNode }) {
+export function TodayScreen({
+  tripId,
+  extra,
+  offline,
+}: {
+  tripId: string;
+  extra?: ReactNode;
+  offline?: TodayOffline;
+}) {
   return (
     <WithTrip tripId={tripId} refreshable tabs>
-      {(trip) => <Today trip={trip} extra={extra} />}
+      {(trip) => <Today trip={trip} extra={extra} offline={offline} />}
     </WithTrip>
   );
 }
 
-function Today({ trip, extra }: { trip: Trip; extra?: ReactNode }) {
+function Today({
+  trip,
+  extra,
+  offline,
+}: {
+  trip: Trip;
+  extra?: ReactNode;
+  offline?: TodayOffline | undefined;
+}) {
   const { t } = useTranslation();
   const now = useNow();
+  const online = useIsOnline();
   const { day } = tripPhase(trip, now);
   if (day === null) {
     return (
@@ -67,6 +99,24 @@ function Today({ trip, extra }: { trip: Trip; extra?: ReactNode }) {
     );
   }
   const stops = trip.days.find((d) => d.dayNumber === day)?.stops ?? [];
+  if (!online && offline !== undefined) {
+    return (
+      <TripScreen
+        tabs
+        label={t("viajes.today.title")}
+        title={t("viajes.today.offlineTitle", { place: trip.destination.name })}
+        titleSize="headline"
+        gap={spacing.sm}
+        footer={<Button label={t("sinconexion.retry")} onPress={offline.onRetry} />}
+      >
+        {stops.map((stop) =>
+          offline.savedRow({ id: stop.id, time: stop.startTime ?? "", name: stop.place.name }),
+        )}
+        {extra}
+        {offline.onlineOnly}
+      </TripScreen>
+    );
+  }
   return (
     <TripScreen
       tabs

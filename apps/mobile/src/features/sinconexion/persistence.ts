@@ -1,6 +1,7 @@
 import type { DehydrateOptions, Query, QueryClient } from "@tanstack/react-query";
-import type { Persister } from "@tanstack/react-query-persist-client";
+import type { PersistedClient, Persister } from "@tanstack/react-query-persist-client";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
+import type { SignOutReason } from "../../lib/session";
 import { fileCache } from "./fileCache";
 import { kvStore } from "./kvStore";
 
@@ -22,15 +23,19 @@ const isPersistedRoot = (root: unknown) =>
 const isInvitationPreview = (key: readonly unknown[]) =>
   key[0] === "grupo" && key[1] === "invitacion";
 
+/**
+ * Se guarda toda consulta de esas raíces que tenga datos, aunque su última recarga fallara: si no,
+ * un viaje mirado sin red (recarga fallida) desaparecería de lo guardado al siguiente guardado.
+ */
 export function shouldPersistQuery(query: Pick<Query, "queryKey" | "state">): boolean {
   return (
-    query.state.status === "success" &&
+    query.state.data !== undefined &&
     isPersistedRoot(query.queryKey[0]) &&
     !isInvitationPreview(query.queryKey)
   );
 }
 
-/** Qué se guarda: las consultas de arriba que fueron bien; las mutaciones, nunca. */
+/** Qué se guarda: las consultas de arriba con datos; las mutaciones, nunca. */
 export const dehydrateOptions: DehydrateOptions = {
   shouldDehydrateQuery: shouldPersistQuery,
   shouldDehydrateMutation: () => false,
@@ -47,6 +52,28 @@ export function keepPersistedQueries(queryClient: QueryClient): void {
   }
 }
 
+/**
+ * Lo guardado se restaura como bueno: una consulta con datos cuya última recarga falló se guarda
+ * con sus datos y sin el error (el error no sobrevive a JSON y taparía los datos al restaurar).
+ */
+function asSaved(client: PersistedClient): PersistedClient {
+  const queries = client.clientState.queries.map((query) =>
+    query.state.status === "error" && query.state.data !== undefined
+      ? {
+          ...query,
+          state: {
+            ...query.state,
+            status: "success" as const,
+            error: null,
+            fetchFailureCount: 0,
+            fetchFailureReason: null,
+          },
+        }
+      : query,
+  );
+  return { ...client, clientState: { ...client.clientState, queries } };
+}
+
 /** Persistidor de una cuenta. `close()` lo apaga: lo que aún estuviera por escribir se descarta. */
 export type AccountPersister = Persister & { close(): void };
 
@@ -54,6 +81,7 @@ export function createPersister(profileId: string): AccountPersister {
   let open = true;
   const persister = createAsyncStoragePersister({
     key: cacheKey(profileId),
+    serialize: (client) => JSON.stringify(asSaved(client)),
     storage: {
       getItem: (key) => kvStore.getItem(key),
       setItem: async (key, value) => {
@@ -99,13 +127,15 @@ export function forgetMissingTrips(
   }
 }
 
-type Cleaner = (profileId: string) => Promise<void>;
+/**
+ * Algo más que atender cuando se cierra la sesión de una cuenta (la cola de cambios de gastos de la
+ * tarea 12). Con `signOut` sus datos se borran; con `expired` la app no borra nada (lo guardado
+ * sigue aislado por la cuenta y vuelve si entra la misma): el limpiador decide qué conserva.
+ */
+export type Cleaner = (profileId: string, reason: SignOutReason) => Promise<void>;
 const cleaners = new Set<Cleaner>();
 
-/**
- * Añade algo más que borrar con los datos de una cuenta (la cola de cambios de gastos de la tarea
- * 12, tras su aviso). Devuelve la baja.
- */
+/** Añade un limpiador (ver `Cleaner`). Devuelve la baja. */
 export function addAccountDataCleaner(cleaner: Cleaner): () => void {
   cleaners.add(cleaner);
   return () => {
@@ -113,13 +143,23 @@ export function addAccountDataCleaner(cleaner: Cleaner): () => void {
   };
 }
 
-/** Borra del móvil todo lo de una cuenta: su caché, sus ficheros y lo que se haya añadido. */
-export async function clearAccountData(profileId: string): Promise<void> {
-  fileCache.clear(profileId);
-  await kvStore.removeItem(cacheKey(profileId));
+/**
+ * Se cerró la sesión de una cuenta. Si la cerró la persona (`signOut`), borra del móvil su caché y
+ * sus ficheros; si caducó, los conserva. Avisa siempre a los limpiadores, con el motivo.
+ */
+export async function accountSignedOut(profileId: string, reason: SignOutReason): Promise<void> {
+  if (reason === "signOut") {
+    fileCache.clear(profileId);
+    await kvStore.removeItem(cacheKey(profileId));
+  }
   await Promise.allSettled(
     [...cleaners].map(async (cleaner) => {
-      await cleaner(profileId);
+      await cleaner(profileId, reason);
     }),
   );
+}
+
+/** Borra del móvil todo lo de una cuenta: su caché, sus ficheros y lo de los limpiadores. */
+export async function clearAccountData(profileId: string): Promise<void> {
+  await accountSignedOut(profileId, "signOut");
 }

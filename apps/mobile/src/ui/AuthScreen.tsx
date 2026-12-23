@@ -45,7 +45,7 @@ type AuthScreenProps = {
   /** Acción de la fila superior, a la derecha (Editar). */
   action?: ScreenHeaderProps["action"];
   /** Tamaño del título: 26 (por defecto), 28 o 30. */
-  titleSize?: "title" | "largeTitle" | "display";
+  titleSize?: "title" | "largeTitle" | "display" | "headline";
   /** Separación entre los elementos del contenido. */
   gap?: number;
   /** «Deslizar para recargar» del contenido que se desplaza. */
