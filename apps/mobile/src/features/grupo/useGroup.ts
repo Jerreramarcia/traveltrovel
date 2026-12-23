@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
-import { tripQueryKey, tripsQueryKey, type TripSummary } from "../viajes";
+import { ApiFailure, tripQueryKey, tripsQueryKey, type TripSummary } from "../viajes";
 import {
   acceptInvitation,
   addGuest,
@@ -33,17 +33,8 @@ export const invitationsQueryKey = (tripId: string) => ["grupo", tripId, "invita
 /** Vista previa pública de una invitación recibida (no depende de la sesión). */
 export const invitationPreviewQueryKey = (token: string) => ["grupo", "invitacion", token] as const;
 
-/** Fallo de una consulta del grupo: lleva el estado HTTP (0 si no hubo respuesta). */
-export class GroupFailure extends Error {
-  readonly status: number;
-  constructor(status: number) {
-    super(`api: ${String(status)}`);
-    this.status = status;
-  }
-}
-
 function unwrap<T>(result: ApiResult<T>): T {
-  if (!result.ok) throw new GroupFailure(result.status);
+  if (!result.ok) throw new ApiFailure(result);
   return result.data;
 }
 

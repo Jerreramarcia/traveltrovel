@@ -18,11 +18,7 @@ import {
 import { DomainError } from "@app/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
-import {
-  requireAuth,
-  type AuthenticatedUser,
-  type AuthVariables,
-} from "../../../platform/auth-middleware.js";
+import { requireAuth, verify, type AuthVariables } from "../../../platform/auth-middleware.js";
 import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
@@ -153,17 +149,7 @@ export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): vo
     expiresAt: i.expiresAt.toISOString(),
   });
 
-  const verify = async (token: string): Promise<AuthenticatedUser | null> => {
-    const result = await deps.auth.verifyAccessToken(token);
-    return result.ok
-      ? {
-          authId: result.value.authId,
-          email: result.value.email,
-          emailVerified: result.value.emailVerified,
-        }
-      : null;
-  };
-  const auth = requireAuth(verify);
+  const auth = requireAuth(verify(deps.auth));
   const profile = requireProfile(deps.profileDeps);
   /**
    * Sesión y perfil. En `/v1/viajes/*` ya los deja el middleware de `viajes`: si están, no se

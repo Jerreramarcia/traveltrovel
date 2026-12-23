@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { hitSlopTo44 } from "./hitSlop";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
 import { colors, controlHeight, iconSize, radius, spacing, typography } from "./tokens";
@@ -9,7 +10,7 @@ export type LargeTitleProps = {
 };
 
 // Zona táctil extra de la acción compacta (40) hasta los 44 mínimos.
-const actionHitSlop = (controlHeight.min - controlHeight.compact) / 2;
+const actionHitSlop = hitSlopTo44(controlHeight.compact);
 
 export function LargeTitle({ title, action }: LargeTitleProps) {
   return (

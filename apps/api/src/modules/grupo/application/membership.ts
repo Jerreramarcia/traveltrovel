@@ -23,6 +23,15 @@ export function createTripMembership(deps: TripMembershipDeps): TripMembership {
       return tripRoleOf(await deps.repo.findParticipantByProfile(tripId, profileId));
     },
 
+    async rolesOf(profileId) {
+      const roles = new Map<string, TripRole>();
+      for (const p of await deps.repo.listActiveParticipationsOf(profileId)) {
+        const role = tripRoleOf(p);
+        if (role) roles.set(p.tripId, role);
+      }
+      return roles;
+    },
+
     async tripIdsOf(profileId) {
       const list = await deps.repo.listActiveParticipationsOf(profileId);
       return list.filter((p) => tripRoleOf(p) !== null).map((p) => p.tripId);

@@ -22,16 +22,11 @@ import { useGoBack } from "../../navigation/useGoBack";
 import { AuthScreen, FieldError, TextAction } from "../../ui";
 import { setPostLoginTarget, useAccessGatesPassed, useSession } from "../identidad";
 import { StateScreen } from "../sistema";
-import { formatDateRange } from "../viajes";
+import { ApiFailure, formatDateRange } from "../viajes";
 import type { InvitationPreview } from "./api";
 import { parseInvitationLink } from "./parseInvitationLink";
 import { setPendingJoin, takePendingJoin } from "./pendingJoin";
-import {
-  GroupFailure,
-  useAcceptInvitation,
-  useDeclineInvitation,
-  useInvitationPreview,
-} from "./useGroup";
+import { useAcceptInvitation, useDeclineInvitation, useInvitationPreview } from "./useGroup";
 
 // Portada del boceto 72: 200 de alto con la capa oscura en los 110 de abajo.
 const HERO_HEIGHT = 200;
@@ -125,7 +120,7 @@ export function InvitationScreen({ token }: { token: string }) {
     );
   };
 
-  const previewEnded = preview.error instanceof GroupFailure ? endedBy(preview.error.status) : null;
+  const previewEnded = preview.error instanceof ApiFailure ? endedBy(preview.error.status) : null;
   const shown = valid ? (ended ?? previewEnded) : "invalid";
 
   if (shown === "expired") return <ExpiredInvitation signedIn={status === "signedIn"} />;
@@ -145,7 +140,7 @@ export function InvitationScreen({ token }: { token: string }) {
     );
   }
   if (preview.isError) {
-    const offline = preview.error instanceof GroupFailure && preview.error.status === 0;
+    const offline = preview.error instanceof ApiFailure && preview.error.status === 0;
     return (
       <StateScreen
         kind={offline ? "offline" : "error"}

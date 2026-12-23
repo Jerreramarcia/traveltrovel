@@ -16,7 +16,7 @@ import {
   reopenTrip,
   updateTrip,
 } from "../application/trip-use-cases.js";
-import { FakeTripMembership } from "../application/fake-trip-membership.js";
+import { FakeTripMembership } from "../testing/fake-trip-membership.js";
 import { TEST_ID_PREFIX } from "../application/trip-repository.contract.js";
 
 const databaseUrl = process.env.DATABASE_URL;

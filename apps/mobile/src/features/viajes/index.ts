@@ -21,6 +21,7 @@ export { TripFormScreen } from "./TripFormScreen";
 export { TripsListScreen } from "./TripsListScreen";
 export { TripsEmptyState } from "./TripsEmptyState";
 export {
+  ApiFailure,
   useAddStop,
   useArchiveTrip,
   useCreateTrip,

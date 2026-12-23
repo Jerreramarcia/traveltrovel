@@ -51,6 +51,22 @@ function* files(folder) {
   }
 }
 
+// El archivo más reciente de una carpeta (0 si no hay ninguno o no existe).
+function newestMtime(folder) {
+  if (!existsSync(folder)) return 0;
+  let newest = 0;
+  for (const file of files(folder)) newest = Math.max(newest, statSync(file).mtimeMs);
+  return newest;
+}
+
+// Un dist anterior al código no dice nada de la maqueta actual: falla en vez de dar un falso verde.
+const APP_DIR = resolve(MAQUETA_DIR, "../..");
+const sourceMtime = Math.max(newestMtime(join(APP_DIR, "src")), newestMtime(join(APP_DIR, "app")));
+if (newestMtime(dir) < sourceMtime) {
+  console.error("check:maqueta: dist está viejo: ejecuta pnpm build");
+  process.exit(1);
+}
+
 // Literales entre comillas y texto JSX de la maqueta (sin `*.test.*`).
 function maquetaLiterals() {
   const found = new Set();

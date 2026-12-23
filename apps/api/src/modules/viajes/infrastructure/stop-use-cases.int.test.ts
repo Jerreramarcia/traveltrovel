@@ -7,7 +7,7 @@ import { DrizzleTripRepository } from "./drizzle-trip-repository.js";
 import { trips } from "./schema.js";
 import type { Stop } from "../domain/trip.js";
 import { addStop, deleteStop, moveStopTo, updateStop } from "../application/stop-use-cases.js";
-import { FakeTripMembership } from "../application/fake-trip-membership.js";
+import { FakeTripMembership } from "../testing/fake-trip-membership.js";
 import { TEST_ID_PREFIX } from "../application/trip-repository.contract.js";
 import { createTrip, updateTrip } from "../application/trip-use-cases.js";
 

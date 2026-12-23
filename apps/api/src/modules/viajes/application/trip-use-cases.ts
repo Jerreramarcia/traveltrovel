@@ -115,12 +115,12 @@ export async function createTrip(
 }
 
 export async function listTrips(deps: TripDeps, profileId: string): Promise<TripOverview[]> {
-  const trips = await deps.repo.listByIds(await deps.membership.tripIdsOf(profileId));
+  const roles = await deps.membership.rolesOf(profileId);
+  const trips = await deps.repo.listByIds([...roles.keys()]);
   const now = deps.now();
   const overviews = await Promise.all(
     trips.map(async (trip): Promise<TripOverview | null> => {
-      const role = await deps.membership.roleOf(trip.id, profileId);
-      // Salió entre las dos lecturas: ya no es suyo.
+      const role = roles.get(trip.id);
       if (!role) return null;
       const stopCount = (await deps.repo.getStops(trip.id)).length;
       return { trip, status: statusOf(trip, now), role, stopCount };

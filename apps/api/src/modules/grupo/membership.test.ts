@@ -52,6 +52,21 @@ describe("createTripMembership", () => {
     expect(await membership.tripIdsOf("nadie")).toEqual([]);
   });
 
+  it("rolesOf maps the active trips to the role, skipping the ones the person left", async () => {
+    const { membership, join } = subject();
+    await join({ profileId: "ana", role: "organizer" });
+    await join({ profileId: "ana", tripId: "trip-2", role: "viewer" });
+    await join({ profileId: "ana", tripId: "trip-3", leftAt: NOW });
+    await join({ profileId: "tom", tripId: "trip-4" });
+    expect(await membership.rolesOf("ana")).toEqual(
+      new Map([
+        [TRIP, "organizer"],
+        ["trip-2", "viewer"],
+      ]),
+    );
+    expect(await membership.rolesOf("nadie")).toEqual(new Map());
+  });
+
   it("activeMemberProfileIds skips who left and people without account", async () => {
     const { membership, join } = subject();
     await join({ profileId: "ana", role: "organizer" });

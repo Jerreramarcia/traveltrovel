@@ -15,7 +15,7 @@ import {
 } from "@app/contracts";
 import { addDays, daysBetween } from "@app/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { requireAuth, type AuthenticatedUser } from "../../../platform/auth-middleware.js";
+import { requireAuth, verify } from "../../../platform/auth-middleware.js";
 import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { AuthProvider } from "../../identidad/index.js";
@@ -110,17 +110,7 @@ export function registerViajesRoutes(app: OpenAPIHono, deps: ViajesRoutesDeps): 
 
   registerTripExport(deps.dataExport, { repo: deps.repo, membership: deps.membership });
 
-  const verify = async (token: string): Promise<AuthenticatedUser | null> => {
-    const result = await deps.auth.verifyAccessToken(token);
-    return result.ok
-      ? {
-          authId: result.value.authId,
-          email: result.value.email,
-          emailVerified: result.value.emailVerified,
-        }
-      : null;
-  };
-  app.use("/v1/viajes/*", requireAuth(verify), requireProfile(deps.profileDeps));
+  app.use("/v1/viajes/*", requireAuth(verify(deps.auth)), requireProfile(deps.profileDeps));
 
   app.openapi(listTripsRoute, async (c) => {
     const trips = await listTrips(useCaseDeps, currentProfile(c).id);

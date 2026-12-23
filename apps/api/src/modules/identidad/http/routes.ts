@@ -17,11 +17,7 @@ import {
 } from "@app/contracts";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { DomainError, type Result } from "@app/shared";
-import {
-  authenticatedUser,
-  requireAuth,
-  type AuthenticatedUser,
-} from "../../../platform/auth-middleware.js";
+import { authenticatedUser, requireAuth, verify } from "../../../platform/auth-middleware.js";
 import type { Environment } from "../../../platform/config.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { RateLimiter } from "../../../platform/rate-limit.js";
@@ -134,18 +130,7 @@ export function registerIdentidadRoutes(app: OpenAPIHono, deps: IdentidadRoutesD
     await allow(`${route}:ip:${ip}`, SENDS_PER_IP);
   }
 
-  // Verificador para `requireAuth`: cualquier fallo del proveedor es «no autenticado».
-  const verify = async (token: string): Promise<AuthenticatedUser | null> => {
-    const result = await deps.auth.verifyAccessToken(token);
-    return result.ok
-      ? {
-          authId: result.value.authId,
-          email: result.value.email,
-          emailVerified: result.value.emailVerified,
-        }
-      : null;
-  };
-  const auth = requireAuth(verify);
+  const auth = requireAuth(verify(deps.auth));
   app.use("/v1/identidad/cambiar-clave", auth);
   app.use("/v1/identidad/cuentas", auth);
   app.use("/v1/identidad/cuentas/google", auth);
