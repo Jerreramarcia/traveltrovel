@@ -1789,7 +1789,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description TRIP_DAYS_HAVE_STOPS (details.days) */
+                /** @description TRIP_DAYS_HAVE_STOPS (details.days) o TRIP_CURRENCY_LOCKED */
                 409: {
                     headers: {
                         [name: string]: unknown;

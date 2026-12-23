@@ -631,11 +631,13 @@
       "organizer": "Organizador",
       "traveler": "Viajero",
       "viewer": "Solo ver",
+      "spender": "Solo gastos",
       "guest": "Sin cuenta",
       "pending": "Pendiente"
     },
     "roleHelp": {
       "traveler": "Viajero: ve y edita el plan.",
+      "spender": "Solo gastos: ve el plan y apunta gastos.",
       "viewer": "Solo ver: ve el plan, pero no lo cambia."
     },
     "roleTitle": "Qué puede hacer",
@@ -794,11 +796,15 @@
       "role_changed": "Ahora eres {{role}} en {{trip}}",
       "plan_changed": "{{actor}} ha cambiado el plan de {{trip}}",
       "trip_deleted": "{{actor}} ha eliminado {{trip}}",
-      "invitation_declined": "{{actor}} ha rechazado tu invitación a {{trip}}"
+      "invitation_declined": "{{actor}} ha rechazado tu invitación a {{trip}}",
+      "expense_added": "{{actor}} ha añadido un gasto en {{trip}}",
+      "payment_reminder": "{{actor}} te recuerda un pago en {{trip}}",
+      "guest_claimed": "{{actor}} ha ocupado una ficha en {{trip}}"
     },
     "roleChanged": "Tu rol ha cambiado en {{trip}}",
     "roles": {
       "traveler": "«Viajero»",
+      "spender": "«Solo gastos»",
       "viewer": "«Solo ver»"
     },
     "unread": "Sin leer",

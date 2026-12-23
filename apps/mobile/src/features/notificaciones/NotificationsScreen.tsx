@@ -199,6 +199,9 @@ const LOOK: Record<NotificationType, { icon: IconName; tone: Tone }> = {
   plan_changed: { icon: "pencil", tone: "accent" },
   trip_deleted: { icon: "trash", tone: "danger" },
   invitation_declined: { icon: "user", tone: "danger" },
+  expense_added: { icon: "pencil", tone: "accent" },
+  payment_reminder: { icon: "star", tone: "accent" },
+  guest_claimed: { icon: "user-plus", tone: "accent" },
 };
 
 const TONES: Record<Tone, { background: string; icon: string }> = {

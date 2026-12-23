@@ -41,6 +41,7 @@ describe("JoinedScreen", () => {
                 role: "traveler",
                 isMe: true,
                 contact: null,
+                claimedFromName: null,
               },
             ],
             pending: [],

@@ -168,7 +168,10 @@ export const patchTripRoute = createRoute({
     400: invalid,
     401: unauthenticated,
     404: notFound,
-    409: { content: errorContent, description: "TRIP_DAYS_HAVE_STOPS (details.days)" },
+    409: {
+      content: errorContent,
+      description: "TRIP_DAYS_HAVE_STOPS (details.days) o TRIP_CURRENCY_LOCKED",
+    },
   },
 });
 

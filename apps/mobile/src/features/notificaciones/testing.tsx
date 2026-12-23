@@ -25,6 +25,7 @@ export function notificationFixture(overrides: Partial<AppNotification> = {}): A
     tripName: "Kioto",
     actorName: "Ana",
     role: null,
+    detail: null,
     createdAt: new Date(Date.now() - 20 * 60_000).toISOString(),
     read: false,
     ...overrides,

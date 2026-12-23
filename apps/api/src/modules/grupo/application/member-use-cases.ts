@@ -82,7 +82,11 @@ export async function handOver(
 ): Promise<HandOverResult> {
   if (!(await repo.markParticipantLeft(leavingId, now, ["organizer"]))) return "alreadyLeft";
   try {
-    const promoted = await repo.updateParticipantRole(nextId, "organizer", ["traveler", "viewer"]);
+    const promoted = await repo.updateParticipantRole(nextId, "organizer", [
+      "traveler",
+      "spender",
+      "viewer",
+    ]);
     return promoted ? "done" : "successorGone";
   } catch {
     // Otro organizador activo a la vez (índice único): se trata como un sucesor que ya no vale.

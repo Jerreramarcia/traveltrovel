@@ -295,6 +295,19 @@ describe("member use cases", () => {
       expect(await deps.membership.roleOf(TRIP_ID, ANA)).toBeNull();
     });
 
+    it("a spender can inherit the organizer role", async () => {
+      const { deps, join, repo, ana, clock } = await subject();
+      const vera = await join({ profileId: VERA, role: "spender" });
+      clock.now += 1000;
+      await leaveTrip(deps, ANA, TRIP_ID, vera.id);
+      expect(await repo.findParticipant(ana.id)).toMatchObject({ leftAt: new Date(clock.now) });
+      expect(await repo.findParticipant(vera.id)).toMatchObject({
+        role: "organizer",
+        leftAt: null,
+      });
+      expect(await deps.membership.roleOf(TRIP_ID, VERA)).toBe("organizer");
+    });
+
     it("the organizer with only people without account gets 409 LAST_ACCOUNT_MEMBER (Foco 4)", async () => {
       const { deps, join, repo, ana } = await subject();
       const pepa = await join({ role: "guest" });

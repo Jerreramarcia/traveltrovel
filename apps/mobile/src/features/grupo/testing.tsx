@@ -41,6 +41,7 @@ export function tripFixture(overrides: Partial<Trip> = {}): Trip {
     dayCount: 4,
     stopCount: 0,
     myRole: "organizer",
+    currency: "EUR",
     days: [1, 2, 3, 4].map((dayNumber) => ({
       dayNumber,
       date: `2030-10-${String(13 + dayNumber)}`,
@@ -56,6 +57,7 @@ export const me: Traveler = {
   role: "organizer",
   isMe: true,
   contact: null,
+  claimedFromName: null,
 };
 export const ana: Traveler = {
   participantId: ANA_ID,
@@ -63,6 +65,7 @@ export const ana: Traveler = {
   role: "traveler",
   isMe: false,
   contact: null,
+  claimedFromName: null,
 };
 export const luis: Traveler = {
   participantId: LUIS_ID,
@@ -70,6 +73,7 @@ export const luis: Traveler = {
   role: "guest",
   isMe: false,
   contact: null,
+  claimedFromName: null,
 };
 
 /** Organizador (tú), una viajera, una persona sin cuenta y la invitación pendiente de Carlos. */

@@ -3771,7 +3771,7 @@
             }
           },
           "409": {
-            "description": "TRIP_DAYS_HAVE_STOPS (details.days)",
+            "description": "TRIP_DAYS_HAVE_STOPS (details.days) o TRIP_CURRENCY_LOCKED",
             "content": {
               "application/json": {
                 "schema": {

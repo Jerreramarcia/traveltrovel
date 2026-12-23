@@ -69,6 +69,7 @@ function summarize(trip: Trip): TripSummary {
     dayCount: trip.dayCount,
     stopCount: trip.stopCount,
     myRole: trip.myRole,
+    currency: "EUR",
   };
 }
 
@@ -449,6 +450,7 @@ export function createMaquetaServer(
         role: "guest",
         isMe: false,
         contact: contact === "" ? null : contact,
+        claimedFromName: null,
       };
       groupOf(trip).members.push(guest);
       return json(201, guest);
