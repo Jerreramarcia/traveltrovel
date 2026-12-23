@@ -458,6 +458,57 @@ describe("maqueta", () => {
     expect(ExpensesSummarySchema.parse(list).recent).toHaveLength(3);
   });
 
+  it("cartera: las reservas de Kioto y crear, editar, subir y eliminar una", async () => {
+    const { fetch } = installMaqueta();
+    const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
+    type Listed = { bookings: { id: string; title: string; code: unknown; startDate: string }[] };
+    const list = (await (await call(fetch, "GET", `${kioto}/reservas`)).json()) as Listed;
+    expect(list.bookings.map((booking) => booking.title)).toEqual([
+      "Vuelo Madrid → Osaka",
+      "Hotel en Gion · 3 noches",
+      "Ceremonia del té",
+      "Seguro de viaje",
+    ]);
+    expect(list.bookings[2]?.code).toEqual({ text: "TT-TE-2-PLAZAS-1530", format: "qr" });
+    const body = {
+      id: "e2000000-0000-4000-8000-0000000000aa",
+      kind: "activity",
+      title: "Museo Manga",
+      startDate: list.bookings[0]?.startDate,
+      startTime: "10:00",
+      endDate: null,
+      endTime: null,
+      locator: null,
+      notes: null,
+      price: null,
+      code: null,
+      visibility: "private",
+    };
+    const created = await call(fetch, "POST", `${kioto}/reservas`, body);
+    expect(created.status).toBe(201);
+    // Mismo id: la misma reserva, sin duplicarla.
+    expect((await call(fetch, "POST", `${kioto}/reservas`, body)).status).toBe(201);
+    const path = `${kioto}/reservas/${body.id}`;
+    const updated = await call(fetch, "PUT", path, {
+      ...body,
+      title: "Museo Internacional del Manga",
+    });
+    expect(((await updated.json()) as { title: string }).title).toBe(
+      "Museo Internacional del Manga",
+    );
+    const form = new FormData();
+    form.append("id", "e2000000-0000-4000-8000-0000000000ab");
+    form.append("file", "%PDF-1.7");
+    const uploaded = await fetch(
+      new Request(`${BASE}${path}/ficheros`, { method: "POST", body: form }),
+    );
+    expect(uploaded.status).toBe(201);
+    expect((await call(fetch, "DELETE", path)).status).toBe(204);
+    expect((await call(fetch, "GET", path)).status).toBe(404);
+    const after = (await (await call(fetch, "GET", `${kioto}/reservas`)).json()) as Listed;
+    expect(after.bookings).toHaveLength(4);
+  });
+
   it("el arranque registra la cadena centinela", () => {
     installMaqueta();
     expect(console.info).toHaveBeenCalledWith(expect.stringContaining(MAQUETA_CENTINELA));

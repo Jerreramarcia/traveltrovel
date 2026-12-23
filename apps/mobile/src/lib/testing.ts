@@ -45,9 +45,11 @@ export function installFakeApi(
       const url = new URL(request.url);
       const key = `${request.method} ${url.pathname}`;
       const text = await request.clone().text();
+      // Una subida (`multipart/form-data`) se guarda como texto: no es JSON.
+      const isJson = !(request.headers.get("content-type") ?? "").startsWith("multipart/");
       calls.push({
         key,
-        body: text === "" ? undefined : (JSON.parse(text) as unknown),
+        body: text === "" ? undefined : isJson ? (JSON.parse(text) as unknown) : text,
         auth: request.headers.get("authorization"),
         search: url.search,
       });

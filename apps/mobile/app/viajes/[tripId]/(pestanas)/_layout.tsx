@@ -5,10 +5,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TripTabIdProvider } from "../../../../src/navigation/tripTabId";
 
 // Icono de cada pestaña, por nombre de ruta (Plan es `index`). El orden y los iconos salen de la
-// barra inferior de los bocetos Timeline, Hoy y Gastos; Cartera es de la fase 5 y no se pinta.
+// barra inferior de los bocetos Timeline, Hoy, Cartera y Gastos.
 const icons = {
   index: "list",
   hoy: "clock",
+  cartera: "ticket",
   gastos: "wallet",
 } as const;
 
@@ -39,6 +40,7 @@ export default function TripTabsLayout() {
         >
           <Tabs.Screen name="index" options={{ title: t("viajes.tabs.plan") }} />
           <Tabs.Screen name="hoy" options={{ title: t("viajes.tabs.today") }} />
+          <Tabs.Screen name="cartera" options={{ title: t("viajes.tabs.wallet") }} />
           <Tabs.Screen name="gastos" options={{ title: t("viajes.tabs.expenses") }} />
         </Tabs>
       </TabBarClearanceProvider>
