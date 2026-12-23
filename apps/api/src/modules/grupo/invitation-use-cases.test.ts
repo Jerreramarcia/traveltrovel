@@ -46,6 +46,7 @@ const TRIP: Trip = {
     ref: null,
   },
   timeZone: "Asia/Tokyo",
+  currency: "EUR",
   startDate: "2026-10-14",
   endDate: "2026-10-17",
   archivedAt: null,

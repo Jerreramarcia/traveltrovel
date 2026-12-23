@@ -29,6 +29,7 @@ const membership = new FakeTripMembership();
 const deps = {
   repo,
   membership,
+  expenses: { hasActivity: () => Promise.resolve(false) },
   events: createEventBus(),
   timeZones: new LocalTimeZoneLookup(),
   now: () => NOW,
@@ -47,7 +48,13 @@ const KYOTO = {
   source: "search",
   ref: null,
 } as const;
-const INPUT = { name: "Japón", destination: KYOTO, startDate: "2026-10-14", endDate: "2026-10-17" };
+const INPUT = {
+  name: "Japón",
+  destination: KYOTO,
+  startDate: "2026-10-14",
+  endDate: "2026-10-17",
+  currency: "EUR",
+} as const;
 
 afterAll(async () => {
   try {

@@ -1,4 +1,4 @@
-import { DomainError, daysBetween, type Money } from "@app/shared";
+import { DomainError, daysBetween, type Currency, type Money } from "@app/shared";
 
 /**
  * Lugar de un viaje o de una parada. Misma forma que `Place` de `lugares`: el dominio solo puede
@@ -35,6 +35,8 @@ export type Trip = {
   startDate: string;
   /** `YYYY-MM-DD`. */
   endDate: string;
+  /** Divisa en la que se reparten los gastos del viaje; no cambia una vez hay gastos. */
+  currency: Currency;
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

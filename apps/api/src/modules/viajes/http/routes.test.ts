@@ -125,6 +125,65 @@ describe("GET /v1/viajes/{tripId}", () => {
   });
 });
 
+describe("trip currency", () => {
+  it("uses the profile's currency when the trip is created without one", async () => {
+    const { call, person } = setup();
+    const { token } = await person("ana@example.test", "Ana");
+    const patched = await call("PATCH", "/v1/perfil/yo", token, { currency: "JPY" });
+    expect(patched.status).toBe(200);
+    const created = await call("POST", "/v1/viajes", token, TRIP);
+    expect(TripSchema.parse(await created.json()).currency).toBe("JPY");
+  });
+
+  it("keeps the requested currency over the profile's", async () => {
+    const { call, person } = setup();
+    const { token } = await person("ana@example.test", "Ana");
+    const created = await call("POST", "/v1/viajes", token, { ...TRIP, currency: "CHF" });
+    const trip = TripSchema.parse(await created.json());
+    expect(trip.currency).toBe("CHF");
+    const list = TripListSchema.parse(await (await call("GET", "/v1/viajes", token)).json());
+    expect(list.trips[0]?.currency).toBe("CHF");
+  });
+
+  it("changes the currency while the trip has no expenses", async () => {
+    const { call, person } = setup("2026-09-01T10:00:00Z", {
+      hasActivity: () => Promise.resolve(false),
+    });
+    const { token } = await person("ana@example.test", "Ana");
+    const created = TripSchema.parse(await (await call("POST", "/v1/viajes", token, TRIP)).json());
+    const res = await call("PATCH", `/v1/viajes/${created.id}`, token, { currency: "USD" });
+    expect(res.status).toBe(200);
+    expect(TripSchema.parse(await res.json()).currency).toBe("USD");
+  });
+
+  it("answers 409 TRIP_CURRENCY_LOCKED when the trip has expenses and changes nothing", async () => {
+    const { call, person } = setup("2026-09-01T10:00:00Z", {
+      hasActivity: () => Promise.resolve(true),
+    });
+    const { token } = await person("ana@example.test", "Ana");
+    const created = TripSchema.parse(await (await call("POST", "/v1/viajes", token, TRIP)).json());
+    const other = created.currency === "USD" ? "GBP" : "USD";
+    const res = await call("PATCH", `/v1/viajes/${created.id}`, token, { currency: other });
+    expect(res.status).toBe(409);
+    expect((await errorBody(res)).error.code).toBe("TRIP_CURRENCY_LOCKED");
+    const after = await call("GET", `/v1/viajes/${created.id}`, token);
+    expect(TripSchema.parse(await after.json()).currency).toBe(created.currency);
+  });
+
+  it("lets the same currency through even with expenses", async () => {
+    const { call, person } = setup("2026-09-01T10:00:00Z", {
+      hasActivity: () => Promise.resolve(true),
+    });
+    const { token } = await person("ana@example.test", "Ana");
+    const created = TripSchema.parse(await (await call("POST", "/v1/viajes", token, TRIP)).json());
+    const res = await call("PATCH", `/v1/viajes/${created.id}`, token, {
+      currency: created.currency,
+      name: "Renombrado",
+    });
+    expect(res.status).toBe(200);
+  });
+});
+
 describe("PATCH /v1/viajes/{tripId}", () => {
   it("shortening over days with stops answers 409 TRIP_DAYS_HAVE_STOPS and changes nothing", async () => {
     const { call, person, seedStop } = setup();

@@ -83,6 +83,7 @@ async function tripWithOrganizer() {
     name: "Japón",
     destination: { name: "Kioto", address: null, lat: 35, lng: 135, source: "search", ref: null },
     timeZone: "Asia/Tokyo",
+    currency: "EUR",
     startDate: "2026-10-14",
     endDate: "2026-10-17",
     archivedAt: null,

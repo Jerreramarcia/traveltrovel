@@ -12,7 +12,11 @@ import {
   type TimeZoneLookup,
   type TravelTimeEstimator,
 } from "./modules/lugares/index.js";
-import { registerViajesRoutes, type TripRepository } from "./modules/viajes/index.js";
+import {
+  registerViajesRoutes,
+  type TripExpenses,
+  type TripRepository,
+} from "./modules/viajes/index.js";
 import {
   createTripMembership,
   newInvitationToken,
@@ -53,6 +57,8 @@ export type AppDeps = {
   groupRepository: GroupRepository;
   notificationRepository: NotificationRepository;
   timeZones: TimeZoneLookup;
+  /** Si un viaje tiene gastos (lo implementa `gastos`); sin él, ninguno los tiene. */
+  tripExpenses?: TripExpenses;
   /** Reloj en ms; solo lo sustituyen los tests. */
   now?: () => number;
 };
@@ -144,6 +150,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
     membership,
+    expenses: deps.tripExpenses ?? { hasActivity: () => Promise.resolve(false) },
     timeZones: deps.timeZones,
     estimator: deps.travelEstimator,
     auth: deps.auth,

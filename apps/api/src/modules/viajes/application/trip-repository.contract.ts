@@ -31,6 +31,7 @@ function newTrip(overrides: Partial<Trip> = {}): Trip {
       ref: "osm:relation:1543125",
     },
     timeZone: "Asia/Tokyo",
+    currency: "EUR",
     startDate: "2026-10-14",
     endDate: "2026-10-17",
     archivedAt: null,

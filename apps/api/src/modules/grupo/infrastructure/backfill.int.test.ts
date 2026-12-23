@@ -46,8 +46,8 @@ describe("backfill de organizadores (migración 0004)", () => {
       values (${ownerId}, ${`auth-${ownerId}`}, 'Marta Pérez', ${`u${ownerId.slice(-6)}`}, '{}'::jsonb)`);
     // Un viaje anterior a la fase: sin participante.
     await db.execute(sql`insert into viajes.trips (id, owner_profile_id, name, destination_name,
-      destination_lat, destination_lng, destination_source, time_zone, start_date, end_date)
-      values (${tripId}, ${ownerId}, 'Tokio', 'Tokio', 35.6, 139.6, 'search', 'Asia/Tokyo',
+      destination_lat, destination_lng, destination_source, time_zone, currency, start_date, end_date)
+      values (${tripId}, ${ownerId}, 'Tokio', 'Tokio', 35.6, 139.6, 'search', 'Asia/Tokyo', 'EUR',
       '2026-10-14', '2026-10-17')`);
     expect(await participantsOfTrip()).toHaveLength(0);
 
