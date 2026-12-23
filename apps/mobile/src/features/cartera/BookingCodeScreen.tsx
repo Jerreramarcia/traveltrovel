@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Image, Platform, StyleSheet, Text as NativeText, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { type Trip, TripScreen } from "../viajes";
-import type { Booking } from "./api";
-import { useBookingFileSource } from "./parts";
+import type { Booking, BookingFile } from "./api";
+import { useBookingFile } from "./parts";
 import { WithBooking } from "./WithBooking";
 
 /** Lado del cuadro blanco y del QR dentro (boceto QRReserva: 240 y 200). */
@@ -84,7 +84,7 @@ function Code({ trip, booking }: { trip: Trip; booking: Booking }) {
           />
         </View>
       ) : image !== undefined ? (
-        <CodeImage trip={trip} booking={booking} fileId={image.id} />
+        <CodeImage trip={trip} booking={booking} file={image} />
       ) : (
         <View style={styles.box}>
           <NativeText selectable style={styles.codeText}>
@@ -97,15 +97,25 @@ function Code({ trip, booking }: { trip: Trip; booking: Booking }) {
   );
 }
 
-function CodeImage({ trip, booking, fileId }: { trip: Trip; booking: Booking; fileId: string }) {
+/** La imagen con el código: la guardada en el móvil o, con red, desde la API. */
+function CodeImage({ trip, booking, file }: { trip: Trip; booking: Booking; file: BookingFile }) {
   const { t } = useTranslation();
-  const source = useBookingFileSource(trip.id, booking.id, fileId);
+  const { shown } = useBookingFile(trip.id, booking.id, file);
+  if (shown.kind === "unavailable") {
+    return (
+      <View style={styles.box}>
+        <NativeText style={styles.codeText}>{t("cartera.detail.fileUnavailable")}</NativeText>
+      </View>
+    );
+  }
   return (
     <Image
       testID="booking-code-image"
       accessibilityLabel={t("cartera.code.imageLabel", { title: booking.title })}
       accessibilityIgnoresInvertColors
-      source={source}
+      source={
+        shown.kind === "local" ? { uri: shown.uri } : { uri: shown.uri, headers: shown.headers }
+      }
       resizeMode="contain"
       style={styles.image}
     />

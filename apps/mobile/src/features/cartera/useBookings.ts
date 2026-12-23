@@ -2,12 +2,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
+import { downloadWithSession, fileCache, type OfflineTripPrefetch } from "../sinconexion";
 import { ApiFailure } from "../viajes";
 import {
   type Booking,
   type BookingFields,
   type BookingInput,
   type BookingList,
+  bookingFileKey,
+  bookingFileUri,
   createBooking,
   deleteBooking,
   deleteBookingFile,
@@ -28,16 +31,43 @@ function unwrap<T>(result: ApiResult<T>): T {
   return result.data;
 }
 
+const bookingsQueryFn = (tripId: string) => async (): Promise<Booking[]> =>
+  unwrap<BookingList>(await listBookings(tripId)).bookings;
+
 /** Reservas que la persona ve en el viaje: las del grupo y las suyas privadas. */
 export function useBookings(tripId: string) {
   const { status } = useSession();
   return useQuery({
     queryKey: bookingsKey(tripId),
     enabled: status === "signedIn",
-    queryFn: async (): Promise<Booking[]> =>
-      unwrap<BookingList>(await listBookings(tripId)).bookings,
+    queryFn: bookingsQueryFn(tripId),
   });
 }
+
+/**
+ * Sin conexión: las reservas que ves y sus ficheros, guardados en el móvil de la cuenta. Los
+ * ficheros se bajan con cualquier conexión (son lo que hace falta en el aeropuerto).
+ */
+export const prefetchWalletForOffline: OfflineTripPrefetch = async (
+  queryClient,
+  tripId,
+  { profileId },
+) => {
+  const bookings = await queryClient.query({
+    queryKey: bookingsKey(tripId),
+    queryFn: bookingsQueryFn(tripId),
+    staleTime: 0,
+  });
+  for (const booking of bookings) {
+    for (const file of booking.files) {
+      await fileCache.get(
+        profileId,
+        bookingFileKey(tripId, booking.id, file),
+        downloadWithSession(profileId, bookingFileUri(tripId, booking.id, file.id)),
+      );
+    }
+  }
+};
 
 /** Una reserva. Mientras llega, la de la lista si ya estaba cargada. */
 export function useBooking(tripId: string, bookingId: string) {

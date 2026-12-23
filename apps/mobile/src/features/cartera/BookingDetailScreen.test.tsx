@@ -1,7 +1,12 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { File } from "expo-file-system";
+import * as Sharing from "expo-sharing";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
-import { installFakeApi, reply } from "../../lib/testing";
+import { installFakeApi, reply, sessionFixture } from "../../lib/testing";
+import { fileCache } from "../sinconexion";
+import { diskFiles, resetDisk, setNetwork } from "../../lib/offlineTesting";
+import { bookingFileKey } from "./api";
 import type { Booking } from "./api";
 import { BookingDetailScreen } from "./BookingDetailScreen";
 import {
@@ -19,10 +24,6 @@ jest.mock("expo-secure-store", () =>
     .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
     .secureStoreMock(),
 );
-jest.mock("expo-file-system", () => ({
-  Paths: { cache: { uri: "file:///cache/" } },
-  File: { downloadFileAsync: jest.fn() },
-}));
 jest.mock("expo-sharing", () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
 jest.mock("expo-router", () => ({
@@ -34,10 +35,22 @@ jest.mock("expo-router", () => ({
   },
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
   jest.mocked(apiBaseUrl).mockReturnValue("http://api.test");
+  resetDisk();
+  await setNetwork({ online: true });
 });
+
+const PROFILE = sessionFixture().user.id;
+const PDF_ID = "0190a000-0000-7000-8000-0000000000f2";
+const image = { id: IMAGE_FILE_ID, contentType: "image/jpeg" as const, size: 1000, position: 0 };
+const pdf = { id: PDF_ID, contentType: "application/pdf" as const, size: 2000, position: 1 };
+const saveLocally = async (file: typeof image | typeof pdf) =>
+  await fileCache.get(PROFILE, bookingFileKey(TRIP_ID, FLIGHT_ID, file), (target: File) => {
+    target.create();
+    return Promise.resolve();
+  });
 
 const base = `/v1/viajes/${TRIP_ID}`;
 
@@ -88,6 +101,8 @@ describe("BookingDetailScreen", () => {
   });
 
   it("enseña las imágenes adjuntas con la sesión", async () => {
+    // Sin guardar en el móvil, se ve desde la API con la sesión.
+    jest.mocked(File.downloadFileAsync).mockRejectedValueOnce(new Error("no se pudo guardar"));
     serve(
       bookingFixture({
         files: [{ id: IMAGE_FILE_ID, contentType: "image/jpeg", size: 1000, position: 0 }],
@@ -99,6 +114,53 @@ describe("BookingDetailScreen", () => {
       uri: `http://api.test${base}/reservas/${FLIGHT_ID}/ficheros/${IMAGE_FILE_ID}`,
       headers: { Authorization: "Bearer access-1" },
     });
+  });
+
+  it("con red, guarda las imágenes en el móvil para verlas después sin red", async () => {
+    serve(bookingFixture({ files: [image] }));
+    await renderApp(<BookingDetailScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
+    await screen.findByTestId(`booking-file-${IMAGE_FILE_ID}`);
+    await waitFor(() => {
+      expect(diskFiles()).toEqual([
+        `file:///document/files/${PROFILE}/trips/${TRIP_ID}/bookings/${FLIGHT_ID}/${IMAGE_FILE_ID}.jpg`,
+      ]);
+    });
+    expect(File.downloadFileAsync).toHaveBeenCalledWith(
+      `http://api.test${base}/reservas/${FLIGHT_ID}/ficheros/${IMAGE_FILE_ID}`,
+      expect.anything(),
+      { headers: { Authorization: "Bearer access-1" }, idempotent: true },
+    );
+  });
+
+  it("sin red, enseña los ficheros guardados en el móvil", async () => {
+    serve(bookingFixture({ files: [image] }));
+    const local = await saveLocally(image);
+    await setNetwork({ online: false });
+    await renderApp(<BookingDetailScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
+    const shown = await screen.findByTestId(`booking-file-${IMAGE_FILE_ID}`);
+    expect(shown.props.source).toEqual({ uri: local });
+  });
+
+  it("sin red, un fichero que no se pudo bajar dice «Fichero no disponible sin conexión»", async () => {
+    serve(bookingFixture({ files: [image, pdf] }));
+    await setNetwork({ online: false });
+    await renderApp(<BookingDetailScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
+    expect(await screen.findAllByText("Fichero no disponible sin conexión")).toHaveLength(2);
+    expect(screen.queryByTestId(`booking-file-${IMAGE_FILE_ID}`)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Abrir PDF" })).toBeNull();
+  });
+
+  it("sin red, un PDF guardado se abre desde el móvil", async () => {
+    serve(bookingFixture({ files: [pdf] }));
+    const local = await saveLocally(pdf);
+    jest.mocked(Sharing.isAvailableAsync).mockResolvedValue(true);
+    await setNetwork({ online: false });
+    await renderApp(<BookingDetailScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Abrir PDF" }));
+    await waitFor(() => {
+      expect(Sharing.shareAsync).toHaveBeenCalledWith(local, { mimeType: "application/pdf" });
+    });
+    expect(File.downloadFileAsync).not.toHaveBeenCalled();
   });
 
   it("una reserva del grupo de otra persona no tiene «Editar» para quien solo gasta", async () => {

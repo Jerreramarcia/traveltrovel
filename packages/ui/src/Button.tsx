@@ -28,6 +28,8 @@ export type ButtonProps = {
   disabled?: boolean;
   loading?: boolean;
   accessibilityLabel?: string;
+  // Lo que lee el lector de pantalla además de la etiqueta (por qué está desactivado).
+  hint?: string;
   // Identificador para las pruebas de extremo a extremo (Maestro) cuando la etiqueta se repite.
   testID?: string;
 };
@@ -53,6 +55,7 @@ export function Button({
   disabled = false,
   loading = false,
   accessibilityLabel,
+  hint,
   testID,
 }: ButtonProps) {
   const inactive = disabled || loading;
@@ -65,6 +68,7 @@ export function Button({
       accessibilityRole="button"
       {...(testID === undefined ? {} : { testID })}
       accessibilityLabel={accessibilityLabel ?? label}
+      {...(hint === undefined ? {} : { accessibilityHint: hint })}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}

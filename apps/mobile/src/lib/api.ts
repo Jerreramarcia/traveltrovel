@@ -59,7 +59,7 @@ export function createAuthedClient(baseUrl: string, options: ApiClientOptions = 
         }
         // Solo un 401 prueba que la sesión no vale (incluye la cuenta borrada).
         // 429, 503 o un corte de red no cierran la sesión.
-        if (response.status === 401) await sessionStore.clear();
+        if (response.status === 401) await sessionStore.clear("expired");
         return false;
       } catch {
         return false;

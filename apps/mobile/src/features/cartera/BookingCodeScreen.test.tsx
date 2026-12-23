@@ -1,5 +1,6 @@
 import { screen, waitFor } from "@testing-library/react-native";
 import * as Brightness from "expo-brightness";
+import { File } from "expo-file-system";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
@@ -63,6 +64,8 @@ describe("BookingCodeScreen", () => {
   });
 
   it("un PDF417 enseña la imagen adjunta ampliada", async () => {
+    // Sin guardar en el móvil, se ve desde la API con la sesión.
+    jest.mocked(File.downloadFileAsync).mockRejectedValueOnce(new Error("no se pudo guardar"));
     serve(bookingFixture({ code: { text: "M1PEREZ", format: "pdf417" }, files: [imageFile] }));
     await renderApp(<BookingCodeScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
     const image = await screen.findByTestId("booking-code-image");

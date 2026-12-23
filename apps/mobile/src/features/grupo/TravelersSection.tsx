@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { QueryErrorCard, TextAction } from "../../ui";
+import { useIsOnline } from "../sinconexion";
 import { isOrganizer, tripQueryKey, type Trip } from "../viajes";
 import type { Travelers } from "./api";
 import { Avatar, avatarColor, roleLabel, SectionLabel } from "./parts";
@@ -48,6 +49,8 @@ function TravelersList({
 }) {
   const { t } = useTranslation();
   const router = useRouter();
+  // Invitar necesita red.
+  const online = useIsOnline();
   return (
     <>
       <View style={styles.header}>
@@ -61,6 +64,8 @@ function TravelersList({
           <TextAction
             size="small"
             label={t("grupo.section.invite")}
+            disabled={!online}
+            {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
             onPress={() => {
               router.push(`${base}/viajeros`);
             }}

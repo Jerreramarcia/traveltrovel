@@ -10,7 +10,8 @@ import { addDays, fixtureSession, todayIn, TRIP_IDS } from "./fixtures";
  * `globalThis`): `?sesion=no` (sin sesión, para ver las pantallas de acceso),
  * `?terminos=pendientes` (con la marca de términos de Google sin aceptar), `?viajes=no` (sin
  * viajes, para ver el estado vacío), `?error=servidor` (el viaje falla con un 500), `?error=red`
- * (la API no responde: sin conexión) y `?ubicacion=denegada` (permiso de ubicación negado).
+ * (la API no responde: sin conexión), `?ubicacion=denegada` (permiso de ubicación negado) y
+ * `?red=no` (el móvil sin red: la app enseña lo guardado con el aviso de sin conexión).
  */
 export function maquetaOptions(): {
   sesion: boolean;
@@ -18,6 +19,7 @@ export function maquetaOptions(): {
   sinViajes: boolean;
   error: "servidor" | "red" | null;
   ubicacionDenegada: boolean;
+  sinRed: boolean;
 } {
   const { location } = globalThis as { location?: { search: string } };
   const query = new URLSearchParams(Platform.OS === "web" ? (location?.search ?? "") : "");
@@ -29,6 +31,7 @@ export function maquetaOptions(): {
       query.get("error"),
     ),
     ubicacionDenegada: query.get("ubicacion") === "denegada",
+    sinRed: query.get("red") === "no",
   };
 }
 

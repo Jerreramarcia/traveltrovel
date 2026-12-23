@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
+import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../lib/testing";
 import { TripDetailsScreen } from "../viajes";
 import { renderApp, travelersFixture, TRIP_ID, tripFixture } from "./testing";
@@ -22,8 +23,9 @@ jest.mock("expo-router", () => ({
   },
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await setNetwork({ online: true });
 });
 
 const tripRoute = `GET /v1/viajes/${TRIP_ID}`;
@@ -64,6 +66,16 @@ describe("TravelersSection", () => {
     await renderFicha();
     await fireEvent.press(await screen.findByRole("button", { name: "Invitar" }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/viajeros`);
+  });
+
+  it("offline, «Invitar» is disabled with its reason", async () => {
+    await setNetwork({ online: false });
+    await renderFicha();
+    const invite = await screen.findByRole("button", { name: "Invitar" });
+    expect(invite.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(invite.props.accessibilityHint).toBe("Necesita conexión");
+    await fireEvent.press(invite);
+    expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
   it("a viewer sees neither «Invitar» nor «Editar»", async () => {

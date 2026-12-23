@@ -2,6 +2,7 @@ import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useCallback } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
+import type { OfflineTripPrefetch } from "../sinconexion";
 import { ApiFailure } from "../viajes";
 import {
   type Balances,
@@ -11,14 +12,18 @@ import {
   deleteSettlement,
   type Expense,
   type ExpenseInput,
+  type ExpenseList,
   type ExpensesSummary,
   getBalances,
   getExpense,
   getExpensesSummary,
+  getExpensesList,
   getExpensesText,
+  getTripRates,
   remindDebt,
   type ReminderInput,
   type SettlementInput,
+  type TripRates,
   updateExpense,
 } from "./api";
 
@@ -28,6 +33,7 @@ export const expensesListKey = (tripId: string) => ["gastos", tripId, "lista"] a
 export const expenseKey = (tripId: string, expenseId: string) =>
   ["gastos", tripId, "gasto", expenseId] as const;
 export const balancesKey = (tripId: string) => ["gastos", tripId, "saldos"] as const;
+export const ratesKey = (tripId: string) => ["gastos", tripId, "tipos"] as const;
 
 function unwrap<T>(result: ApiResult<T>): T {
   if (!result.ok) throw new ApiFailure(result);
@@ -49,13 +55,17 @@ export async function invalidateTripExpenses(
 export const deviceTimeZone = (): string =>
   Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
+const summaryQueryFn = (tripId: string) => async (): Promise<ExpensesSummary> =>
+  unwrap(await getExpensesSummary(tripId, deviceTimeZone()));
+const balancesQueryFn = (tripId: string) => async (): Promise<Balances> =>
+  unwrap(await getBalances(tripId));
+
 export function useExpensesSummary(tripId: string) {
   const { status } = useSession();
   return useQuery({
     queryKey: expensesSummaryKey(tripId),
     enabled: status === "signedIn",
-    queryFn: async (): Promise<ExpensesSummary> =>
-      unwrap(await getExpensesSummary(tripId, deviceTimeZone())),
+    queryFn: summaryQueryFn(tripId),
   });
 }
 
@@ -64,9 +74,40 @@ export function useBalances(tripId: string) {
   return useQuery({
     queryKey: balancesKey(tripId),
     enabled: status === "signedIn",
-    queryFn: async (): Promise<Balances> => unwrap(await getBalances(tripId)),
+    queryFn: balancesQueryFn(tripId),
   });
 }
+
+/**
+ * Sin conexión: el resumen, la lista entera de gastos, los saldos y los tipos de cambio del viaje.
+ * Lanza si alguno no llega (los demás se quedan).
+ */
+export const prefetchExpensesForOffline: OfflineTripPrefetch = async (queryClient, tripId) => {
+  const results = await Promise.allSettled([
+    queryClient.query({
+      queryKey: expensesSummaryKey(tripId),
+      queryFn: summaryQueryFn(tripId),
+      staleTime: 0,
+    }),
+    queryClient.query({
+      queryKey: expensesListKey(tripId),
+      queryFn: async (): Promise<ExpenseList> => unwrap(await getExpensesList(tripId)),
+      staleTime: 0,
+    }),
+    queryClient.query({
+      queryKey: balancesKey(tripId),
+      queryFn: balancesQueryFn(tripId),
+      staleTime: 0,
+    }),
+    queryClient.query({
+      queryKey: ratesKey(tripId),
+      queryFn: async (): Promise<TripRates> => unwrap(await getTripRates(tripId)),
+      staleTime: 0,
+    }),
+  ]);
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed !== undefined) throw failed.reason;
+};
 
 export function useExpense(tripId: string, expenseId: string) {
   const { status } = useSession();

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
+import type { OfflineTripPrefetch } from "../sinconexion";
 import { ApiFailure, tripQueryKey, tripsQueryKey, type TripSummary } from "../viajes";
 import {
   acceptInvitation,
@@ -49,6 +50,14 @@ export function useTravelers(tripId: string, { enabled = true }: { enabled?: boo
     queryFn: async (): Promise<Travelers> => unwrap(await listTravelers(tripId)),
   });
 }
+
+/** Sin conexión: los viajeros del viaje. */
+export const prefetchTravelersForOffline: OfflineTripPrefetch = async (queryClient, tripId) =>
+  await queryClient.query({
+    queryKey: travelersQueryKey(tripId),
+    queryFn: async (): Promise<Travelers> => unwrap(await listTravelers(tripId)),
+    staleTime: 0,
+  });
 
 /** Enlace general y personales pendientes con su URL. Solo el organizador (`enabled`). */
 export function useInvitations(tripId: string, { enabled = true }: { enabled?: boolean } = {}) {

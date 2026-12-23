@@ -15,6 +15,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { QueryErrorCard } from "../../ui";
+import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import { type Trip, TripScreen, WithTrip } from "../viajes";
 import type { Booking } from "./api";
 import { dayLabel } from "./bookingDates";
@@ -64,6 +65,9 @@ function Wallet({ trip }: { trip: Trip }) {
   const { t } = useTranslation();
   const router = useRouter();
   const bookings = useBookings(trip.id);
+  // Guardar una reserva necesita red.
+  const online = useIsOnline();
+  const offlineHint = online ? {} : { hint: t("sinconexion.needsNetwork") };
   const add = () => {
     router.push(`/viajes/${trip.id}/reserva/nueva`);
   };
@@ -91,7 +95,14 @@ function Wallet({ trip }: { trip: Trip }) {
             {t("cartera.list.emptyTitle")}
           </NativeText>
           <NativeText style={styles.emptyBody}>{t("cartera.list.emptyBody")}</NativeText>
-          <Button label={t("cartera.list.add")} icon="plus" onPress={add} />
+          <Button
+            label={t("cartera.list.add")}
+            icon="plus"
+            disabled={!online}
+            {...offlineHint}
+            onPress={add}
+          />
+          <NeedsNetwork />
         </View>
       ) : (
         <>
@@ -112,12 +123,16 @@ function Wallet({ trip }: { trip: Trip }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("cartera.list.add")}
+            {...(online ? {} : { accessibilityHint: t("sinconexion.needsNetwork") })}
+            accessibilityState={{ disabled: !online }}
+            disabled={!online}
             onPress={add}
-            style={styles.addRow}
+            style={[styles.addRow, !online && styles.disabled]}
           >
             <Icon name="plus" size={iconSize.text} color={colors.textBody} strokeWidth={2} />
             <NativeText style={styles.addText}>{t("cartera.list.add")}</NativeText>
           </Pressable>
+          <NeedsNetwork />
         </>
       )}
     </TripScreen>
@@ -238,6 +253,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderInput,
   },
   addText: { ...typography.label, color: colors.textBody },
+  disabled: { opacity: 0.5 },
   empty: { gap: spacing.md, alignItems: "stretch", paddingVertical: spacing.lg },
   emptyTitle: { ...typography.headline, color: colors.text },
   emptyBody: { ...typography.secondary, color: colors.textBody },

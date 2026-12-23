@@ -1,9 +1,12 @@
+import { onlineManager } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 
 /**
  * Estado de «deslizar para recargar»: `refreshing` vale `true` mientras dura la recarga de todas
- * las consultas. Se usa `allSettled`, así que un fallo no deja el indicador atascado.
+ * las consultas. Se usa `allSettled`, así que un fallo no deja el indicador atascado. Sin red (o si
+ * se corta a mitad) deja de girar enseguida: una consulta con datos espera a la red en pausa y su
+ * promesa no acaba hasta que vuelve (entonces se recarga sola).
  */
 export function usePullToRefresh(refetchers: (() => Promise<unknown>)[]): {
   refreshing: boolean;
@@ -14,7 +17,19 @@ export function usePullToRefresh(refetchers: (() => Promise<unknown>)[]): {
   latest.current = refetchers;
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    void Promise.allSettled(latest.current.map((refetch) => refetch())).then(() => {
+    let stopWatching: () => void = () => undefined;
+    const offline = new Promise<void>((resolve) => {
+      if (!onlineManager.isOnline()) {
+        resolve();
+        return;
+      }
+      stopWatching = onlineManager.subscribe((online) => {
+        if (!online) resolve();
+      });
+    });
+    const settled = Promise.allSettled(latest.current.map((refetch) => refetch()));
+    void Promise.race([settled, offline]).then(() => {
+      stopWatching();
       setRefreshing(false);
     });
   }, []);

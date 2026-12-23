@@ -1,8 +1,14 @@
 import { colors, Icon, type IconName, spacing, typography } from "@app/ui";
 import type { TFunction } from "i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import { useSession } from "../identidad";
-import { type Booking, type BookingKind, bookingFileUri } from "./api";
+import { useOfflineFile } from "../sinconexion";
+import {
+  type Booking,
+  type BookingFile,
+  type BookingKind,
+  bookingFileKey,
+  bookingFileUri,
+} from "./api";
 import { listWhen } from "./bookingDates";
 
 // Piezas compartidas de las pantallas de la Cartera.
@@ -58,19 +64,13 @@ export function SectionLabel({ text }: { text: string }) {
 }
 
 /**
- * Origen de imagen de un fichero de reserva: la dirección de la API con la cabecera de la sesión
- * (los ficheros nunca son públicos).
+ * Un fichero de reserva: el guardado en el móvil de la cuenta, con red desde la API (con la
+ * cabecera de la sesión: los ficheros nunca son públicos, y se guarda para después), o ninguno.
  */
-export function useBookingFileSource(
-  tripId: string,
-  bookingId: string,
-  fileId: string,
-): { uri: string; headers: { Authorization: string } } {
-  const { session } = useSession();
-  return {
-    uri: bookingFileUri(tripId, bookingId, fileId),
-    headers: { Authorization: `Bearer ${session?.accessToken ?? ""}` },
-  };
+export function useBookingFile(tripId: string, bookingId: string, file: BookingFile) {
+  const key = bookingFileKey(tripId, bookingId, file);
+  const uri = bookingFileUri(tripId, bookingId, file.id);
+  return { key, uri, shown: useOfflineFile(key, uri) };
 }
 
 const styles = StyleSheet.create({

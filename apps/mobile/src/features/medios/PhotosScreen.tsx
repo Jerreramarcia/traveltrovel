@@ -14,6 +14,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, QueryErrorCard } from "../../ui";
+import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import { type Trip, TripScreen, WithTrip } from "../viajes";
 import { type Album, buildAlbum } from "./album";
 import type { Photo } from "./api";
@@ -54,6 +55,8 @@ function Photos({ trip }: { trip: Trip }) {
   const router = useRouter();
   const photos = usePhotos(trip.id);
   const canUpload = canUploadPhotos(trip);
+  // Subir fotos necesita red.
+  const online = useIsOnline();
   const album = photos.data === undefined ? null : buildAlbum(photos.data, trip);
   const add = async () => {
     const assets = await pickFromGallery();
@@ -71,13 +74,18 @@ function Photos({ trip }: { trip: Trip }) {
       {...(canUpload
         ? {
             footer: (
-              <Button
-                label={t("medios.album.add")}
-                icon="image"
-                onPress={() => {
-                  void add();
-                }}
-              />
+              <View style={styles.footer}>
+                <Button
+                  label={t("medios.album.add")}
+                  icon="image"
+                  disabled={!online}
+                  {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
+                  onPress={() => {
+                    void add();
+                  }}
+                />
+                <NeedsNetwork />
+              </View>
             ),
           }
         : {})}
@@ -386,6 +394,7 @@ function Chip({
 const FILL = { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } as const;
 
 const styles = StyleSheet.create({
+  footer: { gap: spacing.xs2 },
   progressCard: {
     padding: spacing.md,
     gap: spacing.xs2,

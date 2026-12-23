@@ -1,5 +1,5 @@
 import { createAuthedClient, revokeSession } from "./api";
-import { sessionStore, subscribeSession, type StoredSession } from "./session";
+import { lastSignOutReason, sessionStore, subscribeSession, type StoredSession } from "./session";
 
 jest.mock("expo-secure-store", () => {
   const data = new Map<string, string>();
@@ -136,6 +136,8 @@ describe("authenticated client", () => {
     expect(response.status).toBe(401);
     expect(await sessionStore.load()).toBeNull();
     expect(events).toEqual([null]);
+    // Caducó, no la cerró la persona: lo guardado en el móvil se conserva.
+    expect(lastSignOutReason()).toBe("expired");
     expect(server.calls.filter((c) => c.path === "/v1/identidad/renovar")).toHaveLength(1);
   });
 

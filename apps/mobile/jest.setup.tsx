@@ -101,6 +101,20 @@ jest.mock("expo-image-manipulator", () => {
   };
 });
 
+// Red, almacén clave-valor y disco del móvil: nativos. Por defecto hay wifi, el almacén está vacío
+// y el disco también. Un test corta la red con `setNetwork` (features/sinconexion/testing.ts).
+jest.mock("@react-native-community/netinfo", () =>
+  jest.requireActual<typeof import("./src/lib/netInfoMock")>("./src/lib/netInfoMock").netInfoMock(),
+);
+jest.mock("expo-sqlite/kv-store", () =>
+  jest.requireActual<typeof import("./src/lib/kvStoreMock")>("./src/lib/kvStoreMock").kvStoreMock(),
+);
+jest.mock("expo-file-system", () =>
+  jest
+    .requireActual<typeof import("./src/lib/fileSystemMock")>("./src/lib/fileSystemMock")
+    .fileSystemMock(),
+);
+
 // TanStack Query programa un temporizador de limpieza de caché (gcTime, 5 min) por consulta, y
 // cada test crea su QueryClient sin destruirlo. Esos temporizadores mantenían vivo el proceso de
 // Jest ("Jest did not exit") y obligaban a usar `--forceExit`. Se desreferencian: el código real

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { revokeSession } from "../../lib/api";
-import { sessionStore } from "../../lib/session";
+import { lastSignOutReason, sessionStore } from "../../lib/session";
 import { apiError, installFakeApi, reply } from "../../lib/testing";
 import { DeleteAccountScreen } from "./DeleteAccountScreen";
 import { renderApp } from "./testing";
@@ -67,6 +67,8 @@ describe("DeleteAccountScreen", () => {
     await waitFor(async () => {
       expect(await sessionStore.load()).toBeNull();
     });
+    // La cuenta ya no existe: se borra lo guardado en el móvil, como al cerrar sesión.
+    expect(lastSignOutReason()).toBe("signOut");
     expect(calls.find((c) => c.key === "DELETE /v1/perfil/yo")?.body).toEqual({
       confirmation: "ELIMINAR",
     });

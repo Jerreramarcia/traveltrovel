@@ -1,5 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import "../../lib/i18n";
+import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../lib/testing";
 import { bookingsFixture, FLIGHT_ID, renderApp, TEA_ID, TRIP_ID, tripFixture } from "./testing";
 import { WalletScreen } from "./WalletScreen";
@@ -20,8 +21,9 @@ jest.mock("expo-router", () => ({
   },
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await setNetwork({ online: true });
 });
 
 const base = `/v1/viajes/${TRIP_ID}`;
@@ -81,6 +83,17 @@ describe("WalletScreen", () => {
     await renderApp(<WalletScreen tripId={TRIP_ID} />);
     await fireEvent.press(await screen.findByRole("button", { name: "Añadir reserva" }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/reserva/nueva`);
+  });
+
+  it("sin red, «Añadir reserva» está desactivado y dice por qué", async () => {
+    serve();
+    await setNetwork({ online: false });
+    await renderApp(<WalletScreen tripId={TRIP_ID} />);
+    const add = await screen.findByRole("button", { name: "Añadir reserva" });
+    expect(add.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByText("Necesita conexión")).toBeTruthy();
+    await fireEvent.press(add);
+    expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
   it("sin reservas enseña el estado vacío con «Añadir reserva»", async () => {

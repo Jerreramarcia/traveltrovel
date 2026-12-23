@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react-native";
 import * as SecureStore from "expo-secure-store";
 import type { ReactNode } from "react";
 import { revokeSession } from "../../lib/api";
-import { sessionStore, type StoredSession } from "../../lib/session";
+import { lastSignOutReason, sessionStore, type StoredSession } from "../../lib/session";
 import { SessionProvider, useSession } from "./index";
 
 jest.mock("../../lib/api", () => ({
@@ -91,6 +91,8 @@ describe("useSession", () => {
     });
     expect(result.current.status).toBe("signedOut");
     expect(await sessionStore.load()).toBeNull();
+    // Cerrada a propósito: la app borra lo guardado de la cuenta.
+    expect(lastSignOutReason()).toBe("signOut");
     expect(revokeSession).toHaveBeenCalledWith("http://api.test", session);
   });
 

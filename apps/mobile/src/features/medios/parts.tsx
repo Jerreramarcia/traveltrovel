@@ -3,7 +3,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { Image, type StyleProp, StyleSheet, type ViewStyle } from "react-native";
 import { useSession } from "../identidad";
+import { useIsWifi, useOfflineFile } from "../sinconexion";
 import { photoUri } from "./api";
+import { photoThumbKey } from "./usePhotos";
 
 // Piezas del álbum. Fechas en español, como en `viajes/tripDates` y `cartera/bookingDates`: la
 // interfaz solo está en español.
@@ -100,7 +102,10 @@ export function PhotoSlot({
   );
 }
 
-/** Miniatura de una foto del álbum. */
+/**
+ * Miniatura de una foto del álbum: la guardada en el móvil o, con red, desde la API (con wifi se
+ * guarda para después). Sin red y sin guardar, solo el degradado.
+ */
 export function PhotoThumb({
   tripId,
   photoId,
@@ -112,7 +117,16 @@ export function PhotoThumb({
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
-  const source = usePhotoSource(tripId, photoId, "thumb");
+  const wifi = useIsWifi();
+  const shown = useOfflineFile(photoThumbKey(tripId, photoId), photoUri(tripId, photoId, "thumb"), {
+    save: wifi,
+  });
+  const source =
+    shown.kind === "unavailable"
+      ? null
+      : shown.kind === "local"
+        ? { uri: shown.uri }
+        : { uri: shown.uri, headers: shown.headers };
   return (
     <PhotoSlot id={photoId} source={source} testID={`photo-thumb-${photoId}`} style={style}>
       {children}

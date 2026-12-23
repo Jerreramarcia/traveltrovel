@@ -27,6 +27,19 @@ export const termsMarker = {
   },
 };
 
+/**
+ * Por qué se cerró la sesión: `signOut` = la persona cerró sesión (o eliminó la cuenta);
+ * `expired` = la sesión dejó de valer (renovación con 401). Lo guardado en el móvil solo se borra
+ * con `signOut`.
+ */
+export type SignOutReason = "signOut" | "expired";
+let lastReason: SignOutReason = "expired";
+
+/** Por qué se cerró la última sesión (vale justo después del aviso de `null`). */
+export function lastSignOutReason(): SignOutReason {
+  return lastReason;
+}
+
 type Listener = (session: StoredSession | null) => void;
 const listeners = new Set<Listener>();
 
@@ -75,7 +88,9 @@ export const sessionStore = {
     await SecureStore.setItemAsync(KEY, JSON.stringify(session));
     notify(session);
   },
-  async clear(): Promise<void> {
+  /** Cierra la sesión guardada; `reason` dice si la cerró la persona (por defecto, caducó). */
+  async clear(reason: SignOutReason = "expired"): Promise<void> {
+    lastReason = reason;
     await SecureStore.deleteItemAsync(KEY);
     await termsMarker.clear();
     notify(null);

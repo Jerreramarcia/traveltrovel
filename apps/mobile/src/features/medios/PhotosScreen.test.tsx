@@ -2,10 +2,13 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
-import { apiError, installFakeApi, reply } from "../../lib/testing";
+import { apiError, installFakeApi, reply, sessionFixture } from "../../lib/testing";
+import { fileCache } from "../sinconexion";
+import { diskFiles, resetDisk, setNetwork } from "../../lib/offlineTesting";
 import type { Photo } from "./api";
 import { peekPickedPhotos } from "./pickedPhotos";
 import { PhotosScreen } from "./PhotosScreen";
+import { photoThumbKey } from "./usePhotos";
 import {
   albumFixture,
   photoFixture,
@@ -34,10 +37,14 @@ jest.mock("expo-router", () => ({
 
 const library = jest.mocked(ImagePicker.launchImageLibraryAsync);
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
   jest.mocked(apiBaseUrl).mockReturnValue("http://api.test");
+  resetDisk();
+  await setNetwork({ online: true });
 });
+
+const PROFILE = sessionFixture().user.id;
 
 const base = `/v1/viajes/${TRIP_ID}`;
 
@@ -76,6 +83,8 @@ describe("PhotosScreen", () => {
   });
 
   it("the thumbnails come from the API with the session header", async () => {
+    // Con datos móviles no se guardan en el móvil.
+    await setNetwork({ online: true, wifi: false });
     serve(albumFixture());
     await renderApp(<PhotosScreen tripId={TRIP_ID} />);
     const thumb = await screen.findByTestId(`photo-thumb-${photoId(2)}`);
@@ -83,6 +92,40 @@ describe("PhotosScreen", () => {
       uri: `http://api.test${base}/fotos/${photoId(2)}/miniatura`,
       headers: { Authorization: "Bearer access-1" },
     });
+  });
+
+  it("with wifi, the thumbnails are kept on the phone of the account", async () => {
+    serve([photoFixture({ id: photoId(2) })]);
+    await renderApp(<PhotosScreen tripId={TRIP_ID} />);
+    await waitFor(() => {
+      expect(diskFiles()).toEqual([
+        `file:///document/files/${PROFILE}/trips/${TRIP_ID}/photos/${photoId(2)}-thumb.jpg`,
+      ]);
+    });
+  });
+
+  it("offline, kept thumbnails come from the phone and the rest show the placeholder", async () => {
+    serve([photoFixture({ id: photoId(2) }), photoFixture({ id: photoId(3) })]);
+    const kept = await fileCache.get(PROFILE, photoThumbKey(TRIP_ID, photoId(2)), (target) => {
+      target.create();
+      return Promise.resolve();
+    });
+    await setNetwork({ online: false });
+    await renderApp(<PhotosScreen tripId={TRIP_ID} />);
+    const thumb = await screen.findByTestId(`photo-thumb-${photoId(2)}`);
+    expect(thumb.props.source).toEqual({ uri: kept });
+    expect(screen.queryByTestId(`photo-thumb-${photoId(3)}`)).toBeNull();
+  });
+
+  it("offline, «Añadir fotos» is disabled with its reason", async () => {
+    serve(albumFixture());
+    await setNetwork({ online: false });
+    await renderApp(<PhotosScreen tripId={TRIP_ID} />);
+    const add = await screen.findByRole("button", { name: "Añadir fotos" });
+    expect(add.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByText("Necesita conexión")).toBeTruthy();
+    await fireEvent.press(add);
+    expect(library).not.toHaveBeenCalled();
   });
 
   it("a thumbnail opens the viewer", async () => {

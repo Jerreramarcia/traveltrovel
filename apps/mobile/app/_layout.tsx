@@ -24,7 +24,9 @@ import { NotificationsCacheReset } from "../src/features/notificaciones";
 import { OnboardingGate } from "../src/features/perfil";
 import { ExpensesCacheReset } from "../src/features/gastos";
 import { createQueryClient, TripsCacheReset } from "../src/features/viajes";
+import { forceOffline, OfflineProvider } from "../src/features/sinconexion";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
+import { offlineSources } from "../src/navigation/offlineSources";
 import { restoreLanguage } from "../src/lib/language";
 import { RootNavigator } from "../src/navigation/RootNavigator";
 import { initSentry } from "../src/lib/sentry";
@@ -42,6 +44,8 @@ if (process.env.EXPO_PUBLIC_MAQUETA === "1") {
   // «Elegir fotos» con fotos de ejemplo: en web no hay galería.
   const picked = seed.maquetaPickedPhotos();
   if (picked !== null) setPickedPhotos(picked.tripId, picked.assets);
+  // `?red=no`: el estado sin conexión (boceto SinConexion) con los datos de la maqueta.
+  if (seed.maquetaOptions().sinRed) forceOffline();
 }
 
 const queryClient = createQueryClient();
@@ -97,11 +101,13 @@ export default function RootLayout() {
                   <PhotosCacheReset />
                   <NotificationsCacheReset />
                   <InvitationMarkersReset />
-                  <GoogleTermsGate>
-                    <OnboardingGate>
-                      <RootNavigator />
-                    </OnboardingGate>
-                  </GoogleTermsGate>
+                  <OfflineProvider sources={offlineSources} buster={currentVersion}>
+                    <GoogleTermsGate>
+                      <OnboardingGate>
+                        <RootNavigator />
+                      </OnboardingGate>
+                    </GoogleTermsGate>
+                  </OfflineProvider>
                 </SessionProvider>
               </UpdateGate>
             </>

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-quer
 import { useCallback } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
+import type { OfflineTripPrefetch } from "../sinconexion";
 import {
   addStop,
   archiveTrip,
@@ -61,14 +62,13 @@ function storeTrip(queryClient: QueryClient, trip: Trip) {
   });
 }
 
+const tripsQueryFn = async (): Promise<TripSummary[]> => unwrap(await listTrips()).trips;
+const tripQueryFn = (tripId: string) => async (): Promise<Trip> => unwrap(await getTrip(tripId));
+
 /** Viajes de la persona (incluye los archivados; la pantalla los separa). */
 export function useTrips() {
   const { status } = useSession();
-  return useQuery({
-    queryKey: TRIPS_KEY,
-    enabled: status === "signedIn",
-    queryFn: async (): Promise<TripSummary[]> => unwrap(await listTrips()).trips,
-  });
+  return useQuery({ queryKey: TRIPS_KEY, enabled: status === "signedIn", queryFn: tripsQueryFn });
 }
 
 export function useTrip(tripId: string) {
@@ -76,9 +76,22 @@ export function useTrip(tripId: string) {
   return useQuery({
     queryKey: tripKey(tripId),
     enabled: status === "signedIn",
-    queryFn: async (): Promise<Trip> => unwrap(await getTrip(tripId)),
+    queryFn: tripQueryFn(tripId),
   });
 }
+
+/** Sin conexión: pide la lista de viajes y la deja en la caché. Lanza si no llega. */
+export async function fetchTripsForOffline(queryClient: QueryClient): Promise<TripSummary[]> {
+  return await queryClient.query({ queryKey: TRIPS_KEY, queryFn: tripsQueryFn, staleTime: 0 });
+}
+
+/** Sin conexión: el viaje con sus días y paradas. */
+export const prefetchTripForOffline: OfflineTripPrefetch = async (queryClient, tripId) =>
+  await queryClient.query({
+    queryKey: tripKey(tripId),
+    queryFn: tripQueryFn(tripId),
+    staleTime: 0,
+  });
 
 /** Ejecuta una llamada que devuelve el `Trip` y, si va bien, lo guarda en la caché. */
 function useTripMutation<Args extends unknown[]>(

@@ -1,5 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import "../../lib/i18n";
+import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, pullToRefresh, reply } from "../../lib/testing";
 import { ExpensesScreen } from "./ExpensesScreen";
 import { eur, renderApp, summaryFixture, TRIP_ID, tripFixture, travelersFixture } from "./testing";
@@ -20,8 +21,9 @@ jest.mock("expo-router", () => ({
   },
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await setNetwork({ online: true });
 });
 
 const base = `/v1/viajes/${TRIP_ID}`;
@@ -66,6 +68,15 @@ describe("ExpensesScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/saldos`);
     await fireEvent.press(screen.getByRole("button", { name: "Añadir gasto" }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/gasto/nuevo`);
+  });
+
+  it("offline, the organizer’s «Invitar» is disabled with its reason", async () => {
+    serve();
+    await setNetwork({ online: false });
+    await renderApp(<ExpensesScreen tripId={TRIP_ID} />);
+    const invite = await screen.findByRole("button", { name: "Invitar" });
+    expect(invite.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(invite.props.accessibilityHint).toBe("Necesita conexión");
   });
 
   it("says «Debes» when your balance is negative", async () => {

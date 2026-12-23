@@ -2,7 +2,9 @@ import { Button, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, View } from "react-native";
 import { TextAction } from "../../ui";
+import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import type { Trip } from "./api";
 import { DayTabs, initialDay, PlanTodayTabs, StopList } from "./ItineraryParts";
 import { canEditPlan } from "./roles";
@@ -34,6 +36,8 @@ function Itinerary({ trip, photosEntry }: { trip: Trip; photosEntry?: ReactNode 
   const [day, setDay] = useState(() => initialDay(trip));
   const stops = trip.days.find((d) => d.dayNumber === day)?.stops ?? [];
   const base = `/viajes/${trip.id}`;
+  // Cambiar el plan necesita red.
+  const online = useIsOnline();
 
   return (
     <TripScreen
@@ -46,12 +50,17 @@ function Itinerary({ trip, photosEntry }: { trip: Trip; photosEntry?: ReactNode 
       {...(canEditPlan(trip)
         ? {
             footer: (
-              <Button
-                label={t("viajes.itinerary.edit")}
-                onPress={() => {
-                  router.push(`${base}/itinerario`);
-                }}
-              />
+              <View style={styles.footer}>
+                <Button
+                  label={t("viajes.itinerary.edit")}
+                  disabled={!online}
+                  {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
+                  onPress={() => {
+                    router.push(`${base}/itinerario`);
+                  }}
+                />
+                <NeedsNetwork />
+              </View>
             ),
           }
         : {})}
@@ -87,3 +96,5 @@ function Itinerary({ trip, photosEntry }: { trip: Trip; photosEntry?: ReactNode 
     </TripScreen>
   );
 }
+
+const styles = StyleSheet.create({ footer: { gap: spacing.xs2 } });
