@@ -3,7 +3,6 @@
 // que tiene abierta, la única conexión está reservada y la petición se queda colgada: aquí cada
 // petición tiene un tiempo máximo para que eso falle enseguida en vez de esperar para siempre.
 import { TravelersSchema, TripSchema } from "@app/contracts";
-import { sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
@@ -189,33 +188,35 @@ async function tripWithStops() {
   return { ana, base, a, b };
 }
 
+/** Lista SQL de ids, solo uuids que devolvió la API (las fronteras no dejan importar `drizzle-orm` aquí). */
+function uuidList(ids: string[]): string {
+  for (const id of ids) {
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error(`id inesperado: ${id}`);
+  }
+  return ids.map((id) => `'${id}'`).join(", ");
+}
+
 afterAll(async () => {
   const cleanup = createDb(databaseUrl);
   try {
     if (createdTrips.length > 0) {
-      const ids = sql.join(
-        createdTrips.map((id) => sql`${id}::uuid`),
-        sql`, `,
-      );
+      const ids = uuidList(createdTrips);
       await cleanup.db.execute(
-        sql`delete from notificaciones.notifications where trip_id in (${ids})`,
+        `delete from notificaciones.notifications where trip_id in (${ids})`,
       );
-      await cleanup.db.execute(sql`delete from grupo.invitations where trip_id in (${ids})`);
-      await cleanup.db.execute(sql`delete from grupo.participants where trip_id in (${ids})`);
-      await cleanup.db.execute(sql`delete from viajes.trips where id in (${ids})`);
+      await cleanup.db.execute(`delete from grupo.invitations where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from grupo.participants where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from viajes.trips where id in (${ids})`);
     }
     if (createdProfiles.length > 0) {
-      const ids = sql.join(
-        createdProfiles.map((id) => sql`${id}::uuid`),
-        sql`, `,
+      const ids = uuidList(createdProfiles);
+      await cleanup.db.execute(
+        `delete from notificaciones.notifications where recipient_profile_id in (${ids})`,
       );
       await cleanup.db.execute(
-        sql`delete from notificaciones.notifications where recipient_profile_id in (${ids})`,
+        `delete from soporte_legal.acceptances where profile_id in (${ids})`,
       );
-      await cleanup.db.execute(
-        sql`delete from soporte_legal.acceptances where profile_id in (${ids})`,
-      );
-      await cleanup.db.execute(sql`delete from perfil.profiles where id in (${ids})`);
+      await cleanup.db.execute(`delete from perfil.profiles where id in (${ids})`);
     }
   } finally {
     await cleanup.close();
