@@ -83,6 +83,8 @@ export type GastosRoutesDeps = {
 };
 
 const expenseOf = (e: ExpenseView): ExpenseResponse => ({
+  // Provisional hasta que la tarea 5 añada la columna `version`.
+  version: 1,
   ...e,
   spentAt: e.spentAt.toISOString(),
   createdAt: e.createdAt.toISOString(),
@@ -91,6 +93,8 @@ const expenseOf = (e: ExpenseView): ExpenseResponse => ({
 
 const settlementOf = (s: SettlementView): SettlementResponse => ({
   ...s,
+  // Provisional hasta que la tarea 5 guarde `recordedAt`.
+  recordedAt: s.createdAt.toISOString(),
   createdAt: s.createdAt.toISOString(),
 });
 
@@ -178,7 +182,7 @@ export function registerGastosRoutes(app: OpenAPIHono, deps: GastosRoutesDeps): 
       tripId,
       inputOf(c.req.valid("json")),
     );
-    return c.json(expenseOf(created), 201);
+    return c.json({ ...expenseOf(created), possibleDuplicateOf: [] }, 201);
   });
 
   app.openapi(getExpenseRoute, async (c) => {
@@ -240,7 +244,7 @@ export function registerGastosRoutes(app: OpenAPIHono, deps: GastosRoutesDeps): 
     const profileId = currentProfile(c).id;
     await allowWrite(profileId);
     const created = await recordSettlement(useCaseDeps, profileId, tripId, c.req.valid("json"));
-    return c.json(settlementOf(created), 201);
+    return c.json({ ...settlementOf(created), possibleDuplicateOf: [] }, 201);
   });
 
   app.openapi(deleteSettlementRoute, async (c) => {

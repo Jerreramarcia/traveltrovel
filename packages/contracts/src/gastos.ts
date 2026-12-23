@@ -1,6 +1,8 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ErrorResponseSchema } from "./errors.js";
 import {
+  CURRENCIES,
+  CurrencySchema,
   AggregateMoneySchema,
   MAX_INPUT_MINOR,
   MoneySchema,
@@ -24,7 +26,7 @@ export const SettlementMethodSchema = z.enum(SETTLEMENT_METHODS).openapi("Settle
 export type SettlementMethod = z.infer<typeof SettlementMethodSchema>;
 
 /** Importe de un gasto o un pago: siempre mayor que 0. */
-const PositiveMoneySchema = MoneySchema.extend({
+export const PositiveMoneySchema = MoneySchema.extend({
   amountMinor: z.number().int().min(1).max(MAX_INPUT_MINOR),
 });
 const PersonRefSchema = z.object({ participantId: z.uuid(), name: z.string() });
@@ -56,9 +58,16 @@ export const ExpenseInputSchema = z
     split: ExpenseSplitInputSchema,
     // Importe cobrado en la moneda del viaje (comisión de la tarjeta): fija el tipo a mano.
     chargedMinor: z.number().int().min(1).max(MAX_INPUT_MINOR).optional(),
+    // Id (UUID v7) que elige el cliente al crear: permite reintentar sin duplicar.
+    id: z.uuid().optional(),
   })
   .openapi("ExpenseInput");
 export type ExpenseInput = z.infer<typeof ExpenseInputSchema>;
+
+export const ExpenseUpdateInputSchema = ExpenseInputSchema.omit({ id: true })
+  .extend({ baseVersion: z.number().int().min(1).optional() })
+  .openapi("ExpenseUpdateInput");
+export type ExpenseUpdateInput = z.infer<typeof ExpenseUpdateInputSchema>;
 
 export const ExpenseShareSchema = z
   .object({
@@ -75,6 +84,8 @@ export const ExpenseSchema = z
   .object({
     id: z.uuid(),
     tripId: z.uuid(),
+    // Empieza en 1 y sube 1 en cada edición.
+    version: z.number().int().min(1),
     description: z.string(),
     category: ExpenseCategorySchema,
     amount: MoneySchema,
@@ -95,6 +106,44 @@ export const ExpenseSchema = z
   })
   .openapi("Expense");
 export type Expense = z.infer<typeof ExpenseSchema>;
+
+export const ExpenseCreatedSchema = ExpenseSchema.extend({
+  possibleDuplicateOf: z.array(z.uuid()),
+}).openapi("ExpenseCreated");
+export type ExpenseCreated = z.infer<typeof ExpenseCreatedSchema>;
+
+// Mismo sobre que el resto de errores: los datos extra van en `error.details`.
+export const ExpenseChangedSchema = z
+  .object({
+    error: z.object({
+      code: z.literal("EXPENSE_CHANGED"),
+      message: z.string(),
+      details: z.object({ current: ExpenseSchema }),
+    }),
+  })
+  .openapi("ExpenseChanged");
+export type ExpenseChanged = z.infer<typeof ExpenseChangedSchema>;
+
+export const ExpenseDeletedSchema = z
+  .object({
+    error: z.object({
+      code: z.literal("EXPENSE_DELETED"),
+      message: z.string(),
+      details: z.object({ deletedBy: z.object({ name: z.string() }) }),
+    }),
+  })
+  .openapi("ExpenseDeleted");
+export type ExpenseDeleted = z.infer<typeof ExpenseDeletedSchema>;
+
+export const TripRatesSchema = z
+  .object({
+    currency: CurrencySchema,
+    date: z.iso.date(),
+    // Moneda del viaje por unidad mayor de cada divisa: decimal en texto, 12 decimales.
+    rates: z.partialRecord(z.enum(CURRENCIES), z.string()),
+  })
+  .openapi("TripRates");
+export type TripRates = z.infer<typeof TripRatesSchema>;
 
 export const ExpenseListSchema = z
   .object({ expenses: z.array(ExpenseSchema) })
@@ -121,6 +170,7 @@ export const SettlementSchema = z
     to: z.uuid(),
     amount: MoneySchema,
     method: SettlementMethodSchema,
+    recordedAt: z.iso.datetime(),
     createdBy: PersonRefSchema,
     createdAt: z.iso.datetime(),
   })
@@ -133,9 +183,16 @@ export const SettlementInputSchema = z
     to: z.uuid(),
     amountMinor: z.number().int().min(1).max(MAX_INPUT_MINOR),
     method: SettlementMethodSchema,
+    id: z.uuid().optional(),
+    recordedAt: z.iso.datetime().optional(),
   })
   .openapi("SettlementInput");
 export type SettlementInput = z.infer<typeof SettlementInputSchema>;
+
+export const SettlementCreatedSchema = SettlementSchema.extend({
+  possibleDuplicateOf: z.array(z.uuid()),
+}).openapi("SettlementCreated");
+export type SettlementCreated = z.infer<typeof SettlementCreatedSchema>;
 
 export const BalancesSchema = z
   .object({
@@ -185,6 +242,10 @@ export type ReceiptReading = z.infer<typeof ReceiptReadingSchema>;
 /** Zona IANA del dispositivo: la API la valida y responde 400 VALIDATION si no existe. */
 export const ExpensesSummaryQuerySchema = z.object({ tz: z.string().min(1).max(64) });
 
+export const ExpenseDeleteQuerySchema = z.object({
+  baseVersion: z.coerce.number().int().min(1).optional(),
+});
+
 const TripParamsSchema = z.object({ tripId: z.uuid() });
 const ExpenseParamsSchema = z.object({ tripId: z.uuid(), expenseId: z.uuid() });
 const SettlementParamsSchema = z.object({ tripId: z.uuid(), settlementId: z.uuid() });
@@ -197,6 +258,10 @@ const forbidden = { content: errorContent, description: "Miembro sin permiso" };
 const notFound = { content: errorContent, description: "No existe o no eres miembro" };
 const json = <T extends z.ZodType>(schema: T) => ({ "application/json": { schema } });
 const body = <T extends z.ZodType>(schema: T) => ({ content: json(schema), required: true });
+const idConflict = {
+  content: errorContent,
+  description: "ID_CONFLICT: el id ya existe con otro contenido, otro autor u otro viaje",
+};
 const saveErrors = {
   422: {
     content: errorContent,
@@ -251,11 +316,15 @@ export const createExpenseRoute = createRoute({
   security: bearer,
   request: { params: TripParamsSchema, body: body(ExpenseInputSchema) },
   responses: {
-    201: { content: json(ExpenseSchema), description: "Gasto creado" },
+    201: {
+      content: json(ExpenseCreatedSchema),
+      description: "Gasto creado (o ya creado con ese id)",
+    },
     400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+    409: idConflict,
     ...saveErrors,
   },
 });
@@ -277,13 +346,21 @@ export const updateExpenseRoute = createRoute({
   method: "put",
   path: "/v1/viajes/{tripId}/gastos/{expenseId}",
   security: bearer,
-  request: { params: ExpenseParamsSchema, body: body(ExpenseInputSchema) },
+  request: { params: ExpenseParamsSchema, body: body(ExpenseUpdateInputSchema) },
   responses: {
     200: { content: json(ExpenseSchema), description: "Gasto actualizado" },
     400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+    409: {
+      content: json(ExpenseChangedSchema),
+      description: "EXPENSE_CHANGED: baseVersion distinta de la actual",
+    },
+    410: {
+      content: json(ExpenseDeletedSchema),
+      description: "EXPENSE_DELETED: el gasto ya se borró",
+    },
     ...saveErrors,
   },
 });
@@ -292,13 +369,21 @@ export const deleteExpenseRoute = createRoute({
   method: "delete",
   path: "/v1/viajes/{tripId}/gastos/{expenseId}",
   security: bearer,
-  request: { params: ExpenseParamsSchema },
+  request: { params: ExpenseParamsSchema, query: ExpenseDeleteQuerySchema },
   responses: {
     204: { description: "Gasto eliminado" },
     400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+    409: {
+      content: json(ExpenseChangedSchema),
+      description: "EXPENSE_CHANGED: baseVersion distinta de la actual",
+    },
+    410: {
+      content: json(ExpenseDeletedSchema),
+      description: "EXPENSE_DELETED: el gasto ya se borró",
+    },
   },
 });
 
@@ -321,11 +406,15 @@ export const createSettlementRoute = createRoute({
   security: bearer,
   request: { params: TripParamsSchema, body: body(SettlementInputSchema) },
   responses: {
-    201: { content: json(SettlementSchema), description: "Pago registrado" },
+    201: {
+      content: json(SettlementCreatedSchema),
+      description: "Pago registrado (o ya registrado con ese id)",
+    },
     400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+    409: idConflict,
     422: { content: errorContent, description: "PARTICIPANT_NOT_ACTIVE" },
   },
 });
@@ -336,11 +425,29 @@ export const deleteSettlementRoute = createRoute({
   security: bearer,
   request: { params: SettlementParamsSchema },
   responses: {
-    204: { description: "Pago deshecho" },
+    // Idempotente: también 204 si el pago ya no existe. 404 solo para quien no es miembro.
+    204: { description: "Pago deshecho (o ya no existía)" },
     400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+  },
+});
+
+export const getTripRatesRoute = createRoute({
+  method: "get",
+  path: "/v1/viajes/{tripId}/tipos",
+  security: bearer,
+  request: { params: TripParamsSchema },
+  responses: {
+    200: {
+      content: json(TripRatesSchema),
+      description: "Tipos de cambio al viaje, para calcular sin red",
+    },
+    400: invalid,
+    401: unauthenticated,
+    404: notFound,
+    503: { content: errorContent, description: "RATES_UNAVAILABLE" },
   },
 });
 
