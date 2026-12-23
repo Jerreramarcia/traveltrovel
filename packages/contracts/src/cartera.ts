@@ -1,16 +1,15 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ErrorResponseSchema } from "./errors.js";
 import { PositiveMoneySchema } from "./gastos.js";
-import { StopTimeSchema } from "./schemas.js";
-
-export const BOOKING_KINDS = ["flight", "lodging", "transport", "activity", "other"] as const;
-export const BOOKING_VISIBILITIES = ["group", "private"] as const;
-export const BOOKING_CODE_FORMATS = ["qr", "aztec", "pdf417", "other"] as const;
-// Tipos que acepta el servidor para los ficheros de una reserva (se comprueba la cabecera real).
-export const BOOKING_FILE_TYPES = ["image/jpeg", "image/png", "application/pdf"] as const;
-// Topes: los aplica la API, no zod.
-export const BOOKING_FILE_MAX_BYTES = 10_485_760;
-export const BOOKING_MAX_FILES = 5;
+// Las constantes viven en schemas.ts (zod puro) para que la app las importe; la raíz del paquete
+// las sigue exportando desde allí.
+import {
+  BOOKING_CODE_FORMATS,
+  BOOKING_FILE_TYPES,
+  BOOKING_KINDS,
+  BOOKING_VISIBILITIES,
+  StopTimeSchema,
+} from "./schemas.js";
 
 export const BookingKindSchema = z.enum(BOOKING_KINDS).openapi("BookingKind");
 export type BookingKind = z.infer<typeof BookingKindSchema>;
