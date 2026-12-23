@@ -65,4 +65,25 @@ describe("TripsCacheReset", () => {
     expect(screen.queryByText("Viaje de A")).toBeNull();
     expect(client.getQueryData(["viajes"])).toBeUndefined();
   });
+
+  it("forgets the group data (guests' contacts, invitation links) when the account changes", async () => {
+    installFakeApi({});
+    await sessionStore.clear();
+    await sessionStore.save(userA);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["grupo", "trip-1", "viajeros"], { members: [{ contact: "600 000 000" }] });
+    client.setQueryData(["grupo", "trip-1", "invitaciones"], { link: { url: "https://x/i/t" } });
+    await render(
+      <QueryClientProvider client={client}>
+        <SessionProvider>
+          <TripsCacheReset />
+        </SessionProvider>
+      </QueryClientProvider>,
+    );
+    await act(async () => {
+      await sessionStore.clear();
+    });
+    expect(client.getQueryData(["grupo", "trip-1", "viajeros"])).toBeUndefined();
+    expect(client.getQueryData(["grupo", "trip-1", "invitaciones"])).toBeUndefined();
+  });
 });
