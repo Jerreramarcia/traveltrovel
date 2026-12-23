@@ -137,4 +137,8 @@ Menores que salieron en las revisiones y se dejaron fuera a propósito.
 
 ## Tests
 
-Resultado de la verificación completa: ver el informe de la tarea 16 (se rellena al cerrar).
+- [x] `pnpm test` en verde: `@app/api` 647, `@app/mobile` 498 (77 suites), `@app/ui` 95 (17 suites), `@app/contracts` 60, `@app/web` 14, `@app/shared` 32, `@app/boundaries` 18.
+- [x] `pnpm typecheck`, `pnpm lint`, `pnpm boundaries` (639 módulos), `pnpm format:check` y `pnpm build` en verde.
+- [x] `pnpm --filter @app/api test:int` contra un Postgres desechable de Docker (tras migrar): 103 pasan, 1 omitido.
+- [x] `check:maqueta` tras `build`: ni la cadena centinela ni 117 literales de la maqueta aparecen en el bundle.
+- [x] `lint:maestro`: 3 flujos correctos.
