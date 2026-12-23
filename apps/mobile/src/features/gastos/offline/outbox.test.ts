@@ -166,3 +166,67 @@ describe("almacén", () => {
     expect(await kv().getItem(outboxKey(ME))).toBeNull();
   });
 });
+
+describe("enqueue: un cambio que puede estar ya en el servidor (attempted) no se anula", () => {
+  const attempted = (entry: NewOutboxEntry): NewOutboxEntry => ({ ...entry, attempted: true });
+  const shape = async () =>
+    (await readOutbox(ME)).map((entry) => [entry.kind, entry.baseVersion, entry.attempted]);
+
+  it("crear (enviado sin respuesta) + borrar: quedan los dos, en orden", async () => {
+    await enqueue(ME, attempted(create("Cena")));
+    await enqueue(ME, remove(1));
+    expect(await shape()).toEqual([
+      ["createExpense", undefined, true],
+      ["deleteExpense", 1, undefined],
+    ]);
+  });
+
+  it("registrar (enviado sin respuesta) + deshacer: quedan los dos, en orden", async () => {
+    await enqueue(ME, {
+      tripId: TRIP_ID,
+      kind: "recordSettlement",
+      targetId: SETTLEMENT,
+      payload: { from: ANA_ID, to: ME_ID, amountMinor: 500, method: "cash" },
+      attempted: true,
+    });
+    await enqueue(ME, { tripId: TRIP_ID, kind: "undoSettlement", targetId: SETTLEMENT });
+    expect((await readOutbox(ME)).map((entry) => entry.kind)).toEqual([
+      "recordSettlement",
+      "undoSettlement",
+    ]);
+  });
+
+  it("editar (enviado sin respuesta) + editar o borrar: van detrás, sin juntarse", async () => {
+    await enqueue(ME, attempted(update("Cena", 3)));
+    await enqueue(ME, update("Cena en Gion", 3));
+    await enqueue(ME, remove(3));
+    expect(await shape()).toEqual([
+      ["updateExpense", 3, true],
+      ["deleteExpense", 3, undefined],
+    ]);
+  });
+
+  it("crear (enviado sin respuesta) + editar: sigue siendo un crear con lo último", async () => {
+    await enqueue(ME, attempted(create("Cena")));
+    await enqueue(ME, update("Cena en Gion", 1));
+    expect(await readOutbox(ME)).toMatchObject([
+      { kind: "createExpense", attempted: true, payload: input("Cena en Gion") },
+    ]);
+  });
+});
+
+describe("almacén que falla", () => {
+  type Writable = { setItem: jest.Mock };
+  const storage = () =>
+    jest.requireMock<{ Storage: Writable }>("expo-sqlite/kv-store").Storage.setItem;
+
+  it("si no se puede guardar, la memoria no cambia: lo leído es lo que hay en el disco", async () => {
+    await enqueue(ME, update("Cena", 3));
+    storage().mockImplementationOnce(() => Promise.reject(new Error("disco lleno")));
+    const taxi = { ...update("Taxi", 1), targetId: "0190a000-0000-7000-8000-0000000000ca" };
+    await expect(enqueue(ME, taxi)).rejects.toThrow("disco lleno");
+    expect(await readOutbox(ME)).toHaveLength(1);
+    forgetOutboxMemory();
+    expect(await readOutbox(ME)).toHaveLength(1);
+  });
+});

@@ -43,6 +43,12 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
+// La cola y la red de cada test se restablecen aunque el test falle a mitad.
+afterEach(async () => {
+  await setNetwork({ online: true });
+  await resetOutbox();
+});
+
 const base = `/v1/viajes/${TRIP_ID}`;
 
 function serve(extra: Record<string, () => Response | Promise<Response>> = {}) {
@@ -119,7 +125,6 @@ describe("DeleteExpenseScreen", () => {
   });
 
   it("deletes on the version it shows (baseVersion)", async () => {
-    await resetOutbox();
     const calls = serve({
       [`GET ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, expenseFixture({ version: 3 })),
       [`DELETE ${base}/gastos/${EXPENSE_ID}`]: () => reply(204),
@@ -134,7 +139,6 @@ describe("DeleteExpenseScreen", () => {
   });
 
   it("offline, the deletion waits in the queue and goes back to Gastos", async () => {
-    await resetOutbox();
     const calls = serve({
       [`GET ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, expenseFixture({ version: 3 })),
     });
@@ -149,11 +153,9 @@ describe("DeleteExpenseScreen", () => {
     expect(await outboxOf()).toMatchObject([
       { kind: "deleteExpense", targetId: EXPENSE_ID, baseVersion: 3, status: "pending" },
     ]);
-    await setNetwork({ online: true });
   });
 
   it("someone else changed it: says so and leaves it to review", async () => {
-    await resetOutbox();
     const current = expenseFixture({ version: 4, description: "Té de Ana" });
     serve({
       [`DELETE ${base}/gastos/${EXPENSE_ID}`]: () =>
@@ -172,7 +174,6 @@ describe("DeleteExpenseScreen", () => {
   });
 
   it("if someone else already deleted it (410), it is gone as wanted: back to Gastos", async () => {
-    await resetOutbox();
     serve({
       [`DELETE ${base}/gastos/${EXPENSE_ID}`]: () =>
         reply(410, {

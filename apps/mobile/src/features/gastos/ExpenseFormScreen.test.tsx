@@ -403,6 +403,7 @@ describe("ExpenseFormScreen · offline and conflicts", () => {
   });
   afterEach(async () => {
     await setNetwork({ online: true });
+    await resetOutbox();
   });
 
   it("a new expense goes with an id chosen by the phone (UUID v7)", async () => {

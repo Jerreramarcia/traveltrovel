@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ApiResult } from "../../../lib/apiResult";
 import { sessionStore } from "../../../lib/session";
+import { type Travelers, travelersQueryKey } from "../../grupo";
 import {
   createExpense,
   createSettlement,
@@ -37,6 +38,12 @@ export type Outcome =
 const isTransient = (status: number) =>
   status === 0 || status === 401 || status === 408 || status === 429 || status >= 500;
 
+/**
+ * Veces seguidas que un cambio puede fallar por el servidor (5xx, 429, 408) antes de pasar a
+ * «Cambios por revisar» como rechazado: un cambio nunca bloquea la cola para siempre.
+ */
+export const MAX_TRANSIENT_FAILURES = 5;
+
 export function classify(result: ApiResult<unknown>): Outcome {
   if (result.ok) {
     const duplicates = (result.data as { possibleDuplicateOf?: unknown } | undefined)
@@ -46,6 +53,11 @@ export function classify(result: ApiResult<unknown>): Outcome {
       data: result.data,
       duplicates: Array.isArray(duplicates) ? (duplicates as string[]) : [],
     };
+  }
+  // Sin tipo de cambio para esa divisa o fecha: puede no llegar nunca. La persona decide (p. ej.
+  // escribir lo que le cobraron).
+  if (result.status === 503 && result.code === "RATES_UNAVAILABLE") {
+    return { type: "review", review: { reason: "rejected", status: 503, code: result.code } };
   }
   if (isTransient(result.status)) return { type: "wait", status: result.status };
   const details = result.details ?? {};
@@ -105,8 +117,81 @@ export type SyncOptions = {
   isActive?: () => boolean;
 };
 
+/** ¿`current` es lo que pide `input`? (una edición propia que ya llegó). */
+function sameAsInput(current: Expense, input: ExpenseInput): boolean {
+  const split = (mode: string, parts: string[]) => JSON.stringify([mode, [...parts].sort()]);
+  const asked =
+    input.split.mode === "equal"
+      ? split("equal", input.split.participants)
+      : split(
+          "exact",
+          input.split.shares.map((s) => `${s.participantId}:${String(s.amountMinor)}`),
+        );
+  const stored =
+    current.splitMode === "equal"
+      ? split(
+          "equal",
+          current.shares.map((s) => s.participantId),
+        )
+      : split(
+          "exact",
+          current.shares.map((s) => `${s.participantId}:${String(s.amount.amountMinor)}`),
+        );
+  return (
+    current.description === input.description &&
+    current.category === input.category &&
+    current.amount.amountMinor === input.amount.amountMinor &&
+    current.amount.currency === input.amount.currency &&
+    Date.parse(current.spentAt) === Date.parse(input.spentAt) &&
+    current.paidBy.participantId === input.paidBy &&
+    current.stopId === input.stopId &&
+    (input.chargedMinor === undefined || current.converted.amountMinor === input.chargedMinor) &&
+    stored === asked
+  );
+}
+
+/** Tu nombre en el viaje (el de los viajeros guardados), o undefined. */
+function myNameIn(queryClient: QueryClient | undefined, tripId: string): string | undefined {
+  return queryClient
+    ?.getQueryData<Travelers>(travelersQueryKey(tripId))
+    ?.members.find((member) => member.isMe)?.name;
+}
+
+/**
+ * Un cambio que ya se mandó sin que llegara la respuesta (`attempted`) y que el servidor ya tiene:
+ * una edición cuya versión actual es justo lo que pedía, o un borrado que borraste tú. Su
+ * resultado es el de haberse aceptado.
+ */
+function ownLanded(
+  entry: OutboxEntry,
+  sent: OutboxEntry,
+  outcome: Outcome,
+  queryClient: QueryClient | undefined,
+): Outcome {
+  if (entry.attempted !== true || outcome.type !== "review") return outcome;
+  const { review } = outcome;
+  if (
+    sent.kind === "updateExpense" &&
+    review.reason === "changed" &&
+    sameAsInput(review.current, sent.payload as ExpenseInput)
+  ) {
+    return { type: "done", data: review.current, duplicates: [] };
+  }
+  if (sent.kind === "deleteExpense" && review.reason === "deleted") {
+    const me = myNameIn(queryClient, entry.tripId);
+    if (me !== undefined && review.deletedBy === me) {
+      return { type: "done", data: undefined, duplicates: [] };
+    }
+  }
+  return outcome;
+}
+
 /** Envía una entrada ya marcada como `sending`. Devuelve si la cola sigue. */
-async function deliver(profileId: string, entry: OutboxEntry): Promise<"next" | "stop"> {
+async function deliver(
+  profileId: string,
+  entry: OutboxEntry,
+  queryClient: QueryClient | undefined,
+): Promise<"next" | "stop"> {
   let sent: OutboxEntry = entry;
   let result = await sendEntry(entry);
   // Una creación propia que llegó al servidor sin que llegara su respuesta, y que la persona
@@ -122,12 +207,30 @@ async function deliver(profileId: string, entry: OutboxEntry): Promise<"next" | 
     await updateOutboxEntry(profileId, entry.seq, { kind: "updateExpense", baseVersion: 1 });
     result = await sendEntry(sent);
   }
-  const outcome = classify(result);
+  const outcome = ownLanded(entry, sent, classify(result), queryClient);
   if (outcome.type === "wait") {
-    await updateOutboxEntry(profileId, entry.seq, {
-      status: "pending",
-      ...(outcome.status === 0 ? { attempted: true as const } : {}),
-    });
+    if (outcome.status === 0 || outcome.status === 401) {
+      // Sin red (o sin sesión) no cuenta como fallo: espera lo que haga falta.
+      await updateOutboxEntry(profileId, entry.seq, {
+        status: "pending",
+        ...(outcome.status === 0 ? { attempted: true as const } : {}),
+      });
+      return "stop";
+    }
+    const failures = (entry.failures ?? 0) + 1;
+    if (failures >= MAX_TRANSIENT_FAILURES) {
+      await updateOutboxEntry(profileId, entry.seq, {
+        status: "review",
+        failures,
+        review: {
+          reason: "rejected",
+          status: outcome.status,
+          code: result.ok ? "" : (result.code ?? ""),
+        },
+      });
+      return "next";
+    }
+    await updateOutboxEntry(profileId, entry.seq, { status: "pending", failures });
     return "stop";
   }
   if (outcome.type === "review") {
@@ -171,7 +274,19 @@ async function run(profileId: string, { queryClient, isActive }: SyncOptions): P
     if (session?.user.id !== profileId) break;
     const entry = await claimNext(profileId);
     if (entry === null) break;
-    const next = await deliver(profileId, entry);
+    let next: "next" | "stop" | undefined;
+    try {
+      next = await deliver(profileId, entry, queryClient);
+    } finally {
+      // Algo falló a mitad (p. ej. el almacén): nunca se queda «enviando». Puede haber llegado.
+      if (next === undefined) {
+        await updateOutboxEntries(
+          profileId,
+          (other) => other.seq === entry.seq && other.status === "sending",
+          () => ({ status: "pending", attempted: true }),
+        ).catch(() => undefined);
+      }
+    }
     if (next === "stop") break;
     const deleted = touched.get(entry.tripId) ?? new Set<string>();
     if (entry.kind === "deleteExpense") deleted.add(entry.targetId);
@@ -191,9 +306,11 @@ const runs = new Map<string, Promise<void>>();
 
 /**
  * Envía la cola de una cuenta: en orden de `seq`, uno a uno. Un fallo de red (estado 0) o pasajero
- * para y deja el resto; 2xx quita la entrada (o la deja por revisar si puede ser repetida); 409
- * `EXPENSE_CHANGED`, 410 y los rechazos (403, 404, 409 `ID_CONFLICT`, validación) quedan por
- * revisar. Dos llamadas seguidas se encadenan: nunca se envía lo mismo dos veces a la vez.
+ * para y deja el resto; un fallo pasajero del servidor que se repite `MAX_TRANSIENT_FAILURES` veces
+ * pasa a revisión y deja seguir. 2xx quita la entrada (o la deja por revisar si puede ser
+ * repetida); 409 `EXPENSE_CHANGED`, 410, 503 `RATES_UNAVAILABLE` y los rechazos (403, 404, 409
+ * `ID_CONFLICT`, validación) quedan por revisar. Dos llamadas seguidas se encadenan: nunca se envía
+ * lo mismo dos veces a la vez.
  */
 export function syncOutbox(profileId: string, options: SyncOptions = {}): Promise<void> {
   const previous = runs.get(profileId) ?? Promise.resolve();

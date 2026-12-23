@@ -33,6 +33,12 @@ export type OutboxEntry = {
    * puede tenerlo ya. Una creación así que choca de id (`ID_CONFLICT`) se reenvía como edición.
    */
   attempted?: true;
+  /**
+   * Fallos pasajeros del servidor (5xx, 429, 408) seguidos al enviarla. Al llegar a
+   * `MAX_TRANSIENT_FAILURES` pasa a revisión: una entrada nunca bloquea la cola para siempre. Sin
+   * red no cuenta.
+   */
+  failures?: number;
 };
 
 export type NewOutboxEntry = Pick<OutboxEntry, "tripId" | "kind" | "targetId"> &
@@ -88,10 +94,11 @@ async function load(profileId: string): Promise<Stored> {
   return stored;
 }
 
+/** Primero el disco: si no se puede guardar, la memoria sigue igual que lo guardado. */
 async function save(profileId: string, stored: Stored): Promise<void> {
+  await kvStore.setItem(outboxKey(profileId), JSON.stringify(stored));
   memory.set(profileId, stored);
   notify();
-  await kvStore.setItem(outboxKey(profileId), JSON.stringify(stored));
 }
 
 /** Cambia la cola de una cuenta (`change` devuelve las entradas nuevas, o null si no cambia). */
@@ -150,6 +157,14 @@ function merged(entries: OutboxEntry[], entry: NewOutboxEntry): OutboxEntry[] | 
   if (previous === undefined) return null;
   const replace = (next: OutboxEntry | null) =>
     entries.flatMap((other) => (other === previous ? (next === null ? [] : [next]) : [other]));
+  if (previous.attempted === true) {
+    // Puede estar ya en el servidor: nunca se anula ni se cambia su base. Solo una creación
+    // absorbe una edición (si choca su id al reenviarla, se manda como edición de la versión 1);
+    // lo demás va detrás, y la versión que devuelva el servidor pasa a lo siguiente.
+    return entry.kind === "updateExpense" && previous.kind === "createExpense"
+      ? replace({ ...previous, payload: entry.payload })
+      : null;
+  }
   if (entry.kind === "updateExpense") {
     // crear + editar = crear con lo último; editar + editar = editar con la primera versión.
     if (previous.kind === "createExpense" || previous.kind === "updateExpense") {

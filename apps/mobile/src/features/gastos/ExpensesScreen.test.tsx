@@ -40,6 +40,12 @@ beforeEach(async () => {
   await setNetwork({ online: true });
 });
 
+// La cola y la red de cada test se restablecen aunque el test falle a mitad.
+afterEach(async () => {
+  await setNetwork({ online: true });
+  await resetOutbox();
+});
+
 const base = `/v1/viajes/${TRIP_ID}`;
 
 function serve(
@@ -191,6 +197,5 @@ describe("ExpensesScreen", () => {
     expect(screen.getByText("Comida · dividido entre 2 · Sin enviar")).toBeTruthy();
     // 35,00 + 10,90 + 60,00.
     expect(screen.getByText("105,90 €")).toBeTruthy();
-    await resetOutbox();
   });
 });

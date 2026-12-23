@@ -43,6 +43,12 @@ beforeEach(() => {
   share.mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
 });
 
+// La cola y la red de cada test se restablecen aunque el test falle a mitad.
+afterEach(async () => {
+  await setNetwork({ online: true });
+  await resetOutbox();
+});
+
 const base = `/v1/viajes/${TRIP_ID}`;
 
 function serve(
@@ -250,12 +256,9 @@ describe("BalancesScreen", () => {
     // medias; y Luis te pagó 10,00: debes 17,05 €.
     expect(screen.getByText("Debes 17,05 €")).toBeTruthy();
     expect(screen.getByText("Luis te pagó 10,00 €")).toBeTruthy();
-    await setNetwork({ online: true });
-    await resetOutbox();
   });
 
   it("without unsent changes there is no provisional mark", async () => {
-    await resetOutbox();
     serve();
     await renderApp(<BalancesScreen tripId={TRIP_ID} />);
     expect(await screen.findByText("Total del viaje")).toBeTruthy();

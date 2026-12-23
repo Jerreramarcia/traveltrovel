@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { sessionStore } from "../../../lib/session";
 import { apiError, installFakeApi, reply, sessionFixture } from "../../../lib/testing";
-import { ANA_ID, expenseFixture, ME_ID, TRIP_ID } from "../testing";
+import { ANA_ID, expenseFixture, ME_ID, travelersFixture, TRIP_ID } from "../testing";
 import { balancesKey, expensesSummaryKey } from "../useExpenses";
 import {
   enqueue,
@@ -10,7 +10,8 @@ import {
   readOutbox,
   updateOutboxEntry,
 } from "./outbox";
-import { syncOutbox } from "./syncOutbox";
+import { MAX_TRANSIENT_FAILURES, syncOutbox } from "./syncOutbox";
+import { travelersQueryKey } from "../../grupo";
 
 // Enviar la cola al volver la red: en orden, uno a uno, y lo que el servidor no acepta queda por
 // revisar con su motivo. Nunca se pierde ni se duplica un cambio sin que la persona lo sepa.
@@ -41,6 +42,30 @@ const input = (description: string) => ({
   stopId: null,
   split: { mode: "equal" as const, participants: [ME_ID, ANA_ID] },
 });
+/** El gasto B en el servidor, versión 3, con `input(description)` ya aplicado. */
+const landedEdit = (description: string) => {
+  const fixture = expenseFixture();
+  const share = (participantId: string) => ({
+    participantId,
+    name: participantId === ME_ID ? "Juanma" : "Ana",
+    active: true,
+    amount: { amountMinor: 2250, currency: "EUR" as const },
+    converted: { amountMinor: 2250, currency: "EUR" as const },
+  });
+  return expenseFixture({
+    id: B,
+    version: 3,
+    description,
+    category: "food",
+    amount: { amountMinor: 4500, currency: "EUR" },
+    converted: { amountMinor: 4500, currency: "EUR" },
+    spentAt: "2030-10-14T20:00:00.000Z",
+    paidBy: { ...fixture.paidBy, participantId: ME_ID },
+    stopId: null,
+    splitMode: "equal",
+    shares: [share(ME_ID), share(ANA_ID)],
+  });
+};
 const create = (targetId: string, description = "Cena"): NewOutboxEntry => ({
   tripId: TRIP_ID,
   kind: "createExpense",
@@ -195,7 +220,7 @@ describe("syncOutbox", () => {
     await enqueue(ME, create(A));
     await enqueue(ME, payment);
     const calls = installFakeApi({
-      [`POST ${base}/gastos`]: () => apiError(503, "RATES_UNAVAILABLE"),
+      [`POST ${base}/gastos`]: () => apiError(500, "INTERNAL"),
     });
     await syncOutbox(ME);
     expect(calls).toHaveLength(1);
@@ -266,5 +291,190 @@ describe("syncOutbox", () => {
     await syncOutbox(ME, { queryClient });
     expect(queryClient.getQueryState(balancesKey(TRIP_ID))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(expensesSummaryKey(TRIP_ID))?.isInvalidated).toBe(true);
+  });
+
+  it("sin tipo de cambio para ese gasto (503 RATES_UNAVAILABLE) queda rechazado y la cola sigue", async () => {
+    await enqueue(ME, create(A));
+    await enqueue(ME, payment);
+    installFakeApi({
+      [`POST ${base}/gastos`]: () => apiError(503, "RATES_UNAVAILABLE"),
+      [`POST ${base}/pagos`]: () => reply(201, { id: S, possibleDuplicateOf: [] }),
+    });
+    await syncOutbox(ME);
+    expect(await readOutbox(ME)).toMatchObject([
+      {
+        kind: "createExpense",
+        status: "review",
+        review: { reason: "rejected", status: 503, code: "RATES_UNAVAILABLE" },
+      },
+    ]);
+  });
+
+  it(`un fallo pasajero que se repite ${String(MAX_TRANSIENT_FAILURES)} veces deja de bloquear la cola`, async () => {
+    await enqueue(ME, create(A));
+    await enqueue(ME, payment);
+    const calls = installFakeApi({
+      [`POST ${base}/gastos`]: () => apiError(500, "INTERNAL"),
+      [`POST ${base}/pagos`]: () => reply(201, { id: S, possibleDuplicateOf: [] }),
+    });
+    for (let attempt = 1; attempt < MAX_TRANSIENT_FAILURES; attempt++) await syncOutbox(ME);
+    expect(await readOutbox(ME)).toMatchObject([
+      { kind: "createExpense", status: "pending", failures: MAX_TRANSIENT_FAILURES - 1 },
+      { kind: "recordSettlement", status: "pending" },
+    ]);
+    await syncOutbox(ME);
+    expect(await readOutbox(ME)).toMatchObject([
+      {
+        kind: "createExpense",
+        status: "review",
+        review: { reason: "rejected", status: 500, code: "INTERNAL" },
+      },
+    ]);
+    expect(calls.filter((call) => call.key === `POST ${base}/pagos`)).toHaveLength(1);
+  });
+
+  it("sin red no cuenta como fallo: la cola espera lo que haga falta", async () => {
+    await enqueue(ME, create(A));
+    installFakeApi({ [`POST ${base}/gastos`]: noNetwork });
+    for (let attempt = 0; attempt < MAX_TRANSIENT_FAILURES + 2; attempt++) await syncOutbox(ME);
+    const [entry] = await readOutbox(ME);
+    expect(entry?.status).toBe("pending");
+    expect(entry?.failures).toBeUndefined();
+  });
+
+  it("crear (se perdió la respuesta) y borrar sin red: manda el POST y luego el DELETE", async () => {
+    await enqueue(ME, create(A));
+    installFakeApi({ [`POST ${base}/gastos`]: noNetwork });
+    await syncOutbox(ME);
+    await enqueue(ME, { tripId: TRIP_ID, kind: "deleteExpense", targetId: A, baseVersion: 1 });
+    const calls = installFakeApi({
+      [`POST ${base}/gastos`]: created(A),
+      [`DELETE ${base}/gastos/${A}`]: () => reply(204),
+    });
+    await syncOutbox(ME);
+    expect(calls.map((call) => `${call.key}${call.search}`)).toEqual([
+      `POST ${base}/gastos`,
+      `DELETE ${base}/gastos/${A}?baseVersion=1`,
+    ]);
+    expect(await readOutbox(ME)).toEqual([]);
+  });
+
+  it("registrar (se perdió la respuesta) y deshacer sin red: manda el POST y luego el DELETE", async () => {
+    await enqueue(ME, payment);
+    installFakeApi({ [`POST ${base}/pagos`]: noNetwork });
+    await syncOutbox(ME);
+    await enqueue(ME, { tripId: TRIP_ID, kind: "undoSettlement", targetId: S });
+    const calls = installFakeApi({
+      [`POST ${base}/pagos`]: () => reply(201, { id: S, possibleDuplicateOf: [] }),
+      [`DELETE ${base}/pagos/${S}`]: () => reply(204),
+    });
+    await syncOutbox(ME);
+    expect(calls.map((call) => call.key)).toEqual([
+      `POST ${base}/pagos`,
+      `DELETE ${base}/pagos/${S}`,
+    ]);
+    expect(await readOutbox(ME)).toEqual([]);
+  });
+
+  it("editar (llegó sin respuesta) y volver a editar: la primera ya está; la segunda parte de ella", async () => {
+    await enqueue(ME, update(B, "Taxi", 2));
+    installFakeApi({ [`PUT ${base}/gastos/${B}`]: noNetwork });
+    await syncOutbox(ME);
+    await enqueue(ME, update(B, "Taxi al templo", 2));
+    // El servidor ya tiene la primera edición (versión 3), hecha por ti.
+    const landed = landedEdit("Taxi");
+    const calls = installFakeApi({
+      [`PUT ${base}/gastos/${B}`]: (() => {
+        let first = true;
+        return () => {
+          if (!first) return reply(200, { ...landed, version: 4 });
+          first = false;
+          return reply(409, {
+            error: { code: "EXPENSE_CHANGED", message: "", details: { current: landed } },
+          });
+        };
+      })(),
+    });
+    await syncOutbox(ME);
+    expect(calls.map((call) => call.body)).toEqual([
+      expect.objectContaining({ description: "Taxi", baseVersion: 2 }),
+      expect.objectContaining({ description: "Taxi al templo", baseVersion: 3 }),
+    ]);
+    expect(await readOutbox(ME)).toEqual([]);
+  });
+
+  it("editar (enviado sin respuesta) y 409 con otra cosa: queda por revisar", async () => {
+    await enqueue(ME, update(B, "Taxi", 2));
+    installFakeApi({ [`PUT ${base}/gastos/${B}`]: noNetwork });
+    await syncOutbox(ME);
+    const theirs = landedEdit("Taxi de Ana");
+    installFakeApi({
+      [`PUT ${base}/gastos/${B}`]: () =>
+        reply(409, {
+          error: { code: "EXPENSE_CHANGED", message: "", details: { current: theirs } },
+        }),
+    });
+    await syncOutbox(ME);
+    expect(await readOutbox(ME)).toMatchObject([
+      { status: "review", review: { reason: "changed", current: theirs } },
+    ]);
+  });
+
+  describe("borrar (se perdió la respuesta) y 410 al reenviarlo", () => {
+    const deletedBy = (name: string) => () =>
+      reply(410, {
+        error: { code: "EXPENSE_DELETED", message: "", details: { deletedBy: { name } } },
+      });
+    const withMe = () => {
+      const queryClient = new QueryClient();
+      queryClient.setQueryData(travelersQueryKey(TRIP_ID), travelersFixture());
+      return queryClient;
+    };
+
+    it("si lo borraste tú (tu borrado llegó), está hecho", async () => {
+      await enqueue(ME, { tripId: TRIP_ID, kind: "deleteExpense", targetId: B, baseVersion: 2 });
+      installFakeApi({ [`DELETE ${base}/gastos/${B}`]: noNetwork });
+      await syncOutbox(ME);
+      installFakeApi({ [`DELETE ${base}/gastos/${B}`]: deletedBy("Juanma") });
+      await syncOutbox(ME, { queryClient: withMe() });
+      expect(await readOutbox(ME)).toEqual([]);
+    });
+
+    it("si lo borró otra persona, queda por revisar", async () => {
+      await enqueue(ME, { tripId: TRIP_ID, kind: "deleteExpense", targetId: B, baseVersion: 2 });
+      installFakeApi({ [`DELETE ${base}/gastos/${B}`]: noNetwork });
+      await syncOutbox(ME);
+      installFakeApi({ [`DELETE ${base}/gastos/${B}`]: deletedBy("Ana") });
+      await syncOutbox(ME, { queryClient: withMe() });
+      expect(await readOutbox(ME)).toMatchObject([
+        { status: "review", review: { reason: "deleted", deletedBy: "Ana" } },
+      ]);
+    });
+
+    it("un borrado nunca enviado con 410 queda por revisar aunque el nombre coincida", async () => {
+      await enqueue(ME, { tripId: TRIP_ID, kind: "deleteExpense", targetId: B, baseVersion: 2 });
+      installFakeApi({ [`DELETE ${base}/gastos/${B}`]: deletedBy("Juanma") });
+      await syncOutbox(ME, { queryClient: withMe() });
+      expect(await readOutbox(ME)).toMatchObject([{ review: { reason: "deleted" } }]);
+    });
+  });
+
+  it("si algo falla tras enviar (el almacén no guarda), la entrada vuelve a pendiente, nunca se queda «enviando»", async () => {
+    await enqueue(ME, payment);
+    const setItem = jest.requireMock<{ Storage: { setItem: jest.Mock } }>("expo-sqlite/kv-store")
+      .Storage.setItem;
+    const original = setItem.getMockImplementation();
+    if (original === undefined) throw new Error("almacén falso sin implementación");
+    // Marcar «enviando» se guarda; quitarla tras el 201, no.
+    setItem
+      .mockImplementationOnce(original)
+      .mockImplementationOnce(() => Promise.reject(new Error("disco lleno")));
+    installFakeApi({
+      [`POST ${base}/pagos`]: () => reply(201, { id: S, possibleDuplicateOf: [] }),
+    });
+    await syncOutbox(ME);
+    expect(await readOutbox(ME)).toMatchObject([{ status: "pending", attempted: true }]);
+    forgetOutboxMemory();
+    expect(await readOutbox(ME)).toMatchObject([{ status: "pending" }]);
   });
 });

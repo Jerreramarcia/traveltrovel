@@ -44,6 +44,12 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
+// La cola y la red de cada test se restablecen aunque el test falle a mitad.
+afterEach(async () => {
+  await setNetwork({ online: true });
+  await resetOutbox();
+});
+
 const base = `/v1/viajes/${TRIP_ID}`;
 
 function serve(
@@ -183,7 +189,6 @@ describe("SettleScreen", () => {
   });
 
   it("offline, the payment waits in the queue and «Pago registrado» opens", async () => {
-    await resetOutbox();
     const calls = serve();
     await renderApp(<SettleScreen tripId={TRIP_ID} from={ANA_ID} to={ME_ID} />);
     const button = await screen.findByRole("button", { name: "Marcar como pagado" });
@@ -202,6 +207,5 @@ describe("SettleScreen", () => {
         payload: { from: ANA_ID, to: ME_ID, amountMinor: 913, method: "cash" },
       },
     ]);
-    await setNetwork({ online: true });
   });
 });
