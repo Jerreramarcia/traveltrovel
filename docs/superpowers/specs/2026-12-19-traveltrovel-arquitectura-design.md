@@ -288,10 +288,10 @@ apps/mobile/
 | 1 | Cuenta | `identidad`, `perfil`, `soporte-legal`, correo de `notificaciones` | 24–28, 47–49, 81, 83–84, 88–93, 108–113, 123–126 | registro, login con correo, Apple y Google, verificación, recuperación, perfil, ajustes, borrar cuenta y descargar datos funcionan de principio a fin |
 | 2 | Mis viajes | `viajes`, `lugares` | 1–3, 16–17, 20, 40, 44, 52, 69, 71, 76, 78, 96, 106–107, 142–143 | crear un viaje con itinerario; Timeline y Hoy en la zona horaria del destino |
 | 2b | Retoque visual | componentes de `@app/ui` sacados de los bocetos (cabeceras, tarjetas, pestañas, etiquetas, iconos, listas); sin funcionalidad nueva | los de las fases 0–2 | cada pantalla existente se parece a su boceto (captura junto al boceto) y el usuario lo aprueba en el iPhone; desde la fase 3, cada pantalla nueva se hace fiel al boceto |
-| 3 | Grupo | `grupo`, tiempo real, deep links, web mínima, push | 21, 39, 70, 72, 77, 85–87, 145 | invitas a alguien, con o sin cuenta, y ves sus cambios en vivo |
+| 3 | Grupo | `grupo`, notificaciones dentro de la app, enlaces de invitación con web mínima (diseño: `docs/superpowers/specs/2026-12-22-fase-3-grupo-design.md`) | 21, 39, 44, 70, 72, 77, 85–87, 145 | invitas a alguien, con o sin cuenta, y ves sus cambios al recargar |
 | 4 | Gastos | `gastos` | 4, 22–23, 45–46, 79, 117, 144 | saldos correctos con varias divisas, liquidación y escaneo de ticket |
 | 5 | Cartera, fotos y sin conexión | `cartera`, `medios`, modo sin conexión | 7, 19, 65, 115–116, 118, 135, 141 | un viaje entero funciona sin red y se sincroniza al volver |
-| — | **Hito: beta cerrada** [propuesta] | nombre definitivo, identificador de la app y dominio; Apple Developer y Google Play Console (primer gasto); TestFlight y prueba interna de Google Play; política de privacidad publicada | — | personas reales usan la app en viajes reales y hay una lista priorizada de lo que aprendimos |
+| — | **Hito: beta cerrada** [propuesta] | nombre definitivo, identificador de la app y dominio; Apple Developer y Google Play Console (primer gasto); TestFlight y prueba interna de Google Play; política de privacidad publicada; notificaciones push con build propia, dominio con enlaces universales y tiempo real si hace falta (aplazados de la fase 3 por coste cero) | — | personas reales usan la app en viajes reales y hay una lista priorizada de lo que aprendimos |
 | 6 | Planes gratis | `planes`, `comunidad`, `guardados` | 5–6, 8–11, 29, 33–38, 41, 43, 59–63, 80, 95, 99–105, 121–122, 133–134, 136–140 | publicar, revisar, descubrir, buscar, guardar, usar un plan en un viaje, reseñar y moderar |
 | 7 | Planificar | `planificar`, importar reservas | 12–15, 18, 120 | destinos y fechas, afiliados de vuelos y alojamiento, importar desde correo o PDF |
 | 8 | Creadores y cobros | `creadores` | 30, 55–58, 74–75 | un creador da de alta su cuenta de cobros (Stripe Connect), ve su panel y retira dinero |
@@ -310,7 +310,7 @@ Las pantallas de estado genéricas (53–54, 98) y los permisos (64, 90) se cons
 Se decide en el diseño corto de cada fase, sin volver a este documento salvo que contradiga algo de aquí:
 - Fase 0: proveedor de Postgres, hosting de la API, versiones concretas (Node LTS vigente, Expo SDK), y cómo se generan y publican el contrato y el cliente.
 - Fase 1: proveedor de auth (candidata Better Auth), proveedor de correo, gestión de sesiones y tokens en el móvil. Riesgo conocido: el plan gratuito de Workers limita el procesador a unos 10 ms por petición, y cifrar contraseñas puede pasarse. Salidas: ajustar los parámetros de cifrado dentro de lo seguro, plan de pago de Workers (unos 5 USD/mes) o mover la API a Node.
-- Fase 3: tecnología de tiempo real, servicio de push, dominio y web mínima para los enlaces.
+- Fase 3: decidido en su diseño. Tiempo real y push aplazados a la beta por coste cero; web mínima en workers.dev.
 - Fase 4: proveedor de tipos de cambio y de OCR de tickets.
 - Fase 5: modelo de sincronización sin conexión y resolución de conflictos; proveedor de almacenamiento de ficheros.
 - Fase 6: herramienta interna de moderación; si basta la búsqueda de Postgres.

@@ -12,7 +12,9 @@ import { TripScreen, WithTrip } from "./ui";
 /** Timeline de un día: sus paradas con el traslado entre ellas y lo que cuesta, aproximado. */
 export function TimelineScreen({ tripId, dayNumber }: { tripId: string; dayNumber: number }) {
   return (
-    <WithTrip tripId={tripId}>{(trip) => <Timeline trip={trip} dayNumber={dayNumber} />}</WithTrip>
+    <WithTrip tripId={tripId} refreshable>
+      {(trip) => <Timeline trip={trip} dayNumber={dayNumber} />}
+    </WithTrip>
   );
 }
 

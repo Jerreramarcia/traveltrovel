@@ -13,6 +13,7 @@ const BASE_ENV = {
   DATABASE_URL: "postgresql://u:p@h/db",
   ENVIRONMENT: "staging",
   GEOCODER_URL: "https://nominatim.test",
+  INVITE_BASE_URL: "https://web.test/",
   ...AUTH_ENV,
 };
 
@@ -36,6 +37,8 @@ describe("loadConfig", () => {
       databaseUrl: "postgresql://u:p@h/db",
       sentryDsn: undefined,
       geocoderUrl: "https://nominatim.test",
+      inviteBaseUrl: "https://web.test",
+      corsOrigins: [],
       auth: {
         url: AUTH_ENV.NEON_AUTH_URL,
         jwksUrl: AUTH_ENV.NEON_AUTH_JWKS_URL,
@@ -69,6 +72,20 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...BASE_ENV, GEOCODER_URL: "no-es-url" })).toThrow(/GEOCODER_URL/);
   });
 
+  it("reads INVITE_BASE_URL without the trailing slash; https outside local", () => {
+    expect(loadConfig(BASE_ENV).inviteBaseUrl).toBe("https://web.test");
+    const withoutUrl: Record<string, string> = { ...BASE_ENV };
+    delete withoutUrl.INVITE_BASE_URL;
+    expect(() => loadConfig(withoutUrl)).toThrow(/INVITE_BASE_URL/);
+    expect(() => loadConfig({ ...BASE_ENV, INVITE_BASE_URL: "http://web.test" })).toThrow(
+      /INVITE_BASE_URL/,
+    );
+    const local = { ...BASE_ENV, ENVIRONMENT: "local", AUTH_ORIGIN: "http://localhost" };
+    expect(loadConfig({ ...local, INVITE_BASE_URL: "http://localhost:8788" }).inviteBaseUrl).toBe(
+      "http://localhost:8788",
+    );
+  });
+
   it("rejects a non-https auth URL", () => {
     expect(() => loadConfig({ ...BASE_ENV, NEON_AUTH_URL: "http://ep-x.neonauth.test" })).toThrow(
       /NEON_AUTH_URL/,
@@ -100,5 +117,22 @@ describe("loadConfig", () => {
     const bad = { ...BASE_ENV, AUTH_ADMIN_EMAIL: "no-es-correo-secreto", AUTH_ADMIN_PASSWORD: "" };
     expect(() => loadConfig(bad)).toThrow(/AUTH_ADMIN_EMAIL.*AUTH_ADMIN_PASSWORD/);
     expect(() => loadConfig(bad)).not.toThrow(/no-es-correo-secreto/);
+  });
+
+  it("reads CORS_ORIGINS as a comma-separated list, empty by default", () => {
+    expect(loadConfig(BASE_ENV).corsOrigins).toEqual([]);
+    expect(loadConfig({ ...BASE_ENV, CORS_ORIGINS: "" }).corsOrigins).toEqual([]);
+    expect(
+      loadConfig({ ...BASE_ENV, CORS_ORIGINS: "http://localhost:8081, http://a.test " })
+        .corsOrigins,
+    ).toEqual(["http://localhost:8081", "http://a.test"]);
+  });
+
+  it("fails to load in production when CORS_ORIGINS is not empty", () => {
+    const prod = { ...BASE_ENV, ENVIRONMENT: "production" };
+    expect(loadConfig({ ...prod, CORS_ORIGINS: "" }).corsOrigins).toEqual([]);
+    expect(() => loadConfig({ ...prod, CORS_ORIGINS: "http://localhost:8081" })).toThrow(
+      /CORS_ORIGINS/,
+    );
   });
 });

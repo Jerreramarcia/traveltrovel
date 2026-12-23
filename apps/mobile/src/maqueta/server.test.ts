@@ -4,10 +4,12 @@ import {
   fixtureProfile,
   fixtureSession,
   fixtureTrips,
+  INVITATION_TOKENS,
   KIOTO_STOP_IDS,
   LONG_ADDRESS,
   LONG_STOP_ID,
   LONG_TRIP_NAME,
+  PARTICIPANT_IDS,
   TRIP_IDS,
 } from "./fixtures";
 import type { Trip, TripSummary } from "./types";
@@ -46,6 +48,24 @@ const SessionSchema = contract("Session");
 const PlaceListSchema = contract("PlaceList");
 const PlaceResultSchema = contract("PlaceResult");
 const TravelSchema = contract("Travel");
+const TravelersSchema = contract("Travelers") as z.ZodType<{
+  members: { name: string; role: string; isMe: boolean }[];
+  pending: { inviteeName: string | null }[];
+}>;
+const TravelerSchema = contract("Traveler");
+const InvitationListSchema = contract("InvitationList");
+const InvitationPreviewSchema = contract("InvitationPreview");
+const AcceptedInvitationSchema = contract("AcceptedInvitation");
+const NotificationPageSchema = contract("NotificationPage") as z.ZodType<{
+  items: { read: boolean; tripId: string | null; createdAt: string }[];
+  nextCursor: string | null;
+}>;
+const UnreadCountSchema = contract("UnreadCount") as z.ZodType<{ count: number }>;
+const InvitationSchema = contract("Invitation") as z.ZodType<{
+  id: string;
+  url: string;
+  role: string;
+}>;
 
 function call(
   fetchFn: typeof fetch,
@@ -199,6 +219,113 @@ describe("maqueta", () => {
     for (const trip of fixtureTrips()) TripSchema.parse(trip);
     ProfileSchema.parse(fixtureProfile());
     SessionSchema.parse(fixtureSession());
+  });
+
+  it("Kioto tiene el grupo del boceto: tú, una viajera, alguien sin cuenta y un pendiente", async () => {
+    const { fetch } = installMaqueta();
+    const base = `/v1/viajes/${TRIP_IDS.kioto}`;
+    const travelers = TravelersSchema.parse(
+      await (await call(fetch, "GET", `${base}/viajeros`)).json(),
+    );
+    expect(travelers.members.map((m) => m.role)).toEqual(["organizer", "traveler", "guest"]);
+    expect(travelers.members[0]?.isMe).toBe(true);
+    expect(travelers.pending.map((p) => p.inviteeName)).toEqual(["Carlos"]);
+    InvitationListSchema.parse(await (await call(fetch, "GET", `${base}/invitaciones`)).json());
+  });
+
+  it("las rutas del grupo cambian el estado y responden con la forma del contrato", async () => {
+    const { fetch } = installMaqueta();
+    const base = `/v1/viajes/${TRIP_IDS.lisboa}`;
+    const link = InvitationSchema.parse(
+      await (await call(fetch, "PUT", `${base}/invitaciones/enlace`, { role: "viewer" })).json(),
+    );
+    expect(link.role).toBe("viewer");
+    expect(link.url).toMatch(/\/i\/[A-Za-z0-9_-]{22}$/);
+    const fresh = InvitationSchema.parse(
+      await (await call(fetch, "POST", `${base}/invitaciones/enlace/regenerar`)).json(),
+    );
+    expect(fresh.url).not.toBe(link.url);
+    const created = await call(fetch, "POST", `${base}/invitaciones`, {
+      inviteeName: "Carlos",
+      role: "traveler",
+    });
+    expect(created.status).toBe(201);
+    const invitation = InvitationSchema.parse(await created.json());
+    const guest = await call(fetch, "POST", `${base}/viajeros/sin-cuenta`, { name: "Luis" });
+    expect(guest.status).toBe(201);
+    const { participantId } = TravelerSchema.parse(await guest.json()) as { participantId: string };
+    let travelers = TravelersSchema.parse(
+      await (await call(fetch, "GET", `${base}/viajeros`)).json(),
+    );
+    expect(travelers.members.map((m) => m.name)).toContain("Luis");
+    expect(travelers.pending).toHaveLength(1);
+    expect((await call(fetch, "DELETE", `${base}/invitaciones/${invitation.id}`)).status).toBe(204);
+    expect((await call(fetch, "DELETE", `${base}/viajeros/${participantId}`)).status).toBe(204);
+    travelers = TravelersSchema.parse(await (await call(fetch, "GET", `${base}/viajeros`)).json());
+    expect(travelers.members.map((m) => m.name)).not.toContain("Luis");
+    expect(travelers.pending).toHaveLength(0);
+  });
+
+  it("salir del viaje lo quita de la lista y de su grupo", async () => {
+    const { fetch } = installMaqueta();
+    const base = `/v1/viajes/${TRIP_IDS.kioto}`;
+    const left = await call(fetch, "POST", `${base}/salir`, {
+      newOrganizerParticipantId: PARTICIPANT_IDS.ana,
+    });
+    expect(left.status).toBe(204);
+    expect((await call(fetch, "GET", base)).status).toBe(404);
+    const { trips } = TripListSchema.parse(await (await call(fetch, "GET", "/v1/viajes")).json());
+    expect(trips.map((trip) => trip.id)).not.toContain(TRIP_IDS.kioto);
+    expect((await call(fetch, "GET", `${base}/viajeros`)).status).toBe(404);
+  });
+
+  it("las invitaciones de ejemplo: válida, caducada y desconocida", async () => {
+    const { fetch } = installMaqueta();
+    const preview = await call(fetch, "GET", `/v1/invitaciones/${INVITATION_TOKENS.valida}`);
+    expect(preview.status).toBe(200);
+    expect(InvitationPreviewSchema.parse(await preview.json())).toMatchObject({
+      trip: { name: "Kioto" },
+    });
+    const accepted = await call(
+      fetch,
+      "POST",
+      `/v1/invitaciones/${INVITATION_TOKENS.valida}/aceptar`,
+    );
+    expect(AcceptedInvitationSchema.parse(await accepted.json())).toEqual({
+      tripId: TRIP_IDS.kioto,
+    });
+    const expired = await call(fetch, "GET", `/v1/invitaciones/${INVITATION_TOKENS.caducada}`);
+    expect(expired.status).toBe(410);
+    expect(ErrorResponseSchema.parse(await expired.json()).error.code).toBe("INVITATION_EXPIRED");
+    expect(
+      (await call(fetch, "POST", `/v1/invitaciones/${INVITATION_TOKENS.caducada}/aceptar`)).status,
+    ).toBe(410);
+    expect(
+      (await call(fetch, "GET", `/v1/invitaciones/${INVITATION_TOKENS.desconocida}`)).status,
+    ).toBe(404);
+    expect(
+      (await call(fetch, "POST", `/v1/invitaciones/${INVITATION_TOKENS.valida}/rechazar`)).status,
+    ).toBe(204);
+  });
+
+  it("los avisos de ejemplo: dos sin leer; marcarlos deja el contador a 0", async () => {
+    const { fetch } = installMaqueta();
+    const page = NotificationPageSchema.parse(
+      await (await call(fetch, "GET", "/v1/notificaciones")).json(),
+    );
+    expect(page.nextCursor).toBeNull();
+    expect(page.items.filter((n) => !n.read)).toHaveLength(2);
+    const unread = async () =>
+      UnreadCountSchema.parse(
+        await (await call(fetch, "GET", "/v1/notificaciones/sin-leer")).json(),
+      );
+    expect(await unread()).toEqual({ count: 2 });
+    // Con `upTo` solo hasta ese aviso: el más nuevo sigue sin leer.
+    const upTo = encodeURIComponent(page.items[1]?.createdAt ?? "");
+    expect((await call(fetch, "POST", `/v1/notificaciones/leidas?upTo=${upTo}`)).status).toBe(204);
+    expect(await unread()).toEqual({ count: 1 });
+    expect((await call(fetch, "POST", "/v1/notificaciones/leidas")).status).toBe(204);
+    expect(await unread()).toEqual({ count: 0 });
   });
 
   it("el arranque registra la cadena centinela", () => {

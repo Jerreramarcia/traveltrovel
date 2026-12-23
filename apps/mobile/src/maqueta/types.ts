@@ -18,3 +18,10 @@ export type StopCreate = NonNullable<
 export type StopPatch = NonNullable<
   paths["/v1/viajes/{tripId}/paradas/{stopId}"]["patch"]["requestBody"]
 >["content"]["application/json"];
+export type Travelers = Json<paths["/v1/viajes/{tripId}/viajeros"]["get"]["responses"][200]>;
+export type Traveler = Travelers["members"][number];
+export type Invitation = Json<
+  paths["/v1/viajes/{tripId}/invitaciones/enlace"]["put"]["responses"][200]
+>;
+export type NotificationPage = Json<paths["/v1/notificaciones"]["get"]["responses"][200]>;
+export type AppNotification = NotificationPage["items"][number];

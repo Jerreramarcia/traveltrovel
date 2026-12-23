@@ -15,7 +15,14 @@ jest.mock("expo-secure-store", () =>
     .secureStoreMock(),
 );
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 const tripRoute = `GET /v1/viajes/${TRIP_ID}`;
 

@@ -129,11 +129,12 @@ export class DrizzleTripRepository implements TripRepository {
     return rows[0] ? toTrip(rows[0]) : null;
   }
 
-  async listByOwner(ownerProfileId: string): Promise<Trip[]> {
+  async listByIds(ids: string[]): Promise<Trip[]> {
+    if (ids.length === 0) return [];
     const rows = await this.db
       .select()
       .from(trips)
-      .where(eq(trips.ownerProfileId, ownerProfileId))
+      .where(inArray(trips.id, ids))
       .orderBy(asc(trips.startDate), asc(trips.id));
     return rows.map(toTrip);
   }
@@ -157,12 +158,12 @@ export class DrizzleTripRepository implements TripRepository {
     return rows.length > 0;
   }
 
-  async deleteByOwner(ownerProfileId: string): Promise<number> {
+  async listIdsByOwner(ownerProfileId: string): Promise<string[]> {
     const rows = await this.db
-      .delete(trips)
-      .where(eq(trips.ownerProfileId, ownerProfileId))
-      .returning({ id: trips.id });
-    return rows.length;
+      .select({ id: trips.id })
+      .from(trips)
+      .where(eq(trips.ownerProfileId, ownerProfileId));
+    return rows.map((r) => r.id);
   }
 
   async getStops(tripId: string): Promise<Stop[]> {

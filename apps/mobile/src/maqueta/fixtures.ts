@@ -1,4 +1,14 @@
-import type { Place, Profile, Session, Stop, Travel, Trip } from "./types";
+import type {
+  AppNotification,
+  Invitation,
+  Place,
+  Profile,
+  Session,
+  Stop,
+  Travel,
+  Traveler,
+  Trip,
+} from "./types";
 import { PreferencesSchema } from "@app/contracts/schemas";
 
 // Datos de ejemplo de la maqueta (solo desarrollo web). Imitan los bocetos, no los copian.
@@ -158,6 +168,7 @@ export function buildTrip(seed: TripSeed, now: Date = new Date()): Trip {
     archived: seed.archived,
     dayCount,
     stopCount: days.reduce((sum, day) => sum + day.stops.length, 0),
+    myRole: "organizer",
     days,
   } satisfies Trip;
 }
@@ -310,3 +321,164 @@ export const KYOTO_SEARCH_RESULTS: Place[] = [
   KYOTO_PLACES.nishiki,
   KYOTO_PLACES.gion,
 ];
+
+/** URL base de los enlaces de invitación en local (`INVITE_BASE_URL`). */
+export const INVITE_BASE_URL = "http://localhost:8788";
+
+/** Grupo de un viaje en la maqueta: miembros, invitaciones personales pendientes y enlace. */
+export type GroupRecord = {
+  members: Traveler[];
+  pending: Invitation[];
+  link: Invitation | null;
+};
+
+export const PARTICIPANT_IDS = {
+  yo: "e1000000-0000-4000-8000-000000000001",
+  ana: "e1000000-0000-4000-8000-000000000002",
+  luis: "e1000000-0000-4000-8000-000000000003",
+} as const;
+export const INVITATION_IDS = {
+  enlace: "f1000000-0000-4000-8000-000000000001",
+  carlos: "f1000000-0000-4000-8000-000000000002",
+} as const;
+
+/** Tú como organizador: el único miembro de un viaje recién creado. */
+export function organizerOnly(name: string, participantId: string): Traveler {
+  return { participantId, name, role: "organizer", isMe: true, contact: null };
+}
+
+/**
+ * Invitaciones recibidas de ejemplo (`/invitacion/<token>`): la válida es el enlace general de
+ * Kioto; la caducada responde 410 y la desconocida 404. 22 caracteres, como los de verdad.
+ */
+export const INVITATION_TOKENS = {
+  valida: "k7x2Qm9LpA3vR8sT1wYz0B",
+  caducada: "caducadaQm9LpA3vR8sT1w",
+  desconocida: "desconocidaQm9LpA3vR8s",
+} as const;
+
+/** Quien invita en la vista previa de la maqueta (nombre de pila, como la API). */
+export const INVITER_FIRST_NAME = "Juanma";
+
+export function invitationUrl(token: string): string {
+  return `${INVITE_BASE_URL}/i/${token}`;
+}
+
+/**
+ * Kioto tiene el grupo del boceto 44: tú (organizadora), una viajera, una persona sin cuenta y
+ * una invitación personal pendiente, además del enlace general. Los demás viajes, solo tú.
+ */
+export function fixtureGroups(now: Date = new Date()): Map<string, GroupRecord> {
+  const me = fixtureProfile(now).name;
+  const expiresAt = new Date(now.getTime() + 7 * DAY_MS).toISOString();
+  const groups = new Map<string, GroupRecord>();
+  for (const id of Object.values(TRIP_IDS)) {
+    groups.set(id, { members: [organizerOnly(me, PARTICIPANT_IDS.yo)], pending: [], link: null });
+  }
+  groups.set(TRIP_IDS.kioto, {
+    members: [
+      organizerOnly(me, PARTICIPANT_IDS.yo),
+      {
+        participantId: PARTICIPANT_IDS.ana,
+        name: "Ana",
+        role: "traveler",
+        isMe: false,
+        contact: null,
+      },
+      {
+        participantId: PARTICIPANT_IDS.luis,
+        name: "Luis",
+        role: "guest",
+        isMe: false,
+        contact: null,
+      },
+    ],
+    pending: [
+      {
+        id: INVITATION_IDS.carlos,
+        kind: "personal",
+        role: "traveler",
+        inviteeName: "Carlos",
+        url: invitationUrl("Carlos7Hf2Kd9Lm3Np5Qr8"),
+        expiresAt,
+      },
+    ],
+    link: {
+      id: INVITATION_IDS.enlace,
+      kind: "link",
+      role: "traveler",
+      inviteeName: null,
+      url: invitationUrl(INVITATION_TOKENS.valida),
+      expiresAt,
+    },
+  });
+  return groups;
+}
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * Avisos de ejemplo (boceto 39, solo con avisos del grupo): dos sin leer de Kioto y otros ya
+ * leídos, uno de un viaje eliminado (no lleva a ningún sitio).
+ */
+export function fixtureNotifications(now: Date = new Date()): AppNotification[] {
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  const id = (n: number) => `a2000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const base = { tripId: TRIP_IDS.kioto, tripName: "Kioto", role: null };
+  return [
+    {
+      ...base,
+      id: id(1),
+      type: "member_joined",
+      actorName: "Ana",
+      createdAt: ago(20 * 60_000),
+      read: false,
+    },
+    {
+      ...base,
+      id: id(2),
+      type: "plan_changed",
+      actorName: "Ana",
+      createdAt: ago(2 * HOUR_MS),
+      read: false,
+    },
+    {
+      ...base,
+      id: id(3),
+      type: "invitation_declined",
+      actorName: "Carlos",
+      createdAt: ago(DAY_MS),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(4),
+      type: "member_left",
+      tripId: TRIP_IDS.oporto,
+      tripName: "Oporto",
+      actorName: "Pablo",
+      createdAt: ago(DAY_MS + HOUR_MS),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(5),
+      type: "trip_deleted",
+      tripId: null,
+      tripName: "Fin de semana en Sevilla",
+      actorName: "Ana",
+      createdAt: ago(2 * DAY_MS),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(6),
+      type: "organizer_changed",
+      tripId: TRIP_IDS.lisboa,
+      tripName: "Lisboa",
+      actorName: null,
+      createdAt: ago(3 * DAY_MS),
+      read: true,
+    },
+  ];
+}

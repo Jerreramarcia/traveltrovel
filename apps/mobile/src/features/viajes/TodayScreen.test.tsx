@@ -5,7 +5,7 @@ import { Linking } from "react-native";
 import "../../lib/i18n";
 import { apiError, installFakeApi, reply, type RecordedCall } from "../../lib/testing";
 import { openInMaps } from "./openInMaps";
-import { renderApp, stopFixture, TRIP_ID, tripWithStops } from "./testing";
+import { pullToRefresh, renderApp, stopFixture, TRIP_ID, tripWithStops } from "./testing";
 import { TodayScreen } from "./TodayScreen";
 
 jest.mock("../../lib/api");
@@ -31,7 +31,14 @@ const mockRouter = {
   dismissAll: jest.fn(),
   dismissTo: jest.fn(),
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 const PHONE_ZONE = process.env["TZ"];
 const permission = (granted: boolean, canAskAgain: boolean) => ({
@@ -360,6 +367,20 @@ describe("TodayScreen · privacidad", () => {
     expect(logged).not.toMatch(/35\.01|135\.76/);
     spies.forEach((spy) => {
       spy.mockRestore();
+    });
+  });
+});
+
+describe("TodayScreen · deslizar para recargar", () => {
+  it("pulling down requests the trip again", async () => {
+    at("2026-10-14T04:22:00Z");
+    const calls = installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await renderApp(<TodayScreen tripId={TRIP_ID} />);
+    await screen.findByText("Ahora · 13:22");
+    const before = calls.filter((c) => c.key === route).length;
+    await pullToRefresh();
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === route)).toHaveLength(before + 1);
     });
   });
 });

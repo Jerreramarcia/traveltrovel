@@ -1,5 +1,7 @@
 export { Button, type ButtonProps } from "./Button";
 export { Banner, type BannerProps } from "./Banner";
+export { CircleIconButton, type CircleIconButtonProps } from "./CircleIconButton";
+export { hitSlopTo44 } from "./hitSlop";
 export { Card, type CardProps } from "./Card";
 export { LargeTitle, type LargeTitleProps } from "./LargeTitle";
 export { ListRow, ListSection, type ListRowProps, type ListSectionProps } from "./ListRow";
@@ -18,6 +20,7 @@ export {
 } from "./TabBar";
 export { TripCard, type TripCardProps } from "./TripCard";
 export { IconBadge, type IconBadgeProps } from "./IconBadge";
+export { InfoList, type InfoListItem } from "./InfoList";
 export { Icon, type IconProps } from "./Icon";
 export { icons, type IconName, type IconShape } from "./icons";
 export {

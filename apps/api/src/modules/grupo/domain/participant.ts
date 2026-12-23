@@ -1,0 +1,16 @@
+export type ParticipantRole = "organizer" | "traveler" | "viewer" | "guest";
+/** Roles de quien tiene cuenta: «guest» es una persona sin cuenta. */
+export type MemberRole = Exclude<ParticipantRole, "guest">;
+
+export type Participant = {
+  id: string;
+  tripId: string;
+  /** `null` para las personas sin cuenta. */
+  profileId: string | null;
+  displayName: string;
+  contact: string | null;
+  role: ParticipantRole;
+  joinedAt: Date;
+  /** Quien sale conserva su fila con la fecha de baja. */
+  leftAt: Date | null;
+};

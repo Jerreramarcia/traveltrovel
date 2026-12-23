@@ -14,7 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { AuthScreen, Checkbox, FieldError, TextAction, TextField } from "../identidad";
+import { AuthScreen, Checkbox, FieldError, TextAction, TextField } from "../../ui";
 import type { ProfilePatch } from "./api";
 import { useSaveProfile } from "./useProfile";
 

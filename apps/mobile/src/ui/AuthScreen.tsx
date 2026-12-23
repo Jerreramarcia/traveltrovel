@@ -2,6 +2,7 @@ import {
   borderWidth,
   colors,
   controlHeight,
+  hitSlopTo44,
   IconBadge,
   type IconName,
   ScreenHeader,
@@ -9,12 +10,13 @@ import {
   spacing,
   typography,
 } from "@app/ui";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  type RefreshControlProps,
   ScrollView,
   StyleSheet,
   Text as NativeText,
@@ -36,8 +38,8 @@ type AuthScreenProps = {
   footer?: ReactNode;
   /** Icono en círculo sobre el título: pantallas de estado («Revisa tu correo»). */
   badge?: IconName;
-  /** Color del círculo: verde (por defecto) o rojo (eliminar). */
-  badgeTone?: "accent" | "danger";
+  /** Color del círculo: verde (por defecto), rojo (eliminar) u ocre (invitación caducada). */
+  badgeTone?: "accent" | "danger" | "warning";
   /** Con `badge`, `top` deja el contenido arriba (confirmaciones largas) en vez de centrarlo. */
   anchor?: "center" | "top";
   /** Acción de la fila superior, a la derecha (Editar). */
@@ -46,6 +48,8 @@ type AuthScreenProps = {
   titleSize?: "title" | "largeTitle" | "display";
   /** Separación entre los elementos del contenido. */
   gap?: number;
+  /** «Deslizar para recargar» del contenido que se desplaza. */
+  refreshControl?: ReactElement<RefreshControlProps>;
 };
 
 /** Marco común de las pantallas de acceso: título, subtítulo y contenido que se desplaza. */
@@ -64,6 +68,7 @@ export function AuthScreen({
   action,
   titleSize = "title",
   gap = spacing.lg,
+  refreshControl,
 }: AuthScreenProps) {
   const { t } = useTranslation();
   const centered = badge !== undefined;
@@ -87,6 +92,7 @@ export function AuthScreen({
       <ScrollView
         contentContainerStyle={centered && anchor === "center" ? styles.centered : undefined}
         keyboardShouldPersistTaps="handled"
+        {...(refreshControl === undefined ? {} : { refreshControl })}
         style={styles.flex}
       >
         {hero}
@@ -144,7 +150,7 @@ const actionTypography = {
 
 // Zona táctil vertical hasta los 44 mínimos, sin cambiar el aspecto del texto.
 export const actionHitSlop = (size: keyof typeof actionTypography) => {
-  const slop = Math.max(0, (controlHeight.min - actionTypography[size].lineHeight) / 2);
+  const slop = hitSlopTo44(actionTypography[size].lineHeight);
   return { top: slop, bottom: slop };
 };
 

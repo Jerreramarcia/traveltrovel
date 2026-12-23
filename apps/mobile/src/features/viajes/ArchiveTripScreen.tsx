@@ -1,8 +1,9 @@
-import { Button } from "@app/ui";
+import { Button, InfoList } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FieldError, InfoList, useGoBack } from "../identidad";
+import { FieldError } from "../../ui";
+import { useGoBack } from "../../navigation/useGoBack";
 import { TripScreen, WithTrip } from "./ui";
 import { useArchiveTrip } from "./useTrips";
 

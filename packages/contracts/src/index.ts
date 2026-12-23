@@ -6,3 +6,5 @@ export * from "./perfil.js";
 export * from "./legal.js";
 export * from "./lugares.js";
 export * from "./viajes.js";
+export * from "./grupo.js";
+export * from "./notificaciones.js";

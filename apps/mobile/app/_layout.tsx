@@ -16,7 +16,9 @@ import { AppState, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { appConfig } from "../src/config";
+import { InvitationMarkersReset } from "../src/features/grupo";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
+import { NotificationsCacheReset } from "../src/features/notificaciones";
 import { OnboardingGate } from "../src/features/perfil";
 import { createQueryClient, TripsCacheReset } from "../src/features/viajes";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
@@ -83,6 +85,8 @@ export default function RootLayout() {
               <UpdateGate currentVersion={currentVersion}>
                 <SessionProvider>
                   <TripsCacheReset />
+                  <NotificationsCacheReset />
+                  <InvitationMarkersReset />
                   <GoogleTermsGate>
                     <OnboardingGate>
                       <RootNavigator />

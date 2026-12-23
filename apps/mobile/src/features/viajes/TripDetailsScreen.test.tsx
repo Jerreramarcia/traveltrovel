@@ -1,7 +1,8 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { Text } from "react-native";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
-import { renderApp, TRIP_ID, tripFixture } from "./testing";
+import { pullToRefresh, renderApp, TRIP_ID, tripFixture } from "./testing";
 import { TripDetailsScreen } from "./TripDetailsScreen";
 
 jest.mock("../../lib/api");
@@ -11,7 +12,14 @@ jest.mock("expo-secure-store", () =>
     .secureStoreMock(),
 );
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -55,5 +63,62 @@ describe("TripDetailsScreen", () => {
     installFakeApi({});
     await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
     expect(await screen.findByText("Este viaje no existe")).toBeTruthy();
+  });
+});
+
+describe("TripDetailsScreen · deslizar para recargar", () => {
+  it("pulling down requests the trip again", async () => {
+    const calls = installFakeApi({ [trip]: () => reply(200, tripFixture()) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
+    await screen.findByText("Kioto");
+    const before = calls.filter((c) => c.key === trip).length;
+    await pullToRefresh();
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === trip)).toHaveLength(before + 1);
+    });
+  });
+});
+
+describe("TripDetailsScreen · roles y viajeros", () => {
+  it("paints the travellers section it receives between the dates and the actions", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture()) });
+    await renderApp(
+      <TripDetailsScreen tripId={TRIP_ID} travelersSection={<Text>Sección de viajeros</Text>} />,
+    );
+    expect(await screen.findByText("Sección de viajeros")).toBeTruthy();
+  });
+
+  it("puts «Salir del viaje» between Archivar and Eliminar for the organizer", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture()) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} leaveRow={<Text>Fila de salir</Text>} />);
+    await screen.findByText("Fila de salir");
+    const order = screen
+      .getAllByText(/Archivar viaje|Fila de salir|Eliminar viaje/)
+      .map((node) => node.props.children as string);
+    expect(order).toEqual(["Archivar viaje", "Fila de salir", "Eliminar viaje"]);
+  });
+
+  it("without archive and delete, «Salir del viaje» goes alone in its group", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture({ myRole: "viewer" })) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} leaveRow={<Text>Fila de salir</Text>} />);
+    expect(await screen.findByText("Fila de salir")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Archivar viaje|Eliminar viaje/ })).toBeNull();
+  });
+
+  it("a traveller can edit the trip but neither archive nor delete it", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture({ myRole: "traveler" })) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
+    expect(await screen.findByRole("button", { name: "Editar" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Archivar viaje/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Eliminar viaje/ })).toBeNull();
+  });
+
+  it("a viewer sees the trip without «Editar», archive or delete", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture({ myRole: "viewer" })) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Kioto")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Fechas y destino/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Archivar viaje|Eliminar viaje/ })).toBeNull();
   });
 });

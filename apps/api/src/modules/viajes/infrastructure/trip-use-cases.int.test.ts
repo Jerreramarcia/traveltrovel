@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { DomainError } from "@app/shared";
 import { createDb } from "../../../platform/db.js";
+import { createEventBus } from "../../../platform/events.js";
 import { LocalTimeZoneLookup } from "../../lugares/index.js";
 import { DrizzleTripRepository } from "./drizzle-trip-repository.js";
 import { trips } from "./schema.js";
@@ -15,6 +16,7 @@ import {
   reopenTrip,
   updateTrip,
 } from "../application/trip-use-cases.js";
+import { FakeTripMembership } from "../application/fake-trip-membership.js";
 import { TEST_ID_PREFIX } from "../application/trip-repository.contract.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -23,7 +25,14 @@ if (!databaseUrl) throw new Error("DATABASE_URL es obligatoria para test:int");
 const conn = createDb(databaseUrl);
 const repo = new DrizzleTripRepository(conn.db);
 const NOW = new Date("2026-09-01T10:00:00.000Z");
-const deps = { repo, timeZones: new LocalTimeZoneLookup(), now: () => NOW };
+const membership = new FakeTripMembership();
+const deps = {
+  repo,
+  membership,
+  events: createEventBus(),
+  timeZones: new LocalTimeZoneLookup(),
+  now: () => NOW,
+};
 
 // Ids con el prefijo de pruebas: la base se comparte y solo se borra esto.
 const id = (n: number) => `${TEST_ID_PREFIX}${String(900 + n).padStart(12, "0")}`;

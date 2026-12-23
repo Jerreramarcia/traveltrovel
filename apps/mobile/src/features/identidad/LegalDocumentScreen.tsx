@@ -2,8 +2,8 @@ import { borderWidth, colors, radius, spacing, typography } from "@app/ui";
 import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import { useGoBack } from "./useGoBack";
-import { AuthScreen } from "./AuthScreen";
+import { useGoBack } from "../../navigation/useGoBack";
+import { AuthScreen } from "../../ui";
 
 /** Muestra «Términos de uso» o «Política de privacidad» (`/legal/:doc`). */
 export function LegalDocumentScreen() {

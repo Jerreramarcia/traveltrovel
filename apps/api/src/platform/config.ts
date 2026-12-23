@@ -21,6 +21,10 @@ export type Config = {
   sentryDsn: string | undefined;
   /** Base de Nominatim, el proveedor de búsqueda de sitios (solo la conoce su adaptador). */
   geocoderUrl: string;
+  /** Base de la web mínima de las invitaciones: el enlace que se comparte es `<base>/i/<token>`. */
+  inviteBaseUrl: string;
+  /** Orígenes web con CORS (solo local y staging, para probar la app en Chrome); vacío = sin CORS. */
+  corsOrigins: string[];
   auth: AuthConfig;
 };
 
@@ -37,6 +41,9 @@ const EnvSchema = z
     NEON_AUTH_JWKS_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
     GEOCODER_URL: z.url({ protocol: /^https$/, error: "debe ser una URL https" }),
     AUTH_ORIGIN: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
+    INVITE_BASE_URL: z.url({ protocol: /^https?$/, error: "debe ser una URL http(s)" }),
+    // Orígenes permitidos por CORS, separados por comas. Una variable vacía cuenta como ausente.
+    CORS_ORIGINS: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
     // Secretos (`wrangler secret put`). Los mensajes de zod no incluyen el valor.
     AUTH_ADMIN_EMAIL: z.email({ error: "debe ser un correo" }),
     AUTH_ADMIN_PASSWORD: z.string({ error: "es obligatoria" }).min(1, "es obligatoria"),
@@ -53,7 +60,29 @@ const EnvSchema = z
         message: "debe ser https fuera de local",
       });
     }
+    if (env.ENVIRONMENT !== "local" && !env.INVITE_BASE_URL.startsWith("https://")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["INVITE_BASE_URL"],
+        message: "debe ser https fuera de local",
+      });
+    }
+    // En producción nunca hay CORS: la app nativa no lo necesita y la web no se sirve desde ahí.
+    if (env.ENVIRONMENT === "production" && parseOrigins(env.CORS_ORIGINS).length > 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CORS_ORIGINS"],
+        message: "debe estar vacío en producción",
+      });
+    }
   });
+
+function parseOrigins(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter((o) => o !== "");
+}
 
 export function loadConfig(env: Record<string, unknown>): Config {
   const parsed = EnvSchema.safeParse(env);
@@ -67,6 +96,9 @@ export function loadConfig(env: Record<string, unknown>): Config {
     databaseUrl: data.DATABASE_URL,
     sentryDsn: data.SENTRY_DSN,
     geocoderUrl: data.GEOCODER_URL,
+    // Sin barra final: el enlace se arma con `/i/<token>`.
+    inviteBaseUrl: data.INVITE_BASE_URL.replace(/\/+$/, ""),
+    corsOrigins: parseOrigins(data.CORS_ORIGINS),
     auth: {
       url: data.NEON_AUTH_URL,
       jwksUrl: data.NEON_AUTH_JWKS_URL,

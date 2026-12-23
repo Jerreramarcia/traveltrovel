@@ -76,6 +76,15 @@ export const DataExportSchema = z
     }),
     // Viajes con sus paradas, tal como los guarda la API (objetos abiertos: no es un contrato de lectura).
     viajes: z.object({ trips: z.array(z.record(z.string(), z.unknown())) }).optional(),
+    // Participaciones en viajes e invitaciones creadas (sin token), también objetos abiertos.
+    grupo: z
+      .object({
+        participations: z.array(z.record(z.string(), z.unknown())),
+        invitations: z.array(z.record(z.string(), z.unknown())),
+      })
+      .optional(),
+    // Avisos recibidos dentro de la app, objetos abiertos.
+    notificaciones: z.array(z.record(z.string(), z.unknown())).optional(),
   })
   .openapi("DataExport");
 export type DataExport = z.infer<typeof DataExportSchema>;

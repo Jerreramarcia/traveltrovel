@@ -11,6 +11,8 @@ import {
 import { NeonAuthProvider } from "./modules/identidad/index.js";
 import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
 import { DrizzleTripRepository } from "./modules/viajes/index.js";
+import { DrizzleGroupRepository } from "./modules/grupo/index.js";
+import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import { DrizzleAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
 import { loadConfig, type AuthConfig } from "./platform/config.js";
@@ -70,8 +72,9 @@ function authProviderFor(config: AuthConfig): NeonAuthProvider {
 
 /**
  * Bindings `ratelimits` de wrangler.jsonc, uno por límite escalado (`scaledLimit`): 1 por 60 s
- * para casi todas las políticas de identidad, 5 por 60 s para `entrar` por IP y 30 por 60 s
- * para las búsquedas de `lugares`.
+ * para casi todas las políticas de identidad, 5 por 60 s para `entrar` por IP y para aceptar y
+ * crear invitaciones, y 30 por 60 s para las búsquedas de `lugares` y la vista previa de una
+ * invitación.
  */
 export const RATE_LIMIT_BINDINGS = [
   { limit: 1, name: "RATE_LIMIT_1" },
@@ -160,6 +163,8 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           mapLinks: new LinkMapResolver({ fetch: (input, init) => fetch(input, init), geocoding }),
           travelEstimator: new StraightLineEstimator(),
           tripRepository: new DrizzleTripRepository(database.db),
+          groupRepository: new DrizzleGroupRepository(database.db),
+          notificationRepository: new DrizzleNotificationRepository(database.db),
           timeZones: new LocalTimeZoneLookup(),
         });
         const serve = () => app.fetch(request, env, ctx);

@@ -116,24 +116,19 @@ export function describeTripRepositoryContract(
       expect((await repo.findById(trip.id))?.destination).toEqual(trip.destination);
     });
 
-    it("lists only the trips of that owner, by start date", async () => {
+    it("lists the trips with those ids, by start date, skipping unknown ids", async () => {
       const { repo } = await create();
-      const owner = nextId();
-      const late = newTrip({
-        ownerProfileId: owner,
-        startDate: "2026-12-01",
-        endDate: "2026-12-03",
-      });
-      const early = newTrip({
-        ownerProfileId: owner,
-        startDate: "2026-02-01",
-        endDate: "2026-02-03",
-      });
+      const late = newTrip({ startDate: "2026-12-01", endDate: "2026-12-03" });
+      const early = newTrip({ startDate: "2026-02-01", endDate: "2026-02-03" });
+      const left = newTrip();
       await repo.insert(late);
       await repo.insert(early);
-      await repo.insert(newTrip());
-      expect((await repo.listByOwner(owner)).map((t) => t.id)).toEqual([early.id, late.id]);
-      expect(await repo.listByOwner(nextId())).toEqual([]);
+      await repo.insert(left);
+      expect((await repo.listByIds([late.id, nextId(), early.id])).map((t) => t.id)).toEqual([
+        early.id,
+        late.id,
+      ]);
+      expect(await repo.listByIds([])).toEqual([]);
     });
 
     it("updates every field of a trip, including archivedAt", async () => {
@@ -301,6 +296,18 @@ export function describeTripRepositoryContract(
       expect(await repo.getStops(trip.id)).toEqual([kept]);
     });
 
+    it("listIdsByOwner returns the ids of that creator's trips, archived too", async () => {
+      const { repo } = await create();
+      const owner = nextId();
+      const a = newTrip({ ownerProfileId: owner });
+      const b = newTrip({ ownerProfileId: owner, archivedAt: new Date() });
+      await repo.insert(a);
+      await repo.insert(b);
+      await repo.insert(newTrip());
+      expect((await repo.listIdsByOwner(owner)).sort()).toEqual([a.id, b.id].sort());
+      expect(await repo.listIdsByOwner(nextId())).toEqual([]);
+    });
+
     it("deletes a trip together with its stops", async () => {
       const { repo } = await create();
       const trip = newTrip();
@@ -310,26 +317,6 @@ export function describeTripRepositoryContract(
       expect(await repo.findById(trip.id)).toBeNull();
       expect(await repo.getStops(trip.id)).toEqual([]);
       expect(await repo.delete(trip.id)).toBe(false);
-    });
-
-    it("deleteByOwner removes only that owner's trips and returns how many", async () => {
-      const { repo } = await create();
-      const owner = nextId();
-      const a = newTrip({ ownerProfileId: owner });
-      const b = newTrip({ ownerProfileId: owner });
-      const other = newTrip();
-      await repo.insert(a);
-      await repo.insert(b);
-      await repo.insert(other);
-      await repo.replaceDayStops(a.id, [1], [newStop(a.id, 1, 0)]);
-      await repo.replaceDayStops(other.id, [1], [newStop(other.id, 1, 0)]);
-
-      expect(await repo.deleteByOwner(owner)).toBe(2);
-      expect(await repo.listByOwner(owner)).toEqual([]);
-      expect(await repo.getStops(a.id)).toEqual([]);
-      expect(await repo.findById(other.id)).not.toBeNull();
-      expect(await repo.getStops(other.id)).toHaveLength(1);
-      expect(await repo.deleteByOwner(owner)).toBe(0);
     });
 
     describe("withTransaction", () => {

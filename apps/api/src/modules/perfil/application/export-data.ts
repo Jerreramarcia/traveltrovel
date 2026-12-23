@@ -35,6 +35,10 @@ export type DataExportResult = {
   account: AccountInfo;
   /** Sección de `viajes`, si el módulo está montado. */
   viajes?: { trips: Record<string, unknown>[] };
+  /** Sección de `grupo`, si el módulo está montado. */
+  grupo?: { participations: Record<string, unknown>[]; invitations: Record<string, unknown>[] };
+  /** Sección de `notificaciones`, si el módulo está montado. */
+  notificaciones?: Record<string, unknown>[];
 };
 
 export type ExportDataDeps = {
@@ -81,6 +85,8 @@ export async function exportData(
   const perfil = sections["perfil"] as ProfileSection | undefined;
   const legal = sections["legal"] as AcceptancesSection | undefined;
   const viajes = sections["viajes"] as DataExportResult["viajes"];
+  const grupo = sections["grupo"] as DataExportResult["grupo"];
+  const notificaciones = sections["notificaciones"] as DataExportResult["notificaciones"];
   if (!perfil || !legal) throw new Error("data export: missing section");
   return ok({
     generatedAt: (deps.now ?? (() => new Date()))().toISOString(),
@@ -89,5 +95,7 @@ export async function exportData(
     acceptances: legal.acceptances,
     account: account.value,
     ...(viajes && { viajes }),
+    ...(grupo && { grupo }),
+    ...(notificaciones && { notificaciones }),
   });
 }

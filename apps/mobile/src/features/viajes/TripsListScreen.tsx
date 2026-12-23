@@ -11,6 +11,8 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useState } from "react";
+import { usePullToRefresh, useRefetchOnFocus } from "../../lib/refresh";
+import { AppRefreshControl } from "../../ui";
 import { StateScreen } from "../sistema";
 import type { TripSummary } from "./api";
 import { formatDateRange, tripPhase } from "./tripDates";
@@ -29,6 +31,10 @@ export function TripsListScreen() {
   const query = useTrips();
   const [tab, setTab] = useState<Tab>("all");
   const clearance = useTabBarClearance();
+  const { refetch } = query;
+  const refresh = usePullToRefresh([refetch]);
+  // Sin cancelar una petición en curso (p. ej. la de tras crear un viaje).
+  useRefetchOnFocus(() => refetch({ cancelRefetch: false }));
 
   if (query.data === undefined) {
     return query.isError ? (
@@ -57,7 +63,11 @@ export function TripsListScreen() {
           : {})}
       />
       {trips.length === 0 ? (
-        <ScrollView testID="trips-scroll" contentContainerStyle={{ paddingBottom: clearance }}>
+        <ScrollView
+          testID="trips-scroll"
+          contentContainerStyle={{ paddingBottom: clearance }}
+          refreshControl={<AppRefreshControl {...refresh} />}
+        >
           <TripsEmptyState onAdd={addTrip} />
         </ScrollView>
       ) : (
@@ -78,6 +88,7 @@ export function TripsListScreen() {
           <ScrollView
             testID="trips-scroll"
             contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
+            refreshControl={<AppRefreshControl {...refresh} />}
           >
             {groups[tab].length === 0 ? <Text variant="secondary">{t(EMPTY_KEY[tab])}</Text> : null}
             {groups[tab].map((trip) => (

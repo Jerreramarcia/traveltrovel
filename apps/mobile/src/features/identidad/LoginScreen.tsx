@@ -23,11 +23,12 @@ import { StyleSheet, Text as NativeText, View } from "react-native";
 import { z } from "zod";
 import { login } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
-import { AuthScreen, TextAction } from "./AuthScreen";
+import { AuthScreen, TextAction } from "../../ui";
 import { AppleMark } from "./BrandMarks";
-import { FieldError, FormTextField } from "./fields";
+import { FieldError, FormTextField } from "../../ui";
 import { GoogleButton } from "./GoogleButton";
 import { PrivacyLink, TermsLink } from "./LegalLinks";
+import { takePostLoginTarget } from "./postLoginTarget";
 import { useSession } from "./useSession";
 
 // Círculo blanco de la marca en la cabecera.
@@ -141,7 +142,8 @@ export function LoginScreen() {
         size="label"
         block
         onPress={() => {
-          router.dismissTo("/descubrir");
+          // Si se vino de una invitación, se vuelve a ella (sin sesión, sin unirse).
+          router.dismissTo(takePostLoginTarget() ?? "/descubrir");
         }}
       />
       <NativeText style={styles.notice}>

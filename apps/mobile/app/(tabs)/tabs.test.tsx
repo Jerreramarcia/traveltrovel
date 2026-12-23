@@ -10,6 +10,12 @@ import Perfil from "./perfil";
 jest.mock("../../src/features/identidad", () => ({
   useSession: () => ({ status: "signedIn", session: null, signIn: jest.fn(), signOut: jest.fn() }),
 }));
+// La cabecera de Descubrir (campana e inicial) tiene su propio test con react-query.
+jest.mock("../../src/features/notificaciones", () => ({ NotificationBell: () => null }));
+jest.mock("../../src/features/perfil", () => ({
+  ...jest.requireActual<object>("../../src/features/perfil"),
+  useProfile: () => ({ data: undefined }),
+}));
 
 describe("tabs layout", () => {
   it("shows the four tabs in order: Descubrir, Guardados, Mis viajes, Perfil", async () => {

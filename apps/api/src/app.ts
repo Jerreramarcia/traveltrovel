@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { cors } from "hono/cors";
 import {
   registerIdentidadRoutes,
   type AuthProvider,
@@ -12,10 +13,21 @@ import {
   type TravelTimeEstimator,
 } from "./modules/lugares/index.js";
 import { registerViajesRoutes, type TripRepository } from "./modules/viajes/index.js";
+import {
+  createTripMembership,
+  newInvitationToken,
+  registerGrupoRoutes,
+  type GroupRepository,
+} from "./modules/grupo/index.js";
+import {
+  registerNotificacionesRoutes,
+  type NotificationRepository,
+} from "./modules/notificaciones/index.js";
 import { registerPerfilRoutes, type ProfileRepository } from "./modules/perfil/index.js";
 import { registerLegalRoutes, type AcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
 import { createDataExportRegistry } from "./platform/data-export.js";
+import { uuidv7 } from "./platform/uuid.js";
 import type { Config } from "./platform/config.js";
 import { notFound, onError } from "./platform/errors.js";
 import type { EventBus } from "./platform/events.js";
@@ -38,6 +50,8 @@ export type AppDeps = {
   mapLinks: MapLinkResolver;
   travelEstimator: TravelTimeEstimator;
   tripRepository: TripRepository;
+  groupRepository: GroupRepository;
+  notificationRepository: NotificationRepository;
   timeZones: TimeZoneLookup;
   /** Reloj en ms; solo lo sustituyen los tests. */
   now?: () => number;
@@ -52,6 +66,18 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     type: "http",
     scheme: "bearer",
   });
+  // CORS solo si hay orígenes (local y staging, para la app en Chrome); en producción la lista va vacía.
+  if (deps.config.corsOrigins.length > 0) {
+    app.use(
+      "*",
+      cors({
+        origin: deps.config.corsOrigins,
+        allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+        // Las que envía apps/mobile/src/lib/api.ts.
+        allowHeaders: ["Authorization", "Content-Type", "X-Refresh-Token"],
+      }),
+    );
+  }
   app.notFound(notFound);
   app.onError(onError(deps));
   registerSistemaRoutes(app, {
@@ -104,8 +130,20 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       ...(clock ? { now: () => new Date(clock()) } : {}),
     },
   });
+  const profileName = async (profileId: string) =>
+    (await deps.profileRepository.findById(profileId))?.name ?? "";
+  const newId = () => uuidv7(clock?.());
+  const now = () => (clock ? new Date(clock()) : new Date());
+  // `viajes` decide el acceso preguntando a `grupo` por este puerto; nunca lo importa.
+  const membership = createTripMembership({
+    repo: deps.groupRepository,
+    profileName,
+    newId,
+    now,
+  });
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
+    membership,
     timeZones: deps.timeZones,
     estimator: deps.travelEstimator,
     auth: deps.auth,
@@ -116,6 +154,49 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       ...(clock ? { now: () => new Date(clock()) } : {}),
     },
     ...(clock ? { now: () => new Date(clock()) } : {}),
+  });
+  // Después de `viajes`: su middleware de `/v1/viajes/*` ya deja la sesión y el perfil.
+  registerGrupoRoutes(app, {
+    repo: deps.groupRepository,
+    trips: deps.tripRepository,
+    membership,
+    profileName,
+    events: deps.events,
+    dataExport,
+    logger: deps.logger,
+    deleteTrip: async (tripId) => {
+      await deps.tripRepository.delete(tripId);
+    },
+    ownedTripIds: (profileId) => deps.tripRepository.listIdsByOwner(profileId),
+    rateLimiter: deps.rateLimiter,
+    auth: deps.auth,
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
+    inviteBaseUrl: deps.config.inviteBaseUrl,
+    newId,
+    newToken: () => newInvitationToken((n) => crypto.getRandomValues(new Uint8Array(n))),
+    now,
+  });
+  // Después de `grupo` y `viajes`: sus suscriptores van detrás de los de borrado de cuenta y viaje.
+  registerNotificacionesRoutes(app, {
+    repo: deps.notificationRepository,
+    activeMembers: async (tripId) =>
+      (await deps.groupRepository.listActiveParticipants(tripId))
+        .filter((p) => p.profileId !== null && p.role !== "guest")
+        .map((p) => p.profileId as string),
+    profileName,
+    events: deps.events,
+    dataExport,
+    logger: deps.logger,
+    auth: deps.auth,
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
+    newId,
+    now,
   });
   return app;
 }

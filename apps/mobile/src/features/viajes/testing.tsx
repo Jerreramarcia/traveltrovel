@@ -43,6 +43,7 @@ export function summaryFixture(overrides: Partial<TripSummary> = {}): TripSummar
     archived: false,
     dayCount: 4,
     stopCount: 0,
+    myRole: "organizer",
     ...overrides,
   };
 }
@@ -110,3 +111,6 @@ export async function renderApp(
   );
   return { ...view, client };
 }
+
+// Compartido con los tests de otras features.
+export { pullToRefresh } from "../../lib/testing";

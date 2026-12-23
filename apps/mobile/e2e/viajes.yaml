@@ -69,7 +69,11 @@ appId: com.jerreramarcia.viajes
 - assertVisible: "Abrir en Mapas"
 - tapOn: "Volver"
 # Archivar y reabrir
+# La ficha lleva ahora la sección Viajeros y, entre Archivar y Eliminar, «Salir del viaje»: se
+# desplaza hasta la fila en vez de suponer que cabe en pantalla.
 - tapOn: "Ficha del viaje"
+- scrollUntilVisible:
+    element: "Archivar viaje.*"
 - tapOn: "Archivar viaje.*"
 - assertVisible: "¿Archivar.*"
 - tapOn:
@@ -78,5 +82,7 @@ appId: com.jerreramarcia.viajes
 - tapOn: "Ir a Mis viajes"
 - tapOn: "Archivados"
 - tapOn: "Viaje de prueba Maestro.*"
+- scrollUntilVisible:
+    element: "Reabrir viaje.*"
 - tapOn: "Reabrir viaje.*"
 - assertNotVisible: "Reabrir viaje.*"

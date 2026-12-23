@@ -10,6 +10,10 @@ import type {
 export class InMemoryProfileRepository implements ProfileRepository {
   private readonly profiles = new Map<string, Profile>();
 
+  findById(id: string): Promise<Profile | null> {
+    return Promise.resolve(this.profiles.get(id) ?? null);
+  }
+
   findByAuthId(authId: string): Promise<Profile | null> {
     return Promise.resolve(this.all().find((p) => p.authId === authId) ?? null);
   }

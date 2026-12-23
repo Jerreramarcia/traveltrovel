@@ -4,7 +4,8 @@ import * as Sharing from "expo-sharing";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText } from "react-native";
-import { FieldError, useGoBack } from "../identidad";
+import { FieldError } from "../../ui";
+import { useGoBack } from "../../navigation/useGoBack";
 import { getMyData } from "./api";
 import { InfoList, SubScreen } from "./ui";
 

@@ -1,11 +1,13 @@
 import { sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { createDb } from "../../../platform/db.js";
+import { createEventBus } from "../../../platform/events.js";
 import { LocalTimeZoneLookup, StraightLineEstimator } from "../../lugares/index.js";
 import { DrizzleTripRepository } from "./drizzle-trip-repository.js";
 import { trips } from "./schema.js";
 import type { Stop } from "../domain/trip.js";
 import { addStop, deleteStop, moveStopTo, updateStop } from "../application/stop-use-cases.js";
+import { FakeTripMembership } from "../application/fake-trip-membership.js";
 import { TEST_ID_PREFIX } from "../application/trip-repository.contract.js";
 import { createTrip, updateTrip } from "../application/trip-use-cases.js";
 
@@ -19,6 +21,8 @@ const repo = new DrizzleTripRepository(conn.db);
 const NOW = new Date("2026-09-01T10:00:00.000Z");
 const deps = {
   repo,
+  membership: new FakeTripMembership(),
+  events: createEventBus(),
   timeZones: new LocalTimeZoneLookup(),
   estimator: new StraightLineEstimator(),
   now: () => NOW,

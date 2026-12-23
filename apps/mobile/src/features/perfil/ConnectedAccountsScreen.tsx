@@ -12,7 +12,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import { authErrorKey, FieldError, useSession } from "../identidad";
+import { authErrorKey, useSession } from "../identidad";
+import { FieldError } from "../../ui";
 import { getLoginMethods, unlinkGoogle } from "./api";
 import { SubScreen } from "./ui";
 

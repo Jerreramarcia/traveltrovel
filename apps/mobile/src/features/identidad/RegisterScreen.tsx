@@ -7,16 +7,16 @@ import {
 } from "@app/contracts/schemas";
 import { Button, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { z } from "zod";
 import { register } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
-import { useGoBack } from "./useGoBack";
-import { AuthScreen, InlinePrompt } from "./AuthScreen";
-import { FieldError, FormCheckbox, FormTextField } from "./fields";
+import { useGoBack } from "../../navigation/useGoBack";
+import { AuthScreen, InlinePrompt } from "../../ui";
+import { FieldError, FormCheckbox, FormTextField } from "../../ui";
 import { PrivacyLink, TermsLink } from "./LegalLinks";
 import { setPendingSignup } from "./signupMemory";
 
@@ -30,7 +30,11 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-export function RegisterScreen() {
+/**
+ * Crear cuenta. `notice` va sobre el título: la ruta pone ahí el aviso de la invitación («Te
+ * unirás a …») cuando se viene de una.
+ */
+export function RegisterScreen({ notice }: { notice?: ReactNode } = {}) {
   const { t } = useTranslation();
   const router = useRouter();
   const goBack = useGoBack("/entrar");
@@ -71,6 +75,7 @@ export function RegisterScreen() {
       label={t("auth.labels.register")}
       onBack={goBack}
       gap={spacing.md}
+      {...(notice === undefined ? {} : { hero: notice })}
       footer={
         <Button
           label={t("auth.register.submit")}

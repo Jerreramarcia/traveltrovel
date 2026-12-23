@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { refocus } from "../../lib/focusEffectMock";
 import { tabBarClearance, TabBarClearanceProvider } from "@app/ui";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
-import { dayFromToday, renderApp, summaryFixture } from "./testing";
+import { dayFromToday, pullToRefresh, renderApp, summaryFixture } from "./testing";
 import { TripsListScreen } from "./TripsListScreen";
 
 jest.mock("../../lib/api");
@@ -12,7 +13,14 @@ jest.mock("expo-secure-store", () =>
     .secureStoreMock(),
 );
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -158,6 +166,36 @@ describe("TripsListScreen", () => {
     expect(await screen.findByText("Sin conexión")).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+    });
+  });
+});
+
+describe("TripsListScreen · deslizar para recargar", () => {
+  it("pulling down requests the trips again", async () => {
+    const calls = installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [ongoing] }) });
+    await renderApp(<TripsListScreen />);
+    expect(await screen.findByText("Kioto")).toBeTruthy();
+    const before = calls.filter((c) => c.key === "GET /v1/viajes").length;
+    await pullToRefresh();
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === "GET /v1/viajes")).toHaveLength(before + 1);
+    });
+  });
+});
+
+describe("TripsListScreen · recargar al volver", () => {
+  it("refocusing requests the trips again, once", async () => {
+    const calls = installFakeApi({ "GET /v1/viajes": () => reply(200, { trips: [ongoing] }) });
+    await renderApp(<TripsListScreen />);
+    expect(await screen.findByText("Kioto")).toBeTruthy();
+    const count = () => calls.filter((c) => c.key === "GET /v1/viajes").length;
+    const before = count();
+    await act(async () => {
+      refocus();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(count()).toBe(before + 1);
     });
   });
 });

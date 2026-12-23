@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { hitSlopTo44 } from "./hitSlop";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
 import {
@@ -17,8 +18,9 @@ export type ButtonProps = {
   onPress: () => void;
   // `onDark` es el botón de borde y letra blancos sobre fondo oscuro («Saltar» en «Hoy»);
   // `dark` y `light` son los botones de proveedor del acceso (Apple, Google); `compact` son las
-  // acciones secundarias de 40 («Reenviar código»), con la zona táctil ampliada a 44.
-  variant?: "primary" | "secondary" | "danger" | "text" | "dark" | "light" | "onDark";
+  // acciones secundarias de 40 («Reenviar código»), con la zona táctil ampliada a 44. `accent` es
+  // el principal verde de algunos bocetos («Añadir a Luis al viaje»).
+  variant?: "primary" | "accent" | "secondary" | "danger" | "text" | "dark" | "light" | "onDark";
   size?: "default" | "compact";
   icon?: IconName;
   // Logotipo de marca a la izquierda de la etiqueta (no es un icono de línea).
@@ -32,6 +34,7 @@ export type ButtonProps = {
 
 const labelColor = {
   primary: colors.white,
+  accent: colors.white,
   secondary: colors.text,
   danger: colors.danger,
   text: colors.accent,
@@ -39,9 +42,6 @@ const labelColor = {
   light: colors.text,
   onDark: colors.white,
 } as const;
-
-// Zona táctil extra de la acción compacta (40) hasta los 44 mínimos.
-const compactHitSlop = (controlHeight.min - controlHeight.compact) / 2;
 
 export function Button({
   label,
@@ -58,6 +58,8 @@ export function Button({
   const inactive = disabled || loading;
   const color = labelColor[variant];
   const compact = size === "compact";
+  // La acción compacta (40) amplía su zona táctil hasta los 44 mínimos.
+  const compactSlop = hitSlopTo44(controlHeight.compact);
   return (
     <Pressable
       accessibilityRole="button"
@@ -66,7 +68,7 @@ export function Button({
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
-      hitSlop={compact ? { top: compactHitSlop, bottom: compactHitSlop } : undefined}
+      hitSlop={compact ? { top: compactSlop, bottom: compactSlop } : undefined}
       style={[styles.base, styles[variant], compact && styles.compact, disabled && styles.disabled]}
     >
       {loading ? (
@@ -104,6 +106,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   primary: { backgroundColor: colors.cta },
+  accent: { backgroundColor: colors.accent },
   secondary: { borderColor: colors.text, borderWidth: borderWidth.strong },
   danger: { borderColor: colors.danger, borderWidth: borderWidth.strong },
   text: { minHeight: controlHeight.min },

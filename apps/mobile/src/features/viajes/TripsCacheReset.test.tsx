@@ -15,7 +15,14 @@ jest.mock("expo-secure-store", () =>
     .secureStoreMock(),
 );
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 const userA = sessionFixture({
   user: { id: "0190a000-0000-7000-8000-0000000000a1", emailVerified: true },
@@ -57,5 +64,26 @@ describe("TripsCacheReset", () => {
     expect(await screen.findByText("Sin conexión")).toBeTruthy();
     expect(screen.queryByText("Viaje de A")).toBeNull();
     expect(client.getQueryData(["viajes"])).toBeUndefined();
+  });
+
+  it("forgets the group data (guests' contacts, invitation links) when the account changes", async () => {
+    installFakeApi({});
+    await sessionStore.clear();
+    await sessionStore.save(userA);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["grupo", "trip-1", "viajeros"], { members: [{ contact: "600 000 000" }] });
+    client.setQueryData(["grupo", "trip-1", "invitaciones"], { link: { url: "https://x/i/t" } });
+    await render(
+      <QueryClientProvider client={client}>
+        <SessionProvider>
+          <TripsCacheReset />
+        </SessionProvider>
+      </QueryClientProvider>,
+    );
+    await act(async () => {
+      await sessionStore.clear();
+    });
+    expect(client.getQueryData(["grupo", "trip-1", "viajeros"])).toBeUndefined();
+    expect(client.getQueryData(["grupo", "trip-1", "invitaciones"])).toBeUndefined();
   });
 });

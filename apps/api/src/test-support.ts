@@ -12,6 +12,8 @@ import {
 import { createProfileIdResolver, InMemoryProfileRepository } from "./modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { InMemoryTripRepository } from "./modules/viajes/index.js";
+import { InMemoryGroupRepository } from "./modules/grupo/index.js";
+import { InMemoryNotificationRepository } from "./modules/notificaciones/index.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import type { ProfileIdResolver } from "./modules/identidad/index.js";
 import type { Config } from "./platform/config.js";
@@ -26,6 +28,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     databaseUrl: "postgres://x/y",
     sentryDsn: undefined,
     geocoderUrl: "https://nominatim.test",
+    inviteBaseUrl: "http://localhost:8788",
+    corsOrigins: [],
     auth: {
       url: "https://ep-x.neonauth.test/neondb/auth",
       jwksUrl: "https://ep-x.neonauth.test/neondb/auth/.well-known/jwks.json",
@@ -49,6 +53,8 @@ export type TestIdentidad = {
   mapLinks: MapLinkResolver;
   travelEstimator: TravelTimeEstimator;
   tripRepository: InMemoryTripRepository;
+  groupRepository: InMemoryGroupRepository;
+  notificationRepository: InMemoryNotificationRepository;
   timeZones: TimeZoneLookup;
   clock: { now: number };
 };
@@ -74,6 +80,8 @@ export function testIdentidad(): TestIdentidad {
     }),
     travelEstimator: new StraightLineEstimator(),
     tripRepository: new InMemoryTripRepository(),
+    groupRepository: new InMemoryGroupRepository(),
+    notificationRepository: new InMemoryNotificationRepository(),
     timeZones: new LocalTimeZoneLookup(),
     clock,
   };

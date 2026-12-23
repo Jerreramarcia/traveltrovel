@@ -13,7 +13,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError, TextAction } from "../identidad";
+import { FieldError, TextAction } from "../../ui";
 import { reversePlace, type Place, type Trip } from "./api";
 import { LocationPanel } from "./LocationPanel";
 import { PickMap } from "./PickMap";

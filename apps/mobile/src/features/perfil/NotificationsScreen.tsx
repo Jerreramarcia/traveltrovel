@@ -1,7 +1,9 @@
 import { Button, spacing } from "@app/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { authErrorKey, Checkbox, FieldError, useGoBack } from "../identidad";
+import { authErrorKey } from "../identidad";
+import { Checkbox, FieldError } from "../../ui";
+import { useGoBack } from "../../navigation/useGoBack";
 import type { Profile } from "./api";
 import { SubScreen, WithProfile } from "./ui";
 import { useSaveProfile } from "./useProfile";

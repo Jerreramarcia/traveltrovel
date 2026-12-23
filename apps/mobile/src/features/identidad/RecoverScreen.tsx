@@ -9,9 +9,9 @@ import { StyleSheet, Text as NativeText, View } from "react-native";
 import { z } from "zod";
 import { recoverPassword } from "./authApi";
 import { authErrorKey, type AuthErrorKey } from "./authErrors";
-import { useGoBack } from "./useGoBack";
-import { AuthScreen, InlinePrompt } from "./AuthScreen";
-import { FieldError, FormTextField } from "./fields";
+import { useGoBack } from "../../navigation/useGoBack";
+import { AuthScreen, InlinePrompt } from "../../ui";
+import { FieldError, FormTextField } from "../../ui";
 import { setRecoveryEmail } from "./signupMemory";
 
 const schema = z.object({ email: EmailSchema });

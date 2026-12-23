@@ -186,6 +186,12 @@
     "sesion": true
   },
   {
+    "id": "descubrir-cabecera",
+    "ruta": "/descubrir",
+    "boceto": "Descubrir.dc.html",
+    "sesion": true
+  },
+  {
     "id": "guardados",
     "ruta": "/guardados",
     "boceto": "MisViajesVacio.dc.html",
@@ -321,6 +327,66 @@
     "id": "estados",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001?error=red",
     "boceto": "SinConexion.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "invitar",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/viajeros",
+    "boceto": "Invitar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "ficha-viajeros",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/ficha",
+    "boceto": "FichaViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "sin-cuenta",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/sin-cuenta",
+    "boceto": "AnadirSinCuenta.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "invitacion",
+    "ruta": "/invitacion/k7x2Qm9LpA3vR8sT1wYz0B",
+    "boceto": "InvitacionRecibida.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "invitacion-caducada",
+    "ruta": "/invitacion/caducadaQm9LpA3vR8sT1w",
+    "boceto": "InvitacionCaducada.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "registro-invitado",
+    "ruta": "/crear-cuenta?invitacion=k7x2Qm9LpA3vR8sT1wYz0B",
+    "boceto": "RegistroInvitado.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "unido",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/unido",
+    "boceto": "UnidoViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "salir",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/salir",
+    "boceto": "SalirViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "salido",
+    "ruta": "/viajes/salido?trip=Kioto&organizer=Ana",
+    "boceto": "ExitoSalir.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "notificaciones",
+    "ruta": "/notificaciones",
+    "boceto": "Notificaciones.dc.html",
     "sesion": true
   }
 ]

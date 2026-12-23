@@ -63,6 +63,39 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Desplegar el Worker web de staging
+        run: pnpm --filter @app/web exec wrangler deploy --env staging
+        if: steps.guard.outputs.stale != 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Prueba de humo del Worker web
+        if: steps.guard.outputs.stale != 'true'
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if curl --max-time 10 -fsS "https://app-web-staging.jerreramarcia.workers.dev/health" | jq -e '.status == "ok"'; then
+              exit 0
+            fi
+            echo "Intento $attempt fallido, reintentando en 5 s"
+            sleep 5
+          done
+          echo "::error::La prueba de humo del Worker web de staging falló tras 5 intentos"
+          exit 1
+      # Una invitación inventada tiene que dar 404 (la API respondió por el binding de servicio),
+      # no 502 (la página no pudo llegar a la API).
+      - name: Prueba de humo de la invitación pública
+        if: steps.guard.outputs.stale != 'true'
+        run: |
+          for attempt in 1 2 3 4 5; do
+            code="$(curl --max-time 10 -s -o /dev/null -w '%{http_code}' "https://app-web-staging.jerreramarcia.workers.dev/i/humoHumoHumoHumoHumo00" || true)"
+            if [ "$code" = "404" ]; then
+              exit 0
+            fi
+            echo "Intento $attempt: $code en lugar de 404, reintentando en 5 s"
+            sleep 5
+          done
+          echo "::error::La invitación inventada no dio 404 en el Worker web de staging (¿llega a la API?)"
+          exit 1
       - name: Prueba de humo
         if: steps.guard.outputs.stale != 'true'
         env:
@@ -115,6 +148,36 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Desplegar el Worker web de producción
+        run: pnpm --filter @app/web exec wrangler deploy --env production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Prueba de humo del Worker web
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if curl --max-time 10 -fsS "https://app-web-production.jerreramarcia.workers.dev/health" | jq -e '.status == "ok"'; then
+              exit 0
+            fi
+            echo "Intento $attempt fallido, reintentando en 5 s"
+            sleep 5
+          done
+          echo "::error::La prueba de humo del Worker web de producción falló tras 5 intentos"
+          exit 1
+      # Una invitación inventada tiene que dar 404 (la API respondió por el binding de servicio),
+      # no 502 (la página no pudo llegar a la API).
+      - name: Prueba de humo de la invitación pública
+        run: |
+          for attempt in 1 2 3 4 5; do
+            code="$(curl --max-time 10 -s -o /dev/null -w '%{http_code}' "https://app-web-production.jerreramarcia.workers.dev/i/humoHumoHumoHumoHumo00" || true)"
+            if [ "$code" = "404" ]; then
+              exit 0
+            fi
+            echo "Intento $attempt: $code en lugar de 404, reintentando en 5 s"
+            sleep 5
+          done
+          echo "::error::La invitación inventada no dio 404 en el Worker web de producción (¿llega a la API?)"
+          exit 1
       - name: Prueba de humo
         env:
           API_URL: ${{ vars.PRODUCTION_API_URL }}

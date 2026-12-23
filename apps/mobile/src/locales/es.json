@@ -6,7 +6,8 @@
     "profile": "Perfil",
     "soonTitle": "Muy pronto",
     "discoverSoon": "Descubrir llegará muy pronto.",
-    "savedSoon": "Guardados llegará muy pronto."
+    "savedSoon": "Guardados llegará muy pronto.",
+    "brand": "TravelTrovel"
   },
   "update": {
     "title": "Actualiza la app",
@@ -180,6 +181,7 @@
     "done": "Listo"
   },
   "profile": {
+    "title": "Perfil",
     "plans": "publicados",
     "travelers": "viajeros",
     "trips": "viajes",
@@ -369,7 +371,9 @@
       "question": "¿Qué quieres hacer?",
       "own": "Añadir mi propio viaje",
       "ownBody": "Para uno que vas a hacer o que ya hiciste: crea el itinerario día a día.",
-      "back": "Volver"
+      "back": "Volver",
+      "join": "Unirme con un enlace",
+      "joinBody": "Pega la invitación que te han enviado"
     },
     "form": {
       "createTitle": "Nuevo viaje",
@@ -413,7 +417,7 @@
       "reopen": "Reabrir viaje",
       "reopenBody": "Vuelve a tu lista de viajes",
       "delete": "Eliminar viaje",
-      "deleteBody": "Se borra y no se puede deshacer",
+      "deleteBody": "Se borra para todos. No se puede deshacer",
       "notFoundTitle": "Este viaje no existe",
       "notFoundBody": "Puede que lo hayas eliminado.",
       "reopenError": "No hemos podido reabrir el viaje. Inténtalo de nuevo.",
@@ -595,5 +599,195 @@
       "hint": "Toca el día de ida y luego el de vuelta.",
       "sameDay": "Viaje de un día"
     }
+  },
+  "grupo": {
+    "roles": {
+      "organizer": "Organizador",
+      "traveler": "Viajero",
+      "viewer": "Solo ver",
+      "guest": "Sin cuenta",
+      "pending": "Pendiente"
+    },
+    "roleHelp": {
+      "traveler": "Viajero: ve y edita el plan.",
+      "viewer": "Solo ver: ve el plan, pero no lo cambia."
+    },
+    "roleTitle": "Qué puede hacer",
+    "nameRequired": "Escribe su nombre.",
+    "nameTooLong": "Como mucho 60 caracteres.",
+    "section": {
+      "header_zero": "Viajeros · {{members}}",
+      "header_one": "Viajeros · {{members}} + {{count}} pendiente",
+      "header_other": "Viajeros · {{members}} + {{count}} pendientes",
+      "invite": "Invitar",
+      "you": "Tú",
+      "unnamed": "Invitación personal",
+      "leave": "Salir del viaje",
+      "leaveBody": "Dejas de ver el plan",
+      "error": "No hemos podido cargar los viajeros."
+    },
+    "travelers": {
+      "label": "{{trip}} · {{dates}}",
+      "title": "Invita a tu grupo",
+      "subtitle": "Quien se una ve el plan del viaje contigo.",
+      "linkTitle": "Enlace de invitación",
+      "noLink": "Aún no hay enlace",
+      "createLink": "Crear enlace",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "share": "Compartir",
+      "regenerate": "Generar un enlace nuevo",
+      "regenerateQuestion": "El enlace actual dejará de funcionar. Quien ya se unió sigue en el viaje.",
+      "regenerateConfirm": "Sí, generar otro",
+      "regenerateCancel": "No, mantener el actual",
+      "linkError": "No hemos podido cambiar el enlace. Inténtalo de nuevo.",
+      "personTitle": "Invitar a una persona",
+      "personHint": "Un enlace solo para ella",
+      "personAction": "Invitar",
+      "listHeader_zero": "En el viaje · {{members}}",
+      "listHeader_one": "En el viaje · {{members}} + {{count}} pendiente",
+      "listHeader_other": "En el viaje · {{members}} + {{count}} pendientes",
+      "you": "Tú · {{name}}",
+      "guestName": "{{name}} · Sin cuenta",
+      "guestBody": "No usa la app",
+      "pendingBody": "Pendiente de aceptar",
+      "resend": "Reenviar",
+      "resendLabel": "Reenviar a {{name}}",
+      "cancelLabel": "Cancelar la invitación de {{name}}",
+      "removeLabel": "Quitar a {{name}}",
+      "changeRole": "Cambiar",
+      "changeRoleLabel": "Cambiar el rol de {{name}}",
+      "roleFor": "{{role}} para {{name}}",
+      "addGuest": "Añadir a alguien sin cuenta",
+      "actionError": "No hemos podido guardar el cambio. Inténtalo de nuevo.",
+      "invitationsError": "No hemos podido cargar el enlace de invitación."
+    },
+    "invitePerson": {
+      "label": "{{trip}} · Viajeros",
+      "title": "Invitar a una persona",
+      "subtitle": "Le llega un enlace solo para ella: sirve una vez y caduca a los 7 días.",
+      "name": "Nombre",
+      "namePlaceholder": "Por ejemplo, Carlos",
+      "submit": "Crear y compartir",
+      "error": "No hemos podido crear la invitación. Inténtalo de nuevo."
+    },
+    "addGuest": {
+      "label": "{{trip}} · Viajeros",
+      "title": "Añadir a alguien sin cuenta",
+      "subtitle": "Para quien no quiere usar la app. Sale en la lista de viajeros como «Sin cuenta».",
+      "name": "Nombre",
+      "contact": "Correo o teléfono (opcional)",
+      "contactPlaceholder": "Solo se guarda",
+      "contactHint": "No le escribimos ni le llega nada.",
+      "submit": "Añadir al viaje",
+      "submitNamed": "Añadir a {{name}} al viaje",
+      "error": "No hemos podido añadirle. Inténtalo de nuevo.",
+      "infoGroupTitle": "Cuenta como uno más",
+      "infoGroupBody": "Sale en la lista de viajeros del viaje.",
+      "infoNoAppTitle": "Sin registrarse ni instalar nada",
+      "infoNoAppBody": "Solo guardamos su nombre y, si lo pones, su contacto.",
+      "infoRemoveTitle": "Puedes quitarle cuando quieras",
+      "infoRemoveBody": "Desde la lista de viajeros."
+    },
+    "invitation": {
+      "label": "Invitación",
+      "dates": "{{dates}} · {{nights}}",
+      "title": "Te invita {{name}}",
+      "members_one": "Ya hay {{count}} viajero. Podrás ver el plan con el grupo.",
+      "members_other": "Ya hay {{count}} viajeros. Podrás ver el plan con el grupo.",
+      "itinerary": "Ves el itinerario día a día.",
+      "roleTraveler": "Puedes cambiar el plan con el grupo.",
+      "roleViewer": "Ves el plan, pero no lo cambias.",
+      "join": "Unirme al viaje",
+      "decline": "Rechazar invitación",
+      "signIn": "Entrar y unirme",
+      "register": "Crear cuenta y unirme",
+      "joinError": "No hemos podido unirte al viaje. Inténtalo de nuevo.",
+      "declineError": "No hemos podido rechazar la invitación. Inténtalo de nuevo.",
+      "expiredTitle": "Esta invitación ha caducado",
+      "expiredBody": "Pide a quien te invitó que te envíe otra desde el viaje.",
+      "home": "Ir al inicio",
+      "haveAccount": "Ya tengo cuenta",
+      "invalidTitle": "Este enlace no es válido",
+      "invalidBody": "Revisa que el enlace esté completo o pide que te envíen otro.",
+      "notice": "Te unirás a {{trip}}",
+      "noticeBody": "Te invita {{name}} · {{dates}}"
+    },
+    "joined": {
+      "title": "Ya estás en {{trip}}",
+      "with": "Ves el plan con {{names}}.",
+      "alone": "Ya puedes ver el plan del viaje.",
+      "and": "{{names}} y {{last}}",
+      "more": "{{names}} y {{count}} más",
+      "open": "Ver el viaje"
+    },
+    "pasteLink": {
+      "label": "Unirme con un enlace",
+      "title": "Pega el enlace de la invitación",
+      "subtitle": "Te lo habrán mandado por WhatsApp, por correo o en un mensaje.",
+      "field": "Enlace de la invitación",
+      "placeholder": "https://…/i/…",
+      "paste": "Pegar del portapapeles",
+      "submit": "Continuar",
+      "notInvitation": "Ese enlace no es una invitación"
+    },
+    "leave": {
+      "label": "Salir del viaje",
+      "title": "¿Salir de «{{trip}}»?",
+      "organizerLead": "Eres el organizador. Antes de salir, elige quién lo será ahora.",
+      "travelerLead": "Para volver, tendrán que invitarte de nuevo.",
+      "option": "{{name}} · {{role}}",
+      "optionHint": "Solo puede serlo alguien con cuenta que ya esté en el viaje.",
+      "stopSeeing": "Dejas de ver el plan del viaje.",
+      "onlyAccount": "Eres la única persona con cuenta en este viaje. Para dejarlo, elimínalo.",
+      "delete": "Eliminar viaje",
+      "submit": "Salir del viaje",
+      "cancel": "Cancelar",
+      "mustTransfer": "Antes de salir, elige quién organizará el viaje.",
+      "error": "No hemos podido sacarte del viaje. Inténtalo de nuevo."
+    },
+    "left": {
+      "title": "Has salido de {{trip}}",
+      "organizer": "{{organizer}} es ahora quien organiza. Si quieres volver, pídele que te invite de nuevo.",
+      "body": "Si quieres volver, pide que te inviten de nuevo.",
+      "toTrips": "Ir a Mis viajes"
+    }
+  },
+  "notificaciones": {
+    "label": "Notificaciones",
+    "title": "Novedades",
+    "bell": {
+      "label": "Notificaciones",
+      "unread": "Notificaciones, {{count}} sin leer"
+    },
+    "someone": "Alguien",
+    "items": {
+      "member_joined": "{{actor}} se ha unido a {{trip}}",
+      "member_left": "{{actor}} ha salido de {{trip}}",
+      "organizer_changed": "Ahora organizas {{trip}}",
+      "role_changed": "Ahora eres {{role}} en {{trip}}",
+      "plan_changed": "{{actor}} ha cambiado el plan de {{trip}}",
+      "trip_deleted": "{{actor}} ha eliminado {{trip}}",
+      "invitation_declined": "{{actor}} ha rechazado tu invitación a {{trip}}"
+    },
+    "roleChanged": "Tu rol ha cambiado en {{trip}}",
+    "roles": {
+      "traveler": "«Viajero»",
+      "viewer": "«Solo ver»"
+    },
+    "unread": "Sin leer",
+    "time": {
+      "now": "Ahora",
+      "minutes": "Hace {{count}} min",
+      "hours": "Hace {{count}} h",
+      "yesterday": "Ayer",
+      "days": "Hace {{count}} días"
+    },
+    "empty": {
+      "title": "Sin avisos todavía",
+      "body": "Aquí verás quién se une a tus viajes, quién sale y quién cambia el plan."
+    },
+    "error": "No hemos podido cargar los avisos.",
+    "moreError": "No hemos podido cargar más avisos."
   }
 }

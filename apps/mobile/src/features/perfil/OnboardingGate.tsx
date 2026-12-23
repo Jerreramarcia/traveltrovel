@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { useSession } from "../identidad";
+import { AccessGatesProvider, useSession } from "../identidad";
 import { OnboardingScreen } from "./OnboardingScreen";
 import { useProfile } from "./useProfile";
 
@@ -28,5 +28,8 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       />
     );
   }
-  return <>{children}</>;
+  // Con sesión, hasta tener el perfil (o saber que no se puede leer) los primeros pasos aún pueden
+  // quitar el navegador: el destino de después del acceso espera.
+  const settled = status !== "signedIn" || profile.data !== undefined || profile.isError;
+  return <AccessGatesProvider passed={settled}>{children}</AccessGatesProvider>;
 }

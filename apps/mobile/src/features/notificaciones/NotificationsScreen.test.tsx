@@ -1,0 +1,345 @@
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { refocus } from "../../lib/focusEffectMock";
+import "../../lib/i18n";
+import { installFakeApi, pullToRefresh, reply, type RecordedCall } from "../../lib/testing";
+import { NotificationsScreen } from "./NotificationsScreen";
+import {
+  KIOTO_ID,
+  LISBOA_ID,
+  notificationFixture,
+  pageFixture,
+  renderApp,
+  testQueryClient,
+  USER_ID,
+} from "./testing";
+import { notificationsQueryKey, unreadCountQueryKey } from "./useNotifications";
+
+jest.mock("../../lib/api");
+jest.mock("expo-secure-store", () =>
+  jest
+    .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
+    .secureStoreMock(),
+);
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+const listRoute = "GET /v1/notificaciones";
+const readRoute = "POST /v1/notificaciones/leidas";
+const callsTo = (calls: RecordedCall[], key: string) => calls.filter((c) => c.key === key);
+const upToOf = (call: RecordedCall | undefined) =>
+  new URLSearchParams(call?.search ?? "").get("upTo");
+
+const joined = notificationFixture();
+const planChanged = notificationFixture({
+  type: "plan_changed",
+  tripId: LISBOA_ID,
+  tripName: "Lisboa",
+  createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+  read: true,
+});
+
+type Routes = Record<string, () => Response | Promise<Response>>;
+
+/** Lista paginada: la clave es el cursor ("" para la primera página). */
+function servePages(pages: Record<string, ReturnType<typeof pageFixture>>) {
+  const routes: Routes = { [readRoute]: () => reply(204) };
+  const calls = installFakeApi(routes);
+  // La llamada en curso ya está registrada: su `search` dice qué página se pide.
+  routes[listRoute] = () => {
+    const cursor = new URLSearchParams(callsTo(calls, listRoute).at(-1)?.search ?? "").get(
+      "cursor",
+    );
+    const page = pages[cursor ?? ""];
+    return page === undefined ? reply(400) : reply(200, page);
+  };
+  return calls;
+}
+
+describe("NotificationsScreen", () => {
+  it("shows each notification with its text, its time and the unread dot", async () => {
+    installFakeApi({
+      [listRoute]: () => reply(200, pageFixture([joined, planChanged])),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    expect(await screen.findByText("Ana se ha unido a Kioto")).toBeTruthy();
+    expect(screen.getByText("Novedades")).toBeTruthy();
+    expect(screen.getByText("Hace 20 min")).toBeTruthy();
+    expect(screen.getByText("Ana ha cambiado el plan de Lisboa")).toBeTruthy();
+    expect(screen.getByText("Hace 3 días")).toBeTruthy();
+    // Solo el que no se había leído lleva el punto.
+    expect(screen.getAllByTestId("unread-dot")).toHaveLength(1);
+    // Las pestañas del boceto (Todas / Mis viajes / Mis planes) no aportan nada aquí.
+    expect(screen.queryByText("Mis planes")).toBeNull();
+  });
+
+  it("has a text for every type, with «Alguien» when there is no actor", async () => {
+    installFakeApi({
+      [listRoute]: () =>
+        reply(
+          200,
+          pageFixture([
+            notificationFixture({ type: "member_joined", actorName: null }),
+            notificationFixture({ type: "member_left", actorName: "Luis" }),
+            notificationFixture({ type: "organizer_changed", actorName: null }),
+            notificationFixture({ type: "role_changed", role: "viewer", actorName: "Ana" }),
+            notificationFixture({ type: "role_changed", role: "traveler", tripName: "Oporto" }),
+            notificationFixture({ type: "trip_deleted", tripId: null, tripName: "Roma" }),
+            notificationFixture({ type: "invitation_declined", actorName: "Carlos" }),
+          ]),
+        ),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    expect(await screen.findByText("Alguien se ha unido a Kioto")).toBeTruthy();
+    expect(screen.getByText("Luis ha salido de Kioto")).toBeTruthy();
+    expect(screen.getByText("Ahora organizas Kioto")).toBeTruthy();
+    expect(screen.getByText("Ahora eres «Solo ver» en Kioto")).toBeTruthy();
+    expect(screen.getByText("Ahora eres «Viajero» en Oporto")).toBeTruthy();
+    expect(screen.getByText("Ana ha eliminado Roma")).toBeTruthy();
+    expect(screen.getByText("Carlos ha rechazado tu invitación a Kioto")).toBeTruthy();
+  });
+
+  it("opening the list marks what is shown as read, once, and sets the cached count to 0", async () => {
+    const calls = installFakeApi({
+      [listRoute]: () => reply(200, pageFixture([joined, planChanged])),
+      [readRoute]: () => reply(204),
+    });
+    const { client } = await renderApp(<NotificationsScreen />);
+    client.setQueryData(unreadCountQueryKey(USER_ID), { count: 2 });
+    await screen.findByText("Ana se ha unido a Kioto");
+    await waitFor(() => {
+      expect(callsTo(calls, readRoute)).toHaveLength(1);
+    });
+    // Hasta el más nuevo que se ve: lo que llegue después sigue sin leer.
+    expect(upToOf(callsTo(calls, readRoute)[0])).toBe(joined.createdAt);
+    await waitFor(() => {
+      expect(client.getQueryData(unreadCountQueryKey(USER_ID))).toEqual({ count: 0 });
+    });
+    // Recargar sin nada nuevo no lo vuelve a marcar.
+    await pullToRefresh();
+    await waitFor(() => {
+      expect(callsTo(calls, listRoute)).toHaveLength(2);
+    });
+    expect(callsTo(calls, readRoute)).toHaveLength(1);
+  });
+
+  it("with the previous visit in the cache it marks only after the fresh list arrives", async () => {
+    const newer = notificationFixture({
+      type: "member_left",
+      actorName: "Luis",
+      createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    });
+    const client = testQueryClient();
+    client.setQueryData(notificationsQueryKey(USER_ID), {
+      pages: [pageFixture([{ ...joined, read: true }])],
+      pageParams: [null],
+    });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls = installFakeApi({
+      [listRoute]: async () => {
+        await gate;
+        return reply(200, pageFixture([newer, { ...joined, read: true }]));
+      },
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />, client);
+    expect(await screen.findByText("Ana se ha unido a Kioto")).toBeTruthy();
+    await waitFor(() => {
+      expect(callsTo(calls, listRoute)).toHaveLength(1);
+    });
+    // La caché de antes no cuenta como vista: nada se marca hasta que llega la lista nueva.
+    expect(callsTo(calls, readRoute)).toHaveLength(0);
+    await act(async () => {
+      release();
+      await gate;
+    });
+    expect(await screen.findByText("Luis ha salido de Kioto")).toBeTruthy();
+    await waitFor(() => {
+      expect(callsTo(calls, readRoute)).toHaveLength(1);
+    });
+    expect(upToOf(callsTo(calls, readRoute)[0])).toBe(newer.createdAt);
+    // El que llegó desde la última visita conserva su punto.
+    expect(screen.getAllByTestId("unread-dot")).toHaveLength(1);
+  });
+
+  it("a refresh that brings newer notifications marks again up to the newest", async () => {
+    const newer = notificationFixture({
+      type: "member_left",
+      actorName: "Luis",
+      createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    });
+    let items = [joined];
+    const calls = installFakeApi({
+      [listRoute]: () => reply(200, pageFixture(items)),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    await waitFor(() => {
+      expect(callsTo(calls, readRoute)).toHaveLength(1);
+    });
+    items = [newer, { ...joined, read: true }];
+    await pullToRefresh();
+    expect(await screen.findByText("Luis ha salido de Kioto")).toBeTruthy();
+    await waitFor(() => {
+      expect(callsTo(calls, readRoute)).toHaveLength(2);
+    });
+    expect(upToOf(callsTo(calls, readRoute)[1])).toBe(newer.createdAt);
+  });
+
+  it("an empty list marks nothing", async () => {
+    const calls = installFakeApi({
+      [listRoute]: () => reply(200, pageFixture([])),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText("Sin avisos todavía");
+    expect(callsTo(calls, readRoute)).toHaveLength(0);
+  });
+
+  it("tapping a notification with a trip opens the trip", async () => {
+    installFakeApi({
+      [listRoute]: () => reply(200, pageFixture([joined])),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: /Ana se ha unido a Kioto/ }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${KIOTO_ID}`);
+  });
+
+  it("a deleted trip does not navigate", async () => {
+    installFakeApi({
+      [listRoute]: () =>
+        reply(200, pageFixture([notificationFixture({ type: "trip_deleted", tripName: "Roma" })])),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    const text = await screen.findByText("Ana ha eliminado Roma");
+    expect(screen.queryByRole("button", { name: /Ana ha eliminado Roma/ })).toBeNull();
+    await fireEvent.press(text);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it("an empty list shows «Sin avisos todavía»", async () => {
+    installFakeApi({
+      [listRoute]: () => reply(200, pageFixture([])),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    expect(await screen.findByText("Sin avisos todavía")).toBeTruthy();
+  });
+
+  it("a load failure says so and «Reintentar» asks again", async () => {
+    let fail = true;
+    const calls = installFakeApi({
+      [listRoute]: () => (fail ? reply(500) : reply(200, pageFixture([joined]))),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    expect(await screen.findByText("No hemos podido cargar los avisos.")).toBeTruthy();
+    // Sin lista no se marca nada como leído.
+    expect(callsTo(calls, readRoute)).toHaveLength(0);
+    fail = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Ana se ha unido a Kioto")).toBeTruthy();
+  });
+
+  it("a failed refresh keeps the list and says so", async () => {
+    let fail = false;
+    installFakeApi({
+      [listRoute]: () => (fail ? reply(500) : reply(200, pageFixture([joined]))),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText("Ana se ha unido a Kioto");
+    fail = true;
+    await pullToRefresh();
+    expect(await screen.findByText("No hemos podido cargar los avisos.")).toBeTruthy();
+    expect(screen.getByText("Ana se ha unido a Kioto")).toBeTruthy();
+  });
+
+  it("reaching the end asks for the next page with its cursor", async () => {
+    const older = notificationFixture({ type: "member_left", actorName: "Luis" });
+    const calls = servePages({
+      "": pageFixture([joined], "cursor-2"),
+      "cursor-2": pageFixture([older]),
+    });
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText("Ana se ha unido a Kioto");
+    await fireEvent(screen.getByTestId("notifications-list"), "onEndReached");
+    expect(await screen.findByText("Luis ha salido de Kioto")).toBeTruthy();
+    const lists = callsTo(calls, listRoute);
+    expect(lists).toHaveLength(2);
+    expect(lists[1]?.search).toBe("?cursor=cursor-2");
+    // Sin más páginas, llegar otra vez al final no pide nada.
+    await fireEvent(screen.getByTestId("notifications-list"), "onEndReached");
+    expect(callsTo(calls, listRoute)).toHaveLength(2);
+  });
+
+  it("a failed next page says so and «Reintentar» asks for it again", async () => {
+    const older = notificationFixture({ type: "member_left", actorName: "Luis" });
+    const pages: Record<string, ReturnType<typeof pageFixture>> = {
+      "": pageFixture([joined], "cursor-2"),
+    };
+    const calls = servePages(pages);
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText("Ana se ha unido a Kioto");
+    await fireEvent(screen.getByTestId("notifications-list"), "onEndReached");
+    expect(await screen.findByText("No hemos podido cargar más avisos.")).toBeTruthy();
+    // Mientras falla, llegar al final no insiste solo.
+    await fireEvent(screen.getByTestId("notifications-list"), "onEndReached");
+    expect(callsTo(calls, listRoute)).toHaveLength(2);
+    pages["cursor-2"] = pageFixture([older]);
+    await fireEvent.press(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Luis ha salido de Kioto")).toBeTruthy();
+    expect(screen.queryByText("No hemos podido cargar más avisos.")).toBeNull();
+  });
+
+  it("pull to refresh starts again from the first page", async () => {
+    const older = notificationFixture({ type: "member_left", actorName: "Luis" });
+    const calls = servePages({
+      "": pageFixture([joined], "cursor-2"),
+      "cursor-2": pageFixture([older]),
+    });
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText("Ana se ha unido a Kioto");
+    await fireEvent(screen.getByTestId("notifications-list"), "onEndReached");
+    await screen.findByText("Luis ha salido de Kioto");
+    await pullToRefresh();
+    await waitFor(() => {
+      expect(callsTo(calls, listRoute)).toHaveLength(3);
+    });
+    // Solo la primera página: la segunda no se vuelve a pedir ni se queda pintada.
+    expect(callsTo(calls, listRoute)[2]?.search).toBe("");
+    await waitFor(() => {
+      expect(screen.queryByText("Luis ha salido de Kioto")).toBeNull();
+    });
+  });
+
+  it("asks for the list again when the screen gets the focus back", async () => {
+    const calls = installFakeApi({
+      [listRoute]: () => reply(200, pageFixture([joined])),
+      [readRoute]: () => reply(204),
+    });
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText("Ana se ha unido a Kioto");
+    refocus();
+    await waitFor(() => {
+      expect(callsTo(calls, listRoute)).toHaveLength(2);
+    });
+  });
+});

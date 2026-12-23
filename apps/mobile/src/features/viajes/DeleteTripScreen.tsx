@@ -1,9 +1,10 @@
-import { Button, colors, spacing, typography } from "@app/ui";
+import { Button, colors, InfoList, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import { Checkbox, FieldError, InfoList, TextAction, useGoBack } from "../identidad";
+import { Checkbox, FieldError, TextAction } from "../../ui";
+import { useGoBack } from "../../navigation/useGoBack";
 import type { Trip } from "./api";
 import { TripScreen, WithTrip } from "./ui";
 import { useDeleteTrip } from "./useTrips";

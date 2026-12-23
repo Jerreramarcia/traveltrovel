@@ -21,6 +21,8 @@ export type ProfileChanges = {
 export type UpdateFailure = "username_taken" | "not_found";
 
 export interface ProfileRepository {
+  /** Incluye los perfiles con `deletedAt`. */
+  findById(id: string): Promise<Profile | null>;
   /** Incluye los perfiles con `deletedAt`: quien llama decide qué hacer con ellos. */
   findByAuthId(authId: string): Promise<Profile | null>;
   /** Sin distinguir mayúsculas. Incluye los perfiles con `deletedAt`. */

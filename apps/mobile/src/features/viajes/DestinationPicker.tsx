@@ -3,7 +3,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError, TextAction, TextField } from "../identidad";
+import { FieldError, TextAction, TextField } from "../../ui";
 import type { Place } from "./api";
 import { PlaceRow } from "./ui";
 import { ApiFailure, SEARCH_MIN_CHARS, useSearchPlaces } from "./useTrips";

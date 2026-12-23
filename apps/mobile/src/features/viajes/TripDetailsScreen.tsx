@@ -10,22 +10,48 @@ import {
   typography,
 } from "@app/ui";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError } from "../identidad";
+import { FieldError } from "../../ui";
 import type { Trip } from "./api";
+import { canEditPlan, isOrganizer } from "./roles";
 import { tripBadge } from "./tripBadge";
 import { formatDateRange } from "./tripDates";
 import { TripScreen, WithTrip } from "./ui";
 import { useReopenTrip } from "./useTrips";
 
-/** Ficha del viaje: portada, fechas y destino, y las acciones de editar, archivar y eliminar. */
-export function TripDetailsScreen({ tripId }: { tripId: string }) {
-  return <WithTrip tripId={tripId}>{(trip) => <Details trip={trip} />}</WithTrip>;
+/**
+ * Ficha del viaje: portada, fechas y destino, los viajeros y las acciones de editar, archivar y
+ * eliminar. La sección de viajeros y la fila «Salir del viaje» llegan de la ruta (`viajes` no
+ * conoce `grupo`). Lo que tu rol no permite no se enseña.
+ */
+export function TripDetailsScreen({
+  tripId,
+  travelersSection,
+  leaveRow,
+}: {
+  tripId: string;
+  travelersSection?: ReactNode;
+  /** Va entre Archivar y Eliminar, como en el boceto 44; sola si no organizas. */
+  leaveRow?: ReactNode;
+}) {
+  return (
+    <WithTrip tripId={tripId} refreshable>
+      {(trip) => <Details trip={trip} travelersSection={travelersSection} leaveRow={leaveRow} />}
+    </WithTrip>
+  );
 }
 
-function Details({ trip }: { trip: Trip }) {
+function Details({
+  trip,
+  travelersSection,
+  leaveRow,
+}: {
+  trip: Trip;
+  travelersSection: ReactNode;
+  leaveRow: ReactNode;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const reopen = useReopenTrip(trip.id);
@@ -35,11 +61,14 @@ function Details({ trip }: { trip: Trip }) {
   const edit = () => {
     router.push(`${base}/editar`);
   };
+  const editable = canEditPlan(trip);
 
   return (
     <TripScreen
       label={t("viajes.details.title")}
-      action={{ icon: "pencil", label: t("viajes.details.edit"), onPress: edit }}
+      {...(editable
+        ? { action: { icon: "pencil", label: t("viajes.details.edit"), onPress: edit } }
+        : {})}
       gap={spacing.md}
     >
       <TripCard
@@ -55,55 +84,66 @@ function Details({ trip }: { trip: Trip }) {
           icon="calendar"
           title={t("viajes.details.datesAndDestination")}
           body={`${trip.destination.name} · ${dates}`}
-          chevron
-          onPress={edit}
+          {...(editable ? { chevron: true, onPress: edit } : {})}
         />
       </Group>
-      <Group>
-        {trip.archived ? (
+      {travelersSection}
+      {isOrganizer(trip) ? (
+        <Group>
+          {trip.archived ? (
+            <DetailRow
+              icon="download"
+              title={t("viajes.details.reopen")}
+              body={t("viajes.details.reopenBody")}
+              onPress={() => {
+                setError(null);
+                void reopen().then((result) => {
+                  if (!result.ok) setError(t("viajes.details.reopenError"));
+                });
+              }}
+            />
+          ) : (
+            <DetailRow
+              icon="download"
+              title={t("viajes.details.archive")}
+              body={t("viajes.details.archiveBody")}
+              onPress={() => {
+                router.push(`${base}/archivar`);
+              }}
+            />
+          )}
+          <View style={styles.divider} />
+          {leaveRow !== undefined && leaveRow !== null ? (
+            <>
+              {leaveRow}
+              <View style={styles.divider} />
+            </>
+          ) : null}
           <DetailRow
-            icon="download"
-            title={t("viajes.details.reopen")}
-            body={t("viajes.details.reopenBody")}
+            danger
+            icon="trash"
+            title={t("viajes.details.delete")}
+            body={t("viajes.details.deleteBody")}
             onPress={() => {
-              setError(null);
-              void reopen().then((result) => {
-                if (!result.ok) setError(t("viajes.details.reopenError"));
-              });
+              router.push(`${base}/eliminar`);
             }}
           />
-        ) : (
-          <DetailRow
-            icon="download"
-            title={t("viajes.details.archive")}
-            body={t("viajes.details.archiveBody")}
-            onPress={() => {
-              router.push(`${base}/archivar`);
-            }}
-          />
-        )}
-        <View style={styles.divider} />
-        <DetailRow
-          danger
-          icon="trash"
-          title={t("viajes.details.delete")}
-          body={t("viajes.details.deleteBody")}
-          onPress={() => {
-            router.push(`${base}/eliminar`);
-          }}
-        />
-      </Group>
+        </Group>
+      ) : leaveRow !== undefined && leaveRow !== null ? (
+        <Group>{leaveRow}</Group>
+      ) : null}
       {error !== null ? <FieldError message={error} /> : null}
     </TripScreen>
   );
 }
 
-function Group({ children }: { children: React.ReactNode }) {
+/** Tarjeta blanca de filas de la ficha (la usa también la sección de viajeros). */
+export function Group({ children }: { children: React.ReactNode }) {
   return <View style={styles.group}>{children}</View>;
 }
 
 /** Fila de la ficha: icono, título, explicación y, si hace falta, la flecha. */
-function DetailRow({
+export function DetailRow({
   icon,
   title,
   body,
@@ -116,19 +156,27 @@ function DetailRow({
   body: string;
   danger?: boolean;
   chevron?: boolean;
-  onPress: () => void;
+  /** Sin `onPress` la fila solo informa («Solo ver» no edita las fechas). */
+  onPress?: () => void;
 }) {
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${body}`}
-      onPress={onPress}
-      style={[styles.row, chevron && styles.rowCompact]}
+      {...(onPress === undefined
+        ? { accessible: true, accessibilityLabel: `${title}, ${body}` }
+        : { accessibilityRole: "button", accessibilityLabel: `${title}, ${body}`, onPress })}
+      disabled={onPress === undefined}
+      style={[styles.row, (chevron || onPress === undefined) && styles.rowCompact]}
     >
       <Icon
         name={icon}
         size={iconSize.back}
-        color={danger ? colors.danger : chevron ? colors.accent : colors.textSecondary}
+        color={
+          danger
+            ? colors.danger
+            : chevron || onPress === undefined
+              ? colors.accent
+              : colors.textSecondary
+        }
       />
       <View style={styles.texts}>
         <NativeText style={[styles.title, danger && styles.titleDanger]}>{title}</NativeText>

@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import type { Participant } from "./domain/participant.js";
+import { InMemoryGroupRepository } from "./infrastructure/in-memory-group-repository.js";
+import { createTripMembership } from "./application/membership.js";
+
+const NOW = new Date("2026-12-22T10:00:00.000Z");
+const TRIP = "trip-1";
+
+function subject() {
+  const repo = new InMemoryGroupRepository();
+  let n = 0;
+  const membership = createTripMembership({
+    repo,
+    profileName: (profileId) => Promise.resolve(`Nombre de ${profileId}`),
+    newId: () => `p-${String(++n)}`,
+    now: () => NOW,
+  });
+  const join = (overrides: Partial<Participant>) =>
+    repo.insertParticipant({
+      id: crypto.randomUUID(),
+      tripId: TRIP,
+      profileId: crypto.randomUUID(),
+      displayName: "Alguien",
+      contact: null,
+      role: "traveler",
+      joinedAt: NOW,
+      leftAt: null,
+      ...overrides,
+    });
+  return { repo, membership, join };
+}
+
+describe("createTripMembership", () => {
+  it("roleOf answers the role of an active member and null otherwise", async () => {
+    const { membership, join } = subject();
+    await join({ profileId: "ana", role: "organizer" });
+    await join({ profileId: "vera", role: "viewer" });
+    await join({ profileId: "gone", role: "traveler", leftAt: NOW });
+    expect(await membership.roleOf(TRIP, "ana")).toBe("organizer");
+    expect(await membership.roleOf(TRIP, "vera")).toBe("viewer");
+    expect(await membership.roleOf(TRIP, "gone")).toBeNull();
+    expect(await membership.roleOf(TRIP, "nadie")).toBeNull();
+    expect(await membership.roleOf("otro-viaje", "ana")).toBeNull();
+  });
+
+  it("tripIdsOf lists only the active participations", async () => {
+    const { membership, join } = subject();
+    await join({ profileId: "ana" });
+    await join({ profileId: "ana", tripId: "trip-2" });
+    await join({ profileId: "ana", tripId: "trip-3", leftAt: NOW });
+    expect((await membership.tripIdsOf("ana")).sort()).toEqual([TRIP, "trip-2"]);
+    expect(await membership.tripIdsOf("nadie")).toEqual([]);
+  });
+
+  it("activeMemberProfileIds skips who left and people without account", async () => {
+    const { membership, join } = subject();
+    await join({ profileId: "ana", role: "organizer" });
+    await join({ profileId: "tom" });
+    await join({ profileId: "gone", leftAt: NOW });
+    await join({ profileId: null, role: "guest" });
+    expect((await membership.activeMemberProfileIds(TRIP)).sort()).toEqual(["ana", "tom"]);
+  });
+
+  it("ensureOrganizer creates the organizer of a trip without participants", async () => {
+    const { membership, repo } = subject();
+    await membership.ensureOrganizer(TRIP, "ana");
+    expect(await repo.listActiveParticipants(TRIP)).toEqual([
+      {
+        id: "p-1",
+        tripId: TRIP,
+        profileId: "ana",
+        displayName: "Nombre de ana",
+        contact: null,
+        role: "organizer",
+        joinedAt: NOW,
+        leftAt: null,
+      },
+    ]);
+  });
+
+  it("ensureOrganizer does nothing when the trip already has participants", async () => {
+    const { membership, repo, join } = subject();
+    await membership.ensureOrganizer(TRIP, "ana");
+    await membership.ensureOrganizer(TRIP, "ana");
+    expect(await repo.listActiveParticipants(TRIP)).toHaveLength(1);
+
+    const other = subject();
+    await other.join({ profileId: "bea", role: "organizer" });
+    await other.membership.ensureOrganizer(TRIP, "ana");
+    expect(await other.membership.roleOf(TRIP, "ana")).toBeNull();
+
+    // Quien salió no vuelve como organizador.
+    await join({ tripId: "trip-2", profileId: "ana", role: "organizer", leftAt: NOW });
+    await join({ tripId: "trip-2", profileId: "bea", role: "organizer" });
+    await membership.ensureOrganizer("trip-2", "ana");
+    expect(await membership.roleOf("trip-2", "ana")).toBeNull();
+  });
+
+  it("two ensureOrganizer at once leave a single organizer", async () => {
+    const { membership, repo } = subject();
+    await Promise.all([
+      membership.ensureOrganizer(TRIP, "ana"),
+      membership.ensureOrganizer(TRIP, "ana"),
+    ]);
+    expect(await repo.listActiveParticipants(TRIP)).toHaveLength(1);
+  });
+});

@@ -1,0 +1,320 @@
+// Regresión: la app armada como en producción (un `createDb` por petición, con `max: 1`, y todos
+// los repositorios Drizzle sobre él). Si un caso de uso consulta la base fuera de la transacción
+// que tiene abierta, la única conexión está reservada y la petición se queda colgada: aquí cada
+// petición tiene un tiempo máximo para que eso falle enseguida en vez de esperar para siempre.
+import { TravelersSchema, TripSchema } from "@app/contracts";
+import { afterAll, describe, expect, it } from "vitest";
+import { createApp } from "./app.js";
+import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
+import {
+  InMemoryGeocoding,
+  LinkMapResolver,
+  LocalTimeZoneLookup,
+  StraightLineEstimator,
+} from "./modules/lugares/index.js";
+import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
+import { DrizzleTripRepository, type Stop } from "./modules/viajes/index.js";
+import { DrizzleGroupRepository } from "./modules/grupo/index.js";
+import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
+import { DrizzleAcceptanceRepository } from "./modules/soporte-legal/index.js";
+import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
+import { createDb } from "./platform/db.js";
+import { createEventBus } from "./platform/events.js";
+import { testConfig } from "./test-support.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL es obligatoria para test:int");
+
+/** Tiempo máximo por petición: una que se cuelga falla aquí, no al agotar el del test. */
+const REQUEST_TIMEOUT_MS = 4000;
+const PASSWORD = "clave-segura-1";
+const DOCS = ["terminos-uso@2026-12-19", "privacidad@2026-12-19", "mayoria-edad@2026-12-19"];
+const RUN = `${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}`;
+const PLACE = (name: string, lat: number) => ({
+  name,
+  address: "Japón",
+  lat,
+  lng: 135.7681,
+  source: "search",
+  ref: null,
+});
+const TRIP = {
+  name: "Kioto en grupo",
+  destination: PLACE("Kioto", 35.0116),
+  startDate: "2027-10-14",
+  endDate: "2027-10-17",
+};
+
+// Compartidos entre peticiones como en producción: la identidad vive fuera de la base.
+const auth = new InMemoryAuthProvider();
+const geocoding = new InMemoryGeocoding();
+const createdProfiles: string[] = [];
+const createdTrips: string[] = [];
+let people = 0;
+
+/** Una petición con su propio cliente de base, como hace `main.ts` en cada `fetch`. */
+async function call(method: string, path: string, token?: string, body?: unknown) {
+  const database = createDb(databaseUrl as string);
+  const profileRepository = new DrizzleProfileRepository(database.db);
+  const app = createApp({
+    config: testConfig({ databaseUrl: databaseUrl as string }),
+    settings: new DrizzleSettingsRepository(database.db),
+    errorReporter: { capture() {} },
+    logger: { info() {}, error() {} },
+    auth,
+    events: createEventBus(),
+    // Sin límites: aquí no se prueban, y todas las peticiones salen de la misma IP.
+    rateLimiter: { hit: () => Promise.resolve({ allowed: true }) },
+    profiles: createProfileIdResolver({ repo: profileRepository }),
+    profileRepository,
+    acceptanceRepository: new DrizzleAcceptanceRepository(database.db),
+    geocoding,
+    mapLinks: new LinkMapResolver({
+      fetch: () => Promise.reject(new Error("sin red en los tests")),
+      geocoding,
+    }),
+    travelEstimator: new StraightLineEstimator(),
+    tripRepository: new DrizzleTripRepository(database.db),
+    groupRepository: new DrizzleGroupRepository(database.db),
+    notificationRepository: new DrizzleNotificationRepository(database.db),
+    timeZones: new LocalTimeZoneLookup(),
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`TIMEOUT ${method} ${path}: la petición se quedó colgada`));
+    }, REQUEST_TIMEOUT_MS);
+  });
+  const response = await Promise.race([
+    app.request(path, {
+      method,
+      headers: {
+        "cf-connecting-ip": "203.0.113.7",
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    timeout,
+  ]).catch((error: unknown) => {
+    // Colgada: su conexión no se puede cerrar con orden; se abandona.
+    void database.close().catch(() => {});
+    throw error;
+  });
+  clearTimeout(timer);
+  const text = await response.text();
+  await database.close();
+  return { status: response.status, json: () => JSON.parse(text) as unknown, text };
+}
+
+async function ok(method: string, path: string, token?: string, body?: unknown) {
+  const res = await call(method, path, token, body);
+  if (res.status >= 300) throw new Error(`${method} ${path} → ${String(res.status)} ${res.text}`);
+  return res;
+}
+
+/** Una persona registrada, verificada y con perfil. */
+async function person(label: string) {
+  people += 1;
+  const email = `${label}-${RUN}-${String(people)}@example.test`;
+  await ok("POST", "/v1/identidad/registro", undefined, {
+    name: label,
+    email,
+    password: PASSWORD,
+    acceptedDocuments: DOCS,
+  });
+  await ok("POST", "/v1/identidad/verificar", undefined, { email, code: auth.readCode(email) });
+  const session = await auth.signIn(email, PASSWORD);
+  if (!session.ok) throw new Error("signIn falló");
+  const token = session.value.accessToken;
+  const me = (await ok("GET", "/v1/perfil/yo", token)).json() as { id: string };
+  createdProfiles.push(me.id);
+  return { token, profileId: me.id };
+}
+
+async function newTrip(token: string) {
+  const trip = TripSchema.parse((await ok("POST", "/v1/viajes", token, TRIP)).json());
+  createdTrips.push(trip.id);
+  return { trip, base: `/v1/viajes/${trip.id}` };
+}
+
+/** Todas las paradas del viaje, día tras día. */
+const stopsOf = (body: unknown) => TripSchema.parse(body).days.flatMap((d) => d.stops);
+
+async function join(base: string, organizer: string, invitee: string) {
+  const link = (
+    await ok("PUT", `${base}/invitaciones/enlace`, organizer, { role: "traveler" })
+  ).json() as {
+    url: string;
+  };
+  const token = link.url.slice(link.url.lastIndexOf("/") + 1);
+  await ok("POST", `/v1/invitaciones/${token}/aceptar`, invitee);
+}
+
+/**
+ * Un viaje con dos paradas el día 1, escritas directamente en la base: así editar, mover y borrar
+ * se prueban cada uno por su lado, sin depender de que añadir funcione.
+ */
+async function tripWithStops() {
+  const ana = await person("ana");
+  const { trip, base } = await newTrip(ana.token);
+  const seed = createDb(databaseUrl as string);
+  const at = new Date();
+  const stop = (id: string, position: number, name: string, lat: number): Stop => ({
+    id,
+    tripId: trip.id,
+    dayNumber: 1,
+    position,
+    place: { ...PLACE(name, lat), source: "search" },
+    startTime: null,
+    durationMinutes: null,
+    estimatedCost: null,
+    notes: null,
+    travelFromPrevious: null,
+    createdAt: at,
+    updatedAt: at,
+  });
+  const a = crypto.randomUUID();
+  const b = crypto.randomUUID();
+  try {
+    await new DrizzleTripRepository(seed.db).replaceDayStops(
+      trip.id,
+      [1],
+      [stop(a, 0, "A", 35.01), stop(b, 1, "B", 35.02)],
+    );
+  } finally {
+    await seed.close();
+  }
+  return { ana, base, a, b };
+}
+
+/** Lista SQL de ids, solo uuids que devolvió la API (las fronteras no dejan importar `drizzle-orm` aquí). */
+function uuidList(ids: string[]): string {
+  for (const id of ids) {
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error(`id inesperado: ${id}`);
+  }
+  return ids.map((id) => `'${id}'`).join(", ");
+}
+
+afterAll(async () => {
+  const cleanup = createDb(databaseUrl);
+  try {
+    if (createdTrips.length > 0) {
+      const ids = uuidList(createdTrips);
+      await cleanup.db.execute(
+        `delete from notificaciones.notifications where trip_id in (${ids})`,
+      );
+      await cleanup.db.execute(`delete from grupo.invitations where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from grupo.participants where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from viajes.trips where id in (${ids})`);
+    }
+    if (createdProfiles.length > 0) {
+      const ids = uuidList(createdProfiles);
+      await cleanup.db.execute(
+        `delete from notificaciones.notifications where recipient_profile_id in (${ids})`,
+      );
+      await cleanup.db.execute(
+        `delete from soporte_legal.acceptances where profile_id in (${ids})`,
+      );
+      await cleanup.db.execute(`delete from perfil.profiles where id in (${ids})`);
+    }
+  } finally {
+    await cleanup.close();
+  }
+});
+
+describe("the app on one connection per request (max: 1)", () => {
+  it("adds a stop without hanging", async () => {
+    const ana = await person("ana");
+    const { base } = await newTrip(ana.token);
+    await ok("POST", `${base}/paradas`, ana.token, { place: PLACE("A", 35.01), dayNumber: 1 });
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("B", 35.02),
+      dayNumber: 1,
+    });
+    expect(stopsOf(added.json()).map((s) => s.place.name)).toEqual(["A", "B"]);
+  });
+
+  it("edits a stop without hanging", async () => {
+    const { ana, base, a } = await tripWithStops();
+    const edited = await ok("PATCH", `${base}/paradas/${a}`, ana.token, { notes: "Templo" });
+    expect(stopsOf(edited.json()).find((s) => s.id === a)?.notes).toBe("Templo");
+  });
+
+  it("moves a stop without hanging", async () => {
+    const { ana, base, b } = await tripWithStops();
+    const moved = await ok("POST", `${base}/paradas/${b}/mover`, ana.token, {
+      dayNumber: 2,
+      index: 0,
+    });
+    expect(TripSchema.parse(moved.json()).days[1]?.stops.map((s) => s.id)).toEqual([b]);
+  });
+
+  it("deletes a stop without hanging", async () => {
+    const { ana, base, a, b } = await tripWithStops();
+    const deleted = await ok("DELETE", `${base}/paradas/${a}`, ana.token);
+    expect(stopsOf(deleted.json()).map((s) => s.id)).toEqual([b]);
+  });
+
+  it("updates the trip without hanging", async () => {
+    const ana = await person("ana");
+    const { base } = await newTrip(ana.token);
+    const updated = await ok("PATCH", base, ana.token, { endDate: "2027-10-18" });
+    expect(TripSchema.parse(updated.json()).days).toHaveLength(5);
+  });
+
+  it("lets a traveler who joined edit the plan, and updates the trip", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+
+    await ok("POST", `${base}/paradas`, tom.token, { place: PLACE("C", 35.03), dayNumber: 1 });
+    const updated = await ok("PATCH", base, tom.token, { name: "Kioto y Nara" });
+    expect(TripSchema.parse(updated.json()).name).toBe("Kioto y Nara");
+  });
+
+  it("accepts link and personal invitations without hanging", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const bea = await person("bea");
+    const { base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+
+    const personal = (await ok("POST", `${base}/invitaciones`, ana.token, {
+      inviteeName: "Bea",
+      role: "viewer",
+    }).then((r) => r.json())) as { url: string };
+    const token = personal.url.slice(personal.url.lastIndexOf("/") + 1);
+    await ok("POST", `/v1/invitaciones/${token}/aceptar`, bea.token);
+    // Aceptar otra vez es idempotente.
+    await ok("POST", `/v1/invitaciones/${token}/aceptar`, bea.token);
+
+    const seen = TripSchema.parse((await ok("GET", base, bea.token)).json());
+    expect(seen.myRole).toBe("viewer");
+  });
+
+  it("leaves, hands the organizer role over and deletes an account without hanging", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const bea = await person("bea");
+    const carl = await person("carl");
+    const { base } = await newTrip(ana.token);
+    for (const p of [tom, bea, carl]) await join(base, ana.token, p.token);
+
+    // Un miembro sale.
+    await ok("POST", `${base}/salir`, carl.token, {});
+    // La organizadora sale pasándole el cargo a Tom.
+    const list = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
+    const tomRow = list.members.find((m) => m.name === "tom");
+    await ok("POST", `${base}/salir`, ana.token, {
+      newOrganizerParticipantId: tomRow?.participantId,
+    });
+    expect(TripSchema.parse((await ok("GET", base, tom.token)).json()).myRole).toBe("organizer");
+
+    // Tom borra su cuenta: el cargo pasa a Bea.
+    const deleted = await call("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" });
+    expect(deleted.status).toBe(204);
+    expect(TripSchema.parse((await ok("GET", base, bea.token)).json()).myRole).toBe("organizer");
+  });
+});

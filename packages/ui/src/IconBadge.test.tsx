@@ -20,6 +20,7 @@ describe("IconBadge", () => {
   it.each([
     ["danger", colors.dangerLight],
     ["neutral", colors.border],
+    ["warning", colors.warningLight],
   ] as const)("el tono %s cambia el fondo", async (tone, background) => {
     await render(<IconBadge icon="alert-triangle" tone={tone} testID="badge" />);
     const style = StyleSheet.flatten(screen.getByTestId("badge").props.style) as {

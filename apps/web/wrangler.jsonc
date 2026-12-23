@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "app-web",
+  "main": "src/main.ts",
+  "compatibility_date": "2026-12-01",
+  // Local (`wrangler dev --port 8788`): la API local por URL (sin binding) y el esquema propio de la app.
+  // `APP_LINK_BASE` se puede cambiar a `exp://<host>/--/` para probar con Expo Go.
+  "vars": {
+    "API_URL": "http://localhost:8787",
+    "APP_LINK_BASE": "traveltrovel://",
+  },
+  "observability": { "enabled": true },
+  "env": {
+    // Los `vars` no se heredan: cada entorno declara los suyos (ADR 0003).
+    "staging": {
+      "name": "app-web-staging",
+      // La API se llama por este binding, no por la URL: un Worker no puede pedir por URL a otro
+      // de la misma zona workers.dev (error 1042). La API tiene que estar desplegada antes.
+      "services": [{ "binding": "API", "service": "app-api-staging" }],
+      "vars": {
+        "API_URL": "https://app-api-staging.jerreramarcia.workers.dev",
+        "APP_LINK_BASE": "traveltrovel://",
+      },
+    },
+    "production": {
+      "name": "app-web-production",
+      // La API se llama por este binding, no por la URL: un Worker no puede pedir por URL a otro
+      // de la misma zona workers.dev (error 1042). La API tiene que estar desplegada antes.
+      "services": [{ "binding": "API", "service": "app-api-production" }],
+      "vars": {
+        "API_URL": "https://app-api-production.jerreramarcia.workers.dev",
+        "APP_LINK_BASE": "traveltrovel://",
+      },
+    },
+  },
+}

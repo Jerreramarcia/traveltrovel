@@ -1,6 +1,7 @@
 import {
   borderWidth,
   Button,
+  CircleIconButton,
   colors,
   controlHeight,
   coverGradientFor,
@@ -16,20 +17,29 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError, TextAction, useGoBack } from "../identidad";
+import { ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
+import { FieldError, TextAction } from "../../ui";
+import { useGoBack } from "../../navigation/useGoBack";
 import { StateScreen } from "../sistema";
 import type { Stop, Trip } from "./api";
 import { formatDuration, formatMoney, formatStopTime, formatTravel } from "./format";
 import { DayTabs } from "./ItineraryParts";
 import { openInMaps } from "./openInMaps";
+import { canEditPlan } from "./roles";
 import { StopForm } from "./StopForm";
-import { WithTrip } from "./ui";
+import { useTripRefreshControl, WithTrip } from "./ui";
 import { useDeleteStop, useMoveStop } from "./useTrips";
 
-/** Tarjeta de una parada: sus datos, abrirla en Mapas, editarla, moverla de día o eliminarla. */
+/**
+ * Tarjeta de una parada: sus datos, abrirla en Mapas, editarla, moverla de día o eliminarla.
+ * «Solo ver» solo la consulta y la abre en Mapas.
+ */
 export function StopCardScreen({ tripId, stopId }: { tripId: string; stopId: string }) {
-  return <WithTrip tripId={tripId}>{(trip) => <Card trip={trip} stopId={stopId} />}</WithTrip>;
+  return (
+    <WithTrip tripId={tripId} refreshable>
+      {(trip) => <Card trip={trip} stopId={stopId} />}
+    </WithTrip>
+  );
 }
 
 function Card({ trip, stopId }: { trip: Trip; stopId: string }) {
@@ -74,6 +84,8 @@ function StopDetails({
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<"open" | "move" | "delete" | null>(null);
+  const refreshControl = useTripRefreshControl();
+  const editable = canEditPlan(trip);
 
   const time = formatStopTime(stop.startTime, stop.durationMinutes);
   const lines = [
@@ -109,7 +121,11 @@ function StopDetails({
 
   return (
     <View style={styles.screen}>
-      <ScrollView keyboardShouldPersistTaps="handled" style={styles.flex}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        refreshControl={refreshControl}
+        style={styles.flex}
+      >
         <View style={styles.hero}>
           <LinearGradient
             colors={coverGradientFor(stop.id)}
@@ -117,16 +133,16 @@ function StopDetails({
             end={coverGradientPoints.end}
             style={StyleSheet.absoluteFill}
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("viajes.stop.back")}
-            onPress={() => {
-              goBack();
-            }}
-            style={styles.back}
-          >
-            <Icon name="chevron-left" size={iconSize.back} color={colors.text} />
-          </Pressable>
+          <View style={styles.back}>
+            <CircleIconButton
+              icon="chevron-left"
+              variant="onDark"
+              accessibilityLabel={t("viajes.stop.back")}
+              onPress={() => {
+                goBack();
+              }}
+            />
+          </View>
         </View>
         <View style={styles.sheet}>
           <NativeText style={styles.position}>
@@ -176,7 +192,7 @@ function StopDetails({
                   <NativeText style={styles.notes}>{stop.notes}</NativeText>
                 </View>
               ) : null}
-              {trip.dayCount > 1 ? (
+              {editable && trip.dayCount > 1 ? (
                 <View style={styles.section}>
                   <Text variant="secondary">{t("viajes.stop.moveDay")}</Text>
                   <DayTabs
@@ -189,7 +205,7 @@ function StopDetails({
                   />
                 </View>
               ) : null}
-              {confirming ? (
+              {!editable ? null : confirming ? (
                 <View style={styles.section}>
                   <NativeText style={styles.question}>{t("viajes.stop.deleteQuestion")}</NativeText>
                   <Button
@@ -221,15 +237,17 @@ function StopDetails({
       </ScrollView>
       {editing ? null : (
         <View style={styles.footer}>
-          <View style={styles.footerSide}>
-            <Button
-              label={t("viajes.stop.edit")}
-              variant="secondary"
-              onPress={() => {
-                setEditing(true);
-              }}
-            />
-          </View>
+          {editable ? (
+            <View style={styles.footerSide}>
+              <Button
+                label={t("viajes.stop.edit")}
+                variant="secondary"
+                onPress={() => {
+                  setEditing(true);
+                }}
+              />
+            </View>
+          ) : null}
           <View style={styles.footerMain}>
             <Button label={t("viajes.stop.openInMaps")} onPress={open} />
           </View>
@@ -253,12 +271,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: spacing.lg,
     left: spacing.lg,
-    width: controlHeight.min,
-    minHeight: controlHeight.min,
-    borderRadius: controlHeight.min / 2,
-    backgroundColor: colors.white,
-    alignItems: "center",
-    justifyContent: "center",
   },
   // La hoja sube sobre la portada con las esquinas de arriba redondeadas.
   sheet: {
