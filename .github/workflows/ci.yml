@@ -13,8 +13,57 @@ permissions:
   contents: read
 
 jobs:
-  ci:
-    name: ci
+  rapidas:
+    name: rapidas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TURBO_CACHE_DIR: .turbo/cache
+    steps:
+      - uses: actions/checkout@v7
+      # La versión de pnpm sale de `packageManager` en el package.json raíz.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Caché de Turborepo: restaura la más reciente del trabajo y guarda una por commit.
+      - uses: actions/cache@v5
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm boundaries
+
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TURBO_CACHE_DIR: .turbo/cache
+    steps:
+      - uses: actions/checkout@v7
+      # La versión de pnpm sale de `packageManager` en el package.json raíz.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Caché de Turborepo: restaura la más reciente del trabajo y guarda una por commit.
+      - uses: actions/cache@v5
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  integracion:
+    name: integracion
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -32,6 +81,7 @@ jobs:
           --health-timeout 3s
           --health-retries 20
     env:
+      TURBO_CACHE_DIR: .turbo/cache
       DATABASE_URL: postgres://app:app@localhost:5432/app
     steps:
       - uses: actions/checkout@v7
@@ -41,12 +91,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # Caché de Turborepo: restaura la más reciente del trabajo y guarda una por commit.
+      - uses: actions/cache@v5
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
       - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm boundaries
-      - run: pnpm test
       - run: pnpm --filter @app/api db:migrate
       - run: pnpm test:int
       - name: Las migraciones están al día con el esquema
@@ -57,6 +108,28 @@ jobs:
             echo "::error::El esquema cambió sin migración: ejecuta pnpm --filter @app/api db:generate"
             exit 1
           }
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TURBO_CACHE_DIR: .turbo/cache
+    steps:
+      - uses: actions/checkout@v7
+      # La versión de pnpm sale de `packageManager` en el package.json raíz.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Caché de Turborepo: restaura la más reciente del trabajo y guarda una por commit.
+      - uses: actions/cache@v5
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
+      - run: pnpm install --frozen-lockfile
       - name: El contrato generado está al día
         run: |
           pnpm contracts:generate
@@ -70,6 +143,27 @@ jobs:
       - run: pnpm --filter @app/mobile check:maqueta
       # Los flujos de Maestro no corren en el CI: al menos se comprueba que se leen y tienen appId.
       - run: pnpm --filter @app/mobile lint:maestro
+
+  # Agregador: es el único trabajo que exige el ruleset `main-protegida`. Falla si cualquiera de
+  # los cuatro falló o se canceló (`if: always()`: un trabajo omitido por un fallo no lo deja verde).
+  ci:
+    name: ci
+    needs: [rapidas, tests, integracion, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Todos los trabajos en verde
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Resultados: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then
+              echo "::error::Algún trabajo no terminó en verde ($RESULTS)"
+              exit 1
+            fi
+          done
 
   # Contrato de AuthProvider contra la rama `ci-auth` de Neon Auth (ADR 0003). Los secretos los
   # carga el usuario; sin ellos el test se salta con un aviso.
