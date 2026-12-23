@@ -21,6 +21,7 @@ export { TripFormScreen } from "./TripFormScreen";
 export { TripsListScreen } from "./TripsListScreen";
 export { TripsEmptyState } from "./TripsEmptyState";
 export {
+  ApiFailure,
   useAddStop,
   useArchiveTrip,
   useCreateTrip,
@@ -37,8 +38,8 @@ export {
   useUpdateTrip,
 } from "./useTrips";
 export type { Place, Stop, Trip, TripSummary } from "./api";
-export { canEditPlan, isOrganizer } from "./roles";
+export { canEditExpenses, canEditPlan, isOrganizer } from "./roles";
 export { formatDateRange } from "./tripDates";
-export { WithTrip } from "./ui";
+export { TripScreen, WithTrip } from "./ui";
 export { createQueryClient } from "./queryClient";
 export { TripsCacheReset } from "./TripsCacheReset";

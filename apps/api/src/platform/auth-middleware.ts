@@ -10,6 +10,27 @@ const BEARER = /^Bearer\s+(\S+)$/i;
 
 const unauthenticated = () => new DomainError("UNAUTHENTICATED", "No autenticado", 401);
 
+/** Lo que hace falta del proveedor de identidad: `platform` no importa `identidad`. */
+type AccessTokenVerifier = {
+  verifyAccessToken(token: string): Promise<{ ok: true; value: AuthenticatedUser } | { ok: false }>;
+};
+
+/** Verificador para `requireAuth`: cualquier fallo del proveedor es «no autenticado». */
+export function verify(
+  auth: AccessTokenVerifier,
+): (token: string) => Promise<AuthenticatedUser | null> {
+  return async (token) => {
+    const result = await auth.verifyAccessToken(token);
+    return result.ok
+      ? {
+          authId: result.value.authId,
+          email: result.value.email,
+          emailVerified: result.value.emailVerified,
+        }
+      : null;
+  };
+}
+
 /**
  * Exige `Authorization: Bearer <token>` y deja `c.var.user`. Sin cabecera, con un token que el
  * verificador rechaza o si el verificador falla (p. ej. JWKS caído), responde 401

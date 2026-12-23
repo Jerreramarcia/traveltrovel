@@ -13,6 +13,7 @@ export function registerNotificationsExport(
       tripName: n.tripName,
       actorName: n.actorName,
       role: n.role,
+      detail: n.detail,
       createdAt: n.createdAt,
       readAt: n.readAt,
     }));

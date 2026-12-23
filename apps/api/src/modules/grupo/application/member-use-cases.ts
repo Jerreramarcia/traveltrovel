@@ -29,6 +29,8 @@ export type TravelerView = {
   isMe: boolean;
   /** Solo lo ve el organizador; para los demás es `null`. */
   contact: string | null;
+  /** El nombre de la ficha sin cuenta que ocupó esta cuenta; `null` si no ocupó ninguna. */
+  claimedFromName: string | null;
 };
 
 export type PendingInvitationView = {
@@ -39,7 +41,7 @@ export type PendingInvitationView = {
 };
 
 /** Roles que el organizador puede dar a un miembro con cuenta. */
-export type AssignableRole = "traveler" | "viewer";
+export type AssignableRole = "traveler" | "spender" | "viewer";
 
 /** Acceso al viaje según el rol (404 si no es miembro activo, 403 si no basta). */
 const access = (deps: MemberDeps, profileId: string, tripId: string, action: TripAction) =>
@@ -55,6 +57,8 @@ function travelerOf(p: Participant, profileId: string, seesContact: boolean): Tr
     role: p.role,
     isMe: p.profileId === profileId,
     contact: seesContact ? p.contact : null,
+    // Como el contacto, solo lo ve el organizador.
+    claimedFromName: seesContact ? p.claimedFromName : null,
   };
 }
 
@@ -82,7 +86,11 @@ export async function handOver(
 ): Promise<HandOverResult> {
   if (!(await repo.markParticipantLeft(leavingId, now, ["organizer"]))) return "alreadyLeft";
   try {
-    const promoted = await repo.updateParticipantRole(nextId, "organizer", ["traveler", "viewer"]);
+    const promoted = await repo.updateParticipantRole(nextId, "organizer", [
+      "traveler",
+      "spender",
+      "viewer",
+    ]);
     return promoted ? "done" : "successorGone";
   } catch {
     // Otro organizador activo a la vez (índice único): se trata como un sucesor que ya no vale.
@@ -126,6 +134,7 @@ export async function addGuest(
     displayName: input.name,
     contact: input.contact ? input.contact : null,
     role: "guest",
+    claimedFromName: null,
     joinedAt: deps.now(),
     leftAt: null,
   };
@@ -162,7 +171,47 @@ export async function removeGuest(
   await deps.repo.markParticipantLeft(p.id, deps.now(), ["guest"]);
 }
 
-/** Cambia el rol de un miembro con cuenta entre `traveler` y `viewer`. Solo el organizador. */
+/**
+ * Deshace la unión de una cuenta con una ficha sin cuenta: la ficha vuelve a ser una persona sin
+ * cuenta con su nombre de antes (conserva su id y sus gastos) y la cuenta recibe una fila nueva con
+ * el rol que tenía, desde ahora. Solo el organizador. 404 si la ficha no se ocupó. Se autoriza
+ * antes de abrir la transacción; dentro, la liberación es condicional: dos deshacer a la vez
+ * dejan una sola fila nueva.
+ */
+export async function undoGuestClaim(
+  deps: MemberDeps,
+  profileId: string,
+  tripId: string,
+  participantId: string,
+): Promise<TravelerView> {
+  await access(deps, profileId, tripId, "manage");
+  const now = deps.now();
+  const id = deps.newId();
+  return await deps.repo.withTransaction(async (repo) => {
+    const claimed = await repo.findParticipant(participantId);
+    if (!claimed || claimed.tripId !== tripId || claimed.claimedFromName === null) {
+      throw notFound();
+    }
+    if (claimed.profileId === null) throw notFound();
+    if (!(await repo.releaseClaim(claimed.id))) throw notFound();
+    await repo.insertParticipant({
+      id,
+      tripId,
+      profileId: claimed.profileId,
+      displayName: claimed.displayName,
+      contact: null,
+      role: claimed.role,
+      claimedFromName: null,
+      joinedAt: now,
+      leftAt: claimed.leftAt,
+    });
+    const restored = await repo.findParticipant(claimed.id);
+    if (!restored) throw notFound();
+    return travelerOf(restored, profileId, true);
+  });
+}
+
+/** Cambia el rol de un miembro con cuenta entre `traveler`, `spender` y `viewer`. Solo el organizador. */
 export async function changeRole(
   deps: MemberDeps,
   profileId: string,
@@ -176,7 +225,7 @@ export async function changeRole(
   if (p.role === "organizer" || p.role === "guest" || p.profileId === null) throw forbidden();
   if (p.role === role) return travelerOf(p, profileId, true);
   // Condicional: si salió entretanto no vuelve, y a quien acaban de nombrar organizador no se le baja.
-  if (!(await deps.repo.updateParticipantRole(p.id, role, ["traveler", "viewer"]))) {
+  if (!(await deps.repo.updateParticipantRole(p.id, role, ["traveler", "spender", "viewer"]))) {
     const fresh = await deps.repo.findParticipant(p.id);
     if (!fresh || fresh.leftAt !== null) throw notFound();
     throw forbidden();
@@ -244,7 +293,7 @@ async function leaveAsMember(leaving: Leaving): Promise<LeaveOutcome> {
   const me = await deps.repo.findParticipantByProfile(tripId, profileId);
   // Otra petición ya le sacó (doble toque): nada que hacer ni que avisar.
   if (!me || me.leftAt !== null) return { kind: "none" };
-  if (await deps.repo.markParticipantLeft(me.id, now, ["traveler", "viewer"])) {
+  if (await deps.repo.markParticipantLeft(me.id, now, ["traveler", "spender", "viewer"])) {
     return { kind: "left" };
   }
   // No salió: o ya había salido, o le acaban de nombrar organizador y tiene que pasar el cargo.

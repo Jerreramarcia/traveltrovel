@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
-import { tripQueryKey, tripsQueryKey, type TripSummary } from "../viajes";
+import { ApiFailure, tripQueryKey, tripsQueryKey, type TripSummary } from "../viajes";
 import {
   acceptInvitation,
   addGuest,
@@ -17,6 +17,7 @@ import {
   type InvitationList,
   type InvitationPreview,
   leaveTrip,
+  listClaimableGuests,
   type LeaveTrip,
   listInvitations,
   listTravelers,
@@ -25,6 +26,7 @@ import {
   regenerateInvitationLink,
   removeGuest,
   type Travelers,
+  undoClaim,
 } from "./api";
 
 /** Claves de la caché del grupo de un viaje. */
@@ -33,17 +35,8 @@ export const invitationsQueryKey = (tripId: string) => ["grupo", tripId, "invita
 /** Vista previa pública de una invitación recibida (no depende de la sesión). */
 export const invitationPreviewQueryKey = (token: string) => ["grupo", "invitacion", token] as const;
 
-/** Fallo de una consulta del grupo: lleva el estado HTTP (0 si no hubo respuesta). */
-export class GroupFailure extends Error {
-  readonly status: number;
-  constructor(status: number) {
-    super(`api: ${String(status)}`);
-    this.status = status;
-  }
-}
-
 function unwrap<T>(result: ApiResult<T>): T {
-  if (!result.ok) throw new GroupFailure(result.status);
+  if (!result.ok) throw new ApiFailure(result);
   return result.data;
 }
 
@@ -75,8 +68,8 @@ const NONE: readonly GroupKey[] = [];
 const BOTH: readonly GroupKey[] = ["viajeros", "invitaciones"];
 
 /**
- * Ejecuta una llamada y, si va bien, invalida las claves del grupo indicadas. Ninguna cambia el
- * viaje en sí (`tripQueryKey`): ni tu rol ni sus datos.
+ * Ejecuta una llamada y, si va bien, invalida las claves del grupo indicadas. Ninguna toca los
+ * datos del viaje en sí (`tripQueryKey`), salvo la que lo hace por su cuenta (`useUndoClaim`).
  */
 function useGroupMutation<Args extends unknown[], T>(
   tripId: string,
@@ -158,7 +151,32 @@ export function useRemoveGuest(tripId: string) {
   return useGroupMutation(tripId, call, TRAVELERS);
 }
 
-/** El organizador cambia el rol de un miembro con cuenta entre Viajero y Solo ver. */
+/** El organizador devuelve a una persona su ficha sin cuenta: se recargan los viajeros. */
+export function useUndoClaim(tripId: string) {
+  const queryClient = useQueryClient();
+  const call = useCallback(
+    async (participantId: string) => await undoClaim(tripId, participantId),
+    [tripId],
+  );
+  const run = useGroupMutation(tripId, call, TRAVELERS);
+  return useCallback(
+    async (participantId: string) => {
+      const result = await run(participantId);
+      if (result.ok) {
+        // La ficha recupera sus gastos (saldos, resumen, nombres) y cambia el número de miembros.
+        // Clave literal: `grupo` no importa de `gastos` (frontera entre features).
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["gastos", tripId] }),
+          queryClient.invalidateQueries({ queryKey: tripQueryKey(tripId), exact: true }),
+        ]);
+      }
+      return result;
+    },
+    [queryClient, run, tripId],
+  );
+}
+
+/** El organizador cambia el rol de un miembro con cuenta: Viajero, Solo gastos o Solo ver. */
 export function useChangeRole(tripId: string) {
   const call = useCallback(
     async (participantId: string, role: InvitableRole) =>
@@ -180,16 +198,21 @@ export function useInvitationPreview(
   });
 }
 
+/** Fichas sin cuenta que puedes ocupar al unirte (pide sesión). Sin caché: cada vez, al día. */
+export function useClaimableGuests() {
+  return listClaimableGuests;
+}
+
 /**
- * Acepta la invitación; si va bien, la lista de viajes se recarga con el viaje nuevo y se olvida la
+ * Acepta la invitación (con `claimGuestId`, ocupando esa ficha); si va bien, la lista de viajes se recarga con el viaje nuevo y se olvida la
  * vista previa (al reabrir el enlace no sale como vigente). Se quita, no se invalida: invalidarla
  * la pediría otra vez con la pantalla aún abierta.
  */
 export function useAcceptInvitation() {
   const queryClient = useQueryClient();
   return useCallback(
-    async (token: string) => {
-      const result = await acceptInvitation(token);
+    async (token: string, claimGuestId?: string) => {
+      const result = await acceptInvitation(token, claimGuestId);
       if (result.ok) {
         queryClient.removeQueries({ queryKey: invitationPreviewQueryKey(token) });
         await queryClient.invalidateQueries({ queryKey: tripsQueryKey });

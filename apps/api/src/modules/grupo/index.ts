@@ -12,16 +12,23 @@ export type {
   InvitationDeclined,
   MemberJoined,
   MemberLeft,
+  GuestClaimed,
   OrganizerChanged,
   RoleChanged,
 } from "./domain/events.js";
-export type { GroupRepository } from "./application/group-repository.js";
-export { createTripMembership, type TripMembershipDeps } from "./application/membership.js";
+export type { GroupRepository, GuestClaim } from "./application/group-repository.js";
+export {
+  createTripMembership,
+  type GroupMembership,
+  type TripMembershipDeps,
+  type TripParticipant,
+} from "./application/membership.js";
 export {
   acceptInvitation,
   cancelInvitation,
   createPersonalInvitation,
   declineInvitation,
+  listClaimableGuests,
   listInvitations,
   previewInvitation,
   regenerateLinkInvitation,
@@ -35,6 +42,7 @@ export {
   leaveTrip,
   listTravelers,
   removeGuest,
+  undoGuestClaim,
   type MemberDeps,
   type TravelerView,
 } from "./application/member-use-cases.js";

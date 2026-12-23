@@ -34,6 +34,9 @@ function setup(environment: Environment = "local") {
     tripRepository: identidad.tripRepository,
     groupRepository: identidad.groupRepository,
     notificationRepository: identidad.notificationRepository,
+    expenseRepository: identidad.expenseRepository,
+    exchangeRates: identidad.exchangeRates,
+    receiptOcr: identidad.receiptOcr,
     timeZones: identidad.timeZones,
     now: () => identidad.clock.now,
   });

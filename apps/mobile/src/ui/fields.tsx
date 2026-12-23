@@ -24,7 +24,7 @@ type TextFieldProps = {
   icon?: IconName;
   placeholder?: string;
   secureTextEntry?: boolean;
-  keyboardType?: "default" | "email-address" | "numeric";
+  keyboardType?: "default" | "email-address" | "numeric" | "numbers-and-punctuation";
   autoCapitalize?: "none" | "sentences";
   multiline?: boolean;
   returnKeyType?: "default" | "search" | "done";
@@ -151,7 +151,7 @@ export function Checkbox({
   );
 }
 
-function Box({ checked, large = false }: { checked: boolean; large?: boolean }) {
+export function Box({ checked, large = false }: { checked: boolean; large?: boolean }) {
   return (
     <View style={[styles.box, large && styles.boxLarge, checked && styles.boxChecked]}>
       {checked ? (

@@ -1,11 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { Currency } from "@app/shared";
 import { Button, spacing } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { FieldError, FormTextField } from "../../ui";
+import { CurrencyPicker, FieldError, FormTextField } from "../../ui";
 import { useGoBack } from "../../navigation/useGoBack";
+import { useProfile } from "../perfil";
 import type { Place, Trip, TripPatch } from "./api";
 import { DateRangeField } from "./DateRangeField";
 import { DestinationPicker } from "./DestinationPicker";
@@ -41,6 +43,11 @@ function TripForm({ trip }: { trip?: Trip }) {
   // El mismo `id` en cada intento: si el envío se repite, la API no duplica el viaje.
   const [newId] = useState(uuidv7);
   const [formError, setFormError] = useState<string | null>(null);
+  // Moneda de los gastos: la elegida; si no, la del viaje y, al crear, la del perfil (EUR si aún no cargó).
+  const profile = useProfile();
+  const [chosenCurrency, setCurrency] = useState<Currency | null>(null);
+  const [currencyLocked, setCurrencyLocked] = useState(false);
+  const currency = chosenCurrency ?? trip?.currency ?? profile.data?.currency ?? "EUR";
   const {
     control,
     handleSubmit,
@@ -60,7 +67,12 @@ function TripForm({ trip }: { trip?: Trip }) {
   const submit = handleSubmit(async (values) => {
     setFormError(null);
     if (trip === undefined) {
-      const result = await create({ id: newId, ...values });
+      const chosen = chosenCurrency ?? profile.data?.currency;
+      const result = await create({
+        id: newId,
+        ...values,
+        ...(chosen === undefined ? {} : { currency: chosen }),
+      });
       if (!result.ok) {
         setFormError(t("viajes.form.saveError"));
         return;
@@ -76,6 +88,8 @@ function TripForm({ trip }: { trip?: Trip }) {
     if (!samePlace(values.destination, trip.destination)) patch.destination = values.destination;
     if (values.startDate !== trip.startDate) patch.startDate = values.startDate;
     if (values.endDate !== trip.endDate) patch.endDate = values.endDate;
+    if (chosenCurrency !== null && chosenCurrency !== trip.currency)
+      patch.currency = chosenCurrency;
     if (Object.keys(patch).length === 0) {
       goBack();
       return;
@@ -86,7 +100,11 @@ function TripForm({ trip }: { trip?: Trip }) {
       return;
     }
     const days = result.details?.["days"];
-    if (result.code === "TRIP_DAYS_HAVE_STOPS" && Array.isArray(days)) {
+    if (result.code === "TRIP_CURRENCY_LOCKED") {
+      // La moneda se queda como estaba; lo demás se puede reenviar.
+      setCurrencyLocked(true);
+      setCurrency(null);
+    } else if (result.code === "TRIP_DAYS_HAVE_STOPS" && Array.isArray(days)) {
       setFormError(
         t("viajes.form.daysHaveStops", { count: days.length, days: listDays(days as number[]) }),
       );
@@ -146,6 +164,14 @@ function TripForm({ trip }: { trip?: Trip }) {
             )}
           />
         )}
+      />
+      <CurrencyPicker
+        label={t("viajes.form.currency")}
+        value={currency}
+        onChange={setCurrency}
+        {...(profile.data === undefined ? {} : { pinned: profile.data.currency })}
+        disabled={currencyLocked}
+        {...(currencyLocked ? { hint: t("viajes.form.currencyLocked") } : {})}
       />
       {formError !== null ? <FieldError message={formError} /> : null}
     </TripScreen>

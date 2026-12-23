@@ -346,7 +346,33 @@
               "EUR",
               "USD",
               "GBP",
-              "JPY"
+              "JPY",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "ZAR"
             ]
           },
           "onboardingCompleted": {
@@ -506,7 +532,33 @@
               "EUR",
               "USD",
               "GBP",
-              "JPY"
+              "JPY",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "ZAR"
             ]
           },
           "onboardingCompleted": {
@@ -777,6 +829,29 @@
               "type": "object",
               "additionalProperties": {}
             }
+          },
+          "gastos": {
+            "type": "object",
+            "properties": {
+              "expenses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              },
+              "settlements": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            },
+            "required": [
+              "expenses",
+              "settlements"
+            ]
           }
         },
         "required": [
@@ -1137,6 +1212,41 @@
           },
           "myRole": {
             "$ref": "#/components/schemas/TripRole"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "GBP",
+              "JPY",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "ZAR"
+            ]
           }
         },
         "required": [
@@ -1150,7 +1260,8 @@
           "archived",
           "dayCount",
           "stopCount",
-          "myRole"
+          "myRole",
+          "currency"
         ]
       },
       "TripRole": {
@@ -1158,6 +1269,7 @@
         "enum": [
           "organizer",
           "traveler",
+          "spender",
           "viewer"
         ]
       },
@@ -1245,7 +1357,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 1000000000000
               },
               "currency": {
                 "type": "string",
@@ -1253,7 +1365,33 @@
                   "EUR",
                   "USD",
                   "GBP",
-                  "JPY"
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
                 ]
               }
             },
@@ -1311,6 +1449,41 @@
             "type": "string",
             "format": "date"
           },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "GBP",
+              "JPY",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "ZAR"
+            ]
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -1341,6 +1514,41 @@
           "endDate": {
             "type": "string",
             "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "GBP",
+              "JPY",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "ZAR"
+            ]
           }
         }
       },
@@ -1374,7 +1582,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 1000000000000
               },
               "currency": {
                 "type": "string",
@@ -1382,7 +1590,33 @@
                   "EUR",
                   "USD",
                   "GBP",
-                  "JPY"
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
                 ]
               }
             },
@@ -1442,7 +1676,7 @@
               "amountMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100000000
+                "maximum": 1000000000000
               },
               "currency": {
                 "type": "string",
@@ -1450,7 +1684,33 @@
                   "EUR",
                   "USD",
                   "GBP",
-                  "JPY"
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
                 ]
               }
             },
@@ -1555,6 +1815,7 @@
         "type": "string",
         "enum": [
           "traveler",
+          "spender",
           "viewer"
         ]
       },
@@ -1647,6 +1908,7 @@
             "enum": [
               "organizer",
               "traveler",
+              "spender",
               "viewer",
               "guest"
             ]
@@ -1659,6 +1921,12 @@
               "string",
               "null"
             ]
+          },
+          "claimedFromName": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1666,7 +1934,8 @@
           "name",
           "role",
           "isMe",
-          "contact"
+          "contact",
+          "claimedFromName"
         ]
       },
       "UncountedTravelerCreate": {
@@ -1768,6 +2037,1424 @@
           "tripId"
         ]
       },
+      "AcceptInvitationBody": {
+        "type": "object",
+        "properties": {
+          "claimGuestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ClaimableGuests": {
+        "type": "object",
+        "properties": {
+          "guests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "displayName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "displayName"
+              ]
+            }
+          }
+        },
+        "required": [
+          "guests"
+        ]
+      },
+      "ExpensesSummary": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "GBP",
+              "JPY",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "ZAR"
+            ]
+          },
+          "total": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
+                ]
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ]
+          },
+          "today": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
+                ]
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ]
+          },
+          "byCategory": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": {
+                  "$ref": "#/components/schemas/ExpenseCategory"
+                },
+                "total": {
+                  "type": "object",
+                  "properties": {
+                    "amountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "currency": {
+                      "type": "string",
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "JPY",
+                        "AUD",
+                        "BRL",
+                        "CAD",
+                        "CHF",
+                        "CNY",
+                        "CZK",
+                        "DKK",
+                        "HKD",
+                        "HUF",
+                        "IDR",
+                        "ILS",
+                        "INR",
+                        "ISK",
+                        "KRW",
+                        "MXN",
+                        "MYR",
+                        "NOK",
+                        "NZD",
+                        "PHP",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "SGD",
+                        "THB",
+                        "TRY",
+                        "ZAR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "amountMinor",
+                    "currency"
+                  ]
+                }
+              },
+              "required": [
+                "category",
+                "total"
+              ]
+            }
+          },
+          "myBalance": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
+                ]
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ]
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expense"
+            },
+            "maxItems": 5
+          }
+        },
+        "required": [
+          "currency",
+          "total",
+          "today",
+          "byCategory",
+          "myBalance",
+          "recent"
+        ]
+      },
+      "ExpenseCategory": {
+        "type": "string",
+        "enum": [
+          "food",
+          "activities",
+          "transport",
+          "lodging"
+        ]
+      },
+      "Expense": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tripId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ExpenseCategory"
+          },
+          "amount": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
+                ]
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ]
+          },
+          "converted": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
+                ]
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ]
+          },
+          "rate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rateDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rateSource": {
+            "$ref": "#/components/schemas/RateSource"
+          },
+          "spentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paidBy": {
+            "type": "object",
+            "properties": {
+              "participantId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "active": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "participantId",
+              "name",
+              "active"
+            ]
+          },
+          "stopId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "splitMode": {
+            "$ref": "#/components/schemas/SplitMode"
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpenseShare"
+            }
+          },
+          "createdBy": {
+            "type": "object",
+            "properties": {
+              "participantId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "participantId",
+              "name"
+            ]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "participantId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "participantId",
+                  "name"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tripId",
+          "description",
+          "category",
+          "amount",
+          "converted",
+          "rate",
+          "rateDate",
+          "rateSource",
+          "spentAt",
+          "paidBy",
+          "stopId",
+          "splitMode",
+          "shares",
+          "createdBy",
+          "updatedBy",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "RateSource": {
+        "type": "string",
+        "enum": [
+          "provider",
+          "manual"
+        ]
+      },
+      "SplitMode": {
+        "type": "string",
+        "enum": [
+          "equal",
+          "exact"
+        ]
+      },
+      "ExpenseShare": {
+        "type": "object",
+        "properties": {
+          "participantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
+                ]
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ]
+          },
+          "converted": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
+                ]
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ]
+          }
+        },
+        "required": [
+          "participantId",
+          "name",
+          "active",
+          "amount",
+          "converted"
+        ]
+      },
+      "ExpenseList": {
+        "type": "object",
+        "properties": {
+          "expenses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expense"
+            }
+          }
+        },
+        "required": [
+          "expenses"
+        ]
+      },
+      "ExpenseText": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "ExpenseInput": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "category": {
+            "$ref": "#/components/schemas/ExpenseCategory"
+          },
+          "amount": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000000000
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
+                ]
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ]
+          },
+          "spentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paidBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stopId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "split": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "equal"
+                    ]
+                  },
+                  "participants": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "mode",
+                  "participants"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "exact"
+                    ]
+                  },
+                  "shares": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "participantId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "amountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000000000
+                        }
+                      },
+                      "required": [
+                        "participantId",
+                        "amountMinor"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "mode",
+                  "shares"
+                ]
+              }
+            ]
+          },
+          "chargedMinor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000000
+          }
+        },
+        "required": [
+          "description",
+          "category",
+          "amount",
+          "spentAt",
+          "paidBy",
+          "stopId",
+          "split"
+        ]
+      },
+      "ReceiptReading": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "amountMinor": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "currency": {
+                    "type": "string",
+                    "enum": [
+                      "EUR",
+                      "USD",
+                      "GBP",
+                      "JPY",
+                      "AUD",
+                      "BRL",
+                      "CAD",
+                      "CHF",
+                      "CNY",
+                      "CZK",
+                      "DKK",
+                      "HKD",
+                      "HUF",
+                      "IDR",
+                      "ILS",
+                      "INR",
+                      "ISK",
+                      "KRW",
+                      "MXN",
+                      "MYR",
+                      "NOK",
+                      "NZD",
+                      "PHP",
+                      "PLN",
+                      "RON",
+                      "SEK",
+                      "SGD",
+                      "THB",
+                      "TRY",
+                      "ZAR"
+                    ]
+                  }
+                },
+                "required": [
+                  "amountMinor",
+                  "currency"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "merchant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "merchant",
+          "date"
+        ]
+      },
+      "ReceiptInput": {
+        "type": "object",
+        "properties": {
+          "imageBase64": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000000
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ]
+          }
+        },
+        "required": [
+          "imageBase64",
+          "mimeType"
+        ]
+      },
+      "Balances": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "GBP",
+              "JPY",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "ZAR"
+            ]
+          },
+          "total": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
+                ]
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ]
+          },
+          "myShare": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
+                ]
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ]
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "participantId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "member",
+                    "guest"
+                  ]
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "balance": {
+                  "type": "object",
+                  "properties": {
+                    "amountMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "currency": {
+                      "type": "string",
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "JPY",
+                        "AUD",
+                        "BRL",
+                        "CAD",
+                        "CHF",
+                        "CNY",
+                        "CZK",
+                        "DKK",
+                        "HKD",
+                        "HUF",
+                        "IDR",
+                        "ILS",
+                        "INR",
+                        "ISK",
+                        "KRW",
+                        "MXN",
+                        "MYR",
+                        "NOK",
+                        "NZD",
+                        "PHP",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "SGD",
+                        "THB",
+                        "TRY",
+                        "ZAR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "amountMinor",
+                    "currency"
+                  ]
+                }
+              },
+              "required": [
+                "participantId",
+                "name",
+                "kind",
+                "active",
+                "balance"
+              ]
+            }
+          },
+          "transfers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "to": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "amount": {
+                  "type": "object",
+                  "properties": {
+                    "amountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "currency": {
+                      "type": "string",
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "JPY",
+                        "AUD",
+                        "BRL",
+                        "CAD",
+                        "CHF",
+                        "CNY",
+                        "CZK",
+                        "DKK",
+                        "HKD",
+                        "HUF",
+                        "IDR",
+                        "ILS",
+                        "INR",
+                        "ISK",
+                        "KRW",
+                        "MXN",
+                        "MYR",
+                        "NOK",
+                        "NZD",
+                        "PHP",
+                        "PLN",
+                        "RON",
+                        "SEK",
+                        "SGD",
+                        "THB",
+                        "TRY",
+                        "ZAR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "amountMinor",
+                    "currency"
+                  ]
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "amount"
+              ]
+            }
+          },
+          "settlements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Settlement"
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "total",
+          "myShare",
+          "people",
+          "transfers",
+          "settlements"
+        ]
+      },
+      "Settlement": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "JPY",
+                  "AUD",
+                  "BRL",
+                  "CAD",
+                  "CHF",
+                  "CNY",
+                  "CZK",
+                  "DKK",
+                  "HKD",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "ISK",
+                  "KRW",
+                  "MXN",
+                  "MYR",
+                  "NOK",
+                  "NZD",
+                  "PHP",
+                  "PLN",
+                  "RON",
+                  "SEK",
+                  "SGD",
+                  "THB",
+                  "TRY",
+                  "ZAR"
+                ]
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ]
+          },
+          "method": {
+            "$ref": "#/components/schemas/SettlementMethod"
+          },
+          "createdBy": {
+            "type": "object",
+            "properties": {
+              "participantId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "participantId",
+              "name"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "amount",
+          "method",
+          "createdBy",
+          "createdAt"
+        ]
+      },
+      "SettlementMethod": {
+        "type": "string",
+        "enum": [
+          "cash",
+          "transfer",
+          "other"
+        ]
+      },
+      "SettlementInput": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000000
+          },
+          "method": {
+            "$ref": "#/components/schemas/SettlementMethod"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "amountMinor",
+          "method"
+        ]
+      },
+      "ReminderInput": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
       "NotificationPage": {
         "type": "object",
         "properties": {
@@ -1805,7 +3492,10 @@
               "role_changed",
               "plan_changed",
               "trip_deleted",
-              "invitation_declined"
+              "invitation_declined",
+              "expense_added",
+              "payment_reminder",
+              "guest_claimed"
             ]
           },
           "tripId": {
@@ -1834,6 +3524,16 @@
               }
             ]
           },
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1849,8 +3549,94 @@
           "tripName",
           "actorName",
           "role",
+          "detail",
           "createdAt",
           "read"
+        ]
+      },
+      "NotificationDetail": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "amountMinor": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "currency": {
+                    "type": "string",
+                    "enum": [
+                      "EUR",
+                      "USD",
+                      "GBP",
+                      "JPY",
+                      "AUD",
+                      "BRL",
+                      "CAD",
+                      "CHF",
+                      "CNY",
+                      "CZK",
+                      "DKK",
+                      "HKD",
+                      "HUF",
+                      "IDR",
+                      "ILS",
+                      "INR",
+                      "ISK",
+                      "KRW",
+                      "MXN",
+                      "MYR",
+                      "NOK",
+                      "NZD",
+                      "PHP",
+                      "PLN",
+                      "RON",
+                      "SEK",
+                      "SGD",
+                      "THB",
+                      "TRY",
+                      "ZAR"
+                    ]
+                  }
+                },
+                "required": [
+                  "amountMinor",
+                  "currency"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "subjectName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "amount",
+          "count",
+          "subjectName"
         ]
       },
       "UnreadCount": {
@@ -3417,7 +5203,7 @@
             }
           },
           "409": {
-            "description": "TRIP_DAYS_HAVE_STOPS (details.days)",
+            "description": "TRIP_DAYS_HAVE_STOPS (details.days) o TRIP_CURRENCY_LOCKED",
             "content": {
               "application/json": {
                 "schema": {
@@ -4596,6 +6382,87 @@
         }
       }
     },
+    "/v1/viajes/{tripId}/viajeros/{participantId}/deshacer-union": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "participantId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha sin cuenta restaurada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Traveler"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/viajes/{tripId}/salir": {
       "post": {
         "security": [
@@ -4766,6 +6633,16 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInvitationBody"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Te has unido al viaje",
@@ -4773,6 +6650,98 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AcceptedInvitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Token inventado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "GUEST_ALREADY_CLAIMED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "INVITATION_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/invitaciones/{token}/sin-cuenta": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "token",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fichas sin cuenta que se pueden ocupar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimableGuests"
                 }
               }
             }
@@ -4879,6 +6848,1009 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/viajes/{tripId}/gastos": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "tz",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resumen de gastos del viaje",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpensesSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Gasto creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SPLIT_MISMATCH o PARTICIPANT_NOT_ACTIVE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RATES_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/viajes/{tripId}/gastos/lista": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Todos los gastos, del más reciente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/viajes/{tripId}/gastos/resumen-texto": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resumen en texto para compartir",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseText"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/viajes/{tripId}/gastos/{expenseId}": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "expenseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gasto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "expenseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Gasto actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SPLIT_MISMATCH o PARTICIPANT_NOT_ACTIVE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RATES_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "expenseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Gasto eliminado"
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/viajes/{tripId}/tickets": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lo leído del ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptReading"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "RECEIPT_UNREADABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RECEIPT_LIMIT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RECEIPT_UNAVAILABLE: el proveedor de lectura no responde; no gasta la lectura del día",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/viajes/{tripId}/saldos": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saldos, transferencias y pagos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Balances"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/viajes/{tripId}/pagos": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettlementInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pago registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settlement"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PARTICIPANT_NOT_ACTIVE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/viajes/{tripId}/pagos/{settlementId}": {
+      "delete": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "settlementId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Pago deshecho"
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/viajes/{tripId}/saldos/recordar": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recordatorio enviado"
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NO_PENDING_DEBT: quien debe no tiene cuenta o no debe a esa persona",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PARTICIPANT_NOT_ACTIVE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "REMINDER_TOO_SOON",
             "content": {
               "application/json": {
                 "schema": {

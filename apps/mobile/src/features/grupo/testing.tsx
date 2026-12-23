@@ -15,6 +15,7 @@ export const ME_ID = "0190a000-0000-7000-8000-0000000000e1";
 export const ANA_ID = "0190a000-0000-7000-8000-0000000000e2";
 export const LUIS_ID = "0190a000-0000-7000-8000-0000000000e3";
 export const CARLOS_INVITATION_ID = "0190a000-0000-7000-8000-0000000000f1";
+export const CLAIMED_ID = "0190a000-0000-7000-8000-0000000000e5";
 export const LINK_ID = "0190a000-0000-7000-8000-0000000000f2";
 
 export const LINK_URL = "http://localhost:8788/i/AbCdEfGhIjKlMnOpQrStUv";
@@ -41,6 +42,7 @@ export function tripFixture(overrides: Partial<Trip> = {}): Trip {
     dayCount: 4,
     stopCount: 0,
     myRole: "organizer",
+    currency: "EUR",
     days: [1, 2, 3, 4].map((dayNumber) => ({
       dayNumber,
       date: `2030-10-${String(13 + dayNumber)}`,
@@ -56,6 +58,7 @@ export const me: Traveler = {
   role: "organizer",
   isMe: true,
   contact: null,
+  claimedFromName: null,
 };
 export const ana: Traveler = {
   participantId: ANA_ID,
@@ -63,6 +66,7 @@ export const ana: Traveler = {
   role: "traveler",
   isMe: false,
   contact: null,
+  claimedFromName: null,
 };
 export const luis: Traveler = {
   participantId: LUIS_ID,
@@ -70,6 +74,17 @@ export const luis: Traveler = {
   role: "guest",
   isMe: false,
   contact: null,
+  claimedFromName: null,
+};
+
+/** Marta, con cuenta, que se unió ocupando la ficha sin cuenta de Luis. */
+export const claimed: Traveler = {
+  participantId: CLAIMED_ID,
+  name: "Marta",
+  role: "traveler",
+  isMe: false,
+  contact: null,
+  claimedFromName: "Luis",
 };
 
 /** Organizador (tú), una viajera, una persona sin cuenta y la invitación pendiente de Carlos. */

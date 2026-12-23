@@ -197,6 +197,49 @@ describe("TripFormScreen (crear)", () => {
     );
   });
 
+  const fillAndSave = async () => {
+    await fireEvent.changeText(screen.getByLabelText("Nombre del viaje"), "Kioto");
+    await chooseDestination();
+    await pickRange("2026-10-14", "2026-10-17");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalled();
+    });
+  };
+
+  it("sends the profile currency by default", async () => {
+    const calls = installFakeApi({
+      "GET /v1/lugares/buscar": places,
+      "GET /v1/perfil/yo": () => reply(200, { currency: "JPY" }),
+      "POST /v1/viajes": () => reply(201, tripFixture()),
+    });
+    await renderApp(<TripFormScreen />);
+    expect(
+      await screen.findByRole("button", { name: "Moneda de los gastos: JPY ¥ · Yen" }),
+    ).toBeTruthy();
+    await fillAndSave();
+    expect(callOf(calls, "POST /v1/viajes")?.body).toMatchObject({ currency: "JPY" });
+  });
+
+  it("sends the currency picked from the list, with the profile one on top", async () => {
+    const calls = installFakeApi({
+      "GET /v1/lugares/buscar": places,
+      "GET /v1/perfil/yo": () => reply(200, { currency: "JPY" }),
+      "POST /v1/viajes": () => reply(201, tripFixture()),
+    });
+    await renderApp(<TripFormScreen />);
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Moneda de los gastos: JPY ¥ · Yen" }),
+    );
+    const options = screen.getAllByRole("radio");
+    expect(options).toHaveLength(30);
+    expect(options[0]?.props.accessibilityLabel).toBe("JPY ¥ · Yen");
+    await fireEvent.press(screen.getByRole("radio", { name: "CHF · Franco suizo" }));
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    await fillAndSave();
+    expect(callOf(calls, "POST /v1/viajes")?.body).toMatchObject({ currency: "CHF" });
+  });
+
   it("retries with the same id after a failure", async () => {
     let attempts = 0;
     const calls = installFakeApi({
@@ -259,6 +302,45 @@ describe("TripFormScreen (editar)", () => {
     await pickRange("2026-10-14", "2026-10-16");
     await fireEvent.press(save());
     expect(await screen.findByText(/Hay paradas en el día 4/)).toBeTruthy();
+  });
+
+  it("sends the new currency alone and goes back", async () => {
+    const calls = await openEdit({
+      [`PATCH /v1/viajes/${TRIP_ID}`]: () => reply(200, tripFixture({ currency: "USD" })),
+    });
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Moneda de los gastos: EUR € · Euro" }),
+    );
+    await fireEvent.press(screen.getByRole("radio", { name: "USD US$ · Dólar" }));
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect(callOf(calls, `PATCH /v1/viajes/${TRIP_ID}`)?.body).toEqual({ currency: "USD" });
+  });
+
+  it("disables the picker with a hint when the trip already has expenses (409)", async () => {
+    const calls = await openEdit({
+      [`PATCH /v1/viajes/${TRIP_ID}`]: () =>
+        reply(409, { error: { code: "TRIP_CURRENCY_LOCKED", message: "" } }),
+    });
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Moneda de los gastos: EUR € · Euro" }),
+    );
+    await fireEvent.press(screen.getByRole("radio", { name: "USD US$ · Dólar" }));
+    await fireEvent.press(save());
+    expect(await screen.findByText("No se puede cambiar: el viaje ya tiene gastos")).toBeTruthy();
+    const picker = screen.getByRole("button", { name: "Moneda de los gastos: EUR € · Euro" });
+    expect(picker.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.queryByText(/No hemos podido guardar el viaje/)).toBeNull();
+    // Reenviar ya no pide cambiar la moneda.
+    await fireEvent.changeText(screen.getByLabelText("Nombre del viaje"), "Otro");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === `PATCH /v1/viajes/${TRIP_ID}`).at(-1)?.body).toEqual({
+        name: "Otro",
+      });
+    });
   });
 
   it("sends only what changed and goes back", async () => {

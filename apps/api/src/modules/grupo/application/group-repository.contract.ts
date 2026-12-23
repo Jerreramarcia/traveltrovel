@@ -28,6 +28,7 @@ function newParticipant(overrides: Partial<Participant> = {}): Participant {
     displayName: "Ana",
     contact: null,
     role: "traveler",
+    claimedFromName: null,
     joinedAt: NOW,
     leftAt: null,
     ...overrides,
@@ -278,6 +279,94 @@ export function describeGroupRepositoryContract(
         expect(await repo.reactivateParticipant(gone.id, again)).toBe(false);
         expect(await repo.findParticipant(gone.id)).toMatchObject({ role: "viewer" });
         expect(await repo.reactivateParticipant(nextId(), again)).toBe(false);
+      });
+
+      it("listParticipants returns everyone in the trip, also who left, by joinedAt", async () => {
+        const { repo } = await create();
+        const tripId = nextId();
+        const later = new Date(NOW.getTime() + DAY);
+        const b = newParticipant({ tripId, joinedAt: later });
+        const gone = newParticipant({ tripId, leftAt: later });
+        const g = newParticipant({ tripId, profileId: null, role: "guest", joinedAt: later });
+        await repo.insertParticipant(b);
+        await repo.insertParticipant(g);
+        await repo.insertParticipant(gone);
+        await repo.insertParticipant(newParticipant());
+        const list = await repo.listParticipants(tripId);
+        expect(list.map((p) => p.id).sort()).toEqual([b.id, g.id, gone.id].sort());
+        expect(list[0]?.id).toBe(gone.id);
+      });
+
+      it("claimGuest takes a guest sheet for an account once, and keeps the id", async () => {
+        const { repo } = await create();
+        const guest = newParticipant({ profileId: null, role: "guest", displayName: "Pepa" });
+        await repo.insertParticipant(guest);
+        const account = nextId();
+        const changes = {
+          profileId: account,
+          role: "spender",
+          displayName: "Luis",
+          claimedFromName: "Pepa",
+        } as const;
+        expect(await repo.claimGuest(guest.id, changes)).toBe(true);
+        expect(await repo.findParticipant(guest.id)).toEqual({
+          ...guest,
+          profileId: account,
+          role: "spender",
+          displayName: "Luis",
+          claimedFromName: "Pepa",
+        });
+        // Ya ocupada: no se toca nada.
+        expect(await repo.claimGuest(guest.id, { ...changes, profileId: nextId() })).toBe(false);
+        expect((await repo.findParticipant(guest.id))?.profileId).toBe(account);
+      });
+
+      it("claimGuest does not touch a member, a guest who left or an unknown id", async () => {
+        const { repo } = await create();
+        const member = newParticipant();
+        const gone = newParticipant({ profileId: null, role: "guest", leftAt: NOW });
+        await repo.insertParticipant(member);
+        await repo.insertParticipant(gone);
+        const changes = {
+          profileId: nextId(),
+          role: "viewer",
+          displayName: "Luis",
+          claimedFromName: "X",
+        } as const;
+        expect(await repo.claimGuest(member.id, changes)).toBe(false);
+        expect(await repo.claimGuest(gone.id, changes)).toBe(false);
+        expect(await repo.claimGuest(nextId(), changes)).toBe(false);
+        expect(await repo.findParticipant(member.id)).toEqual(member);
+        expect(await repo.findParticipant(gone.id)).toEqual(gone);
+      });
+
+      it("releaseClaim gives the guest sheet back once", async () => {
+        const { repo } = await create();
+        const guest = newParticipant({ profileId: null, role: "guest", displayName: "Pepa" });
+        await repo.insertParticipant(guest);
+        await repo.claimGuest(guest.id, {
+          profileId: nextId(),
+          role: "traveler",
+          displayName: "Luis",
+          claimedFromName: "Pepa",
+        });
+        expect(await repo.releaseClaim(guest.id)).toBe(true);
+        expect(await repo.findParticipant(guest.id)).toEqual(guest);
+        expect(await repo.releaseClaim(guest.id)).toBe(false);
+        expect(await repo.releaseClaim(nextId())).toBe(false);
+      });
+
+      it("anonymizeParticipant also clears claimedFromName", async () => {
+        const { repo } = await create();
+        const p = newParticipant({ claimedFromName: "Pepa", contact: "a@b.c" });
+        await repo.insertParticipant(p);
+        await repo.anonymizeParticipant(p.id, "Antiguo miembro");
+        expect(await repo.findParticipant(p.id)).toEqual({
+          ...p,
+          displayName: "Antiguo miembro",
+          contact: null,
+          claimedFromName: null,
+        });
       });
     });
 

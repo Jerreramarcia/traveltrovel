@@ -1,5 +1,6 @@
 // Reglas de campo en zod puro (sin @hono/zod-openapi): la app móvil las importa
 // desde "@app/contracts/schemas" para validar formularios con las mismas reglas.
+import { CURRENCIES } from "@app/shared";
 import { z } from "zod";
 
 export const EmailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
@@ -28,16 +29,32 @@ export const LANGUAGES = ["es", "en", "pt", "fr", "de", "it"] as const;
 export const LanguageSchema = z.enum(LANGUAGES);
 export type Language = z.infer<typeof LanguageSchema>;
 
-export const CURRENCIES = ["EUR", "USD", "GBP", "JPY"] as const;
+export { CURRENCIES };
 export const CurrencySchema = z.enum(CURRENCIES);
 export type Currency = z.infer<typeof CurrencySchema>;
 
-/** Importe en unidades menores de la divisa (céntimos, o yenes enteros). Tope: 100 000 000. */
+/** Tope de un importe de entrada: 10^12 unidades menores (una rupia indonesia vale poco). */
+export const MAX_INPUT_MINOR = 1_000_000_000_000;
+
+/** Importe en unidades menores de la divisa (céntimos, o yenes enteros). Tope: 10^12. */
 export const MoneySchema = z.object({
-  amountMinor: z.number().int().min(0).max(100_000_000),
+  amountMinor: z.number().int().min(0).max(MAX_INPUT_MINOR),
   currency: CurrencySchema,
 });
 export type Money = z.infer<typeof MoneySchema>;
+
+/** Suma de importes (totales, partes convertidas): solo acotada por el entero seguro. */
+export const AggregateMoneySchema = z.object({
+  amountMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  currency: CurrencySchema,
+});
+
+/** Importe con signo (un saldo: negativo si se debe), acotado por el entero seguro. */
+export const SignedMoneySchema = z.object({
+  amountMinor: z.number().int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER),
+  currency: CurrencySchema,
+});
+export type SignedMoney = z.infer<typeof SignedMoneySchema>;
 
 // Campos editables de una parada, en zod puro: la app los usa para validar su formulario con las
 // mismas reglas que la API (la parte con `place` y los esquemas OpenAPI viven en viajes.ts).
@@ -47,7 +64,10 @@ export const StopNotesSchema = z.string().max(1000);
 export const StopFieldsSchema = z.object({
   startTime: StopTimeSchema.nullable(),
   durationMinutes: StopDurationSchema.nullable(),
-  estimatedCost: MoneySchema.nullable(),
+  // Mismo tope que los importes de gastos: 1 500 000 IDR son 150 000 000 en unidades menores.
+  estimatedCost: MoneySchema.extend({
+    amountMinor: z.number().int().min(0).max(MAX_INPUT_MINOR),
+  }).nullable(),
   notes: StopNotesSchema.nullable(),
 });
 

@@ -1,10 +1,9 @@
-import { sumByCurrency } from "@app/shared";
+import { formatMoney, sumByCurrency } from "@app/shared";
 import { colors, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import type { Trip } from "./api";
-import { formatMoney } from "./format";
 import { DayTabs, StopList } from "./ItineraryParts";
 import { formatDateRange } from "./tripDates";
 import { TripScreen, WithTrip } from "./ui";

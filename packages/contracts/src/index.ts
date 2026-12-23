@@ -8,3 +8,4 @@ export * from "./lugares.js";
 export * from "./viajes.js";
 export * from "./grupo.js";
 export * from "./notificaciones.js";
+export * from "./gastos.js";

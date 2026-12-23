@@ -221,10 +221,10 @@ apps/mobile/
 ### 7.9 Personas sin cuenta (según los bocetos 85, 97, 100, 103 y 145)
 
 - **Participante sin cuenta en un viaje** (boceto 145): se añade con nombre, y correo o teléfono opcionales.
-  - Se le pueden apuntar gastos y ve su resumen de saldos por un enlace, sin registrarse ni instalar nada.
+  - Se le pueden apuntar gastos. Ve su resumen de saldos por un enlace, sin registrarse ni instalar nada: ese enlace llega con el dominio, en el hito de la beta cerrada (en la fase 4 el organizador le manda el resumen en texto con «Exportar»).
   - Si un día se registra, se une a su cuenta y conserva todo (boceto 85).
   - Modelo: `grupo` tiene **participantes**. Un participante tiene un `usuarioId` opcional. `gastos` referencia siempre al `participanteId`, nunca al usuario. Al registrarse, el participante gana su `usuarioId` y no se migra nada.
-  - El enlace de resumen es un token opaco, revocable, de solo lectura y limitado a ese participante en ese viaje.
+  - El enlace de resumen (hito de la beta, con el dominio) es un token opaco, revocable, de solo lectura y limitado a ese participante en ese viaje.
   - RGPD: los datos del participante pertenecen al viaje. Se borran o anonimizan si lo pide él o el organizador, o al eliminar el viaje.
 - **Visitante sin cuenta en el marketplace** (bocetos 100 y 103): puede leer los planes gratis. Guardar, usar un plan en un viaje o comprar exige cuenta (bocetos 97 y 103). No hay compra como invitado.
 
@@ -289,9 +289,9 @@ apps/mobile/
 | 2 | Mis viajes | `viajes`, `lugares` | 1–3, 16–17, 20, 40, 44, 52, 69, 71, 76, 78, 96, 106–107, 142–143 | crear un viaje con itinerario; Timeline y Hoy en la zona horaria del destino |
 | 2b | Retoque visual | componentes de `@app/ui` sacados de los bocetos (cabeceras, tarjetas, pestañas, etiquetas, iconos, listas); sin funcionalidad nueva | los de las fases 0–2 | cada pantalla existente se parece a su boceto (captura junto al boceto) y el usuario lo aprueba en el iPhone; desde la fase 3, cada pantalla nueva se hace fiel al boceto |
 | 3 | Grupo | `grupo`, notificaciones dentro de la app, enlaces de invitación con web mínima (diseño: `docs/superpowers/specs/2026-12-22-fase-3-grupo-design.md`) | 21, 39, 44, 70, 72, 77, 85–87, 145 | invitas a alguien, con o sin cuenta, y ves sus cambios al recargar |
-| 4 | Gastos | `gastos` | 4, 22–23, 45–46, 79, 117, 144 | saldos correctos con varias divisas, liquidación y escaneo de ticket |
-| 5 | Cartera, fotos y sin conexión | `cartera`, `medios`, modo sin conexión | 7, 19, 65, 115–116, 118, 135, 141 | un viaje entero funciona sin red y se sincroniza al volver |
-| — | **Hito: beta cerrada** [propuesta] | nombre definitivo, identificador de la app y dominio; Apple Developer y Google Play Console (primer gasto); TestFlight y prueba interna de Google Play; política de privacidad publicada; notificaciones push con build propia, dominio con enlaces universales y tiempo real si hace falta (aplazados de la fase 3 por coste cero) | — | personas reales usan la app en viajes reales y hay una lista priorizada de lo que aprendimos |
+| 4 | Gastos | `gastos`; rol Solo gastos y unir fichas sin cuenta en `grupo`; barra del viaje | 4, 22–23, 45–46, 79, 116, 128, 144 | saldos correctos con varias divisas, liquidación y escaneo de ticket (si pasa la prueba) |
+| 5 | Cartera, fotos y sin conexión | `cartera`, `medios`, modo sin conexión | 7, 19, 65, 115, 118, 135, 141 | un viaje entero funciona sin red y se sincroniza al volver |
+| — | **Hito: beta cerrada** [propuesta] | nombre definitivo, identificador de la app y dominio; Apple Developer y Google Play Console (primer gasto); TestFlight y prueba interna de Google Play; política de privacidad publicada; notificaciones push con build propia, dominio con enlaces universales y tiempo real si hace falta (aplazados de la fase 3 por coste cero); resumen de saldos por enlace para las personas sin cuenta, con su dominio (§7.9, aplazado de la fase 4) | — | personas reales usan la app en viajes reales y hay una lista priorizada de lo que aprendimos |
 | 6 | Planes gratis | `planes`, `comunidad`, `guardados` | 5–6, 8–11, 29, 33–38, 41, 43, 59–63, 80, 95, 99–105, 121–122, 133–134, 136–140 | publicar, revisar, descubrir, buscar, guardar, usar un plan en un viaje, reseñar y moderar |
 | 7 | Planificar | `planificar`, importar reservas | 12–15, 18, 120 | destinos y fechas, afiliados de vuelos y alojamiento, importar desde correo o PDF |
 | 8 | Creadores y cobros | `creadores` | 30, 55–58, 74–75 | un creador da de alta su cuenta de cobros (Stripe Connect), ve su panel y retira dinero |
@@ -311,7 +311,7 @@ Se decide en el diseño corto de cada fase, sin volver a este documento salvo qu
 - Fase 0: proveedor de Postgres, hosting de la API, versiones concretas (Node LTS vigente, Expo SDK), y cómo se generan y publican el contrato y el cliente.
 - Fase 1: proveedor de auth (candidata Better Auth), proveedor de correo, gestión de sesiones y tokens en el móvil. Riesgo conocido: el plan gratuito de Workers limita el procesador a unos 10 ms por petición, y cifrar contraseñas puede pasarse. Salidas: ajustar los parámetros de cifrado dentro de lo seguro, plan de pago de Workers (unos 5 USD/mes) o mover la API a Node.
 - Fase 3: decidido en su diseño. Tiempo real y push aplazados a la beta por coste cero; web mínima en workers.dev.
-- Fase 4: proveedor de tipos de cambio y de OCR de tickets.
+- Fase 4: tipos de cambio con Frankfurter (BCE); escaneo con Workers AI detrás de `ReceiptOcr`, condicionado a la prueba con 20 tickets.
 - Fase 5: modelo de sincronización sin conexión y resolución de conflictos; proveedor de almacenamiento de ficheros.
 - Fase 6: herramienta interna de moderación; si basta la búsqueda de Postgres.
 - Fase 7: afiliados de vuelos y alojamiento; cómo se reciben los correos de reservas.

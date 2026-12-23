@@ -2,7 +2,7 @@ import { acceptLegalRoute, legalDocumentsRoute } from "@app/contracts";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { DomainError } from "@app/shared";
 import type { DataExportRegistry } from "../../../platform/data-export.js";
-import { requireAuth, type AuthenticatedUser } from "../../../platform/auth-middleware.js";
+import { requireAuth, verify } from "../../../platform/auth-middleware.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
 import type { AccountRegistered, AuthProvider } from "../../identidad/index.js";
@@ -60,17 +60,7 @@ export function registerLegalRoutes(app: OpenAPIHono, deps: LegalRoutesDeps): vo
     })),
   }));
 
-  const verify = async (token: string): Promise<AuthenticatedUser | null> => {
-    const result = await deps.auth.verifyAccessToken(token);
-    return result.ok
-      ? {
-          authId: result.value.authId,
-          email: result.value.email,
-          emailVerified: result.value.emailVerified,
-        }
-      : null;
-  };
-  app.use("/v1/legal/aceptar", requireAuth(verify), requireProfile(deps.profileDeps));
+  app.use("/v1/legal/aceptar", requireAuth(verify(deps.auth)), requireProfile(deps.profileDeps));
 
   app.openapi(legalDocumentsRoute, (c) =>
     c.json(

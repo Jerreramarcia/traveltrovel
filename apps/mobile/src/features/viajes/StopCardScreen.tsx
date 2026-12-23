@@ -1,3 +1,4 @@
+import { formatMoney } from "@app/shared";
 import {
   borderWidth,
   Button,
@@ -22,7 +23,7 @@ import { FieldError, TextAction } from "../../ui";
 import { useGoBack } from "../../navigation/useGoBack";
 import { StateScreen } from "../sistema";
 import type { Stop, Trip } from "./api";
-import { formatDuration, formatMoney, formatStopTime, formatTravel } from "./format";
+import { formatDuration, formatStopTime, formatTravel } from "./format";
 import { DayTabs } from "./ItineraryParts";
 import { openInMaps } from "./openInMaps";
 import { canEditPlan } from "./roles";

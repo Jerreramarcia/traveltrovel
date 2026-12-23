@@ -23,6 +23,7 @@ async function sharedTrip() {
       profileId,
       displayName: "Alguien",
       contact: null,
+      claimedFromName: null,
       role,
       joinedAt: new Date(ctx.clock.now),
       leftAt,
@@ -112,6 +113,28 @@ describe("access by role", () => {
     const luis = await person("luis@example.test", "Luis");
     await join(luis.profileId, "traveler", new Date());
     expect((await call("GET", base, luis.token)).status).toBe(404);
+  });
+
+  it("lets a spender read the trip but answers 403 on every plan write", async () => {
+    const { call, person, join, base, stopId } = await sharedTrip();
+    const gus = await person("gus@example.test", "Gus");
+    await join(gus.profileId, "spender");
+    const read = await call("GET", base, gus.token);
+    expect(read.status).toBe(200);
+    expect(TripSchema.parse(await read.json())).toMatchObject({ myRole: "spender" });
+    const routes: Array<[string, string, unknown?]> = [
+      ["PATCH", base, { name: "Otro" }],
+      ["POST", `${base}/paradas`, STOP],
+      ["PATCH", `${base}/paradas/${stopId}`, { notes: "x" }],
+      ["DELETE", `${base}/paradas/${stopId}`],
+      ["POST", `${base}/archivar`],
+      ["DELETE", base],
+    ];
+    for (const [method, path, body] of routes) {
+      const res = await call(method, path, gus.token, body);
+      expect(res.status, `${method} ${path}`).toBe(403);
+      expect((await errorBody(res)).error.code).toBe("FORBIDDEN");
+    }
   });
 
   it("lets a viewer read the trip, with myRole viewer", async () => {

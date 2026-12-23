@@ -4,11 +4,22 @@ import type { MemberRole, Participant, ParticipantRole } from "../domain/partici
 /** Lo que cambia al volver a entrar quien salió. */
 export type Reactivation = { role: MemberRole; displayName: string; now: Date };
 
+/** Lo que cambia al ocupar una cuenta la ficha de una persona sin cuenta. */
+export type GuestClaim = {
+  profileId: string;
+  role: MemberRole;
+  displayName: string;
+  /** El nombre que tenía la ficha. */
+  claimedFromName: string;
+};
+
 export interface GroupRepository {
   // Participantes
   findParticipant(id: string): Promise<Participant | null>;
   /** Incluye a quien salió: la unicidad de `profileId` por viaje no se pierde al salir. */
   findParticipantByProfile(tripId: string, profileId: string): Promise<Participant | null>;
+  /** Todos los del viaje, también quien salió, por `joinedAt` ascendente. */
+  listParticipants(tripId: string): Promise<Participant[]>;
   /** Solo los que no han salido, por `joinedAt` ascendente. */
   listActiveParticipants(tripId: string): Promise<Participant[]>;
   /** Las participaciones activas de una persona, en cualquier viaje. */
@@ -37,7 +48,20 @@ export interface GroupRepository {
     role: ParticipantRole,
     fromRoles: ParticipantRole[],
   ): Promise<boolean>;
-  /** Cambia el nombre y borra el contacto, esté activo o no. */
+  /**
+   * La ficha pasa a la cuenta (misma fila, mismo id) solo si sigue siendo una persona sin cuenta
+   * activa (actualización condicional: `profile_id IS NULL AND role = 'guest' AND left_at IS NULL`).
+   * `false` si no tocó nada: ya la ocupó otra cuenta, salió o no existe. Lanza si la cuenta ya tiene
+   * fila en el viaje.
+   */
+  claimGuest(id: string, claim: GuestClaim): Promise<boolean>;
+  /**
+   * Devuelve la ficha a persona sin cuenta (sin `profileId`, rol guest, con el nombre de
+   * `claimedFromName`, sin `claimedFromName` y activa) solo si tiene `claimedFromName`
+   * (actualización condicional). `false` si no tocó nada.
+   */
+  releaseClaim(id: string): Promise<boolean>;
+  /** Cambia el nombre y borra el contacto y `claimedFromName`, esté activo o no. */
   anonymizeParticipant(id: string, displayName: string): Promise<void>;
   /** Si el viaje tiene alguna fila de participante, también de quien salió. */
   hasParticipants(tripId: string): Promise<boolean>;

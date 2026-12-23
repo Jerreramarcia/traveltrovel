@@ -1,6 +1,7 @@
 import { createApp } from "../../../app.js";
 import { testConfig, testIdentidad } from "../../../test-support.js";
 import { InMemorySettingsRepository } from "../../sistema/index.js";
+import type { TripExpenses } from "../application/trip-expenses.js";
 import type { Stop } from "../domain/trip.js";
 
 export const PASSWORD = "clave-segura-1";
@@ -23,7 +24,7 @@ export const TRIP = {
   endDate: "2026-10-17",
 };
 
-export function setup(nowIso = "2026-09-01T10:00:00Z") {
+export function setup(nowIso = "2026-09-01T10:00:00Z", tripExpenses?: TripExpenses) {
   const identidad = testIdentidad();
   identidad.clock.now = Date.parse(nowIso);
   const app = createApp({
@@ -43,7 +44,11 @@ export function setup(nowIso = "2026-09-01T10:00:00Z") {
     tripRepository: identidad.tripRepository,
     groupRepository: identidad.groupRepository,
     notificationRepository: identidad.notificationRepository,
+    expenseRepository: identidad.expenseRepository,
+    exchangeRates: identidad.exchangeRates,
+    receiptOcr: identidad.receiptOcr,
     timeZones: identidad.timeZones,
+    ...(tripExpenses ? { tripExpenses } : {}),
     now: () => identidad.clock.now,
   });
 

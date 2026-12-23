@@ -29,6 +29,7 @@ export const trips = viajes.table(
     destinationSource: text("destination_source").notNull(),
     destinationRef: text("destination_ref"),
     timeZone: text("time_zone").notNull(),
+    currency: text("currency").notNull(),
     startDate: date("start_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }).notNull(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),

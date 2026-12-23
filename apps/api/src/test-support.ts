@@ -14,6 +14,11 @@ import { InMemoryAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { InMemoryTripRepository } from "./modules/viajes/index.js";
 import { InMemoryGroupRepository } from "./modules/grupo/index.js";
 import { InMemoryNotificationRepository } from "./modules/notificaciones/index.js";
+import {
+  InMemoryExchangeRates,
+  InMemoryExpenseRepository,
+  InMemoryReceiptOcr,
+} from "./modules/gastos/index.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import type { ProfileIdResolver } from "./modules/identidad/index.js";
 import type { Config } from "./platform/config.js";
@@ -28,6 +33,9 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     databaseUrl: "postgres://x/y",
     sentryDsn: undefined,
     geocoderUrl: "https://nominatim.test",
+    ratesUrl: "https://rates.test/v1",
+    receiptModel: "@cf/test/receipt-model",
+    receiptReadsPerDay: 20,
     inviteBaseUrl: "http://localhost:8788",
     corsOrigins: [],
     auth: {
@@ -55,6 +63,9 @@ export type TestIdentidad = {
   tripRepository: InMemoryTripRepository;
   groupRepository: InMemoryGroupRepository;
   notificationRepository: InMemoryNotificationRepository;
+  expenseRepository: InMemoryExpenseRepository;
+  exchangeRates: InMemoryExchangeRates;
+  receiptOcr: InMemoryReceiptOcr;
   timeZones: TimeZoneLookup;
   clock: { now: number };
 };
@@ -82,6 +93,15 @@ export function testIdentidad(): TestIdentidad {
     tripRepository: new InMemoryTripRepository(),
     groupRepository: new InMemoryGroupRepository(),
     notificationRepository: new InMemoryNotificationRepository(),
+    expenseRepository: new InMemoryExpenseRepository(),
+    // JPY a 162,53 por euro y USD a 1,10: los tipos de los tests de `gastos`.
+    exchangeRates: new InMemoryExchangeRates({ JPY: "162.530000000000", USD: "1.100000000000" }),
+    receiptOcr: new InMemoryReceiptOcr({
+      total: "12,50",
+      currency: "EUR",
+      merchant: "Café Central",
+      date: "2026-12-19",
+    }),
     timeZones: new LocalTimeZoneLookup(),
     clock,
   };

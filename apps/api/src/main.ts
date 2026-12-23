@@ -13,6 +13,12 @@ import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/per
 import { DrizzleTripRepository } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
+import {
+  DrizzleExpenseRepository,
+  FrankfurterExchangeRates,
+  WorkersAiReceiptOcr,
+  type AiBinding,
+} from "./modules/gastos/index.js";
 import { DrizzleAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
 import { loadConfig, type AuthConfig } from "./platform/config.js";
@@ -32,6 +38,12 @@ import {
 } from "./platform/observability.js";
 import { GEOCODER_USER_AGENT } from "./platform/version.js";
 import { createSentryErrorReporter, withSentryRequest } from "./platform/sentry-error-reporter.js";
+
+/** Frankfurter (BCE) sin clave: si no responde en 5 s, no hay tipos y el gasto en otra divisa falla. */
+const RATES_TIMEOUT_MS = 5000;
+
+/** Workers AI lee un ticket en unos segundos: pasado esto, la lectura falla con un 503. */
+const RECEIPT_TIMEOUT_MS = 20_000;
 
 /** Nominatim es un servicio público de uso justo: si no responde en 4 s, la búsqueda falla. */
 const GEOCODER_TIMEOUT_MS = 4000;
@@ -148,6 +160,7 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           memory: searchMemory,
           ...(cache ? { cache } : {}),
         });
+        const expenseRepository = new DrizzleExpenseRepository(database.db);
         const app = buildApp({
           config,
           settings: new DrizzleSettingsRepository(database.db),
@@ -165,6 +178,21 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           tripRepository: new DrizzleTripRepository(database.db),
           groupRepository: new DrizzleGroupRepository(database.db),
           notificationRepository: new DrizzleNotificationRepository(database.db),
+          expenseRepository,
+          exchangeRates: new FrankfurterExchangeRates({
+            baseUrl: config.ratesUrl,
+            fetch: (input, init) => fetch(input, init),
+            repo: expenseRepository,
+            // «Hoy» en UTC: el BCE publica a media tarde y un tipo de hoy no se guarda.
+            today: () => new Date().toISOString().slice(0, 10),
+            timeoutMs: RATES_TIMEOUT_MS,
+          }),
+          receiptOcr: new WorkersAiReceiptOcr({
+            ai: env["AI"] as AiBinding | undefined,
+            model: config.receiptModel,
+            timeoutMs: RECEIPT_TIMEOUT_MS,
+            logger,
+          }),
           timeZones: new LocalTimeZoneLookup(),
         });
         const serve = () => app.fetch(request, env, ctx);

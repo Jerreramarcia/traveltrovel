@@ -89,7 +89,7 @@ describe("TimelineScreen", () => {
     installFakeApi({ [route]: () => reply(200, trip()) });
     await renderApp(<TimelineScreen tripId={TRIP_ID} dayNumber={1} />);
     expect(await screen.findByText("Presupuesto del día")).toBeTruthy();
-    expect(screen.getByText("≈ 46 € + ≈ 3000 ¥")).toBeTruthy();
+    expect(screen.getByText("≈ 46,00 € + ≈ 3.000 ¥")).toBeTruthy();
   });
 
   it("hides the budget when no stop has a cost", async () => {

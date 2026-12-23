@@ -9,6 +9,7 @@ export type TripAction = "read" | "editPlan" | "manage";
 const ALLOWED: Record<TripRole, readonly TripAction[]> = {
   organizer: ["read", "editPlan", "manage"],
   traveler: ["read", "editPlan"],
+  spender: ["read"],
   viewer: ["read"],
 };
 

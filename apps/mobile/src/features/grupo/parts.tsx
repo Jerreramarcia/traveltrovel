@@ -14,9 +14,14 @@ import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import type { InvitableRole, Traveler } from "./api";
 
 // Piezas comunes de las pantallas del grupo: avatar con inicial, nombre del rol y el selector
-// de rol (solo Viajero y Solo ver: «Solo gastos» es de otra fase).
+// de rol: Viajero, Solo gastos y Solo ver.
 
-export const INVITABLE_ROLES: readonly InvitableRole[] = ["traveler", "viewer"];
+export const INVITABLE_ROLES: readonly InvitableRole[] = ["traveler", "spender", "viewer"];
+
+/** Los roles que el organizador puede dar y cambiar; el suyo y el de quien no tiene cuenta, no. */
+export function isInvitableRole(role: Traveler["role"]): role is InvitableRole {
+  return INVITABLE_ROLES.includes(role as InvitableRole);
+}
 
 /** Nombre del rol de un miembro tal como se lee en la lista. */
 export function roleLabel(t: TFunction, role: Traveler["role"]): string {

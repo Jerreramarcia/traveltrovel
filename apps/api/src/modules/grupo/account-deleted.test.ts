@@ -26,6 +26,7 @@ function trip(id: string, name: string): Trip {
     name,
     destination: { name: "Kioto", address: null, lat: 35, lng: 135, source: "search", ref: null },
     timeZone: "Asia/Tokyo",
+    currency: "EUR",
     startDate: "2026-10-14",
     endDate: "2026-10-17",
     archivedAt: null,
@@ -66,6 +67,7 @@ function subject() {
       displayName: "Alguien",
       contact: null,
       role: "traveler",
+      claimedFromName: null,
       joinedAt: new Date(START),
       leftAt: null,
       ...overrides,
@@ -119,6 +121,19 @@ describe("handleAccountDeleted", () => {
         newOrganizerProfileId: TOM,
       },
     ]);
+  });
+
+  it("clears claimedFromName of every participation of the deleted account", async () => {
+    const { deps, repo, trips, join } = subject();
+    const id = tripId(1);
+    await trips.insert(trip(id, "Japón"));
+    await join({ tripId: id, profileId: ANA, role: "organizer" });
+    const tom = await join({ tripId: id, profileId: TOM, claimedFromName: "Pepa" });
+    await handleAccountDeleted(deps, TOM);
+    expect(await repo.findParticipant(tom.id)).toMatchObject({
+      displayName: ANONYMOUS_MEMBER_NAME,
+      claimedFromName: null,
+    });
   });
 
   it("deletes a trip where it was alone, or only with people without account, and its group data", async () => {

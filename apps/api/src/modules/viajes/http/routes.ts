@@ -15,7 +15,7 @@ import {
 } from "@app/contracts";
 import { addDays, daysBetween } from "@app/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { requireAuth, type AuthenticatedUser } from "../../../platform/auth-middleware.js";
+import { requireAuth, verify } from "../../../platform/auth-middleware.js";
 import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { AuthProvider } from "../../identidad/index.js";
@@ -24,6 +24,7 @@ import { currentProfile, requireProfile, type EnsureProfileDeps } from "../../pe
 import type { Stop } from "../domain/trip.js";
 import { registerTripExport } from "../application/trip-export.js";
 import { addStop, deleteStop, moveStopTo, updateStop } from "../application/stop-use-cases.js";
+import type { TripExpenses } from "../application/trip-expenses.js";
 import type { TripMembership } from "../application/trip-membership.js";
 import type { TripRepository } from "../application/trip-repository.js";
 import {
@@ -42,6 +43,8 @@ export type ViajesRoutesDeps = {
   repo: TripRepository;
   /** Quién es miembro de cada viaje y con qué rol (lo implementa `grupo`; se conecta en `app.ts`). */
   membership: TripMembership;
+  /** Si un viaje ya tiene gastos (lo implementa `gastos`; se conecta en `app.ts`). */
+  expenses: TripExpenses;
   timeZones: TimeZoneLookup;
   /** Calcula el traslado entre paradas consecutivas. */
   estimator: TravelTimeEstimator;
@@ -68,6 +71,7 @@ function summaryOf({ trip, status, role, stopCount }: TripOverview): TripSummary
     dayCount: daysBetween(trip.startDate, trip.endDate) + 1,
     stopCount,
     myRole: role,
+    currency: trip.currency,
   };
 }
 
@@ -102,6 +106,7 @@ export function registerViajesRoutes(app: OpenAPIHono, deps: ViajesRoutesDeps): 
   const useCaseDeps = {
     repo: deps.repo,
     membership: deps.membership,
+    expenses: deps.expenses,
     events: deps.events,
     timeZones: deps.timeZones,
     estimator: deps.estimator,
@@ -110,17 +115,7 @@ export function registerViajesRoutes(app: OpenAPIHono, deps: ViajesRoutesDeps): 
 
   registerTripExport(deps.dataExport, { repo: deps.repo, membership: deps.membership });
 
-  const verify = async (token: string): Promise<AuthenticatedUser | null> => {
-    const result = await deps.auth.verifyAccessToken(token);
-    return result.ok
-      ? {
-          authId: result.value.authId,
-          email: result.value.email,
-          emailVerified: result.value.emailVerified,
-        }
-      : null;
-  };
-  app.use("/v1/viajes/*", requireAuth(verify), requireProfile(deps.profileDeps));
+  app.use("/v1/viajes/*", requireAuth(verify(deps.auth)), requireProfile(deps.profileDeps));
 
   app.openapi(listTripsRoute, async (c) => {
     const trips = await listTrips(useCaseDeps, currentProfile(c).id);
@@ -128,11 +123,12 @@ export function registerViajesRoutes(app: OpenAPIHono, deps: ViajesRoutesDeps): 
   });
 
   app.openapi(createTripRoute, async (c) => {
-    const { created, ...details } = await createTrip(
-      useCaseDeps,
-      currentProfile(c).id,
-      c.req.valid("json"),
-    );
+    const profile = currentProfile(c);
+    const input = c.req.valid("json");
+    const { created, ...details } = await createTrip(useCaseDeps, profile.id, {
+      ...input,
+      currency: input.currency ?? profile.currency,
+    });
     return c.json(tripOf(details), created ? 201 : 200);
   });
 

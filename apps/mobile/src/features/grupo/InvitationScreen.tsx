@@ -15,20 +15,22 @@ import {
 } from "@app/ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
+import type { TFunction } from "i18next";
 import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text as NativeText, View } from "react-native";
+import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
 import { AuthScreen, FieldError, TextAction } from "../../ui";
 import { setPostLoginTarget, useAccessGatesPassed, useSession } from "../identidad";
 import { StateScreen } from "../sistema";
-import { formatDateRange } from "../viajes";
-import type { InvitationPreview } from "./api";
+import { ApiFailure, formatDateRange } from "../viajes";
+import type { ClaimableGuests, InvitationPreview } from "./api";
+import { Avatar, avatarColor } from "./parts";
 import { parseInvitationLink } from "./parseInvitationLink";
 import { setPendingJoin, takePendingJoin } from "./pendingJoin";
 import {
-  GroupFailure,
   useAcceptInvitation,
+  useClaimableGuests,
   useDeclineInvitation,
   useInvitationPreview,
 } from "./useGroup";
@@ -42,7 +44,8 @@ const HERO_RADIUS = 20;
 const HERO_DATES_OPACITY = 0.95;
 
 type Ended = "expired" | "invalid";
-type Failure = "join" | "decline";
+type Failure = "join" | "decline" | "claimTaken";
+type Guest = ClaimableGuests["guests"][number];
 
 /** Qué pasó con una respuesta fallida: caducada (410), no válida (404/400) u otro fallo. */
 function endedBy(status: number): Ended | null {
@@ -57,6 +60,9 @@ function endedBy(status: number): Ended | null {
  * - Sin sesión: «Crear cuenta y unirme» y «Entrar y unirme». Antes de ir al acceso guarda el
  *   destino (volver aquí) y la unión pendiente de este token: al volver con sesión se une sola,
  *   una única vez.
+ * - Antes de unirte (también al volver de crear la cuenta), si hay personas sin cuenta en el viaje
+ *   sale «¿Eres alguno de estos?»: elegir una te une con su ficha y sus gastos; «No, soy nuevo»,
+ *   como persona nueva.
  * - 410: boceto 87. 404: enlace no válido.
  */
 export function InvitationScreen({ token }: { token: string }) {
@@ -69,25 +75,58 @@ export function InvitationScreen({ token }: { token: string }) {
   const valid = parseInvitationLink(token) === token;
   const preview = useInvitationPreview(token, { enabled: valid });
   const accept = useAcceptInvitation();
+  const listGuests = useClaimableGuests();
   const declineCall = useDeclineInvitation();
   const [ended, setEnded] = useState<Ended | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
+  // Las fichas sin cuenta entre las que elegir; null mientras no toca el paso.
+  const [guests, setGuests] = useState<Guest[] | null>(null);
 
-  const join = useCallback(async () => {
-    setBusy(true);
-    setFailure(null);
-    const result = await accept(token);
-    if (result.ok) {
-      // `replace`: «volver» desde «unido» no regresa a la invitación ni al acceso.
-      router.replace(`/viajes/${result.data.tripId}/unido`);
-      return;
-    }
-    setBusy(false);
-    const outcome = endedBy(result.status);
-    if (outcome === null) setFailure("join");
-    else setEnded(outcome);
-  }, [accept, router, token]);
+  /**
+   * Te une al viaje. Sin `choice`, antes mira si hay fichas sin cuenta: si las hay, enseña el
+   * paso y espera. `choice` es la ficha elegida o `null` para «No, soy nuevo».
+   */
+  const join = useCallback(
+    async (choice?: string | null) => {
+      setBusy(true);
+      setFailure(null);
+      if (choice === undefined) {
+        const found = await listGuests(token);
+        if (found.ok && found.data.guests.length > 0) {
+          setGuests(found.data.guests);
+          setBusy(false);
+          return;
+        }
+        if (!found.ok) {
+          setBusy(false);
+          const outcome = endedBy(found.status);
+          if (outcome === null) setFailure("join");
+          else setEnded(outcome);
+          return;
+        }
+      }
+      const result = await accept(token, choice ?? undefined);
+      if (result.ok) {
+        // `replace`: «volver» desde «unido» no regresa a la invitación ni al acceso.
+        router.replace(`/viajes/${result.data.tripId}/unido`);
+        return;
+      }
+      if (result.status === 409 && result.code === "GUEST_ALREADY_CLAIMED") {
+        // Otra persona se llevó esa ficha: se muestran las que quedan para elegir de nuevo.
+        const rest = await listGuests(token);
+        setBusy(false);
+        setGuests(rest.ok && rest.data.guests.length > 0 ? rest.data.guests : null);
+        setFailure("claimTaken");
+        return;
+      }
+      setBusy(false);
+      const outcome = endedBy(result.status);
+      if (outcome === null) setFailure("join");
+      else setEnded(outcome);
+    },
+    [accept, listGuests, router, token],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -125,7 +164,7 @@ export function InvitationScreen({ token }: { token: string }) {
     );
   };
 
-  const previewEnded = preview.error instanceof GroupFailure ? endedBy(preview.error.status) : null;
+  const previewEnded = preview.error instanceof ApiFailure ? endedBy(preview.error.status) : null;
   const shown = valid ? (ended ?? previewEnded) : "invalid";
 
   if (shown === "expired") return <ExpiredInvitation signedIn={status === "signedIn"} />;
@@ -145,7 +184,7 @@ export function InvitationScreen({ token }: { token: string }) {
     );
   }
   if (preview.isError) {
-    const offline = preview.error instanceof GroupFailure && preview.error.status === 0;
+    const offline = preview.error instanceof ApiFailure && preview.error.status === 0;
     return (
       <StateScreen
         kind={offline ? "offline" : "error"}
@@ -161,6 +200,22 @@ export function InvitationScreen({ token }: { token: string }) {
   if (preview.data === undefined || status === "loading") return <StateScreen kind="loading" />;
 
   const signedIn = status === "signedIn";
+  if (guests !== null) {
+    return (
+      <ClaimStep
+        guests={guests}
+        busy={busy}
+        failure={failure}
+        onChoose={(id) => {
+          void join(id);
+        }}
+        onBack={() => {
+          setGuests(null);
+          setFailure(null);
+        }}
+      />
+    );
+  }
   return (
     <InvitationFrame
       preview={preview.data}
@@ -192,7 +247,7 @@ export function InvitationScreen({ token }: { token: string }) {
         )
       }
     >
-      {failure !== null ? <FieldError message={t(`grupo.invitation.${failure}Error`)} /> : null}
+      {failure !== null ? <FieldError message={failureText(t, failure)} /> : null}
       {signedIn ? (
         <View style={styles.decline}>
           <TextAction
@@ -207,6 +262,76 @@ export function InvitationScreen({ token }: { token: string }) {
         </View>
       ) : null}
     </InvitationFrame>
+  );
+}
+
+function failureText(t: TFunction, failure: Failure): string {
+  return failure === "claimTaken"
+    ? t("grupo.invitation.claimTaken")
+    : t(`grupo.invitation.${failure}Error`);
+}
+
+/**
+ * «¿Eres alguno de estos?»: las personas sin cuenta del viaje como filas y «No, soy nuevo» abajo.
+ * Con el estilo de la invitación (no tiene boceto propio).
+ */
+function ClaimStep({
+  guests,
+  busy,
+  failure,
+  onChoose,
+  onBack,
+}: {
+  guests: Guest[];
+  busy: boolean;
+  failure: Failure | null;
+  /** `null`: «No, soy nuevo». */
+  onChoose: (id: string | null) => void;
+  onBack: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <AuthScreen
+      label={t("grupo.invitation.label")}
+      onBack={onBack}
+      title={t("grupo.invitation.claimTitle")}
+      subtitle={t("grupo.invitation.claimBody")}
+      footer={
+        <Button
+          label={t("grupo.invitation.claimNew")}
+          variant="secondary"
+          disabled={busy}
+          onPress={() => {
+            onChoose(null);
+          }}
+        />
+      }
+    >
+      {failure === "claimTaken" || failure === "join" ? (
+        <FieldError message={failureText(t, failure)} />
+      ) : null}
+      <View style={styles.guests}>
+        {guests.map((guest) => (
+          <Pressable
+            key={guest.id}
+            accessibilityRole="button"
+            accessibilityLabel={guest.displayName}
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
+            onPress={() => {
+              onChoose(guest.id);
+            }}
+            style={styles.guest}
+          >
+            <Avatar name={guest.displayName} color={avatarColor({ id: guest.id, role: "guest" })} />
+            <NativeText numberOfLines={1} style={styles.guestName}>
+              {guest.displayName}
+            </NativeText>
+            <Icon name="chevron-right" size={iconSize.row} color={colors.textSecondary} />
+          </Pressable>
+        ))}
+      </View>
+    </AuthScreen>
   );
 }
 
@@ -228,7 +353,9 @@ function InvitationFrame({
     { icon: "list", text: t("grupo.invitation.itinerary") },
     preview.role === "viewer"
       ? { icon: "lock", text: t("grupo.invitation.roleViewer") }
-      : { icon: "pencil", text: t("grupo.invitation.roleTraveler") },
+      : preview.role === "spender"
+        ? { icon: "wallet", text: t("grupo.invitation.roleSpender") }
+        : { icon: "pencil", text: t("grupo.invitation.roleTraveler") },
   ];
   return (
     <AuthScreen label={t("grupo.invitation.label")} onBack={goBack} gap={0} footer={footer}>
@@ -336,6 +463,17 @@ const styles = StyleSheet.create({
   },
   feature: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
   featureText: { ...typography.bodySmall, color: colors.text, flex: 1 },
+  guests: { gap: spacing.sm },
+  guest: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: controlHeight.min,
+    padding: spacing.sm2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.white,
+  },
+  guestName: { ...typography.bodyStrong, flex: 1, minWidth: 0, color: colors.text },
   decline: {
     alignItems: "flex-start",
     justifyContent: "center",

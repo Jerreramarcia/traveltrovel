@@ -36,6 +36,7 @@ const TRIP: Trip = {
     ref: null,
   },
   timeZone: "Asia/Tokyo",
+  currency: "EUR",
   startDate: "2026-10-14",
   endDate: "2026-10-17",
   archivedAt: null,
@@ -80,6 +81,7 @@ async function subject() {
       displayName: "Alguien",
       contact: null,
       role: "traveler",
+      claimedFromName: null,
       joinedAt: now(),
       leftAt: null,
       ...overrides,
@@ -119,14 +121,29 @@ describe("member use cases", () => {
 
       const list = await listTravelers(deps, ANA, TRIP_ID);
       expect(list.members).toEqual([
-        { participantId: ana.id, name: "Ana", role: "organizer", isMe: true, contact: null },
-        { participantId: tom.id, name: "Tomás", role: "traveler", isMe: false, contact: null },
+        {
+          participantId: ana.id,
+          name: "Ana",
+          role: "organizer",
+          isMe: true,
+          contact: null,
+          claimedFromName: null,
+        },
+        {
+          participantId: tom.id,
+          name: "Tomás",
+          role: "traveler",
+          isMe: false,
+          contact: null,
+          claimedFromName: null,
+        },
         {
           participantId: pepa.id,
           name: "Pepa",
           role: "guest",
           isMe: false,
           contact: "pepa@example.com",
+          claimedFromName: null,
         },
       ]);
       expect(list.pending).toEqual([
@@ -293,6 +310,19 @@ describe("member use cases", () => {
       expect(published[1]).toMatchObject({ actorProfileId: ANA });
       expect(await deps.membership.roleOf(TRIP_ID, VERA)).toBe("organizer");
       expect(await deps.membership.roleOf(TRIP_ID, ANA)).toBeNull();
+    });
+
+    it("a spender can inherit the organizer role", async () => {
+      const { deps, join, repo, ana, clock } = await subject();
+      const vera = await join({ profileId: VERA, role: "spender" });
+      clock.now += 1000;
+      await leaveTrip(deps, ANA, TRIP_ID, vera.id);
+      expect(await repo.findParticipant(ana.id)).toMatchObject({ leftAt: new Date(clock.now) });
+      expect(await repo.findParticipant(vera.id)).toMatchObject({
+        role: "organizer",
+        leftAt: null,
+      });
+      expect(await deps.membership.roleOf(TRIP_ID, VERA)).toBe("organizer");
     });
 
     it("the organizer with only people without account gets 409 LAST_ACCOUNT_MEMBER (Foco 4)", async () => {

@@ -7,7 +7,7 @@ import {
 import { DomainError } from "@app/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { currentProfile, requireProfile, type EnsureProfileDeps } from "../../perfil/index.js";
-import { requireAuth, type AuthenticatedUser } from "../../../platform/auth-middleware.js";
+import { requireAuth, verify } from "../../../platform/auth-middleware.js";
 import type { RateLimiter } from "../../../platform/rate-limit.js";
 import type { AuthProvider } from "../../identidad/index.js";
 import { placeAtPoint, type Place } from "../domain/place.js";
@@ -50,17 +50,7 @@ async function guarded<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export function registerLugaresRoutes(app: OpenAPIHono, deps: LugaresRoutesDeps): void {
-  const verify = async (token: string): Promise<AuthenticatedUser | null> => {
-    const result = await deps.auth.verifyAccessToken(token);
-    return result.ok
-      ? {
-          authId: result.value.authId,
-          email: result.value.email,
-          emailVerified: result.value.emailVerified,
-        }
-      : null;
-  };
-  app.use("/v1/lugares/*", requireAuth(verify), requireProfile(deps.profileDeps));
+  app.use("/v1/lugares/*", requireAuth(verify(deps.auth)), requireProfile(deps.profileDeps));
 
   async function allowSearch(profileId: string): Promise<void> {
     const { limit, windowSeconds } = LUGARES_RATE_POLICIES.placesPerProfile;

@@ -9,11 +9,7 @@ import {
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { DomainError } from "@app/shared";
 import type { DataExportRegistry } from "../../../platform/data-export.js";
-import {
-  authenticatedUser,
-  requireAuth,
-  type AuthenticatedUser,
-} from "../../../platform/auth-middleware.js";
+import { authenticatedUser, requireAuth, verify } from "../../../platform/auth-middleware.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
 import { toDomainError, type AccountRegistered, type AuthProvider } from "../../identidad/index.js";
@@ -71,18 +67,8 @@ export function registerPerfilRoutes(app: OpenAPIHono, deps: PerfilRoutesDeps): 
 
   registerProfileExport(deps.dataExport, { repo: deps.repo });
 
-  const verify = async (token: string): Promise<AuthenticatedUser | null> => {
-    const result = await deps.auth.verifyAccessToken(token);
-    return result.ok
-      ? {
-          authId: result.value.authId,
-          email: result.value.email,
-          emailVerified: result.value.emailVerified,
-        }
-      : null;
-  };
   // `/yo/*` casa también con `/yo`; las rutas de `/yo/…` de otras tareas heredan el perfil.
-  app.use("/v1/perfil/yo/*", requireAuth(verify), requireProfile(profileDeps));
+  app.use("/v1/perfil/yo/*", requireAuth(verify(deps.auth)), requireProfile(profileDeps));
 
   app.openapi(getMyProfileRoute, (c) =>
     c.json(toResponse(currentProfile(c), authenticatedUser(c).email), 200),

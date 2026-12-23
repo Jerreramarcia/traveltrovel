@@ -108,6 +108,7 @@ function serve(extra: Record<string, () => Response | Promise<Response>> = {}) {
         inviterFirstName: "Ana",
         memberCount: 3,
       }),
+    [`GET /v1/invitaciones/${TOKEN}/sin-cuenta`]: () => reply(200, { guests: [] }),
     [acceptRoute]: () => reply(200, { tripId: TRIP_ID }),
   });
 }

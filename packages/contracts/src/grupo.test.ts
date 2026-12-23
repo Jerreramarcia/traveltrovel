@@ -73,6 +73,7 @@ describe("NotificationSchema", () => {
       tripName: "París",
       actorName: null,
       role: null,
+      detail: null,
       createdAt: "2026-12-22T10:00:00.000Z",
       read: false,
     };
@@ -94,9 +95,11 @@ describe("TripSummarySchema", () => {
       archived: false,
       dayCount: 4,
       stopCount: 0,
+      currency: "EUR",
     };
     expect(TripSummarySchema.safeParse(summary).success).toBe(false);
     expect(TripSummarySchema.safeParse({ ...summary, myRole: "viewer" }).success).toBe(true);
+    expect(TripSummarySchema.safeParse({ ...summary, myRole: "spender" }).success).toBe(true);
     expect(TripSummarySchema.safeParse({ ...summary, myRole: "guest" }).success).toBe(false);
   });
 });

@@ -1,28 +1,27 @@
 import {
   acceptInvitationRoute,
+  type AcceptInvitationBody,
   addUncountedTravelerRoute,
   cancelInvitationRoute,
   changeTravelerRoleRoute,
   createPersonalInvitationRoute,
   declineInvitationRoute,
   leaveTripRoute,
+  listClaimableGuestsRoute,
   listInvitationsRoute,
   listTravelersRoute,
   previewInvitationRoute,
   putInvitationLinkRoute,
   regenerateInvitationLinkRoute,
   removeTravelerRoute,
+  undoClaimRoute,
   type Invitation as InvitationResponse,
   type Traveler,
 } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
-import {
-  requireAuth,
-  type AuthenticatedUser,
-  type AuthVariables,
-} from "../../../platform/auth-middleware.js";
+import { requireAuth, verify, type AuthVariables } from "../../../platform/auth-middleware.js";
 import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
@@ -44,6 +43,7 @@ import {
   cancelInvitation,
   createPersonalInvitation,
   declineInvitation,
+  listClaimableGuests,
   listInvitations,
   previewInvitation,
   regenerateLinkInvitation,
@@ -56,6 +56,7 @@ import {
   leaveTrip,
   listTravelers,
   removeGuest,
+  undoGuestClaim,
   type TravelerView,
 } from "../application/member-use-cases.js";
 
@@ -142,6 +143,7 @@ export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): vo
     role: t.role,
     isMe: t.isMe,
     contact: t.contact,
+    claimedFromName: t.claimedFromName,
   });
 
   const invitationOf = (i: Invitation): InvitationResponse => ({
@@ -153,17 +155,7 @@ export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): vo
     expiresAt: i.expiresAt.toISOString(),
   });
 
-  const verify = async (token: string): Promise<AuthenticatedUser | null> => {
-    const result = await deps.auth.verifyAccessToken(token);
-    return result.ok
-      ? {
-          authId: result.value.authId,
-          email: result.value.email,
-          emailVerified: result.value.emailVerified,
-        }
-      : null;
-  };
-  const auth = requireAuth(verify);
+  const auth = requireAuth(verify(deps.auth));
   const profile = requireProfile(deps.profileDeps);
   /**
    * Sesión y perfil. En `/v1/viajes/*` ya los deja el middleware de `viajes`: si están, no se
@@ -182,6 +174,7 @@ export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): vo
   app.use("/v1/viajes/:tripId/invitaciones", signedIn);
   app.use("/v1/viajes/:tripId/invitaciones/*", signedIn);
   app.use("/v1/invitaciones/:token/aceptar", signedIn);
+  app.use("/v1/invitaciones/:token/sin-cuenta", signedIn);
   app.use("/v1/viajes/:tripId/viajeros", signedIn);
   app.use("/v1/viajes/:tripId/viajeros/*", signedIn);
   app.use("/v1/viajes/:tripId/salir", signedIn);
@@ -269,6 +262,12 @@ export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): vo
     return c.json(travelerOf(changed), 200);
   });
 
+  app.openapi(undoClaimRoute, async (c) => {
+    const { tripId, participantId } = c.req.valid("param");
+    const undone = await undoGuestClaim(useCaseDeps, currentProfile(c).id, tripId, participantId);
+    return c.json(travelerOf(undone), 200);
+  });
+
   app.openapi(removeTravelerRoute, async (c) => {
     const { tripId, participantId } = c.req.valid("param");
     await removeGuest(useCaseDeps, currentProfile(c).id, tripId, participantId);
@@ -296,7 +295,19 @@ export function registerGrupoRoutes(app: OpenAPIHono, deps: GrupoRoutesDeps): vo
       GRUPO_RATE_POLICIES.invitationAcceptPerProfile,
     );
     const { token } = c.req.valid("param");
-    return c.json(await acceptInvitation(useCaseDeps, profileId, token), 200);
+    // El cuerpo es opcional: sin él (clientes antiguos) no hay Content-Type y no se valida nada.
+    const body = c.req.header("content-type")?.includes("json")
+      ? (c.req.valid("json" as never) as AcceptInvitationBody | undefined)
+      : undefined;
+    const opts = body?.claimGuestId === undefined ? {} : { claimGuestId: body.claimGuestId };
+    return c.json(await acceptInvitation(useCaseDeps, profileId, token, opts), 200);
+  });
+
+  app.openapi(listClaimableGuestsRoute, async (c) => {
+    const profileId = currentProfile(c).id;
+    await allow(`invitaciones:sin-cuenta:${profileId}`, GRUPO_RATE_POLICIES.invitationPreviewPerIp);
+    const { token } = c.req.valid("param");
+    return c.json({ guests: await listClaimableGuests(useCaseDeps, profileId, token) }, 200);
   });
 
   // Pública como la vista previa (quien rechaza puede no tener cuenta), con el mismo límite.

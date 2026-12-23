@@ -25,9 +25,16 @@ const SHARED_LITERALS = new Set([
   "/v1/notificaciones",
   "/v1/viajes/{tripId}/viajeros",
   "/v1/viajes/{tripId}/invitaciones/enlace",
+  "/v1/viajes/{tripId}/gastos",
+  "/v1/viajes/{tripId}/saldos",
+  // Código de error del contrato que la app traduce a «Ya se lo recordaste hoy».
+  "REMINDER_TOO_SOON",
   // Tipos de aviso del contrato: la app pinta su texto e icono por tipo.
   "invitation_declined",
   "organizer_changed",
+  "payment_reminder",
+  // Código de error del contrato que la app traduce a «Otra persona acaba de ocupar esa ficha».
+  "GUEST_ALREADY_CLAIMED",
   // Títulos de los documentos legales: vienen del contrato (`@app/contracts`) y de `es.json`.
   "Política de privacidad",
   "Soy mayor de 18 años",
@@ -49,6 +56,22 @@ function* files(folder) {
     if (entry.isDirectory()) yield* files(path);
     else yield path;
   }
+}
+
+// El archivo más reciente de una carpeta (0 si no hay ninguno o no existe).
+function newestMtime(folder) {
+  if (!existsSync(folder)) return 0;
+  let newest = 0;
+  for (const file of files(folder)) newest = Math.max(newest, statSync(file).mtimeMs);
+  return newest;
+}
+
+// Un dist anterior al código no dice nada de la maqueta actual: falla en vez de dar un falso verde.
+const APP_DIR = resolve(MAQUETA_DIR, "../..");
+const sourceMtime = Math.max(newestMtime(join(APP_DIR, "src")), newestMtime(join(APP_DIR, "app")));
+if (newestMtime(dir) < sourceMtime) {
+  console.error("check:maqueta: dist está viejo: ejecuta pnpm build");
+  process.exit(1);
 }
 
 // Literales entre comillas y texto JSX de la maqueta (sin `*.test.*`).

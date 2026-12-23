@@ -13,6 +13,11 @@ import {
 import { InMemoryTripRepository } from "../modules/viajes/index.js";
 import { InMemoryGroupRepository } from "../modules/grupo/index.js";
 import { InMemoryNotificationRepository } from "../modules/notificaciones/index.js";
+import {
+  InMemoryExchangeRates,
+  InMemoryExpenseRepository,
+  InMemoryReceiptOcr,
+} from "../modules/gastos/index.js";
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
@@ -36,6 +41,9 @@ const app = createApp({
     databaseUrl: "postgres://generate/openapi",
     sentryDsn: undefined,
     geocoderUrl: "https://nominatim.test",
+    ratesUrl: "https://rates.test/v1",
+    receiptModel: "@cf/test/receipt-model",
+    receiptReadsPerDay: 20,
     inviteBaseUrl: "http://localhost:8788",
     corsOrigins: [],
     auth: {
@@ -62,6 +70,9 @@ const app = createApp({
   tripRepository: new InMemoryTripRepository(),
   groupRepository: new InMemoryGroupRepository(),
   notificationRepository: new InMemoryNotificationRepository(),
+  expenseRepository: new InMemoryExpenseRepository(),
+  exchangeRates: new InMemoryExchangeRates(),
+  receiptOcr: new InMemoryReceiptOcr(),
   timeZones: new LocalTimeZoneLookup(),
 });
 

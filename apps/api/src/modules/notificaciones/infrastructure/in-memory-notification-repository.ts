@@ -1,4 +1,9 @@
-import type { Cursor, Notification } from "../domain/notification.js";
+import type {
+  Cursor,
+  Notification,
+  NotificationDetail,
+  NotificationType,
+} from "../domain/notification.js";
 import type { NotificationRepository } from "../application/notification-repository.js";
 
 export class InMemoryNotificationRepository implements NotificationRepository {
@@ -9,22 +14,34 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     return Promise.resolve();
   }
 
-  hasPlanChangedSince(
+  findRecent(
+    type: NotificationType,
     recipientProfileId: string,
     tripId: string,
     actorProfileId: string | null,
     since: Date,
-  ): Promise<boolean> {
-    return Promise.resolve(
-      this.items.some(
+  ): Promise<Notification | null> {
+    const found = this.items
+      .filter(
         (n) =>
-          n.type === "plan_changed" &&
+          n.type === type &&
           n.recipientProfileId === recipientProfileId &&
           n.tripId === tripId &&
           n.actorProfileId === actorProfileId &&
           n.createdAt >= since,
-      ),
-    );
+      )
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+    return Promise.resolve(found ? { ...found } : null);
+  }
+
+  regroup(id: string, detail: NotificationDetail, createdAt: Date): Promise<void> {
+    const item = this.items.find((n) => n.id === id);
+    if (item) {
+      item.detail = detail;
+      item.createdAt = createdAt;
+      item.readAt = null;
+    }
+    return Promise.resolve();
   }
 
   list(recipientProfileId: string, after: Cursor | null, limit: number): Promise<Notification[]> {
@@ -66,6 +83,16 @@ export class InMemoryNotificationRepository implements NotificationRepository {
 
   deleteReceivedBy(recipientProfileId: string): Promise<void> {
     this.items = this.items.filter((n) => n.recipientProfileId !== recipientProfileId);
+    return Promise.resolve();
+  }
+
+  anonymizeSubject(subjectProfileId: string, name: string): Promise<void> {
+    for (const n of this.items) {
+      if (n.subjectProfileId === subjectProfileId) {
+        n.subjectProfileId = null;
+        if (n.detail) n.detail = { ...n.detail, subjectName: name };
+      }
+    }
     return Promise.resolve();
   }
 

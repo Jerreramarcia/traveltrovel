@@ -1,7 +1,7 @@
 import { DomainError } from "@app/shared";
 import type { EventBus } from "../../../platform/events.js";
 import { loadTrip, type TripMembership, type TripRepository } from "../../viajes/index.js";
-import type { InvitationDeclined, MemberJoined } from "../domain/events.js";
+import type { GuestClaimed, InvitationDeclined, MemberJoined } from "../domain/events.js";
 import {
   INVITATION_TTL_DAYS,
   firstName,
@@ -37,6 +37,8 @@ export type InvitationPreview = {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
+const guestAlreadyClaimed = () =>
+  new DomainError("GUEST_ALREADY_CLAIMED", "Esa persona ya la ocupó otra cuenta", 409);
 /** Caducada, cancelada, usada o rechazada: el mismo 410, sin ningún dato del viaje. */
 const expired = () => new DomainError("INVITATION_EXPIRED", "Esta invitación ha caducado", 410);
 
@@ -221,19 +223,48 @@ export async function previewInvitation(
 }
 
 /**
+ * Las personas sin cuenta activas del viaje de una invitación válida que esta cuenta puede
+ * ocupar. Vacía si la cuenta ya tiene fila en el viaje (también si salió): entonces aceptar
+ * reactiva la suya.
+ */
+export async function listClaimableGuests(
+  deps: InvitationDeps,
+  profileId: string,
+  token: string,
+): Promise<{ id: string; displayName: string }[]> {
+  const invitation = await deps.repo.findInvitationByToken(token);
+  if (!invitation) throw notFound();
+  if (invitationState(invitation, deps.now()) !== "valid") throw expired();
+  if (await deps.repo.findParticipantByProfile(invitation.tripId, profileId)) return [];
+  const members = await deps.repo.listActiveParticipants(invitation.tripId);
+  return members
+    .filter((p) => p.profileId === null && p.role === "guest")
+    .map((p) => ({ id: p.id, displayName: p.displayName }));
+}
+
+/**
  * Une a la persona al viaje con el rol de la invitación. Es idempotente: un miembro activo
  * recibe el viaje sin cambios ni evento. Quien salió reactiva su misma fila. Una invitación
  * personal se marca como usada con una actualización condicional: de dos aceptaciones a la
  * vez, solo una entra y la otra recibe 410.
+ *
+ * Con `claimGuestId` la cuenta ocupa la ficha de una persona sin cuenta del mismo viaje (404 si
+ * no lo es): la fila conserva su id, así que los gastos de esa persona pasan a la cuenta. Es una
+ * actualización condicional: de dos ocupaciones a la vez, la segunda recibe 409
+ * `GUEST_ALREADY_CLAIMED` y se deshace todo, también el uso de la invitación. Si la cuenta ya
+ * tiene fila en el viaje, `claimGuestId` se ignora.
  */
 export async function acceptInvitation(
   deps: InvitationDeps,
   profileId: string,
   token: string,
+  opts: { claimGuestId?: string } = {},
 ): Promise<{ tripId: string }> {
   const now = deps.now();
   type Outcome =
-    { tripId: string; joined: false } | { tripId: string; joined: true; tripName: string };
+    | { tripId: string; joined: false }
+    | { tripId: string; joined: true; tripName: string }
+    | { tripId: string; joined: true; claimed: GuestClaimed };
   const isActive = async (repo: GroupRepository, tripId: string) =>
     (await repo.findParticipantByProfile(tripId, profileId))?.leftAt === null;
 
@@ -270,6 +301,41 @@ export async function acceptInvitation(
         });
         // Otra petición le reactivó entretanto: lanzar deshace la marca de uso de la invitación.
         if (!reactivated) throw new AlreadyJoined(tripId);
+      } else if (opts.claimGuestId !== undefined) {
+        const guest = await repo.findParticipant(opts.claimGuestId);
+        if (!guest || guest.tripId !== tripId) throw notFound();
+        // Ya ocupada por otra cuenta: lo mismo que perder la carrera de la actualización condicional.
+        if (guest.claimedFromName !== null) throw guestAlreadyClaimed();
+        if (guest.profileId !== null || guest.role !== "guest" || guest.leftAt !== null) {
+          throw notFound();
+        }
+        const claimed = await repo.claimGuest(guest.id, {
+          profileId,
+          role: invitation.role,
+          displayName: displayName || guest.displayName,
+          claimedFromName: guest.displayName,
+        });
+        if (!claimed) throw guestAlreadyClaimed();
+        const organizer = (await repo.listActiveParticipants(tripId)).find(
+          (p) => p.role === "organizer",
+        );
+        if (organizer?.profileId) {
+          return {
+            tripId,
+            joined: true,
+            claimed: {
+              type: "grupo.GuestClaimed",
+              occurredAt: now,
+              tripId,
+              tripName: trip.name,
+              actorProfileId: profileId,
+              organizerProfileId: organizer.profileId,
+              guestName: guest.displayName,
+              memberProfileId: profileId,
+            },
+          };
+        }
+        return { tripId, joined: true, tripName: trip.name };
       } else {
         await repo.insertParticipant({
           id: deps.newId(),
@@ -278,6 +344,7 @@ export async function acceptInvitation(
           displayName,
           contact: null,
           role: invitation.role,
+          claimedFromName: null,
           joinedAt: now,
           leftAt: null,
         });
@@ -304,7 +371,9 @@ export async function acceptInvitation(
   }
 
   // Tras confirmar la transacción.
-  if (outcome.joined) {
+  if (outcome.joined && "claimed" in outcome) {
+    await deps.events.publish(outcome.claimed);
+  } else if (outcome.joined) {
     const event: MemberJoined = {
       type: "grupo.MemberJoined",
       occurredAt: now,

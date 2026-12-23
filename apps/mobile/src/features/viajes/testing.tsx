@@ -44,6 +44,7 @@ export function summaryFixture(overrides: Partial<TripSummary> = {}): TripSummar
     dayCount: 4,
     stopCount: 0,
     myRole: "organizer",
+    currency: "EUR",
     ...overrides,
   };
 }

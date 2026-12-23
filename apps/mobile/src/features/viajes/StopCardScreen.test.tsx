@@ -58,7 +58,7 @@ describe("StopCardScreen", () => {
     expect(screen.getByText("Día 1 · Parada 1 de 2")).toBeTruthy();
     expect(screen.getByText("15:30 – 16:45")).toBeTruthy();
     expect(screen.getByText("1 h 15")).toBeTruthy();
-    expect(screen.getByText("≈ 35 €")).toBeTruthy();
+    expect(screen.getByText("≈ 35,00 €")).toBeTruthy();
     expect(screen.getByText("Reserva con antelación")).toBeTruthy();
   });
 

@@ -1,9 +1,10 @@
-import { DomainError, daysBetween, nowInZone, tripStatus } from "@app/shared";
+import { DomainError, daysBetween, type Currency, nowInZone, tripStatus } from "@app/shared";
 import type { EventBus } from "../../../platform/events.js";
 import type { TimeZoneLookup } from "../../lugares/index.js";
 import type { TripDeleted, TripPlanChanged } from "../domain/events.js";
 import { validateTripDates, type Stop, type Trip, type TripPlace } from "../domain/trip.js";
 import { loadTrip, lockTrip } from "./access.js";
+import type { TripExpenses } from "./trip-expenses.js";
 import type { TripMembership, TripRole } from "./trip-membership.js";
 import type { TripRepository } from "./trip-repository.js";
 
@@ -13,6 +14,8 @@ export type TripDeps = {
   now: () => Date;
   /** Quién es miembro de cada viaje y con qué rol (lo implementa `grupo`). */
   membership: TripMembership;
+  /** Si el viaje ya tiene gastos o pagos (lo implementa `gastos`). */
+  expenses: TripExpenses;
   events: EventBus;
 };
 
@@ -60,6 +63,8 @@ export type CreateTripInput = {
   destination: TripPlace;
   startDate: string;
   endDate: string;
+  /** La que la ruta resuelve: la pedida o, si no, la del perfil. */
+  currency: Currency;
 };
 
 /**
@@ -96,6 +101,7 @@ export async function createTrip(
     name: input.name,
     destination: input.destination,
     timeZone: deps.timeZones.zoneAt(input.destination),
+    currency: input.currency,
     startDate: input.startDate,
     endDate: input.endDate,
     archivedAt: null,
@@ -115,12 +121,12 @@ export async function createTrip(
 }
 
 export async function listTrips(deps: TripDeps, profileId: string): Promise<TripOverview[]> {
-  const trips = await deps.repo.listByIds(await deps.membership.tripIdsOf(profileId));
+  const roles = await deps.membership.rolesOf(profileId);
+  const trips = await deps.repo.listByIds([...roles.keys()]);
   const now = deps.now();
   const overviews = await Promise.all(
     trips.map(async (trip): Promise<TripOverview | null> => {
-      const role = await deps.membership.roleOf(trip.id, profileId);
-      // Salió entre las dos lecturas: ya no es suyo.
+      const role = roles.get(trip.id);
       if (!role) return null;
       const stopCount = (await deps.repo.getStops(trip.id)).length;
       return { trip, status: statusOf(trip, now), role, stopCount };
@@ -143,10 +149,11 @@ export type TripPatchInput = {
   destination?: TripPlace;
   startDate?: string;
   endDate?: string;
+  currency?: Currency;
 };
 
 /**
- * Acortar el viaje con paradas en los días que sobran es un 409 y no cambia nada; mover el viaje
+ * Cambiar la moneda con gastos o pagos es un 409 `TRIP_CURRENCY_LOCKED`. Acortar el viaje con paradas en los días que sobran es un 409 y no cambia nada; mover el viaje
  * sin perder días no toca las paradas (van por número de día). Si cambia el destino se recalcula
  * la zona horaria.
  */
@@ -158,7 +165,19 @@ export async function updateTrip(
 ): Promise<TripDetails> {
   // El acceso, antes de abrir la transacción (ver `lockTrip`). Comprobar los días y guardar van
   // en la misma transacción que las paradas nuevas leen.
-  const { role } = await loadTrip(deps, profileId, tripId, "editPlan");
+  const { trip: before, role } = await loadTrip(deps, profileId, tripId, "editPlan");
+  // `gastos` usa la conexión de fuera: se pregunta antes de la transacción, como el acceso.
+  if (
+    patch.currency !== undefined &&
+    patch.currency !== before.currency &&
+    (await deps.expenses.hasActivity(tripId))
+  ) {
+    throw new DomainError(
+      "TRIP_CURRENCY_LOCKED",
+      "La moneda no se puede cambiar con gastos en el viaje",
+      409,
+    );
+  }
   const details = await deps.repo.withTransaction(async (repo): Promise<TripDetails> => {
     const current = await lockTrip(repo, tripId);
     const startDate = patch.startDate ?? current.startDate;
@@ -183,6 +202,7 @@ export async function updateTrip(
       name: patch.name ?? current.name,
       destination,
       timeZone: patch.destination ? deps.timeZones.zoneAt(destination) : current.timeZone,
+      currency: patch.currency ?? current.currency,
       startDate,
       endDate,
       updatedAt: deps.now(),

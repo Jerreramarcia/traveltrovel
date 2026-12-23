@@ -30,6 +30,14 @@ describe("parseStopFields", () => {
     });
   });
 
+  it("accepts 1 500 000 IDR (the old cap broke the rupiah)", () => {
+    const parsed = parseStopFields({ ...blank, cost: "1500000", currency: "IDR" });
+    expect(parsed).toMatchObject({
+      ok: true,
+      value: { estimatedCost: { amountMinor: 150_000_000, currency: "IDR" } },
+    });
+  });
+
   it("uses the currency's minor units (JPY has none)", () => {
     const parsed = parseStopFields({ ...blank, cost: "3000", currency: "JPY" });
     expect(parsed).toMatchObject({
@@ -48,7 +56,7 @@ describe("parseStopFields", () => {
     [{ cost: "-3" }, "cost"],
     [{ cost: "12,345" }, "cost"],
     [{ cost: "3,5", currency: "JPY" as const }, "cost"],
-    [{ cost: "1000001" }, "cost"],
+    [{ cost: "10000000001" }, "cost"],
     [{ notes: "x".repeat(1001) }, "notes"],
   ])("rejects %j", (patch, field) => {
     const parsed = parseStopFields({ ...blank, ...patch });

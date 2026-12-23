@@ -14,7 +14,7 @@ export type OrganizerChanged = GroupEventBase & {
 export type RoleChanged = GroupEventBase & {
   type: "grupo.RoleChanged";
   targetProfileId: string;
-  role: "organizer" | "traveler" | "viewer";
+  role: "organizer" | "traveler" | "spender" | "viewer";
 };
 export type InvitationDeclined = GroupEventBase & {
   type: "grupo.InvitationDeclined";
@@ -22,5 +22,13 @@ export type InvitationDeclined = GroupEventBase & {
   inviteeName: string;
 };
 
+/** Una cuenta ocupó la ficha de una persona sin cuenta: se avisa al organizador. */
+export type GuestClaimed = GroupEventBase & {
+  type: "grupo.GuestClaimed";
+  organizerProfileId: string;
+  guestName: string;
+  memberProfileId: string;
+};
+
 export type GroupEvent =
-  MemberJoined | MemberLeft | OrganizerChanged | RoleChanged | InvitationDeclined;
+  MemberJoined | MemberLeft | OrganizerChanged | RoleChanged | InvitationDeclined | GuestClaimed;

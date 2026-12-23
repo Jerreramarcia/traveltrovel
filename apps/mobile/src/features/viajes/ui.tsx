@@ -9,6 +9,7 @@ import {
   type ScreenHeaderProps,
   spacing,
   typography,
+  useTabBarClearance,
 } from "@app/ui";
 import { useRouter } from "expo-router";
 import { createContext, type ReactNode, useContext } from "react";
@@ -38,6 +39,7 @@ export function useTripRefreshControl() {
  */
 export function TripScreen({
   back = true,
+  tabs = false,
   children,
   ...frame
 }: {
@@ -54,13 +56,23 @@ export function TripScreen({
   titleSize?: "title" | "largeTitle";
   /** Sin círculo de volver (pantallas a las que no se vuelve). */
   back?: boolean;
+  /** Pantalla de la barra del viaje: deja abajo el hueco de la cápsula flotante. */
+  tabs?: boolean;
   children?: ReactNode;
 }) {
   // Sin historial (enlace profundo, recarga en web) «volver» lleva a Mis viajes.
   const goBack = useGoBack("/mis-viajes");
   const refreshControl = useTripRefreshControl();
+  const clearance = useTabBarClearance();
   const { title, label, subtitle, badge, badgeTone, anchor, action, footer, gap, titleSize } =
     frame;
+  // El pie ya deja `spacing.lg` abajo: se suma lo que falta hasta librar la cápsula.
+  const shownFooter =
+    tabs && footer !== undefined ? (
+      <View style={{ paddingBottom: clearance - spacing.lg }}>{footer}</View>
+    ) : (
+      footer
+    );
   return (
     <AuthScreen
       label={label ?? title ?? ""}
@@ -75,12 +87,13 @@ export function TripScreen({
       {...(badgeTone === undefined ? {} : { badgeTone })}
       {...(anchor === undefined ? {} : { anchor })}
       {...(action === undefined ? {} : { action })}
-      {...(footer === undefined ? {} : { footer })}
+      {...(shownFooter === undefined ? {} : { footer: shownFooter })}
       {...(gap === undefined ? {} : { gap })}
       {...(titleSize === undefined ? {} : { titleSize })}
       {...(refreshControl === undefined ? {} : { refreshControl })}
     >
       {children}
+      {tabs && footer === undefined ? <View style={{ height: clearance - spacing.xl }} /> : null}
     </AuthScreen>
   );
 }
@@ -117,16 +130,19 @@ export function QueryFailure({ error, onRetry }: { error: unknown; onRetry: () =
 export function WithTrip({
   tripId,
   refreshable = false,
+  alsoRefresh = [],
   children,
 }: {
   tripId: string;
   /** Con «deslizar para recargar» y recarga al volver: solo las pantallas de lectura. */
   refreshable?: boolean;
+  /** Recargas de las consultas propias de la pantalla, que se hacen junto a la del viaje. */
+  alsoRefresh?: (() => Promise<unknown>)[];
   children: (trip: Trip) => ReactNode;
 }) {
   const query = useTrip(tripId);
   const { refetch } = query;
-  const refresh = usePullToRefresh([refetch]);
+  const refresh = usePullToRefresh([refetch, ...alsoRefresh]);
   // Al volver de editar o de otra pantalla el viaje se pide de nuevo.
   // Sin cancelar: si el hijo ya invalidó la consulta y se está pidiendo, no se repite la petición.
   useRefetchOnFocus(() => (refreshable ? refetch({ cancelRefetch: false }) : undefined));

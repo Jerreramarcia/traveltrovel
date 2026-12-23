@@ -1,11 +1,7 @@
 import { listNotificationsRoute, markReadRoute, unreadCountRoute } from "@app/contracts";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
-import {
-  requireAuth,
-  type AuthenticatedUser,
-  type AuthVariables,
-} from "../../../platform/auth-middleware.js";
+import { requireAuth, verify, type AuthVariables } from "../../../platform/auth-middleware.js";
 import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
@@ -47,17 +43,7 @@ export function registerNotificacionesRoutes(
   registerNotificationsExport(deps.dataExport, { repo: deps.repo });
   registerNotificationSubscribers(deps.events, deps);
 
-  const verify = async (token: string): Promise<AuthenticatedUser | null> => {
-    const result = await deps.auth.verifyAccessToken(token);
-    return result.ok
-      ? {
-          authId: result.value.authId,
-          email: result.value.email,
-          emailVerified: result.value.emailVerified,
-        }
-      : null;
-  };
-  const auth = requireAuth(verify);
+  const auth = requireAuth(verify(deps.auth));
   const profile = requireProfile(deps.profileDeps);
   const signedIn: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) => {
     if ((currentProfile(c) as Profile | undefined) !== undefined) {
@@ -80,6 +66,7 @@ export function registerNotificacionesRoutes(
     tripName: n.tripName,
     actorName: n.actorName,
     role: n.role,
+    detail: n.detail,
     createdAt: n.createdAt.toISOString(),
     read: n.readAt !== null,
   });

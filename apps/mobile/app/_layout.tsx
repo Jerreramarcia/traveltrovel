@@ -20,6 +20,7 @@ import { InvitationMarkersReset } from "../src/features/grupo";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
 import { NotificationsCacheReset } from "../src/features/notificaciones";
 import { OnboardingGate } from "../src/features/perfil";
+import { ExpensesCacheReset } from "../src/features/gastos";
 import { createQueryClient, TripsCacheReset } from "../src/features/viajes";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
 import { restoreLanguage } from "../src/lib/language";
@@ -85,6 +86,7 @@ export default function RootLayout() {
               <UpdateGate currentVersion={currentVersion}>
                 <SessionProvider>
                   <TripsCacheReset />
+                  <ExpensesCacheReset />
                   <NotificationsCacheReset />
                   <InvitationMarkersReset />
                   <GoogleTermsGate>

@@ -1,14 +1,16 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ErrorResponseSchema } from "./errors.js";
 import { PlaceSchema, TravelSchema } from "./lugares.js";
-import { StopFieldsSchema } from "./schemas.js";
+import { CurrencySchema, StopFieldsSchema } from "./schemas.js";
 
 // Fecha `YYYY-MM-DD` real (rechaza "2026-02-30") y hora `HH:mm` de 24 h.
 const DateSchema = z.iso.date();
 
 export const TRIP_STATUSES = ["upcoming", "ongoing", "past"] as const;
 
-export const TripRoleSchema = z.enum(["organizer", "traveler", "viewer"]).openapi("TripRole");
+export const TripRoleSchema = z
+  .enum(["organizer", "traveler", "spender", "viewer"])
+  .openapi("TripRole");
 export type TripRole = z.infer<typeof TripRoleSchema>;
 
 const TripNameSchema = z.string().trim().min(1).max(80);
@@ -39,6 +41,8 @@ export const TripSummarySchema = z
     dayCount: z.number().int().min(1),
     stopCount: z.number().int().min(0),
     myRole: TripRoleSchema,
+    // Moneda del viaje: en ella se convierten y se suman los gastos.
+    currency: CurrencySchema,
   })
   .openapi("TripSummary");
 export type TripSummary = z.infer<typeof TripSummarySchema>;
@@ -68,6 +72,8 @@ const TripFieldsSchema = z.object({
   destination: PlaceSchema,
   startDate: DateSchema,
   endDate: DateSchema,
+  // Opcional: al crear, por defecto la del perfil; al editar, TRIP_CURRENCY_LOCKED si ya hay gastos.
+  currency: CurrencySchema.optional(),
 });
 
 export const TripCreateSchema = TripFieldsSchema.extend({ id: z.uuid().optional() })
@@ -162,7 +168,10 @@ export const patchTripRoute = createRoute({
     400: invalid,
     401: unauthenticated,
     404: notFound,
-    409: { content: errorContent, description: "TRIP_DAYS_HAVE_STOPS (details.days)" },
+    409: {
+      content: errorContent,
+      description: "TRIP_DAYS_HAVE_STOPS (details.days) o TRIP_CURRENCY_LOCKED",
+    },
   },
 });
 

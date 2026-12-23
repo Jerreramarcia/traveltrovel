@@ -56,6 +56,34 @@ const TravelerSchema = contract("Traveler");
 const InvitationListSchema = contract("InvitationList");
 const InvitationPreviewSchema = contract("InvitationPreview");
 const AcceptedInvitationSchema = contract("AcceptedInvitation");
+const ClaimableGuestsSchema = contract("ClaimableGuests") as z.ZodType<{
+  guests: { id: string; displayName: string }[];
+}>;
+const ExpenseSchema = contract("Expense") as z.ZodType<{
+  id: string;
+  description: string;
+  amount: { amountMinor: number; currency: string };
+  converted: { amountMinor: number; currency: string };
+  rateSource: string;
+  shares: { participantId: string; amount: { amountMinor: number } }[];
+}>;
+const ExpensesSummarySchema = contract("ExpensesSummary") as z.ZodType<{
+  total: { amountMinor: number };
+  myBalance: { amountMinor: number };
+  recent: unknown[];
+}>;
+const ReceiptReadingSchema = contract("ReceiptReading") as z.ZodType<{
+  amount: { amountMinor: number; currency: string } | null;
+  merchant: string | null;
+  date: string | null;
+}>;
+// A mano: en el contrato `MoneySchema` exige amountMinor >= 0 y un saldo de quien debe es negativo.
+const BalancesSchema = z.object({
+  transfers: z.array(
+    z.object({ from: z.string(), to: z.string(), amount: z.object({ amountMinor: z.number() }) }),
+  ),
+  settlements: z.array(z.object({ id: z.string() })),
+});
 const NotificationPageSchema = contract("NotificationPage") as z.ZodType<{
   items: { read: boolean; tripId: string | null; createdAt: string }[];
   nextCursor: string | null;
@@ -294,6 +322,30 @@ describe("maqueta", () => {
     expect(AcceptedInvitationSchema.parse(await accepted.json())).toEqual({
       tripId: TRIP_IDS.kioto,
     });
+    const claimable = ClaimableGuestsSchema.parse(
+      await (
+        await call(fetch, "GET", `/v1/invitaciones/${INVITATION_TOKENS.valida}/sin-cuenta`)
+      ).json(),
+    );
+    expect(claimable.guests.map((g) => g.displayName)).toEqual(["Luis"]);
+    const claim = { claimGuestId: PARTICIPANT_IDS.luis };
+    const claimedOnce = await call(
+      fetch,
+      "POST",
+      `/v1/invitaciones/${INVITATION_TOKENS.valida}/aceptar`,
+      claim,
+    );
+    expect(claimedOnce.status).toBe(200);
+    const claimedTwice = await call(
+      fetch,
+      "POST",
+      `/v1/invitaciones/${INVITATION_TOKENS.valida}/aceptar`,
+      claim,
+    );
+    expect(claimedTwice.status).toBe(409);
+    expect(ErrorResponseSchema.parse(await claimedTwice.json()).error.code).toBe(
+      "GUEST_ALREADY_CLAIMED",
+    );
     const expired = await call(fetch, "GET", `/v1/invitaciones/${INVITATION_TOKENS.caducada}`);
     expect(expired.status).toBe(410);
     expect(ErrorResponseSchema.parse(await expired.json()).error.code).toBe("INVITATION_EXPIRED");
@@ -326,6 +378,84 @@ describe("maqueta", () => {
     expect(await unread()).toEqual({ count: 1 });
     expect((await call(fetch, "POST", "/v1/notificaciones/leidas")).status).toBe(204);
     expect(await unread()).toEqual({ count: 0 });
+  });
+
+  it("gastos: resumen y saldos de Kioto cumplen el contrato y los pagos los recalculan", async () => {
+    const { fetch } = installMaqueta();
+    const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
+    const read = async (path: string): Promise<unknown> =>
+      await (await call(fetch, "GET", path)).json();
+    const summary = ExpensesSummarySchema.parse(await read(`${kioto}/gastos?tz=Europe/Madrid`));
+    expect(summary.total.amountMinor).toBe(14830);
+    expect(summary.myBalance.amountMinor).toBe(3557);
+    const before = BalancesSchema.parse(await read(`${kioto}/saldos`));
+    expect(before.transfers.map((t) => t.amount.amountMinor)).toEqual([2644, 913]);
+    const ana = PARTICIPANT_IDS.ana;
+    const payment = { from: ana, to: PARTICIPANT_IDS.yo, amountMinor: 500, method: "cash" };
+    expect((await call(fetch, "POST", `${kioto}/pagos`, payment)).status).toBe(201);
+    const after = BalancesSchema.parse(await read(`${kioto}/saldos`));
+    expect(after.transfers.find((t) => t.from === ana)?.amount.amountMinor).toBe(413);
+    const id = after.settlements[0]?.id ?? "";
+    expect((await call(fetch, "DELETE", `${kioto}/pagos/${id}`)).status).toBe(204);
+    // Un recordatorio al día por deuda.
+    const remind = { from: ana, to: PARTICIPANT_IDS.yo };
+    expect((await call(fetch, "POST", `${kioto}/saldos/recordar`, remind)).status).toBe(204);
+    expect((await call(fetch, "POST", `${kioto}/saldos/recordar`, remind)).status).toBe(429);
+    // Los demás viajes empiezan sin gastos.
+    const empty = ExpensesSummarySchema.parse(
+      await read(`/v1/viajes/${TRIP_IDS.lisboa}/gastos?tz=UTC`),
+    );
+    expect(empty.recent).toEqual([]);
+  });
+
+  it("gastos: se pueden crear, leer, editar y eliminar, con el contrato de Gasto", async () => {
+    const { fetch } = installMaqueta();
+    const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
+    const body = {
+      description: "Cena en Pontocho",
+      category: "food",
+      amount: { amountMinor: 1000, currency: "EUR" },
+      spentAt: "2030-10-14T18:00:00.000Z",
+      paidBy: PARTICIPANT_IDS.yo,
+      stopId: null,
+      split: {
+        mode: "equal",
+        participants: [PARTICIPANT_IDS.yo, PARTICIPANT_IDS.ana, PARTICIPANT_IDS.luis],
+      },
+    };
+    const created = await call(fetch, "POST", `${kioto}/gastos`, body);
+    expect(created.status).toBe(201);
+    const expense = ExpenseSchema.parse(await created.json());
+    expect(expense.shares.map((share) => share.amount.amountMinor)).toEqual([334, 333, 333]);
+    const read = await call(fetch, "GET", `${kioto}/gastos/${expense.id}`);
+    expect(ExpenseSchema.parse(await read.json()).description).toBe("Cena en Pontocho");
+    // En yenes con lo que cobró el banco: tipo manual.
+    const foreign = { ...body, amount: { amountMinor: 5000, currency: "JPY" }, chargedMinor: 3210 };
+    const updated = await call(fetch, "PUT", `${kioto}/gastos/${expense.id}`, foreign);
+    expect(updated.status).toBe(200);
+    const edited = ExpenseSchema.parse(await updated.json());
+    expect(edited.rateSource).toBe("manual");
+    expect(edited.converted).toEqual({ amountMinor: 3210, currency: "EUR" });
+    expect((await call(fetch, "DELETE", `${kioto}/gastos/${expense.id}`)).status).toBe(204);
+    expect((await call(fetch, "GET", `${kioto}/gastos/${expense.id}`)).status).toBe(404);
+  });
+
+  it("gastos: un ticket se lee con el contrato de la lectura, sin guardar ningún gasto", async () => {
+    const { fetch } = installMaqueta();
+    const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
+    const reading = await call(fetch, "POST", `${kioto}/tickets`, {
+      imageBase64: "QUJD",
+      mimeType: "image/jpeg",
+    });
+    expect(reading.status).toBe(200);
+    expect(ReceiptReadingSchema.parse(await reading.json())).toMatchObject({
+      amount: { amountMinor: 5600, currency: "JPY" },
+      merchant: "Gion Tea House",
+    });
+    const list: unknown = await (
+      await call(fetch, "GET", `${kioto}/gastos?tz=Europe/Madrid`)
+    ).json();
+    expect(ExpensesSummarySchema.parse(list).recent).toHaveLength(3);
   });
 
   it("el arranque registra la cadena centinela", () => {

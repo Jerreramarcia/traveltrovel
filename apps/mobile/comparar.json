@@ -388,5 +388,59 @@
     "ruta": "/notificaciones",
     "boceto": "Notificaciones.dc.html",
     "sesion": true
+  },
+  {
+    "id": "gastos",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/gastos",
+    "boceto": "Gastos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "saldos",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/saldos",
+    "boceto": "Saldos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "liquidar",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/liquidar?from=e1000000-0000-4000-8000-000000000002&to=e1000000-0000-4000-8000-000000000001",
+    "boceto": "Liquidar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "pago-registrado",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/pagado?from=e1000000-0000-4000-8000-000000000002&to=e1000000-0000-4000-8000-000000000001",
+    "boceto": "ExitoLiquidar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "anadir-gasto",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/gasto/nuevo",
+    "boceto": "AnadirGasto.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "detalle-gasto",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/gasto/a2000000-0000-4000-8000-000000000001",
+    "boceto": "DetalleGasto.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "eliminar-gasto",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/gasto/a2000000-0000-4000-8000-000000000001/eliminar",
+    "boceto": "EliminarGasto.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "ayuda-gastos",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/ayuda-gastos",
+    "boceto": "AyudaGastos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "escanear-ticket",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/escanear",
+    "boceto": "EscanearTicket.dc.html",
+    "sesion": true
   }
 ]

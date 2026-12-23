@@ -169,6 +169,7 @@ export function buildTrip(seed: TripSeed, now: Date = new Date()): Trip {
     dayCount,
     stopCount: days.reduce((sum, day) => sum + day.stops.length, 0),
     myRole: "organizer",
+    currency: "EUR",
     days,
   } satisfies Trip;
 }
@@ -344,7 +345,14 @@ export const INVITATION_IDS = {
 
 /** Tú como organizador: el único miembro de un viaje recién creado. */
 export function organizerOnly(name: string, participantId: string): Traveler {
-  return { participantId, name, role: "organizer", isMe: true, contact: null };
+  return {
+    participantId,
+    name,
+    role: "organizer",
+    isMe: true,
+    contact: null,
+    claimedFromName: null,
+  };
 }
 
 /**
@@ -384,6 +392,7 @@ export function fixtureGroups(now: Date = new Date()): Map<string, GroupRecord> 
         role: "traveler",
         isMe: false,
         contact: null,
+        claimedFromName: null,
       },
       {
         participantId: PARTICIPANT_IDS.luis,
@@ -391,6 +400,7 @@ export function fixtureGroups(now: Date = new Date()): Map<string, GroupRecord> 
         role: "guest",
         isMe: false,
         contact: null,
+        claimedFromName: null,
       },
     ],
     pending: [
@@ -419,12 +429,12 @@ const HOUR_MS = 3_600_000;
 
 /**
  * Avisos de ejemplo (boceto 39, solo con avisos del grupo): dos sin leer de Kioto y otros ya
- * leídos, uno de un viaje eliminado (no lleva a ningún sitio).
+ * leídos (con los avisos de gastos y de una ficha ocupada), uno de un viaje eliminado (no lleva a ningún sitio).
  */
 export function fixtureNotifications(now: Date = new Date()): AppNotification[] {
   const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
   const id = (n: number) => `a2000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-  const base = { tripId: TRIP_IDS.kioto, tripName: "Kioto", role: null };
+  const base = { tripId: TRIP_IDS.kioto, tripName: "Kioto", role: null, detail: null };
   return [
     {
       ...base,
@@ -448,6 +458,43 @@ export function fixtureNotifications(now: Date = new Date()): AppNotification[] 
       type: "invitation_declined",
       actorName: "Carlos",
       createdAt: ago(DAY_MS),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(7),
+      type: "expense_added",
+      actorName: "Ana",
+      detail: {
+        text: "Cena en Pontocho",
+        amount: { amountMinor: 3500, currency: "EUR" },
+        count: 1,
+        subjectName: null,
+      },
+      createdAt: ago(DAY_MS + 2 * 60_000),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(8),
+      type: "payment_reminder",
+      actorName: "Luis",
+      detail: {
+        text: null,
+        amount: { amountMinor: 913, currency: "EUR" },
+        count: null,
+        subjectName: "Luis",
+      },
+      createdAt: ago(DAY_MS + 30 * 60_000),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(9),
+      type: "guest_claimed",
+      actorName: "Marta",
+      detail: { text: null, amount: null, count: null, subjectName: "Luis" },
+      createdAt: ago(DAY_MS + 45 * 60_000),
       read: true,
     },
     {

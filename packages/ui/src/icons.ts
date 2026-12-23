@@ -1,6 +1,6 @@
 // Iconos de línea 24×24 copiados de los bocetos (trazo, sin relleno). El nombre describe el
 // dibujo, no la pantalla. Quedan fuera los que solo salen en piezas de otras fases (cartera,
-// tarjeta, fotos, valoraciones) y los logotipos de marca (Apple, Google).
+// tarjeta, valoraciones) y los logotipos de marca (Apple, Google).
 export type IconShape =
   | { type: "path"; d: string }
   | { type: "circle"; cx: number; cy: number; r: number }
@@ -135,10 +135,39 @@ export const icons = {
     { type: "circle", cx: 18, cy: 18, r: 2.5 },
     { type: "path", d: "M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6" },
   ],
+  wallet: [
+    { type: "rect", x: 3, y: 6, width: 18, height: 13, rx: 3 },
+    { type: "path", d: "M3 10h18M16 14h2" },
+  ],
+  // Importe (el signo de la moneda partido por dos rayas) y pago con tarjeta o transferencia.
+  euro: [
+    { type: "path", d: "M17 6a7 7 0 1 0 0 12" },
+    { type: "path", d: "M4 10h9M4 14h9" },
+  ],
+  card: [
+    { type: "rect", x: 3, y: 6, width: 18, height: 12, rx: 2.5 },
+    { type: "path", d: "M3 10.5h18" },
+  ],
+  // Ayuda de una sección («Gastos y saldos»).
+  help: [
+    { type: "circle", cx: 12, cy: 12, r: 9 },
+    { type: "path", d: "M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 4M12 17h.01" },
+  ],
   copy: [
     { type: "rect", x: 8, y: 8, width: 12, height: 12, rx: 2 },
     { type: "path", d: "M4 16V6a2 2 0 0 1 2-2h10" },
   ],
+  // Escanear un ticket: cámara, galería y cerrar.
+  camera: [
+    { type: "path", d: "M4 8h4l2-3h4l2 3h4v11H4z" },
+    { type: "circle", cx: 12, cy: 13, r: 3.5 },
+  ],
+  image: [
+    { type: "rect", x: 3, y: 4, width: 18, height: 16, rx: 2 },
+    { type: "circle", cx: 9, cy: 10, r: 1.8 },
+    { type: "path", d: "M4 18l5-5 4 4 3-3 4 4" },
+  ],
+  close: [{ type: "path", d: "M6 6l12 12M18 6L6 18" }],
 } as const satisfies Record<string, readonly IconShape[]>;
 
 export type IconName = keyof typeof icons;

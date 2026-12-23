@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ErrorResponseSchema } from "./errors.js";
 import { InvitableRoleSchema } from "./grupo.js";
+import { AggregateMoneySchema } from "./schemas.js";
 
 export const NOTIFICATION_TYPES = [
   "member_joined",
@@ -10,9 +11,23 @@ export const NOTIFICATION_TYPES = [
   "plan_changed",
   "trip_deleted",
   "invitation_declined",
+  "expense_added",
+  "payment_reminder",
+  "guest_claimed",
 ] as const;
 
 export const NOTIFICATION_PAGE_SIZE = 30;
+
+/** Datos extra de los avisos de gastos y de unir fichas; null en el resto. */
+export const NotificationDetailSchema = z
+  .object({
+    text: z.string().nullable(),
+    // Agregado: el importe de un recordatorio sale de saldos sumados, no de la entrada de un usuario.
+    amount: z.union([AggregateMoneySchema, z.null()]),
+    count: z.number().int().nullable(),
+    subjectName: z.string().nullable(),
+  })
+  .openapi("NotificationDetail");
 
 export const NotificationSchema = z
   .object({
@@ -24,6 +39,7 @@ export const NotificationSchema = z
     // Unión y no `.nullable()`: con `.nullable()` sobre el componente `InvitableRole` sale
     // `allOf` y el tipo generado pierde el null.
     role: z.union([InvitableRoleSchema, z.null()]),
+    detail: z.union([NotificationDetailSchema, z.null()]),
     createdAt: z.iso.datetime(),
     read: z.boolean(),
   })

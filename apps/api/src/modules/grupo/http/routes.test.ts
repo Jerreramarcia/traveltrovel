@@ -58,6 +58,9 @@ async function setup() {
     tripRepository: identidad.tripRepository,
     groupRepository: identidad.groupRepository,
     notificationRepository: identidad.notificationRepository,
+    expenseRepository: identidad.expenseRepository,
+    exchangeRates: identidad.exchangeRates,
+    receiptOcr: identidad.receiptOcr,
     timeZones: identidad.timeZones,
     now: () => identidad.clock.now,
   });
@@ -512,5 +515,115 @@ describe("grupo subscribers and export", () => {
     const raw = JSON.stringify(data.grupo);
     expect(raw).not.toContain("token");
     expect(raw).not.toContain(tokenOf(link.url));
+  });
+});
+
+describe("claim a guest routes", () => {
+  async function withGuest() {
+    const ctx = await setup();
+    const added = await ctx.call("POST", `${ctx.base}/viajeros/sin-cuenta`, ctx.ana.token, {
+      name: "Pepa",
+    });
+    const guest = TravelerSchema.parse(await added.json());
+    const put = await ctx.call("PUT", `${ctx.base}/invitaciones/enlace`, ctx.ana.token, {
+      role: "spender",
+    });
+    const token = tokenOf(InvitationSchema.parse(await put.json()).url);
+    return { ...ctx, guest, token };
+  }
+
+  it("accepting with no body and no Content-Type still answers 200 (old clients)", async () => {
+    const ctx = await withGuest();
+    const res = await ctx.app.request(`/v1/invitaciones/${ctx.token}/aceptar`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${ctx.tom.token}` },
+    });
+    expect(res.status).toBe(200);
+    expect(AcceptedInvitationSchema.parse(await res.json())).toEqual({ tripId: ctx.trip.id });
+    const list = TravelersSchema.parse(
+      await (await ctx.call("GET", `${ctx.base}/viajeros`, ctx.ana.token)).json(),
+    );
+    expect(list.members.find((m) => m.participantId === ctx.guest.participantId)?.role).toBe(
+      "guest",
+    );
+  });
+
+  it("lists the claimable guests, claims one with a body and the organizer undoes it", async () => {
+    const ctx = await withGuest();
+    const claimable = await ctx.call(
+      "GET",
+      `/v1/invitaciones/${ctx.token}/sin-cuenta`,
+      ctx.tom.token,
+    );
+    expect(claimable.status).toBe(200);
+    expect(await claimable.json()).toEqual({
+      guests: [{ id: ctx.guest.participantId, displayName: "Pepa" }],
+    });
+    expect((await ctx.call("GET", `/v1/invitaciones/${ctx.token}/sin-cuenta`)).status).toBe(401);
+
+    const accepted = await ctx.call(
+      "POST",
+      `/v1/invitaciones/${ctx.token}/aceptar`,
+      ctx.tom.token,
+      {
+        claimGuestId: ctx.guest.participantId,
+      },
+    );
+    expect(accepted.status).toBe(200);
+    const list = TravelersSchema.parse(
+      await (await ctx.call("GET", `${ctx.base}/viajeros`, ctx.ana.token)).json(),
+    );
+    expect(list.members.find((m) => m.participantId === ctx.guest.participantId)).toMatchObject({
+      name: "Tomás",
+      role: "spender",
+      claimedFromName: "Pepa",
+    });
+    const seen = await ctx.call("GET", ctx.base, ctx.tom.token);
+    expect(TripSchema.parse(await seen.json()).myRole).toBe("spender");
+
+    const undone = await ctx.call(
+      "POST",
+      `${ctx.base}/viajeros/${ctx.guest.participantId}/deshacer-union`,
+      ctx.ana.token,
+    );
+    expect(undone.status).toBe(200);
+    expect(TravelerSchema.parse(await undone.json())).toMatchObject({
+      participantId: ctx.guest.participantId,
+      name: "Pepa",
+      role: "guest",
+      claimedFromName: null,
+    });
+    const again = await ctx.call(
+      "POST",
+      `${ctx.base}/viajeros/${ctx.guest.participantId}/deshacer-union`,
+      ctx.ana.token,
+    );
+    expect(again.status).toBe(404);
+  });
+
+  it("a claimGuestId that is not a uuid is a 400 and a taken sheet is a 404", async () => {
+    const ctx = await withGuest();
+    const bad = await ctx.call("POST", `/v1/invitaciones/${ctx.token}/aceptar`, ctx.tom.token, {
+      claimGuestId: "nope",
+    });
+    expect(bad.status).toBe(400);
+    const missing = await ctx.call("POST", `/v1/invitaciones/${ctx.token}/aceptar`, ctx.tom.token, {
+      claimGuestId: "00000000-0000-7000-8000-0000000000ff",
+    });
+    expect(missing.status).toBe(404);
+  });
+
+  it("undo is organizer-only: a traveler gets 403", async () => {
+    const ctx = await withGuest();
+    await ctx.call("POST", `/v1/invitaciones/${ctx.token}/aceptar`, ctx.tom.token, {
+      claimGuestId: ctx.guest.participantId,
+    });
+    const res = await ctx.call(
+      "POST",
+      `${ctx.base}/viajeros/${ctx.guest.participantId}/deshacer-union`,
+      ctx.tom.token,
+    );
+    expect(res.status).toBe(403);
+    expect(await errorCode(res)).toBe("FORBIDDEN");
   });
 });

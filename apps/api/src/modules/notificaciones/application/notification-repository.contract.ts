@@ -22,6 +22,8 @@ function notice(overrides: Partial<Notification> = {}): Notification {
     actorProfileId: nextId(),
     actorName: "Ana",
     role: null,
+    detail: null,
+    subjectProfileId: null,
     createdAt: BASE,
     readAt: null,
     ...overrides,
@@ -91,33 +93,50 @@ export function describeNotificationRepositoryContract(
       expect(await repo.countUnread(me)).toBe(1);
     });
 
-    it("finds a plan_changed of the same recipient, trip and actor only since the given time", async () => {
+    it("finds a recent notice of the same type, recipient, trip and actor only since the given time", async () => {
       const repo = await start();
       const me = nextId();
       const tripId = nextId();
       const actor = nextId();
-      await repo.insertMany([
-        notice({ recipientProfileId: me, tripId, actorProfileId: actor, type: "plan_changed" }),
-      ]);
+      const own = notice({
+        recipientProfileId: me,
+        tripId,
+        actorProfileId: actor,
+        type: "plan_changed",
+      });
+      await repo.insertMany([own]);
       const before = new Date(BASE.getTime() - 1000);
-      expect(await repo.hasPlanChangedSince(me, tripId, actor, before)).toBe(true);
-      expect(await repo.hasPlanChangedSince(me, tripId, actor, new Date(BASE.getTime() + 1))).toBe(
-        false,
-      );
-      expect(await repo.hasPlanChangedSince(me, tripId, nextId(), before)).toBe(false);
-      expect(await repo.hasPlanChangedSince(me, nextId(), actor, before)).toBe(false);
-      expect(await repo.hasPlanChangedSince(nextId(), tripId, actor, before)).toBe(false);
+      expect(await repo.findRecent("plan_changed", me, tripId, actor, before)).toEqual(own);
+      expect(
+        await repo.findRecent("plan_changed", me, tripId, actor, new Date(BASE.getTime() + 1)),
+      ).toBeNull();
+      expect(await repo.findRecent("plan_changed", me, tripId, nextId(), before)).toBeNull();
+      expect(await repo.findRecent("plan_changed", me, nextId(), actor, before)).toBeNull();
+      expect(await repo.findRecent("plan_changed", nextId(), tripId, actor, before)).toBeNull();
+      expect(await repo.findRecent("expense_added", me, tripId, actor, before)).toBeNull();
     });
 
-    it("ignores other types when looking for plan_changed", async () => {
+    it("regroups a notice: new detail and createdAt, unread again", async () => {
       const repo = await start();
       const me = nextId();
-      const tripId = nextId();
-      const actor = nextId();
-      await repo.insertMany([
-        notice({ recipientProfileId: me, tripId, actorProfileId: actor, type: "member_left" }),
+      const original = notice({
+        recipientProfileId: me,
+        type: "expense_added",
+        readAt: BASE,
+        detail: {
+          text: "Cena",
+          amount: { amountMinor: 1000, currency: "EUR" },
+          count: 1,
+          subjectName: null,
+        },
+      });
+      await repo.insertMany([original]);
+      const later = new Date(BASE.getTime() + 60_000);
+      const detail = { text: null, amount: null, count: 2, subjectName: null };
+      await repo.regroup(original.id, detail, later);
+      expect(await repo.listReceivedBy(me)).toEqual([
+        { ...original, detail, createdAt: later, readAt: null },
       ]);
-      expect(await repo.hasPlanChangedSince(me, tripId, actor, new Date(0))).toBe(false);
     });
 
     it("deletes what a person received and anonymizes what they caused", async () => {
@@ -136,6 +155,35 @@ export function describeNotificationRepositoryContract(
       ]);
     });
 
+    it("anonymizes the subject name of the notices that point at a profile", async () => {
+      const repo = await start();
+      const me = nextId();
+      const ana = nextId();
+      const reminder = (subjectProfileId: string | null, subjectName: string) =>
+        notice({
+          recipientProfileId: me,
+          type: "payment_reminder",
+          subjectProfileId,
+          detail: {
+            text: null,
+            amount: { amountMinor: 500, currency: "EUR" },
+            count: null,
+            subjectName,
+          },
+        });
+      const hers = reminder(ana, "Ana");
+      const other = reminder(nextId(), "Tom");
+      await repo.insertMany([hers, other]);
+      await repo.anonymizeSubject(ana, "Antiguo miembro");
+      const stored = await repo.listReceivedBy(me);
+      expect(stored).toContainEqual({
+        ...hers,
+        subjectProfileId: null,
+        detail: { ...hers.detail, subjectName: "Antiguo miembro" },
+      });
+      expect(stored).toContainEqual(other);
+    });
+
     it("round-trips every field", async () => {
       const repo = await start();
       const me = nextId();
@@ -150,6 +198,21 @@ export function describeNotificationRepositoryContract(
       });
       await repo.insertMany([original]);
       expect(await repo.listReceivedBy(me)).toEqual([original]);
+      const withDetail = notice({
+        recipientProfileId: me,
+        type: "payment_reminder",
+        detail: {
+          text: null,
+          amount: { amountMinor: 9_007_199_254_740_000, currency: "JPY" },
+          count: null,
+          subjectName: "Ana",
+        },
+      });
+      await repo.insertMany([withDetail]);
+      expect(await repo.listReceivedBy(me)).toContainEqual(withDetail);
+      const withSubject = notice({ recipientProfileId: me, subjectProfileId: nextId() });
+      await repo.insertMany([withSubject]);
+      expect(await repo.listReceivedBy(me)).toContainEqual(withSubject);
     });
   });
 }

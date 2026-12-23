@@ -1,4 +1,4 @@
-import type { TripMembership, TripRole } from "./trip-membership.js";
+import type { TripMembership, TripRole } from "../application/trip-membership.js";
 
 /** Solo para los tests de `viajes`, que no pueden usar `grupo`: roles en memoria. */
 export class FakeTripMembership implements TripMembership {
@@ -14,6 +14,15 @@ export class FakeTripMembership implements TripMembership {
 
   roleOf(tripId: string, profileId: string): Promise<TripRole | null> {
     return Promise.resolve(this.roles.get(tripId)?.get(profileId) ?? null);
+  }
+
+  rolesOf(profileId: string): Promise<Map<string, TripRole>> {
+    const roles = new Map<string, TripRole>();
+    for (const [tripId, members] of this.roles) {
+      const role = members.get(profileId);
+      if (role) roles.set(tripId, role);
+    }
+    return Promise.resolve(roles);
   }
 
   tripIdsOf(profileId: string): Promise<string[]> {

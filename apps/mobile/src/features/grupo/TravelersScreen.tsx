@@ -21,7 +21,7 @@ import { useGoBack } from "../../navigation/useGoBack";
 import { AppRefreshControl, AuthScreen, FieldError, QueryErrorCard, TextAction } from "../../ui";
 import { formatDateRange, isOrganizer, WithTrip, type Trip } from "../viajes";
 import type { InvitableRole, Invitation, Traveler, Travelers } from "./api";
-import { Avatar, avatarColor, RoleChips, roleLabel, SectionLabel } from "./parts";
+import { Avatar, avatarColor, isInvitableRole, RoleChips, roleLabel, SectionLabel } from "./parts";
 import { shareInvitation } from "./share";
 import {
   useCancelInvitation,
@@ -30,6 +30,7 @@ import {
   useRegenerateLink,
   useRemoveGuest,
   useTravelers,
+  useUndoClaim,
   useUpsertLink,
 } from "./useGroup";
 
@@ -439,11 +440,13 @@ function MemberCard({
 }) {
   const { t } = useTranslation();
   const changeRole = useChangeRole(trip.id);
+  const undoClaim = useUndoClaim(trip.id);
   const [editing, setEditing] = useState(false);
+  const [undoing, setUndoing] = useState<"idle" | "confirming" | "working">("idle");
   const [changing, setChanging] = useState(false);
   const guest = member.role === "guest";
   const role = member.role;
-  const editableRole = organizer && (role === "traveler" || role === "viewer");
+  const editableRole = organizer && isInvitableRole(role);
   const title = member.isMe
     ? t("grupo.travelers.you", { name: member.name })
     : guest
@@ -483,7 +486,56 @@ function MemberCard({
           />
         ) : null}
       </View>
-      {editing && (role === "traveler" || role === "viewer") ? (
+      {organizer && member.claimedFromName !== null ? (
+        <View style={styles.claimed}>
+          <View style={styles.claimedRow}>
+            <NativeText style={styles.claimedText}>
+              {t("grupo.travelers.claimedFrom", { name: member.claimedFromName })}
+            </NativeText>
+            {undoing === "idle" ? (
+              <Pill
+                label={t("grupo.travelers.undoClaim")}
+                accessibilityLabel={t("grupo.travelers.undoClaimLabel", { name: member.name })}
+                onPress={() => {
+                  setUndoing("confirming");
+                }}
+              />
+            ) : null}
+          </View>
+          {undoing !== "idle" ? (
+            <View style={styles.confirm}>
+              <NativeText style={styles.confirmText}>
+                {t("grupo.travelers.undoClaimQuestion", {
+                  name: member.name,
+                  guest: member.claimedFromName,
+                })}
+              </NativeText>
+              <Button
+                size="compact"
+                label={t("grupo.travelers.undoClaimConfirm")}
+                disabled={undoing === "working"}
+                onPress={() => {
+                  setUndoing("working");
+                  void undoClaim(member.participantId).then((result) => {
+                    setUndoing("idle");
+                    if (!result.ok) onError();
+                  });
+                }}
+              />
+              <TextAction
+                size="small"
+                tone="muted"
+                block
+                label={t("grupo.travelers.undoClaimCancel")}
+                onPress={() => {
+                  setUndoing("idle");
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {editing && isInvitableRole(role) ? (
         <RoleChips
           t={t}
           selected={role}
@@ -585,6 +637,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   memberRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  claimed: { gap: spacing.sm },
+  claimedRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  claimedText: { ...typography.captionSmall, flex: 1, color: colors.textSecondary },
   memberTexts: { flex: 1, minWidth: 0 },
   memberName: { ...typography.bodyStrong, color: colors.text },
   memberDetail: { ...typography.captionSmall, color: colors.textSecondary },
