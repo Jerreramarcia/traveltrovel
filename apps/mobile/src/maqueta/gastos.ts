@@ -1,5 +1,5 @@
 import type { paths } from "@app/contracts/client";
-import { formatMoney } from "@app/shared";
+import { formatMoney, splitEqually } from "@app/shared";
 import { PARTICIPANT_IDS, TRIP_IDS } from "./fixtures";
 import type { Traveler, Trip } from "./types";
 
@@ -60,13 +60,82 @@ function expense(
       participantId,
       name: index === 0 ? "Juanma" : "Ana",
       active: true,
-      amount,
+      amount: { ...amount, amountMinor: Math.round(amount.amountMinor / 2) },
       converted: eur(Math.round(converted / 2)),
     })),
     createdBy: { participantId: PARTICIPANT_IDS.yo, name: "Juanma" },
     updatedBy: null,
     createdAt: at,
     updatedAt: at,
+  };
+}
+
+// Tipo de la maqueta para pasar yenes a euros; las demás monedas, 1 a 1.
+const JPY_TO_EUR = 0.0061;
+
+type ExpenseBody = {
+  description: string;
+  category: Expense["category"];
+  amount: { amountMinor: number; currency: Currency };
+  spentAt: string;
+  paidBy: string;
+  stopId: string | null;
+  split:
+    | { mode: "equal"; participants: string[] }
+    | { mode: "exact"; shares: { participantId: string; amountMinor: number }[] };
+  chargedMinor?: number;
+};
+
+/** El gasto de una petición de crear o editar, con el reparto y la conversión de la maqueta. */
+function expenseFrom(
+  id: string,
+  tripId: string,
+  body: ExpenseBody,
+  members: Traveler[],
+  now: Date,
+  previous?: Expense,
+): Expense {
+  const nameOf = (participantId: string) =>
+    members.find((member) => member.participantId === participantId)?.name ?? "";
+  const { amount } = body;
+  const converted =
+    amount.currency === "EUR"
+      ? amount.amountMinor
+      : (body.chargedMinor ?? Math.round(amount.amountMinor * JPY_TO_EUR * 100));
+  const parts =
+    body.split.mode === "equal"
+      ? splitEqually(amount.amountMinor, body.split.participants.length).map((amountMinor, i) => ({
+          participantId: body.split.mode === "equal" ? (body.split.participants[i] ?? "") : "",
+          amountMinor,
+        }))
+      : body.split.shares;
+  const foreign = amount.currency !== "EUR";
+  const me = { participantId: PARTICIPANT_IDS.yo, name: "Juanma" };
+  return {
+    id,
+    tripId,
+    description: body.description,
+    category: body.category,
+    amount,
+    converted: eur(converted),
+    rate: foreign ? (converted / amount.amountMinor / 100).toFixed(12) : null,
+    rateDate: foreign ? body.spentAt.slice(0, 10) : null,
+    rateSource: body.chargedMinor === undefined ? "provider" : "manual",
+    spentAt: body.spentAt,
+    paidBy: { participantId: body.paidBy, name: nameOf(body.paidBy), active: true },
+    stopId: body.stopId,
+    splitMode: body.split.mode,
+    shares: parts.map(({ participantId, amountMinor }) => ({
+      participantId,
+      name: nameOf(participantId),
+      active: true,
+      amount: { amountMinor, currency: amount.currency },
+      converted: eur(Math.round((amountMinor * converted) / amount.amountMinor)),
+    })),
+    createdBy: previous?.createdBy ?? me,
+    updatedBy: previous === undefined ? null : me,
+    createdAt: previous?.createdAt ?? now.toISOString(),
+    updatedAt: now.toISOString(),
   };
 }
 
@@ -195,6 +264,38 @@ export function registerGastos({
   route("GET /v1/viajes/:tripId/gastos/lista", ({ params }) =>
     tripOr404(params["tripId"], (trip) => reply(200, { expenses: expenses.get(trip.id) ?? [] })),
   );
+  const expenseOf = (trip: Trip, id: string | undefined) =>
+    (expenses.get(trip.id) ?? []).find((candidate) => candidate.id === id);
+  route("POST /v1/viajes/:tripId/gastos", ({ params, body }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const created = expenseFrom(newId(), trip.id, body as ExpenseBody, membersOf(trip), now);
+      expenses.set(trip.id, [created, ...(expenses.get(trip.id) ?? [])]);
+      return reply(201, created);
+    }),
+  );
+  route("PUT /v1/viajes/:tripId/gastos/:expenseId", ({ params, body }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const found = expenseOf(trip, params["expenseId"]);
+      if (found === undefined) return fail(404, "NOT_FOUND");
+      const next = expenseFrom(found.id, trip.id, body as ExpenseBody, membersOf(trip), now, found);
+      expenses.set(
+        trip.id,
+        (expenses.get(trip.id) ?? []).map((candidate) =>
+          candidate.id === found.id ? next : candidate,
+        ),
+      );
+      return reply(200, next);
+    }),
+  );
+  route("DELETE /v1/viajes/:tripId/gastos/:expenseId", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const list = expenses.get(trip.id) ?? [];
+      const next = list.filter((candidate) => candidate.id !== params["expenseId"]);
+      if (next.length === list.length) return fail(404, "NOT_FOUND");
+      expenses.set(trip.id, next);
+      return reply(204);
+    }),
+  );
   route("GET /v1/viajes/:tripId/gastos/resumen-texto", ({ params }) =>
     tripOr404(params["tripId"], (trip) => {
       const { total, transfers, people } = balancesOf(trip);
@@ -205,6 +306,13 @@ export function registerGastos({
       return reply(200, {
         text: [`${trip.name}: ${formatMoney(total)} en total`, ...lines].join("\n"),
       });
+    }),
+  );
+  // Después de las rutas fijas (`lista`, `resumen-texto`): la primera que encaja gana.
+  route("GET /v1/viajes/:tripId/gastos/:expenseId", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const found = expenseOf(trip, params["expenseId"]);
+      return found === undefined ? fail(404, "NOT_FOUND") : reply(200, found);
     }),
   );
   route("GET /v1/viajes/:tripId/saldos", ({ params }) =>

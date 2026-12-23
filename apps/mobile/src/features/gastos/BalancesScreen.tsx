@@ -5,9 +5,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Share, StyleSheet, Text as NativeText, View } from "react-native";
 import { TextAction } from "../../ui";
-import { TripScreen, type Trip } from "../viajes";
+import { canEditExpenses, TripScreen, type Trip } from "../viajes";
 import type { BalancePerson, Balances, Settlement, Transfer } from "./api";
-import { canWriteExpenses, debtView, nameOf, bold, Rich, SectionLabel } from "./parts";
+import { debtView, nameOf, bold, Rich, SectionLabel } from "./parts";
 import { useDeleteSettlement, useExpensesText, useRemindDebt } from "./useExpenses";
 import { WithBalances } from "./WithBalances";
 
@@ -61,7 +61,7 @@ function Saldos({
   const loadText = useExpensesText(trip.id);
   const remind = useRemindDebt(trip.id);
   const undo = useDeleteSettlement(trip.id);
-  const canWrite = canWriteExpenses(trip);
+  const canWrite = canEditExpenses(trip);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { people, transfers, settlements } = balances;

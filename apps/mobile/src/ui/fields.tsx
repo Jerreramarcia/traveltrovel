@@ -151,7 +151,7 @@ export function Checkbox({
   );
 }
 
-function Box({ checked, large = false }: { checked: boolean; large?: boolean }) {
+export function Box({ checked, large = false }: { checked: boolean; large?: boolean }) {
   return (
     <View style={[styles.box, large && styles.boxLarge, checked && styles.boxChecked]}>
       {checked ? (

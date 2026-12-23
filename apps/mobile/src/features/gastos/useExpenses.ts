@@ -5,20 +5,28 @@ import { useSession } from "../identidad";
 import { ApiFailure } from "../viajes";
 import {
   type Balances,
+  createExpense,
   createSettlement,
+  deleteExpense,
   deleteSettlement,
+  type Expense,
+  type ExpenseInput,
   type ExpensesSummary,
   getBalances,
+  getExpense,
   getExpensesSummary,
   getExpensesText,
   remindDebt,
   type ReminderInput,
   type SettlementInput,
+  updateExpense,
 } from "./api";
 
 /** Claves de la caché de los gastos de un viaje. */
 export const expensesSummaryKey = (tripId: string) => ["gastos", tripId, "resumen"] as const;
 export const expensesListKey = (tripId: string) => ["gastos", tripId, "lista"] as const;
+export const expenseKey = (tripId: string, expenseId: string) =>
+  ["gastos", tripId, "gasto", expenseId] as const;
 export const balancesKey = (tripId: string) => ["gastos", tripId, "saldos"] as const;
 
 function unwrap<T>(result: ApiResult<T>): T {
@@ -59,6 +67,15 @@ export function useBalances(tripId: string) {
   });
 }
 
+export function useExpense(tripId: string, expenseId: string) {
+  const { status } = useSession();
+  return useQuery({
+    queryKey: expenseKey(tripId, expenseId),
+    enabled: status === "signedIn",
+    queryFn: async (): Promise<Expense> => unwrap(await getExpense(tripId, expenseId)),
+  });
+}
+
 /** Ejecuta una llamada y, si va bien, invalida los gastos del viaje. */
 function useExpensesMutation<Args extends unknown[], T>(
   tripId: string,
@@ -73,6 +90,27 @@ function useExpensesMutation<Args extends unknown[], T>(
     },
     [queryClient, tripId, call],
   );
+}
+
+export function useCreateExpense(tripId: string) {
+  const call = useCallback(
+    async (body: ExpenseInput) => await createExpense(tripId, body),
+    [tripId],
+  );
+  return useExpensesMutation(tripId, call);
+}
+
+export function useUpdateExpense(tripId: string, expenseId: string) {
+  const call = useCallback(
+    async (body: ExpenseInput) => await updateExpense(tripId, expenseId, body),
+    [tripId, expenseId],
+  );
+  return useExpensesMutation(tripId, call);
+}
+
+export function useDeleteExpense(tripId: string, expenseId: string) {
+  const call = useCallback(async () => await deleteExpense(tripId, expenseId), [tripId, expenseId]);
+  return useExpensesMutation(tripId, call);
 }
 
 export function useCreateSettlement(tripId: string) {

@@ -68,3 +68,47 @@ export const remindDebt = async (tripId: string, body: ReminderInput) =>
         body,
       }),
   );
+
+export type ExpenseInput = NonNullable<
+  paths["/v1/viajes/{tripId}/gastos"]["post"]["requestBody"]
+>["content"]["application/json"];
+/** Lo leído de un ticket: precarga el formulario de gasto. */
+export type ReceiptReading = Json<paths["/v1/viajes/{tripId}/tickets"]["post"]["responses"][200]>;
+
+const expenseParams = (tripId: string, expenseId: string) => ({
+  params: { path: { tripId, expenseId } },
+});
+
+export const getExpense = async (tripId: string, expenseId: string) =>
+  await guarded(
+    async () =>
+      await getApiClient().GET(
+        "/v1/viajes/{tripId}/gastos/{expenseId}",
+        expenseParams(tripId, expenseId),
+      ),
+  );
+
+/** 422 `SPLIT_MISMATCH` o `PARTICIPANT_NOT_ACTIVE`; 503 `RATES_UNAVAILABLE`. */
+export const createExpense = async (tripId: string, body: ExpenseInput) =>
+  await guarded(
+    async () =>
+      await getApiClient().POST("/v1/viajes/{tripId}/gastos", { ...tripParams(tripId), body }),
+  );
+
+export const updateExpense = async (tripId: string, expenseId: string, body: ExpenseInput) =>
+  await guarded(
+    async () =>
+      await getApiClient().PUT("/v1/viajes/{tripId}/gastos/{expenseId}", {
+        ...expenseParams(tripId, expenseId),
+        body,
+      }),
+  );
+
+export const deleteExpense = async (tripId: string, expenseId: string) =>
+  await guarded<undefined>(
+    async () =>
+      await getApiClient().DELETE(
+        "/v1/viajes/{tripId}/gastos/{expenseId}",
+        expenseParams(tripId, expenseId),
+      ),
+  );

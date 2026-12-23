@@ -8,9 +8,6 @@ import type { BalancePerson, ExpenseCategory } from "./api";
 export const categoryLabel = (t: TFunction, category: ExpenseCategory): string =>
   t(`gastos.categories.${category}`);
 
-/** Escriben (gastos y pagos) todos los roles menos «Solo ver»; la API decide, esto solo oculta. */
-export const canWriteExpenses = (trip: { myRole: string }): boolean => trip.myRole !== "viewer";
-
 // Marcas que rodean lo que va en negrita: no se pueden teclear, así que un nombre no las cuela.
 const OPEN = "\u0001";
 const CLOSE = "\u0002";

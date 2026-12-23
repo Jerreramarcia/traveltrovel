@@ -1,0 +1,99 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import "../../lib/i18n";
+import { apiError, installFakeApi, reply } from "../../lib/testing";
+import { DeleteExpenseScreen } from "./DeleteExpenseScreen";
+import {
+  EXPENSE_ID,
+  expenseFixture,
+  renderApp,
+  summaryFixture,
+  TRIP_ID,
+  travelersFixture,
+  tripFixture,
+} from "./testing";
+import { ExpensesScreen } from "./ExpensesScreen";
+
+jest.mock("../../lib/api");
+jest.mock("expo-secure-store", () =>
+  jest
+    .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
+    .secureStoreMock(),
+);
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  dismissTo: jest.fn(),
+  canGoBack: () => true,
+};
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+const base = `/v1/viajes/${TRIP_ID}`;
+
+function serve(extra: Record<string, () => Response | Promise<Response>> = {}) {
+  return installFakeApi({
+    [`GET ${base}`]: () => reply(200, tripFixture()),
+    [`GET ${base}/viajeros`]: () => reply(200, travelersFixture()),
+    [`GET ${base}/gastos`]: () => reply(200, summaryFixture()),
+    [`GET ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, expenseFixture()),
+    ...extra,
+  });
+}
+
+describe("DeleteExpenseScreen", () => {
+  it("names the expense and its amount", async () => {
+    serve();
+    await renderApp(<DeleteExpenseScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);
+    expect(await screen.findByText("¿Eliminar este gasto?")).toBeTruthy();
+    expect(
+      screen.getByText("Ceremonia del té · 35,00 €. Los saldos del viaje se recalcularán."),
+    ).toBeTruthy();
+  });
+
+  it("deletes, refreshes the expenses and goes back to Gastos", async () => {
+    const calls = serve({ [`DELETE ${base}/gastos/${EXPENSE_ID}`]: () => reply(204) });
+    await renderApp(
+      <>
+        <ExpensesScreen tripId={TRIP_ID} />
+        <DeleteExpenseScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />
+      </>,
+    );
+    await fireEvent.press(await screen.findByRole("button", { name: "Eliminar gasto" }));
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/gastos`);
+    });
+    expect(calls.some((c) => c.key === `DELETE ${base}/gastos/${EXPENSE_ID}`)).toBe(true);
+    // El resumen de Gastos se pide otra vez: la caché quedó invalidada.
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key === `GET ${base}/gastos`).length).toBeGreaterThan(1);
+    });
+  });
+
+  it("stays and says so when it cannot delete", async () => {
+    serve({ [`DELETE ${base}/gastos/${EXPENSE_ID}`]: () => apiError(500, "INTERNAL") });
+    await renderApp(<DeleteExpenseScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Eliminar gasto" }));
+    expect(
+      await screen.findByText("No pudimos eliminar el gasto. Inténtalo de nuevo."),
+    ).toBeTruthy();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+  });
+
+  it("cancels back to the expense", async () => {
+    serve();
+    await renderApp(<DeleteExpenseScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Cancelar" }));
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+});

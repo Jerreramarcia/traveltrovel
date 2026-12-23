@@ -5,7 +5,7 @@ import { sessionStore } from "../../lib/session";
 import { sessionFixture } from "../../lib/testing";
 import { SessionProvider } from "../identidad";
 import type { Trip } from "../viajes";
-import type { Balances, ExpensesSummary } from "./api";
+import type { Balances, Expense, ExpensesSummary } from "./api";
 
 // Utilidades de los tests de gastos. Requieren `jest.mock("../../lib/api")` y un almacén seguro
 // en memoria (`secureStoreMock`). Los datos son los del boceto de Saldos: 148,30 € en total, te
@@ -143,6 +143,15 @@ export function summaryFixture(overrides: Partial<ExpensesSummary> = {}): Expens
     ],
     ...overrides,
   };
+}
+
+export const EXPENSE_ID = "0190a000-0000-7000-8000-0000000000c1";
+
+/** «Ceremonia del té», 35,00 € pagado por Juanma entre él y Ana (el primero de `summaryFixture`). */
+export function expenseFixture(overrides: Partial<Expense> = {}): Expense {
+  const [first] = summaryFixture().recent;
+  if (first === undefined) throw new Error("summaryFixture sin gastos");
+  return { ...first, ...overrides };
 }
 
 /** Pinta `ui` con la sesión guardada, `SessionProvider` y react-query (sin reintentos). */

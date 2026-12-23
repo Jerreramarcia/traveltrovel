@@ -16,9 +16,9 @@ import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { QueryErrorCard } from "../../ui";
 import { useTravelers } from "../grupo";
-import { isOrganizer, type Trip, TripScreen, WithTrip } from "../viajes";
+import { canEditExpenses, isOrganizer, type Trip, TripScreen, WithTrip } from "../viajes";
 import type { Expense, ExpensesSummary } from "./api";
-import { canWriteExpenses, categoryLabel, bold, Rich, SectionLabel } from "./parts";
+import { categoryLabel, bold, Rich, SectionLabel } from "./parts";
 import { expensesSummaryKey, useExpensesSummary } from "./useExpenses";
 
 /**
@@ -49,7 +49,7 @@ function Expenses({ trip }: { trip: Trip }) {
   const clearance = useTabBarClearance();
   const travelers = useTravelers(trip.id);
   const count = travelers.data?.members.length;
-  const canWrite = canWriteExpenses(trip);
+  const canWrite = canEditExpenses(trip);
   const data = summary.data;
   const isEmpty = data !== undefined && data.recent.length === 0;
   const add = () => {
@@ -142,6 +142,16 @@ function Summary({ trip, summary }: { trip: Trip; summary: ExpensesSummary }) {
   return (
     <>
       <View style={styles.hero}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("gastos.summary.help")}
+          onPress={() => {
+            router.push(`/viajes/${trip.id}/ayuda-gastos`);
+          }}
+          style={styles.help}
+        >
+          <Icon name="help" size={iconSize.row} color={colors.textSecondary} />
+        </Pressable>
         <NativeText style={styles.total}>{formatMoney(summary.total)}</NativeText>
         <Rich
           style={styles.today}
@@ -238,6 +248,15 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     borderRadius: radius.chip,
     backgroundColor: colors.white,
+  },
+  help: {
+    position: "absolute",
+    top: spacing.xs,
+    right: spacing.xs,
+    width: controlHeight.min,
+    height: controlHeight.min,
+    alignItems: "center",
+    justifyContent: "center",
   },
   total: { ...typography.display, fontSize: 34, lineHeight: 37, color: colors.text },
   today: { ...typography.caption, color: colors.textBody },

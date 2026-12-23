@@ -1,0 +1,288 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import "../../lib/i18n";
+import { apiError, installFakeApi, reply } from "../../lib/testing";
+import { ExpenseFormScreen } from "./ExpenseFormScreen";
+import {
+  ANA_ID,
+  EXPENSE_ID,
+  expenseFixture,
+  LUIS_ID,
+  ME_ID,
+  renderApp,
+  summaryFixture,
+  TRIP_ID,
+  travelersFixture,
+  tripFixture,
+} from "./testing";
+
+jest.mock("../../lib/api");
+jest.mock("expo-secure-store", () =>
+  jest
+    .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
+    .secureStoreMock(),
+);
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  dismissTo: jest.fn(),
+  canGoBack: () => true,
+};
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+const base = `/v1/viajes/${TRIP_ID}`;
+
+function serve(extra: Record<string, () => Response | Promise<Response>> = {}) {
+  return installFakeApi({
+    [`GET ${base}`]: () => reply(200, tripFixture()),
+    [`GET ${base}/viajeros`]: () => reply(200, travelersFixture()),
+    [`GET ${base}/gastos`]: () => reply(200, summaryFixture()),
+    [`POST ${base}/gastos`]: () => reply(201, expenseFixture()),
+    ...extra,
+  });
+}
+
+const amountField = () => screen.getByLabelText("Importe");
+const save = () => screen.getByRole("button", { name: "Guardar gasto" });
+
+async function fill(amount: string, description = "Cena en Pontocho") {
+  await fireEvent.changeText(await screen.findByLabelText("Importe"), amount);
+  await fireEvent.changeText(screen.getByLabelText("Descripción"), description);
+}
+
+async function pickCurrency(code: RegExp) {
+  await fireEvent.press(screen.getByRole("button", { name: /^Moneda:/ }));
+  await fireEvent.press(screen.getByRole("radio", { name: code }));
+}
+
+describe("ExpenseFormScreen · new expense", () => {
+  it("splits 10,00 € between three in the order of the travelers: 3,34, 3,33 and 3,33", async () => {
+    serve();
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("10,00");
+    expect(screen.getAllByText("3,34 €")).toHaveLength(1);
+    expect(screen.getAllByText("3,33 €")).toHaveLength(2);
+  });
+
+  it("saves an equal split paid by me and goes back", async () => {
+    const calls = serve();
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("10,00");
+    await fireEvent.press(screen.getByRole("radio", { name: "Actividades" }));
+    // Quita a Luis del reparto.
+    await fireEvent.press(screen.getByRole("checkbox", { name: /Luis/ }));
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === `POST ${base}/gastos`)).toBe(true);
+    });
+    const body = calls.find((c) => c.key === `POST ${base}/gastos`)?.body as Record<
+      string,
+      unknown
+    >;
+    expect(body).toMatchObject({
+      description: "Cena en Pontocho",
+      category: "activities",
+      amount: { amountMinor: 1000, currency: "EUR" },
+      paidBy: ME_ID,
+      stopId: null,
+      split: { mode: "equal", participants: [ME_ID, ANA_ID] },
+    });
+    expect(body).not.toHaveProperty("chargedMinor");
+    expect(typeof body["spentAt"]).toBe("string");
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/gastos`);
+    });
+  });
+
+  it("with exact amounts 9,00 of 10,00 says «Faltan 1,00 €» and disables saving until it adds up", async () => {
+    const calls = serve();
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("10,00");
+    await fireEvent.press(screen.getByRole("button", { name: /Partes iguales/ }));
+    await fireEvent.changeText(screen.getByLabelText("Importe de Juanma"), "5,00");
+    await fireEvent.changeText(screen.getByLabelText("Importe de Ana"), "4,00");
+    expect(screen.getByText("Faltan 1,00 €")).toBeTruthy();
+    expect(save().props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.changeText(screen.getByLabelText("Importe de Luis"), "2,00");
+    expect(screen.getByText("Sobran 1,00 €")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Importe de Luis"), "1,00");
+    expect(screen.queryByText(/Faltan|Sobran/)).toBeNull();
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === `POST ${base}/gastos`)).toBe(true);
+    });
+    expect(calls.find((c) => c.key === `POST ${base}/gastos`)?.body).toMatchObject({
+      split: {
+        mode: "exact",
+        shares: [
+          { participantId: ME_ID, amountMinor: 500 },
+          { participantId: ANA_ID, amountMinor: 400 },
+          { participantId: LUIS_ID, amountMinor: 100 },
+        ],
+      },
+    });
+  });
+
+  it("does not offer «Cambiar» in the trip currency", async () => {
+    serve();
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("10,00");
+    expect(screen.queryByText("Cambiar")).toBeNull();
+  });
+});
+
+describe("ExpenseFormScreen · other currency", () => {
+  it("estimates from the last conversion the API returned for that currency", async () => {
+    serve();
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("5000");
+    await pickCurrency(/JPY/);
+    // El resumen trae un gasto en JPY con tipo 0,006055555556: 5.000 ¥ son 30,28 €.
+    expect(await screen.findByText("≈ 30,28 € al cambio del día")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cambiar" })).toBeTruthy();
+  });
+
+  it("says «al cambio del día» without a figure when there is no earlier conversion", async () => {
+    serve({ [`GET ${base}/gastos`]: () => reply(200, summaryFixture({ recent: [] })) });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("5000");
+    await pickCurrency(/CHF/);
+    expect(await screen.findByText("Al cambio del día")).toBeTruthy();
+  });
+
+  it("sends what they charged as chargedMinor", async () => {
+    const calls = serve();
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("5000");
+    await pickCurrency(/JPY/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Cambiar" }));
+    await fireEvent.changeText(screen.getByLabelText("Lo que te cobraron (€)"), "32,10");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === `POST ${base}/gastos`)).toBe(true);
+    });
+    expect(calls.find((c) => c.key === `POST ${base}/gastos`)?.body).toMatchObject({
+      amount: { amountMinor: 5000, currency: "JPY" },
+      chargedMinor: 3210,
+    });
+  });
+
+  it("drops what they charged when the amount changes and says so", async () => {
+    const calls = serve();
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("5000");
+    await pickCurrency(/JPY/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Cambiar" }));
+    await fireEvent.changeText(screen.getByLabelText("Lo que te cobraron (€)"), "32,10");
+    await fireEvent.changeText(amountField(), "6000");
+    expect(screen.queryByLabelText("Lo que te cobraron (€)")).toBeNull();
+    expect(screen.getByText("Hemos vuelto al cambio del día")).toBeTruthy();
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === `POST ${base}/gastos`)).toBe(true);
+    });
+    expect(calls.find((c) => c.key === `POST ${base}/gastos`)?.body).not.toHaveProperty(
+      "chargedMinor",
+    );
+  });
+
+  it("keeps what was written when the rate is unavailable", async () => {
+    serve({ [`POST ${base}/gastos`]: () => apiError(503, "RATES_UNAVAILABLE") });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("5000");
+    await pickCurrency(/JPY/);
+    await fireEvent.press(save());
+    expect(
+      await screen.findByText(
+        "No hemos podido obtener el tipo de cambio. Prueba en un momento, o escribe lo que te cobraron",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByDisplayValue("5000")).toBeTruthy();
+    expect(screen.getByDisplayValue("Cena en Pontocho")).toBeTruthy();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+  });
+});
+
+describe("ExpenseFormScreen · edit", () => {
+  const withLuisGone = () =>
+    expenseFixture({
+      description: "Ceremonia del té",
+      shares: [
+        {
+          participantId: ME_ID,
+          name: "Juanma",
+          active: true,
+          amount: { amountMinor: 1750, currency: "EUR" },
+          converted: { amountMinor: 1750, currency: "EUR" },
+        },
+        {
+          participantId: LUIS_ID,
+          name: "Luis",
+          active: false,
+          amount: { amountMinor: 1750, currency: "EUR" },
+          converted: { amountMinor: 1750, currency: "EUR" },
+        },
+      ],
+    });
+  const withoutLuis = () => {
+    const travelers = travelersFixture();
+    return { ...travelers, members: travelers.members.filter((m) => m.participantId !== LUIS_ID) };
+  };
+
+  it("keeps whoever left in the split, marked «(ya no está)», and saves without touching it", async () => {
+    const calls = serve({
+      [`GET ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, withLuisGone()),
+      [`GET ${base}/viajeros`]: () => reply(200, withoutLuis()),
+      [`PUT ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, withLuisGone()),
+    });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);
+    expect(await screen.findByDisplayValue("Ceremonia del té")).toBeTruthy();
+    expect(screen.getByText(/Luis/)).toBeTruthy();
+    expect(screen.getByText(/\(ya no está\)/)).toBeTruthy();
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === `PUT ${base}/gastos/${EXPENSE_ID}`)).toBe(true);
+    });
+    expect(calls.find((c) => c.key === `PUT ${base}/gastos/${EXPENSE_ID}`)?.body).toMatchObject({
+      amount: { amountMinor: 3500, currency: "EUR" },
+      split: { mode: "equal", participants: [ME_ID, LUIS_ID] },
+    });
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/gasto/${EXPENSE_ID}`);
+    });
+  });
+
+  it("does not offer someone who already left in a new expense", async () => {
+    serve({ [`GET ${base}/viajeros`]: () => reply(200, withoutLuis()) });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await screen.findByLabelText("Importe");
+    expect(screen.queryByText(/Luis/)).toBeNull();
+  });
+
+  it("prefills from a receipt reading", async () => {
+    serve();
+    await renderApp(
+      <ExpenseFormScreen
+        tripId={TRIP_ID}
+        prefill={{
+          amount: { amountMinor: 3500, currency: "EUR" },
+          merchant: "Pontocho",
+          date: null,
+        }}
+      />,
+    );
+    expect(await screen.findByDisplayValue("35,00")).toBeTruthy();
+    expect(screen.getByDisplayValue("Pontocho")).toBeTruthy();
+  });
+});

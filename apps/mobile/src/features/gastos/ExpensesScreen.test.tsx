@@ -87,6 +87,19 @@ describe("ExpensesScreen", () => {
     expect(screen.queryByText("Añadir gasto")).toBeNull();
   });
 
+  it("lets a spender add expenses like a traveler", async () => {
+    serve(summaryFixture(), tripFixture({ myRole: "spender" }));
+    await renderApp(<ExpensesScreen tripId={TRIP_ID} />);
+    expect(await screen.findByRole("button", { name: "Añadir gasto" })).toBeTruthy();
+  });
+
+  it("opens the help", async () => {
+    serve();
+    await renderApp(<ExpensesScreen tripId={TRIP_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Ayuda de gastos y saldos" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/ayuda-gastos`);
+  });
+
   it("shows the empty state with «Añadir gasto»", async () => {
     serve(summaryFixture({ recent: [], total: eur(0), today: eur(0), byCategory: [] }));
     await renderApp(<ExpensesScreen tripId={TRIP_ID} />);

@@ -56,6 +56,14 @@ const TravelerSchema = contract("Traveler");
 const InvitationListSchema = contract("InvitationList");
 const InvitationPreviewSchema = contract("InvitationPreview");
 const AcceptedInvitationSchema = contract("AcceptedInvitation");
+const ExpenseSchema = contract("Expense") as z.ZodType<{
+  id: string;
+  description: string;
+  amount: { amountMinor: number; currency: string };
+  converted: { amountMinor: number; currency: string };
+  rateSource: string;
+  shares: { participantId: string; amount: { amountMinor: number } }[];
+}>;
 const ExpensesSummarySchema = contract("ExpensesSummary") as z.ZodType<{
   total: { amountMinor: number };
   myBalance: { amountMinor: number };
@@ -366,6 +374,38 @@ describe("maqueta", () => {
       await read(`/v1/viajes/${TRIP_IDS.lisboa}/gastos?tz=UTC`),
     );
     expect(empty.recent).toEqual([]);
+  });
+
+  it("gastos: se pueden crear, leer, editar y eliminar, con el contrato de Gasto", async () => {
+    const { fetch } = installMaqueta();
+    const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
+    const body = {
+      description: "Cena en Pontocho",
+      category: "food",
+      amount: { amountMinor: 1000, currency: "EUR" },
+      spentAt: "2030-10-14T18:00:00.000Z",
+      paidBy: PARTICIPANT_IDS.yo,
+      stopId: null,
+      split: {
+        mode: "equal",
+        participants: [PARTICIPANT_IDS.yo, PARTICIPANT_IDS.ana, PARTICIPANT_IDS.luis],
+      },
+    };
+    const created = await call(fetch, "POST", `${kioto}/gastos`, body);
+    expect(created.status).toBe(201);
+    const expense = ExpenseSchema.parse(await created.json());
+    expect(expense.shares.map((share) => share.amount.amountMinor)).toEqual([334, 333, 333]);
+    const read = await call(fetch, "GET", `${kioto}/gastos/${expense.id}`);
+    expect(ExpenseSchema.parse(await read.json()).description).toBe("Cena en Pontocho");
+    // En yenes con lo que cobró el banco: tipo manual.
+    const foreign = { ...body, amount: { amountMinor: 5000, currency: "JPY" }, chargedMinor: 3210 };
+    const updated = await call(fetch, "PUT", `${kioto}/gastos/${expense.id}`, foreign);
+    expect(updated.status).toBe(200);
+    const edited = ExpenseSchema.parse(await updated.json());
+    expect(edited.rateSource).toBe("manual");
+    expect(edited.converted).toEqual({ amountMinor: 3210, currency: "EUR" });
+    expect((await call(fetch, "DELETE", `${kioto}/gastos/${expense.id}`)).status).toBe(204);
+    expect((await call(fetch, "GET", `${kioto}/gastos/${expense.id}`)).status).toBe(404);
   });
 
   it("el arranque registra la cadena centinela", () => {

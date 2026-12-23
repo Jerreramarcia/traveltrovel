@@ -16,9 +16,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, TextField } from "../../ui";
-import { TripScreen, type Trip } from "../viajes";
+import { canEditExpenses, TripScreen, type Trip } from "../viajes";
 import type { Balances, SettlementMethod } from "./api";
-import { BigAvatar, canWriteExpenses, debtView, nameOf, bold, Rich } from "./parts";
+import { BigAvatar, debtView, nameOf, bold, Rich } from "./parts";
 import { useCreateSettlement, useRemindDebt } from "./useExpenses";
 import { WithBalances } from "./WithBalances";
 
@@ -78,7 +78,7 @@ function Settle({
   // «Cómo te ha pagado» solo se cuenta bien desde quien cobra; el avatar es la otra persona.
   const other = view === "payee" ? fromName : view === "payer" ? toName : fromName;
 
-  if (debt === undefined || !canWriteExpenses(trip)) {
+  if (debt === undefined || !canEditExpenses(trip)) {
     // La deuda se saldó o cambió mientras tanto (o te enviaron aquí sin permiso).
     return (
       <TripScreen

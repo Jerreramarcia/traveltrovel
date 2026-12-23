@@ -38,7 +38,7 @@ export {
   useUpdateTrip,
 } from "./useTrips";
 export type { Place, Stop, Trip, TripSummary } from "./api";
-export { canEditPlan, isOrganizer } from "./roles";
+export { canEditExpenses, canEditPlan, isOrganizer } from "./roles";
 export { formatDateRange } from "./tripDates";
 export { TripScreen, WithTrip } from "./ui";
 export { createQueryClient } from "./queryClient";
