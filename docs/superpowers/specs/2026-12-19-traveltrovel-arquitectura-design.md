@@ -113,10 +113,10 @@ Aun así, la decisión de quién eres y qué puedes hacer siempre la toma la API
 | Calidad | ESLint + typescript-eslint, Prettier, dependency-cruiser para las fronteras | [propuesta] |
 | Observabilidad | Sentry en app y API, logs estructurados con pino | [propuesta] |
 | CI | GitHub Actions; EAS Build, Submit y Update para móvil | [propuesta] |
-| Hosting de la API | Candidata gratuita: Cloudflare Workers; ficheros en Cloudflare R2 detrás de `FileStorage` | [propuesta]. Se confirma en la fase 0 tras verificar los límites gratuitos vigentes |
+| Hosting de la API | Candidata gratuita: Cloudflare Workers; ficheros en Cloudflare R2 detrás de `FileStorage` | [propuesta]. Se confirma en la fase 0 tras verificar los límites gratuitos vigentes. Ficheros [decidido en la fase 5]: R2 con binding, por la API y nunca con enlaces públicos |
 | Auth | Detrás del puerto `AuthProvider`. Candidata: Better Auth dentro de la API, con los usuarios en nuestra Postgres | [se decide en la fase 1] |
 | Tiempo real | Detrás del puerto `RealtimeBus`: SSE o WebSocket propios, o un servicio gestionado | [se decide en la fase 3] |
-| Sin conexión | SQLite en el dispositivo + cola de cambios pendientes | [se decide en la fase 5] |
+| Sin conexión | Caché persistida de TanStack Query en `expo-sqlite` (kv-store), por cuenta, más una cola propia de cambios pendientes solo para gastos y pagos | [decidido en la fase 5]. Detalle en `docs/superpowers/specs/2026-12-23-fase-5-cartera-fotos-sin-conexion-design.md` §2.5 |
 | Búsqueda | Detrás de `SearchIndex`. Arranca con búsqueda de texto de Postgres | [se decide en la fase 6] |
 | Pagos | Stripe y Stripe Connect detrás de `PaymentGateway` y `PayoutProvider` | [decidido] Stripe Connect; detalle en las fases 8–9 |
 
@@ -208,7 +208,7 @@ apps/mobile/
 ```
 
 - Textos en i18n desde el primer día: español primero. El boceto 111 tiene selector de idioma.
-- La app no repite reglas de negocio. Valida formularios con los mismos esquemas zod del contrato. Los cálculos que haga falta hacer sin conexión, como los saldos provisionales, se moverán a un paquete compartido cuando la fase 5 lo necesite.
+- La app no repite reglas de negocio. Valida formularios con los mismos esquemas zod del contrato. Los cálculos que haga falta hacer sin conexión, como los saldos provisionales, están en `@app/shared` (`packages/shared/src/expenses/`) desde la fase 5, y los usan la API y la app.
 
 ### 7.8 Datos
 
@@ -290,9 +290,9 @@ apps/mobile/
 | 2b | Retoque visual | componentes de `@app/ui` sacados de los bocetos (cabeceras, tarjetas, pestañas, etiquetas, iconos, listas); sin funcionalidad nueva | los de las fases 0–2 | cada pantalla existente se parece a su boceto (captura junto al boceto) y el usuario lo aprueba en el iPhone; desde la fase 3, cada pantalla nueva se hace fiel al boceto |
 | 3 | Grupo | `grupo`, notificaciones dentro de la app, enlaces de invitación con web mínima (diseño: `docs/superpowers/specs/2026-12-22-fase-3-grupo-design.md`) | 21, 39, 44, 70, 72, 77, 85–87, 145 | invitas a alguien, con o sin cuenta, y ves sus cambios al recargar |
 | 4 | Gastos | `gastos`; rol Solo gastos y unir fichas sin cuenta en `grupo`; barra del viaje | 4, 22–23, 45–46, 79, 116, 128, 144 | saldos correctos con varias divisas, liquidación y escaneo de ticket (si pasa la prueba) |
-| 5 | Cartera, fotos y sin conexión | `cartera`, `medios`, modo sin conexión | 7, 19, 65, 115, 118, 135, 141 | un viaje entero funciona sin red y se sincroniza al volver |
+| 5 | Cartera, fotos y sin conexión | `cartera`, `medios`, modo sin conexión | 7, 19, 65, 115, 135, 141 | un viaje entero funciona sin red y se sincroniza al volver |
 | — | **Hito: beta cerrada** [propuesta] | nombre definitivo, identificador de la app y dominio; Apple Developer y Google Play Console (primer gasto); TestFlight y prueba interna de Google Play; política de privacidad publicada; notificaciones push con build propia, dominio con enlaces universales y tiempo real si hace falta (aplazados de la fase 3 por coste cero); resumen de saldos por enlace para las personas sin cuenta, con su dominio (§7.9, aplazado de la fase 4) | — | personas reales usan la app en viajes reales y hay una lista priorizada de lo que aprendimos |
-| 6 | Planes gratis | `planes`, `comunidad`, `guardados` | 5–6, 8–11, 29, 33–38, 41, 43, 59–63, 80, 95, 99–105, 121–122, 133–134, 136–140 | publicar, revisar, descubrir, buscar, guardar, usar un plan en un viaje, reseñar y moderar |
+| 6 | Planes gratis | `planes`, `comunidad`, `guardados` | 5–6, 8–11, 29, 33–38, 41, 43, 59–63, 80, 95, 99–105, 118, 121–122, 133–134, 136–140 | publicar, revisar, descubrir, buscar, guardar, usar un plan en un viaje, reseñar y moderar |
 | 7 | Planificar | `planificar`, importar reservas | 12–15, 18, 120 | destinos y fechas, afiliados de vuelos y alojamiento, importar desde correo o PDF |
 | 8 | Creadores y cobros | `creadores` | 30, 55–58, 74–75 | un creador da de alta su cuenta de cobros (Stripe Connect), ve su panel y retira dinero |
 | 9 | Venta de planes | `compras` | 31–32, 42, 50–51, 82, 94, 97, 131–132 | comprar un plan, con cuenta o sin ella, recibo y reembolso con garantía de 7 días |
@@ -300,6 +300,7 @@ apps/mobile/
 
 Cambios respecto al orden anterior del handoff:
 - Creadores y cobros va antes que la venta. Con Stripe Connect no se puede vender un plan si su creador no tiene cuenta de cobros.
+- El boceto 118 (vídeo del plan) pasa de la fase 5 a la fase 6. Google Fotos, iCloud y el correo de reservas quedan fuera de la fase 5 (fase 7 o beta).
 - Se añade la beta cerrada tras la fase 5. Se puede quitar si el usuario no la quiere.
 - Las cuentas de pago y el dominio quedan en el hito de beta por la decisión de coste cero. Hasta entonces, el iPhone se prueba con Expo Go. Los correos y los universal links solo funcionan de verdad cuando haya dominio.
 
@@ -312,7 +313,7 @@ Se decide en el diseño corto de cada fase, sin volver a este documento salvo qu
 - Fase 1: proveedor de auth (candidata Better Auth), proveedor de correo, gestión de sesiones y tokens en el móvil. Riesgo conocido: el plan gratuito de Workers limita el procesador a unos 10 ms por petición, y cifrar contraseñas puede pasarse. Salidas: ajustar los parámetros de cifrado dentro de lo seguro, plan de pago de Workers (unos 5 USD/mes) o mover la API a Node.
 - Fase 3: decidido en su diseño. Tiempo real y push aplazados a la beta por coste cero; web mínima en workers.dev.
 - Fase 4: tipos de cambio con Frankfurter (BCE); escaneo con Workers AI detrás de `ReceiptOcr`, condicionado a la prueba con 20 tickets.
-- Fase 5: modelo de sincronización sin conexión y resolución de conflictos; proveedor de almacenamiento de ficheros.
+- Fase 5: decidido. Proveedor de ficheros R2 por la API; modelo de sincronización y conflictos como §2.5 del diseño de la fase 5 (`docs/superpowers/specs/2026-12-23-fase-5-cartera-fotos-sin-conexion-design.md`).
 - Fase 6: herramienta interna de moderación; si basta la búsqueda de Postgres.
 - Fase 7: afiliados de vuelos y alojamiento; cómo se reciben los correos de reservas.
 - Fases 8–9: modelo de comisión, facturación e impuestos de las ventas.

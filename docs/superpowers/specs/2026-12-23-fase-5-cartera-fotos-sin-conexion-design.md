@@ -147,7 +147,8 @@ Lo más importante para el usuario es no quedarse sin el QR o el localizador en 
 
 - Tabla `medios.photos` (id, trip_id, uploaded_by, day_number nullable, stop_id nullable, taken_at, storage_key, thumb_key, width, height, size, created_at).
 - Rutas bajo `/v1/viajes/{tripId}/fotos`: listar (paginado por fecha), subir (grande y miniatura en la misma petición multipart, con id del cliente), descargar grande y miniatura, recolocar (día y parada), borrar.
-- La API comprueba el tipo real del fichero (cabecera JPEG) y los topes de §5; no procesa imágenes.
+- La API comprueba el tipo real del fichero (cabecera JPEG) y los topes de §5; no procesa imágenes. Solo rechaza el segmento APP1 `Exif` que aparece antes del primer SOS (Ruling 20): un XMP con coordenadas o un Exif colocado después pasarían. **La garantía real de que no llegan coordenadas es que la app recodifica cada foto antes de subirla.**
+- Las subidas de fotos están limitadas a **30 por minuto y perfil** (Ruling 19). Ante un 429 la app espera y reintenta sin perder el lote.
 - Suscriptores: `TripDeleted` borra fotos y ficheros; `AccountDeleted` deja las fotos en el álbum con «Foto de alguien que ya no está» [decisión de Claude: son recuerdos del grupo; igual que los gastos de la fase 4 se quedan con el nombre anonimizado].
 - `StopDeleted` (si existe el evento; si no, el borrado de parada) deja sus fotos en su día sin parada.
 
@@ -155,7 +156,7 @@ Lo más importante para el usuario es no quedarse sin el QR o el localizador en 
 
 - Puerto en `@app/shared` o en la infraestructura común de la API: `put(key, stream, contentType, size)`, `get(key)` (stream y metadatos), `delete(key)`, `deletePrefix(prefix)`.
 - Adaptador R2 con binding `FILES` (un bucket por entorno: `traveltrovel-files-staging` y `traveltrovel-files-production`), y adaptador en memoria para tests.
-- Claves: `trips/<tripId>/bookings/<bookingId>/<fileId>` y `trips/<tripId>/photos/<photoId>{,-thumb}`. Borrar un viaje borra su prefijo.
+- Claves: `trips/<tripId>/bookings/<bookingId>/<fileId>` para los ficheros de reserva. Las de fotos son **por intento de subida** (Ruling 18 de la ejecución): `trips/<tripId>/photos/<photoId>/<intento>` y `trips/<tripId>/photos/<photoId>/<intento>-thumb`, y la fila guarda sus dos claves (`storage_key` y `thumb_key`). Así dos subidas a la vez con el mismo id no se pisan en R2. Borrar un viaje borra su prefijo.
 - Las descargas llevan `Cache-Control: private` y `ETag`; la app cachea por id, que no cambia.
 
 ### 6.5 Cambios en `gastos` para la cola sin red
@@ -171,7 +172,10 @@ Lo más importante para el usuario es no quedarse sin el QR o el localizador en 
 
 - Cuarta pestaña Cartera en `(pestanas)`, con el `tripId` por `useTripTabId` como las otras.
 - Persistencia de TanStack Query en disco con `expo-sqlite` (kv-store) y un persistidor; descarga por adelantado al abrir la app y al volver la red; detector de red con NetInfo.
-- Cola de cambios propia y persistente para gastos y pagos, con los estados «sin enviar», «enviando», «por revisar». La lista «Cambios por revisar» resuelve cada conflicto con las acciones de la tabla de §2.5.
+- Cola de cambios propia y persistente para gastos y pagos, con los estados «sin enviar», «enviando», «por revisar». La lista «Cambios por revisar» resuelve cada conflicto con las acciones de la tabla de §2.5. Además (Rulings 22 a 24):
+  - un cambio rechazado por algo pasajero (error del servidor, 429, 408 o `503 RATES_UNAVAILABLE`) ofrece «Reintentar» además de «Descartar»; el resto de rechazados solo se pueden descartar;
+  - las acciones de la lista reenvían a través de la cola, nunca llaman a la API por fuera de ella;
+  - mientras un cambio espera en «por revisar», los cambios posteriores del mismo viaje y gasto o pago esperan a que se resuelva.
 - Ficheros de la Cartera y miniaturas en `expo-file-system`, borrados al salir del viaje, al borrarse el viaje y al cerrar sesión.
 - Pantallas nuevas fieles a sus bocetos: Cartera, Detalle de reserva, Añadir/Editar reserva, Código QR, Fotos, Elegir fotos, Visor, y el estado Sin conexión.
 - Flujos de Maestro nuevos o ampliados para Cartera y Fotos (sin ejecutar, como hasta ahora).
