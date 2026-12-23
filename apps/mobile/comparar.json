@@ -460,5 +460,23 @@
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/reserva/e2000000-0000-4000-8000-000000000003/codigo",
     "boceto": "QRReserva.dc.html",
     "sesion": true
+  },
+  {
+    "id": "fotos",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos",
+    "boceto": "Fotos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "elegir-fotos",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/elegir",
+    "boceto": "ElegirFotos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "visor-foto",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/f3000000-0000-4000-8000-000000000003",
+    "boceto": "VisorFoto.dc.html",
+    "sesion": true
   }
 ]

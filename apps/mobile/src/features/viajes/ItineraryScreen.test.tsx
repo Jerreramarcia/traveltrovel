@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { Text } from "react-native";
 import { refocus } from "../../lib/focusEffectMock";
 import "../../lib/i18n";
 import { installFakeApi, reply, type RecordedCall } from "../../lib/testing";
@@ -135,6 +136,14 @@ describe("ItineraryScreen (lectura)", () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/itinerario`);
     await fireEvent.press(screen.getByRole("button", { name: "Ficha del viaje" }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/ficha`);
+  });
+
+  it("paints the photos entry the route gives it", async () => {
+    installFakeApi({ [route]: () => reply(200, trip()) });
+    await renderApp(
+      <ItineraryScreen tripId={TRIP_ID} photosEntry={<Text>Entrada a Fotos</Text>} />,
+    );
+    expect(await screen.findByText("Entrada a Fotos")).toBeTruthy();
   });
 });
 

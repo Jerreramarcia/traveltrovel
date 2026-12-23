@@ -509,6 +509,38 @@ describe("maqueta", () => {
     expect(after.bookings).toHaveLength(4);
   });
 
+  it("fotos: el álbum de Kioto y subir, recolocar y borrar una", async () => {
+    const { fetch } = installMaqueta();
+    const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
+    type Listed = { photos: { id: string; dayNumber: number | null; stopId: string | null }[] };
+    const list = (await (await call(fetch, "GET", `${kioto}/fotos`)).json()) as Listed;
+    expect(list.photos).toHaveLength(34);
+    expect(list.photos.filter((photo) => photo.dayNumber === 1)).toHaveLength(12);
+    expect(list.photos.filter((photo) => photo.dayNumber === 2)).toHaveLength(19);
+    expect(list.photos.filter((photo) => photo.dayNumber === null)).toHaveLength(3);
+    const id = "f3000000-0000-4000-8000-0000000000aa";
+    const form = new FormData();
+    form.append("id", id);
+    form.append("takenAt", "2030-10-15T09:30");
+    form.append("dayNumber", "2");
+    form.append("width", "2048");
+    form.append("height", "1536");
+    const upload = async () =>
+      await fetch(new Request(`${BASE}${kioto}/fotos`, { method: "POST", body: form }));
+    const created = await upload();
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ id, dayNumber: 2, stopId: null, mine: true });
+    // Mismo id: la misma foto, sin duplicarla.
+    expect((await upload()).status).toBe(201);
+    const path = `${kioto}/fotos/${id}`;
+    const moved = await call(fetch, "PATCH", path, { dayNumber: 3, stopId: null });
+    expect(await moved.json()).toMatchObject({ dayNumber: 3, stopId: null });
+    expect((await call(fetch, "DELETE", path)).status).toBe(204);
+    expect((await call(fetch, "DELETE", path)).status).toBe(404);
+    const after = (await (await call(fetch, "GET", `${kioto}/fotos`)).json()) as Listed;
+    expect(after.photos).toHaveLength(34);
+  });
+
   it("el arranque registra la cadena centinela", () => {
     installMaqueta();
     expect(console.info).toHaveBeenCalledWith(expect.stringContaining(MAQUETA_CENTINELA));

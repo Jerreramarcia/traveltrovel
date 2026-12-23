@@ -19,6 +19,7 @@ import { appConfig } from "../src/config";
 import { WalletCacheReset } from "../src/features/cartera";
 import { InvitationMarkersReset } from "../src/features/grupo";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
+import { PhotosCacheReset, setPickedPhotos } from "../src/features/medios";
 import { NotificationsCacheReset } from "../src/features/notificaciones";
 import { OnboardingGate } from "../src/features/perfil";
 import { ExpensesCacheReset } from "../src/features/gastos";
@@ -36,7 +37,11 @@ if (appConfig.ok) initSentry(appConfig.value);
 // sesión, salvo con `?sesion=no`. El `require` dentro del `if` lo elimina Metro en producción.
 if (process.env.EXPO_PUBLIC_MAQUETA === "1") {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  (require("../src/maqueta/seed") as typeof import("../src/maqueta/seed")).seedMaqueta();
+  const seed = require("../src/maqueta/seed") as typeof import("../src/maqueta/seed");
+  seed.seedMaqueta();
+  // «Elegir fotos» con fotos de ejemplo: en web no hay galería.
+  const picked = seed.maquetaPickedPhotos();
+  if (picked !== null) setPickedPhotos(picked.tripId, picked.assets);
 }
 
 const queryClient = createQueryClient();
@@ -89,6 +94,7 @@ export default function RootLayout() {
                   <TripsCacheReset />
                   <ExpensesCacheReset />
                   <WalletCacheReset />
+                  <PhotosCacheReset />
                   <NotificationsCacheReset />
                   <InvitationMarkersReset />
                   <GoogleTermsGate>
