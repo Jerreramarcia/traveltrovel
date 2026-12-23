@@ -64,6 +64,13 @@
       "when": 1798001642422,
       "tag": "0008_true_penance",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798004333923,
+      "tag": "0009_mute_maestro",
+      "breakpoints": true
     }
   ]
 }

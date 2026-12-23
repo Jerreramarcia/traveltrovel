@@ -6,6 +6,7 @@ import {
   BalancesSchema,
   ExpenseListSchema,
   ExpenseSchema,
+  NotificationPageSchema,
   TravelersSchema,
   TripSchema,
 } from "@app/contracts";
@@ -160,6 +161,12 @@ async function newTrip(token: string) {
   createdTrips.push(trip.id);
   return { trip, base: `/v1/viajes/${trip.id}` };
 }
+
+/** Los avisos que ve una persona, del tipo dado, leídos por la API contra Postgres. */
+const noticesOf = async (token: string, type: string) =>
+  NotificationPageSchema.parse((await ok("GET", "/v1/notificaciones", token)).json()).items.filter(
+    (n) => n.type === type,
+  );
 
 /** Todas las paradas del viaje, día tras día. */
 const stopsOf = (body: unknown) => TripSchema.parse(body).days.flatMap((d) => d.stops);
@@ -362,6 +369,12 @@ describe("the app on one connection per request (max: 1)", () => {
       claimGuestId: guest.participantId,
     });
     expect(TripSchema.parse((await ok("GET", base, tom.token)).json()).myRole).toBe("spender");
+    expect(await noticesOf(ana.token, "guest_claimed")).toEqual([
+      expect.objectContaining({
+        actorName: "tom",
+        detail: { text: null, amount: null, count: null, subjectName: "Pepa" },
+      }),
+    ]);
     const claimed = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
     expect(claimed.members.find((m) => m.participantId === guest.participantId)).toMatchObject({
       name: "tom",
@@ -402,6 +415,19 @@ describe("the app on one connection per request (max: 1)", () => {
       split: { mode: "equal", participants: [anaId, tomId, martaId] },
     });
     expect(ExpenseSchema.parse(dinner.json()).rate).toBe("1");
+    // Tom, que no pagó, recibe el aviso con el gasto; Ana, que lo apuntó, no.
+    expect(await noticesOf(tom.token, "expense_added")).toEqual([
+      expect.objectContaining({
+        actorName: "ana",
+        detail: {
+          text: "Cena",
+          amount: { amountMinor: 3000, currency: "EUR" },
+          count: 1,
+          subjectName: null,
+        },
+      }),
+    ]);
+    expect(await noticesOf(ana.token, "expense_added")).toEqual([]);
 
     // 4.500 JPY con importes exactos, paga Ana; Tom lo apunta (escribe cualquier miembro).
     const yen = ExpenseSchema.parse(
@@ -450,6 +476,8 @@ describe("the app on one connection per request (max: 1)", () => {
     const remind = (from: string) =>
       call("POST", `${base}/saldos/recordar`, ana.token, { from, to: anaId });
     expect((await remind(tomId)).status).toBe(204);
+    const reminders = await noticesOf(tom.token, "payment_reminder");
+    expect(reminders.map((n) => [n.actorName, n.detail?.subjectName])).toEqual([["ana", "ana"]]);
     expect((await remind(tomId)).status).toBe(429);
     expect((await remind(martaId)).status).toBe(409);
 

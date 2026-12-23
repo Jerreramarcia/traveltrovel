@@ -1,3 +1,5 @@
+import type { Money } from "@app/shared";
+
 export type NotificationType =
   | "member_joined"
   | "member_left"
@@ -5,7 +7,18 @@ export type NotificationType =
   | "role_changed"
   | "plan_changed"
   | "trip_deleted"
-  | "invitation_declined";
+  | "invitation_declined"
+  | "expense_added"
+  | "payment_reminder"
+  | "guest_claimed";
+
+/** Datos extra de los avisos de gastos y de unir fichas. `amount` es una suma: sin tope de entrada. */
+export type NotificationDetail = {
+  text: string | null;
+  amount: Money | null;
+  count: number | null;
+  subjectName: string | null;
+};
 
 /** Un aviso dentro de la app para una persona con cuenta. */
 export type Notification = {
@@ -18,6 +31,7 @@ export type Notification = {
   /** Se guarda tal cual al crear el aviso: no cambia si la persona cambia de nombre. */
   actorName: string | null;
   role: "traveler" | "spender" | "viewer" | null;
+  detail: NotificationDetail | null;
   createdAt: Date;
   readAt: Date | null;
 };

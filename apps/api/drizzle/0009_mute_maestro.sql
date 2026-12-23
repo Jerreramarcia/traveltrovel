@@ -1,0 +1,1 @@
+ALTER TABLE "notificaciones"."notifications" ADD COLUMN "detail" jsonb;

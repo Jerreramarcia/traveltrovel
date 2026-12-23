@@ -3571,7 +3571,7 @@
                   "amountMinor": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 1000000000000
+                    "maximum": 9007199254740991
                   },
                   "currency": {
                     "type": "string",

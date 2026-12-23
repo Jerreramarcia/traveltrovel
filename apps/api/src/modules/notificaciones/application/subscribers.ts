@@ -3,6 +3,7 @@ import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
 import type {
   GroupEvent,
+  GuestClaimed,
   InvitationDeclined,
   MemberJoined,
   MemberLeft,
@@ -10,11 +11,13 @@ import type {
   RoleChanged,
 } from "../../grupo/index.js";
 import { ANONYMOUS_MEMBER_NAME } from "../../grupo/index.js";
+import type { ExpenseAdded, PaymentReminded } from "../../gastos/index.js";
 import type { AccountDeleted } from "../../identidad/index.js";
 import type { TripDeleted, TripPlanChanged } from "../../viajes/index.js";
 import {
   PLAN_CHANGED_WINDOW_MINUTES,
   type Notification,
+  type NotificationDetail,
   type NotificationType,
 } from "../domain/notification.js";
 import type { NotificationRepository } from "./notification-repository.js";
@@ -38,11 +41,12 @@ type Draft = {
   /** Si no viene, se resuelve con `profileName(actorProfileId)`. */
   actorName?: string | null;
   role?: "traveler" | "spender" | "viewer" | null;
+  detail?: NotificationDetail | null;
   occurredAt: Date;
 };
 
 /**
- * Crea los avisos de los eventos de `grupo` y `viajes` y limpia los de una cuenta borrada.
+ * Crea los avisos de los eventos de `grupo`, `viajes` y `gastos` y limpia los de una cuenta borrada.
  * Los suscriptores nunca lanzan: el bus es síncrono y un error convertiría en un 500 una escritura
  * ya confirmada. Se registra sin datos personales.
  */
@@ -59,7 +63,7 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
     });
   };
 
-  // La agrupación de `plan_changed` (comprobar y luego insertar) no es atómica: en el peor caso,
+  // La agrupación de `plan_changed` y `expense_added` (comprobar y luego insertar) no es atómica: en el peor caso,
   // dos eventos concurrentes crean un aviso duplicado.
   async function notify(recipients: string[], draft: Draft): Promise<void> {
     const targets = [...new Set(recipients)].filter((id) => id !== draft.actorProfileId);
@@ -74,16 +78,33 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
     const created: Notification[] = [];
     for (const recipientProfileId of targets) {
       if (
-        draft.type === "plan_changed" &&
         draft.tripId !== null &&
-        (await deps.repo.hasPlanChangedSince(
+        (draft.type === "plan_changed" || draft.type === "expense_added")
+      ) {
+        const recent = await deps.repo.findRecent(
+          draft.type,
           recipientProfileId,
           draft.tripId,
           draft.actorProfileId,
           since,
-        ))
-      ) {
-        continue;
+        );
+        if (recent) {
+          // plan_changed no cambia al agruparse; expense_added cuenta los gastos y deja de
+          // detallar uno solo.
+          if (draft.type === "expense_added") {
+            await deps.repo.regroup(
+              recent.id,
+              {
+                text: null,
+                amount: null,
+                count: (recent.detail?.count ?? 1) + 1,
+                subjectName: null,
+              },
+              draft.occurredAt,
+            );
+          }
+          continue;
+        }
       }
       created.push({
         id: deps.newId(),
@@ -94,6 +115,7 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
         actorProfileId: draft.actorProfileId,
         actorName,
         role: draft.role ?? null,
+        detail: draft.detail ?? null,
         createdAt: draft.occurredAt,
         readAt: null,
       });
@@ -140,6 +162,38 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
   safely<TripDeleted>("viajes.TripDeleted", (e) =>
     // El viaje ya no existe: el aviso no lleva a ninguna parte.
     notify(e.recipientProfileIds, { ...base(e), tripId: null, type: "trip_deleted" }),
+  );
+  // La ficha reclamada no publica `MemberJoined`: este suscriptor da los dos avisos. El organizador
+  // recibe `guest_claimed` y el resto del grupo, el mismo «se unió» de siempre.
+  safely<GuestClaimed>("grupo.GuestClaimed", async (e) => {
+    await notify([e.organizerProfileId], {
+      ...base(e),
+      type: "guest_claimed",
+      detail: { text: null, amount: null, count: null, subjectName: e.guestName },
+    });
+    const others = (await deps.activeMembers(e.tripId)).filter((id) => id !== e.organizerProfileId);
+    await notify(others, { ...base(e), type: "member_joined" });
+  });
+  safely<ExpenseAdded>("gastos.ExpenseAdded", (e) =>
+    notify(e.recipientProfileIds, {
+      type: "expense_added",
+      tripId: e.tripId,
+      tripName: e.tripName,
+      actorProfileId: e.actorProfileId,
+      occurredAt: e.occurredAt,
+      detail: { text: e.description, amount: e.converted, count: 1, subjectName: null },
+    }),
+  );
+  safely<PaymentReminded>("gastos.PaymentReminded", (e) =>
+    notify([e.debtorProfileId], {
+      type: "payment_reminder",
+      tripId: e.tripId,
+      tripName: e.tripName,
+      actorProfileId: e.actorProfileId,
+      actorName: e.actorName,
+      occurredAt: e.occurredAt,
+      detail: { text: null, amount: e.amount, count: null, subjectName: e.creditorName },
+    }),
   );
   safely<AccountDeleted>("identidad.AccountDeleted", async (e) => {
     await deps.repo.deleteReceivedBy(e.profileId);

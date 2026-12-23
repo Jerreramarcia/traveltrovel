@@ -1,7 +1,12 @@
 import { and, desc, eq, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { NotificationRepository } from "../application/notification-repository.js";
-import type { Cursor, Notification } from "../domain/notification.js";
+import type {
+  Cursor,
+  Notification,
+  NotificationDetail,
+  NotificationType,
+} from "../domain/notification.js";
 import { notifications } from "./schema.js";
 
 type Row = typeof notifications.$inferSelect;
@@ -16,6 +21,7 @@ const toNotification = (row: Row): Notification => ({
   actorProfileId: row.actorProfileId,
   actorName: row.actorName,
   role: row.role as Notification["role"],
+  detail: row.detail as Notification["detail"],
   createdAt: row.createdAt,
   readAt: row.readAt,
 });
@@ -28,19 +34,20 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     await this.db.insert(notifications).values(list);
   }
 
-  async hasPlanChangedSince(
+  async findRecent(
+    type: NotificationType,
     recipientProfileId: string,
     tripId: string,
     actorProfileId: string | null,
     since: Date,
-  ): Promise<boolean> {
-    const rows = await this.db
-      .select({ id: notifications.id })
+  ): Promise<Notification | null> {
+    const [row] = await this.db
+      .select()
       .from(notifications)
       .where(
         and(
           eq(notifications.recipientProfileId, recipientProfileId),
-          eq(notifications.type, "plan_changed"),
+          eq(notifications.type, type),
           eq(notifications.tripId, tripId),
           actorProfileId === null
             ? isNull(notifications.actorProfileId)
@@ -48,8 +55,16 @@ export class DrizzleNotificationRepository implements NotificationRepository {
           gte(notifications.createdAt, since),
         ),
       )
+      .orderBy(desc(notifications.createdAt), desc(notifications.id))
       .limit(1);
-    return rows.length > 0;
+    return row ? toNotification(row) : null;
+  }
+
+  async regroup(id: string, detail: NotificationDetail, createdAt: Date): Promise<void> {
+    await this.db
+      .update(notifications)
+      .set({ detail, createdAt, readAt: null })
+      .where(eq(notifications.id, id));
   }
 
   async list(
