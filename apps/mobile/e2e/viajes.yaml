@@ -1,6 +1,6 @@
-# Flujo de Maestro de las fases 2 y 4: con un usuario de staging ya verificado, crea un viaje, añade una
-# parada buscando el sitio, abre su tarjeta, recorre la barra del viaje (Plan, Hoy y Gastos), archiva el viaje y lo reabre. Las credenciales llegan
-# por variables, nunca en el repo:
+# Flujo de Maestro de las fases 2 y 4: con un usuario de staging ya verificado, crea un viaje,
+# añade una parada buscando el sitio, abre su tarjeta, recorre la barra del viaje (Plan, Hoy y
+# Gastos), archiva el viaje y lo reabre. Las credenciales llegan por variables, nunca en el repo:
 #   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> apps/mobile/e2e/viajes.yaml
 # Se ejecuta a mano contra un build de staging. No corre en el CI (no hay dispositivo en el plan
 # gratuito) y queda aplazado, como `cuenta.yaml`, hasta tener un Android. Las fechas se eligen en el

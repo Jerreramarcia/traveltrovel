@@ -45,8 +45,9 @@ export async function invalidateTripExpenses(
   await queryClient.invalidateQueries({ queryKey: ["gastos", tripId] });
 }
 
-/** Zona IANA del móvil, con la que la API cuenta lo gastado «hoy». */
-export const deviceTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** Zona IANA del móvil, con la que la API cuenta lo gastado «hoy» (`UTC` si no la da). */
+export const deviceTimeZone = (): string =>
+  Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 export function useExpensesSummary(tripId: string) {
   const { status } = useSession();

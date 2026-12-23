@@ -5,6 +5,9 @@
 # Se ejecuta a mano contra un build de staging. No corre en el CI (no hay dispositivo en el plan
 # gratuito) y queda aplazado, como `viajes.yaml`, hasta tener un Android. Un viaje nuevo (por
 # ejemplo el de `viajes.yaml` antes de archivarlo) sirve: sale el estado vacío «Aún no hay gastos».
+# `TRIP` debe tener al menos dos personas (vale una ficha sin cuenta): con una sola, el resumen
+# dice «Estás en paz» y no hay Saldos que ver. El gasto se reparte entre todas, así que el
+# usuario queda con saldo y sale «Ver saldos»; el flujo falla si no sale, en vez de saltarse Saldos.
 appId: com.jerreramarcia.viajes
 ---
 - launchApp:
@@ -37,12 +40,9 @@ appId: com.jerreramarcia.viajes
 # Vuelve a Gastos con el gasto en la lista
 - assertVisible: "Últimos gastos"
 - assertVisible: "Cena Maestro.*"
-# Saldos: el resumen enlaza con «Ver saldos» (o «Estás en paz» si el grupo es solo uno)
-- runFlow:
-    when:
-      visible: ".*Ver saldos"
-    commands:
-      - tapOn: ".*Ver saldos"
-      - assertVisible: "Saldos del grupo"
-      - assertVisible: "Total del viaje"
-      - assertVisible: "Balance por persona"
+# Saldos: con dos o más personas el resumen enlaza con «Ver saldos»; es obligatorio que salga
+- assertVisible: ".*Ver saldos"
+- tapOn: ".*Ver saldos"
+- assertVisible: "Saldos del grupo"
+- assertVisible: "Total del viaje"
+- assertVisible: "Balance por persona"
