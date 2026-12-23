@@ -8,18 +8,18 @@ Esta fase hace que el grupo apunte los gastos del viaje, los reparta (también c
 
 | # | Criterio | Evidencia | OK del usuario |
 | --- | --- | --- | --- |
-| 1 | Orden: deuda de la fase 3 resuelta; CI en paralelo con caché (segunda ejecución más rápida); jest sin `--forceExit`; `main-protegida` sigue exigiendo todo | Tests, CI y ejecuciones comparadas | |
-| 2 | Barra del viaje: Plan, Hoy y Gastos cambian de pestaña, «atrás» vuelve a Mis viajes, los avisos abren su pantalla | Tests de pantalla | |
-| 3 | Saldos correctos con varias divisas (EUR, JPY y USD, repartos iguales y exactos, céntimos sobrantes; balances suman 0) | Tests de dominio y test de integración con la API compuesta | |
-| 4 | Tipo de cambio fijo: se conserva al editar la descripción; cambia al editar importe, moneda o fecha; el importe cobrado a mano cuenta en los saldos y se descarta con aviso si cambian importe original, moneda o fecha | Tests de casos de uso e integración | |
-| 5 | Liquidar: pago parcial deja el resto; pago completo deja a 0 y sale en «Pago registrado»; deshacer devuelve el saldo anterior | Tests de casos de uso e integración | |
-| 6 | Permisos: organizador, viajero y Solo gastos editan y eliminan gastos ajenos; «Solo ver» recibe 403 o 404 en cada ruta de escritura; alguien de fuera, 404 | Tests de API por ruta | |
-| 7 | Quien se va: sale como «Ana (ya no está)», se le pueden registrar pagos, no ve el viaje; al borrar la cuenta, «Antiguo miembro» sin datos personales | Tests de casos de uso | |
-| 8 | Unir una ficha sin cuenta: Luis crea su cuenta desde una invitación, elige «Luis» y ve sus gastos y su saldo; el organizador recibe el aviso; al deshacer, Luis vuelve a no tener cuenta con sus gastos y la cuenta queda como persona nueva | Tests de casos de uso e integración | |
-| 9 | Escanear ticket: la prueba está apuntada abajo (`ESCANEO = sí`); un ticket escaneado rellena Añadir gasto y no se guarda nada sin confirmar | Sección «Prueba de proveedores» y tests de API y app | |
-| 10 | Moneda del viaje: se elige al crear, se cambia mientras no hay gastos, queda fija con uno; los viajes de antes tienen moneda tras la migración | Test de integración de la migración con datos previos | |
-| 11 | Avisos: «Ana añadió un gasto» llega a quien participa y se agrupa; «Recordar» como mucho una vez al día por pareja; el aviso de ficha reclamada llega al organizador | Tests de API y de app | |
-| 12 | Cada pantalla nueva en `comparar.json` y parecida a su boceto | `pnpm --filter @app/mobile comparar` | |
+| 1 | Orden: deuda de la fase 3 resuelta; CI en paralelo con caché (segunda ejecución más rápida); jest sin `--forceExit`; `main-protegida` sigue exigiendo todo | `.github/workflows/ci.yml` y ejecuciones comparadas (tabla de «Tests») | |
+| 2 | Barra del viaje: Plan, Hoy y Gastos cambian de pestaña, «atrás» vuelve a Mis viajes, los avisos abren su pantalla | `apps/mobile/src/navigation/trip-tabs.test.tsx` | |
+| 3 | Saldos correctos con varias divisas (EUR, JPY y USD, repartos iguales y exactos, céntimos sobrantes; balances suman 0) | `apps/api/src/modules/gastos/domain/balances.test.ts` y `apps/api/src/app.int.test.ts` (API compuesta, balances que suman 0) | |
+| 4 | Tipo de cambio fijo: se conserva al editar la descripción; cambia al editar importe, moneda o fecha; el importe cobrado a mano cuenta en los saldos y se descarta con aviso si cambian importe original, moneda o fecha | `apps/api/src/modules/gastos/application/expense-use-cases.test.ts` y `apps/api/src/app.int.test.ts` | |
+| 5 | Liquidar: pago parcial deja el resto; pago completo deja a 0 y sale en «Pago registrado»; deshacer devuelve el saldo anterior | `apps/api/src/modules/gastos/application/settlement-use-cases.test.ts` y `apps/api/src/app.int.test.ts` | |
+| 6 | Permisos: organizador, viajero y Solo gastos editan y eliminan gastos ajenos; «Solo ver» recibe 403 o 404 en cada ruta de escritura; alguien de fuera, 404 | `apps/api/src/modules/gastos/http/routes.test.ts` | |
+| 7 | Quien se va: sale como «Ana (ya no está)», se le pueden registrar pagos, no ve el viaje; al borrar la cuenta, «Antiguo miembro» sin datos personales | `apps/api/src/modules/gastos/application/expense-use-cases.test.ts` y `apps/api/src/modules/grupo/account-deleted.test.ts` | |
+| 8 | Unir una ficha sin cuenta: Luis crea su cuenta desde una invitación, elige «Luis» y ve sus gastos y su saldo; el organizador recibe el aviso; al deshacer, Luis vuelve a no tener cuenta con sus gastos y la cuenta queda como persona nueva | `apps/api/src/modules/grupo/claim-guest.test.ts` y `apps/api/src/app.int.test.ts` | |
+| 9 | Escanear ticket: la prueba está apuntada abajo (`ESCANEO = sí`); un ticket escaneado rellena Añadir gasto y no se guarda nada sin confirmar | Sección «Prueba de proveedores», `apps/api/src/modules/gastos/application/receipt-use-cases.test.ts` y `apps/mobile/src/features/gastos/ScanReceiptScreen.test.tsx` | |
+| 10 | Moneda del viaje: se elige al crear, se cambia mientras no hay gastos, queda fija con uno; los viajes de antes tienen moneda tras la migración | `apps/api/src/modules/viajes/infrastructure/backfill.int.test.ts` (migración con datos previos) | |
+| 11 | Avisos: «Ana añadió un gasto» llega a quien participa y se agrupa; «Recordar» como mucho una vez al día por pareja; el aviso de ficha reclamada llega al organizador | `apps/api/src/modules/notificaciones/http/routes.test.ts` y `apps/mobile/src/features/notificaciones/NotificationsScreen.test.tsx` | |
+| 12 | Cada pantalla nueva en `comparar.json` y parecida a su boceto | `pnpm --filter @app/mobile comparar` (`apps/mobile/comparar.json`) | |
 | 13 | El usuario lo aprueba en el móvil y el CI está en verde | Pendiente de la prueba y de la PR | |
 
 ## Prueba de proveedores (tarea 3)
@@ -35,13 +35,12 @@ Prueba desechable hecha el 2026-12-23 con `wrangler dev --remote` (nada desplega
 
 ### Lectura de tickets con Workers AI
 
-- **Pendiente (T20 paso 5):** la prueba de arriba usó un script desechable. El formato de petición y de respuesta de `@cf/meta/llama-4-scout-17b-16e-instruct` que usa el adaptador `workers-ai-receipt-ocr.ts` **no se ha verificado todavía contra el servicio real** desde el Worker de staging; lo confirma la prueba de humo (un ticket del conjunto). Lo mismo vale para Frankfurter desde staging (un gasto en JPY).
-
 - **ESCANEO = sí**
 - **RECEIPT_MODEL = `@cf/meta/llama-4-scout-17b-16e-instruct`** (no hizo falta el de reserva).
 - **Aciertos: 18 de 20** (umbral 15). Conjunto `naver-clova-ix/cord-v2` (CC BY 4.0), split `test`, filas 0 a 20 salvo la 9, que no tiene `total_price`. Total comparado sin separadores. Fallos: fila 4 (verdad 174.600, leyó 200000) y fila 13 (verdad 51.300, leyó 5200). Algunas imágenes devolvieron una divisa distinta de IDR (USD, KRW, VND): el total acertó igual, así que la divisa leída solo es una sugerencia que la persona confirma.
 - **Neuronas por lectura:** las da la propia respuesta (`usage.neurons`). Media 42,1; mínimo 21,6; máximo 60,7. Dependen del tamaño de la imagen (788 a 2383 tokens de entrada).
 - **RECEIPT_READS_PER_DAY = 20** (sin cambios). 20 lecturas al máximo son unas 1.214 neuronas, el 12 % de la cuota gratuita de 10.000 neuronas al día. Ojo: la cuota es de la cuenta, no por persona. Caben unas 164 lecturas al día en total al peor caso (unas 237 de media), es decir, unas 8 personas agotando su límite. Vale para el estado actual; revisar al abrir la beta.
+- **Pendiente (T20 paso 5):** la prueba de arriba usó un script desechable. El formato de petición y de respuesta de `@cf/meta/llama-4-scout-17b-16e-instruct` que usa el adaptador `workers-ai-receipt-ocr.ts` **no se ha verificado todavía contra el servicio real** desde el Worker de staging; lo confirma la prueba de humo (un ticket del conjunto). Lo mismo vale para Frankfurter desde staging (un gasto en JPY).
 
 ## Probar en dispositivo (móvil, contra staging, dos personas)
 
@@ -98,6 +97,10 @@ Cada línea: decisión — motivo — coste si falla.
 25. Un fallo de Workers AI es 503 `RECEIPT_UNAVAILABLE` (código nuevo del catálogo) y no gasta cupo si la lectura no ocurrió — no cobrar una lectura que no se hizo — ninguno.
 26. Si la consulta de fichas sin cuenta falla (y no es 410), se muestra el error y se reintenta; no se une como persona nueva — unirse como nuevo en silencio quita la opción de reclamar la ficha — un reintento manual tras un fallo de red.
 27. Al borrar una cuenta, su nombre desaparece de todos los avisos, también `detail.subjectName` del recordatorio (acreedor); `PaymentReminded` gana `creditorProfileId` — antiobjetivo de privacidad — un campo en el evento y un método de repositorio (migración 0010).
+28. Los hallazgos de la revisión de T20 (pasos 1-3) se arreglan en la misma oleada que la revisión final, con un solo fixer — evita una ronda extra sobre docs que la revisión final también toca — si la revisión final no pidiera arreglos, se despacharía igual un fixer solo para estos.
+29. La oleada final arregla los 3 Important y los Minor de tipos parciales de Frankfurter, desbordamiento a 400, `claimedFromName` solo para el organizador, zona horaria `|| "UTC"` y comentario de `rate`; quedan para la beta `receipt_reads` al borrar la cuenta y la ventana NOT NULL del despliegue (apuntado arriba) — los arreglados son baratos y los ve un usuario real, los otros dos no — dos pendientes más en la beta.
+30. El reparto por defecto de un gasto incluye a todos los activos, también los «Solo ver» — un «Solo ver» sigue siendo una persona del viaje que puede deber; se puede desmarcar — el usuario tendría que desmarcarlos a mano si no lo quiere (se le pregunta al cerrar).
+31. Total del ticket: el prompt pide número plano (punto decimal, sin miles) y `readReceipt` normaliza: un número JSON pasa directo a unidades menores y un texto en una divisa de 0 decimales pierde los separadores de miles `[.,]ddd`; `parseAmount` y sus rulings no cambian — un ticket con formato raro sigue sin importe (se escribe a mano).
 
 ## Pendiente / revisar
 
@@ -112,7 +115,7 @@ Pendientes de otras tareas (`minor (deferred)`), por tarea:
 - **Tarea 9:** el test de `deleteTripData` no comprueba los recordatorios; falta el borde exacto de 24 h; `updateExpense` sobre un id inexistente difiere entre memoria y Drizzle; la memoria no valida partes duplicadas.
 - **Tarea 10:** restos de «31 divisas» en tests y comentarios; `getRates` y `putRates` fuera del `try` (un fallo de caché tumba una respuesta buena); `String(n)` exponencial sin rechazo; sin test de abort durante el cuerpo; validar el formato de `date` en la ruta (T11).
 - **Tarea 11:** el rate limit va antes de `loadAccess` (un viewer gasta cupo); `chargedMinor` con la moneda del viaje se ignora en silencio; `stopId` no se valida contra el viaje; adaptador `TripParticipants` en línea en `createApp`; el suscriptor `TripDeleted` traga errores (patrón existente); `summary.ts` suma sin `isSafeInteger`; comentario «400 VALIDATION» en `gastos.ts` (es `INVALID_REQUEST`); comentario duplicado en `routes.test`.
-- **Tarea 12:** el timeout no cancela la inferencia (comentario); un total numérico «1.234» es ambiguo (mirar al probar tickets); sin `bodyLimit` previo a zod; el rate limit va antes del acceso, como el resto.
+- **Tarea 12:** ~~un total numérico «1.234» es ambiguo~~ (resuelto en la revisión final: el prompt pide número plano y `readReceipt` normaliza, Ruling 31); el timeout no cancela la inferencia (comentario; sigue pendiente); sin `bodyLimit` previo a zod; el rate limit va antes del acceso, como el resto.
 - **Tarea 13:** `anonymizeSubject` sin guarda `detail IS NOT NULL AND detail ? 'subjectName'`.
 - **Tarea 14:** `ui.tsx` (líneas 297 y 272): `spacing.xl` puede dar un hueco negativo (`Math.max`); los estados de carga y error de Plan y Hoy salen sin `tabs`.
 - **Tarea 15:** crear un viaje con el perfil sin cargar muestra EUR pero la API usa la del perfil (desactivar o estado de carga); la pista del 409 no dice que lo demás no se guardó; `useProfile` también al editar.
@@ -123,11 +126,13 @@ Pendientes de otras tareas (`minor (deferred)`), por tarea:
 
 Además:
 
-- **`estimatedCost` de las paradas** (fase 2) mantiene el tope de 10^8: en IDR no caben más de unos 57 € (spec: revisión final). Subirlo como el Ruling 22.
+- ~~**`estimatedCost` de las paradas** mantiene el tope de 10^8~~ Resuelto en la revisión final: usa `MAX_INPUT_MINOR`, como el Ruling 22.
 - **Resultado del escaneo (T18):** hay que comprobar en Expo Go cómo se ve el estado con el resultado leído.
 - **Prueba en el móvil de la fase 3 con dos personas:** sigue pendiente.
 - **Workers AI en staging:** formato de petición y respuesta sin verificar contra el servicio real (ver «Prueba de proveedores»).
 - **Cuota de Workers AI:** es de la cuenta; revisar al abrir la beta (Ruling 6).
+- **Migración 0006:** pone `trips.currency` NOT NULL y el deploy migra antes de desplegar el Worker: unos segundos en que el Worker antiguo da 500 al crear viaje; desplegar fuera de uso.
+- **Borrado de cuenta y tickets:** `gastos.receipt_reads` conserva filas con el `profile_id` de una cuenta borrada: borrarlas en un suscriptor de `AccountDeleted` antes de la beta.
 
 ## Despliegue
 
