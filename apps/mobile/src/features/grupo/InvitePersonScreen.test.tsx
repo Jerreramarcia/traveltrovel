@@ -85,6 +85,21 @@ describe("InvitePersonScreen", () => {
     });
   });
 
+  it("can invite as «Solo gastos» and explains it", async () => {
+    const calls = serve();
+    await renderApp(<InvitePersonScreen tripId={TRIP_ID} />);
+    await fireEvent.changeText(await screen.findByLabelText("Nombre"), "Carlos");
+    await fireEvent.press(screen.getByRole("button", { name: "Solo gastos" }));
+    expect(screen.getByText("Solo gastos: ve el plan y apunta y reparte gastos.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Crear y compartir" }));
+    await waitFor(() => {
+      expect(calls.find((c) => c.key === createRoute)?.body).toEqual({
+        inviteeName: "Carlos",
+        role: "spender",
+      });
+    });
+  });
+
   it("asks for the name before creating anything", async () => {
     const calls = serve();
     await renderApp(<InvitePersonScreen tripId={TRIP_ID} />);

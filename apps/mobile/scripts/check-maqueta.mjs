@@ -32,6 +32,9 @@ const SHARED_LITERALS = new Set([
   // Tipos de aviso del contrato: la app pinta su texto e icono por tipo.
   "invitation_declined",
   "organizer_changed",
+  "payment_reminder",
+  // Código de error del contrato que la app traduce a «Otra persona acaba de ocupar esa ficha».
+  "GUEST_ALREADY_CLAIMED",
   // Títulos de los documentos legales: vienen del contrato (`@app/contracts`) y de `es.json`.
   "Política de privacidad",
   "Soy mayor de 18 años",

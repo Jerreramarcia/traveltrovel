@@ -429,7 +429,7 @@ const HOUR_MS = 3_600_000;
 
 /**
  * Avisos de ejemplo (boceto 39, solo con avisos del grupo): dos sin leer de Kioto y otros ya
- * leídos, uno de un viaje eliminado (no lleva a ningún sitio).
+ * leídos (con los avisos de gastos y de una ficha ocupada), uno de un viaje eliminado (no lleva a ningún sitio).
  */
 export function fixtureNotifications(now: Date = new Date()): AppNotification[] {
   const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
@@ -458,6 +458,43 @@ export function fixtureNotifications(now: Date = new Date()): AppNotification[] 
       type: "invitation_declined",
       actorName: "Carlos",
       createdAt: ago(DAY_MS),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(7),
+      type: "expense_added",
+      actorName: "Ana",
+      detail: {
+        text: "Cena en Pontocho",
+        amount: { amountMinor: 3500, currency: "EUR" },
+        count: 1,
+        subjectName: null,
+      },
+      createdAt: ago(DAY_MS + 2 * 60_000),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(8),
+      type: "payment_reminder",
+      actorName: "Luis",
+      detail: {
+        text: null,
+        amount: { amountMinor: 913, currency: "EUR" },
+        count: null,
+        subjectName: "Luis",
+      },
+      createdAt: ago(DAY_MS + 30 * 60_000),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(9),
+      type: "guest_claimed",
+      actorName: "Marta",
+      detail: { text: null, amount: null, count: null, subjectName: "Luis" },
+      createdAt: ago(DAY_MS + 45 * 60_000),
       read: true,
     },
     {

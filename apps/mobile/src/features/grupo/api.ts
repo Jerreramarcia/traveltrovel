@@ -90,6 +90,18 @@ export const removeGuest = async (tripId: string, participantId: string) =>
       }),
   );
 
+/**
+ * Solo el organizador. La cuenta sigue en el viaje como persona nueva, sin gastos; la ficha sin
+ * cuenta vuelve con los suyos.
+ */
+export const undoClaim = async (tripId: string, participantId: string) =>
+  await guarded(
+    async () =>
+      await getApiClient().POST("/v1/viajes/{tripId}/viajeros/{participantId}/deshacer-union", {
+        params: { path: { tripId, participantId } },
+      }),
+  );
+
 export const changeRole = async (tripId: string, participantId: string, role: InvitableRole) =>
   await guarded(
     async () =>
@@ -110,9 +122,27 @@ export const getInvitationPreview = async (token: string) =>
     async () => await getApiClient().GET("/v1/invitaciones/{token}", tokenParams(token)),
   );
 
-export const acceptInvitation = async (token: string) =>
+export type ClaimableGuests = Json<
+  paths["/v1/invitaciones/{token}/sin-cuenta"]["get"]["responses"][200]
+>;
+
+/** Pide sesión. 410 `INVITATION_EXPIRED` si la invitación ya no vale. */
+export const listClaimableGuests = async (token: string) =>
   await guarded(
-    async () => await getApiClient().POST("/v1/invitaciones/{token}/aceptar", tokenParams(token)),
+    async () => await getApiClient().GET("/v1/invitaciones/{token}/sin-cuenta", tokenParams(token)),
+  );
+
+/**
+ * Sin `claimGuestId` te unes como persona nueva (sin cuerpo); con él, ocupas esa ficha sin
+ * cuenta y heredas sus gastos. 409 `GUEST_ALREADY_CLAIMED` si otra persona la ocupó antes.
+ */
+export const acceptInvitation = async (token: string, claimGuestId?: string) =>
+  await guarded(
+    async () =>
+      await getApiClient().POST("/v1/invitaciones/{token}/aceptar", {
+        ...tokenParams(token),
+        ...(claimGuestId === undefined ? {} : { body: { claimGuestId } }),
+      }),
   );
 
 export const declineInvitation = async (token: string) =>

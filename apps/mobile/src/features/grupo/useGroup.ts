@@ -17,6 +17,7 @@ import {
   type InvitationList,
   type InvitationPreview,
   leaveTrip,
+  listClaimableGuests,
   type LeaveTrip,
   listInvitations,
   listTravelers,
@@ -25,6 +26,7 @@ import {
   regenerateInvitationLink,
   removeGuest,
   type Travelers,
+  undoClaim,
 } from "./api";
 
 /** Claves de la caché del grupo de un viaje. */
@@ -149,7 +151,16 @@ export function useRemoveGuest(tripId: string) {
   return useGroupMutation(tripId, call, TRAVELERS);
 }
 
-/** El organizador cambia el rol de un miembro con cuenta entre Viajero y Solo ver. */
+/** El organizador devuelve a una persona su ficha sin cuenta: se recargan los viajeros. */
+export function useUndoClaim(tripId: string) {
+  const call = useCallback(
+    async (participantId: string) => await undoClaim(tripId, participantId),
+    [tripId],
+  );
+  return useGroupMutation(tripId, call, TRAVELERS);
+}
+
+/** El organizador cambia el rol de un miembro con cuenta: Viajero, Solo gastos o Solo ver. */
 export function useChangeRole(tripId: string) {
   const call = useCallback(
     async (participantId: string, role: InvitableRole) =>
@@ -171,16 +182,21 @@ export function useInvitationPreview(
   });
 }
 
+/** Fichas sin cuenta que puedes ocupar al unirte (pide sesión). Sin caché: cada vez, al día. */
+export function useClaimableGuests() {
+  return listClaimableGuests;
+}
+
 /**
- * Acepta la invitación; si va bien, la lista de viajes se recarga con el viaje nuevo y se olvida la
+ * Acepta la invitación (con `claimGuestId`, ocupando esa ficha); si va bien, la lista de viajes se recarga con el viaje nuevo y se olvida la
  * vista previa (al reabrir el enlace no sale como vigente). Se quita, no se invalida: invalidarla
  * la pediría otra vez con la pantalla aún abierta.
  */
 export function useAcceptInvitation() {
   const queryClient = useQueryClient();
   return useCallback(
-    async (token: string) => {
-      const result = await acceptInvitation(token);
+    async (token: string, claimGuestId?: string) => {
+      const result = await acceptInvitation(token, claimGuestId);
       if (result.ok) {
         queryClient.removeQueries({ queryKey: invitationPreviewQueryKey(token) });
         await queryClient.invalidateQueries({ queryKey: tripsQueryKey });

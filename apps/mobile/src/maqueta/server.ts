@@ -382,7 +382,7 @@ export function createMaquetaServer(
   });
   const textOf = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
   const asRole = (value: unknown): Invitation["role"] =>
-    value === "viewer" ? "viewer" : "traveler";
+    value === "viewer" || value === "spender" ? value : "traveler";
 
   route("GET /v1/viajes/:tripId/viajeros", ({ params }) =>
     tripOr404(params["tripId"], (trip) => {
@@ -516,8 +516,28 @@ export function createMaquetaServer(
       }),
     ),
   );
-  route("POST /v1/invitaciones/:token/aceptar", ({ params }) =>
-    receivedOr(params["token"], (trip) => json(200, { tripId: trip.id })),
+  // Las personas sin cuenta de Kioto se pueden ocupar; ocupar una la quita de la lista.
+  route("GET /v1/invitaciones/:token/sin-cuenta", ({ params }) =>
+    receivedOr(params["token"], (trip) =>
+      json(200, {
+        guests: groupOf(trip)
+          .members.filter((m) => m.role === "guest")
+          .map((m) => ({ id: m.participantId, displayName: m.name })),
+      }),
+    ),
+  );
+  route("POST /v1/invitaciones/:token/aceptar", ({ params, body }) =>
+    receivedOr(params["token"], (trip) => {
+      const group = groupOf(trip);
+      const claimed = body["claimGuestId"];
+      if (typeof claimed === "string") {
+        if (!group.members.some((m) => m.participantId === claimed && m.role === "guest")) {
+          return errorResponse(409, "GUEST_ALREADY_CLAIMED");
+        }
+        group.members = group.members.filter((m) => m.participantId !== claimed);
+      }
+      return json(200, { tripId: trip.id });
+    }),
   );
   route("POST /v1/invitaciones/:token/rechazar", ({ params }) =>
     receivedOr(params["token"], () => json(204)),

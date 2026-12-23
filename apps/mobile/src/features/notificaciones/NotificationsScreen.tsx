@@ -1,3 +1,4 @@
+import { formatMoney } from "@app/shared";
 import {
   borderWidth,
   colors,
@@ -134,7 +135,7 @@ export function NotificationsScreen() {
                 tripId === null
                   ? undefined
                   : () => {
-                      router.push(`/viajes/${tripId}`);
+                      router.push(`/viajes/${tripId}${targetScreen(item)}`);
                     }
               }
             />
@@ -171,6 +172,20 @@ function targetTrip(notification: AppNotification): string | null {
   return notification.type === "trip_deleted" ? null : notification.tripId;
 }
 
+/** Pantalla del viaje a la que lleva cada tipo: Gastos, Saldos o Viajeros; el resto, el viaje. */
+function targetScreen(notification: AppNotification): string {
+  switch (notification.type) {
+    case "expense_added":
+      return "/gastos";
+    case "payment_reminder":
+      return "/saldos";
+    case "guest_claimed":
+      return "/viajeros";
+    default:
+      return "";
+  }
+}
+
 /** Texto del aviso según su tipo; sin persona conocida, «Alguien». */
 export function notificationText(t: TFunction, notification: AppNotification): string {
   const values = {
@@ -184,6 +199,29 @@ export function notificationText(t: TFunction, notification: AppNotification): s
           ...values,
           role: t(`notificaciones.roles.${notification.role}`),
         });
+  }
+  const { detail } = notification;
+  if (notification.type === "expense_added") {
+    if ((detail?.count ?? 1) > 1) {
+      return t("notificaciones.expenseMany", { ...values, count: detail?.count });
+    }
+    return detail?.text != null && detail.amount !== null
+      ? t("notificaciones.expenseOne", {
+          ...values,
+          text: detail.text,
+          amount: formatMoney(detail.amount),
+        })
+      : t("notificaciones.expenseOneBare", values);
+  }
+  if (notification.type === "payment_reminder" && detail?.amount != null) {
+    const amount = formatMoney(detail.amount);
+    // Quien lo manda es quien cobra, o lo manda otra persona del grupo en su nombre.
+    return detail.subjectName === null || detail.subjectName === notification.actorName
+      ? t("notificaciones.reminderCreditor", { ...values, amount })
+      : t("notificaciones.reminderOther", { ...values, amount, creditor: detail.subjectName });
+  }
+  if (notification.type === "guest_claimed" && detail?.subjectName != null) {
+    return t("notificaciones.guestClaimed", { ...values, guest: detail.subjectName });
   }
   return t(`notificaciones.items.${notification.type}`, values);
 }
@@ -199,8 +237,8 @@ const LOOK: Record<NotificationType, { icon: IconName; tone: Tone }> = {
   plan_changed: { icon: "pencil", tone: "accent" },
   trip_deleted: { icon: "trash", tone: "danger" },
   invitation_declined: { icon: "user", tone: "danger" },
-  expense_added: { icon: "pencil", tone: "accent" },
-  payment_reminder: { icon: "star", tone: "accent" },
+  expense_added: { icon: "wallet", tone: "accent" },
+  payment_reminder: { icon: "euro", tone: "accent" },
   guest_claimed: { icon: "user-plus", tone: "accent" },
 };
 

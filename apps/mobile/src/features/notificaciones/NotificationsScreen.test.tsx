@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { refocus } from "../../lib/focusEffectMock";
 import "../../lib/i18n";
 import { installFakeApi, pullToRefresh, reply, type RecordedCall } from "../../lib/testing";
+import type { AppNotification } from "./api";
 import { NotificationsScreen } from "./NotificationsScreen";
 import {
   KIOTO_ID,
@@ -341,5 +342,83 @@ describe("NotificationsScreen", () => {
     await waitFor(() => {
       expect(callsTo(calls, listRoute)).toHaveLength(2);
     });
+  });
+});
+
+describe("NotificationsScreen · avisos de gastos y fichas", () => {
+  const eur = (amountMinor: number) => ({ amountMinor, currency: "EUR" as const });
+  const detail = (over: Partial<NonNullable<AppNotification["detail"]>>) => ({
+    text: null,
+    amount: null,
+    count: null,
+    subjectName: null,
+    ...over,
+  });
+  const serveOne = (notification: AppNotification) =>
+    installFakeApi({
+      [listRoute]: () => reply(200, pageFixture([notification])),
+      [readRoute]: () => reply(204),
+    });
+
+  it("expense_added with one expense says what and how much, and opens Gastos", async () => {
+    serveOne(
+      notificationFixture({
+        type: "expense_added",
+        detail: detail({ text: "Cena", amount: eur(6000), count: 1 }),
+      }),
+    );
+    await renderApp(<NotificationsScreen />);
+    await fireEvent.press(
+      await screen.findByRole("button", { name: /Ana añadió un gasto: Cena · 60,00 €/ }),
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${KIOTO_ID}/gastos`);
+  });
+
+  it("expense_added grouped says how many", async () => {
+    serveOne(notificationFixture({ type: "expense_added", detail: detail({ count: 3 }) }));
+    await renderApp(<NotificationsScreen />);
+    expect(await screen.findByText("Ana añadió 3 gastos")).toBeTruthy();
+  });
+
+  it("payment_reminder from the creditor says «le debes» and opens Saldos", async () => {
+    serveOne(
+      notificationFixture({
+        type: "payment_reminder",
+        actorName: "Luis",
+        detail: detail({ amount: eur(913), subjectName: "Luis" }),
+      }),
+    );
+    await renderApp(<NotificationsScreen />);
+    await fireEvent.press(
+      await screen.findByRole("button", { name: /Luis te recuerda que le debes 9,13 €/ }),
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${KIOTO_ID}/saldos`);
+  });
+
+  it("payment_reminder sent by someone else names who is owed", async () => {
+    serveOne(
+      notificationFixture({
+        type: "payment_reminder",
+        actorName: "Marta",
+        detail: detail({ amount: eur(913), subjectName: "Luis" }),
+      }),
+    );
+    await renderApp(<NotificationsScreen />);
+    expect(await screen.findByText("Marta te recuerda que debes 9,13 € a Luis")).toBeTruthy();
+  });
+
+  it("guest_claimed says who joined as whom and opens Viajeros", async () => {
+    serveOne(
+      notificationFixture({
+        type: "guest_claimed",
+        actorName: "Luis",
+        detail: detail({ subjectName: "Luis" }),
+      }),
+    );
+    await renderApp(<NotificationsScreen />);
+    await fireEvent.press(
+      await screen.findByRole("button", { name: /Luis se unió como Luis \(sin cuenta\)/ }),
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${KIOTO_ID}/viajeros`);
   });
 });

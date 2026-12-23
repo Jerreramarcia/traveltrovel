@@ -7,12 +7,15 @@ import { installFakeApi, pullToRefresh, reply, type RecordedCall } from "../../l
 import {
   ANA_ID,
   ana,
+  claimed,
+  CLAIMED_ID,
   CARLOS_INVITATION_ID,
   CARLOS_URL,
   invitationFixture,
   invitationsFixture,
   LINK_URL,
   LUIS_ID,
+  me,
   renderApp,
   travelersFixture,
   TRIP_ID,
@@ -77,8 +80,8 @@ describe("TravelersScreen · enlace general", () => {
     expect(screen.getByText("Tú · Juanma Herrera")).toBeTruthy();
     expect(screen.getByText("Luis · Sin cuenta")).toBeTruthy();
     expect(screen.getByText("Pendiente de aceptar")).toBeTruthy();
-    // El rol «Solo gastos» del boceto es de otra fase.
-    expect(screen.queryByText("Solo gastos")).toBeNull();
+    expect(screen.getByRole("button", { name: "Solo gastos" })).toBeTruthy();
+    expect(screen.getByText("Viajero: ve y edita el plan.")).toBeTruthy();
   });
 
   it("«Copiar» copies the link URL", async () => {
@@ -186,6 +189,28 @@ describe("TravelersScreen · roles y personas sin cuenta", () => {
     await waitFor(() => {
       expect(callsTo(calls, removeRoute)).toHaveLength(1);
     });
+  });
+
+  it("the organizer can make a member «Solo gastos»", async () => {
+    const roleRoute = `PATCH ${base}/viajeros/${ANA_ID}`;
+    const { calls } = await renderScreen({
+      [roleRoute]: () => reply(200, { ...ana, role: "spender" }),
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Cambiar el rol de Ana" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Solo gastos para Ana" }));
+    await waitFor(() => {
+      expect(callsTo(calls, roleRoute)[0]?.body).toEqual({ role: "spender" });
+    });
+  });
+
+  it("a «Solo gastos» member shows its label and can be changed", async () => {
+    await renderScreen({
+      [travelersRoute]: () =>
+        reply(200, travelersFixture({ members: [me, { ...ana, role: "spender" }] })),
+    });
+    // Una vez en la lista y otra en el selector de rol del enlace.
+    expect(await screen.findAllByText("Solo gastos")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Cambiar el rol de Ana" })).toBeTruthy();
   });
 
   it("nobody can change their own role nor the organizer's", async () => {
@@ -298,5 +323,56 @@ describe("TravelersScreen · fallos y estados", () => {
       .getAllByText(/^(Ana|Carlos|Luis · Sin cuenta)$/)
       .map((node) => node.props.children as string);
     expect(names).toEqual(["Ana", "Carlos", "Luis · Sin cuenta"]);
+  });
+});
+
+describe("TravelersScreen · unión de una ficha sin cuenta", () => {
+  const undoRoute = `POST ${base}/viajeros/${CLAIMED_ID}/deshacer-union`;
+  const withClaimed = {
+    [travelersRoute]: () => reply(200, travelersFixture({ members: [me, claimed] })),
+  };
+
+  it("the organizer sees where the person joined from and can undo it after confirming", async () => {
+    const { calls } = await renderScreen({
+      ...withClaimed,
+      [undoRoute]: () => reply(200, { ...claimed, claimedFromName: null }),
+    });
+    expect(await screen.findByText("Se unió como Luis (sin cuenta)")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Deshacer la unión de Marta" }));
+    // Pide confirmación y explica qué pasa con la persona y con la ficha.
+    expect(callsTo(calls, undoRoute)).toHaveLength(0);
+    expect(
+      screen.getByText(
+        "Marta seguirá en el viaje como persona nueva, sin gastos. La ficha de Luis volverá con los suyos.",
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Sí, deshacer" }));
+    await waitFor(() => {
+      expect(callsTo(calls, undoRoute)).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(callsTo(calls, travelersRoute).length).toBeGreaterThan(1);
+    });
+  });
+
+  it("the confirmation can be dismissed without undoing", async () => {
+    const { calls } = await renderScreen(withClaimed);
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Deshacer la unión de Marta" }),
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "No, dejarlo así" }));
+    expect(screen.queryByRole("button", { name: "Sí, deshacer" })).toBeNull();
+    expect(callsTo(calls, undoRoute)).toHaveLength(0);
+  });
+
+  it("only the organizer sees «Deshacer»", async () => {
+    serve({
+      [tripRoute]: () => reply(200, tripFixture({ myRole: "traveler" })),
+      ...withClaimed,
+    });
+    await renderApp(<TravelersScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Marta")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Deshacer/ })).toBeNull();
+    expect(screen.queryByText(/Se unió como/)).toBeNull();
   });
 });

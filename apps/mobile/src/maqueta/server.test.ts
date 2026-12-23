@@ -56,6 +56,9 @@ const TravelerSchema = contract("Traveler");
 const InvitationListSchema = contract("InvitationList");
 const InvitationPreviewSchema = contract("InvitationPreview");
 const AcceptedInvitationSchema = contract("AcceptedInvitation");
+const ClaimableGuestsSchema = contract("ClaimableGuests") as z.ZodType<{
+  guests: { id: string; displayName: string }[];
+}>;
 const ExpenseSchema = contract("Expense") as z.ZodType<{
   id: string;
   description: string;
@@ -319,6 +322,30 @@ describe("maqueta", () => {
     expect(AcceptedInvitationSchema.parse(await accepted.json())).toEqual({
       tripId: TRIP_IDS.kioto,
     });
+    const claimable = ClaimableGuestsSchema.parse(
+      await (
+        await call(fetch, "GET", `/v1/invitaciones/${INVITATION_TOKENS.valida}/sin-cuenta`)
+      ).json(),
+    );
+    expect(claimable.guests.map((g) => g.displayName)).toEqual(["Luis"]);
+    const claim = { claimGuestId: PARTICIPANT_IDS.luis };
+    const claimedOnce = await call(
+      fetch,
+      "POST",
+      `/v1/invitaciones/${INVITATION_TOKENS.valida}/aceptar`,
+      claim,
+    );
+    expect(claimedOnce.status).toBe(200);
+    const claimedTwice = await call(
+      fetch,
+      "POST",
+      `/v1/invitaciones/${INVITATION_TOKENS.valida}/aceptar`,
+      claim,
+    );
+    expect(claimedTwice.status).toBe(409);
+    expect(ErrorResponseSchema.parse(await claimedTwice.json()).error.code).toBe(
+      "GUEST_ALREADY_CLAIMED",
+    );
     const expired = await call(fetch, "GET", `/v1/invitaciones/${INVITATION_TOKENS.caducada}`);
     expect(expired.status).toBe(410);
     expect(ErrorResponseSchema.parse(await expired.json()).error.code).toBe("INVITATION_EXPIRED");

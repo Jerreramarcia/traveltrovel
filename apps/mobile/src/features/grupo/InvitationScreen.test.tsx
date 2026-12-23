@@ -33,6 +33,15 @@ const TOKEN = "Ab3_dE-fGh1JkLmNoPqRsT";
 const previewRoute = `GET /v1/invitaciones/${TOKEN}`;
 const acceptRoute = `POST /v1/invitaciones/${TOKEN}/aceptar`;
 const declineRoute = `POST /v1/invitaciones/${TOKEN}/rechazar`;
+const guestsRoute = `GET /v1/invitaciones/${TOKEN}/sin-cuenta`;
+const LUIS = "0190a000-0000-7000-8000-0000000000e3";
+const MARTA = "0190a000-0000-7000-8000-0000000000e4";
+const twoGuests = {
+  guests: [
+    { id: LUIS, displayName: "Luis" },
+    { id: MARTA, displayName: "Marta" },
+  ],
+};
 
 const preview = {
   kind: "link",
@@ -45,6 +54,7 @@ const preview = {
 function serve(overrides: Record<string, () => Response> = {}) {
   return installFakeApi({
     [previewRoute]: () => reply(200, preview),
+    [guestsRoute]: () => reply(200, { guests: [] }),
     [acceptRoute]: () => reply(200, { tripId: TRIP_ID }),
     [declineRoute]: () => reply(204),
     ...overrides,
@@ -158,5 +168,97 @@ describe("InvitationScreen con sesión", () => {
     await renderApp(<InvitationScreen token={TOKEN} />);
     expect(await screen.findByText("Te invita Ana")).toBeTruthy();
     expect(calls.filter((c) => c.key === acceptRoute)).toHaveLength(0);
+  });
+});
+
+describe("InvitationScreen · ¿Eres alguno de estos?", () => {
+  it("shows the two guests and «No, soy nuevo» before accepting", async () => {
+    const calls = serve({ [guestsRoute]: () => reply(200, twoGuests) });
+    await renderApp(<InvitationScreen token={TOKEN} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Unirme al viaje" }));
+    expect(await screen.findByText("¿Eres alguno de estos?")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Luis" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Marta" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "No, soy nuevo" })).toBeTruthy();
+    expect(calls.filter((c) => c.key === acceptRoute)).toHaveLength(0);
+  });
+
+  it("choosing «Luis» accepts with claimGuestId", async () => {
+    const calls = serve({ [guestsRoute]: () => reply(200, twoGuests) });
+    await renderApp(<InvitationScreen token={TOKEN} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Unirme al viaje" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Luis" }));
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/unido`);
+    });
+    expect(calls.filter((c) => c.key === acceptRoute).map((c) => c.body)).toEqual([
+      { claimGuestId: LUIS },
+    ]);
+  });
+
+  it("«No, soy nuevo» accepts without claimGuestId", async () => {
+    const calls = serve({ [guestsRoute]: () => reply(200, twoGuests) });
+    await renderApp(<InvitationScreen token={TOKEN} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Unirme al viaje" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "No, soy nuevo" }));
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/unido`);
+    });
+    const accepts = calls.filter((c) => c.key === acceptRoute);
+    expect(accepts).toHaveLength(1);
+    expect(accepts[0]?.body).toBeUndefined();
+  });
+
+  it("has no step when there are no guests without an account", async () => {
+    const calls = serve();
+    await renderApp(<InvitationScreen token={TOKEN} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Unirme al viaje" }));
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/unido`);
+    });
+    expect(screen.queryByText("¿Eres alguno de estos?")).toBeNull();
+    expect(calls.filter((c) => c.key === guestsRoute)).toHaveLength(1);
+  });
+
+  it("coming back from creating an account shows the step before joining", async () => {
+    const calls = serve({ [guestsRoute]: () => reply(200, twoGuests) });
+    setPendingJoin(TOKEN);
+    await renderApp(<InvitationScreen token={TOKEN} />);
+    expect(await screen.findByText("¿Eres alguno de estos?")).toBeTruthy();
+    expect(calls.filter((c) => c.key === acceptRoute)).toHaveLength(0);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it("says so when someone took that sheet first and lets you choose again", async () => {
+    let taken = false;
+    const calls = serve({
+      [guestsRoute]: () =>
+        reply(200, taken ? { guests: [{ id: MARTA, displayName: "Marta" }] } : twoGuests),
+      [acceptRoute]: () => {
+        taken = true;
+        return apiError(409, "GUEST_ALREADY_CLAIMED");
+      },
+    });
+    await renderApp(<InvitationScreen token={TOKEN} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Unirme al viaje" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Luis" }));
+    expect(
+      await screen.findByText(
+        "Otra persona acaba de ocupar esa ficha. Elige otra o continúa como nueva.",
+      ),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Luis" })).toBeNull();
+    });
+    expect(screen.getByRole("button", { name: "Marta" })).toBeTruthy();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(calls.filter((c) => c.key === acceptRoute)).toHaveLength(1);
+  });
+
+  it("shows «caducada» when the guests lookup answers 410", async () => {
+    serve({ [guestsRoute]: () => apiError(410, "INVITATION_EXPIRED") });
+    await renderApp(<InvitationScreen token={TOKEN} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Unirme al viaje" }));
+    expect(await screen.findByText("Esta invitación ha caducado")).toBeTruthy();
   });
 });
