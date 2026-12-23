@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useSession } from "../../identidad";
 import { type OutboxEntry, peekOutbox, readOutbox, subscribeOutbox } from "./outbox";
 
@@ -28,4 +28,13 @@ export function useOutbox(profileId: string | null): OutboxEntry[] {
 export function useUnsentChanges(): number {
   const entries = useOutbox(useProfileId());
   return entries.filter((entry) => entry.review?.reason !== "duplicate").length;
+}
+
+/** Cambios del viaje que esperan a que la persona decida («Cambios por revisar»), en orden. */
+export function useReviewEntries(tripId: string): OutboxEntry[] {
+  const entries = useOutbox(useProfileId());
+  return useMemo(
+    () => entries.filter((entry) => entry.tripId === tripId && entry.status === "review"),
+    [entries, tripId],
+  );
 }

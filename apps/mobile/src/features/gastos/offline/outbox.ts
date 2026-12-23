@@ -268,6 +268,53 @@ export function removeOutboxEntry(profileId: string, seq: number): Promise<void>
 }
 
 /**
+ * Devuelve a la cola una entrada por revisar (la persona decidió seguir adelante): pendiente, sin
+ * su motivo ni sus fallos. `baseVersion` cambia la versión sobre la que se envía.
+ */
+export function requeueReview(
+  profileId: string,
+  seq: number,
+  patch: { baseVersion?: number } = {},
+): Promise<void> {
+  return edit(profileId, ({ entries }) =>
+    entries.some((entry) => entry.seq === seq)
+      ? entries.map((entry) => {
+          if (entry.seq !== seq) return entry;
+          const next: OutboxEntry = { ...entry, ...patch, status: "pending" };
+          delete next.review;
+          delete next.failures;
+          return next;
+        })
+      : null,
+  );
+}
+
+/**
+ * Descarta una entrada por revisar. Con `dependents` (lo normal) también lo que se encoló después
+ * para el mismo gasto o pago: depende de ella y, sin ella, solo acabaría rechazado (404).
+ */
+export function discardReview(
+  profileId: string,
+  seq: number,
+  { dependents = true }: { dependents?: boolean } = {},
+): Promise<void> {
+  return edit(profileId, ({ entries }) => {
+    const target = entries.find((entry) => entry.seq === seq);
+    if (target === undefined) return null;
+    return entries.filter(
+      (entry) =>
+        entry.seq !== seq &&
+        !(
+          dependents &&
+          entry.seq > seq &&
+          entry.tripId === target.tripId &&
+          entry.targetId === target.targetId
+        ),
+    );
+  });
+}
+
+/**
  * La siguiente entrada que enviar (la de menor `seq` sin revisión pendiente), ya marcada como
  * `sending` para que ningún cambio nuevo se junte con ella mientras viaja. Null si no queda nada.
  */

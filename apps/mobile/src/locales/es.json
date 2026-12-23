@@ -814,6 +814,53 @@
       "error": "No pudimos eliminar el gasto. Inténtalo de nuevo.",
       "changed": "Otra persona cambió este gasto. Lo tienes en «Cambios por revisar» para decidir si lo borras igualmente."
     },
+    "review": {
+      "title": "Cambios por revisar",
+      "row": "Cambios por revisar · {{count}}",
+      "lead": "Cambios que hiciste sin conexión y que el servidor no aceptó tal cual. Tú decides qué hacer con cada uno.",
+      "empty": "No queda nada por revisar.",
+      "entry": {
+        "createExpense": "Gasto nuevo · {{description}}, {{amount}}",
+        "updateExpense": "Cambio en {{description}}",
+        "deleteExpense": "Borrar {{description}}",
+        "recordSettlement": "Pago de {{amount}}",
+        "undoSettlement": "Deshacer un pago",
+        "unknownExpense": "un gasto"
+      },
+      "duplicate": {
+        "expense": "{{name}} ya apuntó {{description}}, {{amount}}. ¿Es el mismo?",
+        "payment": "{{name}} ya registró un pago de {{amount}}. ¿Es el mismo?",
+        "unknown": "Puede que ya estuviera apuntado. ¿Es el mismo?",
+        "deleteMine": "Borrar el mío",
+        "different": "Son distintos"
+      },
+      "changed": {
+        "update": "Otra persona cambió este gasto mientras lo editabas.",
+        "mine": "Tu versión: {{description}} · {{amount}}",
+        "theirs": "Su versión: {{description}} · {{amount}}",
+        "keepMine": "Quedarme la mía",
+        "keepTheirs": "Quedarme la suya",
+        "delete": "Otra persona cambió este gasto antes de que lo borraras. Ahora es: {{description}} · {{amount}}.",
+        "deleteAnyway": "Borrarlo igualmente",
+        "keep": "Mantenerlo"
+      },
+      "deleted": {
+        "by": "{{name}} lo borró.",
+        "byUnknown": "Otra persona lo borró.",
+        "alreadyGone": "Este gasto ya no existe.",
+        "recreate": "Volver a crearlo con tus cambios"
+      },
+      "rejected": {
+        "forbidden": "Ya no puedes editar gastos en este viaje",
+        "notFound": "El viaje ya no existe",
+        "idConflict": "Este cambio choca con otro ya guardado y no se puede enviar.",
+        "rates": "El tipo de cambio de ese día aún no está disponible. Puedes reintentarlo más tarde o editar el importe cobrado.",
+        "transient": "El servidor no respondió tras varios intentos. Puedes reintentarlo.",
+        "other": "El servidor no aceptó este cambio."
+      },
+      "retry": "Reintentar",
+      "discard": "Descartar"
+    },
     "help": {
       "title": "Gastos y saldos",
       "addTitle": "Añadir un gasto",

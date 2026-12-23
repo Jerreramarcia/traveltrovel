@@ -5,7 +5,9 @@ import {
   forgetOutboxMemory,
   type NewOutboxEntry,
   outboxKey,
+  discardReview,
   readOutbox,
+  requeueReview,
   updateOutboxEntry,
 } from "./outbox";
 
@@ -228,5 +230,55 @@ describe("almacén que falla", () => {
     expect(await readOutbox(ME)).toHaveLength(1);
     forgetOutboxMemory();
     expect(await readOutbox(ME)).toHaveLength(1);
+  });
+});
+
+describe("revisar: volver a la cola o descartar", () => {
+  const OTHER_EXPENSE = "0190a000-0000-7000-8000-0000000000ca";
+  const shape = async () =>
+    (await readOutbox(ME)).map((entry) => [entry.seq, entry.kind, entry.status, entry.targetId]);
+
+  it("requeueReview deja la entrada pendiente, sin su revisión ni sus fallos, con la versión nueva", async () => {
+    await enqueue(ME, update("Cena", 1));
+    await updateOutboxEntry(ME, 1, {
+      status: "review",
+      failures: 5,
+      review: { reason: "rejected", status: 503, code: "X" },
+    });
+    await requeueReview(ME, 1, { baseVersion: 4 });
+    const [entry] = await readOutbox(ME);
+    expect(entry).toMatchObject({ status: "pending", baseVersion: 4 });
+    expect(entry).not.toHaveProperty("review");
+    expect(entry).not.toHaveProperty("failures");
+  });
+
+  it("discardReview quita la entrada y lo que se encoló después para el mismo gasto", async () => {
+    await enqueue(ME, create("Cena"));
+    await enqueue(ME, { ...create("Taxi"), targetId: OTHER_EXPENSE });
+    await updateOutboxEntry(ME, 1, {
+      status: "review",
+      review: { reason: "rejected", status: 403, code: "FORBIDDEN" },
+    });
+    // Después de pasar a revisión ya no se junta: va detrás, como un cambio más del mismo gasto.
+    await enqueue(ME, update("Cena en Gion", 1));
+    await enqueue(ME, remove(1));
+    expect((await shape()).map((row) => row[1])).toEqual([
+      "createExpense",
+      "createExpense",
+      "deleteExpense",
+    ]);
+    await discardReview(ME, 1);
+    expect(await shape()).toEqual([[2, "createExpense", "pending", OTHER_EXPENSE]]);
+  });
+
+  it("discardReview sin dependientes solo quita esa entrada", async () => {
+    await enqueue(ME, create("Cena"));
+    await updateOutboxEntry(ME, 1, {
+      status: "review",
+      review: { reason: "duplicate", otherIds: [OTHER_EXPENSE] },
+    });
+    await enqueue(ME, update("Cena en Gion", 2));
+    await discardReview(ME, 1, { dependents: false });
+    expect(await shape()).toEqual([[2, "updateExpense", "pending", EXPENSE]]);
   });
 });
