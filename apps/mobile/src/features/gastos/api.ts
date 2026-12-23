@@ -86,6 +86,9 @@ export const remindDebt = async (tripId: string, body: ReminderInput) =>
 export type ExpenseInput = NonNullable<
   paths["/v1/viajes/{tripId}/gastos"]["post"]["requestBody"]
 >["content"]["application/json"];
+export type ExpenseUpdateInput = NonNullable<
+  paths["/v1/viajes/{tripId}/gastos/{expenseId}"]["put"]["requestBody"]
+>["content"]["application/json"];
 /** Lo leído de un ticket: precarga el formulario de gasto. */
 export type ReceiptReading = Json<paths["/v1/viajes/{tripId}/tickets"]["post"]["responses"][200]>;
 
@@ -109,7 +112,9 @@ export const createExpense = async (tripId: string, body: ExpenseInput) =>
       await getApiClient().POST("/v1/viajes/{tripId}/gastos", { ...tripParams(tripId), body }),
   );
 
-export const updateExpense = async (tripId: string, expenseId: string, body: ExpenseInput) =>
+/** Con `baseVersion`: 409 `EXPENSE_CHANGED` (con `details.current`) si otra persona lo cambió; 410
+ * `EXPENSE_DELETED` (con `details.deletedBy`) si lo borró. */
+export const updateExpense = async (tripId: string, expenseId: string, body: ExpenseUpdateInput) =>
   await guarded(
     async () =>
       await getApiClient().PUT("/v1/viajes/{tripId}/gastos/{expenseId}", {
@@ -118,13 +123,16 @@ export const updateExpense = async (tripId: string, expenseId: string, body: Exp
       }),
   );
 
-export const deleteExpense = async (tripId: string, expenseId: string) =>
+/** Como editar: 409 `EXPENSE_CHANGED` o 410 `EXPENSE_DELETED` si no coincide `baseVersion`. */
+export const deleteExpense = async (tripId: string, expenseId: string, baseVersion?: number) =>
   await guarded<undefined>(
     async () =>
-      await getApiClient().DELETE(
-        "/v1/viajes/{tripId}/gastos/{expenseId}",
-        expenseParams(tripId, expenseId),
-      ),
+      await getApiClient().DELETE("/v1/viajes/{tripId}/gastos/{expenseId}", {
+        params: {
+          path: { tripId, expenseId },
+          ...(baseVersion === undefined ? {} : { query: { baseVersion } }),
+        },
+      }),
   );
 
 export type ReceiptInput = NonNullable<

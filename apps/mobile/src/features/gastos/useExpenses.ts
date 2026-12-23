@@ -1,15 +1,12 @@
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import type { ApiResult } from "../../lib/apiResult";
+import { useTravelers } from "../grupo";
 import { useSession } from "../identidad";
-import type { OfflineTripPrefetch } from "../sinconexion";
-import { ApiFailure } from "../viajes";
+import { getNetwork, type OfflineTripPrefetch } from "../sinconexion";
+import { ApiFailure, uuidv7 } from "../viajes";
 import {
   type Balances,
-  createExpense,
-  createSettlement,
-  deleteExpense,
-  deleteSettlement,
   type Expense,
   type ExpenseInput,
   type ExpenseList,
@@ -24,8 +21,18 @@ import {
   type ReminderInput,
   type SettlementInput,
   type TripRates,
-  updateExpense,
 } from "./api";
+import { applyPending, type LocalExpense } from "./offline/applyPending";
+import { localBalances, localSummary } from "./offline/localSummary";
+import {
+  addReview,
+  enqueue,
+  type NewOutboxEntry,
+  type OutboxEntry,
+  readOutbox,
+} from "./offline/outbox";
+import { classify, sendEntry, syncOutbox } from "./offline/syncOutbox";
+import { useOutbox, useProfileId } from "./offline/useOutbox";
 
 /** Claves de la caché de los gastos de un viaje. */
 export const expensesSummaryKey = (tripId: string) => ["gastos", tripId, "resumen"] as const;
@@ -59,24 +66,10 @@ const summaryQueryFn = (tripId: string) => async (): Promise<ExpensesSummary> =>
   unwrap(await getExpensesSummary(tripId, deviceTimeZone()));
 const balancesQueryFn = (tripId: string) => async (): Promise<Balances> =>
   unwrap(await getBalances(tripId));
-
-export function useExpensesSummary(tripId: string) {
-  const { status } = useSession();
-  return useQuery({
-    queryKey: expensesSummaryKey(tripId),
-    enabled: status === "signedIn",
-    queryFn: summaryQueryFn(tripId),
-  });
-}
-
-export function useBalances(tripId: string) {
-  const { status } = useSession();
-  return useQuery({
-    queryKey: balancesKey(tripId),
-    enabled: status === "signedIn",
-    queryFn: balancesQueryFn(tripId),
-  });
-}
+const listQueryFn = (tripId: string) => async (): Promise<ExpenseList> =>
+  unwrap(await getExpensesList(tripId));
+const ratesQueryFn = (tripId: string) => async (): Promise<TripRates> =>
+  unwrap(await getTripRates(tripId));
 
 /**
  * Sin conexión: el resumen, la lista entera de gastos, los saldos y los tipos de cambio del viaje.
@@ -91,7 +84,7 @@ export const prefetchExpensesForOffline: OfflineTripPrefetch = async (queryClien
     }),
     queryClient.query({
       queryKey: expensesListKey(tripId),
-      queryFn: async (): Promise<ExpenseList> => unwrap(await getExpensesList(tripId)),
+      queryFn: listQueryFn(tripId),
       staleTime: 0,
     }),
     queryClient.query({
@@ -101,7 +94,7 @@ export const prefetchExpensesForOffline: OfflineTripPrefetch = async (queryClien
     }),
     queryClient.query({
       queryKey: ratesKey(tripId),
-      queryFn: async (): Promise<TripRates> => unwrap(await getTripRates(tripId)),
+      queryFn: ratesQueryFn(tripId),
       staleTime: 0,
     }),
   ]);
@@ -109,79 +102,233 @@ export const prefetchExpensesForOffline: OfflineTripPrefetch = async (queryClien
   if (failed !== undefined) throw failed.reason;
 };
 
+/** Cambios del viaje que aún no están en el servidor y cuentan en lo que se ve (no los de revisar). */
+export function usePendingChanges(tripId: string): OutboxEntry[] {
+  const entries = useOutbox(useProfileId());
+  return useMemo(
+    () => entries.filter((entry) => entry.tripId === tripId && entry.status !== "review"),
+    [entries, tripId],
+  );
+}
+
+type Local = {
+  expenses: LocalExpense[];
+  balances: Balances;
+  summary: ExpensesSummary;
+};
+
+/**
+ * Con cambios sin enviar en el viaje: los gastos, los saldos y el resumen recalculados en el móvil
+ * sobre lo guardado (la lista entera de gastos, los saldos y los tipos de cambio). Null si no hay
+ * cambios o si falta lo guardado (entonces se ve lo último del servidor).
+ */
+function useLocalExpenses(tripId: string): { pending: OutboxEntry[]; local: Local | null } {
+  const { status } = useSession();
+  const pending = usePendingChanges(tripId);
+  const enabled = status === "signedIn" && pending.length > 0;
+  const { data: list } = useQuery({
+    queryKey: expensesListKey(tripId),
+    enabled,
+    queryFn: listQueryFn(tripId),
+  });
+  const { data: saved } = useQuery({
+    queryKey: balancesKey(tripId),
+    enabled,
+    queryFn: balancesQueryFn(tripId),
+  });
+  const { data: rates } = useQuery({
+    queryKey: ratesKey(tripId),
+    enabled,
+    queryFn: ratesQueryFn(tripId),
+  });
+  const { data: travelers } = useTravelers(tripId);
+  const local = useMemo(() => {
+    if (pending.length === 0 || list === undefined || saved === undefined) return null;
+    const me = travelers?.members.find((member) => member.isMe);
+    const applied = applyPending(list.expenses, saved.settlements, pending, {
+      tripCurrency: saved.currency,
+      rates: rates?.currency === saved.currency ? rates.rates : undefined,
+      people: saved.people,
+      me: me === undefined ? undefined : { participantId: me.participantId, name: me.name },
+    });
+    const balances = localBalances(applied.expenses, applied.settlements, saved, me?.participantId);
+    const summary = localSummary(applied.expenses, balances, { meId: me?.participantId });
+    return { expenses: applied.expenses, balances, summary };
+  }, [pending, list, saved, rates, travelers]);
+  return { pending, local };
+}
+
+/**
+ * Resumen de Gastos. Con cambios sin enviar, el recalculado en el móvil; `pendingCount` dice
+ * cuántos (la marca «Provisional»).
+ */
+export function useExpensesSummary(tripId: string) {
+  const { status } = useSession();
+  const query = useQuery({
+    queryKey: expensesSummaryKey(tripId),
+    enabled: status === "signedIn",
+    queryFn: summaryQueryFn(tripId),
+  });
+  const { pending, local } = useLocalExpenses(tripId);
+  return { ...query, data: local?.summary ?? query.data, pendingCount: pending.length };
+}
+
+/** Saldos del viaje. Con cambios sin enviar, provisionales (ver `useExpensesSummary`). */
+export function useBalances(tripId: string) {
+  const { status } = useSession();
+  const query = useQuery({
+    queryKey: balancesKey(tripId),
+    enabled: status === "signedIn",
+    queryFn: balancesQueryFn(tripId),
+  });
+  const { pending, local } = useLocalExpenses(tripId);
+  return { ...query, data: local?.balances ?? query.data, pendingCount: pending.length };
+}
+
+/**
+ * Un gasto. Con cambios sin enviar sobre él, el calculado en el móvil; si no se cargó nunca su
+ * detalle, el de la lista guardada (sin red se puede abrir igual).
+ */
 export function useExpense(tripId: string, expenseId: string) {
   const { status } = useSession();
-  return useQuery({
+  const queryClient = useQueryClient();
+  const query = useQuery({
     queryKey: expenseKey(tripId, expenseId),
     enabled: status === "signedIn",
     queryFn: async (): Promise<Expense> => unwrap(await getExpense(tripId, expenseId)),
   });
-}
-
-/** Ejecuta una llamada y, si va bien, invalida los gastos del viaje. */
-function useExpensesMutation<Args extends unknown[], T>(
-  tripId: string,
-  call: (...args: Args) => Promise<ApiResult<T>>,
-) {
-  const queryClient = useQueryClient();
-  return useCallback(
-    async (...args: Args) => {
-      const result = await call(...args);
-      if (result.ok) await invalidateTripExpenses(queryClient, tripId);
-      return result;
-    },
-    [queryClient, tripId, call],
-  );
-}
-
-export function useCreateExpense(tripId: string) {
-  const call = useCallback(
-    async (body: ExpenseInput) => await createExpense(tripId, body),
-    [tripId],
-  );
-  return useExpensesMutation(tripId, call);
-}
-
-export function useUpdateExpense(tripId: string, expenseId: string) {
-  const call = useCallback(
-    async (body: ExpenseInput) => await updateExpense(tripId, expenseId, body),
-    [tripId, expenseId],
-  );
-  return useExpensesMutation(tripId, call);
+  const { pending, local } = useLocalExpenses(tripId);
+  const changed = pending.some((entry) => entry.targetId === expenseId)
+    ? local?.expenses.find((expense) => expense.id === expenseId)
+    : undefined;
+  const saved =
+    query.data === undefined
+      ? queryClient
+          .getQueryData<ExpenseList>(expensesListKey(tripId))
+          ?.expenses.find((expense) => expense.id === expenseId)
+      : undefined;
+  return { ...query, data: changed ?? query.data ?? saved };
 }
 
 /**
- * Elimina el gasto e invalida el resto de los gastos del viaje. La consulta del propio gasto no se
- * recarga (daría 404 y pintaría un error); quien lo borra la quita de la caché al salir.
+ * Resultado de un cambio de gastos o pagos: enviado (`queued: false`), guardado en la cola para
+ * enviarlo al volver la red (`queued: true`) o no aceptado (el error de la API).
  */
-export function useDeleteExpense(tripId: string, expenseId: string) {
+export type ChangeResult =
+  { ok: true; queued: boolean } | { ok: false; status: number; code?: string };
+
+/**
+ * Hace un cambio de gastos o pagos. Sin red, o con cambios anteriores aún en la cola (tienen que
+ * llegar antes), va a la cola. Con red se envía con el id y la versión, y la respuesta se trata
+ * como al sincronizar: si la red cae (estado 0) va a la cola; un repetido, un gasto que otra
+ * persona cambió o borró quedan en «Cambios por revisar»; un rechazo vuelve como error.
+ */
+function useChange(tripId: string) {
   const queryClient = useQueryClient();
-  return useCallback(async () => {
-    const result = await deleteExpense(tripId, expenseId);
-    if (result.ok) {
-      await queryClient.invalidateQueries({
-        queryKey: ["gastos", tripId],
-        predicate: (query) => query.queryKey[3] !== expenseId,
-      });
-    }
-    return result;
-  }, [queryClient, tripId, expenseId]);
+  const profileId = useProfileId();
+  return useCallback(
+    async (entry: NewOutboxEntry): Promise<ChangeResult> => {
+      if (profileId === null) return { ok: false, status: 401 };
+      const waiting = (await readOutbox(profileId)).some((other) => other.status !== "review");
+      if (!getNetwork().online || waiting) {
+        await enqueue(profileId, entry);
+        if (getNetwork().online) void syncOutbox(profileId, { queryClient });
+        return { ok: true, queued: true };
+      }
+      const result = await sendEntry(entry);
+      // Borrar algo que otra persona ya borró: queda borrado, que es lo que se quería.
+      const alreadyGone = entry.kind === "deleteExpense" && !result.ok && result.status === 410;
+      const outcome = alreadyGone ? classify({ ok: true, data: undefined }) : classify(result);
+      if (outcome.type === "wait" && outcome.status === 0) {
+        // Puede haber llegado: si al reenviarla choca su id, se reenvía como edición.
+        await enqueue(profileId, { ...entry, attempted: true });
+        return { ok: true, queued: true };
+      }
+      if (outcome.type === "done") {
+        await queryClient.invalidateQueries({
+          queryKey: ["gastos", tripId],
+          // El detalle de un gasto borrado no se recarga: daría 404 y pintaría un error. Quien lo
+          // borra lo quita de la caché al salir.
+          predicate: (query) =>
+            entry.kind !== "deleteExpense" || query.queryKey[3] !== entry.targetId,
+        });
+        if (outcome.duplicates.length > 0) {
+          await addReview(profileId, entry, { reason: "duplicate", otherIds: outcome.duplicates });
+        }
+        return { ok: true, queued: false };
+      }
+      if (outcome.type === "review" && outcome.review.reason !== "rejected") {
+        await addReview(profileId, entry, outcome.review);
+      }
+      return result.ok
+        ? { ok: true, queued: false }
+        : {
+            ok: false,
+            status: result.status,
+            ...(result.code === undefined ? {} : { code: result.code }),
+          };
+    },
+    [queryClient, profileId, tripId],
+  );
 }
 
-export function useCreateSettlement(tripId: string) {
-  const call = useCallback(
-    async (body: SettlementInput) => await createSettlement(tripId, body),
-    [tripId],
+/** Apunta un gasto con un id nuevo del móvil (reenviarlo no lo duplica). */
+export function useCreateExpense(tripId: string) {
+  const change = useChange(tripId);
+  return useCallback(
+    async (body: ExpenseInput) =>
+      await change({ tripId, kind: "createExpense", targetId: body.id ?? uuidv7(), payload: body }),
+    [change, tripId],
   );
-  return useExpensesMutation(tripId, call);
+}
+
+/** Edita un gasto sobre la versión que se veía (`baseVersion`). */
+export function useUpdateExpense(tripId: string, expenseId: string, baseVersion: number) {
+  const change = useChange(tripId);
+  return useCallback(
+    async (body: ExpenseInput) =>
+      await change({
+        tripId,
+        kind: "updateExpense",
+        targetId: expenseId,
+        payload: body,
+        baseVersion,
+      }),
+    [change, tripId, expenseId, baseVersion],
+  );
+}
+
+/** Elimina un gasto sobre la versión que se veía (`baseVersion`). */
+export function useDeleteExpense(tripId: string, expenseId: string, baseVersion: number) {
+  const change = useChange(tripId);
+  return useCallback(
+    async () => await change({ tripId, kind: "deleteExpense", targetId: expenseId, baseVersion }),
+    [change, tripId, expenseId, baseVersion],
+  );
+}
+
+/** Registra un pago con un id nuevo del móvil y la hora en que se registró. */
+export function useCreateSettlement(tripId: string) {
+  const change = useChange(tripId);
+  return useCallback(
+    async (body: Omit<SettlementInput, "id" | "recordedAt">) =>
+      await change({
+        tripId,
+        kind: "recordSettlement",
+        targetId: uuidv7(),
+        payload: { ...body, recordedAt: new Date().toISOString() },
+      }),
+    [change, tripId],
+  );
 }
 
 export function useDeleteSettlement(tripId: string) {
-  const call = useCallback(
-    async (settlementId: string) => await deleteSettlement(tripId, settlementId),
-    [tripId],
+  const change = useChange(tripId);
+  return useCallback(
+    async (settlementId: string) =>
+      await change({ tripId, kind: "undoSettlement", targetId: settlementId }),
+    [change, tripId],
   );
-  return useExpensesMutation(tripId, call);
 }
 
 /** Recordar no cambia ningún saldo: no invalida nada. */

@@ -18,8 +18,9 @@ import { QueryErrorCard } from "../../ui";
 import { useTravelers } from "../grupo";
 import { useIsOnline } from "../sinconexion";
 import { canEditExpenses, isOrganizer, type Trip, TripScreen, WithTrip } from "../viajes";
-import type { Expense, ExpensesSummary } from "./api";
-import { categoryLabel, bold, Rich, SectionLabel } from "./parts";
+import type { ExpensesSummary } from "./api";
+import type { LocalExpense } from "./offline/applyPending";
+import { categoryLabel, bold, ProvisionalNote, Rich, SectionLabel } from "./parts";
 import { expensesSummaryKey, useExpensesSummary } from "./useExpenses";
 
 /**
@@ -93,7 +94,7 @@ function Expenses({ trip }: { trip: Trip }) {
         ) : isEmpty ? (
           <Empty canWrite={canWrite} onAdd={add} />
         ) : (
-          <Summary trip={trip} summary={data} />
+          <Summary trip={trip} summary={data} pendingCount={summary.pendingCount} />
         )}
         {/* Hueco bajo el último gasto para que el botón flotante no lo tape. */}
         {canWrite && !isEmpty ? <View style={styles.fabSpace} /> : null}
@@ -130,7 +131,16 @@ function Empty({ canWrite, onAdd }: { canWrite: boolean; onAdd: () => void }) {
   );
 }
 
-function Summary({ trip, summary }: { trip: Trip; summary: ExpensesSummary }) {
+function Summary({
+  trip,
+  summary,
+  pendingCount,
+}: {
+  trip: Trip;
+  summary: ExpensesSummary;
+  /** Cambios sin enviar: el resumen lo calculó el móvil (provisional). */
+  pendingCount: number;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const balance = summary.myBalance.amountMinor;
@@ -163,6 +173,7 @@ function Summary({ trip, summary }: { trip: Trip; summary: ExpensesSummary }) {
           style={styles.today}
           text={t("gastos.summary.today", { amount: bold(formatMoney(summary.today)) })}
         />
+        <ProvisionalNote count={pendingCount} />
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={balanceText}
@@ -217,7 +228,7 @@ function ExpenseRow({
   tripCurrency,
   onPress,
 }: {
-  expense: Expense;
+  expense: LocalExpense;
   tripCurrency: string;
   onPress: () => void;
 }) {
@@ -239,7 +250,11 @@ function ExpenseRow({
           {expense.description}
         </NativeText>
         <NativeText numberOfLines={1} style={styles.expenseDetail}>
-          {`${categoryLabel(t, expense.category)} · ${detail}`}
+          {[
+            categoryLabel(t, expense.category),
+            detail,
+            ...(expense.provisional === true ? [t("gastos.summary.unsent")] : []),
+          ].join(" · ")}
         </NativeText>
       </View>
       <NativeText style={styles.expenseAmount}>{formatMoney(expense.converted)}</NativeText>

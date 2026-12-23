@@ -7,7 +7,7 @@ import { Share, StyleSheet, Text as NativeText, View } from "react-native";
 import { TextAction } from "../../ui";
 import { canEditExpenses, TripScreen, type Trip } from "../viajes";
 import type { BalancePerson, Balances, Settlement, Transfer } from "./api";
-import { debtView, nameOf, bold, Rich, SectionLabel } from "./parts";
+import { debtView, nameOf, bold, ProvisionalNote, Rich, SectionLabel } from "./parts";
 import { useDeleteSettlement, useExpensesText, useRemindDebt } from "./useExpenses";
 import { WithBalances } from "./WithBalances";
 
@@ -18,7 +18,9 @@ import { WithBalances } from "./WithBalances";
 export function BalancesScreen({ tripId }: { tripId: string }) {
   return (
     <WithBalances tripId={tripId}>
-      {(trip, balances, meId) => <Saldos trip={trip} balances={balances} meId={meId} />}
+      {(trip, balances, meId, pendingCount) => (
+        <Saldos trip={trip} balances={balances} meId={meId} pendingCount={pendingCount} />
+      )}
     </WithBalances>
   );
 }
@@ -51,10 +53,13 @@ function Saldos({
   trip,
   balances,
   meId,
+  pendingCount,
 }: {
   trip: Trip;
   balances: Balances;
   meId: string | undefined;
+  /** Cambios sin enviar: los saldos los calculó el móvil (provisionales). */
+  pendingCount: number;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -139,6 +144,7 @@ function Saldos({
           </View>
         </View>
         {mine !== undefined ? <BalanceBanner balance={mine.balance} /> : null}
+        <ProvisionalNote count={pendingCount} />
       </View>
 
       <SectionLabel text={t("gastos.balances.howToSettle")} />

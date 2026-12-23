@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
+import { setNetwork } from "../../lib/offlineTesting";
 import { apiError, installFakeApi, reply } from "../../lib/testing";
 import { ExpenseFormScreen } from "./ExpenseFormScreen";
 import {
@@ -8,7 +9,9 @@ import {
   expenseFixture,
   LUIS_ID,
   ME_ID,
+  outboxOf,
   renderApp,
+  resetOutbox,
   summaryFixture,
   TRIP_ID,
   travelersFixture,
@@ -388,5 +391,129 @@ describe("ExpenseFormScreen · «Ticket»", () => {
       description: "Gion Tea House",
       amount: { amountMinor: 5800, currency: "JPY" },
     });
+  });
+});
+
+describe("ExpenseFormScreen · offline and conflicts", () => {
+  const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+  beforeEach(async () => {
+    await resetOutbox();
+    await setNetwork({ online: true });
+  });
+  afterEach(async () => {
+    await setNetwork({ online: true });
+  });
+
+  it("a new expense goes with an id chosen by the phone (UUID v7)", async () => {
+    const calls = serve();
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("10,00");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/gastos`);
+    });
+    const body = calls.find((c) => c.key === `POST ${base}/gastos`)?.body as { id?: string };
+    expect(body.id).toMatch(UUID_V7);
+  });
+
+  it("an edit goes with the version it was made on (baseVersion)", async () => {
+    const calls = serve({
+      [`GET ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, expenseFixture({ version: 4 })),
+      [`PUT ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, expenseFixture({ version: 5 })),
+    });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);
+    await fireEvent.changeText(await screen.findByLabelText("Descripción"), "Té con Ana");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/gasto/${EXPENSE_ID}`);
+    });
+    expect(calls.find((c) => c.key === `PUT ${base}/gastos/${EXPENSE_ID}`)?.body).toMatchObject({
+      description: "Té con Ana",
+      baseVersion: 4,
+    });
+  });
+
+  it("offline, saving keeps it in the queue and goes back to Gastos without calling the API", async () => {
+    const calls = serve();
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("10,00");
+    await setNetwork({ online: false });
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/gastos`);
+    });
+    expect(calls.some((c) => c.key === `POST ${base}/gastos`)).toBe(false);
+    expect(await outboxOf()).toMatchObject([
+      {
+        tripId: TRIP_ID,
+        kind: "createExpense",
+        status: "pending",
+        payload: { description: "Cena en Pontocho", amount: { amountMinor: 1000 } },
+      },
+    ]);
+    expect((await outboxOf())[0]?.targetId).toMatch(UUID_V7);
+  });
+
+  it("when the network drops while saving (status 0), it goes to the queue", async () => {
+    serve({
+      [`POST ${base}/gastos`]: () => {
+        throw new TypeError("Network request failed");
+      },
+    });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("10,00");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/gastos`);
+    });
+    expect(await outboxOf()).toMatchObject([
+      { kind: "createExpense", status: "pending", attempted: true },
+    ]);
+  });
+
+  it("an edit someone else changed meanwhile says so and waits in «Cambios por revisar»", async () => {
+    const current = expenseFixture({ version: 5, description: "Té de Ana" });
+    serve({
+      [`GET ${base}/gastos/${EXPENSE_ID}`]: () => reply(200, expenseFixture({ version: 4 })),
+      [`PUT ${base}/gastos/${EXPENSE_ID}`]: () =>
+        reply(409, { error: { code: "EXPENSE_CHANGED", message: "", details: { current } } }),
+    });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} expenseId={EXPENSE_ID} />);
+    await fireEvent.changeText(await screen.findByLabelText("Descripción"), "Té con Ana");
+    await fireEvent.press(save());
+    expect(
+      await screen.findByText(
+        "Otra persona cambió este gasto mientras lo editabas. Lo tienes en «Cambios por revisar».",
+      ),
+    ).toBeTruthy();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    expect(await outboxOf()).toMatchObject([
+      {
+        kind: "updateExpense",
+        baseVersion: 4,
+        status: "review",
+        review: { reason: "changed", current },
+      },
+    ]);
+  });
+
+  it("offline in another currency with no saved rate asks for what they charged", async () => {
+    const calls = serve({
+      [`GET ${base}/gastos`]: () => reply(200, summaryFixture({ recent: [] })),
+    });
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    await fill("5000");
+    await pickCurrency(/USD/);
+    await setNetwork({ online: false });
+    await fireEvent.press(save());
+    expect(
+      await screen.findByText(
+        "Sin conexión no tenemos el cambio de USD: escribe lo que te cobraron.",
+      ),
+    ).toBeTruthy();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    expect(await outboxOf()).toEqual([]);
+    expect(calls.some((c) => c.key === `POST ${base}/gastos`)).toBe(false);
   });
 });

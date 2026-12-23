@@ -1,5 +1,6 @@
 export { downloadWithSession, fileCache, type Download } from "./fileCache";
 export { forceOffline, getNetwork, useIsOnline, useIsWifi } from "./network";
+export { kvStore, type KeyValueStore } from "./kvStore";
 export { NeedsNetwork, OfflineBanner } from "./OfflineBanner";
 export { OfflineProvider } from "./OfflineProvider";
 export { OnlineOnlyCard, OnlineOnlyLine, retryNetwork, SavedRow } from "./OfflineParts";

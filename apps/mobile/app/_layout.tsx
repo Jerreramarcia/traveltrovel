@@ -22,7 +22,7 @@ import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
 import { PhotosCacheReset, setPickedPhotos } from "../src/features/medios";
 import { NotificationsCacheReset } from "../src/features/notificaciones";
 import { OnboardingGate } from "../src/features/perfil";
-import { ExpensesCacheReset } from "../src/features/gastos";
+import { ExpensesCacheReset, ExpensesOutboxSync } from "../src/features/gastos";
 import { createQueryClient, TripsCacheReset } from "../src/features/viajes";
 import { forceOffline, OfflineProvider } from "../src/features/sinconexion";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
@@ -102,6 +102,7 @@ export default function RootLayout() {
                   <NotificationsCacheReset />
                   <InvitationMarkersReset />
                   <OfflineProvider sources={offlineSources} buster={currentVersion}>
+                    <ExpensesOutboxSync />
                     <GoogleTermsGate>
                       <OnboardingGate>
                         <RootNavigator />

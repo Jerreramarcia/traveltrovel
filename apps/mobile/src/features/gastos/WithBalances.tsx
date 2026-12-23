@@ -16,20 +16,29 @@ export function WithBalances({
   children,
 }: {
   tripId: string;
-  children: (trip: Trip, balances: Balances, meId: string | undefined) => ReactNode;
+  /** `pendingCount`: cambios sin enviar del viaje (los saldos son provisionales si hay alguno). */
+  children: (
+    trip: Trip,
+    balances: Balances,
+    meId: string | undefined,
+    pendingCount: number,
+  ) => ReactNode;
 }) {
   const { t } = useTranslation();
-  const balances = useBalances(tripId);
+  // Se leen aquí, no dentro de `children` (como en `WithExpense`): si los saldos llegan antes que
+  // el viaje, react-query solo vuelve a pintar por lo que se leyó al pintar este componente.
+  const { data, error, isError, refetch, pendingCount } = useBalances(tripId);
   const travelers = useTravelers(tripId);
+  const travelersPending = travelers.isPending;
   const meId = travelers.data?.members.find((member) => member.isMe)?.participantId;
   return (
-    <WithTrip tripId={tripId} refreshable alsoRefresh={[balances.refetch, travelers.refetch]}>
+    <WithTrip tripId={tripId} refreshable alsoRefresh={[refetch, travelers.refetch]}>
       {(trip) => {
-        if (balances.data !== undefined && !travelers.isPending) {
-          return children(trip, balances.data, meId);
+        if (data !== undefined && !travelersPending) {
+          return children(trip, data, meId, pendingCount);
         }
-        if (balances.isError) {
-          const status = balances.error instanceof ApiFailure ? balances.error.status : 500;
+        if (isError) {
+          const status = error instanceof ApiFailure ? error.status : 500;
           return (
             <StateScreen
               kind={status === 0 ? "offline" : "error"}
@@ -37,7 +46,7 @@ export function WithBalances({
               primary={{
                 label: t("state.retry"),
                 onPress: () => {
-                  void balances.refetch();
+                  void refetch();
                 },
               }}
             />

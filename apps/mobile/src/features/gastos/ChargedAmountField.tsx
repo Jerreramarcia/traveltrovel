@@ -2,7 +2,7 @@ import { CURRENCY_SYMBOLS, type Currency, formatMoney, type Money } from "@app/s
 import { colors, spacing, typography } from "@app/ui";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import { TextAction, TextField } from "../../ui";
+import { FieldError, TextAction, TextField } from "../../ui";
 
 /**
  * «Lo que te cobraron» de un gasto en otra moneda: por defecto se convierte al cambio del día
@@ -66,6 +66,7 @@ export function ChargedAmountField({
           }}
         />
       </View>
+      {error !== undefined ? <FieldError message={error} /> : null}
       {notice ? (
         <NativeText accessibilityLiveRegion="polite" style={styles.notice}>
           {t("gastos.form.charged.reset")}

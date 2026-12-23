@@ -196,6 +196,22 @@ export function registerGastos({
   ]);
   const settlements = new Map<string, Settlement[]>();
   const reminded = new Set<string>();
+  // Gastos borrados, como la API: editar o borrar uno da 410 con quién lo borró.
+  const deleted = new Set<string>();
+  const me = "Juanma";
+  const conflict = (current: Expense) =>
+    reply(409, { error: { code: "EXPENSE_CHANGED", message: "Cambió", details: { current } } });
+  const gone = () =>
+    reply(410, {
+      error: { code: "EXPENSE_DELETED", message: "Borrado", details: { deletedBy: { name: me } } },
+    });
+  /** Mismo contenido que la creación guardada (reintento tras un corte). */
+  const sameContent = (stored: Expense, body: ExpenseBody) =>
+    stored.description === body.description &&
+    stored.amount.amountMinor === body.amount.amountMinor &&
+    stored.amount.currency === body.amount.currency &&
+    stored.paidBy.participantId === body.paidBy &&
+    stored.spentAt === body.spentAt;
   // Saldos antes de los pagos registrados.
   const base = (tripId: string): Map<string, number> =>
     tripId === TRIP_IDS.kioto
@@ -261,7 +277,16 @@ export function registerGastos({
     (expenses.get(trip.id) ?? []).find((candidate) => candidate.id === id);
   route("POST /v1/viajes/:tripId/gastos", ({ params, body }) =>
     tripOr404(params["tripId"], (trip) => {
-      const created = expenseFrom(newId(), trip.id, body as ExpenseBody, membersOf(trip), now);
+      const input = body as ExpenseBody;
+      const id = input.id ?? newId();
+      const stored = expenseOf(trip, id);
+      if (stored !== undefined || deleted.has(id)) {
+        // Como la API: el mismo id con el mismo contenido es un reintento; si no, ID_CONFLICT.
+        return stored !== undefined && sameContent(stored, input)
+          ? reply(201, { ...stored, possibleDuplicateOf: [] })
+          : fail(409, "ID_CONFLICT");
+      }
+      const created = expenseFrom(id, trip.id, input, membersOf(trip), now);
       expenses.set(trip.id, [created, ...(expenses.get(trip.id) ?? [])]);
       return reply(201, { ...created, possibleDuplicateOf: [] });
     }),
@@ -269,7 +294,11 @@ export function registerGastos({
   route("PUT /v1/viajes/:tripId/gastos/:expenseId", ({ params, body }) =>
     tripOr404(params["tripId"], (trip) => {
       const found = expenseOf(trip, params["expenseId"]);
-      if (found === undefined) return fail(404, "NOT_FOUND");
+      if (found === undefined) {
+        return deleted.has(params["expenseId"] ?? "") ? gone() : fail(404, "NOT_FOUND");
+      }
+      const baseVersion = body["baseVersion"];
+      if (typeof baseVersion === "number" && baseVersion !== found.version) return conflict(found);
       const next = expenseFrom(found.id, trip.id, body as ExpenseBody, membersOf(trip), now, found);
       expenses.set(
         trip.id,
@@ -280,12 +309,18 @@ export function registerGastos({
       return reply(200, next);
     }),
   );
-  route("DELETE /v1/viajes/:tripId/gastos/:expenseId", ({ params }) =>
+  route("DELETE /v1/viajes/:tripId/gastos/:expenseId", ({ params, query }) =>
     tripOr404(params["tripId"], (trip) => {
-      const list = expenses.get(trip.id) ?? [];
-      const next = list.filter((candidate) => candidate.id !== params["expenseId"]);
-      if (next.length === list.length) return fail(404, "NOT_FOUND");
-      expenses.set(trip.id, next);
+      const id = params["expenseId"] ?? "";
+      const found = expenseOf(trip, id);
+      if (found === undefined) return deleted.has(id) ? gone() : fail(404, "NOT_FOUND");
+      const baseVersion = query.get("baseVersion");
+      if (baseVersion !== null && Number(baseVersion) !== found.version) return conflict(found);
+      expenses.set(
+        trip.id,
+        (expenses.get(trip.id) ?? []).filter((candidate) => candidate.id !== id),
+      );
+      deleted.add(id);
       return reply(204);
     }),
   );
@@ -313,14 +348,18 @@ export function registerGastos({
   );
   route("POST /v1/viajes/:tripId/pagos", ({ params, body }) =>
     tripOr404(params["tripId"], (trip) => {
+      const id = typeof body["id"] === "string" ? body["id"] : newId();
+      const stored = (settlements.get(trip.id) ?? []).find((s) => s.id === id);
+      // Reintento del mismo pago tras un corte: el ya registrado, sin duplicar.
+      if (stored !== undefined) return reply(201, { ...stored, possibleDuplicateOf: [] });
       const settlement: Settlement = {
-        id: newId(),
+        id,
         from: String(body["from"]),
         to: String(body["to"]),
         amount: eur(Number(body["amountMinor"])),
         method:
           body["method"] === "transfer" || body["method"] === "other" ? body["method"] : "cash",
-        recordedAt: now.toISOString(),
+        recordedAt: typeof body["recordedAt"] === "string" ? body["recordedAt"] : now.toISOString(),
         createdBy: { participantId: PARTICIPANT_IDS.yo, name: "Juanma" },
         createdAt: now.toISOString(),
       };
@@ -330,10 +369,12 @@ export function registerGastos({
   );
   route("DELETE /v1/viajes/:tripId/pagos/:settlementId", ({ params }) =>
     tripOr404(params["tripId"], (trip) => {
+      // Idempotente, como la API: deshacer un pago que ya no existe también es 204.
       const list = settlements.get(trip.id) ?? [];
-      const next = list.filter((s) => s.id !== params["settlementId"]);
-      if (next.length === list.length) return fail(404, "NOT_FOUND");
-      settlements.set(trip.id, next);
+      settlements.set(
+        trip.id,
+        list.filter((s) => s.id !== params["settlementId"]),
+      );
       return reply(204);
     }),
   );
