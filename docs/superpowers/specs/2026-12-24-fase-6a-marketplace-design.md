@@ -99,11 +99,11 @@ Lo que más le importa al usuario es que los planes sean **atractivos**: lo impr
 8. **Publicar un plan** (bocetos 8, 105, 10, 136, 137, 11 y 80):
    - **Paso 1, elegir viaje**: los viajes que organizo con al menos una parada. Un viaje da como mucho un plan: si ya tiene uno, el paso 1 lo ofrece como «Editar el plan» [decisión de Claude]. «¿Un viaje de hace tiempo?» lleva a crear un viaje. El aviso de datos fiscales y cobros es de la fase 8 y no se pinta. Se mantiene el texto «Nunca publicamos localizadores ni datos personales de tus reservas.»: la 6a no usa la Cartera;
    - **Paso 2, detalles** (boceto 105 sin los precios de pago): título, resumen, para quién es, categorías, ritmo, mejor época y consejos generales. El precio es «Gratis» con el texto del boceto. «Mostrar mi gasto real como presupuesto» calcula el gasto por persona y día con los gastos del viaje [decisión de Claude: está en el boceto y se calcula con lo que ya hay]. «Solicitar la insignia Plan probado» es de la 6b y no se pinta;
-   - **Paso 3, paradas y consejos** (bocetos 10, 136 y 137): el borrador sale de las paradas del viaje. Por parada se revisa el tipo, el barrio, el nivel de precio, «qué hacer», el consejo y si es un rincón, y se ordenan o se quitan. Cada parada tiene su álbum: las fotos del viaje colocadas en esa parada **que subí yo**, más las que añada de la galería (hasta 12 por parada; sin vídeo, que es de la 6b). Como en el boceto, **hace falta al menos una foto en cada parada** para enviar a revisión;
-   - **Paso 4, revisar y publicar**: vista previa como la ven los viajeros, avisos (paradas sin consejo), la casilla «Confirmo que las fotos son mías y que he estado en estos lugares.» y «Publicar plan», que lo envía a revisión (boceto 80). «Guardar como borrador» guarda sin enviar. La casilla de los enlaces de afiliado es de la fase 8 y no se pinta;
+   - **Paso 3, paradas y consejos** (bocetos 10, 136 y 137): el borrador sale de las paradas del viaje. Por parada se revisa el tipo, el barrio, el nivel de precio, «qué hacer», el consejo y si es un rincón, y se ordenan o se quitan. Cada parada tiene su álbum: las fotos del viaje colocadas en esa parada, de cualquier persona del grupo, más las que añada de la galería (hasta 12 por parada; sin vídeo, que es de la 6b). **Las fotos son opcionales**: una parada sin foto se publica igual (decisión del usuario, 2026-12-24);
+   - **Paso 4, revisar y publicar**: vista previa como la ven los viajeros, avisos (paradas sin consejo), la casilla «Confirmo que he estado en estos lugares y que las fotos son mías o de mi grupo de viaje, con su permiso.» [texto adaptado por Claude a la decisión del usuario de usar las fotos del grupo] y «Publicar plan», que lo envía a revisión (boceto 80). «Guardar como borrador» guarda sin enviar. La casilla de los enlaces de afiliado es de la fase 8 y no se pinta;
    - el borrador se guarda en el servidor según se avanza y se puede retomar. Es una copia del viaje desde que se crea: cambiar o borrar el viaje después no lo cambia; «Volver a cargar desde el viaje» rehace el paso 3 con el viaje actual si el autor lo pide [decisión de Claude];
-   - las fotos «de la galería» se suben al álbum del viaje en esa parada con la subida de la fase 5, y así cuentan como subidas por el autor. Las fotos de otras personas del grupo no se pueden usar, aunque estén en esa parada [decisión de Claude: el boceto dice «Solo contenido tuyo»];
-   - las reglas para enviar (una foto por parada, la casilla) viven en el caso de uso de enviar a revisión, no en el modelo: los planes de partida se cargan sin fotos.
+   - se pueden usar las fotos del viaje que subió **cualquier persona del grupo** (decisión del usuario, 2026-12-24). Las fotos «de la galería» se suben al álbum del viaje en esa parada con la subida de la fase 5. En el plan no aparece quién hizo cada foto: el plan es del autor [decisión de Claude, por el antiobjetivo de no publicar nombres del grupo];
+   - la casilla vive en el caso de uso de enviar a revisión, no en el modelo: los planes de partida se cargan por script.
 
 9. **Mis planes publicados** (bocetos 59, 60, 95 y 38), desde Perfil:
    - cada plan con su estado: borrador (con el paso en que se quedó), en revisión, publicado, rechazado u oculto;
@@ -139,7 +139,7 @@ Lo que más le importa al usuario es que los planes sean **atractivos**: lo impr
 
 - Que un cambio del autor en su viaje aparezca en un plan publicado sin pasar revisión.
 - Que salga en un plan un localizador, un dato de una reserva, un gasto concreto o el nombre de otra persona del grupo.
-- Que un plan use fotos que su autor no subió.
+- Que un plan use fotos que no sean del viaje de origen o subidas por su autor.
 - Que el módulo `planes` lea las tablas de `viajes`, `medios`, `gastos` o `grupo`.
 - Que una persona sin cuenta pueda escribir algo.
 - Que el catálogo se vea vacío o con datos de relleno.
@@ -192,7 +192,7 @@ Lo que más le importa al usuario es que los planes sean **atractivos**: lo impr
 ### 6.4 Fotos de los planes (`medios`)
 
 - Al enviar a revisión, las fotos elegidas se **copian** a claves propias del plan (`plans/<planId>/<versión>/...`): borrar la foto del viaje no rompe el plan.
-- Solo se aceptan fotos del viaje de origen subidas por el autor, o nuevas subidas por él con el mismo recorrido sin metadatos de la fase 5.
+- Solo se aceptan fotos del álbum del viaje de origen (de cualquier persona del grupo) o nuevas subidas por el autor con el mismo recorrido sin metadatos de la fase 5.
 - Las fotos de un plan publicado se sirven sin sesión; las de un borrador o en revisión, solo a su autor y a los revisores.
 - Borrar una versión no aprobada o un plan borra sus fotos.
 
@@ -212,7 +212,7 @@ Lo que más le importa al usuario es que los planes sean **atractivos**: lo impr
 5. Un plan guardado y una lista «Solo yo» se ven en Guardados; con el móvil en modo avión y la app cerrada y vuelta a abrir, el plan guardado se abre entero.
 6. Una lista de grupo la ve y la edita otra persona del viaje, y deja de verla al salir del viaje.
 7. Un plan de 4 días añadido a un viaje desde el día 2 crea sus paradas en los días 2 a 5, detrás de las que había; «Nuevo viaje a <ciudad>» crea el viaje con los días del plan; «N viajeros» sube en uno.
-8. Un viaje con fotos se publica en los cuatro pasos; no deja enviar si una parada no tiene foto; en la vista previa no aparece ningún localizador, gasto concreto ni nombre de otra persona.
+8. Un viaje con fotos se publica en los cuatro pasos; una parada sin foto se publica igual; se puede usar una foto que subió otra persona del grupo; en la vista previa no aparece ningún localizador, gasto concreto ni nombre de otra persona.
 9. El revisor ve el plan enviado, lo rechaza marcando una parada sin precio; el autor recibe el aviso, ve qué corregir, lo corrige y lo reenvía; el revisor lo aprueba y sale en Descubrir.
 10. Editar un plan publicado crea una versión nueva; la anterior sigue a la vista hasta que se aprueba la nueva. Ocultar lo quita de Descubrir y Buscar, y quien lo guardó sigue viéndolo con el aviso.
 11. Borrar la foto del viaje no rompe el plan publicado; borrar la cuenta del autor borra sus planes y sus fotos.
