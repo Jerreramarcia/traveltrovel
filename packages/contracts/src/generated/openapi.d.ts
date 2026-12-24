@@ -6327,7 +6327,35 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Planes de la persona */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyPlanList"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -7086,6 +7114,350 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/revision/planes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cola in_review, el más antiguo primero */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewQueue"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no puedes verlo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/revision/planes/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    planId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Versión enviada, con la selección */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewPlan"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no puedes verlo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/revision/planes/{planId}/aprobar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    planId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Plan publicado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyPlan"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no puedes verlo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description El plan no está en revisión */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/revision/planes/{planId}/rechazar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    planId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RejectInput"];
+                };
+            };
+            responses: {
+                /** @description Plan rechazado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyPlan"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no puedes verlo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description El plan no está en revisión */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/revision/planes/{planId}/destacar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    planId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FeaturePlanInput"];
+                };
+            };
+            responses: {
+                /** @description Plan destacado o no */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyPlan"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no puedes verlo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description El plan no está publicado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8438,6 +8810,30 @@ export interface components {
             mode: "a pie" | "metro" | "bus" | "tranvia" | "tren" | "taxi" | "barco" | "bici";
             minutes: number;
         } | null;
+        MyPlanList: {
+            plans: components["schemas"]["MyPlan"][];
+        };
+        MyPlan: components["schemas"]["PlanSummary"] & {
+            status: components["schemas"]["PlanStatus"];
+            draftStep: number | null;
+            rejection: components["schemas"]["Rejection"];
+            publishedVersion: number | null;
+            hasDraftVersion: boolean;
+        };
+        /** @enum {string} */
+        PlanStatus: "draft" | "in_review" | "published" | "rejected" | "hidden";
+        Rejection: {
+            reasons: {
+                reason: components["schemas"]["RejectionReason"];
+                stopIds?: string[];
+                mediaIds?: string[];
+            }[];
+            note: string | null;
+            /** Format: date-time */
+            at: string;
+        } | null;
+        /** @enum {string} */
+        RejectionReason: "missing_prices" | "photos_not_own" | "personal_data" | "copied_content" | "offensive" | "other";
         PlanDraft: {
             /** Format: uuid */
             planId: string;
@@ -8526,29 +8922,25 @@ export interface components {
             /** Format: binary */
             thumb: string;
         };
-        MyPlan: components["schemas"]["PlanSummary"] & {
-            status: components["schemas"]["PlanStatus"];
-            draftStep: number | null;
-            rejection: components["schemas"]["Rejection"];
-            publishedVersion: number | null;
-            hasDraftVersion: boolean;
+        SubmitPlanInput: {
+            confirmed: boolean;
         };
-        /** @enum {string} */
-        PlanStatus: "draft" | "in_review" | "published" | "rejected" | "hidden";
-        Rejection: {
+        ReviewQueue: {
+            plans: components["schemas"]["MyPlan"][];
+        };
+        ReviewPlan: components["schemas"]["Plan"] & {
+            selection: components["schemas"]["DraftSelection"][];
+        };
+        RejectInput: {
             reasons: {
                 reason: components["schemas"]["RejectionReason"];
                 stopIds?: string[];
                 mediaIds?: string[];
             }[];
             note: string | null;
-            /** Format: date-time */
-            at: string;
-        } | null;
-        /** @enum {string} */
-        RejectionReason: "missing_prices" | "photos_not_own" | "personal_data" | "copied_content" | "offensive" | "other";
-        SubmitPlanInput: {
-            confirmed: boolean;
+        };
+        FeaturePlanInput: {
+            featured: boolean;
         };
         NotificationPage: {
             items: components["schemas"]["Notification"][];
@@ -8558,7 +8950,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            type: "member_joined" | "member_left" | "organizer_changed" | "role_changed" | "plan_changed" | "trip_deleted" | "invitation_declined" | "expense_added" | "payment_reminder" | "guest_claimed";
+            type: "member_joined" | "member_left" | "organizer_changed" | "role_changed" | "plan_changed" | "trip_deleted" | "invitation_declined" | "expense_added" | "payment_reminder" | "guest_claimed" | "plan_approved" | "plan_rejected";
             /** Format: uuid */
             tripId: string | null;
             tripName: string;

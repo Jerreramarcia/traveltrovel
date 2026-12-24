@@ -14,6 +14,8 @@ export const NOTIFICATION_TYPES = [
   "expense_added",
   "payment_reminder",
   "guest_claimed",
+  "plan_approved",
+  "plan_rejected",
 ] as const;
 
 export const NOTIFICATION_PAGE_SIZE = 30;

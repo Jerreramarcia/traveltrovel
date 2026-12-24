@@ -154,6 +154,8 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
   private readonly tripMedia = new Map<string, FakeTripMedia>();
   rows: (PlanMediaRow & { planId: string; version: number })[] = [];
   tripGone = false;
+  deletedVersions: { planId: string; version: number }[] = [];
+  deletedPlans: string[] = [];
   copyCalls = 0;
   private counter = 0;
 
@@ -289,7 +291,14 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
     return Promise.resolve([]);
   }
 
+  deleteVersion(planId: string, version: number): Promise<void> {
+    this.deletedVersions.push({ planId, version });
+    this.rows = this.rows.filter((r) => r.planId !== planId || r.version !== version);
+    return Promise.resolve();
+  }
+
   deletePlan(planId: string): Promise<void> {
+    this.deletedPlans.push(planId);
     this.rows = this.rows.filter((r) => r.planId !== planId);
     return Promise.resolve();
   }

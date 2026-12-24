@@ -148,5 +148,7 @@ export interface PlanMediaWriter {
       people: "none" | "blurred" | "permission";
     }[],
   ): Promise<unknown>;
+  /** Borra los medios de una versión (filas y ficheros), p. ej. la que sustituye una aprobada. */
+  deleteVersion(planId: string, version: number): Promise<void>;
   deletePlan(planId: string): Promise<void>;
 }

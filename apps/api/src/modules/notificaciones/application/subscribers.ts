@@ -13,6 +13,7 @@ import type {
 import { ANONYMOUS_MEMBER_NAME } from "../../grupo/index.js";
 import type { ExpenseAdded, PaymentReminded } from "../../gastos/index.js";
 import type { AccountDeleted } from "../../identidad/index.js";
+import type { PlanApproved, PlanRejected } from "../../planes/index.js";
 import type { TripDeleted, TripPlanChanged } from "../../viajes/index.js";
 import {
   PLAN_CHANGED_WINDOW_MINUTES,
@@ -199,6 +200,28 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
       occurredAt: e.occurredAt,
       detail: { text: null, amount: e.amount, count: null, subjectName: e.creditorName },
       subjectProfileId: e.creditorProfileId,
+    }),
+  );
+  // Los avisos de la revisión no son de un viaje: `tripName` lleva el título del plan y no hay
+  // `tripId`. Los manda el sistema, no una persona.
+  safely<PlanApproved>("planes.PlanApproved", (e) =>
+    notify([e.authorProfileId], {
+      type: "plan_approved",
+      tripId: null,
+      tripName: e.planTitle,
+      actorProfileId: null,
+      actorName: null,
+      occurredAt: e.occurredAt,
+    }),
+  );
+  safely<PlanRejected>("planes.PlanRejected", (e) =>
+    notify([e.authorProfileId], {
+      type: "plan_rejected",
+      tripId: null,
+      tripName: e.planTitle,
+      actorProfileId: null,
+      actorName: null,
+      occurredAt: e.occurredAt,
     }),
   );
   safely<AccountDeleted>("identidad.AccountDeleted", async (e) => {

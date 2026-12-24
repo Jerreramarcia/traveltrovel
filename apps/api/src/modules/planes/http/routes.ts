@@ -3,6 +3,7 @@ import {
   deletePlanRoute,
   getDraftRoute,
   hidePlanRoute,
+  listMyPlansRoute,
   newPlanVersionRoute,
   PHOTO_MAX_BYTES,
   putDraftRoute,
@@ -24,6 +25,7 @@ import {
   deleteNeverPublished,
   getDraft,
   hidePlan,
+  listMyPlans,
   reloadDraft,
   saveDraft,
   showPlan,
@@ -51,6 +53,10 @@ export function registerPlanesDraftRoutes(app: OpenAPIHono, deps: PlanesDraftRou
   const profile = requireProfile(deps.profileDeps);
   app.use("/v1/mis-planes", auth, profile);
   app.use("/v1/mis-planes/*", auth, profile);
+
+  app.openapi(listMyPlansRoute, async (c) => {
+    return c.json({ plans: await listMyPlans(deps, currentProfile(c).id) }, 200);
+  });
 
   app.openapi(createPlanRoute, async (c) => {
     const { tripId } = c.req.valid("json");

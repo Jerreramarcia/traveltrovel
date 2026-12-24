@@ -1,11 +1,15 @@
 import type { Draft } from "../domain/draft.js";
 import type { Plan, PlanSummaryRow, PlanVersion } from "../domain/plan.js";
+import type { PlanReview } from "../domain/review.js";
 import type { PlanRepository } from "../application/plan-repository.js";
 
 export class InMemoryPlanRepository implements PlanRepository {
   private plans = new Map<string, Plan>();
   private versions = new Map<string, PlanVersion>();
   private drafts = new Map<string, Draft>();
+  private reviews: PlanReview[] = [];
+  private uses = new Set<string>();
+  private reviewers = new Set<string>();
 
   private static key(planId: string, version: number): string {
     return `${planId}#${String(version)}`;
@@ -121,8 +125,63 @@ export class InMemoryPlanRepository implements PlanRepository {
     return Promise.resolve();
   }
 
+  listByAuthor(profileId: string): Promise<Plan[]> {
+    return Promise.resolve(
+      [...this.plans.values()]
+        .filter((p) => p.authorKind === "profile" && p.authorProfileId === profileId)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .map((p) => ({ ...p })),
+    );
+  }
+
+  listInReview(): Promise<{ planId: string; version: number }[]> {
+    return Promise.resolve(
+      [...this.versions.values()]
+        .filter((v) => v.state === "in_review")
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((v) => ({ planId: v.planId, version: v.version })),
+    );
+  }
+
+  addReview(review: PlanReview): Promise<void> {
+    this.reviews.push(structuredClone(review));
+    return Promise.resolve();
+  }
+
+  latestReview(planId: string, version: number): Promise<PlanReview | null> {
+    const found = this.reviews
+      .filter((r) => r.planId === planId && r.version === version)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+    return Promise.resolve(found ? structuredClone(found) : null);
+  }
+
+  recordUse(planId: string, tripId: string): Promise<boolean> {
+    const key = `${planId}#${tripId}`;
+    const plan = this.plans.get(planId);
+    if (!plan || this.uses.has(key)) return Promise.resolve(false);
+    this.uses.add(key);
+    this.plans.set(planId, { ...plan, uses: plan.uses + 1 });
+    return Promise.resolve(true);
+  }
+
+  addReviewer(profileId: string): Promise<void> {
+    this.reviewers.add(profileId);
+    return Promise.resolve();
+  }
+
+  isReviewer(profileId: string): Promise<boolean> {
+    return Promise.resolve(this.reviewers.has(profileId));
+  }
+
+  deleteReviewer(profileId: string): Promise<void> {
+    this.reviewers.delete(profileId);
+    return Promise.resolve();
+  }
+
   deletePlan(planId: string): Promise<void> {
     this.plans.delete(planId);
+    this.reviews = this.reviews.filter((r) => r.planId !== planId);
+    this.uses = new Set([...this.uses].filter((k) => !k.startsWith(`${planId}#`)));
     for (const map of [this.versions, this.drafts]) {
       for (const key of [...map.keys()]) if (key.startsWith(`${planId}#`)) map.delete(key);
     }
@@ -135,6 +194,9 @@ export class InMemoryPlanRepository implements PlanRepository {
       plans: structuredClone(this.plans),
       versions: structuredClone(this.versions),
       drafts: structuredClone(this.drafts),
+      reviews: structuredClone(this.reviews),
+      uses: new Set(this.uses),
+      reviewers: new Set(this.reviewers),
     };
     try {
       return await fn(this);
@@ -142,6 +204,9 @@ export class InMemoryPlanRepository implements PlanRepository {
       this.plans = before.plans;
       this.versions = before.versions;
       this.drafts = before.drafts;
+      this.reviews = before.reviews;
+      this.uses = before.uses;
+      this.reviewers = before.reviewers;
       throw error;
     }
   }

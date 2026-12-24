@@ -312,9 +312,12 @@ describe("GET /v1/planes/{planId}/medios/{mediaId}/{variant}", () => {
     expect(poster.headers.get("content-type")).toBe("image/jpeg");
   });
 
-  it("da 404 a los medios de una versión sin aprobar y a los de un plan sin versión publicada", async () => {
-    const { call, add, addMedia, person } = setup();
+  it("da 404 a los medios de una versión sin aprobar salvo a su autor y a los revisores", async () => {
+    const { call, add, addMedia, person, identidad } = setup();
     const author = await person("autora@example.test", "Autora");
+    const stranger = await person("otra@example.test", "Otra");
+    const reviewer = await person("revisor@example.test", "Revisor");
+    await identidad.planRepository.addReviewer(reviewer.profileId);
     const published = await add(
       {
         title: "Con versión 2",
@@ -335,9 +338,9 @@ describe("GET /v1/planes/{planId}/medios/{mediaId}/{variant}", () => {
     const inDraft = await addMedia(draft.id, 1);
     for (const [planId, mediaId, token] of [
       [published.id, inV2.id, undefined],
-      [published.id, inV2.id, author.token],
+      [published.id, inV2.id, stranger.token],
       [draft.id, inDraft.id, undefined],
-      [draft.id, inDraft.id, author.token],
+      [draft.id, inDraft.id, stranger.token],
     ] as const) {
       const res = await call(
         `/v1/planes/${planId}/medios/${mediaId}/imagen`,
@@ -345,6 +348,15 @@ describe("GET /v1/planes/{planId}/medios/{mediaId}/{variant}", () => {
       );
       expect(res.status).toBe(404);
       expect(await errorCode(res)).toBe("NOT_FOUND");
+    }
+    // Su autor y las cuentas revisoras sí los ven, sin caché compartida.
+    for (const [planId, mediaId, token] of [
+      [published.id, inV2.id, author.token],
+      [draft.id, inDraft.id, reviewer.token],
+    ] as const) {
+      const res = await call(`/v1/planes/${planId}/medios/${mediaId}/imagen`, { token });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toContain("private");
     }
   });
 

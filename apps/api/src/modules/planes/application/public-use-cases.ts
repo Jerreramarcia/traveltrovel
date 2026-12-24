@@ -2,6 +2,7 @@ import type { Plan, PlanMedia, PlanSummary } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import {
   isPublic,
+  type PlanVersion,
   type Plan as PlanRecord,
   type PlanDurationFilter,
   type PlanSummaryRow,
@@ -151,6 +152,18 @@ export async function getPublicPlan(
   // Por si algo apuntara a una versión sin aprobar: lo público es solo lo publicado.
   if (!version || version.state !== "published") throw notFound();
   const media = await deps.media.listForPlan(planId, seen.version);
+  return planViewOf(deps, seen.plan, version, media, seen);
+}
+
+/** La ficha de una versión ya cargada, sin `sources`. */
+export async function planViewOf(
+  deps: Pick<PublicPlanDeps, "authors">,
+  plan: PlanRecord,
+  version: PlanVersion,
+  media: PlanMediaItem[],
+  flags: { hiddenByAuthor: boolean; saved: boolean },
+): Promise<Plan> {
+  const seen = { plan, ...flags };
   return {
     id: seen.plan.id,
     title: version.title,
@@ -207,7 +220,9 @@ const KIND_OF_VARIANT: Record<MediaVariant, "photo" | "video"> = {
 
 /**
  * Un fichero de la versión publicada de un plan. `publicCache` es `true` si se puede guardar en
- * cachés compartidas (el plan es público); en uno oculto, no.
+ * cachés compartidas (el plan es público); en uno oculto o en una versión sin aprobar, no. Los
+ * ficheros de una versión sin aprobar (borrador, en revisión o rechazada) solo los sirve a su
+ * autor y a las cuentas revisoras; para cualquier otra persona son un 404.
  */
 export async function getPublicPlanMedia(
   deps: PublicPlanDeps,
@@ -217,18 +232,54 @@ export async function getPublicPlanMedia(
   variant: MediaVariant,
   rangeHeader?: string,
 ): Promise<{ file: PlanMediaFile; kind: "photo" | "video"; publicCache: boolean }> {
-  const seen = await visiblePublishedVersion(deps, viewer, planId, false);
-  const item = (await deps.media.listForPlan(planId, seen.version)).find((m) => m.id === mediaId);
-  // Un medio de una versión sin aprobar no está en la lista de la publicada.
-  if (!item || item.kind !== KIND_OF_VARIANT[variant]) throw notFound();
+  const seen = await visiblePublishedVersion(deps, viewer, planId, false).catch(
+    (error: unknown) => {
+      if (error instanceof DomainError && error.status === 404) return null;
+      throw error;
+    },
+  );
+  let version = seen?.version ?? null;
+  let publicCache = seen !== null && !seen.hiddenByAuthor;
+  let item: PlanMediaItem | undefined;
+  if (seen) {
+    // Por si algo apuntara a una versión sin aprobar: lo público es solo lo publicado.
+    const row = await deps.plans.getVersion(planId, seen.version);
+    if (row?.state === "published") {
+      item = (await deps.media.listForPlan(planId, seen.version)).find((m) => m.id === mediaId);
+    }
+  }
+  if (!item) {
+    // Un medio de una versión sin aprobar no está en la lista de la publicada.
+    const draft = await unapprovedVersionOf(deps, viewer, planId);
+    if (draft === null) throw notFound();
+    item = (await deps.media.listForPlan(planId, draft)).find((m) => m.id === mediaId);
+    version = draft;
+    publicCache = false;
+  }
+  if (!item || version === null || item.kind !== KIND_OF_VARIANT[variant]) throw notFound();
   const wantsPreview = variant === "miniatura" || variant === "portada";
   const file = await deps.media.serve(
     planId,
-    seen.version,
+    version,
     mediaId,
     wantsPreview ? "preview" : "main",
     wantsPreview ? undefined : rangeHeader,
   );
   if (!file) throw notFound();
-  return { file, kind: item.kind, publicCache: !seen.hiddenByAuthor };
+  return { file, kind: item.kind, publicCache };
+}
+
+/** La versión en curso sin aprobar de un plan, si quien pide es su autor o una cuenta revisora. */
+async function unapprovedVersionOf(
+  deps: Pick<PublicPlanDeps, "plans">,
+  viewerOf: Viewer,
+  planId: string,
+): Promise<number | null> {
+  const plan = await deps.plans.findById(planId);
+  if (!plan || plan.currentVersion === plan.publishedVersion) return null;
+  const viewer = typeof viewerOf === "function" ? await viewerOf() : viewerOf;
+  if (viewer === null) return null;
+  const isAuthor = plan.authorKind === "profile" && plan.authorProfileId === viewer;
+  if (!isAuthor && !(await deps.plans.isReviewer(viewer))) return null;
+  return plan.currentVersion;
 }

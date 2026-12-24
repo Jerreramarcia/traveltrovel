@@ -119,8 +119,13 @@ const mediaOf = (m: PlanMediaRow): PlanMedia => ({
 });
 
 /** La tarjeta del plan para su autor, con lo que se ve ahora: la versión publicada o la en curso. */
-async function myPlanOf(deps: DraftDeps, plan: Plan): Promise<MyPlan> {
-  const shown = plan.publishedVersion ?? plan.currentVersion;
+export async function myPlanOf(
+  deps: DraftDeps,
+  plan: Plan,
+  /** La versión que enseña la tarjeta; por defecto, la publicada o, si no, la en curso. */
+  only?: number,
+): Promise<MyPlan> {
+  const shown = only ?? plan.publishedVersion ?? plan.currentVersion;
   const row = await deps.plans.getVersion(plan.id, shown);
   const draft = row ? null : await deps.plans.getDraft(plan.id, shown);
   const itinerary = row?.itinerary ?? draft?.itinerary ?? [];
@@ -134,6 +139,19 @@ async function myPlanOf(deps: DraftDeps, plan: Plan): Promise<MyPlan> {
     plan.publishedVersion !== plan.currentVersion && currentRow?.state !== "in_review";
   const currentDraft = editing ? await deps.plans.getDraft(plan.id, plan.currentVersion) : null;
   const name = plan.authorProfileId ? await deps.authors.nameOf(plan.authorProfileId) : null;
+  // El rechazo se ve mientras la versión en curso siga rechazada: reenviarla lo quita.
+  const review =
+    currentRow?.state === "rejected"
+      ? await deps.plans.latestReview(plan.id, plan.currentVersion)
+      : null;
+  const rejection: MyPlan["rejection"] =
+    review?.decision === "rejected"
+      ? {
+          reasons: review.reasons as NonNullable<MyPlan["rejection"]>["reasons"],
+          note: review.note,
+          at: review.createdAt.toISOString(),
+        }
+      : null;
   return {
     id: plan.id,
     title: row?.title ?? draft?.details.title ?? "",
@@ -151,10 +169,18 @@ async function myPlanOf(deps: DraftDeps, plan: Plan): Promise<MyPlan> {
     featured: plan.featured,
     status: plan.status,
     draftStep: currentDraft?.step ?? null,
-    rejection: null,
+    rejection,
     publishedVersion: plan.publishedVersion,
     hasDraftVersion,
   };
+}
+
+/** Mis planes, el más reciente primero. */
+export async function listMyPlans(deps: DraftDeps, profileId: string): Promise<MyPlan[]> {
+  const mine = await deps.plans.listByAuthor(profileId);
+  const out: MyPlan[] = [];
+  for (const plan of mine) out.push(await myPlanOf(deps, plan));
+  return out;
 }
 
 /** Itinerario inicial desde un viaje que organizo; el plan es una copia, nunca una vista en vivo. */

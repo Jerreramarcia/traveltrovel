@@ -4,7 +4,9 @@
 // petición tiene un tiempo máximo para que eso falle enseguida en vez de esperar para siempre.
 import {
   DraftSchema,
+  MyPlanListSchema,
   MyPlanSchema,
+  ReviewQueueSchema,
   PlanListSchema,
   PlanSchema,
   BalancesSchema,
@@ -323,6 +325,8 @@ afterAll(async () => {
       await cleanup.db.execute(`delete from medios.plan_media where plan_id in (${ids})`);
       for (const table of [
         "plan_search",
+        "plan_reviews",
+        "plan_uses",
         "plan_drafts",
         "plan_stops",
         "plan_days",
@@ -341,6 +345,7 @@ afterAll(async () => {
       await cleanup.db.execute(
         `delete from soporte_legal.acceptances where profile_id in (${ids})`,
       );
+      await cleanup.db.execute(`delete from planes.reviewers where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from perfil.profiles where id in (${ids})`);
     }
   } finally {
@@ -1639,20 +1644,49 @@ describe("the app on one connection per request (max: 1)", () => {
     ).not.toEqual([]);
     expect((await call("GET", `/v1/planes/${draft.planId}`)).status).toBe(404);
 
-    // La aprobación es de la tarea 7: aquí se deja publicado a mano y se prueban versión, ocultar y mostrar.
+    // Revisión: un perfil sin permiso da 404; el revisor rechaza (con aviso) y aprueba (con aviso).
+    const rev = await person("rev");
+    expect((await call("GET", "/v1/revision/planes", ana.token)).status).toBe(404);
     const conn = createDb(databaseUrl);
     try {
-      const repo = new DrizzlePlanRepository(conn.db);
-      const plan = await repo.findById(draft.planId);
-      const version = await repo.getVersion(draft.planId, 1);
-      if (!plan || !version) throw new Error("sin plan");
-      expect(version.state).toBe("in_review");
-      await repo.update({ ...plan, status: "published", publishedVersion: 1 });
-      await repo.putVersion({ ...version, state: "published", publishedAt: new Date() });
-      await reindexPlan({ plans: repo, search: new PostgresSearchIndex(conn.db) }, draft.planId);
+      await new DrizzlePlanRepository(conn.db).addReviewer(rev.profileId);
     } finally {
       await conn.close();
     }
+    const queue = ReviewQueueSchema.parse(
+      (await ok("GET", "/v1/revision/planes", rev.token)).json(),
+    );
+    expect(queue.plans.map((p) => p.id)).toContain(draft.planId);
+    expect(
+      (
+        await call("POST", `/v1/revision/planes/${draft.planId}/rechazar`, rev.token, {
+          reasons: [],
+          note: null,
+        })
+      ).status,
+    ).toBe(400);
+    const rejected = MyPlanSchema.parse(
+      (
+        await ok("POST", `/v1/revision/planes/${draft.planId}/rechazar`, rev.token, {
+          reasons: [{ reason: "missing_prices", stopIds: [planStop] }],
+          note: "Faltan precios",
+        })
+      ).json(),
+    );
+    expect(rejected.status).toBe("rejected");
+    const mine = MyPlanListSchema.parse((await ok("GET", "/v1/mis-planes", ana.token)).json());
+    expect(mine.plans.find((p) => p.id === draft.planId)?.rejection?.note).toBe("Faltan precios");
+    await ok("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, { confirmed: true });
+    expect(
+      (await ok("POST", `/v1/revision/planes/${draft.planId}/aprobar`, rev.token)).status,
+    ).toBe(200);
+    const notices = (await ok("GET", "/v1/notificaciones", ana.token)).json() as {
+      items: { type: string }[];
+    };
+    expect(notices.items.map((n) => n.type)).toEqual(
+      expect.arrayContaining(["plan_rejected", "plan_approved"]),
+    );
+    expect(planKeys()).toHaveLength(2);
     const listed = async () =>
       PlanListSchema.parse((await ok("GET", "/v1/planes?q=kioto")).json()).plans.map((p) => p.id);
     expect(await listed()).toContain(draft.planId);

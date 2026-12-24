@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { buildDraft, buildPlan, nextVersion } from "../testing/fixtures.js";
+import { buildDraft, buildPlan, nextTestId, nextVersion } from "../testing/fixtures.js";
 import type { PlanRepository } from "./plan-repository.js";
 
 type Subject = { repo: PlanRepository; cleanup(): Promise<void> };
@@ -235,6 +235,74 @@ export function describePlanRepositoryContract(
         expect(await repo.findById(kept.plan.id)).toEqual(kept.plan);
         expect(await repo.getVersion(kept.plan.id, 1)).toEqual(kept.versions[0]);
         await repo.deletePlan(plan.id);
+      });
+
+      it("lista los planes de una persona, las versiones en revisión y guarda decisiones", async () => {
+        const repo = await make();
+        const profile = nextTestId();
+        const mine = buildPlan({
+          title: "Mío",
+          city: "Lisboa",
+          authorKind: "profile",
+          authorProfileId: profile,
+          status: "in_review",
+        });
+        const other = buildPlan({
+          title: "Ajeno",
+          city: "Roma",
+          authorKind: "profile",
+          authorProfileId: nextTestId(),
+        });
+        await repo.insert(mine.plan, mine.versions);
+        await repo.insert(other.plan, other.versions);
+        expect((await repo.listByAuthor(profile)).map((p) => p.id)).toEqual([mine.plan.id]);
+        expect(await repo.listInReview()).toContainEqual({ planId: mine.plan.id, version: 1 });
+        expect(await repo.listInReview()).not.toContainEqual({ planId: other.plan.id, version: 1 });
+
+        const review = {
+          id: nextTestId(),
+          planId: mine.plan.id,
+          version: 1,
+          decision: "rejected" as const,
+          reasons: [{ reason: "missing_prices", stopIds: [nextTestId()] }],
+          note: "Faltan precios",
+          reviewerProfileId: nextTestId(),
+          createdAt: new Date("2026-12-24T10:00:00.000Z"),
+        };
+        await repo.addReview(review);
+        const later = {
+          ...review,
+          id: nextTestId(),
+          decision: "approved" as const,
+          reasons: [],
+          note: null,
+          createdAt: new Date("2026-12-25T10:00:00.000Z"),
+        };
+        await repo.addReview(later);
+        expect(await repo.latestReview(mine.plan.id, 1)).toEqual(later);
+        expect(await repo.latestReview(mine.plan.id, 2)).toBeNull();
+      });
+
+      it("recordUse suma un uso por viaje y solo una vez", async () => {
+        const repo = await make();
+        const { plan, versions } = buildPlan({ title: "U", city: "Lisboa" });
+        await repo.insert(plan, versions);
+        const trip = nextTestId();
+        expect(await repo.recordUse(plan.id, trip)).toBe(true);
+        expect(await repo.recordUse(plan.id, trip)).toBe(false);
+        expect(await repo.recordUse(plan.id, nextTestId())).toBe(true);
+        expect((await repo.findById(plan.id))?.uses).toBe(2);
+      });
+
+      it("guarda y quita perfiles revisores", async () => {
+        const repo = await make();
+        const profile = nextTestId();
+        expect(await repo.isReviewer(profile)).toBe(false);
+        await repo.addReviewer(profile);
+        await repo.addReviewer(profile);
+        expect(await repo.isReviewer(profile)).toBe(true);
+        await repo.deleteReviewer(profile);
+        expect(await repo.isReviewer(profile)).toBe(false);
       });
 
       it("withTransaction lo confirma entero o no deja nada", async () => {

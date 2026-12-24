@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { PlanRepository } from "../application/plan-repository.js";
+import type { PlanReview, ReviewDecision, ReviewReason } from "../domain/review.js";
 import type { Draft, DraftDay, DraftDetails, DraftSelection } from "../domain/draft.js";
 import type {
   AuthorKind,
@@ -23,6 +24,7 @@ import {
   planUses,
   planVersions,
   plans,
+  reviewers,
 } from "./schema.js";
 
 type Db = PostgresJsDatabase | Parameters<Parameters<PostgresJsDatabase["transaction"]>[0]>[0];
@@ -208,6 +210,79 @@ export class DrizzlePlanRepository implements PlanRepository {
       }
       await tx.delete(plans).where(eq(plans.id, planId));
     });
+  }
+
+  async listByAuthor(profileId: string): Promise<Plan[]> {
+    const rows = await this.db
+      .select()
+      .from(plans)
+      .where(and(eq(plans.authorKind, "profile"), eq(plans.authorProfileId, profileId)))
+      .orderBy(desc(plans.createdAt), desc(plans.id));
+    return rows.map(toPlan);
+  }
+
+  async listInReview(): Promise<{ planId: string; version: number }[]> {
+    return this.db
+      .select({ planId: planVersions.planId, version: planVersions.version })
+      .from(planVersions)
+      .where(eq(planVersions.state, "in_review"))
+      .orderBy(asc(planVersions.createdAt), asc(planVersions.planId));
+  }
+
+  async addReview(review: PlanReview): Promise<void> {
+    await this.db.insert(planReviews).values({ ...review });
+  }
+
+  async latestReview(planId: string, version: number): Promise<PlanReview | null> {
+    const [row] = await this.db
+      .select()
+      .from(planReviews)
+      .where(and(eq(planReviews.planId, planId), eq(planReviews.version, version)))
+      .orderBy(desc(planReviews.createdAt), desc(planReviews.id))
+      .limit(1);
+    if (!row) return null;
+    return {
+      id: row.id,
+      planId: row.planId,
+      version: row.version,
+      decision: row.decision as ReviewDecision,
+      reasons: row.reasons as ReviewReason[],
+      note: row.note,
+      reviewerProfileId: row.reviewerProfileId,
+      createdAt: row.createdAt,
+    };
+  }
+
+  async recordUse(planId: string, tripId: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(planUses)
+        .values({ planId, tripId })
+        .onConflictDoNothing()
+        .returning({ planId: planUses.planId });
+      if (inserted.length === 0) return false;
+      await tx
+        .update(plans)
+        .set({ uses: sql`${plans.uses} + 1` })
+        .where(eq(plans.id, planId));
+      return true;
+    });
+  }
+
+  async addReviewer(profileId: string): Promise<void> {
+    await this.db.insert(reviewers).values({ profileId }).onConflictDoNothing();
+  }
+
+  async isReviewer(profileId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: reviewers.profileId })
+      .from(reviewers)
+      .where(eq(reviewers.profileId, profileId));
+    return rows.length > 0;
+  }
+
+  async deleteReviewer(profileId: string): Promise<void> {
+    await this.db.delete(reviewers).where(eq(reviewers.profileId, profileId));
   }
 
   withTransaction<T>(fn: (repo: PlanRepository) => Promise<T>): Promise<T> {

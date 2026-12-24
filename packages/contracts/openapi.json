@@ -5623,6 +5623,137 @@
           "minutes"
         ]
       },
+      "MyPlanList": {
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPlan"
+            }
+          }
+        },
+        "required": [
+          "plans"
+        ]
+      },
+      "MyPlan": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PlanSummary"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "$ref": "#/components/schemas/PlanStatus"
+              },
+              "draftStep": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 4
+              },
+              "rejection": {
+                "$ref": "#/components/schemas/Rejection"
+              },
+              "publishedVersion": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "hasDraftVersion": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "status",
+              "draftStep",
+              "rejection",
+              "publishedVersion",
+              "hasDraftVersion"
+            ]
+          }
+        ]
+      },
+      "PlanStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "in_review",
+          "published",
+          "rejected",
+          "hidden"
+        ]
+      },
+      "Rejection": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reason": {
+                  "$ref": "#/components/schemas/RejectionReason"
+                },
+                "stopIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "mediaIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              },
+              "required": [
+                "reason"
+              ]
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 0,
+            "maxLength": 500
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "reasons",
+          "note",
+          "at"
+        ]
+      },
+      "RejectionReason": {
+        "type": "string",
+        "enum": [
+          "missing_prices",
+          "photos_not_own",
+          "personal_data",
+          "copied_content",
+          "offensive",
+          "other"
+        ]
+      },
       "PlanDraft": {
         "type": "object",
         "properties": {
@@ -6045,64 +6176,54 @@
           "thumb"
         ]
       },
-      "MyPlan": {
+      "SubmitPlanInput": {
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirmed"
+        ]
+      },
+      "ReviewQueue": {
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPlan"
+            }
+          }
+        },
+        "required": [
+          "plans"
+        ]
+      },
+      "ReviewPlan": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/PlanSummary"
+            "$ref": "#/components/schemas/Plan"
           },
           {
             "type": "object",
             "properties": {
-              "status": {
-                "$ref": "#/components/schemas/PlanStatus"
-              },
-              "draftStep": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": 1,
-                "maximum": 4
-              },
-              "rejection": {
-                "$ref": "#/components/schemas/Rejection"
-              },
-              "publishedVersion": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": 1
-              },
-              "hasDraftVersion": {
-                "type": "boolean"
+              "selection": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DraftSelection"
+                }
               }
             },
             "required": [
-              "status",
-              "draftStep",
-              "rejection",
-              "publishedVersion",
-              "hasDraftVersion"
+              "selection"
             ]
           }
         ]
       },
-      "PlanStatus": {
-        "type": "string",
-        "enum": [
-          "draft",
-          "in_review",
-          "published",
-          "rejected",
-          "hidden"
-        ]
-      },
-      "Rejection": {
-        "type": [
-          "object",
-          "null"
-        ],
+      "RejectInput": {
+        "type": "object",
         "properties": {
           "reasons": {
             "type": "array",
@@ -6130,7 +6251,8 @@
               "required": [
                 "reason"
               ]
-            }
+            },
+            "minItems": 1
           },
           "note": {
             "type": [
@@ -6139,38 +6261,22 @@
             ],
             "minLength": 0,
             "maxLength": 500
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
           }
         },
         "required": [
           "reasons",
-          "note",
-          "at"
+          "note"
         ]
       },
-      "RejectionReason": {
-        "type": "string",
-        "enum": [
-          "missing_prices",
-          "photos_not_own",
-          "personal_data",
-          "copied_content",
-          "offensive",
-          "other"
-        ]
-      },
-      "SubmitPlanInput": {
+      "FeaturePlanInput": {
         "type": "object",
         "properties": {
-          "confirmed": {
+          "featured": {
             "type": "boolean"
           }
         },
         "required": [
-          "confirmed"
+          "featured"
         ]
       },
       "NotificationPage": {
@@ -6213,7 +6319,9 @@
               "invitation_declined",
               "expense_added",
               "payment_reminder",
-              "guest_claimed"
+              "guest_claimed",
+              "plan_approved",
+              "plan_rejected"
             ]
           },
           "tripId": {
@@ -13081,6 +13189,35 @@
       }
     },
     "/v1/mis-planes": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Planes de la persona",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPlanList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "security": [
           {
@@ -13859,6 +13996,345 @@
           },
           "409": {
             "description": "El plan ya se publicó alguna vez",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/revision/planes": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cola in_review, el más antiguo primero",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewQueue"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no puedes verlo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/revision/planes/{planId}": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "planId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versión enviada, con la selección",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no puedes verlo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/revision/planes/{planId}/aprobar": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "planId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plan publicado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no puedes verlo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El plan no está en revisión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/revision/planes/{planId}/rechazar": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "planId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Plan rechazado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no puedes verlo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El plan no está en revisión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/revision/planes/{planId}/destacar": {
+      "post": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "planId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeaturePlanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Plan destacado o no",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no puedes verlo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El plan no está publicado",
             "content": {
               "application/json": {
                 "schema": {
