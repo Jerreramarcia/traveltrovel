@@ -2056,4 +2056,59 @@ describe("the app on one connection per request (max: 1)", () => {
         .items,
     ).toHaveLength(1);
   });
+
+  it("deletes a trip's videos, memories and group lists when its only owner deletes the account", async () => {
+    const ana = await person("ana");
+    const { trip, base } = await newTrip(ana.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("A", 35.01),
+      dayNumber: 2,
+    });
+    const stopId = stopsOf(added.json())[0]?.id ?? "";
+    const poster = new Uint8Array(32).fill(5);
+    poster.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+    const videoId = "01900000-0000-7000-8000-00000000fd01";
+    await ok("POST", `${base}/recuerdos`, ana.token, {
+      id: "01900000-0000-7000-8000-00000000fd02",
+      note: "Atardecer",
+      dayNumber: 2,
+      stopId,
+      visibility: "group",
+    });
+    const fd = new FormData();
+    fd.append("memoryId", "01900000-0000-7000-8000-00000000fd02");
+    fd.append("id", videoId);
+    fd.append("dayNumber", "2");
+    fd.append("stopId", stopId);
+    fd.append("durationSeconds", "4");
+    fd.append("width", "1280");
+    fd.append("height", "720");
+    fd.append("poster", new File([poster], "p.jpg", { type: "image/jpeg" }));
+    await ok("POST", `${base}/videos`, ana.token, fd);
+    const sent = await call(
+      "PUT",
+      `${base}/videos/${videoId}/video`,
+      ana.token,
+      fakeVideo({ durationSeconds: 3 }),
+      { "content-type": "video/mp4" },
+    );
+    expect(sent.status).toBe(200);
+    expect(fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/videos/`))).not.toEqual(
+      [],
+    );
+    const deleted = await call("DELETE", "/v1/perfil/yo", ana.token, { confirmation: "ELIMINAR" });
+    expect(deleted.status).toBe(204);
+    expect(fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`))).toEqual([]);
+    const check = createDb(databaseUrl);
+    try {
+      for (const table of ["videos", "memories", "photos"]) {
+        const rows = await check.db.execute(
+          `select id from medios.${table} where trip_id = '${trip.id}'`,
+        );
+        expect(rows.length).toBe(0);
+      }
+    } finally {
+      await check.close();
+    }
+  });
 });

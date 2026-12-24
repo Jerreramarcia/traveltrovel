@@ -45,8 +45,13 @@ export class DrizzleSavedRepository implements SavedRepository {
     return rows.map((r) => r.planId);
   }
 
-  async insertPlace(place: SavedPlace): Promise<void> {
-    await this.db.insert(savedPlaces).values(place).onConflictDoNothing();
+  async insertPlace(place: SavedPlace): Promise<SavedPlace> {
+    const [row] = await this.db.insert(savedPlaces).values(place).onConflictDoNothing().returning();
+    if (row) return toPlace(row);
+    // Otra petición guardó la misma parada a la vez: es la que vale.
+    const existing = await this.findPlace(place.profileId, place.planId, place.stopId);
+    if (!existing) throw new Error("saved place vanished after conflict");
+    return existing;
   }
 
   async findPlace(profileId: string, planId: string, stopId: string): Promise<SavedPlace | null> {
@@ -126,6 +131,16 @@ export class DrizzleSavedRepository implements SavedRepository {
       .where(where)
       .orderBy(asc(lists.createdAt), asc(lists.id));
     return rows.map((r) => ({ ...toList(r.list), itemCount: r.itemCount }));
+  }
+
+  async listListsCreatedBy(profileId: string): Promise<SavedList[]> {
+    return (
+      await this.db
+        .select()
+        .from(lists)
+        .where(eq(lists.profileId, profileId))
+        .orderBy(asc(lists.createdAt), asc(lists.id))
+    ).map(toList);
   }
 
   async addItem(item: ListItem): Promise<ListItem> {

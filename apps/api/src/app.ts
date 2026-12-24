@@ -255,10 +255,12 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     deleteTrip: async (tripId) => {
       await deps.tripRepository.delete(tripId);
       // Un viaje que se borra al borrar una cuenta no pasa por `TripDeleted`: sus gastos, su
-      // Cartera y sus fotos (filas y ficheros), aquí.
+      // Cartera, sus fotos y vídeos (filas y ficheros), sus recuerdos y las listas de grupo, aquí.
       await deps.expenseRepository.deleteTripData(tripId);
       await carteraCleanup.deleteTripData(tripId);
       await mediosCleanup.deleteTripData(tripId);
+      // Las listas de grupo de ese viaje pasan a ser «Solo yo» de quien las creó.
+      await deps.savedRepository.convertTripLists(tripId);
     },
     ownedTripIds: (profileId) => deps.tripRepository.listIdsByOwner(profileId),
     rateLimiter: deps.rateLimiter,

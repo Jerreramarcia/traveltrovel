@@ -36,9 +36,14 @@ export class InMemorySavedRepository implements SavedRepository {
     );
   }
 
-  insertPlace(place: SavedPlace): Promise<void> {
+  insertPlace(place: SavedPlace): Promise<SavedPlace> {
+    const existing = this.places.find(
+      (p) =>
+        p.profileId === place.profileId && p.planId === place.planId && p.stopId === place.stopId,
+    );
+    if (existing) return Promise.resolve({ ...existing });
     this.places.push({ ...place });
-    return Promise.resolve();
+    return Promise.resolve({ ...place });
   }
 
   findPlace(profileId: string, planId: string, stopId: string): Promise<SavedPlace | null> {
@@ -105,6 +110,12 @@ export class InMemorySavedRepository implements SavedRepository {
         .map((l, order) => ({ l, order }))
         .sort((a, b) => a.l.createdAt.getTime() - b.l.createdAt.getTime() || a.order - b.order)
         .map(({ l }) => ({ ...l, itemCount: this.items.filter((i) => i.listId === l.id).length })),
+    );
+  }
+
+  listListsCreatedBy(profileId: string): Promise<SavedList[]> {
+    return Promise.resolve(
+      this.lists.filter((l) => l.profileId === profileId).map((l) => ({ ...l })),
     );
   }
 

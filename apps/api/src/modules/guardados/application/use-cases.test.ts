@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { SavedRepository } from "./saved-repository.js";
 import { ANA, PLAN, PLAN_2, STOP, TOM, TRIP, ZED, setupGuardados } from "../testing/setup.js";
 import {
   addListItem,
   createList,
   deleteList,
   deleteSavedPlace,
+  exportSaved,
   getList,
   isSaved,
   listLists,
@@ -108,6 +110,37 @@ describe("lugares guardados", () => {
     await deleteSavedPlace(deps, ANA, place.id);
     expect((await getList(deps, ANA, list.id)).items).toEqual([]);
     expect(await listSavedPlaces(deps, ANA)).toEqual([]);
+  });
+});
+
+describe("carreras y exportación", () => {
+  it("guardar el mismo lugar a la vez devuelve el que ya existe, no un id inventado", async () => {
+    const { deps, repo } = setupGuardados();
+    // La otra petición ya insertó, pero esta aún no lo veía al mirar.
+    const blind = Object.create(repo) as SavedRepository;
+    blind.findPlace = () => Promise.resolve(null);
+    const racing = { ...deps, repo: blind };
+    const first = await savePlace(racing, ANA, { planId: PLAN, stopId: STOP });
+    const second = await savePlace(racing, ANA, { planId: PLAN, stopId: STOP });
+    expect(second.id).toBe(first.id);
+    expect(await listSavedPlaces(deps, ANA)).toHaveLength(1);
+  });
+
+  it("la descarga incluye las listas de grupo que creé en un viaje que ya dejé y las que veo", async () => {
+    const { deps, members } = setupGuardados();
+    const mine = await createList(deps, ANA, {
+      name: "Mi grupo",
+      visibility: "trip",
+      tripId: TRIP,
+    });
+    const toms = await createList(deps, TOM, { name: "De Tom", visibility: "trip", tripId: TRIP });
+    members.remove(TRIP, ANA);
+    const out = (await exportSaved(deps, ANA)) as { lists: { name: string }[] };
+    expect(out.lists.map((l) => l.name)).toEqual(["Mi grupo"]);
+    members.add(TRIP, ANA);
+    const again = (await exportSaved(deps, ANA)) as { lists: { name: string }[] };
+    expect(again.lists.map((l) => l.name).sort()).toEqual(["De Tom", "Mi grupo"]);
+    expect([mine.id, toms.id]).toHaveLength(2);
   });
 });
 

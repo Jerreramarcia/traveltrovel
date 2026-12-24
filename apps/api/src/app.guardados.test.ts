@@ -351,4 +351,31 @@ describe("guardados: listas", () => {
     } as never);
     expect(await identidad.savedRepository.isPlanSaved(ana.profileId, plan.id)).toBe(false);
   });
+
+  it("borrar la cuenta del dueño borra su viaje y la lista de grupo de otra persona queda como privada suya", async () => {
+    const { call, person, trip, join } = setup();
+    const ana = await person("ana@example.test", "Ana");
+    const tom = await person("tom@example.test", "Tom");
+    const t = await trip(ana.token);
+    await join(t.id, ana, tom);
+    const list = SavedListSchema.parse(
+      await (
+        await call("POST", "/v1/guardados/listas", tom.token, {
+          name: "De Tom",
+          visibility: "trip",
+          tripId: t.id,
+        })
+      ).json(),
+    );
+    expect((await call("POST", `/v1/viajes/${t.id}/salir`, tom.token, {})).status).toBeLessThan(
+      300,
+    );
+    const deleted = await call("DELETE", "/v1/perfil/yo", ana.token, { confirmation: "ELIMINAR" });
+    expect(deleted.status).toBe(204);
+    expect((await call("GET", `/v1/viajes/${t.id}`, tom.token)).status).toBe(404);
+    const kept = SavedListSchema.parse(
+      await (await call("GET", `/v1/guardados/listas/${list.id}`, tom.token)).json(),
+    );
+    expect(kept).toMatchObject({ visibility: "private", tripId: null });
+  });
 });

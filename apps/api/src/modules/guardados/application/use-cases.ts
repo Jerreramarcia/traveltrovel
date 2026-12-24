@@ -93,8 +93,8 @@ export async function savePlace(
     lng: stop.lng,
     createdAt: deps.now(),
   };
-  await deps.repo.insertPlace(place);
-  return placeView(place);
+  // Si otra petición la guardó a la vez, vale la que ya estaba.
+  return placeView(await deps.repo.insertPlace(place));
 }
 
 export async function listSavedPlaces(
@@ -307,9 +307,10 @@ export async function exportSaved(
   deps: Pick<SavedUseCaseDeps, "repo" | "members">,
   profileId: string,
 ): Promise<unknown> {
-  const lists = (
-    await deps.repo.listListsFor(profileId, await deps.members.tripIdsOf(profileId))
-  ).filter((l) => l.profileId === profileId);
+  // Las que creé (también las de un viaje que dejé) y las de grupo que veo.
+  const mine = await deps.repo.listListsCreatedBy(profileId);
+  const seen = await deps.repo.listListsFor(profileId, await deps.members.tripIdsOf(profileId));
+  const lists = [...mine, ...seen.filter((l) => !mine.some((m) => m.id === l.id))];
   const withItems = [];
   for (const l of lists) {
     const items = await deps.repo.listItems(l.id);

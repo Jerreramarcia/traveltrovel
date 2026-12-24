@@ -8,7 +8,8 @@ export interface SavedRepository {
   /** Los más recientes primero. */
   listSavedPlanIds(profileId: string): Promise<string[]>;
 
-  insertPlace(place: SavedPlace): Promise<void>;
+  /** Si ya había uno de esa parada (otra petición a la vez), devuelve el que había. */
+  insertPlace(place: SavedPlace): Promise<SavedPlace>;
   findPlace(profileId: string, planId: string, stopId: string): Promise<SavedPlace | null>;
   getPlacesByIds(ids: string[]): Promise<SavedPlace[]>;
   /** Los más recientes primero. */
@@ -26,6 +27,9 @@ export interface SavedRepository {
     profileId: string,
     tripIds: string[],
   ): Promise<(SavedList & { itemCount: number })[]>;
+
+  /** Todas las listas que creó, también las de un viaje que ya dejó. */
+  listListsCreatedBy(profileId: string): Promise<SavedList[]>;
 
   /** Idempotente: el mismo plan o lugar dos veces en una lista deja un elemento. */
   addItem(item: ListItem): Promise<ListItem>;

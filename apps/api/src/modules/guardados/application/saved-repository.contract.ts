@@ -89,6 +89,27 @@ export function describeSavedRepositoryContract(name: string, create: () => Prom
       expect(await repo.listPlaces(me)).toEqual([]);
     });
 
+    it("insertar el mismo lugar dos veces devuelve el que ya estaba", async () => {
+      const repo = await make();
+      const me = nextId();
+      const first = place(me);
+      await repo.insertPlace(first);
+      const second = await repo.insertPlace({ ...first, id: nextId(), name: "Otro" });
+      expect(second.id).toBe(first.id);
+      expect(await repo.listPlaces(me)).toHaveLength(1);
+    });
+
+    it("listListsCreatedBy da todas las que creó, de grupo o no", async () => {
+      const repo = await make();
+      const [me, other, trip] = [nextId(), nextId(), nextId()];
+      const a = list(me);
+      const b = list(me, { visibility: "trip", tripId: trip, createdAt: at(1) });
+      await repo.insertList(a);
+      await repo.insertList(b);
+      await repo.insertList(list(other));
+      expect((await repo.listListsCreatedBy(me)).map((l) => l.id)).toEqual([a.id, b.id]);
+    });
+
     it("añadir dos veces lo mismo a una lista deja un elemento; en dos listas, uno en cada una", async () => {
       const repo = await make();
       const me = nextId();
