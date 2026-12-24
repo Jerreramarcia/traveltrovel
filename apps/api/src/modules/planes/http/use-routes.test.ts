@@ -226,6 +226,25 @@ describe("usar un plan", () => {
   });
 });
 
+describe("si apuntar el uso falla", () => {
+  it("la petición sigue siendo 201 y las paradas quedan (un reintento no las duplica)", async () => {
+    const { call, person, trip, published, identidad } = setup();
+    const ana = await person("ana@example.test", "Ana");
+    const { plan } = await published(2);
+    const t = await trip(ana.token, 3);
+    identidad.planRepository.recordUse = () => Promise.reject(new Error("base caída"));
+    const res = await call("POST", `/v1/planes/${plan.id}/usar`, ana.token, {
+      trip: { tripId: t.id },
+      startDay: 1,
+    });
+    expect(res.status).toBe(201);
+    const after = TripSchema.parse(
+      await (await call("GET", `/v1/viajes/${t.id}`, ana.token)).json(),
+    );
+    expect(after.stopCount).toBe(4);
+  });
+});
+
 describe("«Añadir a mi día»", () => {
   it("copia la parada al final del día con su sourcePlan, sin contar como uso ni cambiar el plan del viaje", async () => {
     const { call, person, trip, published } = setup();

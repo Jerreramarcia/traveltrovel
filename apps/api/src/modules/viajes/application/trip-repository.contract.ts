@@ -113,6 +113,23 @@ export function describeTripRepositoryContract(
       expect((await repo.findById(trip.id))?.sourcePlan).toBeNull();
     });
 
+    it("anonymizes the author of the plans given and no other", async () => {
+      const { repo } = await create();
+      const gone = nextId();
+      const a = newTrip({ sourcePlan: { planId: gone, title: "T", authorName: "Ana" } });
+      const b = newTrip({ sourcePlan: { planId: nextId(), title: "U", authorName: "Bea" } });
+      await repo.insert(a);
+      await repo.insert(b);
+      await repo.anonymizeSourcePlanAuthor([gone], "Anónimo");
+      expect((await repo.findById(a.id))?.sourcePlan).toEqual({
+        planId: gone,
+        title: "T",
+        authorName: "Anónimo",
+      });
+      expect((await repo.findById(b.id))?.sourcePlan?.authorName).toBe("Bea");
+      await repo.anonymizeSourcePlanAuthor([], "Nadie");
+    });
+
     it("returns null for a trip that does not exist", async () => {
       const { repo } = await create();
       expect(await repo.findById(nextId())).toBeNull();

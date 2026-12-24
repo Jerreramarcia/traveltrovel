@@ -41,7 +41,7 @@ import {
 } from "./modules/lugares/index.js";
 import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
 import { DrizzleTripRepository, type Stop } from "./modules/viajes/index.js";
-import { DrizzleGroupRepository } from "./modules/grupo/index.js";
+import { ANONYMOUS_MEMBER_NAME, DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzlePlanRepository, PostgresSearchIndex, reindexPlan } from "./modules/planes/index.js";
 import { buildPlan, nextVersion } from "./modules/planes/testing/fixtures.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
@@ -1749,10 +1749,35 @@ describe("the app on one connection per request (max: 1)", () => {
       const repo = new DrizzlePlanRepository(conn.db);
       await repo.insert(built.plan, built.versions);
       await reindexPlan({ plans: repo, search: new PostgresSearchIndex(conn.db) }, built.plan.id);
+      const key = `plans/${built.plan.id}/1/${crypto.randomUUID()}`;
+      await new DrizzlePlanMediaRepository(conn.db).insertMany([
+        {
+          id: crypto.randomUUID(),
+          planId: built.plan.id,
+          version: 1,
+          stopId: null,
+          kind: "photo",
+          storageKey: key,
+          thumbOrPosterKey: `${key}-thumb`,
+          width: 10,
+          height: 10,
+          durationSeconds: null,
+          size: 3,
+          position: 0,
+          sourceMediaId: null,
+          people: "none",
+          createdAt: new Date(),
+        },
+      ]);
+      for (const k of [key, `${key}-thumb`]) {
+        await fileStorage.put(k, new Uint8Array(3).buffer, { contentType: "image/jpeg", size: 3 });
+      }
     } finally {
       await conn.close();
     }
     const planId = built.plan.id;
+    const planKeys = () => fileStorage.keys().filter((k) => k.startsWith(`plans/${planId}/`));
+    expect(planKeys()).toHaveLength(2);
     const version = built.versions[0];
     const usar = (body: unknown, token = ana.token) =>
       call("POST", `/v1/planes/${planId}/usar`, token, body);
@@ -1849,7 +1874,22 @@ describe("the app on one connection per request (max: 1)", () => {
     expect((await call("GET", `/v1/planes/${planId}`)).status).toBe(404);
     const kept = TripSchema.parse((await ok("GET", four.base, ana.token)).json());
     expect(kept.days[0]?.stops[0]?.sourcePlan?.planId).toBe(planId);
-    expect(kept.plan?.planId).toBe(planId);
+    // Foco: sus ficheros y filas de medios se van, y su nombre ya no está en el viaje de otra persona.
+    expect(planKeys()).toEqual([]);
+    const after2 = createDb(databaseUrl);
+    try {
+      const rows = await after2.db.execute(
+        `select count(*)::int as n from medios.plan_media where plan_id = '${planId}'`,
+      );
+      expect((rows as unknown as { n: number }[])[0]?.n).toBe(0);
+    } finally {
+      await after2.close();
+    }
+    expect(kept.plan).toEqual({
+      planId,
+      title: "Kioto en 4 días",
+      authorName: ANONYMOUS_MEMBER_NAME,
+    });
   });
 
   it("keeps one copy of the photos when a plan is submitted twice at the same time", async () => {

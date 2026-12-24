@@ -10,6 +10,10 @@ export type PlanesAccountDeps = {
   plans: PlanRepository;
   search: SearchIndex;
   media: Pick<PlanMediaWriter, "deletePlan">;
+  /** Para lo que falla en un plan y no debe impedir borrar los demás. */
+  errorReporter: { capture(error: unknown): void };
+  /** Puerto de `viajes`: borra el nombre del autor de los viajes que usaron esos planes. */
+  tripAuthors: { anonymizePlanAuthor(planIds: string[]): Promise<void> };
   events: EventBus;
   dataExport: DataExportRegistry;
   logger: Pick<Logger, "error">;
@@ -21,15 +25,22 @@ export type PlanesAccountDeps = {
  * personas copiaron a sus viajes se quedan: son suyas y solo guardan de dónde salieron.
  */
 export async function deleteAccountPlans(
-  deps: Pick<PlanesAccountDeps, "plans" | "search" | "media">,
+  deps: Pick<PlanesAccountDeps, "plans" | "search" | "media" | "tripAuthors" | "errorReporter">,
   profileId: string,
 ): Promise<void> {
-  for (const plan of await deps.plans.listByAuthor(profileId)) {
-    // El plan sale de la búsqueda antes que de la base y los ficheros, lo último: así nada que se
-    // pueda encontrar apunta a un plan que ya no está.
-    await deps.search.remove(plan.id);
-    await deps.plans.deletePlan(plan.id);
-    await deps.media.deletePlan(plan.id);
+  const mine = await deps.plans.listByAuthor(profileId);
+  // Antes de borrar nada: los viajes que usaron estos planes guardan el nombre del autor.
+  await deps.tripAuthors.anonymizePlanAuthor(mine.map((p) => p.id));
+  for (const plan of mine) {
+    try {
+      // Lo que se encuentra sale primero (búsqueda y filas); los ficheros, lo último: un fallo de
+      // R2 deja ficheros sueltos, nunca un plan publicado de una cuenta borrada.
+      await deps.search.remove(plan.id);
+      await deps.plans.deletePlan(plan.id);
+      await deps.media.deletePlan(plan.id);
+    } catch (error) {
+      deps.errorReporter.capture(error);
+    }
   }
   await deps.plans.deleteReviewer(profileId);
 }

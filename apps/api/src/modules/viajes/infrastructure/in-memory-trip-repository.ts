@@ -35,6 +35,15 @@ export class InMemoryTripRepository implements TripRepository {
     return Promise.resolve(true);
   }
 
+  anonymizeSourcePlanAuthor(planIds: string[], authorName: string): Promise<void> {
+    for (const [id, trip] of this.state.trips) {
+      if (trip.sourcePlan && planIds.includes(trip.sourcePlan.planId)) {
+        this.state.trips.set(id, { ...trip, sourcePlan: { ...trip.sourcePlan, authorName } });
+      }
+    }
+    return Promise.resolve();
+  }
+
   delete(id: string): Promise<boolean> {
     const existed = this.state.trips.delete(id);
     this.dropStopsOf([id]);

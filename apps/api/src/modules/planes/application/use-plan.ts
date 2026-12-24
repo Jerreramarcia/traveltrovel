@@ -15,6 +15,8 @@ export type UsePlanDeps = {
   authors: AuthorNames;
   /** Los viajes donde meter el plan (los implementa `app.ts` sobre `viajes`). */
   tripUse: TripTarget;
+  /** Para lo que falla después de guardar las paradas y no debe romper la petición. */
+  errorReporter: { capture(error: unknown): void };
 };
 
 const NOTES_MAX = 1000;
@@ -127,7 +129,12 @@ export async function usePlan(
   }
 
   // Un uso por viaje: usarlo otra vez en el mismo viaje no suma.
-  if (await deps.plans.recordUse(planId, tripId)) await reindexPlan(deps, planId);
+  // Las paradas ya están guardadas: un fallo aquí se avisa, no se devuelve (un reintento las duplicaría).
+  try {
+    if (await deps.plans.recordUse(planId, tripId)) await reindexPlan(deps, planId);
+  } catch (error) {
+    deps.errorReporter.capture(error);
+  }
   return { tripId };
 }
 

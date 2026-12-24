@@ -16,6 +16,8 @@ export interface TripRepository {
   delete(id: string): Promise<boolean>;
   /** Los ids de los viajes que creó una persona, archivados incluidos. */
   listIdsByOwner(ownerProfileId: string): Promise<string[]>;
+  /** Pone `authorName` como nombre del autor en el plan de origen de los viajes cuyo plan es uno de `planIds`. */
+  anonymizeSourcePlanAuthor(planIds: string[], authorName: string): Promise<void>;
   /** Por día y posición ascendentes. */
   getStops(tripId: string): Promise<Stop[]>;
   /** Si hay una parada con ese id en cualquier viaje (para distinguir un reintento de un choque de id). */

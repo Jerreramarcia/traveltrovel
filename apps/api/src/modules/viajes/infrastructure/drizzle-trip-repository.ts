@@ -176,6 +176,14 @@ export class DrizzleTripRepository implements TripRepository {
     return rows.length > 0;
   }
 
+  async anonymizeSourcePlanAuthor(planIds: string[], authorName: string): Promise<void> {
+    if (planIds.length === 0) return;
+    await this.db
+      .update(trips)
+      .set({ sourcePlanAuthor: authorName })
+      .where(inArray(trips.sourcePlanId, planIds));
+  }
+
   async delete(id: string): Promise<boolean> {
     // Las paradas caen por `on delete cascade`.
     const rows = await this.db.delete(trips).where(eq(trips.id, id)).returning({ id: trips.id });

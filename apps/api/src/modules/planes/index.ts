@@ -37,7 +37,7 @@ export type PlanesRoutesDeps = PlanesPublicRoutesDeps &
   PlanesDraftRoutesDeps &
   PlanesReviewRoutesDeps &
   PlanesUseRoutesDeps &
-  Pick<PlanesAccountDeps, "dataExport" | "logger">;
+  Pick<PlanesAccountDeps, "dataExport" | "logger" | "tripAuthors">;
 
 /** Rutas de `planes`: lectura pública, mis planes, revisión y usar un plan. */
 export function registerPlanesRoutes(app: OpenAPIHono, deps: PlanesRoutesDeps): void {

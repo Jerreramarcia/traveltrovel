@@ -24,6 +24,7 @@ import {
 } from "./modules/viajes/index.js";
 import {
   createTripMembership,
+  ANONYMOUS_MEMBER_NAME,
   newInvitationToken,
   registerGrupoRoutes,
   type GroupRepository,
@@ -509,6 +510,10 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   };
   registerPlanesRoutes(app, {
     tripUse: tripTarget,
+    tripAuthors: {
+      anonymizePlanAuthor: (planIds) =>
+        deps.tripRepository.anonymizeSourcePlanAuthor(planIds, ANONYMOUS_MEMBER_NAME),
+    },
     dataExport,
     logger: deps.logger,
     plans: deps.planRepository,
