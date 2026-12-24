@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { PlanRepository } from "../application/plan-repository.js";
+import type { Draft, DraftDay, DraftDetails, DraftSelection } from "../domain/draft.js";
 import type {
   AuthorKind,
   Excursion,
@@ -13,7 +14,18 @@ import type {
   PlanVersionState,
   TravelToNext,
 } from "../domain/plan.js";
-import { planDays, planStops, planVersions, plans } from "./schema.js";
+import {
+  planDays,
+  planDrafts,
+  planReviews,
+  planSearch,
+  planStops,
+  planUses,
+  planVersions,
+  plans,
+} from "./schema.js";
+
+type Db = PostgresJsDatabase | Parameters<Parameters<PostgresJsDatabase["transaction"]>[0]>[0];
 
 type PlanRow = typeof plans.$inferSelect;
 type VersionRow = typeof planVersions.$inferSelect;
@@ -72,38 +84,134 @@ const toVersion = (row: VersionRow, itinerary: PlanDay[]): PlanVersion => ({
   publishedAt: row.publishedAt,
 });
 
+type DraftRow = typeof planDrafts.$inferSelect;
+
+const draftRow = (d: Draft) => ({
+  planId: d.planId,
+  version: d.version,
+  step: d.step,
+  peopleConfirmed: d.peopleConfirmed,
+  details: d.details,
+  itinerary: d.itinerary,
+  selection: d.selection,
+  city: d.city,
+  country: d.country,
+  timeZone: d.timeZone,
+  updatedAt: d.updatedAt,
+});
+
+const toDraft = (row: DraftRow): Draft => ({
+  planId: row.planId,
+  version: row.version,
+  step: row.step,
+  peopleConfirmed: row.peopleConfirmed,
+  details: row.details as DraftDetails,
+  itinerary: row.itinerary as DraftDay[],
+  selection: row.selection as DraftSelection[],
+  city: row.city,
+  country: row.country,
+  timeZone: row.timeZone,
+  updatedAt: row.updatedAt,
+});
+
 export class DrizzlePlanRepository implements PlanRepository {
-  constructor(private readonly db: PostgresJsDatabase) {}
+  constructor(private readonly db: Db) {}
+
+  /** Las filas de una versión: la versión, sus días y sus paradas. */
+  private async insertVersion(tx: Db, v: PlanVersion): Promise<void> {
+    const { itinerary, ...rest } = v;
+    await tx.insert(planVersions).values({ ...rest });
+    if (itinerary.length > 0) {
+      await tx.insert(planDays).values(
+        itinerary.map((d) => ({
+          planId: v.planId,
+          version: v.version,
+          day: d.day,
+          title: d.title,
+          excursion: d.excursion,
+        })),
+      );
+    }
+    const stops = itinerary.flatMap((d) =>
+      d.stops.map((s, position) => ({
+        ...s,
+        planId: v.planId,
+        version: v.version,
+        day: d.day,
+        position,
+      })),
+    );
+    if (stops.length > 0) await tx.insert(planStops).values(stops);
+  }
 
   async insert(plan: Plan, versions: PlanVersion[]): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.insert(plans).values({ ...plan });
-      for (const v of versions) {
-        const { itinerary, ...rest } = v;
-        await tx.insert(planVersions).values({ ...rest });
-        if (itinerary.length > 0) {
-          await tx.insert(planDays).values(
-            itinerary.map((d) => ({
-              planId: v.planId,
-              version: v.version,
-              day: d.day,
-              title: d.title,
-              excursion: d.excursion,
-            })),
-          );
-        }
-        const stops = itinerary.flatMap((d) =>
-          d.stops.map((s, position) => ({
-            ...s,
-            planId: v.planId,
-            version: v.version,
-            day: d.day,
-            position,
-          })),
-        );
-        if (stops.length > 0) await tx.insert(planStops).values(stops);
-      }
+      for (const v of versions) await this.insertVersion(tx, v);
     });
+  }
+
+  async findBySourceTrip(tripId: string): Promise<Plan | null> {
+    const [row] = await this.db
+      .select()
+      .from(plans)
+      .where(and(eq(plans.sourceTripId, tripId), eq(plans.authorKind, "profile")));
+    return row ? toPlan(row) : null;
+  }
+
+  async insertDraftPlan(plan: Plan, draft: Draft): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.insert(plans).values({ ...plan });
+      await tx.insert(planDrafts).values(draftRow(draft));
+    });
+  }
+
+  async getDraft(planId: string, version: number): Promise<Draft | null> {
+    const [row] = await this.db
+      .select()
+      .from(planDrafts)
+      .where(and(eq(planDrafts.planId, planId), eq(planDrafts.version, version)));
+    return row ? toDraft(row) : null;
+  }
+
+  async saveDraft(draft: Draft): Promise<void> {
+    const values = draftRow(draft);
+    await this.db
+      .insert(planDrafts)
+      .values(values)
+      .onConflictDoUpdate({ target: [planDrafts.planId, planDrafts.version], set: values });
+  }
+
+  async putVersion(version: PlanVersion): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const where = (t: typeof planDays | typeof planStops | typeof planVersions) =>
+        and(eq(t.planId, version.planId), eq(t.version, version.version));
+      await tx.delete(planStops).where(where(planStops));
+      await tx.delete(planDays).where(where(planDays));
+      await tx.delete(planVersions).where(where(planVersions));
+      await this.insertVersion(tx, version);
+    });
+  }
+
+  async deletePlan(planId: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      for (const table of [
+        planStops,
+        planDays,
+        planVersions,
+        planDrafts,
+        planReviews,
+        planUses,
+        planSearch,
+      ]) {
+        await tx.delete(table).where(eq(table.planId, planId));
+      }
+      await tx.delete(plans).where(eq(plans.id, planId));
+    });
+  }
+
+  withTransaction<T>(fn: (repo: PlanRepository) => Promise<T>): Promise<T> {
+    return this.db.transaction((tx) => fn(new DrizzlePlanRepository(tx)));
   }
 
   async findById(id: string): Promise<Plan | null> {

@@ -97,6 +97,16 @@ export interface PlanMediaStore {
   putBlurredPhoto(input: PutBlurredPhotoInput): Promise<PlanMedia>;
   /** Los medios de una versión de un plan, por posición. */
   listForPlan(planId: string, version: number): Promise<PlanMedia[]>;
+  /**
+   * Deja en esa versión solo los medios de `keep` (con su parada, posición y personas nuevas) y
+   * borra los demás, filas y ficheros. Los ids que no son de esa versión se ignoran. Devuelve los
+   * que quedan, por posición.
+   */
+  arrange(
+    planId: string,
+    version: number,
+    keep: { mediaId: string; stopId: string | null; position: number; people: PlanPeople }[],
+  ): Promise<PlanMedia[]>;
   /** Borra filas y ficheros de una versión. */
   deleteVersion(planId: string, version: number): Promise<void>;
   /** Borra filas y ficheros de todas las versiones de un plan. */
@@ -295,6 +305,23 @@ export function createPlanMediaStore(deps: Deps): PlanMediaStore {
     },
 
     listForPlan: (planId, version) => deps.planMedia.listForPlan(planId, version),
+
+    async arrange(planId, version, keep) {
+      const current = await deps.planMedia.listForPlan(planId, version);
+      const wanted = new Map(keep.map((k) => [k.mediaId, k]));
+      const dropped = current.filter((m) => !wanted.has(m.id));
+      // Primero las filas y luego los ficheros: un fichero sin fila no se sirve nunca.
+      await deps.planMedia.deleteMany(dropped.map((m) => m.id));
+      for (const m of dropped) await discard([m.storageKey, m.thumbOrPosterKey]);
+      const placements = current
+        .filter((m) => wanted.has(m.id))
+        .map((m) => {
+          const k = wanted.get(m.id) as (typeof keep)[number];
+          return { id: m.id, stopId: k.stopId, position: k.position, people: k.people };
+        });
+      await deps.planMedia.updatePlacement(placements);
+      return deps.planMedia.listForPlan(planId, version);
+    },
 
     async deleteVersion(planId, version) {
       // Primero las filas y luego los ficheros: un fichero sin fila no se sirve nunca.

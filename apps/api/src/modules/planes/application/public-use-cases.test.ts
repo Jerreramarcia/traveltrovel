@@ -254,6 +254,21 @@ describe("reindexPlan", () => {
   });
 });
 
+describe("getPublicPlan: solo lo aprobado", () => {
+  it("si la versión publicada no está en estado published (dato incoherente), 404", async () => {
+    const { deps, plans, add } = setup();
+    const plan = await add({ title: "Rara", city: "Lisboa" });
+    const version = await plans.getVersion(plan.id, 1);
+    if (!version) throw new Error("sin versión");
+    for (const state of ["draft", "in_review", "rejected"] as const) {
+      await plans.putVersion({ ...version, state });
+      await expect(getPublicPlan(deps, null, plan.id)).rejects.toMatchObject({ status: 404 });
+    }
+    await plans.putVersion({ ...version, state: "published" });
+    expect((await getPublicPlan(deps, null, plan.id)).title).toBe("Rara");
+  });
+});
+
 describe("getPublicPlanMedia", () => {
   async function withMedia(spec: PlanSpec = { title: "Con fotos", city: "Lisboa" }) {
     const ctx = setup();
@@ -277,6 +292,35 @@ describe("getPublicPlanMedia", () => {
     const served = await getPublicPlanMedia(deps, null, plan.id, photo, "imagen");
     expect(served.file.kind).toBe("file");
     expect(served.publicCache).toBe(true);
+  });
+
+  it("solo busca quién mira si el plan está oculto, no en cada fichero", async () => {
+    const { deps, plan, photo } = await withMedia();
+    let lookups = 0;
+    const viewer = () => {
+      lookups += 1;
+      return Promise.resolve(ANA);
+    };
+    await getPublicPlanMedia(deps, viewer, plan.id, photo, "imagen");
+    await getPublicPlanMedia(deps, viewer, plan.id, photo, "miniatura");
+    expect(lookups).toBe(0);
+
+    const hidden = await withMedia({
+      title: "Oculto",
+      city: "Lisboa",
+      status: "hidden",
+      authorKind: "profile",
+      authorProfileId: ANA,
+    });
+    const served = await getPublicPlanMedia(
+      hidden.deps,
+      viewer,
+      hidden.plan.id,
+      hidden.photo,
+      "imagen",
+    );
+    expect(served.publicCache).toBe(false);
+    expect(lookups).toBe(1);
   });
 
   it("da 404 a los medios de una versión sin aprobar (con o sin sesión)", async () => {

@@ -121,6 +121,29 @@ export const planStops = planes.table(
   (t) => [index("plan_stops_version_idx").on(t.planId, t.version, t.day, t.position)],
 );
 
+/**
+ * El borrador de una versión que aún no está aprobada. Es tolerante (casi todo puede faltar) y por
+ * eso va aparte de `plan_versions`, que exige una parada completa: la versión se escribe al enviar a
+ * revisión, con las reglas de enviar. `itinerary` y `selection` son JSON del dominio.
+ */
+export const planDrafts = planes.table(
+  "plan_drafts",
+  {
+    planId: uuid("plan_id").notNull(),
+    version: integer("version").notNull(),
+    step: integer("step").notNull(),
+    peopleConfirmed: boolean("people_confirmed").notNull(),
+    details: jsonb("details").notNull(),
+    itinerary: jsonb("itinerary").notNull(),
+    selection: jsonb("selection").notNull(),
+    city: text("city").notNull(),
+    country: text("country").notNull(),
+    timeZone: text("time_zone").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.planId, t.version] })],
+);
+
 export const planReviews = planes.table(
   "plan_reviews",
   {

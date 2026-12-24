@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { buildPlan, nextVersion } from "../testing/fixtures.js";
+import { buildDraft, buildPlan, nextVersion } from "../testing/fixtures.js";
 import type { PlanRepository } from "./plan-repository.js";
 
 type Subject = { repo: PlanRepository; cleanup(): Promise<void> };
@@ -137,6 +137,129 @@ export function describePlanRepositoryContract(
       await expect(repo.insert(two.plan, two.versions)).rejects.toThrow();
       expect(await repo.findById(two.plan.id)).toBeNull();
       expect(await repo.getVersion(two.plan.id, 1)).toBeNull();
+    });
+
+    describe("borradores", () => {
+      const draftPlan = (spec: Parameters<typeof buildPlan>[0]) => {
+        const { plan } = buildPlan({ ...spec, status: "draft", publishedVersion: null });
+        return plan;
+      };
+
+      it("guarda un plan solo con su borrador y lo lee entero; sin versión hasta enviarla", async () => {
+        const repo = await make();
+        const plan = draftPlan({ title: "B", city: "Lisboa" });
+        const draft = buildDraft(plan.id, {
+          selection: [
+            {
+              stopId: plan.id,
+              source: { kind: "trip", mediaId: plan.id },
+              position: 2,
+              people: "permission",
+            },
+          ],
+          peopleConfirmed: true,
+        });
+        await repo.insertDraftPlan(plan, draft);
+        expect(await repo.findById(plan.id)).toEqual(plan);
+        expect(await repo.getDraft(plan.id, 1)).toEqual(draft);
+        expect(await repo.getDraft(plan.id, 2)).toBeNull();
+        expect(await repo.getVersion(plan.id, 1)).toBeNull();
+      });
+
+      it("saveDraft reemplaza el borrador de esa versión", async () => {
+        const repo = await make();
+        const plan = draftPlan({ title: "B", city: "Lisboa" });
+        const draft = buildDraft(plan.id);
+        await repo.insertDraftPlan(plan, draft);
+        const edited = { ...draft, step: 4, details: { ...draft.details, title: "Otro título" } };
+        await repo.saveDraft(edited);
+        expect(await repo.getDraft(plan.id, 1)).toEqual(edited);
+        const second = buildDraft(plan.id, { version: 2 });
+        await repo.saveDraft(second);
+        expect(await repo.getDraft(plan.id, 2)).toEqual(second);
+        expect(await repo.getDraft(plan.id, 1)).toEqual(edited);
+      });
+
+      it("findBySourceTrip da el plan de profile de ese viaje y el viaje solo da un borrador", async () => {
+        const repo = await make();
+        const trip = "00000000-0000-7000-8d05-cccccccccccc";
+        const author = "00000000-0000-7000-8d05-dddddddddddd";
+        const spec = {
+          title: "B",
+          city: "Lisboa",
+          authorKind: "profile" as const,
+          authorProfileId: author,
+          sourceTripId: trip,
+        };
+        const one = draftPlan(spec);
+        const two = draftPlan(spec);
+        expect(await repo.findBySourceTrip(trip)).toBeNull();
+        await repo.insertDraftPlan(one, buildDraft(one.id));
+        expect(await repo.findBySourceTrip(trip)).toEqual(one);
+        await expect(repo.insertDraftPlan(two, buildDraft(two.id))).rejects.toThrow();
+        expect(await repo.findById(two.id)).toBeNull();
+        expect(await repo.getDraft(two.id, 1)).toBeNull();
+      });
+
+      it("putVersion crea la versión con sus días y paradas y la reemplaza al repetir", async () => {
+        const repo = await make();
+        const { plan, versions } = buildPlan({ title: "P", city: "Lisboa", status: "draft" });
+        await repo.insertDraftPlan({ ...plan, publishedVersion: null }, buildDraft(plan.id));
+        const base = versions[0] as (typeof versions)[0];
+        const first = { ...base, state: "in_review" as const, publishedAt: null };
+        await repo.putVersion(first);
+        expect(await repo.getVersion(plan.id, 1)).toEqual(first);
+        const second = {
+          ...first,
+          title: "Reenviada",
+          state: "rejected" as const,
+          itinerary: first.itinerary.slice(0, 1),
+        };
+        await repo.putVersion(second);
+        const read = await repo.getVersion(plan.id, 1);
+        expect(read).toEqual(second);
+        expect(read?.itinerary).toHaveLength(1);
+      });
+
+      it("deletePlan borra el plan, sus versiones y su borrador y nada más", async () => {
+        const repo = await make();
+        const kept = buildPlan({ title: "Se queda", city: "Roma" });
+        await repo.insert(kept.plan, kept.versions);
+        const { plan, versions } = buildPlan({ title: "Se va", city: "Lisboa" });
+        await repo.insert(plan, versions);
+        await repo.saveDraft(buildDraft(plan.id, { version: 2 }));
+        await repo.deletePlan(plan.id);
+        expect(await repo.findById(plan.id)).toBeNull();
+        expect(await repo.getVersion(plan.id, 1)).toBeNull();
+        expect(await repo.getDraft(plan.id, 2)).toBeNull();
+        expect(await repo.findById(kept.plan.id)).toEqual(kept.plan);
+        expect(await repo.getVersion(kept.plan.id, 1)).toEqual(kept.versions[0]);
+        await repo.deletePlan(plan.id);
+      });
+
+      it("withTransaction lo confirma entero o no deja nada", async () => {
+        const repo = await make();
+        const plan = draftPlan({ title: "T", city: "Lisboa" });
+        await repo.insertDraftPlan(plan, buildDraft(plan.id));
+        const base = buildPlan({ title: "T", city: "Lisboa", id: plan.id }).versions[0];
+        if (!base) throw new Error("sin versión");
+        await repo.withTransaction(async (tx) => {
+          await tx.putVersion({ ...base, state: "in_review" });
+          await tx.update({ ...plan, status: "in_review" });
+        });
+        expect((await repo.findById(plan.id))?.status).toBe("in_review");
+        expect((await repo.getVersion(plan.id, 1))?.state).toBe("in_review");
+
+        await expect(
+          repo.withTransaction(async (tx) => {
+            await tx.update({ ...plan, status: "rejected" });
+            await tx.putVersion({ ...base, title: "Cambiado", state: "rejected" });
+            throw new Error("falla");
+          }),
+        ).rejects.toThrow("falla");
+        expect((await repo.findById(plan.id))?.status).toBe("in_review");
+        expect((await repo.getVersion(plan.id, 1))?.title).toBe(base.title);
+      });
     });
   });
 }

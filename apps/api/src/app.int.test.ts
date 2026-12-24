@@ -3,6 +3,8 @@
 // que tiene abierta, la única conexión está reservada y la petición se queda colgada: aquí cada
 // petición tiene un tiempo máximo para que eso falle enseguida en vez de esperar para siempre.
 import {
+  DraftSchema,
+  MyPlanSchema,
   PlanListSchema,
   PlanSchema,
   BalancesSchema,
@@ -319,7 +321,14 @@ afterAll(async () => {
     if (createdPlans.length > 0) {
       const ids = uuidList(createdPlans);
       await cleanup.db.execute(`delete from medios.plan_media where plan_id in (${ids})`);
-      for (const table of ["plan_search", "plan_stops", "plan_days", "plan_versions", "plans"]) {
+      for (const table of [
+        "plan_search",
+        "plan_drafts",
+        "plan_stops",
+        "plan_days",
+        "plan_versions",
+        "plans",
+      ]) {
         const column = table === "plans" ? "id" : "plan_id";
         await cleanup.db.execute(`delete from planes.${table} where ${column} in (${ids})`);
       }
@@ -1513,6 +1522,173 @@ describe("the app on one connection per request (max: 1)", () => {
       (await ok("GET", `/v1/planes/${hidden.plan.id}`, ana.token)).json(),
     );
     expect(mine.hiddenByAuthor).toBe(true);
+  });
+
+  it("makes a plan draft from a trip, sends it to review and publishes, hides and versions it on one connection", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("Kinkaku-ji", 35.04),
+      dayNumber: 1,
+      startTime: "09:30",
+      durationMinutes: 60,
+      estimatedCost: { amountMinor: 0, currency: "EUR" },
+      notes: "Localizador LOC-7QX",
+    });
+    await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("Fushimi Inari", 34.97),
+      dayNumber: 1,
+      startTime: "13:00",
+      durationMinutes: 90,
+      estimatedCost: { amountMinor: 2500, currency: "EUR" },
+      notes: null,
+    });
+    const tripStop = stopsOf(added.json())[0]?.id ?? "";
+    const jpeg = (size: number) => {
+      const bytes = new Uint8Array(size).fill(3);
+      bytes.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+      return bytes;
+    };
+    const photoForm = (id: string) => {
+      const fd = new FormData();
+      fd.append("id", id);
+      fd.append("dayNumber", "1");
+      fd.append("stopId", tripStop);
+      fd.append("width", "2048");
+      fd.append("height", "1536");
+      fd.append("image", new File([jpeg(2000)], "foto.jpg", { type: "image/jpeg" }));
+      fd.append("thumb", new File([jpeg(300)], "mini.jpg", { type: "image/jpeg" }));
+      return fd;
+    };
+    const keep = "01900000-0000-7000-8000-00000000fd01";
+    const lost = "01900000-0000-7000-8000-00000000fd02";
+    await ok("POST", `${base}/fotos`, tom.token, photoForm(keep));
+    await ok("POST", `${base}/fotos`, tom.token, photoForm(lost));
+
+    // Un viaje que no organizo da 403; el mío, un borrador sin nada del grupo.
+    expect((await call("POST", "/v1/mis-planes", tom.token, { tripId: trip.id })).status).toBe(403);
+    const created = await ok("POST", "/v1/mis-planes", ana.token, { tripId: trip.id });
+    const draft = DraftSchema.parse(created.json());
+    createdPlans.push(draft.planId);
+    for (const secret of ["LOC-7QX", "tom", trip.id]) expect(created.text).not.toContain(secret);
+    const again = await call("POST", "/v1/mis-planes", ana.token, { tripId: trip.id });
+    expect(again.status).toBe(409);
+    expect(JSON.parse(again.text)).toMatchObject({
+      error: { code: "PLAN_ALREADY_EXISTS", details: { planId: draft.planId } },
+    });
+
+    const planStop = draft.itinerary[0]?.stops[0]?.id ?? "";
+    const edit = (selection: unknown[]) => {
+      return {
+        step: draft.step,
+        peopleConfirmed: draft.peopleConfirmed,
+        itinerary: draft.itinerary,
+        details: {
+          ...draft.details,
+          summary: "Dos días entre templos, bosques de bambú y tiendas de té.",
+          categories: ["cultura"],
+          tips: ["Madruga.", "Lleva efectivo.", "Descálzate en los templos."],
+        },
+        selection,
+      };
+    };
+    const pick = (mediaId: string, position: number) => ({
+      stopId: planStop,
+      source: { kind: "trip", mediaId },
+      position,
+      people: "none",
+    });
+    await ok(
+      "PUT",
+      `/v1/mis-planes/${draft.planId}/borrador`,
+      ana.token,
+      edit([pick(keep, 0), pick(lost, 1)]),
+    );
+
+    // Foco 4: una foto del viaje borrada antes de enviar da 409 y no deja nada copiado.
+    await ok("DELETE", `${base}/fotos/${lost}`, tom.token);
+    const missing = await call("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, {
+      confirmed: true,
+    });
+    expect(missing.status).toBe(409);
+    expect(JSON.parse(missing.text)).toMatchObject({
+      error: { code: "PLAN_MEDIA_MISSING", details: { mediaIds: [lost] } },
+    });
+    const planKeys = () =>
+      fileStorage.keys().filter((k) => k.startsWith(`plans/${draft.planId}/1/`));
+    expect(planKeys()).toEqual([]);
+
+    // Sin la foto borrada, se envía; la foto se copia al plan y la del viaje sigue ahí.
+    await ok("PUT", `/v1/mis-planes/${draft.planId}/borrador`, ana.token, edit([pick(keep, 0)]));
+    const unchecked = await call("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, {
+      confirmed: false,
+    });
+    expect(unchecked.status).toBe(422);
+    const sent = MyPlanSchema.parse(
+      (
+        await ok("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, { confirmed: true })
+      ).json(),
+    );
+    expect(sent).toMatchObject({ status: "in_review", stops: 2 });
+    expect(sent.cover?.stopId).toBe(planStop);
+    expect(planKeys()).toHaveLength(2);
+    expect(
+      fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/photos/${keep}`)),
+    ).not.toEqual([]);
+    expect((await call("GET", `/v1/planes/${draft.planId}`)).status).toBe(404);
+
+    // La aprobación es de la tarea 7: aquí se deja publicado a mano y se prueban versión, ocultar y mostrar.
+    const conn = createDb(databaseUrl);
+    try {
+      const repo = new DrizzlePlanRepository(conn.db);
+      const plan = await repo.findById(draft.planId);
+      const version = await repo.getVersion(draft.planId, 1);
+      if (!plan || !version) throw new Error("sin plan");
+      expect(version.state).toBe("in_review");
+      await repo.update({ ...plan, status: "published", publishedVersion: 1 });
+      await repo.putVersion({ ...version, state: "published", publishedAt: new Date() });
+      await reindexPlan({ plans: repo, search: new PostgresSearchIndex(conn.db) }, draft.planId);
+    } finally {
+      await conn.close();
+    }
+    const listed = async () =>
+      PlanListSchema.parse((await ok("GET", "/v1/planes?q=kioto")).json()).plans.map((p) => p.id);
+    expect(await listed()).toContain(draft.planId);
+    const second = DraftSchema.parse(
+      (await ok("POST", `/v1/mis-planes/${draft.planId}/nueva-version`, ana.token)).json(),
+    );
+    expect(second.version).toBe(2);
+    expect(second.selection).toHaveLength(1);
+    expect(PlanSchema.parse((await ok("GET", `/v1/planes/${draft.planId}`)).json()).version).toBe(
+      1,
+    );
+    expect(
+      (await call("POST", `/v1/mis-planes/${draft.planId}/nueva-version`, ana.token)).status,
+    ).toBe(409);
+    await ok("POST", `/v1/mis-planes/${draft.planId}/ocultar`, ana.token);
+    expect(await listed()).not.toContain(draft.planId);
+    expect((await call("GET", `/v1/planes/${draft.planId}`)).status).toBe(404);
+    await ok("POST", `/v1/mis-planes/${draft.planId}/mostrar`, ana.token);
+    expect(await listed()).toContain(draft.planId);
+
+    // Un plan que nunca se publicó se borra con sus fotos.
+    const other = await newTrip(ana.token);
+    await ok("POST", `${other.base}/paradas`, ana.token, {
+      place: PLACE("Gion", 35.0),
+      dayNumber: 1,
+    });
+    const otherDraft = DraftSchema.parse(
+      (await ok("POST", "/v1/mis-planes", ana.token, { tripId: other.trip.id })).json(),
+    );
+    createdPlans.push(otherDraft.planId);
+    expect((await call("DELETE", `/v1/mis-planes/${otherDraft.planId}`, ana.token)).status).toBe(
+      204,
+    );
+    expect(
+      (await call("GET", `/v1/mis-planes/${otherDraft.planId}/borrador`, ana.token)).status,
+    ).toBe(404);
   });
 
   it("reads a ticket on one connection, counts it and gives it back on a provider failure", async () => {

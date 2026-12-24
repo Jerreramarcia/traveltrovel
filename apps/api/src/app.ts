@@ -1,3 +1,4 @@
+import { convert, crossRate, daysBetween, DomainError, MINOR_UNITS } from "@app/shared";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
 import {
@@ -24,6 +25,7 @@ import {
   type GroupRepository,
 } from "./modules/grupo/index.js";
 import {
+  createTripBudget,
   createTripExpenses,
   registerGastosRoutes,
   type ExchangeRates,
@@ -40,6 +42,7 @@ import {
 import {
   createMediosCleanup,
   createPlanMediaStore,
+  createTripMediaSource,
   registerMediosRoutes,
   type PhotoRepository,
   type PhotoTripMembers,
@@ -53,6 +56,8 @@ import {
   type PlanRepository,
   type SavedPlans,
   type SearchIndex,
+  type TripBudget,
+  type TripSource,
 } from "./modules/planes/index.js";
 import {
   registerNotificacionesRoutes,
@@ -338,7 +343,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   });
   // `planes` lee los ficheros de los planes y los nombres de los autores por puertos; nunca importa
   // `medios` ni `perfil`. La lectura pública no pasa por el middleware de `/v1/viajes/*`.
-  const planMediaStore = createPlanMediaStore({
+  const planMediaDeps = {
     repo: deps.photoRepository,
     videos: deps.videoRepository,
     memories: deps.memoryRepository,
@@ -348,11 +353,89 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     errorReporter: deps.errorReporter,
     newId,
     now,
+  };
+  const planMediaStore = createPlanMediaStore(planMediaDeps);
+  // `planes` lee el itinerario de un viaje mío por este puerto; nunca importa `viajes` ni `grupo`.
+  // Del viaje solo sale lo que el plan copia: nada de notas, reservas, gastos ni nombres del grupo.
+  const tripSource: TripSource = {
+    async readForPlan(profileId, tripId) {
+      const role = await membership.roleOf(tripId, profileId);
+      if (!role) throw new DomainError("NOT_FOUND", "No encontrado", 404);
+      if (role !== "organizer") throw new DomainError("FORBIDDEN", "Sin permiso", 403);
+      const trip = await deps.tripRepository.findById(tripId);
+      if (!trip) throw new DomainError("NOT_FOUND", "No encontrado", 404);
+      const stops = await deps.tripRepository.getStops(tripId);
+      // El coste estimado se da en euros; los tipos solo se piden si alguna parada es de otra moneda.
+      const needsRates = stops.some((s) => s.estimatedCost && s.estimatedCost.currency !== "EUR");
+      const rates = needsRates
+        ? await deps.exchangeRates.eurRatesOn(now().toISOString().slice(0, 10)).catch(() => null)
+        : null;
+      const toEur = (cost: (typeof stops)[number]["estimatedCost"]): number | null => {
+        if (!cost) return null;
+        if (cost.currency === "EUR") return cost.amountMinor / 100;
+        if (!rates) return null;
+        try {
+          const minor = convert(
+            cost.amountMinor,
+            cost.currency,
+            "EUR",
+            crossRate(rates.rates, cost.currency, "EUR"),
+          );
+          return minor / 10 ** MINOR_UNITS.EUR;
+        } catch (error) {
+          // Sin tipo para esa moneda el precio queda sin poner: lo decide el autor.
+          if (error instanceof DomainError && error.code === "RATES_UNAVAILABLE") return null;
+          throw error;
+        }
+      };
+      return {
+        trip: {
+          name: trip.name,
+          destinationName: trip.destination.name,
+          timeZone: trip.timeZone,
+          startDate: trip.startDate,
+          days: daysBetween(trip.startDate, trip.endDate) + 1,
+        },
+        stops: stops.map((s, i) => {
+          // El traslado se guarda en la parada de llegada; el plan lo quiere en la de salida.
+          const next = stops[i + 1];
+          const travel = next && next.dayNumber === s.dayNumber ? next.travelFromPrevious : null;
+          return {
+            id: s.id,
+            dayNumber: s.dayNumber,
+            position: s.position,
+            name: s.place.name,
+            lat: s.place.lat,
+            lng: s.place.lng,
+            startTime: s.startTime,
+            durationMinutes: s.durationMinutes,
+            travelToNext: travel ? { mode: "a pie", minutes: travel.minutes } : null,
+            estimatedCost: toEur(s.estimatedCost),
+          };
+        }),
+        role,
+      };
+    },
+  };
+  const tripBudget: TripBudget = createTripBudget({
+    repo: deps.expenseRepository,
+    participants: tripParticipants,
+    rates: deps.exchangeRates,
+    tripDays: async (tripId) => {
+      const trip = await deps.tripRepository.findById(tripId);
+      return trip ? daysBetween(trip.startDate, trip.endDate) + 1 : null;
+    },
+    now,
   });
   registerPlanesRoutes(app, {
     plans: deps.planRepository,
     search: deps.searchIndex,
     media: planMediaStore,
+    trips: tripSource,
+    budget: tripBudget,
+    tripMedia: createTripMediaSource(planMediaDeps),
+    newId,
+    now,
     saved: deps.savedPlans ?? noSavedPlans,
     authors: {
       nameOf: async (profileId) => (await deps.profileRepository.findById(profileId))?.name ?? null,

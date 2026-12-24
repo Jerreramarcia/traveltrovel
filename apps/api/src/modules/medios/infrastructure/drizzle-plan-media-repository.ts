@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { PlanMediaRepository } from "../application/plan-media-repository.js";
 import type { PlanMedia, PlanMediaKind, PlanPeople } from "../domain/plan-media.js";
@@ -55,6 +55,19 @@ export class DrizzlePlanMediaRepository implements PlanMediaRepository {
 
   async deletePlan(planId: string): Promise<void> {
     await this.db.delete(planMedia).where(eq(planMedia.planId, planId));
+  }
+
+  async deleteMany(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await this.db.delete(planMedia).where(inArray(planMedia.id, ids));
+  }
+
+  async updatePlacement(
+    items: { id: string; stopId: string | null; position: number; people: PlanPeople }[],
+  ): Promise<void> {
+    for (const { id, ...placement } of items) {
+      await this.db.update(planMedia).set(placement).where(eq(planMedia.id, id));
+    }
   }
 
   async totalBytes(): Promise<number> {

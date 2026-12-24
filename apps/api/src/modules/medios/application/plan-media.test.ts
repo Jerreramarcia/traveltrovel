@@ -309,4 +309,60 @@ describe("PlanMediaStore: fotos difuminadas, lectura, servir y borrar", () => {
     expect(storage.keys().filter((k) => k.startsWith("plans/"))).toEqual([]);
     expect(v1.media).toHaveLength(2);
   });
+
+  it("arrange deja solo lo que se queda (filas y ficheros) y recoloca los que quedan", async () => {
+    const { deps, tom, storage } = setupMedios();
+    const store = createPlanMediaStore(deps);
+    const a = await storePhoto(deps, tom, photoInput());
+    const b = await storePhoto(deps, tom, photoInput());
+    const copied = await store.copyFromTrip(tom, {
+      planId: PLAN,
+      version: 1,
+      tripId: TRIP_ID,
+      items: [
+        { mediaId: a.id, stopId: PLAN_STOP, position: 0 },
+        { mediaId: b.id, stopId: PLAN_STOP, position: 1 },
+      ],
+    });
+    const blurred = await store.putBlurredPhoto({
+      planId: PLAN,
+      version: 1,
+      stopId: PLAN_STOP,
+      position: 9,
+      width: 100,
+      height: 80,
+      files: { image: jpegOf(2048), thumb: jpegOf(256) },
+    });
+    const other = await store.putBlurredPhoto({
+      planId: PLAN,
+      version: 2,
+      stopId: PLAN_STOP,
+      position: 0,
+      width: 100,
+      height: 80,
+      files: { image: jpegOf(2048), thumb: jpegOf(256) },
+    });
+    const keptCopy = copied.media[1]?.id as string;
+    const droppedCopy = copied.media[0]?.id as string;
+
+    const kept = await store.arrange(PLAN, 1, [
+      { mediaId: blurred.id, stopId: PLAN_STOP, position: 0, people: "blurred" },
+      { mediaId: keptCopy, stopId: null, position: 1, people: "permission" },
+      // Un id que no es de esa versión se ignora.
+      { mediaId: other.id, stopId: null, position: 5, people: "none" },
+    ]);
+    expect(kept.map((m) => m.id)).toEqual([blurred.id, keptCopy]);
+    const listed = await store.listForPlan(PLAN, 1);
+    expect(listed.map((m) => [m.id, m.stopId, m.position, m.people])).toEqual([
+      [blurred.id, PLAN_STOP, 0, "blurred"],
+      [keptCopy, null, 1, "permission"],
+    ]);
+    expect(await store.listForPlan(PLAN, 2)).toHaveLength(1);
+    const keys = storage.keys().filter((k) => k.startsWith(`plans/${PLAN}/`));
+    expect(keys.some((k) => k.includes(droppedCopy))).toBe(false);
+    expect(keys.filter((k) => k.includes(keptCopy))).toHaveLength(2);
+    expect(keys.filter((k) => k.startsWith(`plans/${PLAN}/2/`))).toHaveLength(2);
+    // Los ficheros del viaje no se tocan.
+    expect(storage.keys().filter((k) => k.startsWith("trips/"))).toHaveLength(4);
+  });
 });

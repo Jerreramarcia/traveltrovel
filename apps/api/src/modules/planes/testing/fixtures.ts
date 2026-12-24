@@ -1,3 +1,4 @@
+import type { Draft, DraftStop } from "../domain/draft.js";
 import type { Plan, PlanDay, PlanStop, PlanVersion } from "../domain/plan.js";
 
 /** Prefijo de los ids de las baterías contra Postgres: la base real se comparte y solo se borra esto. */
@@ -123,6 +124,53 @@ export function nextVersion(base: PlanVersion, overrides: Partial<PlanVersion> =
       ...d,
       stops: d.stops.map((s) => ({ ...s, id: nextTestId() })),
     })),
+    ...overrides,
+  };
+}
+
+/** Un borrador completo (se puede enviar tal cual) de un plan con una parada por día. */
+export function buildDraft(planId: string, overrides: Partial<Draft> = {}): Draft {
+  const stop = (n: number): DraftStop => ({
+    id: nextTestId(),
+    sourceStopId: nextTestId(),
+    time: `${String(9 + n).padStart(2, "0")}:00`,
+    durationMinutes: 60,
+    name: `Parada ${String(n + 1)}`,
+    kind: "monumento",
+    neighborhood: "Alfama",
+    lat: 38.7 + n / 100,
+    lng: -9.1,
+    priceLevel: "€",
+    isHiddenGem: false,
+    whatToDo: "Paseo tranquilo.",
+    tip: null,
+    travelToNext: null,
+    sources: [],
+  });
+  return {
+    planId,
+    version: 1,
+    step: 2,
+    details: {
+      title: "Lisboa a mi aire",
+      summary: "Tres días entre miradores, tascas y tranvías antiguos.",
+      categories: ["cultura"],
+      forWhom: "Para quien va por primera vez.",
+      pace: "medio",
+      bestTime: "De abril a junio.",
+      budgetPerDayEur: null,
+      tips: ["Lleva calzado cómodo.", "Compra el bono de transporte.", "Madruga."],
+    },
+    itinerary: [
+      { day: 1, title: "Día 1", excursion: null, stops: [stop(0), stop(1)] },
+      { day: 2, title: "Día 2", excursion: null, stops: [stop(2)] },
+    ],
+    selection: [],
+    peopleConfirmed: false,
+    city: "Lisboa",
+    country: "",
+    timeZone: "Europe/Lisbon",
+    updatedAt: NOW,
     ...overrides,
   };
 }

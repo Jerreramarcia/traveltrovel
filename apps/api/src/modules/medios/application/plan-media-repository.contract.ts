@@ -94,6 +94,23 @@ export function describePlanMediaRepositoryContract(
       expect(await repo.find(other.id)).toEqual(other);
     });
 
+    it("deleteMany borra solo esos ids y updatePlacement cambia parada, posición y personas", async () => {
+      const repo = await make();
+      const planId = nextId();
+      const a = newItem({ planId, position: 0 });
+      const b = newItem({ planId, position: 1 });
+      const c = newItem({ planId, position: 2 });
+      await repo.insertMany([a, b, c]);
+      const stopId = nextId();
+      await repo.updatePlacement([{ id: c.id, stopId, position: 0, people: "permission" }]);
+      expect(await repo.find(c.id)).toEqual({ ...c, stopId, position: 0, people: "permission" });
+      expect(await repo.find(a.id)).toEqual(a);
+      await repo.deleteMany([a.id, nextId()]);
+      expect(await repo.find(a.id)).toBeNull();
+      expect((await repo.listForPlan(planId, 1)).map((m) => m.id)).toEqual([c.id, b.id]);
+      await repo.deleteMany([]);
+    });
+
     it("insertMany es todo o nada", async () => {
       const repo = await make();
       const planId = nextId();

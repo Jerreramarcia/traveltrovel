@@ -1,4 +1,5 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import { registerPlanesDraftRoutes, type PlanesDraftRoutesDeps } from "./http/routes.js";
 import { registerPlanesPublicRoutes, type PlanesPublicRoutesDeps } from "./http/public-routes.js";
 
 export type { PlanRepository } from "./application/plan-repository.js";
@@ -8,7 +9,13 @@ export type {
   PlanMediaFile,
   PlanMediaItem,
   PlanMediaReader,
+  PlanMediaRow,
+  PlanMediaWriter,
   SavedPlans,
+  TripBudget,
+  TripForPlan,
+  TripMediaPicker,
+  TripSource,
 } from "./application/ports.js";
 export { APP_AUTHOR_NAME, noSavedPlans } from "./application/ports.js";
 export { reindexPlan } from "./application/reindex.js";
@@ -18,9 +25,10 @@ export { DrizzlePlanRepository } from "./infrastructure/drizzle-plan-repository.
 export { InMemorySearchIndex } from "./infrastructure/in-memory-search-index.js";
 export { PostgresSearchIndex } from "./infrastructure/postgres-search-index.js";
 
-export type PlanesRoutesDeps = PlanesPublicRoutesDeps;
+export type PlanesRoutesDeps = PlanesPublicRoutesDeps & PlanesDraftRoutesDeps;
 
-/** Rutas de `planes`; se irán sumando las de borradores, revisión y uso. */
+/** Rutas de `planes`; se irán sumando las de revisión y uso. */
 export function registerPlanesRoutes(app: OpenAPIHono, deps: PlanesRoutesDeps): void {
   registerPlanesPublicRoutes(app, deps);
+  registerPlanesDraftRoutes(app, deps);
 }

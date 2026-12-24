@@ -37,6 +37,12 @@ export type PublicListQuery = {
 
 export type MediaVariant = "imagen" | "miniatura" | "video" | "portada";
 
+/**
+ * Quien mira: su perfil (o `null` sin sesión), o una función que lo busca. Los ficheros pasan por
+ * aquí miles de veces y solo los de un plan oculto necesitan saber quién pide: se busca entonces.
+ */
+export type Viewer = string | null | (() => Promise<string | null>);
+
 const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
 
 const mediaOf = (m: PlanMediaItem): PlanMedia => ({
@@ -108,8 +114,10 @@ export async function listPublicPlans(
  */
 async function visiblePublishedVersion(
   deps: Pick<PublicPlanDeps, "plans" | "saved">,
-  viewer: string | null,
+  viewerOf: Viewer,
   planId: string,
+  /** La ficha dice si la guardé; un fichero solo lo mira si el plan está oculto. */
+  needSaved: boolean,
 ): Promise<{
   plan: PlanRecord;
   version: number;
@@ -118,8 +126,12 @@ async function visiblePublishedVersion(
 }> {
   const plan = await deps.plans.findById(planId);
   if (!plan || plan.publishedVersion === null) throw notFound();
-  const saved = viewer !== null && (await deps.saved.isSaved(viewer, planId));
   const hiddenByAuthor = plan.status === "hidden";
+  if (!hiddenByAuthor && !needSaved) {
+    return { plan, version: plan.publishedVersion, hiddenByAuthor, saved: false };
+  }
+  const viewer = typeof viewerOf === "function" ? await viewerOf() : viewerOf;
+  const saved = viewer !== null && (await deps.saved.isSaved(viewer, planId));
   if (hiddenByAuthor) {
     const isAuthor =
       viewer !== null && plan.authorKind === "profile" && plan.authorProfileId === viewer;
@@ -131,12 +143,13 @@ async function visiblePublishedVersion(
 /** La ficha de la versión publicada de un plan, sin `sources`. */
 export async function getPublicPlan(
   deps: PublicPlanDeps,
-  viewer: string | null,
+  viewer: Viewer,
   planId: string,
 ): Promise<Plan> {
-  const seen = await visiblePublishedVersion(deps, viewer, planId);
+  const seen = await visiblePublishedVersion(deps, viewer, planId, true);
   const version = await deps.plans.getVersion(planId, seen.version);
-  if (!version) throw notFound();
+  // Por si algo apuntara a una versión sin aprobar: lo público es solo lo publicado.
+  if (!version || version.state !== "published") throw notFound();
   const media = await deps.media.listForPlan(planId, seen.version);
   return {
     id: seen.plan.id,
@@ -198,13 +211,13 @@ const KIND_OF_VARIANT: Record<MediaVariant, "photo" | "video"> = {
  */
 export async function getPublicPlanMedia(
   deps: PublicPlanDeps,
-  viewer: string | null,
+  viewer: Viewer,
   planId: string,
   mediaId: string,
   variant: MediaVariant,
   rangeHeader?: string,
 ): Promise<{ file: PlanMediaFile; kind: "photo" | "video"; publicCache: boolean }> {
-  const seen = await visiblePublishedVersion(deps, viewer, planId);
+  const seen = await visiblePublishedVersion(deps, viewer, planId, false);
   const item = (await deps.media.listForPlan(planId, seen.version)).find((m) => m.id === mediaId);
   // Un medio de una versión sin aprobar no está en la lista de la publicada.
   if (!item || item.kind !== KIND_OF_VARIANT[variant]) throw notFound();

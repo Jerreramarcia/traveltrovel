@@ -1,5 +1,5 @@
 import type { PlanMediaRepository } from "../application/plan-media-repository.js";
-import type { PlanMedia } from "../domain/plan-media.js";
+import type { PlanMedia, PlanPeople } from "../domain/plan-media.js";
 
 export class InMemoryPlanMediaRepository implements PlanMediaRepository {
   private readonly items = new Map<string, PlanMedia>();
@@ -39,6 +39,21 @@ export class InMemoryPlanMediaRepository implements PlanMediaRepository {
 
   deletePlan(planId: string): Promise<void> {
     for (const [id, m] of this.items) if (m.planId === planId) this.items.delete(id);
+    return Promise.resolve();
+  }
+
+  deleteMany(ids: string[]): Promise<void> {
+    for (const id of ids) this.items.delete(id);
+    return Promise.resolve();
+  }
+
+  updatePlacement(
+    items: { id: string; stopId: string | null; position: number; people: PlanPeople }[],
+  ): Promise<void> {
+    for (const { id, ...placement } of items) {
+      const found = this.items.get(id);
+      if (found) this.items.set(id, { ...found, ...placement });
+    }
     return Promise.resolve();
   }
 

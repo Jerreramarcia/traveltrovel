@@ -47,3 +47,96 @@ export interface PlanMediaReader {
 
 /** Nombre con el que se firman los planes de la app. */
 export const APP_AUTHOR_NAME = "TravelTrovel";
+
+/** El viaje de origen de un borrador tal como lo ve `planes`: nunca lleva reservas, gastos ni nombres. */
+export type TripForPlan = {
+  trip: {
+    name: string;
+    destinationName: string;
+    timeZone: string;
+    startDate: string;
+    days: number;
+  };
+  /** Todas las paradas, con el traslado a la siguiente y el coste estimado en euros. */
+  stops: {
+    id: string;
+    dayNumber: number;
+    position: number;
+    name: string;
+    lat: number;
+    lng: number;
+    startTime: string | null;
+    durationMinutes: number | null;
+    travelToNext: { mode: string; minutes: number } | null;
+    estimatedCost: number | null;
+  }[];
+  role: "organizer" | "traveler";
+};
+
+/** Puerto de `viajes`: leer el itinerario de un viaje mío. */
+export interface TripSource {
+  /** 404 si `profileId` no es miembro del viaje; 403 si no lo organiza. */
+  readForPlan(profileId: string, tripId: string): Promise<TripForPlan>;
+}
+
+/** Puerto de `gastos`: el gasto real por persona y día, en euros redondeados (`null` si no se sabe). */
+export interface TripBudget {
+  perPersonPerDay(tripId: string): Promise<number | null>;
+}
+
+/** Puerto de `medios` (`TripMediaSource`): qué fotos y vídeos del viaje se pueden elegir. */
+export interface TripMediaPicker {
+  /** Los que no existen (o son vídeos pendientes) no salen. 404 si no soy miembro del viaje. */
+  getForPlan(
+    profileId: string,
+    tripId: string,
+    mediaIds: string[],
+  ): Promise<{ id: string; kind: "photo" | "video"; visibleToProfile: boolean }[]>;
+}
+
+export type PlanMediaRow = PlanMediaItem & {
+  sourceMediaId: string | null;
+  people: "none" | "blurred" | "permission";
+};
+
+/** Puerto de `medios` (`PlanMediaStore`): los ficheros de las versiones en borrador. */
+export interface PlanMediaWriter {
+  listForPlan(planId: string, version: number): Promise<PlanMediaRow[]>;
+  /** Si falta alguno no copia nada y lo da en `missing`. */
+  copyFromTrip(
+    profileId: string,
+    input: {
+      planId: string;
+      version: number;
+      tripId: string;
+      items: {
+        mediaId: string;
+        stopId: string | null;
+        position: number;
+        people?: "none" | "blurred" | "permission";
+      }[];
+    },
+  ): Promise<{ missing: string[] }>;
+  putBlurredPhoto(input: {
+    planId: string;
+    version: number;
+    stopId: string | null;
+    position: number;
+    width: number;
+    height: number;
+    sourceMediaId?: string | null;
+    people?: "none" | "blurred" | "permission";
+    files: { image: ArrayBuffer; thumb: ArrayBuffer };
+  }): Promise<{ id: string }>;
+  arrange(
+    planId: string,
+    version: number,
+    keep: {
+      mediaId: string;
+      stopId: string | null;
+      position: number;
+      people: "none" | "blurred" | "permission";
+    }[],
+  ): Promise<unknown>;
+  deletePlan(planId: string): Promise<void>;
+}

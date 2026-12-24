@@ -286,6 +286,7 @@ export type Draft = z.infer<typeof DraftSchema>;
 export const DraftUpdateSchema = DraftSchema.omit({ planId: true, version: true }).openapi(
   "PlanDraftUpdate",
 );
+export type DraftUpdate = z.infer<typeof DraftUpdateSchema>;
 
 export const CreatePlanInputSchema = z.object({ tripId: z.uuid() }).openapi("CreatePlanInput");
 
@@ -302,9 +303,12 @@ export const DraftPhotoUploadSchema = z
   .openapi("PlanDraftPhotoUpload");
 export const DraftPhotoResultSchema = z.object({ mediaId: z.uuid() }).openapi("PlanDraftPhoto");
 
+// `confirmed` es la casilla del paso 4: sin marcar no es un fallo de formato, es un plan que aún no se
+// puede enviar (422 PLAN_NOT_SUBMITTABLE con `missing`), como el resto de reglas de enviar.
 export const SubmitPlanInputSchema = z
-  .object({ confirmed: z.literal(true) })
+  .object({ confirmed: z.boolean() })
   .openapi("SubmitPlanInput");
+export type SubmitPlanInput = z.infer<typeof SubmitPlanInputSchema>;
 
 // --- Revisión -----------------------------------------------------------------------------------
 

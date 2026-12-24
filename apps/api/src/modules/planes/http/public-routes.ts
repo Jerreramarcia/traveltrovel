@@ -79,7 +79,8 @@ export function registerPlanesPublicRoutes(app: OpenAPIHono, deps: PlanesPublicR
     const { planId, mediaId, variant } = c.req.valid("param");
     const served = await getPublicPlanMedia(
       deps,
-      await viewerOf(c),
+      // Solo si el plan está oculto hace falta saber quién pide.
+      () => viewerOf(c),
       planId,
       mediaId,
       variant,
