@@ -1,0 +1,512 @@
+{
+  "id": "marrakech-3-dias",
+  "titulo": "Marrakech en 3 días: zocos, palacios y barrios",
+  "ciudad": "Marrakech",
+  "pais": "MA",
+  "zonaHoraria": "Africa/Casablanca",
+  "dias": 3,
+  "resumen": "Los talleres de herreros y tintoreros del norte de la medina, una casa saadí convertida en café y Jemaa el-Fna cuando se encienden los fogones; la Kasbah y el Mellah con palacios a buena hora y cordero asado donde comen los marrakchíes; y un último día por Bab Doukkala, Guéliz y los jardines donde pasea la ciudad al caer la tarde.",
+  "paraQuien": "Para quien llega a Marrakech por primera vez y quiere ver lo grande sin agobios, entender cómo se vive en la medina y comer fuera del circuito.",
+  "categorias": ["cultura", "gastronomia", "a-pie"],
+  "ritmo": "medio",
+  "mejorEpoca": "De octubre a abril, con días templados y noches frescas; en primavera los jardines están en su mejor momento. En julio y agosto el calor aprieta a mediodía.",
+  "presupuestoDiaEur": 45,
+  "consejos": [
+    "En los zocos se regatea; en tiendas con precio marcado, cafés y museos, no. Decide antes cuánto quieres pagar, empieza bastante más abajo y sube despacio y con buen humor. Si no hay trato, un «shukran» y a otra cosa.",
+    "Las mezquitas en uso, la Koutoubia incluida, solo se ven por fuera si no eres musulmán. En la medina y en la sinagoga, hombros y rodillas cubiertos.",
+    "Pide permiso antes de fotografiar a alguien, sobre todo a mujeres y artesanos. En Jemaa el-Fna, músicos y encantadores esperan una propina si los fotografías.",
+    "Si alguien se ofrece a guiarte «porque esa calle está cerrada», dale las gracias y sigue tu mapa sin conexión: suele acabar en una tienda.",
+    "Lleva dirhams en billetes pequeños y monedas: puestos, taxis y muchas taquillas solo aceptan efectivo. En los petit taxis, pide que pongan el taxímetro o pacta el precio antes de subir.",
+    "En Ramadán cambian los horarios: monumentos y museos cierran antes y muchos cafés no abren de día. Los viernes a mediodía, muchos talleres paran para la oración.",
+    "Excursión: no la hemos incluido porque los destinos que merecen la pena (Essaouira, el valle del Ourika) quedan a unas 3 horas en autobús o piden taxi colectivo o tour."
+  ],
+  "comprobadoEl": "2026-12-23",
+  "itinerario": [
+    {
+      "dia": 1,
+      "titulo": "Talleres y zocos del norte de la medina",
+      "paradas": [
+        {
+          "hora": "09:00",
+          "duracionMin": 60,
+          "nombre": "Medersa Ben Youssef",
+          "tipo": "monumento",
+          "barrio": "Medina (Ben Youssef)",
+          "lat": 31.63199,
+          "lng": -7.98625,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "La antigua escuela coránica gira en torno a un patio con alberca donde se mezclan zellige, yeso tallado como encaje y cedro. Sube al piso de arriba y asómate a las celdas de los estudiantes, minúsculas, que dan al patio por celosías de madera.",
+          "consejo": "Abre todos los días desde las 9:00. A primera hora el patio está casi vacío y la luz entra rasante; a partir de las 11:00 llegan los grupos. Entrada en efectivo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://www.medersabenyoussef.ma/en/horaires-et-tarifs",
+            "https://www.openstreetmap.org/relation/1770461"
+          ]
+        },
+        {
+          "hora": "10:15",
+          "duracionMin": 40,
+          "nombre": "Souk Haddadine",
+          "tipo": "mercado",
+          "barrio": "Medina (zocos)",
+          "lat": 31.63086,
+          "lng": -7.98795,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "El zoco de los herreros se oye antes de verse: martillos sobre yunques, chispas y el olor a hierro caliente. Aquí se forjan las lámparas, rejas y faroles que luego venden más caros en otras calles; quédate mirando cómo doblan una pieza y pregunta el precio directamente al taller.",
+          "consejo": "Si compras, regatea con calma y en efectivo; si solo miras, un saludo basta.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": ["https://www.openstreetmap.org/way/283970564"]
+        },
+        {
+          "hora": "11:05",
+          "duracionMin": 40,
+          "nombre": "Souk des Teinturiers",
+          "tipo": "mercado",
+          "barrio": "Medina (Mouassine)",
+          "lat": 31.63037,
+          "lng": -7.98858,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Madejas de lana teñida de rojo, añil y azafrán cuelgan secándose sobre la calle. Busca los talleres donde aún se tiñe a mano en grandes cubas y fíjate en las manos de colores de los tintoreros.",
+          "consejo": "Más de uno te ofrecerá «subir a la terraza para ver mejor»: suele acabar en tienda y en propina. Decide antes si te apetece.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": ["https://www.openstreetmap.org/node/5613547523"]
+        },
+        {
+          "hora": "11:50",
+          "duracionMin": 50,
+          "nombre": "Musée de Mouassine",
+          "tipo": "museo",
+          "barrio": "Medina (Mouassine)",
+          "lat": 31.62936,
+          "lng": -7.98878,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Una casa de los siglos XVI y XVII restaurada, hoy dedicada a la música tradicional marroquí. Lo mejor está arriba: la douiria, el apartamento de invitados, con techos de madera pintada que conservan sus colores. Sube luego a la azotea para ver la medina desde arriba.",
+          "consejo": "Hay pequeños conciertos algunos días de la semana con aforo muy limitado: pregunta en la entrada.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Mouassine_Museum",
+            "https://www.lonelyplanet.com/points-of-interest/musee-de-mouassine/1473354",
+            "https://www.openstreetmap.org/node/4595271890"
+          ]
+        },
+        {
+          "hora": "13:00",
+          "duracionMin": 90,
+          "nombre": "Dar Cherifa",
+          "tipo": "cafe",
+          "barrio": "Medina (Mouassine)",
+          "lat": 31.62919,
+          "lng": -7.99029,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Al fondo de un derb estrecho, una de las pocas casas saadíes del siglo XVI que quedan en la ciudad, hoy café y galería. Come algo ligero en el patio, bajo yeserías y vigas de cedro, y sube a ver la exposición del momento. Se oye la medina, pero no llega.",
+          "consejo": "Cuesta encontrarla: busca el Derb Chorfa Lakbir desde la fuente de Mouassine. Comprueba el horario antes de ir.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Dar_Cherifa",
+            "https://www.arrivalguides.com/en/Travelguide/MARRAKECH/cafes/dar-cherifa-13157",
+            "https://www.openstreetmap.org/node/4595269910"
+          ]
+        },
+        {
+          "hora": "15:00",
+          "duracionMin": 75,
+          "nombre": "Le Jardin Secret",
+          "tipo": "parque",
+          "barrio": "Medina (Mouassine)",
+          "lat": 31.63087,
+          "lng": -7.98993,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Dos jardines dentro de un palacio restaurado: uno islámico, con sus cuatro parterres y canales de agua, y otro exótico. Sigue el recorrido del agua para entender cómo llegaba a la medina y, si te apetece, paga el extra de la torre: desde arriba se ven los tejados y alminares de la medina.",
+          "consejo": "A primera hora de la tarde, cuando el zoco se aletarga, es el mejor refugio contra el ruido y el calor.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.lejardinsecretmarrakech.com/en/essential-information/",
+            "https://www.openstreetmap.org/way/448190360"
+          ]
+        },
+        {
+          "hora": "17:00",
+          "duracionMin": 180,
+          "nombre": "Jemaa el-Fna al atardecer",
+          "tipo": "experiencia",
+          "barrio": "Medina (Jemaa el-Fna)",
+          "lat": 31.62494,
+          "lng": -7.98841,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Llega con luz, cuando montan los puestos de comida y el humo empieza a subir. Da vueltas por la plaza entre corros de músicos gnawa, cuentacuentos y puestos de zumo de naranja, y cena en un puesto con bancos corridos donde veas cocinar delante de ti: brochetas, caracoles en caldo especiado o harira.",
+          "consejo": "En los puestos, pregunta el precio antes de sentarte y no aceptes platos que no hayas pedido. Vigila el bolso en los corros.",
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Jemaa_el-Fnaa",
+            "https://www.openstreetmap.org/relation/7487205"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 2,
+      "titulo": "Kasbah y Mellah, y la medina desde las azoteas",
+      "paradas": [
+        {
+          "hora": "09:00",
+          "duracionMin": 45,
+          "nombre": "Tombeaux Saadiens",
+          "tipo": "monumento",
+          "barrio": "Kasbah",
+          "lat": 31.61726,
+          "lng": -7.98853,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Las tumbas de la dinastía saadí estuvieron tapiadas durante siglos y hoy se ven desde un jardín cerrado. Asómate a la Sala de las Doce Columnas: mármol de Carrara, cedro tallado y una cúpula de muqarnas que parece de encaje.",
+          "consejo": "Abre a las 9:00 y para la sala principal se hace fila de uno en uno: llegando a la apertura se ve sin esperas.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Saadian_Tombs",
+            "https://www.openstreetmap.org/relation/15662474"
+          ]
+        },
+        {
+          "hora": "10:00",
+          "duracionMin": 75,
+          "nombre": "Palais El Badi",
+          "tipo": "monumento",
+          "barrio": "Kasbah",
+          "lat": 31.61818,
+          "lng": -7.98537,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Del palacio que un sultán saadí cubrió de oro y mármol quedan murallas de tierra, un patio inmenso con estanques y naranjos hundidos y cigüeñas anidando en lo alto. Sube a las terrazas de las murallas: desde ahí se entiende el tamaño que tuvo y se ve el Mellah.",
+          "consejo": "Casi no hay sombra: mejor a media mañana que a mediodía, y con agua.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/El_Badi_Palace",
+            "https://www.openstreetmap.org/relation/3241554"
+          ]
+        },
+        {
+          "hora": "11:30",
+          "duracionMin": 30,
+          "nombre": "Place des Ferblantiers",
+          "tipo": "tienda",
+          "barrio": "Mellah",
+          "lat": 31.6198,
+          "lng": -7.98482,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "La plaza de los hojalateros, puerta del Mellah: talleres que cortan, perforan y sueldan chapa para hacer faroles y linternas. Mira cómo marcan los dibujos con punzón y martillo antes de comprar; aquí los precios suelen ser más razonables que en el zoco central.",
+          "consejo": "Si te gusta un farol, pide que lo enciendan para ver cómo proyecta la luz.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": ["https://www.openstreetmap.org/way/28250828"]
+        },
+        {
+          "hora": "12:05",
+          "duracionMin": 40,
+          "nombre": "Sinagoga Slat al-Azama (Lazama)",
+          "tipo": "templo",
+          "barrio": "Mellah",
+          "lat": 31.62011,
+          "lng": -7.98233,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Entre los callejones del antiguo barrio judío, una puerta discreta da a un patio de azulejo azul y blanco. Es la única sinagoga del Mellah abierta al público; en las salas alrededor del patio hay fotos y objetos de la vida de los judíos de Marrakech.",
+          "consejo": "Hombros y rodillas cubiertos. Cierra en las fiestas judías y el viernes cierra antes; la entrada se paga en efectivo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Slat_al-Azama_Synagogue",
+            "https://www.lonelyplanet.fr/poi/marrakech-lacasbahetlemellahmarrakecheqj-synagogue-lazama"
+          ]
+        },
+        {
+          "hora": "13:15",
+          "duracionMin": 60,
+          "nombre": "Chez Lamine Hadj Mustapha",
+          "tipo": "comida",
+          "barrio": "Medina (Jemaa el-Fna)",
+          "lat": 31.62697,
+          "lng": -7.98771,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "En el callejón del méchoui, a un paso de Jemaa el-Fna, el cordero se asa entero en hornos de barro bajo tierra. Se pide al peso: medio kilo da para dos, con pan, comino y sal. Si queda, prueba también la tanjia, carne guisada lentamente en vasija entre las brasas del hammam.",
+          "consejo": "Llega antes de las 14:00, cuando aún quedan las mejores piezas. Solo efectivo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://www.lonelyplanet.com/points-of-interest/chez-lamine-hadj-mustapha/1144413",
+            "https://www.openstreetmap.org/node/6116774546"
+          ]
+        },
+        {
+          "hora": "15:00",
+          "duracionMin": 75,
+          "nombre": "Palais Bahia",
+          "tipo": "monumento",
+          "barrio": "Medina (Riad Zitoun)",
+          "lat": 31.62092,
+          "lng": -7.98411,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Patios, jardines de naranjos y estancias de un gran visir del siglo XIX. Fíjate en los techos de cedro pintado de cada sala y en el gran patio de mármol; las estancias de las esposas y concubinas dan a patios propios, más pequeños y recogidos.",
+          "consejo": "Los grupos se concentran por la mañana; a media tarde se pasea con más calma. Cierra hacia las 17:00 y puede cerrar sin aviso por actos oficiales.",
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Bahia_Palace",
+            "https://www.openstreetmap.org/node/735414764"
+          ],
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          }
+        },
+        {
+          "hora": "17:30",
+          "duracionMin": 75,
+          "nombre": "Le Grand Balcon du Café Glacier",
+          "tipo": "cafe",
+          "barrio": "Medina (Jemaa el-Fna)",
+          "lat": 31.62534,
+          "lng": -7.98831,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "La terraza con la mejor vista sobre Jemaa el-Fna: pide un té a la menta, busca hueco en la barandilla y mira cómo la plaza cambia de piel al caer el sol, cuando se encienden los fogones y sube el humo. Con la llamada a la oración, la Koutoubia se recorta al fondo.",
+          "consejo": "Para subir hay que consumir. Al atardecer se llena de fotógrafos: llega media hora antes de la puesta de sol.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.lonelyplanet.com/morocco/marrakesh/djemaa-el-fna-around/nightlife/grand-balcon-du-cafe-glacier/a/poi-dri/1473382/1341479",
+            "https://www.openstreetmap.org/node/660578096"
+          ]
+        },
+        {
+          "hora": "20:00",
+          "duracionMin": 100,
+          "nombre": "Nomad",
+          "tipo": "comida",
+          "barrio": "Medina (Rahba Kedima)",
+          "lat": 31.62868,
+          "lng": -7.98744,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Cena en la azotea, sobre la plaza de las especias de Rahba Kedima, con la medina ya iluminada. Cocina marroquí puesta al día: tajines ligeros, ensaladas de verduras asadas y zumos frescos. Después, vuelve hacia Jemaa el-Fna por las calles principales del zoco, que siguen animadas.",
+          "consejo": "Reserva la terraza. De noche, quédate en los ejes iluminados y concurridos del zoco y no sigas a quien se ofrezca a acompañarte; para volver lejos, petit taxi desde la plaza.",
+          "fuentes": [
+            "https://www.therooftopguide.com/rooftop-bars-in-marrakech/nomad",
+            "https://www.lonelyplanet.com/pois/1509012",
+            "https://www.openstreetmap.org/node/4565739715"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 3,
+      "titulo": "Majorelle temprano, Guéliz y la noche marrakchí",
+      "paradas": [
+        {
+          "hora": "08:00",
+          "duracionMin": 90,
+          "nombre": "Jardin Majorelle",
+          "tipo": "parque",
+          "barrio": "Guéliz",
+          "lat": 31.64137,
+          "lng": -8.00292,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "El jardín del pintor Jacques Majorelle, salvado después por Yves Saint Laurent: cactus, bambú y estanques alrededor del estudio pintado de un azul eléctrico. Con la primera luz se oyen los pájaros y no hay que esperar turno para las fotos.",
+          "consejo": "No hay taquilla: compra la entrada con hora en la web oficial del jardín y escoge la primera franja.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Majorelle_Garden",
+            "https://www.openstreetmap.org/way/41922120"
+          ]
+        },
+        {
+          "hora": "10:00",
+          "duracionMin": 45,
+          "nombre": "Mercado de Bab Doukkala",
+          "tipo": "mercado",
+          "barrio": "Bab Doukkala",
+          "lat": 31.63252,
+          "lng": -7.99758,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Al cruzar la puerta, la medina cambia: aquí compran los vecinos. Puestos de aceitunas en montaña, naranjas, hierbabuena a manojos, gallinas vivas y panaderos con el pan del día. Compra una bolsa de fruta y pasea hacia el interior por la calle de Bab Doukkala.",
+          "consejo": "Barrio residencial y con poca costumbre de turistas: fotos con permiso y paciencia en las horas punta.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Bab_Doukkala",
+            "https://www.lonelyplanet.fr/destinations/afrique/maroc/marrakech/bab-doukkala-et-riad-laarous"
+          ]
+        },
+        {
+          "hora": "11:00",
+          "duracionMin": 75,
+          "nombre": "Dar el Bacha, Musée des Confluences",
+          "tipo": "museo",
+          "barrio": "Medina (Bab Doukkala)",
+          "lat": 31.63139,
+          "lng": -7.99235,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "El palacio del bajá Thami El Glaoui, que fue señor de Marrakech en la primera mitad del siglo XX. Sus salones y su gran patio con jardín acogen exposiciones sobre las culturas que se cruzaron en Marruecos. Mira hacia arriba: algunos de los techos de madera pintada más finos de la ciudad.",
+          "consejo": "Cierra los lunes. El café del palacio tiene cola casi siempre; el museo, mucho menos.",
+          "trasladoSiguiente": {
+            "modo": "taxi",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Dar_el_Bacha",
+            "https://medias24.com/2023/11/23/le-musee-des-confluences-dar-el-bacha-rouvre-ses-portes-apres-les-travaux-de-consolidation-suite-au-seisme/"
+          ]
+        },
+        {
+          "hora": "12:45",
+          "duracionMin": 75,
+          "nombre": "Amal, centro de formación de mujeres",
+          "tipo": "comida",
+          "barrio": "Guéliz",
+          "lat": 31.63907,
+          "lng": -8.01376,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Una asociación que forma en cocina a mujeres en situación difícil; las alumnas cocinan y sirven la comida del día en un patio tranquilo de Guéliz. Carta corta que cambia cada día: tajines, ensaladas marroquíes y, los viernes, cuscús como manda la tradición.",
+          "consejo": "Solo comidas, de lunes a sábado; el domingo cierra. Conviene reservar.",
+          "trasladoSiguiente": {
+            "modo": "taxi",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://amalnonprofit.org/gueliz.html",
+            "https://en.wikipedia.org/wiki/Amal_Women%27s_Training_Center_and_Moroccan_Restaurant",
+            "https://www.openstreetmap.org/way/329017101"
+          ]
+        },
+        {
+          "hora": "15:30",
+          "duracionMin": 60,
+          "nombre": "Cyber Parc Arsat Moulay Abdeslam",
+          "tipo": "parque",
+          "barrio": "Hivernage (avenida Mohammed V)",
+          "lat": 31.62672,
+          "lng": -7.99914,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Un antiguo huerto principesco de olivos y naranjos convertido en parque público, pegado a la muralla. Por la tarde se llena de estudiantes, parejas y familias; busca un banco a la sombra y mira pasar Marrakech sin que nadie te venda nada.",
+          "consejo": "Entrada libre y abierto hasta las 19:00 aproximadamente.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://visitmarrakech.com/en/listing/cyber-parc-arsat-moulay-abdeslam",
+            "https://www.openstreetmap.org/way/126302813"
+          ]
+        },
+        {
+          "hora": "16:45",
+          "duracionMin": 75,
+          "nombre": "Koutoubia y sus jardines",
+          "tipo": "monumento",
+          "barrio": "Medina (Koutoubia)",
+          "lat": 31.62374,
+          "lng": -7.99356,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "El alminar almohade que sirvió de modelo a la Giralda se ve mejor desde los jardines de rosales y naranjos de detrás. Quédate hasta la llamada a la oración del atardecer, cuando la piedra se vuelve rosa, las familias salen a pasear y se enciende la iluminación de la torre.",
+          "consejo": "La mezquita solo se ve desde fuera si no eres musulmán. Para ir a Guéliz, petit taxi con taxímetro o precio pactado antes de subir.",
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Koutoubia_Mosque",
+            "https://www.openstreetmap.org/way/435129470"
+          ],
+          "trasladoSiguiente": {
+            "modo": "taxi",
+            "minutos": 10
+          }
+        },
+        {
+          "hora": "18:30",
+          "duracionMin": 60,
+          "nombre": "Grand Café de la Poste",
+          "tipo": "bar",
+          "barrio": "Guéliz",
+          "lat": 31.63312,
+          "lng": -8.01001,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Café de los años veinte junto a la oficina de correos de Guéliz, con aire colonial por dentro y una terraza bajo los árboles. Toma un té o una copa mientras el barrio nuevo sale a la calle; luego da un paseo por la avenida Mohammed V, la gran avenida que une Guéliz con la Koutoubia.",
+          "consejo": "Es de los pocos sitios con alcohol: bébelo dentro, nunca por la calle. Guéliz es tranquilo de noche y se pasea bien por las avenidas principales.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.lonelyplanet.com/pois/1144433",
+            "https://www.frommers.com/destinations/marrakech/restaurants/grand-caf-de-la-poste",
+            "https://www.openstreetmap.org/node/1449396081"
+          ]
+        },
+        {
+          "hora": "20:00",
+          "duracionMin": 100,
+          "nombre": "Al Fassia Guéliz",
+          "tipo": "comida",
+          "barrio": "Guéliz",
+          "lat": 31.63599,
+          "lng": -8.01336,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Restaurante abierto en 1987 y llevado por mujeres, en la cocina y en la sala. Es sitio de familias marrakchíes para celebrar: empieza con la ronda de ensaladas marroquíes y sigue con la paletilla de cordero o una pastela de pichón. Raciones generosas, mejor para compartir.",
+          "consejo": "Cierra los martes. Reserva, sobre todo en fin de semana. Para volver a la medina, petit taxi desde la puerta.",
+          "fuentes": [
+            "https://www.gayot.com/restaurants/al-fassia-aguedal-restaurant-marrakech-morocco/",
+            "https://joinpearl.co/restaurants/marrakech/al-fassia",
+            "https://www.openstreetmap.org/node/519144892"
+          ]
+        }
+      ]
+    }
+  ]
+}

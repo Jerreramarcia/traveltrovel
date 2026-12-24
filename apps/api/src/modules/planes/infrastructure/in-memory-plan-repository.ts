@@ -86,6 +86,11 @@ export class InMemoryPlanRepository implements PlanRepository {
     return Promise.resolve(true);
   }
 
+  findBySlug(slug: string): Promise<Plan | null> {
+    const found = [...this.plans.values()].find((p) => p.slug === slug);
+    return Promise.resolve(found ? { ...found } : null);
+  }
+
   findBySourceTrip(tripId: string): Promise<Plan | null> {
     const found = [...this.plans.values()].find(
       (p) => p.authorKind === "profile" && p.sourceTripId === tripId,

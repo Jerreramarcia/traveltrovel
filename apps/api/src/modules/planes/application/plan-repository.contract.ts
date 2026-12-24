@@ -69,6 +69,14 @@ export function describePlanRepositoryContract(
       expect(read?.itinerary[1]?.excursion).toBeNull();
     });
 
+    it("encuentra un plan por su slug", async () => {
+      const repo = await make();
+      const { plan, versions } = buildPlan({ title: "A", city: "Lisboa", slug: "lisboa-slug" });
+      await repo.insert(plan, versions);
+      expect(await repo.findBySlug("lisboa-slug")).toEqual(plan);
+      expect(await repo.findBySlug("no-existe")).toBeNull();
+    });
+
     it("lista la tarjeta de la versión publicada en el orden pedido", async () => {
       const repo = await make();
       const a = buildPlan({ title: "A", city: "Lisboa", days: 3, categories: ["cultura"] });

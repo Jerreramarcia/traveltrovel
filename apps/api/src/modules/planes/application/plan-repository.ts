@@ -17,6 +17,8 @@ export interface PlanRepository {
   listSummaries(ids: string[]): Promise<PlanSummaryRow[]>;
   /** Cambia las columnas del plan (estado, versiones, destacado, usos). `false` si no existe. */
   update(plan: Plan): Promise<boolean>;
+  /** El plan de partida con ese slug (solo los de la app lo llevan), o `null`. */
+  findBySlug(slug: string): Promise<Plan | null>;
   /** El plan de `profile` que sale de ese viaje, si lo hay. */
   findBySourceTrip(tripId: string): Promise<Plan | null>;
   /** Crea un plan que aún no tiene versiones (solo su borrador), todo o nada. */

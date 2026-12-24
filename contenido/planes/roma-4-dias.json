@@ -1,0 +1,702 @@
+{
+  "id": "roma-4-dias",
+  "titulo": "Roma en 4 días: ruinas, trattorie y Orvieto",
+  "ciudad": "Roma",
+  "pais": "IT",
+  "zonaHoraria": "Europe/Rome",
+  "dias": 4,
+  "resumen": "La Roma de siempre a la hora buena: el Coliseo con el primer turno, la Fontana di Trevi antes del desayuno y los Museos Vaticanos después de comer. Entre medias, la Roma de los vecinos: Monti, el mercado de Trionfale, claustros callados, el Ghetto, cenas en trattorie de barrio y paseos nocturnos. Un día, tren a Orvieto, una ciudad colgada sobre una roca.",
+  "paraQuien": "Primera visita a Roma para quien quiere andar mucho, comer en trattorie de barrio y ver también la ciudad que no sale en las postales.",
+  "categorias": ["cultura", "gastronomia", "a-pie", "escapadas"],
+  "ritmo": "medio",
+  "mejorEpoca": "Abril a junio y septiembre a octubre: luz bonita y temperatura agradable. En agosto aprieta el calor y muchos locales cierran por vacaciones.",
+  "presupuestoDiaEur": 75,
+  "consejos": [
+    "Reserva en las webs oficiales el Coliseo (la entrada incluye Foro y Palatino) y los Museos Vaticanos; sin entrada las colas son largas y la reventa sale cara.",
+    "En San Pedro y en las iglesias piden hombros y rodillas cubiertos: lleva un pañuelo en la mochila.",
+    "Las fuentecillas de la calle, los «nasoni», dan agua potable gratis: rellena la botella.",
+    "Muchos mercados y tiendas de barrio cierran el domingo y algunos restaurantes el lunes o el martes; confirma el día antes de ir.",
+    "El café se toma de pie en la barra, rápido y más barato que sentado en la mesa.",
+    "Para Orvieto, mira los horarios en Trenitalia la víspera: los Intercity son mucho más rápidos que los regionales."
+  ],
+  "comprobadoEl": "2026-12-23",
+  "itinerario": [
+    {
+      "dia": 1,
+      "titulo": "La Roma antigua y las calles de Monti",
+      "paradas": [
+        {
+          "hora": "08:30",
+          "duracionMin": 90,
+          "nombre": "Colosseo",
+          "tipo": "monumento",
+          "barrio": "Celio",
+          "lat": 41.89026,
+          "lng": 12.49238,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Entra con el primer turno, cuando la arena todavía está en sombra y se oyen tus pasos en los pasillos. Sube al segundo nivel para ver el anillo entero y los pasadizos del subsuelo por donde salían las fieras. Al salir, rodea el Arco de Constantino.",
+          "consejo": "Reserva en la web oficial del Parco archeologico del Colosseo; la entrada vale también para el Foro Romano y el Palatino. A primera hora hay mucha menos gente.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": ["https://colosseo.it/", "https://www.openstreetmap.org/relation/1834818"]
+        },
+        {
+          "hora": "10:15",
+          "duracionMin": 45,
+          "nombre": "Santi Quattro Coronati",
+          "tipo": "templo",
+          "barrio": "Celio",
+          "lat": 41.88814,
+          "lng": 12.49904,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Sube la cuesta desde el Coliseo hasta esta iglesia fortificada que parece un castillo. Dentro, busca la puerta del claustro: un patio diminuto con una fuente en el centro y silencio de convento. Pregunta en el torno de las monjas por el oratorio de San Silvestro, con frescos medievales de colores que parecen recién pintados.",
+          "consejo": "El claustro y el oratorio abren sobre todo por la mañana y cierran a la hora de comer. Es un convento de clausura: habla bajo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://turismoroma.it/it/node/755",
+            "https://www.openstreetmap.org/node/12593501913"
+          ]
+        },
+        {
+          "hora": "11:15",
+          "duracionMin": 60,
+          "nombre": "Basilica di San Clemente",
+          "tipo": "templo",
+          "barrio": "Celio",
+          "lat": 41.8892,
+          "lng": 12.49754,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Una iglesia del siglo XII construida sobre otra del IV, que a su vez se apoya en casas romanas y un templo de Mitra. Baja escalera tras escalera hasta el nivel más hondo y escucha: se oye correr agua bajo la ciudad. Arriba, fíjate en el mosaico dorado del ábside, lleno de pájaros y ramas.",
+          "consejo": "La basílica de arriba es gratis; las excavaciones se pagan y la web oficial pide reserva.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://basilicasanclemente.com/eng/opening-hours-and-info/",
+            "https://www.openstreetmap.org/node/13112284735"
+          ]
+        },
+        {
+          "hora": "13:00",
+          "duracionMin": 75,
+          "nombre": "La Carbonara",
+          "tipo": "comida",
+          "barrio": "Monti",
+          "lat": 41.89656,
+          "lng": 12.49203,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Trattoria de Via Panisperna abierta desde 1906, con las paredes cubiertas de firmas y garabatos de clientes. Pide la carbonara que le da nombre o unos rigatoni alla gricia, y pregunta qué hay de segundo ese día.",
+          "consejo": "Conviene reservar. Varias fuentes dicen que cierra el domingo: compruébalo antes.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://wantedinrome.com/yellowpage/la-carbonara.html",
+            "https://www.openstreetmap.org/node/4225145890"
+          ]
+        },
+        {
+          "hora": "14:45",
+          "duracionMin": 150,
+          "nombre": "Foro Romano y Palatino",
+          "tipo": "monumento",
+          "barrio": "Campitelli",
+          "lat": 41.89164,
+          "lng": 12.48673,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Camina por la Vía Sacra entre templos, columnas y arcos, y sube después al Palatino, la colina donde vivían los emperadores. Con la luz de la tarde, la terraza de los Jardines Farnesianos te deja el Foro entero a los pies.",
+          "consejo": "Usa la misma entrada del Coliseo. En invierno cierra antes de las cinco: mira el horario del día en la web.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": ["https://colosseo.it/", "https://www.openstreetmap.org/relation/1841080"]
+        },
+        {
+          "hora": "17:45",
+          "duracionMin": 90,
+          "nombre": "Piazza della Madonna dei Monti",
+          "tipo": "barrio",
+          "barrio": "Monti",
+          "lat": 41.8949,
+          "lng": 12.49088,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "La plaza del barrio: una fuente con escalones donde los vecinos se sientan con una cerveza o un helado mientras los críos juegan a la pelota. Llega paseando por Via del Boschetto y Via dei Serpenti, con talleres, tiendas pequeñas y vinotecas, y quédate a la hora del aperitivo, cuando la plaza se llena.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": ["https://www.openstreetmap.org/way/29702263"]
+        },
+        {
+          "hora": "20:00",
+          "duracionMin": 90,
+          "nombre": "Ai Tre Scalini",
+          "tipo": "bar",
+          "barrio": "Monti",
+          "lat": 41.89628,
+          "lng": 12.49044,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Bottiglieria que funciona como tal desde 1895, con hiedra en la fachada y mesas apretadas. Cena aquí: una tabla de embutidos y quesos para compartir, un plato de pasta y una copa de vino del Lacio de su larga lista.",
+          "consejo": "Pasadas las ocho se llena: reserva o cuenta con esperar un rato.",
+          "fuentes": [
+            "https://turismoroma.it/it/accoglienza/ai-tre-scalini",
+            "https://www.openstreetmap.org/node/264673865"
+          ],
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          }
+        },
+        {
+          "hora": "21:45",
+          "duracionMin": 45,
+          "nombre": "El Foro iluminado desde el Campidoglio",
+          "tipo": "mirador",
+          "barrio": "Campitelli",
+          "lat": 41.89333,
+          "lng": 12.48278,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Sube la escalinata de Miguel Ángel hasta la plaza del Campidoglio y rodea el palacio del fondo por cualquiera de los dos lados: las barandillas de detrás dan al Foro Romano iluminado, con el Coliseo al final. De noche apenas hay nadie y se oye el silencio de las ruinas.",
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Piazza_del_Campidoglio",
+            "https://www.openstreetmap.org/relation/1841080"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 2,
+      "titulo": "El Vaticano, Trionfale y el atardecer del Gianicolo",
+      "paradas": [
+        {
+          "hora": "07:15",
+          "duracionMin": 75,
+          "nombre": "Basilica di San Pietro",
+          "tipo": "templo",
+          "barrio": "Ciudad del Vaticano",
+          "lat": 41.90216,
+          "lng": 12.45371,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "A esta hora la plaza está casi vacía y dentro aún huele al incienso de las misas tempranas. Nada más entrar, a la derecha, está la Piedad de Miguel Ángel; sigue por la nave hasta el baldaquino de bronce de Bernini, justo bajo la cúpula.",
+          "consejo": "Abre temprano y la entrada es gratis. Los miércoles por la mañana puede cerrar por la audiencia papal. Hombros y rodillas cubiertos.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://www.basilicasanpietro.va/",
+            "https://www.openstreetmap.org/way/244159210"
+          ]
+        },
+        {
+          "hora": "09:30",
+          "duracionMin": 60,
+          "nombre": "Mercato Trionfale",
+          "tipo": "mercado",
+          "barrio": "Prati",
+          "lat": 41.90932,
+          "lng": 12.45273,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Uno de los mercados cubiertos más grandes de Italia, donde hace la compra el barrio. Pasea entre puestos de verdura de temporada, quesos, embutidos y especias, y prueba lo que te ofrezcan. Buen sitio para llevarte pecorino o guanciale envasado al vacío.",
+          "consejo": "Abre de lunes a sábado por la mañana; los martes y viernes, también por la tarde. Cierra el domingo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://turismoroma.it/it/luoghi/mercato-rionale-trionfale",
+            "https://www.openstreetmap.org/relation/2939619"
+          ]
+        },
+        {
+          "hora": "11:30",
+          "duracionMin": 45,
+          "nombre": "Pizzarium",
+          "tipo": "comida",
+          "barrio": "Trionfale",
+          "lat": 41.9067,
+          "lng": 12.44666,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "La pizza al taglio de Gabriele Bonci: señalas el trozo, te lo cortan con tijera y te lo cobran al peso. Pide dos o tres sabores distintos para compartir y cómetelos de pie en la acera, con la gente del barrio.",
+          "consejo": "Abre hacia las 11 y a mediodía se forma cola. Alguna fuente indica que cierra el lunes.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.turismoroma.it/it/accoglienza/pizzarium",
+            "https://www.openstreetmap.org/node/761341454"
+          ]
+        },
+        {
+          "hora": "12:45",
+          "duracionMin": 210,
+          "nombre": "Musei Vaticani",
+          "tipo": "museo",
+          "barrio": "Ciudad del Vaticano",
+          "lat": 41.9064,
+          "lng": 12.4544,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Ve a lo esencial: la Galería de los Mapas, las Estancias de Rafael y, al final, la Capilla Sixtina, donde conviene buscar sitio en el banco de la pared y mirar el techo con calma. Si te quedan fuerzas, la Pinacoteca suele estar mucho más tranquila.",
+          "consejo": "Reserva día y hora en la web oficial. Cierran el domingo salvo el último del mes.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 30
+          },
+          "fuentes": [
+            "https://www.museivaticani.va/",
+            "https://en.wikipedia.org/wiki/Vatican_Museums"
+          ]
+        },
+        {
+          "hora": "16:45",
+          "duracionMin": 60,
+          "nombre": "Gianicolo, terraza de Piazzale Garibaldi",
+          "tipo": "mirador",
+          "barrio": "Trastevere",
+          "lat": 41.89142,
+          "lng": 12.46078,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Sube por la Passeggiata del Gianicolo, entre pinos y bustos de garibaldinos, hasta la terraza de la estatua ecuestre: desde aquí ves las cúpulas y campanarios de media Roma con los montes Albanos al fondo. Al caer la tarde se juntan parejas y familias romanas.",
+          "consejo": "Ajusta la hora a la puesta de sol: en invierno es antes de las cinco y en verano pasadas las ocho.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Janiculum",
+            "https://www.openstreetmap.org/relation/2743565"
+          ]
+        },
+        {
+          "hora": "18:15",
+          "duracionMin": 60,
+          "nombre": "Bar San Calisto",
+          "tipo": "bar",
+          "barrio": "Trastevere",
+          "lat": 41.88905,
+          "lng": 12.47074,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Antes, asómate a Santa Maria in Trastevere, a dos pasos, para ver los mosaicos dorados del ábside. Luego, al bar de siempre de la plaza de al lado: pagas en caja, recoges en la barra y te sientas fuera con una cerveza o un spritz entre estudiantes, artistas y vecinos de toda la vida.",
+          "consejo": "Sin servicio de mesa ni carta: se pide y se paga dentro.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://www.wantedinrome.com/news/crowds-celebrate-as-iconic-rome-bar-san-calisto-reopens.html",
+            "https://www.openstreetmap.org/node/257351831",
+            "https://en.wikipedia.org/wiki/Santa_Maria_in_Trastevere"
+          ]
+        },
+        {
+          "hora": "20:00",
+          "duracionMin": 90,
+          "nombre": "Da Enzo al 29",
+          "tipo": "comida",
+          "barrio": "Trastevere",
+          "lat": 41.88809,
+          "lng": 12.47781,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Trattoria pequeña en la parte más tranquila de Trastevere, al otro lado de Viale di Trastevere. Cocina romana sin adornos: alcachofa en temporada, cacio e pepe, amatriciana y tiramisú. Mesas juntas y ambiente de barrio.",
+          "consejo": "Cierra el domingo. Suele haber cola en la puerta: llega pronto o llama para preguntar si reservan.",
+          "fuentes": [
+            "https://www.turismoroma.it/it/accoglienza/da-enzo-al-29",
+            "https://www.openstreetmap.org/node/1833917665"
+          ],
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          }
+        },
+        {
+          "hora": "21:45",
+          "duracionMin": 30,
+          "nombre": "Isola Tiberina de noche",
+          "tipo": "paseo",
+          "barrio": "Trastevere",
+          "lat": 41.89083,
+          "lng": 12.47722,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Cruza el Ponte Cestio hasta la isla en mitad del Tíber y baja por las escaleras al muelle de piedra: el río corre rápido a los lados y, enfrente, los restos del Ponte Rotto se recortan iluminados. Vuelve por el Ponte Fabricio, que lleva en pie desde la época romana.",
+          "fuentes": ["https://en.wikipedia.org/wiki/Tiber_Island"]
+        }
+      ]
+    },
+    {
+      "dia": 3,
+      "titulo": "Fuentes, claustros y el Ghetto hasta el Aventino",
+      "paradas": [
+        {
+          "hora": "07:30",
+          "duracionMin": 30,
+          "nombre": "Fontana di Trevi",
+          "tipo": "monumento",
+          "barrio": "Trevi",
+          "lat": 41.90098,
+          "lng": 12.48328,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "A esta hora solo están los barrenderos, algún fotógrafo y el ruido del agua. Acércate a ver de cerca los tritones y los caballos de mármol, y tira la moneda de espaldas, con la mano derecha por encima del hombro izquierdo.",
+          "consejo": "Desde 2026, bajar junto al pilón cuesta 2 € dentro de un horario fijado por el Ayuntamiento; mira en la web oficial si a primera hora sigue siendo libre.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://turismoroma.it/it/notizie/fontana-di-trevi-nuovo-sistema-di-accesso-uno-dei-simboli-di-roma",
+            "https://www.openstreetmap.org/relation/13448560"
+          ]
+        },
+        {
+          "hora": "09:00",
+          "duracionMin": 45,
+          "nombre": "Pantheon",
+          "tipo": "monumento",
+          "barrio": "Pigna",
+          "lat": 41.89862,
+          "lng": 12.47683,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Antes, desayuna de pie en la barra de Sant'Eustachio Il Caffè, a dos calles. Entra a la apertura para ver el círculo de luz que el óculo dibuja en la cúpula sin una multitud debajo. Mira el suelo: tiene pequeños agujeros para que se vaya la lluvia que entra por el hueco.",
+          "consejo": "La entrada cuesta 5 € y es gratis el primer domingo de mes. Durante las misas del sábado por la tarde y el domingo por la mañana no se visita.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://cultura.gov.it/luogo/pantheon",
+            "https://www.openstreetmap.org/relation/3374342",
+            "https://www.openstreetmap.org/node/261859088"
+          ]
+        },
+        {
+          "hora": "10:15",
+          "duracionMin": 60,
+          "nombre": "Chiostro del Bramante",
+          "tipo": "cafe",
+          "barrio": "Ponte",
+          "lat": 41.90002,
+          "lng": 12.4715,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Un claustro renacentista de Bramante escondido a un paso de Piazza Navona. Sube a la galería del primer piso, donde está la cafetería, y tómate un capuchino mirando las columnas del patio. Desde una ventana interior se ven las Sibilas que Rafael pintó en la iglesia de al lado, Santa Maria della Pace.",
+          "consejo": "Acoge exposiciones temporales con horario propio: consúltalo en la web antes de ir.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.chiostrodelbramante.it/",
+            "https://www.openstreetmap.org/node/1674754682"
+          ]
+        },
+        {
+          "hora": "11:30",
+          "duracionMin": 90,
+          "nombre": "Campo de' Fiori y Via Giulia",
+          "tipo": "paseo",
+          "barrio": "Regola",
+          "lat": 41.8942,
+          "lng": 12.4701,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Da una vuelta entre los puestos de fruta y flores de Campo de' Fiori y entra en el horno de la esquina a por pizza bianca recién salida, solo con aceite y sal. Después, sigue por Via Giulia, una calle recta de un kilómetro trazada por el papa Julio II, con palacios y anticuarios, la Fontana del Mascherone y el arco de hiedra del Palazzo Farnese.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.turismoroma.it/it/accoglienza/forno-di-campo-de-fiori",
+            "https://www.openstreetmap.org/node/10074889578",
+            "https://en.wikipedia.org/wiki/Via_Giulia",
+            "https://www.openstreetmap.org/way/127840343"
+          ],
+          "consejo": "El horno de Campo de' Fiori cierra el domingo."
+        },
+        {
+          "hora": "13:15",
+          "duracionMin": 120,
+          "nombre": "El Ghetto y el Portico d'Ottavia",
+          "tipo": "barrio",
+          "barrio": "Sant'Angelo",
+          "lat": 41.89252,
+          "lng": 12.47857,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Uno de los barrios judíos más antiguos de Europa. Come en una de las trattorie de Via del Portico d'Ottavia una alcachofa a la judía, frita y abierta como una flor. De postre, la tarta de ricotta y guindas de la pastelería Boccione, en la esquina. Termina en Piazza Mattei, ante la Fontana delle Tartarughe.",
+          "consejo": "Boccione cierra el sábado y el viernes echa el cierre pronto.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Roman_Ghetto",
+            "https://www.openstreetmap.org/way/123530471",
+            "https://www.openstreetmap.org/node/1987682661",
+            "https://www.openstreetmap.org/way/99368270"
+          ]
+        },
+        {
+          "hora": "16:00",
+          "duracionMin": 75,
+          "nombre": "Giardino degli Aranci y cerradura de Malta",
+          "tipo": "mirador",
+          "barrio": "Aventino",
+          "lat": 41.88493,
+          "lng": 12.48045,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Sube al Aventino por el Clivo di Rocca Savella, una rampa empedrada entre muros. Arriba, el jardín de naranjos acaba en una terraza sobre el Tíber con San Pedro al fondo. A dos minutos, mira por la cerradura del portón de los Caballeros de Malta: la cúpula aparece al final de un pasillo de setos.",
+          "consejo": "El jardín abre a las 7 y cierra entre las 18 y las 21 según la época. En la cerradura se hace cola a última hora: llega antes de que se ponga el sol.",
+          "fuentes": [
+            "https://turismoroma.it/it/luoghi/parco-savello-o-giardino-degli-aranci",
+            "https://www.openstreetmap.org/relation/8437974",
+            "https://www.openstreetmap.org/way/24534437"
+          ],
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          }
+        },
+        {
+          "hora": "18:00",
+          "duracionMin": 75,
+          "nombre": "L'Oasi della Birra",
+          "tipo": "bar",
+          "barrio": "Testaccio",
+          "lat": 41.87976,
+          "lng": 12.47747,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Baja del Aventino a Piazza Testaccio, la plaza del barrio obrero de siempre. En esta enoteca y cervecería, con estanterías de botellas hasta el techo, pide una cerveza artesana o un vino por copas con algo de picar y mira cómo la plaza se llena de familias al salir del trabajo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://wantedinrome.com/yellowpage/oasi-della-birra-in-testaccio.html",
+            "https://www.openstreetmap.org/node/5949604086"
+          ]
+        },
+        {
+          "hora": "20:15",
+          "duracionMin": 105,
+          "nombre": "Flavio al Velavevodetto",
+          "tipo": "comida",
+          "barrio": "Testaccio",
+          "lat": 41.87663,
+          "lng": 12.47609,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Trattoria excavada en la falda del Monte Testaccio, una colina hecha con millones de ánforas romanas rotas: desde algunas salas se ven los trozos de cerámica tras un cristal. Cocina romana de casa: cacio e pepe, carbonara y otros platos romanos de siempre, con tiramisú de postre.",
+          "consejo": "Reserva para cenar. Las calles de alrededor tienen bares y locales abiertos hasta tarde si quieres alargar la noche.",
+          "fuentes": [
+            "https://www.ristorantevelavevodetto.it/en/restaurants/roma-testaccio/",
+            "https://www.openstreetmap.org/node/2828718765",
+            "https://en.wikipedia.org/wiki/Monte_Testaccio"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 4,
+      "titulo": "Excursión a Orvieto, la ciudad sobre la roca",
+      "excursion": {
+        "destino": "Orvieto",
+        "modo": "tren",
+        "minutosIda": 75,
+        "porQue": "Una ciudad medieval subida a un peñasco de toba, con una de las catedrales góticas más espectaculares de Italia, a poco más de una hora en tren directo desde Termini."
+      },
+      "paradas": [
+        {
+          "hora": "08:00",
+          "duracionMin": 20,
+          "nombre": "Roma Termini, tren a Orvieto",
+          "tipo": "experiencia",
+          "barrio": "Esquilino",
+          "lat": 41.89962,
+          "lng": 12.50625,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Busca en los paneles un Intercity con parada en Orvieto, el tren directo más rápido. Compra antes un cornetto y un café en la estación. Cuando el tren deja atrás la ciudad, el paisaje se llena de colinas, olivos y pueblos en lo alto.",
+          "consejo": "Los Intercity tardan alrededor de 1 h 15 y los regionales directos casi 2 h. Para volver hay trenes por la tarde: elige uno hacia las 17:30 y confírmalo en Trenitalia.",
+          "trasladoSiguiente": {
+            "modo": "tren",
+            "minutos": 75
+          },
+          "fuentes": [
+            "https://www.trenitalia.com/it/regionale/collegamenti-regionale/orvieto-link.html",
+            "https://it.wikipedia.org/wiki/Stazione_di_Orvieto",
+            "https://www.openstreetmap.org/relation/14242310"
+          ]
+        },
+        {
+          "hora": "09:30",
+          "duracionMin": 75,
+          "nombre": "Funicular y Pozzo di San Patrizio",
+          "tipo": "monumento",
+          "barrio": "Piazza Cahen",
+          "lat": 42.72254,
+          "lng": 12.12045,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "La funicular sube de la estación a Piazza Cahen en pocos minutos. Al lado está el pozo que mandó excavar un papa en el siglo XVI: dos escaleras en espiral que nunca se cruzan, una para bajar y otra para subir, 248 escalones hasta el agua. Desde el fondo, mira hacia arriba.",
+          "consejo": "No hay ascensor y la subida cansa. La funicular sale cada 10 o 15 minutos desde la plaza de la estación.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://www.trenitalia.com/it/regionale/collegamenti-regionale/orvieto-link.html",
+            "https://www.italia.it/it/umbria/orvieto/luoghi-della-cultura/pozzo-di-san-patrizio",
+            "https://www.openstreetmap.org/way/88500566"
+          ]
+        },
+        {
+          "hora": "11:00",
+          "duracionMin": 75,
+          "nombre": "Duomo di Orvieto",
+          "tipo": "templo",
+          "barrio": "Centro storico",
+          "lat": 42.71701,
+          "lng": 12.11357,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "La fachada aparece de golpe al final de una calle estrecha: mosaicos dorados, mármoles y relieves del Juicio Final. Dentro, la capilla de San Brizio guarda el Apocalipsis que pintó Luca Signorelli; dedica un buen rato a los condenados y a los demonios de colores imposibles.",
+          "consejo": "La entrada se paga e incluye la capilla de San Brizio. En invierno puede cerrar un par de horas a mediodía.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.umbriatourism.it/en/-/kapelle-san-brizio-im-dom-von-orvieto",
+            "https://en.wikipedia.org/wiki/Orvieto_Cathedral",
+            "https://www.openstreetmap.org/way/44184811"
+          ]
+        },
+        {
+          "hora": "12:45",
+          "duracionMin": 90,
+          "nombre": "Trattoria del Moro Aronne",
+          "tipo": "comida",
+          "barrio": "Centro storico",
+          "lat": 42.71881,
+          "lng": 12.11124,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Casa de comidas en un callejón a un paso de Corso Cavour. Cocina umbra casera: pide la pasta hecha a mano del día y acompáñala con un Orvieto Classico, el blanco de la zona. Si en la carta hay bacalao a la orvietana, pruébalo.",
+          "consejo": "Según los listados cierra el martes; a mediodía mejor reservar.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://wanderlog.com/place/details/519773/trattoria-del-moro-aronne",
+            "https://www.openstreetmap.org/way/35268206"
+          ]
+        },
+        {
+          "hora": "14:30",
+          "duracionMin": 90,
+          "nombre": "Via della Cava y San Giovenale",
+          "tipo": "barrio",
+          "barrio": "Quartiere medievale",
+          "lat": 42.71948,
+          "lng": 12.10351,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Baja por Via della Cava y piérdete por el barrio medieval, el más callado de Orvieto: casas de toba, arcos, macetas y gatos al sol. Al final está San Giovenale, una iglesia románica con frescos superpuestos de varios siglos, y a su lado un mirador sobre el campo umbro.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://it.wikipedia.org/wiki/Chiesa_di_San_Giovenale_(Orvieto)",
+            "https://www.openstreetmap.org/way/88522229",
+            "https://www.openstreetmap.org/way/23207906"
+          ]
+        },
+        {
+          "hora": "16:15",
+          "duracionMin": 45,
+          "nombre": "Torre del Moro",
+          "tipo": "mirador",
+          "barrio": "Centro storico",
+          "lat": 42.7185,
+          "lng": 12.11065,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Sube a esta torre medieval plantada en el cruce de Corso Cavour: arriba tienes los tejados de toda la ciudad, la fachada del Duomo de perfil y las colinas alrededor. Después baja sin prisa hacia la funicular para coger el tren de vuelta.",
+          "consejo": "Deja media hora de margen entre la torre y el tren: paseo hasta la funicular, bajada y andén. Un tren hacia las 17:30 te deja en Termini antes de las 19.",
+          "fuentes": [
+            "https://it.wikipedia.org/wiki/Torre_del_Moro",
+            "https://www.openstreetmap.org/way/88522275"
+          ],
+          "trasladoSiguiente": {
+            "modo": "tren",
+            "minutos": 75
+          }
+        },
+        {
+          "hora": "20:30",
+          "duracionMin": 90,
+          "nombre": "Trattoria Monti",
+          "tipo": "comida",
+          "barrio": "Esquilino",
+          "lat": 41.89567,
+          "lng": 12.50203,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "A diez minutos a pie de Termini, una trattoria familiar de cocina de las Marcas, la región del Adriático. Pide la pasta rellena hecha en casa y un segundo de carne al estilo de las Marcas, y pregunta por la verdura del día. Sala pequeña y trato de casa.",
+          "consejo": "Cierra el lunes y el domingo por la noche. Reserva con tiempo: tiene pocas mesas.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.turismoroma.it/it/accoglienza/trattoria-monti",
+            "https://www.openstreetmap.org/node/4812129521"
+          ]
+        },
+        {
+          "hora": "22:15",
+          "duracionMin": 30,
+          "nombre": "Santa Maria Maggiore de noche",
+          "tipo": "paseo",
+          "barrio": "Esquilino",
+          "lat": 41.8975,
+          "lng": 12.49861,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Remata la noche en la plaza de esta basílica: la fachada iluminada, el campanario románico, el más alto de Roma, y la columna con la Virgen en lo alto. A esta hora la plaza queda tranquila y de vuelta al hotel pasas por las calles del Esquilino.",
+          "fuentes": ["https://en.wikipedia.org/wiki/Santa_Maria_Maggiore"]
+        }
+      ]
+    }
+  ]
+}

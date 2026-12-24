@@ -153,6 +153,11 @@ export class DrizzlePlanRepository implements PlanRepository {
     });
   }
 
+  async findBySlug(slug: string): Promise<Plan | null> {
+    const [row] = await this.db.select().from(plans).where(eq(plans.slug, slug));
+    return row ? toPlan(row) : null;
+  }
+
   async findBySourceTrip(tripId: string): Promise<Plan | null> {
     const [row] = await this.db
       .select()

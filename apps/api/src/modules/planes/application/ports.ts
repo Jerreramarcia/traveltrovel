@@ -1,3 +1,5 @@
+import { APP_NAME } from "@app/shared";
+
 /** Puerto de `guardados`: ¿tiene esa persona guardado el plan? */
 export interface SavedPlans {
   isSaved(profileId: string, planId: string): Promise<boolean>;
@@ -43,7 +45,7 @@ export interface PlanMediaReader {
 }
 
 /** Nombre con el que se firman los planes de la app. */
-export const APP_AUTHOR_NAME = "TravelTrovel";
+export const APP_AUTHOR_NAME = APP_NAME;
 
 /** El viaje de origen de un borrador tal como lo ve `planes`: nunca lleva reservas, gastos ni nombres. */
 export type TripForPlan = {

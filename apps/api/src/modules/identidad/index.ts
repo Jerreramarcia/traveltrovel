@@ -13,3 +13,4 @@ export type { ProfileIdResolver } from "./application/profile-id-resolver.js";
 export { registerIdentidadRoutes } from "./http/routes.js";
 export type { IdentidadRoutesDeps } from "./http/routes.js";
 export { NeonAuthProvider } from "./infrastructure/neon/neon-auth-provider.js";
+export { NeonUserDirectory } from "./infrastructure/neon/neon-user-directory.js";

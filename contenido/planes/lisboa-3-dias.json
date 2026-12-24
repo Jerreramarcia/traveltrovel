@@ -1,0 +1,509 @@
+{
+  "id": "lisboa-3-dias",
+  "titulo": "Lisboa en 3 días: miradouros, tascas y Sintra",
+  "ciudad": "Lisboa",
+  "pais": "PT",
+  "zonaHoraria": "Europe/Lisbon",
+  "dias": 3,
+  "resumen": "Belém a primera hora y el río hasta la vieja Madragoa; Alfama, Graça y Mouraria de mirador en mirador, con comidas en casas de toda la vida; y un día en tren a Sintra, subiendo a la Pena por un sendero de bosque en lugar de por la carretera. Se vuelve a Lisboa a tiempo para escuchar fado vadio en el Bairro Alto.",
+  "paraQuien": "Para quien visita Lisboa por primera vez y quiere ver lo esencial sin colas, comer donde comen los lisboetas y no le asustan las cuestas.",
+  "categorias": ["cultura", "gastronomia", "a-pie", "escapadas"],
+  "ritmo": "medio",
+  "mejorEpoca": "De marzo a junio y en septiembre y octubre: luz limpia, temperatura amable para las cuestas y menos aglomeración que en verano.",
+  "presupuestoDiaEur": 75,
+  "consejos": [
+    "Lisboa es cuesta y calzada portuguesa, que resbala con la lluvia: lleva calzado con buena suela.",
+    "Saca una tarjeta Viva Viagem en cualquier estación de metro y cárgale saldo: sirve para metro, tranvía, autobús y para el tren de Sintra.",
+    "Jerónimos, la Torre de Belém y el Museu Nacional de Arte Antiga cierran los lunes: no pongas el día 1 en lunes.",
+    "En las tascas llegan a la mesa pan, aceitunas o queso sin pedirlos; se cobran si los tocas. Si no los quieres, dilo y los retiran.",
+    "Para Sintra, mejor entre semana. Compra con antelación las entradas con hora de la Regaleira y de la Pena.",
+    "El tranvía 28 va lleno desde primera hora. Los barrios altos se disfrutan más a pie y cuesta abajo."
+  ],
+  "comprobadoEl": "2026-12-23",
+  "itinerario": [
+    {
+      "dia": 1,
+      "titulo": "Belém temprano, el Tajo y la noche en Madragoa",
+      "paradas": [
+        {
+          "hora": "09:30",
+          "duracionMin": 75,
+          "nombre": "Mosteiro dos Jerónimos",
+          "tipo": "monumento",
+          "barrio": "Belém",
+          "lat": 38.69776,
+          "lng": -9.20662,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Empieza por el claustro, dos pisos de piedra labrada con cuerdas, algas y esferas armilares que hablan del mar y de los barcos que salieron de aquí. Después pasa a la iglesia de Santa María, de entrada libre, y busca la tumba de Vasco da Gama junto a la puerta.",
+          "consejo": "Cierra los lunes. Llega a la apertura con la entrada comprada en línea: a media mañana llegan los grupos y la cola da la vuelta a la fachada.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://pt.wikipedia.org/wiki/Mosteiro_dos_Jer%C3%B3nimos",
+            "https://www.openstreetmap.org/way/974618750"
+          ]
+        },
+        {
+          "hora": "11:00",
+          "duracionMin": 100,
+          "nombre": "Pastéis de Belém y Jardim Botânico Tropical",
+          "tipo": "parque",
+          "barrio": "Belém",
+          "lat": 38.6996,
+          "lng": -9.20192,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Primero, los pastéis: sáltate la cola del mostrador y entra a las salas de azulejo del fondo, donde casi siempre hay mesa. Luego, a espaldas de los Jerónimos, el jardín tropical, casi siempre tranquilo: palmeras altísimas, pavos reales sueltos y pabellones de la Exposición del Mundo Portugués de 1940.",
+          "consejo": "El jardín abre todos los días salvo el 25 de diciembre y el 1 de enero; de octubre a marzo cierra a las 17:00.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://pasteisdebelem.pt/",
+            "https://www.openstreetmap.org/node/398922337",
+            "https://museus.ulisboa.pt/sites/default/files/documents/content_docs/2025-03/jardimtropicalpt2025web.pdf",
+            "https://www.timeout.pt/lisboa/pt/atraccoes/jardim-botanico-tropical"
+          ]
+        },
+        {
+          "hora": "13:00",
+          "duracionMin": 60,
+          "nombre": "Torre de Belém",
+          "tipo": "monumento",
+          "barrio": "Belém",
+          "lat": 38.6917,
+          "lng": -9.21583,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Antes de entrar, rodéala por la orilla y busca el rinoceronte de piedra bajo una de las garitas, inspirado en el que llegó de la India en el siglo XVI. Dentro, sube por la escalera estrecha hasta la terraza para ver cómo el Tajo se abre hacia el mar.",
+          "consejo": "Reabrió en mayo de 2026 tras un año de obras y ahora se entra con hora y aforo limitado: reserva tu franja antes de ir.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 12
+          },
+          "fuentes": [
+            "https://pt.wikipedia.org/wiki/Torre_de_Bel%C3%A9m",
+            "https://www.dn.pt/cultura/torre-de-belm-reabre-com-acesso-limitado-a-900-visitantes-por-dia"
+          ]
+        },
+        {
+          "hora": "14:15",
+          "duracionMin": 75,
+          "nombre": "Tasca do Gordo",
+          "tipo": "comida",
+          "barrio": "Pedrouços",
+          "lat": 38.69505,
+          "lng": -9.22081,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Unos minutos más allá de la torre, donde ya no llegan los autocares, esta tasca de barrio se llena con gente que trabaja por la zona. La casa es conocida por su dobrada, callos guisados con alubias; pregunta también por el plato del día y deja sitio para un postre casero.",
+          "trasladoSiguiente": {
+            "modo": "tranvia",
+            "minutos": 25
+          },
+          "fuentes": [
+            "https://www.timeout.pt/lisboa/pt/restaurantes/tasca-do-gordo",
+            "https://www.timeout.pt/lisboa/pt/restaurantes/os-melhores-restaurantes-em-belem",
+            "https://www.openstreetmap.org/way/749249324"
+          ]
+        },
+        {
+          "hora": "16:00",
+          "duracionMin": 90,
+          "nombre": "Museu Nacional de Arte Antiga y su jardín",
+          "tipo": "museo",
+          "barrio": "Janelas Verdes",
+          "lat": 38.70475,
+          "lng": -9.16095,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Recién renovado, guarda los Paneles de San Vicente, seis tablas con medio Portugal del siglo XV retratado, y los biombos Namban que cuentan la llegada de los portugueses a Japón. Termina en el jardín de atrás, con mesas bajo los árboles y el puerto y el puente 25 de Abril enfrente.",
+          "consejo": "Abre de martes a domingo de 10:00 a 18:00. El tranvía 15 desde Belém te deja en Santos; de allí son cinco minutos de subida.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://portugal.gov.pt/gc25/comunicacao/noticias/museu-nacional-de-arte-antiga-reabre-ao-publico-e-renova-a-apresentacao-das-colecoes",
+            "https://www.timeout.pt/lisboa/pt/atraccoes/jardim-do-museu-nacional-de-arte-antiga",
+            "https://www.openstreetmap.org/relation/15469675"
+          ]
+        },
+        {
+          "hora": "17:40",
+          "duracionMin": 60,
+          "nombre": "Madragoa",
+          "tipo": "barrio",
+          "barrio": "Madragoa",
+          "lat": 38.70862,
+          "lng": -9.15551,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "El antiguo barrio de pescadores y varinas, a dos pasos del museo y fuera de todas las rutas: callejas estrechas, ropa tendida, conventos reconvertidos en viviendas y tabernas pequeñas donde a esta hora se sirve el primer vino. Piérdete entre la Rua da Esperança y la Rua das Trinas hasta la Rua das Madres, donde se cena.",
+          "consejo": "Es un barrio de vecinos: pasea sin ruido y deja las fotos de puertas y ventanas para cuando no haya nadie asomado.",
+          "fuentes": [
+            "https://pt.wikipedia.org/wiki/Madragoa",
+            "https://www.openstreetmap.org/way/571349060"
+          ],
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          }
+        },
+        {
+          "hora": "19:45",
+          "duracionMin": 90,
+          "nombre": "Varina da Madragoa",
+          "tipo": "comida",
+          "barrio": "Madragoa",
+          "lat": 38.7086,
+          "lng": -9.15492,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Casa de comidas de 1967, con azulejo, manteles de papel y vecinos de toda la vida en las mesas. El bacalao es la especialidad y lo hacen de varias maneras: pregunta cuál sale hoy y acompáñalo con un vino de la casa. Hace poco cambió de manos y la idea es seguir siendo tasca.",
+          "consejo": "Abre solo para cenar desde las 19:30 y el lunes suele cerrar; llama para reservar.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://www.nit.pt/comida/restaurantes/lobo-xavier-assume-varina-da-madragoa-a-ideia-e-continuar-a-ser-uma-verdadeira-tasca",
+            "https://www.timeout.pt/lisboa/pt/restaurantes/sitios-para-comer-na-madragoa",
+            "https://www.openstreetmap.org/way/23686685"
+          ]
+        },
+        {
+          "hora": "21:30",
+          "duracionMin": 60,
+          "nombre": "Miradouro de Santa Catarina",
+          "tipo": "mirador",
+          "barrio": "Santa Catarina",
+          "lat": 38.70945,
+          "lng": -9.14772,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Sube por las escaleras de Santa Catarina hasta el mirador del Adamastor, el gigante de piedra de Os Lusíadas. De noche el puente 25 de Abril se enciende sobre el río y el Cristo Rei brilla en la otra orilla; pide algo en el quiosco y quédate en el murete con los lisboetas.",
+          "consejo": "Desde 2019 el mirador está vallado y cierra hacia las 23:30. El quiosco puede cerrar antes en invierno.",
+          "fuentes": [
+            "https://www.visitlisboa.com/pt-pt/locais/miradouro-de-santa-catarina",
+            "https://www.timeout.pt/lisboa/pt/noticias/miradouro-do-adamastor-reabre-esta-sexta-feira-101019",
+            "https://www.openstreetmap.org/node/11265825736"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 2,
+      "titulo": "Alfama, Graça y Mouraria de mirador en mirador",
+      "paradas": [
+        {
+          "hora": "08:15",
+          "duracionMin": 30,
+          "nombre": "Praça do Comércio y Cais das Colunas",
+          "tipo": "paseo",
+          "barrio": "Baixa",
+          "lat": 38.70778,
+          "lng": -9.13639,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "A esta hora la plaza es casi tuya: fachadas amarillas, el arco de la Rua Augusta a la espalda y el río lamiendo los peldaños del Cais das Colunas. Baja hasta el último escalón y luego sube por la Rua da Madalena y la Sé hacia el castillo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 25
+          },
+          "fuentes": [
+            "https://pt.wikipedia.org/wiki/Pra%C3%A7a_do_Com%C3%A9rcio",
+            "https://www.visitlisboa.com/pt-pt/locais/castelo-de-sao-jorge"
+          ]
+        },
+        {
+          "hora": "09:15",
+          "duracionMin": 90,
+          "nombre": "Castelo de São Jorge",
+          "tipo": "monumento",
+          "barrio": "Castelo",
+          "lat": 38.71417,
+          "lng": -9.13333,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Recorre las murallas por el adarve, entre pinos y pavos reales, y asómate desde cada torre: abajo, los tejados de la Baixa y el Tajo. No te saltes el yacimiento arqueológico del recinto, con restos de casas del barrio islámico.",
+          "consejo": "Abre a las 9:00 todos los días salvo el 1 de enero, el 1 de mayo y el 24, 25 y 31 de diciembre. Entra a la apertura: a media mañana se forman colas.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://castelodesaojorge.pt/en/useful-information/",
+            "https://pt.wikipedia.org/wiki/Castelo_de_S%C3%A3o_Jorge"
+          ]
+        },
+        {
+          "hora": "11:00",
+          "duracionMin": 75,
+          "nombre": "Miradouro de Santa Luzia y bajada por Alfama",
+          "tipo": "mirador",
+          "barrio": "Alfama",
+          "lat": 38.71174,
+          "lng": -9.13013,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Mira los paneles de azulejo de la pérgola, uno con la Praça do Comércio antes del terremoto de 1755, y después deja la carretera del tranvía: baja por escalinatas y becos de Alfama hasta el Largo do Chafariz de Dentro, con su fuente vieja y la ropa tendida de lado a lado.",
+          "consejo": "No hay un solo camino bueno: ve siempre cuesta abajo y hacia el río y acabarás en el Chafariz de Dentro.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://www.openstreetmap.org/node/5446794770",
+            "https://www.openstreetmap.org/way/97780019"
+          ]
+        },
+        {
+          "hora": "13:00",
+          "duracionMin": 75,
+          "nombre": "Pitéu da Graça",
+          "tipo": "comida",
+          "barrio": "Graça",
+          "lat": 38.71741,
+          "lng": -9.13033,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Casa de comidas de las de antes, con azulejo en las paredes y mesas apretadas en pleno Largo da Graça. Fíjate en lo que piden las mesas vecinas y en los platos del día; si los hay, el pollo a la brasa y los secretos de porco preto no fallan. Raciones para compartir.",
+          "consejo": "Cierra el domingo y el sábado solo da comidas. Llama para reservar si vais más de dos.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 8
+          },
+          "fuentes": [
+            "https://www.timeout.pt/lisboa/pt/restaurantes/piteu-da-graca",
+            "https://www.openstreetmap.org/way/238298480"
+          ]
+        },
+        {
+          "hora": "14:45",
+          "duracionMin": 45,
+          "nombre": "Bairro Estrela d'Ouro",
+          "tipo": "barrio",
+          "barrio": "Graça",
+          "lat": 38.7203,
+          "lng": -9.1311,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Una vila operária de principios del siglo XX, levantada por un industrial de la confitería entre la Rua da Graça y la Rua da Senhora do Monte: casitas en hilera, calles rectas y tranquilas y, en el centro, la villa del antiguo dueño. Un trozo de Lisboa obrera que casi nadie cruza.",
+          "consejo": "Aquí vive gente: pasea en voz baja y no entres en patios ni portales.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Estrela_d%27Ouro",
+            "https://www.timeout.pt/lisboa/pt/noticias/vilas-operarias-mas-nem-tanto-120321"
+          ]
+        },
+        {
+          "hora": "16:00",
+          "duracionMin": 90,
+          "nombre": "Miradouro da Senhora do Monte",
+          "tipo": "mirador",
+          "barrio": "Graça",
+          "lat": 38.71908,
+          "lng": -9.13291,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "El mirador más alto de esta orilla, junto a una ermita blanca: el castillo de frente, la Baixa a tus pies y el puente al fondo. Siéntate bajo los pinos y quédate hasta que caiga la luz; luego baja por la Mouraria, por la Rua do Capelão y el Largo da Severa, la calle donde nació el fado.",
+          "consejo": "En invierno anochece antes de las 18:00, en verano hacia las 21:00: ajusta la visita para estar aquí a la puesta de sol.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://pt.wikipedia.org/wiki/Miradouro_da_Senhora_do_Monte",
+            "https://www.openstreetmap.org/node/14243536001"
+          ]
+        },
+        {
+          "hora": "19:30",
+          "duracionMin": 90,
+          "nombre": "O Velho Eurico",
+          "tipo": "comida",
+          "barrio": "Mouraria",
+          "lat": 38.71272,
+          "lng": -9.13542,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Tasca pequeña y ruidosa detrás de la iglesia de São Cristóvão, en lo que fue una carbonería. Cocina portuguesa de siempre, arroz de pato o bacalhau à Brás, vino de la casa y mesas tan juntas que acabarás hablando con los de al lado.",
+          "consejo": "Conseguir mesa sin reserva es casi imposible: resérvala con varios días de antelación.",
+          "fuentes": [
+            "https://www.timeout.pt/lisboa/pt/restaurantes/o-velho-eurico",
+            "https://www.timeout.pt/lisboa/pt/noticias/o-velho-eurico-esta-como-novo-mas-conseguir-mesa-continua-muito-dificil-052325",
+            "https://www.openstreetmap.org/node/8224977217"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 3,
+      "titulo": "Excursión a Sintra y fado vadio de vuelta",
+      "excursion": {
+        "destino": "Sintra",
+        "modo": "tren",
+        "minutosIda": 40,
+        "porQue": "Palacios románticos y quintas entre la bruma de la sierra, Patrimonio Mundial, a unos 40 minutos en el tren de cercanías que sale del mismo centro de Lisboa."
+      },
+      "paradas": [
+        {
+          "hora": "08:30",
+          "duracionMin": 15,
+          "nombre": "Estação do Rossio",
+          "tipo": "monumento",
+          "barrio": "Baixa",
+          "lat": 38.71439,
+          "lng": -9.14162,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "La estación merece un vistazo antes de subir al tren: fachada neomanuelina con dos grandes puertas en herradura entre el Rossio y los Restauradores. Los trenes de la línea de Sintra salen de los andenes del piso de arriba, a los que se sube por escaleras mecánicas.",
+          "consejo": "Tren de CP cada 15–20 minutos, unos 40 de viaje. Vuelta prevista en un tren hacia las 18:30; comprueba horarios en cp.pt. El billete Train & Bus incluye el bus 434 a la Pena.",
+          "trasladoSiguiente": {
+            "modo": "tren",
+            "minutos": 40
+          },
+          "fuentes": [
+            "https://www.cp.pt/info/w/discover-sintra",
+            "https://transitapp.com/en/region/lisbon/cp-urbanos/comboio-linha-de-sintra",
+            "https://pt.wikipedia.org/wiki/Esta%C3%A7%C3%A3o_Ferrovi%C3%A1ria_do_Rossio"
+          ]
+        },
+        {
+          "hora": "10:00",
+          "duracionMin": 120,
+          "nombre": "Quinta da Regaleira",
+          "tipo": "monumento",
+          "barrio": "Sintra",
+          "lat": 38.79635,
+          "lng": -9.39604,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "De la estación al centro histórico y a la quinta son unos 20 minutos a pie. Dentro, baja la escalera en espiral del Pozo Iniciático hasta el fondo y sal por los túneles de roca hacia el lago; después sube por el jardín, entre grutas y torrecillas, hasta el palacio y la capilla.",
+          "consejo": "Entrada con hora: cómprala en regaleira.pt y coge la primera franja. Cierra el 1 de enero y el 24, 25 y 31 de diciembre.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.regaleira.pt/en/visitas",
+            "https://www.regaleira.pt/en/destaques/2025-entrance-fees-2026/",
+            "https://www.openstreetmap.org/way/138591899"
+          ]
+        },
+        {
+          "hora": "12:15",
+          "duracionMin": 75,
+          "nombre": "Tascantiga",
+          "tipo": "comida",
+          "barrio": "Sintra (centro histórico)",
+          "lat": 38.79571,
+          "lng": -9.39103,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Escondida en unas escaleras que suben desde el centro, junto a la Fonte da Pipa, sirve petiscos para compartir: croquetas de bacalao, pulpo a la brasa, carrillada confitada. Pide mesa fuera si hace bueno; entre los tejados asoman las chimeneas del Palacio Nacional.",
+          "consejo": "Es pequeña y a mediodía se llena: mejor llegar antes de las 12:30.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://www.timeout.pt/lisboa/pt/restaurantes/tascantiga",
+            "https://www.openstreetmap.org/node/4414909093"
+          ]
+        },
+        {
+          "hora": "13:40",
+          "duracionMin": 60,
+          "nombre": "Sendero de la Vila Sassetti",
+          "tipo": "paseo",
+          "barrio": "Sintra (sierra)",
+          "lat": 38.79437,
+          "lng": -9.39151,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "En vez de esperar el autobús, sube a la Pena a pie por este sendero: arranca en el jardín de una villa de aire lombardo diseñada por Luigi Manini, cruza un bosque de helechos y peñascos y sale junto al Castelo dos Mouros. Algo más de un kilómetro de cuesta constante y casi sin coches a la vista.",
+          "consejo": "Calzado con suela: el tramo final es de piedra y resbala con la humedad. La finca abre de 9:00 a 18:00.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.parquesdesintra.pt/en/parks-monuments/villa-sassetti/history/",
+            "https://parquesdesintra.pt/en/about-us/news/one-of-the-most-surprising-routes-in-the-sintra-hills-reopened",
+            "https://www.openstreetmap.org/way/638603584"
+          ]
+        },
+        {
+          "hora": "15:00",
+          "duracionMin": 120,
+          "nombre": "Palácio Nacional da Pena",
+          "tipo": "monumento",
+          "barrio": "Sintra (sierra)",
+          "lat": 38.78778,
+          "lng": -9.39056,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Rojo, amarillo y azulejo en lo alto de la sierra. Da la vuelta completa por el adarve exterior: se ve el océano, el Castelo dos Mouros en la cresta de enfrente y, si no hay niebla, el Tajo y Lisboa. Dentro, las salas siguen amuebladas como las dejó la familia real.",
+          "consejo": "La entrada al palacio va con fecha y hora: cómprala en parquesdesintra.pt. Para bajar, bus 434 o el Pena Shuttle hasta el centro y la estación.",
+          "trasladoSiguiente": {
+            "modo": "bus",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://www.parquesdesintra.pt/en/parks-monuments/park-and-national-palace-of-pena/",
+            "https://pt.wikipedia.org/wiki/Pal%C3%A1cio_Nacional_da_Pena"
+          ]
+        },
+        {
+          "hora": "17:30",
+          "duracionMin": 30,
+          "nombre": "Casa Piriquita",
+          "tipo": "cafe",
+          "barrio": "Sintra (centro histórico)",
+          "lat": 38.79671,
+          "lng": -9.39053,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "La merienda antes del tren: un travesseiro, hojaldre relleno de crema de almendra y huevo, todavía templado, y una caja de queijadas de Sintra para llevar. La casa hace dulces en esta misma calle desde el siglo XIX.",
+          "consejo": "Cierra los martes. Si está a tope, la Piriquita II, unos metros más arriba en la misma calle, suele tener sitio.",
+          "trasladoSiguiente": {
+            "modo": "tren",
+            "minutos": 50
+          },
+          "fuentes": [
+            "https://visitsintra.travel/en/eat-drink/regional-flavours/travesseiros",
+            "https://www.timeout.com/lisbon/restaurants/piriquita",
+            "https://www.openstreetmap.org/node/1831390490"
+          ]
+        },
+        {
+          "hora": "20:00",
+          "duracionMin": 120,
+          "nombre": "Tasca do Chico",
+          "tipo": "bar",
+          "barrio": "Bairro Alto",
+          "lat": 38.71163,
+          "lng": -9.14413,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Desde el Rossio son diez minutos de subida al Bairro Alto. Última noche con fado vadio: canta quien quiere, vecinos y aficionados, entre fotos antiguas, chouriço asado y vino en vaso. Cuando bajan la luz y empieza una voz, silencio absoluto.",
+          "consejo": "Las noches de fado vadio van por días (se citan lunes y miércoles) y el local es diminuto: pásate antes a reservar o llega pronto.",
+          "fuentes": [
+            "https://www.timeout.pt/lisboa/pt/restaurantes/tasca-do-chico",
+            "https://www.allaboutportugal.pt/pt/lisboa/bares/tasca-do-chico-2",
+            "https://www.openstreetmap.org/node/1802158801"
+          ]
+        }
+      ]
+    }
+  ]
+}

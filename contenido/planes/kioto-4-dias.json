@@ -1,0 +1,716 @@
+{
+  "id": "kioto-4-dias",
+  "titulo": "Kioto en 4 días: templos al alba y barrios de siempre",
+  "ciudad": "Kioto",
+  "pais": "JP",
+  "zonaHoraria": "Asia/Tokyo",
+  "dias": 4,
+  "resumen": "Los grandes templos de Kioto a la hora en que todavía están tranquilos y, entre uno y otro, lo que la ciudad guarda para sus vecinos: un udon de barrio, el delta del río donde se sientan los estudiantes, un baño público de 1923 y un mirador sin tiendas. Con un día en Nara, a menos de una hora en tren directo.",
+  "paraQuien": "Para quien quiere ver lo imprescindible sin colas, no le importa madrugar y disfruta caminando entre callejones.",
+  "categorias": ["cultura", "a-pie", "gastronomia", "escapadas"],
+  "ritmo": "intenso",
+  "mejorEpoca": "Abril y noviembre son espectaculares pero llenos; mayo, octubre y principios de diciembre dan buen tiempo con menos gente.",
+  "presupuestoDiaEur": 55,
+  "consejos": [
+    "Hazte con una tarjeta IC recargable al llegar: sirve en buses, metro y trenes JR y Kintetsu, y en muchas tiendas de barrio.",
+    "Los buses urbanos van a reventar en las horas punta; combina tren y metro siempre que puedas y camina los tramos cortos.",
+    "Lleva efectivo: templos pequeños, casas de comidas y baños públicos a menudo no aceptan tarjeta.",
+    "Muchas casas de comidas cierran entre el almuerzo y la cena: come antes de las 14:00.",
+    "En templos y casas de té toca descalzarse a menudo; calzado fácil de quitar y calcetines sin agujeros.",
+    "En Gion hay callejuelas privadas con carteles de prohibido el paso y está mal visto fotografiar a las maiko: respeta ambas cosas."
+  ],
+  "comprobadoEl": "2026-12-23",
+  "itinerario": [
+    {
+      "dia": 1,
+      "titulo": "Torii al alba y Higashiyama hasta la noche",
+      "paradas": [
+        {
+          "hora": "07:00",
+          "duracionMin": 150,
+          "nombre": "Fushimi Inari Taisha",
+          "tipo": "templo",
+          "barrio": "Fushimi",
+          "lat": 34.96694,
+          "lng": 135.77306,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Cruza la puerta principal y sube por los túneles de torii rojos sin pararte en el primer tramo, que es donde se amontona todo el mundo. A partir del cruce de Yotsutsuji el bosque se vacía y la ciudad asoma entre cedros; desde ahí decides si sigues a la cima o bajas por el otro ramal, entre altares de piedra y zorros con babero.",
+          "consejo": "Está abierto a todas horas y es gratis. Antes de las 8 apenas hay gente; a media mañana el primer kilómetro es una procesión.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Fushimi_Inari-taisha",
+            "https://www.openstreetmap.org/way/96291583"
+          ]
+        },
+        {
+          "hora": "09:45",
+          "duracionMin": 90,
+          "nombre": "Tōfuku-ji",
+          "tipo": "templo",
+          "barrio": "Higashiyama sur",
+          "lat": 34.97705,
+          "lng": 135.77409,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Asómate desde el puente cubierto de Tsūten-kyō al barranco lleno de arces que cruza: en otoño arde en rojos y el resto del año es un mar verde con poca gente. Después entra al Hōjō y rodea sus jardines de piedra y musgo; el del norte, con cuadros de musgo y losas alternados, parece un tablero de ajedrez.",
+          "consejo": "Las semanas de hojas rojas de noviembre se llena hasta arriba; el resto del año es de los grandes templos más tranquilos.",
+          "trasladoSiguiente": {
+            "modo": "tren",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/T%C5%8Dfuku-ji",
+            "https://www.openstreetmap.org/way/768987591"
+          ]
+        },
+        {
+          "hora": "12:00",
+          "duracionMin": 45,
+          "nombre": "Rokuharamitsu-ji",
+          "tipo": "templo",
+          "barrio": "Rokuhara",
+          "lat": 34.99706,
+          "lng": 135.77333,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Un templo pequeño metido entre casas de vecinos, donde la gente entra a rezar de camino a la compra. En la sala del tesoro está la estatua de madera del monje Kūya con seis budas diminutos saliéndole de la boca, una de las imágenes más extrañas y hermosas de Japón.",
+          "consejo": "El patio es gratis; la sala del tesoro cobra entrada y cierra a media tarde.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/六波羅蜜寺",
+            "https://www.japan-experience.com/all-about-japan/kyoto/temples-shrines/rokuharamitsuji",
+            "https://www.openstreetmap.org/node/4107702310"
+          ]
+        },
+        {
+          "hora": "13:00",
+          "duracionMin": 30,
+          "nombre": "Yasui Konpira-gū",
+          "tipo": "templo",
+          "barrio": "Gion sur",
+          "lat": 34.99989,
+          "lng": 135.77594,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Santuario de barrio con una piedra enorme forrada de papelitos blancos y un agujero en medio. Se pasa a gatas en un sentido para cortar con lo que te hace daño y en el otro para atraer lo bueno; escribe tu deseo en un papel, pégalo y únete a la cola.",
+          "consejo": "Para mucha gente es un rito serio: espera tu turno en silencio y sin hacer fotos a quien está pasando.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/安井金比羅宮",
+            "https://www.openstreetmap.org/way/1554873121"
+          ]
+        },
+        {
+          "hora": "15:00",
+          "duracionMin": 90,
+          "nombre": "Kiyomizu-dera",
+          "tipo": "templo",
+          "barrio": "Higashiyama",
+          "lat": 34.9943,
+          "lng": 135.78444,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Entra por la puerta bermellón y ve directa a la gran terraza de madera colgada sobre el bosque. Luego baja por el sendero hacia la pequeña pagoda de Koyasu, al otro lado del valle: desde allí ves la terraza entera con la ciudad detrás y mucha menos gente que arriba.",
+          "consejo": "Abre a las 6 de la mañana: si otro día te animas a madrugar, a esa hora está casi vacío. La hora de cierre cambia según la temporada.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Kiyomizu-dera",
+            "https://www.openstreetmap.org/way/336641107"
+          ]
+        },
+        {
+          "hora": "16:45",
+          "duracionMin": 60,
+          "nombre": "Ninenzaka e Ishibe-kōji",
+          "tipo": "barrio",
+          "barrio": "Higashiyama",
+          "lat": 34.99995,
+          "lng": 135.77969,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Baja por las escaleras de Sannenzaka y Ninenzaka cuando las tiendas empiezan a bajar la persiana. Pasada la pagoda de Yasaka, métete en Ishibe-kōji: un callejón de losas y tapias de piedra con posadas y casas de té, sin escaparates, donde solo se oyen tus pasos.",
+          "consejo": "Es zona de vecinos y alojamientos: no entres en portales ni fotografíes a la gente.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://www.openstreetmap.org/way/526198278",
+            "https://www.openstreetmap.org/way/30913263"
+          ]
+        },
+        {
+          "hora": "18:00",
+          "duracionMin": 45,
+          "nombre": "Canal de Shirakawa y puente Tatsumi",
+          "tipo": "paseo",
+          "barrio": "Gion",
+          "lat": 35.00558,
+          "lng": 135.7745,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Sigue el canal de Shirakawa por Shinbashi-dōri: casas de té con celosías de madera, sauces sobre el agua y farolillos que se encienden al anochecer. En el puentecito de Tatsumi para un momento y escucha el agua; es el final tranquilo de un día largo.",
+          "consejo": "Si ves maiko camino del trabajo, déjalas pasar sin pararlas ni seguirlas.",
+          "fuentes": [
+            "https://www.openstreetmap.org/way/190891717",
+            "https://en.wikipedia.org/wiki/Gion"
+          ],
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          }
+        },
+        {
+          "hora": "19:00",
+          "duracionMin": 90,
+          "nombre": "Cena en Pontochō",
+          "tipo": "comida",
+          "barrio": "Pontochō",
+          "lat": 35.00797,
+          "lng": 135.77111,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Callejón de losas de apenas un par de metros de ancho, con farolillos marcados con un pajarito y una fila de izakayas, asadores de yakitori y casas de comidas a cada lado. Elige una con la carta y los precios en la puerta y cena en la barra; al salir, baja a la orilla del Kamo, donde las parejas se sientan a distancias casi exactas.",
+          "consejo": "De mayo a septiembre muchos locales montan terrazas de madera sobre el río; resérvalas. En muchas izakayas cobran un pequeño aperitivo obligatorio.",
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/先斗町",
+            "https://www.openstreetmap.org/node/4233370290"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 2,
+      "titulo": "Por la ladera de Higashiyama hasta Kiyamachi",
+      "paradas": [
+        {
+          "hora": "09:00",
+          "duracionMin": 75,
+          "nombre": "Ginkaku-ji",
+          "tipo": "templo",
+          "barrio": "Jōdo-ji (Sakyō)",
+          "lat": 35.0269,
+          "lng": 135.79837,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Llega a la apertura y sigue el camino del jardín: primero el cono y el mar de arena blanca rastrillada, después la subida por la ladera cubierta de musgo, desde donde ves el pabellón de madera oscura con los tejados de Kioto detrás. No esperes plata: su gracia está en la sobriedad.",
+          "consejo": "De diciembre a febrero abre a las 9; el resto del año, a las 8:30. La primera hora es la tranquila.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Ginkaku-ji",
+            "https://www.insidekyoto.com/ginkaku-ji-temple"
+          ]
+        },
+        {
+          "hora": "10:30",
+          "duracionMin": 40,
+          "nombre": "Hōnen-in",
+          "tipo": "templo",
+          "barrio": "Shishigatani",
+          "lat": 35.02397,
+          "lng": 135.79742,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Se entra bajo una puerta con tejado de paja cubierto de musgo y se pasa entre dos montículos de arena blanca con dibujos que cambian con las estaciones. Pocos visitantes, mucho verde y el sonido del agua: un sitio para bajar el ritmo antes de seguir paseando.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/法然院",
+            "https://ja.wikipedia.org/wiki/哲学の道"
+          ]
+        },
+        {
+          "hora": "11:15",
+          "duracionMin": 60,
+          "nombre": "Camino del Filósofo",
+          "tipo": "paseo",
+          "barrio": "Sakyō",
+          "lat": 35.02513,
+          "lng": 135.79617,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Baja hacia el sur por el sendero de piedra junto al canal, entre cerezos y casas con jardincillos. Cruza alguno de los puentes y sube a los templos pequeños de la ladera; abajo, los vecinos pasean al perro y algún gato duerme al sol sobre el muro.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/哲学の道",
+            "https://en.wikipedia.org/wiki/Philosopher%27s_Walk"
+          ]
+        },
+        {
+          "hora": "12:30",
+          "duracionMin": 60,
+          "nombre": "Hinode Udon",
+          "tipo": "comida",
+          "barrio": "Nanzen-ji",
+          "lat": 35.01626,
+          "lng": 135.79374,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Casa de udon de barrio, pequeña y siempre con cola a mediodía. Pide el curry udon, espeso y con el picante a tu gusto, o un kitsune udon con su tofu frito dulce si prefieres algo suave; se come rápido, se paga en efectivo y se sale contento.",
+          "consejo": "Cierra los domingos y algunos lunes; ve con tiempo porque la cola es habitual.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://digjapan.travel/en/spot/id=7818",
+            "https://insidekyoto.com/hinode-udon-northern-higashiyama",
+            "https://www.openstreetmap.org/node/4213387789"
+          ]
+        },
+        {
+          "hora": "13:45",
+          "duracionMin": 75,
+          "nombre": "Nanzen-ji y acueducto Suirokaku",
+          "tipo": "templo",
+          "barrio": "Nanzen-ji",
+          "lat": 35.01059,
+          "lng": 135.79363,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Pasa bajo el enorme pórtico Sanmon y busca, detrás, el acueducto de ladrillo del siglo XIX que atraviesa el recinto: arcos rojizos, musgo y el agua del canal del lago Biwa corriendo por arriba. Sube por el lateral y sigue el canal elevado un trecho; casi nadie lo hace.",
+          "consejo": "El recinto y el acueducto son gratis; el pórtico y los jardines interiores cobran entrada.",
+          "trasladoSiguiente": {
+            "modo": "bus",
+            "minutos": 30
+          },
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/水路閣",
+            "https://en.wikipedia.org/wiki/Nanzen-ji",
+            "https://www.openstreetmap.org/node/7816704995"
+          ]
+        },
+        {
+          "hora": "15:30",
+          "duracionMin": 30,
+          "nombre": "Demachi Futaba",
+          "tipo": "tienda",
+          "barrio": "Demachi",
+          "lat": 35.03011,
+          "lng": 135.76963,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Confitería tradicional a la entrada de la galería comercial de Demachi Masugata, con cola de vecinos que avanza deprisa. Pide el mame-mochi, pastelito de arroz con pasta de judía roja dentro y guisantes salados en la masa, y date una vuelta por la galería antes de ir al río.",
+          "consejo": "Cierra algunos días entre semana y, cuando se acaba el mame-mochi, se acaba: mejor antes de media tarde.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/出町桝形商店街",
+            "https://www.openstreetmap.org/node/4374432589"
+          ]
+        },
+        {
+          "hora": "16:15",
+          "duracionMin": 60,
+          "nombre": "Delta del Kamo",
+          "tipo": "parque",
+          "barrio": "Demachiyanagi",
+          "lat": 35.03012,
+          "lng": 135.77174,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Donde se juntan los ríos Kamo y Takano, cruza saltando por las piedras con forma de tortuga y siéntate en la punta del triángulo con tu mame-mochi. Estudiantes con guitarra, niños metiendo los pies en el agua y la luz del atardecer sobre los montes del norte.",
+          "consejo": "Las piedras resbalan con lluvia y quedan bajo el agua cuando el río baja crecido.",
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/鴨川デルタ",
+            "https://www.openstreetmap.org/way/278411068"
+          ],
+          "trasladoSiguiente": {
+            "modo": "tren",
+            "minutos": 15
+          }
+        },
+        {
+          "hora": "18:00",
+          "duracionMin": 120,
+          "nombre": "Kiyamachi y el canal de Takase",
+          "tipo": "bar",
+          "barrio": "Kiyamachi",
+          "lat": 35.00636,
+          "lng": 135.77053,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Calle que corre junto al canal de Takase, estrecho y poco profundo, bajo cerezos y sauces, llena de tabernas, barras diminutas y casas de comidas a precios de estudiante. Cena en una izakaya de barra: brochetas, tofu frito y una cerveza o un sake de la casa, mientras el local se llena de oficinistas que salen del trabajo.",
+          "consejo": "Sube un poco hacia el norte para ver el embarcadero de Ichinofunairi, recuerdo de cuando por el canal subían barcas de carga.",
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/木屋町通",
+            "https://ja.wikipedia.org/wiki/高瀬川_(京都府)",
+            "https://www.openstreetmap.org/way/1560802831"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 3,
+      "titulo": "Excursión a Nara y cena entre bodegas de Fushimi",
+      "excursion": {
+        "destino": "Nara",
+        "modo": "tren",
+        "minutosIda": 40,
+        "porQue": "La primera gran capital de Japón está a menos de una hora en tren directo: el Gran Buda, el santuario de los faroles de piedra y un barrio de casas de comerciantes, todo a pie desde la estación."
+      },
+      "paradas": [
+        {
+          "hora": "08:00",
+          "duracionMin": 15,
+          "nombre": "Estación de Kioto (línea Kintetsu)",
+          "tipo": "experiencia",
+          "barrio": "Estación de Kioto",
+          "lat": 34.98474,
+          "lng": 135.75766,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Coge la línea Kintetsu Kioto hasta Kintetsu Nara. El expreso limitado va directo en unos 35 minutos, con asiento reservado y suplemento; con los expresos normales a veces hay que cambiar en Yamato-Saidaiji. Desde Kintetsu Nara, al parque se llega andando.",
+          "consejo": "Los trenes salen varias veces por hora. Compra el suplemento del expreso limitado en la propia estación si quieres asegurar asiento.",
+          "trasladoSiguiente": {
+            "modo": "tren",
+            "minutos": 40
+          },
+          "fuentes": [
+            "https://www.gltjp.com/en/article/item/20942/",
+            "https://www.kintetsu.co.jp/foreign/english/",
+            "https://www.openstreetmap.org/node/3340028686"
+          ]
+        },
+        {
+          "hora": "09:15",
+          "duracionMin": 75,
+          "nombre": "Tōdai-ji",
+          "tipo": "templo",
+          "barrio": "Parque de Nara",
+          "lat": 34.68917,
+          "lng": 135.83972,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Cruza la puerta Nandaimon mirando a los dos guardianes de madera, de más de ocho metros, y entra en el salón del Gran Buda antes de que lleguen los grupos. Dentro, busca la columna con un agujero en la base: dicen que quien la atraviesa gana la iluminación, y los niños hacen cola para intentarlo.",
+          "consejo": "De noviembre a marzo abre a las 8 y de abril a octubre a las 7:30. Los ciervos muerden si ven comida: guarda las galletas.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.todaiji.or.jp/en/?p=8117",
+            "https://en.wikipedia.org/wiki/T%C5%8Ddai-ji"
+          ]
+        },
+        {
+          "hora": "10:45",
+          "duracionMin": 40,
+          "nombre": "Nigatsu-dō",
+          "tipo": "mirador",
+          "barrio": "Parque de Nara",
+          "lat": 34.68927,
+          "lng": 135.84427,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Sube por la cuesta empedrada de detrás de Tōdai-ji, entre tapias de barro con tejas, hasta este salón colgado de la ladera. Su galería de madera está siempre abierta y es gratis: desde ella se ven el tejado del Gran Buda y todo el valle de Nara, sin nadie que te meta prisa.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/二月堂",
+            "https://japan-experience.com/all-about-japan/nara/temples-shrines/nigatsudo-sangatsudo"
+          ]
+        },
+        {
+          "hora": "11:45",
+          "duracionMin": 60,
+          "nombre": "Kasuga Taisha",
+          "tipo": "templo",
+          "barrio": "Parque de Nara",
+          "lat": 34.68139,
+          "lng": 135.84833,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Llega por el camino de faroles de piedra cubiertos de musgo, cientos a cada lado bajo cedros enormes. En el santuario, las galerías bermellón cuelgan llenas de faroles de bronce; solo se encienden todos un par de veces al año, pero apagados ya impresionan.",
+          "consejo": "El camino y el patio exterior son gratis; el recinto interior cobra entrada.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Kasuga-taisha",
+            "https://narashikanko.or.jp/en/spot/detail_10001.html"
+          ]
+        },
+        {
+          "hora": "12:45",
+          "duracionMin": 30,
+          "nombre": "Sendero Sasayaki no Komichi",
+          "tipo": "paseo",
+          "barrio": "Takabatake",
+          "lat": 34.67945,
+          "lng": 135.84504,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Sendero estrecho que baja desde el santuario hacia el barrio de Takabatake por un bosque de ashibi, arbustos de hoja menuda que tamizan la luz. Era el camino de los sacerdotes de Kasuga hacia sus casas; hoy lo usan los vecinos y se oye el bosque y poco más.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://www.openstreetmap.org/way/123851110",
+            "https://ja.wikipedia.org/wiki/春日大社"
+          ]
+        },
+        {
+          "hora": "13:30",
+          "duracionMin": 75,
+          "nombre": "Harishin",
+          "tipo": "comida",
+          "barrio": "Naramachi",
+          "lat": 34.67771,
+          "lng": 135.83031,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Casa de comidas en un viejo edificio de madera de Naramachi, en el arranque de la antigua calzada Kamitsumichi. Pide el bentō Kamitsumichi, una caja de cinco lados con lo mejor de la temporada, y come sin prisa mirando el patio.",
+          "consejo": "Cierra los lunes y el último pedido del mediodía es hacia las 14:00; reserva si vas en fin de semana.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://www.japan-experience.com/all-about-japan/nara/restaurants-cafes/harishin",
+            "https://autoreserve.com/en/restaurants/nXHkEu7orySNPGAwqjra",
+            "https://www.openstreetmap.org/node/8837575761"
+          ]
+        },
+        {
+          "hora": "15:00",
+          "duracionMin": 105,
+          "nombre": "Naramachi Kōshi no Ie y calles de Naramachi",
+          "tipo": "barrio",
+          "barrio": "Naramachi",
+          "lat": 34.67502,
+          "lng": 135.83067,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Entra gratis en esta casa de comerciante reconstruida: fachada de celosía, patio con pozo y una escalera que es a la vez armario. Después piérdete por las callejuelas: casas estrechas y profundas, monitos rojos de tela colgados en las puertas para alejar la desgracia y tiendas de incienso y de sake.",
+          "consejo": "Abre de 9 a 17. Hacia las 17:00 vuelve a Kintetsu Nara (unos 15 min a pie) y coge el tren hacia Kioto hasta Momoyama-goryōmae, en Fushimi; según el tren, cambia en Yamato-Saidaiji.",
+          "fuentes": [
+            "https://www.city.nara.lg.jp/uploaded/attachment/152885.pdf",
+            "https://ja.wikipedia.org/wiki/ならまち",
+            "https://www.openstreetmap.org/node/2447751651"
+          ],
+          "trasladoSiguiente": {
+            "modo": "tren",
+            "minutos": 45
+          }
+        },
+        {
+          "hora": "18:15",
+          "duracionMin": 105,
+          "nombre": "Torisei, taberna de bodega en Fushimi",
+          "tipo": "comida",
+          "barrio": "Fushimi",
+          "lat": 34.93108,
+          "lng": 135.76207,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Ya de vuelta en Kioto, baja en Fushimi, el barrio de las bodegas de sake, y pasea con la última luz junto al canal de los sauces y los almacenes de madera. Cena en la taberna de la bodega Yamamoto Honke: brochetas y platos de pollo, que dan nombre a la casa, y varios sakes de la bodega en vasitos para comparar.",
+          "consejo": "Cierra los lunes. Para volver al centro, tren Keihan desde la estación de Fushimi-Momoyama.",
+          "fuentes": [
+            "https://www.mlit.go.jp/tagengo-db/en/R1-01282.html",
+            "https://travel.navitime.com/en/area/jp/spot/02301-1703050/",
+            "https://www.openstreetmap.org/way/456877862"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 4,
+      "titulo": "Arashiyama temprano y baño y cena en Nishijin",
+      "paradas": [
+        {
+          "hora": "07:30",
+          "duracionMin": 40,
+          "nombre": "Bosque de bambú de Sagano",
+          "tipo": "paseo",
+          "barrio": "Arashiyama",
+          "lat": 35.01762,
+          "lng": 135.67444,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Recórrelo a primera hora, cuando el sendero es de los que corren y de los que barren. Los tallos crujen con el viento como el casco de un barco; sigue hasta el final, donde el camino se abre y la poca gente que hay se dispersa.",
+          "consejo": "A partir de las 9 llegan los grupos y cuesta avanzar; a las 7:30 todavía se pasea.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/竹林の小径",
+            "https://www.openstreetmap.org/way/105574212"
+          ]
+        },
+        {
+          "hora": "08:30",
+          "duracionMin": 60,
+          "nombre": "Jardín de Tenryū-ji",
+          "tipo": "templo",
+          "barrio": "Arashiyama",
+          "lat": 35.01596,
+          "lng": 135.67377,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Entra por la puerta norte, la que da al bambú, y siéntate frente al estanque de Sōgenchi. La orilla de piedras, los pinos y los montes de Arashiyama detrás forman un solo cuadro, pensado hace casi siete siglos para mirarse desde la galería.",
+          "consejo": "El jardín abre temprano; los edificios interiores se pagan aparte.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Tenry%C5%AB-ji",
+            "https://www.openstreetmap.org/node/4264119277"
+          ]
+        },
+        {
+          "hora": "09:45",
+          "duracionMin": 40,
+          "nombre": "Giō-ji",
+          "tipo": "templo",
+          "barrio": "Okusaga",
+          "lat": 35.02352,
+          "lng": 135.6668,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Templo diminuto con un jardín que es todo musgo bajo arces y bambú, y una cabaña de paja con una ventana redonda que deja pasar una luz verde. Aquí se retiró una bailarina del siglo XII tras perder el favor de su señor; se recorre en veinte minutos y se recuerda mucho más.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/祇王寺",
+            "https://www.openstreetmap.org/way/693279953"
+          ]
+        },
+        {
+          "hora": "10:45",
+          "duracionMin": 75,
+          "nombre": "Saga-Toriimoto y casa de té Hiranoya",
+          "tipo": "barrio",
+          "barrio": "Saga-Toriimoto",
+          "lat": 35.02642,
+          "lng": 135.66681,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Sube por la vieja calle de peregrinos hacia el monte Atago: tejados de teja abajo, donde vivían los comerciantes, y de paja arriba, donde empieza la aldea de montaña. Junto al torii del final, la casa de té Hiranoya sirve matcha con shinko, unos dulces de arroz retorcidos con harina de soja tostada y azúcar moreno.",
+          "consejo": "Calle de vecinos y poco transitada: baja después hacia la estación de Saga-Arashiyama y come algo antes de cruzar la ciudad.",
+          "trasladoSiguiente": {
+            "modo": "tren",
+            "minutos": 60
+          },
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/嵯峨鳥居本",
+            "https://traditionalkyoto.com/traditional-areas/arashiyama-district/saga-toriimoto/",
+            "https://www.openstreetmap.org/way/661172417"
+          ]
+        },
+        {
+          "hora": "13:00",
+          "duracionMin": 90,
+          "nombre": "Kitano Tenmangū y Kamishichiken",
+          "tipo": "templo",
+          "barrio": "Kamishichiken",
+          "lat": 35.02919,
+          "lng": 135.735,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Santuario del patrón de los estudios, lleno de tablillas con peticiones de aprobado y vacas de bronce a las que se frota la cabeza para tener buena memoria. Sal por el este a Kamishichiken, el barrio de geiko más antiguo de Kioto: casas de té de madera con celosías y una calle tranquila que casi nadie recorre.",
+          "consejo": "El día 25 de cada mes hay mercadillo en el santuario y se llena; si coincide, ve sin prisa y con efectivo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 25
+          },
+          "fuentes": [
+            "https://ja.wikipedia.org/wiki/北野天満宮",
+            "https://ja.wikipedia.org/wiki/上七軒",
+            "https://www.openstreetmap.org/node/309121348"
+          ]
+        },
+        {
+          "hora": "15:00",
+          "duracionMin": 50,
+          "nombre": "Kenkun-jinja y monte Funaoka",
+          "tipo": "mirador",
+          "barrio": "Murasakino",
+          "lat": 35.03842,
+          "lng": 135.74397,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Sube las escaleras del santuario dedicado a Oda Nobunaga y sigue el sendero hasta lo alto de esta colina de vecinos, con bancos y gente paseando al perro. Desde el mirador ves la ciudad entera rodeada de montes, sin colas ni tiendas de recuerdos.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.discoverkyoto.com/places-go/kenkun-shrine/",
+            "https://www.openstreetmap.org/way/1376738627"
+          ]
+        },
+        {
+          "hora": "16:15",
+          "duracionMin": 75,
+          "nombre": "Funaoka Onsen",
+          "tipo": "experiencia",
+          "barrio": "Murasakino",
+          "lat": 35.03695,
+          "lng": 135.7445,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Baño público de 1923 con el vestuario cubierto de tallas de madera y un techo artesonado. Dentro hay baño de piedra al aire libre, sauna y la bañera eléctrica que hace cosquillas; los vecinos llegan con su toalla y su jabón y se lavan sentados antes de meterse en el agua, como harás tú.",
+          "consejo": "Abre a media tarde y cierra tarde; lleva toalla o compra una en la entrada. Si tienes tatuajes, pregunta antes de pagar.",
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Funaoka_Onsen",
+            "https://www.insidekyoto.com/funaoka-onsen-kyoto",
+            "https://www.openstreetmap.org/node/4229642062"
+          ],
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          }
+        },
+        {
+          "hora": "17:45",
+          "duracionMin": 135,
+          "nombre": "Sarasa Nishijin",
+          "tipo": "cafe",
+          "barrio": "Murasakino",
+          "lat": 35.03751,
+          "lng": 135.74673,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Recién salido del baño, cena en este café montado en un antiguo baño público, que conserva las paredes de azulejos de mayólica de colores y el techo alto de la sala de baño. Pide un plato del día y un postre, y quédate de sobremesa entre vecinos que lo usan como cuarto de estar.",
+          "consejo": "Cierra los miércoles; el resto de días sirve cenas hasta la noche.",
+          "fuentes": [
+            "https://www.gltjp.com/en/directory/item/13196/",
+            "https://en.japantravel.com/kyoto/sarasa-nishijin/61804"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,10 @@
 import type { Result } from "@app/shared";
 import { z } from "zod";
 
-/** Nombre visible de la app (provisional). Es el único sitio donde aparece. */
+/**
+ * Nombre visible de la app (provisional). `@app/shared` tiene el mismo valor para la API: lo
+ * comprueba `config.test.ts`.
+ */
 export const APP_NAME = "TravelTrovel";
 
 const emptyToUndefined = (value: unknown) => (value === "" ? undefined : value);

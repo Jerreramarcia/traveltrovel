@@ -27,6 +27,12 @@ export { APP_AUTHOR_NAME } from "./application/ports.js";
 export type { PlanApproved, PlanEvent, PlanRejected } from "./domain/review.js";
 export { deleteAccountPlans } from "./application/cleanup.js";
 export { getPublicPlan, type PublicPlanDeps } from "./application/public-use-cases.js";
+export { seedPlans, type PlanFile, type SeedResult } from "./scripts/seed-plans.js";
+export {
+  setReviewer,
+  type ProfileDirectory,
+  type SetReviewerDeps,
+} from "./scripts/set-reviewer.js";
 export { reindexPlan } from "./application/reindex.js";
 export { PLANES_RATE_POLICIES } from "./http/public-routes.js";
 export { InMemoryPlanRepository } from "./infrastructure/in-memory-plan-repository.js";

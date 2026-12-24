@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plan de partida",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "titulo",
+    "ciudad",
+    "pais",
+    "zonaHoraria",
+    "dias",
+    "resumen",
+    "paraQuien",
+    "categorias",
+    "ritmo",
+    "mejorEpoca",
+    "presupuestoDiaEur",
+    "consejos",
+    "comprobadoEl",
+    "itinerario"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "titulo": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 60
+    },
+    "ciudad": {
+      "type": "string"
+    },
+    "pais": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$"
+    },
+    "zonaHoraria": {
+      "type": "string"
+    },
+    "dias": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 7
+    },
+    "resumen": {
+      "type": "string",
+      "minLength": 80,
+      "maxLength": 400
+    },
+    "paraQuien": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "categorias": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": ["escapadas", "gastronomia", "naturaleza", "cultura", "a-pie", "familia"]
+      }
+    },
+    "ritmo": {
+      "enum": ["tranquilo", "medio", "intenso"]
+    },
+    "mejorEpoca": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "presupuestoDiaEur": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "consejos": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "maxLength": 280
+      }
+    },
+    "comprobadoEl": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "itinerario": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dia", "titulo", "paradas"],
+        "properties": {
+          "dia": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "titulo": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "paradas": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "hora",
+                "duracionMin",
+                "nombre",
+                "tipo",
+                "barrio",
+                "lat",
+                "lng",
+                "precio",
+                "rincon",
+                "queHacer",
+                "fuentes"
+              ],
+              "properties": {
+                "hora": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "duracionMin": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 300
+                },
+                "nombre": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "tipo": {
+                  "enum": [
+                    "monumento",
+                    "museo",
+                    "barrio",
+                    "paseo",
+                    "mirador",
+                    "mercado",
+                    "comida",
+                    "cafe",
+                    "bar",
+                    "parque",
+                    "tienda",
+                    "templo",
+                    "experiencia"
+                  ]
+                },
+                "barrio": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "lat": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "lng": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "precio": {
+                  "enum": ["gratis", "€", "€€", "€€€"]
+                },
+                "rincon": {
+                  "type": "boolean"
+                },
+                "queHacer": {
+                  "type": "string",
+                  "minLength": 60,
+                  "maxLength": 420
+                },
+                "consejo": {
+                  "type": "string",
+                  "maxLength": 240
+                },
+                "trasladoSiguiente": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["modo", "minutos"],
+                  "properties": {
+                    "modo": {
+                      "enum": ["a pie", "metro", "bus", "tranvia", "tren", "taxi", "barco", "bici"]
+                    },
+                    "minutos": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 120
+                    }
+                  }
+                },
+                "fuentes": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^https://"
+                  }
+                }
+              }
+            }
+          },
+          "excursion": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["destino", "modo", "minutosIda", "porQue"],
+            "properties": {
+              "destino": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "modo": {
+                "enum": ["tren", "bus", "barco", "metro"]
+              },
+              "minutosIda": {
+                "type": "integer",
+                "minimum": 15,
+                "maximum": 120
+              },
+              "porQue": {
+                "type": "string",
+                "minLength": 40,
+                "maxLength": 240
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

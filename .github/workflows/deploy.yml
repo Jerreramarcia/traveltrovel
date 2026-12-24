@@ -57,6 +57,11 @@ jobs:
         env:
           # URL directa (sin pooler) de Neon, solo para migraciones. El Worker usa la URL con pooler.
           DATABASE_URL: ${{ secrets.DATABASE_URL_STAGING }}
+      - name: Cargar los planes de partida en staging
+        run: pnpm --filter @app/api seed:planes
+        if: steps.guard.outputs.stale != 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_STAGING }}
       - name: Desplegar el Worker de staging
         run: pnpm --filter @app/api exec wrangler deploy --env staging
         if: steps.guard.outputs.stale != 'true'
@@ -142,6 +147,10 @@ jobs:
         run: pnpm --filter @app/api db:migrate
         env:
           # URL directa (sin pooler) de Neon, solo para migraciones. El Worker usa la URL con pooler.
+          DATABASE_URL: ${{ secrets.DATABASE_URL_PRODUCTION }}
+      - name: Cargar los planes de partida en producción
+        run: pnpm --filter @app/api seed:planes
+        env:
           DATABASE_URL: ${{ secrets.DATABASE_URL_PRODUCTION }}
       - name: Desplegar el Worker de producción
         run: pnpm --filter @app/api exec wrangler deploy --env production

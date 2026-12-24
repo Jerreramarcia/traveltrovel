@@ -13,6 +13,7 @@
     "contracts:generate": "pnpm --filter @app/api contracts:generate",
     "build": "turbo run build",
     "boundaries": "node tooling/boundaries/check-repo.mjs",
+    "validar:planes": "node contenido/planes/validar.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
