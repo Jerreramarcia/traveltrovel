@@ -508,5 +508,41 @@
     "ruta": "/necesitas-cuenta?planId=f6a00000-0000-4000-8000-000000000001&accion=guardar",
     "boceto": "NecesitasCuentaGratis.dc.html",
     "sesion": false
+  },
+  {
+    "id": "plan-gratis",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001",
+    "boceto": "PlanGratis.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "plan-gratis-invitado",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001",
+    "boceto": "PlanGratisInvitado.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "parada-plan",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/parada/f6b00000-0001-4000-8000-000000000102",
+    "boceto": "Main.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "galeria-plan",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/galeria",
+    "boceto": "GaleriaPlan.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "galeria-lugar",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/galeria?vista=lugar&parada=f6b00000-0001-4000-8000-000000000102",
+    "boceto": "GaleriaLugar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "visor-plan",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/foto/f6c00000-0001-4000-8000-000000000004",
+    "boceto": "VisorFoto.dc.html",
+    "sesion": true
   }
 ]

@@ -1322,6 +1322,17 @@
       "goneTitle": "Esta foto ya no está",
       "goneBody": "Puede que alguien la haya borrado.",
       "toAlbum": "Ver las fotos"
+    },
+    "media": {
+      "photo": "Foto",
+      "video": "Vídeo"
+    },
+    "carousel": {
+      "position": "{{index}} / {{total}}"
+    },
+    "video": {
+      "play": "Reproducir vídeo",
+      "error": "No hemos podido reproducir el vídeo."
     }
   },
   "sinconexion": {
@@ -1436,6 +1447,150 @@
       "planBy": "Plan de {{name}}",
       "createAccount": "Crear cuenta",
       "haveAccount": "Ya tengo cuenta"
+    },
+    "plan": {
+      "back": "Volver",
+      "save": "Guardar plan",
+      "saveCta": "Guardar en mis planes",
+      "createToSave": "Crear cuenta para guardarlo",
+      "guestNotice": "Estás explorando sin cuenta. Puedes leer los planes gratis.",
+      "creator": "Creador",
+      "creatorTravelers": "Creador · {{travelers}}",
+      "starter": "Plan de partida",
+      "starterTravelers": "Plan de partida · {{travelers}}",
+      "days_one": "{{count}} día",
+      "days_other": "{{count}} días",
+      "stops_one": "{{count}} parada",
+      "stops_other": "{{count}} paradas",
+      "priceHint": "precio orientativo",
+      "paceHint": "ritmo",
+      "prices": {
+        "gratis": "Gratis",
+        "€": "€",
+        "€€": "€€",
+        "€€€": "€€€"
+      },
+      "paces": {
+        "tranquilo": "Tranquilo",
+        "medio": "Equilibrado",
+        "intenso": "Intenso"
+      },
+      "media": "Fotos y vídeos",
+      "seeAll": "Ver todo",
+      "more": "+{{count}}",
+      "withPhotos": "Ver con fotos",
+      "includes": "Qué incluye",
+      "include": {
+        "itinerary": "Itinerario completo con horarios y mapa",
+        "media": "Fotos y vídeos de quien lo hizo",
+        "trip": "Añádelo a uno de tus viajes"
+      },
+      "forWhom": "Para quién es",
+      "bestTime": "Mejor época",
+      "budget": "Presupuesto",
+      "budgetValue": "≈ {{amount}} € al día",
+      "tips": "Consejos",
+      "itinerary": "Itinerario",
+      "day": "Día {{day}} · {{title}}",
+      "gem": "Rincón",
+      "excursion": "Excursión a {{destination}}",
+      "excursionDetail": "{{minutes}} min {{mode}} por trayecto",
+      "excursionModes": {
+        "tren": "en tren",
+        "bus": "en autobús",
+        "barco": "en barco",
+        "metro": "en metro"
+      },
+      "hidden": "Su autor ha retirado este plan. Sigues viéndolo porque lo guardaste o lo hiciste tú.",
+      "needsNetworkTitle": "El plan necesita conexión",
+      "needsNetworkBody": "Conéctate para ver el plan.",
+      "notFoundTitle": "Este plan no está disponible",
+      "notFoundBody": "Puede que su autor lo haya retirado.",
+      "toDiscover": "Ver planes",
+      "openStop": "Abrir {{name}}"
+    },
+    "stop": {
+      "back": "Volver",
+      "saveStop": "Guardar parada",
+      "position": "Día {{day}} · Parada {{index}} de {{total}}",
+      "mediaPill": "{{counts}}",
+      "tipFrom": "Consejo de {{name}}",
+      "whatToDo": "Qué hacer",
+      "howToGet": "Cómo llegar",
+      "from": "{{mode}} desde {{from}} · {{minutes}} min",
+      "neighborhood": "{{neighborhood}}",
+      "gem": "Rincón",
+      "travelModes": {
+        "a pie": "A pie",
+        "metro": "En metro",
+        "bus": "En autobús",
+        "tranvia": "En tranvía",
+        "tren": "En tren",
+        "taxi": "En taxi",
+        "barco": "En barco",
+        "bici": "En bici"
+      },
+      "addToDay": "Añadir a mi día",
+      "openInMaps": "Abrir en Mapas",
+      "openError": "No hemos podido abrir la app de mapas.",
+      "notFoundTitle": "Esta parada no existe",
+      "notFoundBody": "Puede que el autor la haya quitado del plan."
+    },
+    "gallery": {
+      "title": "Fotos y vídeos",
+      "subtitle": "{{counts}} de {{name}}, ordenados como el itinerario.",
+      "empty": "Este plan aún no tiene fotos ni vídeos.",
+      "back": "Volver",
+      "tabs": {
+        "day": "Por día",
+        "place": "Por lugar",
+        "videos": "Vídeos"
+      },
+      "other": "Otras fotos y vídeos",
+      "photos_one": "{{count}} foto",
+      "photos_other": "{{count}} fotos",
+      "videos_one": "{{count}} vídeo",
+      "videos_other": "{{count}} vídeos",
+      "and": "{{photos}} y {{videos}}",
+      "dot": "{{photos}} · {{videos}}",
+      "placePosition": "Día {{day}} · Parada {{index}} de {{total}}",
+      "placeCounts": "{{counts}} de {{name}}",
+      "viewOnMap": "Ver la parada en el mapa",
+      "openPlace": "Abrir el lugar {{name}}"
+    },
+    "viewer": {
+      "by": "Foto de {{name}}",
+      "byMonth": "Foto de {{name}} · {{month}}",
+      "videoBy": "Vídeo de {{name}}",
+      "videoByMonth": "Vídeo de {{name}} · {{month}}",
+      "position": "{{index}} / {{total}}",
+      "positionDay": "{{index}} / {{total}} · Día {{day}}",
+      "goneTitle": "Esta foto ya no está",
+      "goneBody": "Puede que el autor la haya quitado del plan.",
+      "toGallery": "Ver las fotos"
+    },
+    "withPhotos": {
+      "by": "Plan de {{name}}",
+      "compact": "Compacto",
+      "photos": "Con fotos",
+      "viewLabel": "Vista del itinerario",
+      "day": "Día {{day}}",
+      "travel": "{{minutes}} min {{mode}}",
+      "modes": {
+        "a pie": "a pie",
+        "metro": "en metro",
+        "bus": "en autobús",
+        "tranvia": "en tranvía",
+        "tren": "en tren",
+        "taxi": "en taxi",
+        "barco": "en barco",
+        "bici": "en bici"
+      },
+      "stops_one": "{{count}} parada",
+      "stops_other": "{{count}} paradas",
+      "openStop": "Abrir {{name}}",
+      "header": "{{stops}} · {{counts}}",
+      "back": "Volver"
     }
   }
 }

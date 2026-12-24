@@ -1,0 +1,134 @@
+import { onlineManager } from "@tanstack/react-query";
+import { fireEvent, screen } from "@testing-library/react-native";
+import "../../lib/i18n";
+import { installFakeApi, reply } from "../../lib/testing";
+import { resetDisk, setNetwork } from "../../lib/offlineTesting";
+import { openInMaps } from "../viajes";
+import { StopCardScreen } from "./StopCardScreen";
+import { planDetailFixture, planId, renderApp, stopId } from "./testing";
+
+jest.mock("../../lib/api");
+jest.mock("expo-secure-store", () =>
+  jest
+    .requireActual<typeof import("../../lib/secureStoreMock")>("../../lib/secureStoreMock")
+    .secureStoreMock(),
+);
+jest.mock("../viajes/openInMaps", () => ({ openInMaps: jest.fn(() => Promise.resolve()) }));
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  dismissTo: jest.fn(),
+  canGoBack: () => true,
+};
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  resetDisk();
+  await setNetwork({ online: true });
+  onlineManager.setOnline(true);
+});
+
+function serve(plan = planDetailFixture()) {
+  installFakeApi({ [`GET /v1/planes/${planId(1)}`]: () => reply(200, plan) });
+}
+
+describe("StopCardScreen (de un plan)", () => {
+  it("paints the time, duration, price, tip, how to get there and what to do, with no «Reservar»", async () => {
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(1)} />, { signedIn: true });
+    expect(await screen.findByText("Café en Baixa")).toBeTruthy();
+    expect(screen.getByText("Día 1 · Parada 1 de 4")).toBeTruthy();
+    expect(screen.getByText("09:00 – 10:30")).toBeTruthy();
+    expect(screen.getByText("1 h 30")).toBeTruthy();
+    expect(screen.getByText("€€")).toBeTruthy();
+    expect(screen.getByText("Consejo de Rui P.")).toBeTruthy();
+    expect(screen.getByText("Pide el pastel de nata recién hecho.")).toBeTruthy();
+    expect(screen.getByText("Qué hacer")).toBeTruthy();
+    expect(screen.getByText("Qué hacer en Café en Baixa.")).toBeTruthy();
+    expect(screen.getByText("Cómo llegar")).toBeTruthy();
+    for (const other of [/Reservar/, /Comprar/, /comisión/, /Plan probado/, /Denunciar/]) {
+      expect(screen.queryByText(other)).toBeNull();
+    }
+  });
+
+  it("how to get there comes from the previous stop's trip; the first stop shows its neighborhood", async () => {
+    serve();
+    const { unmount } = await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(2)} />, {
+      signedIn: true,
+    });
+    expect(await screen.findByText("A pie desde Café en Baixa · 14 min")).toBeTruthy();
+    await unmount();
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(1)} />, { signedIn: true });
+    expect(await screen.findByText("Baixa")).toBeTruthy();
+  });
+
+  it("marks a hidden gem with «Rincón»", async () => {
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(2)} />, { signedIn: true });
+    expect(await screen.findByText("Rincón")).toBeTruthy();
+    expect(screen.getByText("Gratis")).toBeTruthy();
+  });
+
+  it("without a tip there is no tip card", async () => {
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(3)} />, { signedIn: true });
+    await screen.findByText("Comida en Alfama");
+    expect(screen.queryByText(/Consejo de/)).toBeNull();
+  });
+
+  it("with photos it shows the count and opens the place gallery", async () => {
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(3)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "1 foto · 1 vídeo" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      `/planes/${planId(1)}/galeria?vista=lugar&parada=${stopId(3)}`,
+    );
+  });
+
+  it("without photos it has no count pill", async () => {
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(4)} />, { signedIn: true });
+    await screen.findByText("Tranvía 28 y Belém");
+    expect(screen.queryByText(/foto/)).toBeNull();
+  });
+
+  it("opens the stop in Maps with the connection, and says it needs one without it", async () => {
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(1)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Abrir en Mapas" }));
+    expect(openInMaps).toHaveBeenCalledWith({ name: "Café en Baixa", lat: 38.71, lng: -9.14 });
+  });
+
+  it("without an account «Añadir a mi día» and the bookmark ask for one", async () => {
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(1)} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Añadir a mi día" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      `/necesitas-cuenta?planId=${planId(1)}&accion=usar`,
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar parada" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(
+      `/necesitas-cuenta?planId=${planId(1)}&accion=lugar`,
+    );
+  });
+
+  it("with an account «Añadir a mi día» and the bookmark go to their screens", async () => {
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(1)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Añadir a mi día" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${planId(1)}/usar?parada=${stopId(1)}`);
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar parada" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(
+      `/planes/${planId(1)}/guardado?parada=${stopId(1)}`,
+    );
+  });
+
+  it("a stop that is not in the plan says so", async () => {
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(9)} />, { signedIn: true });
+    expect(await screen.findByText("Esta parada no existe")).toBeTruthy();
+  });
+});

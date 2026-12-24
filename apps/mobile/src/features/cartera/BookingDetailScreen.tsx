@@ -9,10 +9,11 @@ import {
   spacing,
   typography,
 } from "@app/ui";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Image, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError } from "../../ui";
 import { useSession } from "../identidad";
 import { useIsOnline } from "../sinconexion";
@@ -160,7 +161,7 @@ function FileView({ trip, booking, file }: { trip: Trip; booking: Booking; file:
         source={
           shown.kind === "local" ? { uri: shown.uri } : { uri: shown.uri, headers: shown.headers }
         }
-        resizeMode="contain"
+        contentFit="contain"
         style={styles.image}
       />
     );

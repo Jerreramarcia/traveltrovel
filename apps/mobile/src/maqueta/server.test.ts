@@ -90,12 +90,20 @@ const NotificationPageSchema = contract("NotificationPage") as z.ZodType<{
 }>;
 const UnreadCountSchema = contract("UnreadCount") as z.ZodType<{ count: number }>;
 const PlanListSchema = contract("PlanList") as z.ZodType<{
-  plans: { id: string; title: string; days: number; categories: string[] }[];
+  plans: {
+    id: string;
+    title: string;
+    days: number;
+    categories: string[];
+    cover: { id: string } | null;
+  }[];
   nextCursor: string | null;
 }>;
 const PlanSchema = contract("Plan") as z.ZodType<{
   id: string;
   itinerary: { stops: { id: string }[] }[];
+  media: ({ id: string; kind: string; stopId: string | null } | null)[];
+  cover: { id: string } | null;
 }>;
 const InvitationSchema = contract("Invitation") as z.ZodType<{
   id: string;
@@ -552,6 +560,25 @@ describe("maqueta", () => {
     expect(
       (await call(fetch, "GET", "/v1/planes/f6a00000-0000-4000-8000-0000000000ff")).status,
     ).toBe(404);
+  });
+
+  it("planes: el primero lleva fotos y un vídeo de sus paradas, y es el único", async () => {
+    const { fetch } = installMaqueta();
+    const all = PlanListSchema.parse(await (await call(fetch, "GET", "/v1/planes")).json());
+    const plans = await Promise.all(
+      all.plans.map(async (item) =>
+        PlanSchema.parse(await (await call(fetch, "GET", `/v1/planes/${item.id}`)).json()),
+      ),
+    );
+    const [first, ...others] = plans;
+    expect(others.every((plan) => plan.media.length === 0)).toBe(true);
+    const media = (first?.media ?? []).filter((item) => item !== null);
+    expect(media.filter((item) => item.kind === "photo")).toHaveLength(14);
+    expect(media.filter((item) => item.kind === "video")).toHaveLength(1);
+    const stopIds = new Set(first?.itinerary.flatMap((day) => day.stops.map((stop) => stop.id)));
+    expect(media.every((item) => item.stopId !== null && stopIds.has(item.stopId))).toBe(true);
+    expect(first?.cover?.id).toBe(media[0]?.id);
+    expect(all.plans[0]?.cover?.id).toBe(media[0]?.id);
   });
 
   it("planes: búsqueda sin tildes ni mayúsculas, categoría, duración y destacados", async () => {

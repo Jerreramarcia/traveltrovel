@@ -46,3 +46,4 @@ export { uuidv7 } from "./uuid";
 export { TripScreen, WithTrip } from "./ui";
 export { createQueryClient } from "./queryClient";
 export { TripsCacheReset } from "./TripsCacheReset";
+export { openInMaps } from "./openInMaps";

@@ -63,6 +63,16 @@ type Source = {
 /** Viajeros que ya usaron cada plan (para ver «126 viajeros» y también el plan sin usos). */
 const USES = [126, 84, 0, 31, 12, 0] as const;
 
+type MaquetaMedia = {
+  id: string;
+  kind: "photo" | "video";
+  stopId: string;
+  width: number;
+  height: number;
+  durationSeconds: number | null;
+  position: number;
+};
+
 const planUuid = (n: number) => `f6a00000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const stopUuid = (plan: number, day: number, stop: number) =>
   `f6b00000-${String(plan).padStart(4, "0")}-4000-8000-${String(day * 100 + stop).padStart(12, "0")}`;
@@ -80,7 +90,7 @@ function toPlan(source: Source, index: number, uses: number) {
     categories: source.categorias,
     author: { kind: "app", name: "TravelTrovel" },
     uses,
-    cover: null,
+    cover: null as MaquetaMedia | null,
     featured: true,
   };
   return {
@@ -125,7 +135,7 @@ function toPlan(source: Source, index: number, uses: number) {
             : { mode: stop.trasladoSiguiente.modo, minutes: stop.trasladoSiguiente.minutos },
       })),
     })),
-    media: [],
+    media: [] as MaquetaMedia[],
     hiddenByAuthor: false,
     saved: false,
   };
@@ -149,10 +159,60 @@ type FixtureSummary = Omit<
   | "saved"
 >;
 
+const mediaUuid = (n: number) => `f6c00000-0001-4000-8000-${String(n).padStart(12, "0")}`;
+
+/**
+ * El primer plan con las fotos y el vídeo de quien lo hizo (Marta R.), para ver la ficha con
+ * galería, carrusel y visor: tres fotos por parada, hasta 14, y un vídeo de 24 s en la segunda
+ * parada. Los demás planes de partida no llevan fotos. La maqueta no sirve imágenes: la app pinta
+ * el degradado de cada hueco.
+ */
+function withPhotos(plan: FixturePlan): FixturePlan {
+  const stops = plan.itinerary.flatMap((day) => day.stops);
+  const media: MaquetaMedia[] = [];
+  let next = 1;
+  let photoCount = 0;
+  for (const [position, stop] of stops.entries()) {
+    const photos = Math.min(3, 14 - photoCount);
+    photoCount += photos;
+    for (let i = 0; i < photos; i++) {
+      media.push({
+        id: mediaUuid(next++),
+        kind: "photo",
+        stopId: stop.id,
+        width: 1600,
+        height: 1200,
+        durationSeconds: null,
+        position: i,
+      });
+    }
+    if (position === 1) {
+      media.push({
+        id: mediaUuid(next++),
+        kind: "video",
+        stopId: stop.id,
+        width: 1280,
+        height: 720,
+        durationSeconds: 24,
+        position: photos,
+      });
+    }
+  }
+  return {
+    ...plan,
+    author: { kind: "profile", name: "Marta R." },
+    cover: media[0] ?? null,
+    media,
+  };
+}
+
 /** Los seis planes de partida, en el orden de la lista (los más usados primero). */
 export function fixturePlans(): FixturePlan[] {
   const sources = [lisboa, kioto, roma, mexico, marrakech, nuevaYork] as unknown as Source[];
-  return sources.map((source, index) => toPlan(source, index, USES[index] ?? 0));
+  return sources.map((source, index) => {
+    const plan = toPlan(source, index, USES[index] ?? 0);
+    return index === 0 ? withPhotos(plan) : plan;
+  });
 }
 
 const summarize = (plan: FixturePlan): FixtureSummary => ({

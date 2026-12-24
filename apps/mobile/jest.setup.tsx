@@ -72,6 +72,21 @@ jest.mock("expo-image-picker", () => ({
   launchImageLibraryAsync: jest.fn(() => Promise.resolve({ canceled: true, assets: null })),
 }));
 
+// `expo-image` es nativo: en las pruebas es la `Image` de React Native (los tests leen `source` y
+// `testID`) con las dos funciones estáticas que borran sus cachés, que se espían.
+jest.mock("expo-image", () => {
+  const { Image: NativeImage } = jest.requireActual<typeof import("react-native")>("react-native");
+  const clearDiskCache = jest.fn(() => Promise.resolve(true));
+  const clearMemoryCache = jest.fn(() => Promise.resolve(true));
+  const Image = Object.assign(
+    ({ contentFit, ...props }: { contentFit?: "cover" | "contain" } & object) => (
+      <NativeImage {...props} {...(contentFit === undefined ? {} : { resizeMode: contentFit })} />
+    ),
+    { clearDiskCache, clearMemoryCache },
+  );
+  return { Image, __mock: { clearDiskCache, clearMemoryCache } };
+});
+
 // Selector de documentos, brillo y lector de códigos de la Cartera: nativos. Por defecto no se
 // elige nada, el brillo es 0,5 y ninguna imagen tiene código.
 jest.mock("expo-document-picker", () => ({

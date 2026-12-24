@@ -14,6 +14,10 @@ export type PlanList = Json<paths[typeof LIST]["get"]["responses"][200]>;
 export type PlanSummary = PlanList["plans"][number];
 export type PlanDetail = Json<paths[typeof ONE]["get"]["responses"][200]>;
 export type PlanCategory = PlanSummary["categories"][number];
+// El contrato marca el medio como anulable (por la portada); en la lista de medios nunca lo es.
+export type PlanMedia = NonNullable<PlanDetail["media"][number]>;
+export type PlanDay = PlanDetail["itinerary"][number];
+export type PlanStop = PlanDay["stops"][number];
 export type PlanDuration = "1" | "2" | "3" | "4+";
 
 /** Lo que se pregunta a la lista: texto, estilo (categoría), duración y «destacados». */
@@ -51,11 +55,14 @@ export const listPlans = async (query: PlanQuery, cursor: string | null) =>
 export const getPlan = async (planId: string) =>
   await guarded(async () => await getApiClient().GET(ONE, { params: { path: { planId } } }));
 
-/** Dirección de una imagen del plan (portada o foto), pública. */
+/**
+ * Dirección de un medio del plan, pública (sin cabecera de sesión): la foto o su miniatura, o el
+ * vídeo (que se sirve por rangos) o su portada.
+ */
 export function planMediaUri(
   planId: string,
   mediaId: string,
-  variant: "imagen" | "miniatura",
+  variant: "imagen" | "miniatura" | "video" | "portada",
 ): string {
   return `${apiBaseUrl()}/v1/planes/${encodeURIComponent(planId)}/medios/${encodeURIComponent(mediaId)}/${variant}`;
 }

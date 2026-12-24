@@ -47,6 +47,9 @@ const config: ExpoConfig = {
     "expo-router",
     "expo-font",
     "expo-web-browser",
+    // Fotos de los planes y del álbum (con caché que se vacía al cerrar sesión) y vídeo de los planes.
+    "expo-image",
+    "expo-video",
     // Permisos de la cámara (escanear tickets) y de las fotos (tickets, ficheros de las reservas y
     // el álbum del viaje).
     [

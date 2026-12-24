@@ -171,6 +171,8 @@ export const icons = {
     { type: "path", d: "M4 18l5-5 4 4 3-3 4 4" },
   ],
   close: [{ type: "path", d: "M6 6l12 12M18 6L6 18" }],
+  // Triángulo de reproducir (vídeos de los planes); se pinta relleno con `fill`.
+  play: [{ type: "path", d: "M8 5l11 7-11 7z" }],
   // «Sin conexión» de Sin resultados (boceto): una nube tachada.
   "cloud-off": [
     {
