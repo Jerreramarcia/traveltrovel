@@ -772,7 +772,7 @@ describe("envío: carreras, copias y topes", () => {
     ).resolves.toHaveProperty("mediaId");
   });
 
-  it("los días van seguidos desde el 1 y ninguno vacío: si no, 400", async () => {
+  it("los días van seguidos desde el 1: con huecos o repetidos, 400", async () => {
     const { deps } = setupDraft();
     const created = await createDraft(deps, ANA, TRIP);
     const dup = updateOf(created);
@@ -781,11 +781,85 @@ describe("envío: carreras, copias y topes", () => {
     const gap = updateOf(created);
     gap.itinerary = gap.itinerary.map((d, i) => ({ ...d, day: i + 2 }));
     expect(await failure(saveDraft(deps, ANA, created.planId, gap))).toMatchObject({ status: 400 });
-    const empty = updateOf(created);
-    (empty.itinerary[1] as NonNullable<(typeof empty.itinerary)[1]>).stops = [];
-    expect(await failure(saveDraft(deps, ANA, created.planId, empty))).toMatchObject({
-      status: 400,
+  });
+
+  it("un día sin paradas se guarda, pero no se envía: 422 con day:<n>:stops", async () => {
+    const { deps } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    await complete(deps, created.planId, (u) => {
+      u.itinerary.push({ day: 3, title: "Día 3", excursion: null, stops: [] });
     });
+    expect(await failure(submitDraft(deps, ANA, created.planId, { confirmed: true }))).toEqual({
+      status: 422,
+      code: "PLAN_NOT_SUBMITTABLE",
+      details: { missing: ["day:3:stops"] },
+    });
+  });
+
+  it("una copia (con origen en el viaje) elegida como foto del plan, al enviar: 409 PLAN_MEDIA_MISSING", async () => {
+    const { deps, plans, media } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    const stopId = stopIdsOf(created)[0] as string;
+    await complete(deps, created.planId);
+    const copy = nextTestId();
+    media.rows.push({
+      id: copy,
+      planId: created.planId,
+      version: 1,
+      kind: "photo",
+      stopId,
+      width: 8,
+      height: 6,
+      durationSeconds: null,
+      position: 0,
+      sourceMediaId: nextTestId(),
+      people: "none",
+    });
+    const stored = (await plans.getDraft(created.planId, 1)) as NonNullable<
+      Awaited<ReturnType<typeof plans.getDraft>>
+    >;
+    await plans.saveDraft({
+      ...stored,
+      selection: [{ stopId, source: { kind: "plan", mediaId: copy }, position: 0, people: "none" }],
+    });
+    expect(await failure(submitDraft(deps, ANA, created.planId, { confirmed: true }))).toEqual({
+      status: 409,
+      code: "PLAN_MEDIA_MISSING",
+      details: { mediaIds: [copy] },
+    });
+    expect(await plans.getVersion(created.planId, 1)).toBeNull();
+  });
+
+  it("si lo que sobra no se puede borrar tras confirmar, el envío sigue siendo 200, se avisa y el siguiente lo limpia", async () => {
+    const { deps, plans, media, reports } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    const stopId = stopIdsOf(created)[0] as string;
+    const id = nextTestId();
+    media.addTrip(id);
+    await complete(deps, created.planId, (u) => {
+      u.selection = [
+        { stopId, source: { kind: "trip", mediaId: id }, position: 0, people: "none" },
+      ];
+    });
+    const realArrange = media.arrange.bind(media);
+    media.arrange = () => Promise.reject(new Error("R2 caído"));
+    const sent = await submitDraft(deps, ANA, created.planId, { confirmed: true });
+    expect(sent.status).toBe("in_review");
+    expect(reports).toHaveLength(1);
+    media.arrange = realArrange;
+
+    // Rechazado y reenviado: la copia vieja y la nueva no se quedan las dos.
+    const plan = (await plans.findById(created.planId)) as NonNullable<
+      Awaited<ReturnType<typeof plans.findById>>
+    >;
+    const version = (await plans.getVersion(created.planId, 1)) as NonNullable<
+      Awaited<ReturnType<typeof plans.getVersion>>
+    >;
+    await plans.update({ ...plan, status: "rejected" });
+    await plans.putVersion({ ...version, state: "rejected" });
+    await submitDraft(deps, ANA, created.planId, { confirmed: true });
+    expect(media.rows).toHaveLength(1);
+    expect(reports).toHaveLength(1);
   });
 
   it("si ya no organizo el viaje, enviar da 403", async () => {

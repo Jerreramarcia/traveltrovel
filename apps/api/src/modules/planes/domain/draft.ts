@@ -161,6 +161,8 @@ export function submitProblems(draft: Draft, confirmed: boolean): string[] {
   if (details.tips.length < MIN_TIPS) missing.push("tips");
   const stops = stopsOf(draft.itinerary);
   if (stops.length === 0) missing.push("stops");
+  for (const d of draft.itinerary)
+    if (d.stops.length === 0) missing.push(`day:${String(d.day)}:stops`);
   for (const s of stops) {
     if (s.name.length === 0) missing.push(`stop:${s.id}:name`);
     if (s.time === null) missing.push(`stop:${s.id}:time`);

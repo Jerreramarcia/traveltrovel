@@ -434,6 +434,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     trips: tripSource,
     budget: tripBudget,
     tripMedia: createTripMediaSource(planMediaDeps),
+    errorReporter: deps.errorReporter,
     newId,
     now,
     saved: deps.savedPlans ?? noSavedPlans,

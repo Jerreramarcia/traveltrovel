@@ -50,6 +50,7 @@ export function setupDraft() {
   );
   let ids = 0;
   const clock = { now: NOW.getTime() };
+  const reports: unknown[] = [];
   const deps: DraftDeps = {
     plans,
     search,
@@ -57,9 +58,10 @@ export function setupDraft() {
     budget,
     tripMedia: media,
     media,
+    errorReporter: { capture: (error) => void reports.push(error) },
     authors: new FakeAuthorNames({ [ANA]: "Ana Pérez" }),
     newId: () => `00000000-0000-7000-8d05-e${String(++ids).padStart(11, "0")}`,
     now: () => new Date(clock.now),
   };
-  return { deps, plans, search, trips, budget, media, clock };
+  return { deps, plans, search, trips, budget, media, clock, reports };
 }

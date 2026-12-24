@@ -35,6 +35,8 @@ export type DraftDeps = {
   tripMedia: TripMediaPicker;
   media: PlanMediaWriter;
   authors: AuthorNames;
+  /** Para lo que falla después de confirmar un envío y no debe romperlo. */
+  errorReporter: { capture(error: unknown): void };
   newId(): string;
   now(): Date;
 };
@@ -332,9 +334,9 @@ export async function saveDraft(
   const current = await currentDraft(deps, plan);
   await assertNotInReview(deps, plan);
 
-  // Días seguidos desde el 1 y ninguno vacío: un plan se copia en días consecutivos.
-  if (input.itinerary.some((d, i) => d.day !== i + 1 || d.stops.length === 0)) {
-    throw invalid("Los días del plan van seguidos desde el 1 y llevan paradas");
+  // Días seguidos desde el 1 (se admiten vacíos: el viaje puede tenerlos; enviar los rechaza).
+  if (input.itinerary.some((d, i) => d.day !== i + 1)) {
+    throw invalid("Los días del plan van seguidos desde el 1");
   }
   const known = new Map(stopsOf(current.itinerary).map((s) => [s.id, s]));
   const used = new Set<string>();
@@ -546,15 +548,20 @@ export async function submitDraft(
     throw error;
   }
   // Confirmado: ya sobra lo de un envío anterior (rechazado) y lo que dejó de estar elegido.
-  await deps.media.arrange(plan.id, draft.version, [
-    ...keep,
-    ...created.map((m) => ({
-      mediaId: m.id,
-      stopId: m.stopId,
-      position: m.position,
-      people: m.people,
-    })),
-  ]);
+  try {
+    await deps.media.arrange(plan.id, draft.version, [
+      ...keep,
+      ...created.map((m) => ({
+        mediaId: m.id,
+        stopId: m.stopId,
+        position: m.position,
+        people: m.people,
+      })),
+    ]);
+  } catch (error) {
+    // El envío ya está confirmado: lo que sobre se retira en el siguiente `arrange` de esta versión.
+    deps.errorReporter.capture(error);
+  }
   return myPlanOf(deps, next);
 }
 
