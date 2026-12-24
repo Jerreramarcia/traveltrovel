@@ -7,10 +7,20 @@ import {
   THUMB_MAX_BYTES,
   TRIP_MAX_PHOTOS,
   TripSchema,
+  VIDEO_MAX_BYTES,
+  VideoSchema,
 } from "@app/contracts";
 import { jpegIptc, jpegXmp } from "@app/shared/testing";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../app.js";
+import { inspectVideo } from "../../../platform/video.js";
+import {
+  COPYRIGHT_XYZ,
+  fakeVideo,
+  indexOfText,
+  LOCATION_KEY,
+  type FakeVideoOptions,
+} from "../../../platform/testing/video-fixtures.js";
 import { testConfig, testIdentidad } from "../../../test-support.js";
 import { InMemorySettingsRepository } from "../../sistema/index.js";
 
@@ -60,10 +70,17 @@ async function setup() {
     now: () => identidad.clock.now,
   });
 
-  const call = async (method: string, path: string, token?: string, body?: unknown) =>
+  const call = async (
+    method: string,
+    path: string,
+    token?: string,
+    body?: unknown,
+    extraHeaders: Record<string, string> = {},
+  ) =>
     await app.request(path, {
       method,
       headers: {
+        ...extraHeaders,
         "cf-connecting-ip": "203.0.113.7",
         ...(body === undefined || body instanceof FormData
           ? {}
@@ -169,6 +186,7 @@ async function setup() {
     uploaded,
     storage: identidad.fileStorage,
     photoRepository: identidad.photoRepository,
+    videoRepository: identidad.videoRepository,
   };
 }
 
@@ -394,5 +412,245 @@ describe("fotos: cuenta borrada y exportación", () => {
     expect(data.medios?.photos).toHaveLength(1);
     expect(data.medios?.photos[0]).toMatchObject({ id: photo.id, takenAt: photo.takenAt });
     expect(data.medios?.photos[0]).not.toHaveProperty("storageKey");
+  });
+});
+
+describe("vídeos", () => {
+  async function videoSetup() {
+    const ctx = await setup();
+    const { call, base, stopId } = ctx;
+    const mp4 = (options: FakeVideoOptions = {}) => fakeVideo(options) as Uint8Array<ArrayBuffer>;
+    type VideoFields = {
+      id?: string;
+      video?: Uint8Array<ArrayBuffer>;
+      poster?: Uint8Array<ArrayBuffer>;
+      type?: string;
+    };
+    const uploadVideo = async (who: { token: string }, fields: VideoFields = {}, trip = base) => {
+      const form = new FormData();
+      form.append("id", fields.id ?? newId());
+      form.append("takenAt", "2027-03-11T09:15");
+      form.append("dayNumber", "2");
+      form.append("stopId", stopId);
+      form.append("durationSeconds", "4");
+      form.append("width", "1280");
+      form.append("height", "720");
+      form.append(
+        "video",
+        new File([fields.video ?? mp4()], "video.mp4", { type: fields.type ?? "video/mp4" }),
+      );
+      form.append(
+        "poster",
+        new File([fields.poster ?? jpegOf(512)], "portada.jpg", { type: "image/jpeg" }),
+      );
+      return await call("POST", `${trip}/videos`, who.token, form);
+    };
+    const uploadedVideo = async (who: { token: string }, fields: VideoFields = {}) => {
+      const res = await uploadVideo(who, fields);
+      expect(res.status).toBe(201);
+      return VideoSchema.parse(await res.json());
+    };
+    const storedBytes = async (key: string) =>
+      new Uint8Array(
+        await new Response((await ctx.storage.get(key))?.body as ReadableStream).arrayBuffer(),
+      );
+    return { ...ctx, mp4, uploadVideo, uploadedVideo, storedBytes };
+  }
+
+  it("sube un vídeo, devuelve su vista y no enseña claves", async () => {
+    const { ana, uploadedVideo, trip, storage } = await videoSetup();
+    const video = await uploadedVideo(ana);
+    expect(video).toMatchObject({
+      tripId: trip.id,
+      durationSeconds: 4,
+      width: 1280,
+      height: 720,
+      mine: true,
+      uploadedBy: { name: "Ana" },
+    });
+    expect(JSON.stringify(video)).not.toContain("trips/");
+    expect(storage.keys()).toHaveLength(2);
+  });
+
+  it("MP4 con moov/udta/©xyz y MOV con moov/meta (ISO6709) se guardan como free, del mismo tamaño", async () => {
+    const { ana, uploadedVideo, mp4, storedBytes, storage } = await videoSetup();
+    for (const options of [
+      { withLocation: true },
+      { kind: "mov", withLocation: true },
+    ] as FakeVideoOptions[]) {
+      const source = mp4(options);
+      const video = await uploadedVideo(ana, { video: source });
+      const key = storage.keys().find((k) => k.includes(video.id) && !k.endsWith("-poster")) ?? "";
+      const stored = await storedBytes(key);
+      expect(stored.length).toBe(source.length);
+      expect(indexOfText(stored, COPYRIGHT_XYZ)).toBe(-1);
+      expect(indexOfText(stored, LOCATION_KEY)).toBe(-1);
+      expect(indexOfText(stored, "ISO6709")).toBe(-1);
+      expect(indexOfText(stored, "udta")).toBe(-1);
+      expect(indexOfText(stored, "meta")).toBe(-1);
+      expect(indexOfText(stored, "mdat")).toBe(indexOfText(source, "mdat"));
+      expect(inspectVideo(stored)).not.toBeNull();
+    }
+  });
+
+  it("31 s da 422 VIDEO_TOO_LONG; un PNG o un fichero sin ftyp, 415; portada con Exif, 422", async () => {
+    const { ana, uploadVideo, mp4, storage } = await videoSetup();
+    const tooLong = await uploadVideo(ana, { video: mp4({ durationSeconds: 31 }) });
+    expect(tooLong.status).toBe(422);
+    expect(await errorCode(tooLong)).toBe("VIDEO_TOO_LONG");
+    const png = await uploadVideo(ana, { video: withHead(PNG_HEAD, 2048) });
+    expect(png.status).toBe(415);
+    expect(await errorCode(png)).toBe("UNSUPPORTED_FILE_TYPE");
+    const noFtyp = await uploadVideo(ana, { video: new Uint8Array(2048).fill(1) });
+    expect(noFtyp.status).toBe(415);
+    const exif = await uploadVideo(ana, { poster: withHead(JPEG_EXIF_HEAD, 512) });
+    expect(exif.status).toBe(422);
+    expect(await errorCode(exif)).toBe("PHOTO_HAS_METADATA");
+    expect(storage.keys()).toEqual([]);
+  });
+
+  it("50 MB entran; 1 byte más, 413 FILE_TOO_LARGE", async () => {
+    const { ana, uploadVideo } = await videoSetup();
+    const base = fakeVideo({ mdatBytes: 0 }).length;
+    const exact = fakeVideo({ mdatBytes: VIDEO_MAX_BYTES - base }) as Uint8Array<ArrayBuffer>;
+    expect(exact.length).toBe(VIDEO_MAX_BYTES);
+    expect((await uploadVideo(ana, { video: exact })).status).toBe(201);
+    const over = fakeVideo({ mdatBytes: VIDEO_MAX_BYTES - base + 1 }) as Uint8Array<ArrayBuffer>;
+    const res = await uploadVideo(ana, { video: over });
+    expect(res.status).toBe(413);
+    expect(await errorCode(res)).toBe("FILE_TOO_LARGE");
+  });
+
+  it("un cuerpo por encima del tope se corta antes de leerlo (413)", async () => {
+    const { ana, uploadVideo } = await videoSetup();
+    const huge = new Uint8Array(VIDEO_MAX_BYTES + THUMB_MAX_BYTES + 20_000);
+    const res = await uploadVideo(ana, { video: huge });
+    expect(res.status).toBe(413);
+    expect(await errorCode(res)).toBe("FILE_TOO_LARGE");
+  });
+
+  it("viewer no sube (403); quien no es del viaje, 404", async () => {
+    const { vera, zed, sol, uploadVideo } = await videoSetup();
+    expect((await uploadVideo(vera)).status).toBe(403);
+    expect((await uploadVideo(zed)).status).toBe(404);
+    expect((await uploadVideo(sol)).status).toBe(201);
+  });
+
+  it("mismo id dos veces: el mismo 201; con otro vídeo, 409 ID_CONFLICT", async () => {
+    const { ana, uploadVideo, uploadedVideo, mp4 } = await videoSetup();
+    const first = await uploadedVideo(ana);
+    const again = await uploadVideo(ana, { id: first.id });
+    expect(again.status).toBe(201);
+    expect(await again.json()).toEqual(first);
+    const other = await uploadVideo(ana, { id: first.id, video: mp4({ durationSeconds: 9 }) });
+    expect(other.status).toBe(409);
+    expect(await errorCode(other)).toBe("ID_CONFLICT");
+  });
+
+  it("las subidas de fotos y vídeos comparten el límite de 30 por minuto", async () => {
+    const { ana, upload, uploadVideo } = await videoSetup();
+    for (let i = 0; i < 15; i += 1) expect((await upload(ana)).status).toBe(201);
+    for (let i = 0; i < 15; i += 1) expect((await uploadVideo(ana)).status).toBe(201);
+    const res = await uploadVideo(ana);
+    expect(res.status).toBe(429);
+  });
+
+  describe("descarga", () => {
+    it("Range bytes=0-1023: 206, Content-Range y 1024 bytes; sin Range, 200 entero; fuera, 416", async () => {
+      const { ana, tom, vera, call, base, uploadedVideo, mp4 } = await videoSetup();
+      const source = mp4({ mdatBytes: 5000 });
+      const video = await uploadedVideo(ana, { video: source });
+      const url = `${base}/videos/${video.id}/video`;
+      const ranged = await call("GET", url, tom.token, undefined, { Range: "bytes=0-1023" });
+      expect(ranged.status).toBe(206);
+      expect(ranged.headers.get("Content-Range")).toBe(`bytes 0-1023/${String(source.length)}`);
+      expect(ranged.headers.get("Accept-Ranges")).toBe("bytes");
+      expect(ranged.headers.get("Content-Length")).toBe("1024");
+      expect(new Uint8Array(await ranged.arrayBuffer())).toEqual(source.slice(0, 1024));
+
+      const tail = await call("GET", url, tom.token, undefined, { Range: "bytes=-100" });
+      expect(tail.status).toBe(206);
+      expect(tail.headers.get("Content-Range")).toBe(
+        `bytes ${String(source.length - 100)}-${String(source.length - 1)}/${String(source.length)}`,
+      );
+
+      const whole = await call("GET", url, vera.token);
+      expect(whole.status).toBe(200);
+      expect(whole.headers.get("Content-Type")).toBe("video/mp4");
+      expect(whole.headers.get("Accept-Ranges")).toBe("bytes");
+      expect(whole.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(whole.headers.get("Cache-Control")).toBe("private, max-age=31536000, immutable");
+      expect(new Uint8Array(await whole.arrayBuffer())).toEqual(source);
+
+      const outside = await call("GET", url, tom.token, undefined, {
+        Range: `bytes=${String(source.length)}-`,
+      });
+      expect(outside.status).toBe(416);
+      expect(outside.headers.get("Content-Range")).toBe(`bytes */${String(source.length)}`);
+      expect(await errorCode(outside)).toBe("INVALID_REQUEST");
+    });
+
+    it("un MOV se sirve como video/quicktime; la portada, como image/jpeg", async () => {
+      const { ana, call, base, uploadedVideo, mp4 } = await videoSetup();
+      const video = await uploadedVideo(ana, {
+        video: mp4({ kind: "mov" }),
+        type: "video/quicktime",
+      });
+      const mov = await call("GET", `${base}/videos/${video.id}/video`, ana.token);
+      expect(mov.headers.get("Content-Type")).toBe("video/quicktime");
+      const poster = await call("GET", `${base}/videos/${video.id}/portada`, ana.token);
+      expect(poster.status).toBe(200);
+      expect(poster.headers.get("Content-Type")).toBe("image/jpeg");
+      expect(poster.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect((await poster.arrayBuffer()).byteLength).toBe(512);
+    });
+
+    it("quien no es del viaje, sin sesión o con un id de otro viaje: 404 o 401", async () => {
+      const { ana, zed, call, base, uploadedVideo, trip } = await videoSetup();
+      const video = await uploadedVideo(ana);
+      const url = `${base}/videos/${video.id}/video`;
+      expect((await call("GET", url, zed.token)).status).toBe(404);
+      expect((await call("GET", url)).status).toBe(401);
+      expect((await call("GET", `${base}/videos/${newId()}/video`, ana.token)).status).toBe(404);
+      expect(trip.id).toBeDefined();
+    });
+  });
+
+  it("borrar: 403 a un traveler ajeno, 204 al organizador, con sus ficheros", async () => {
+    const { ana, tom, sol, call, base, uploadedVideo, storage } = await videoSetup();
+    const video = await uploadedVideo(tom);
+    const url = `${base}/videos/${video.id}`;
+    expect((await call("DELETE", url, sol.token)).status).toBe(403);
+    expect((await call("DELETE", url, ana.token)).status).toBe(204);
+    expect(storage.keys()).toEqual([]);
+    expect((await call("GET", `${url}/video`, ana.token)).status).toBe(404);
+  });
+
+  it("borrar el viaje borra el prefijo trips/<viaje>/videos/", async () => {
+    const { ana, call, base, uploadedVideo, storage } = await videoSetup();
+    await uploadedVideo(ana);
+    expect((await call("DELETE", base, ana.token)).status).toBe(204);
+    expect(storage.keys()).toEqual([]);
+  });
+
+  it("AccountDeleted deja el vídeo con uploadedBy null", async () => {
+    const { ana, tom, call, uploadedVideo, videoRepository } = await videoSetup();
+    const video = await uploadedVideo(tom);
+    expect(
+      (await call("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" })).status,
+    ).toBe(204);
+    expect((await videoRepository.find(video.id))?.uploadedBy).toBeNull();
+    expect(ana.token).toBeDefined();
+  });
+
+  it("la descarga de datos trae los vídeos que subió la persona, sin ficheros", async () => {
+    const { ana, call, uploadedVideo } = await videoSetup();
+    const video = await uploadedVideo(ana);
+    const data = DataExportSchema.parse(
+      await (await call("GET", "/v1/perfil/yo/datos", ana.token)).json(),
+    );
+    expect(data.medios?.videos).toHaveLength(1);
+    expect(data.medios?.videos?.[0]).toMatchObject({ id: video.id, durationSeconds: 4 });
+    expect(data.medios?.videos?.[0]).not.toHaveProperty("storageKey");
   });
 });

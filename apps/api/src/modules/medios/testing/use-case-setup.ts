@@ -1,6 +1,9 @@
 import { InMemoryFileStorage } from "../../../platform/in-memory-file-storage.js";
 import type { MediosDeps, PhotoInput } from "../application/photo-use-cases.js";
 import { InMemoryPhotoRepository } from "../infrastructure/in-memory-photo-repository.js";
+import { InMemoryVideoRepository } from "../infrastructure/in-memory-video-repository.js";
+import { fakeVideo, type FakeVideoOptions } from "../../../platform/testing/video-fixtures.js";
+import type { VideoInput } from "../application/video-use-cases.js";
 import { FakeTripMembers } from "./fake-trip-members.js";
 
 export const TRIP_ID = "30000000-0000-4000-8000-000000000001";
@@ -42,17 +45,21 @@ export function setupMedios() {
     stopIds: [OTHER_STOP_ID],
   });
   const repo = new InMemoryPhotoRepository();
+  const videos = new InMemoryVideoRepository();
+  const reports: unknown[] = [];
   const storage = new InMemoryFileStorage();
   const clock = { now: NOW.getTime() };
   let ids = 0;
   const deps: MediosDeps = {
     repo,
+    videos,
     members,
     storage,
+    errorReporter: { capture: (error) => void reports.push(error) },
     newId: () => `40000000-0000-4000-8000-${String(++ids).padStart(12, "0")}`,
     now: () => new Date(clock.now),
   };
-  return { deps, members, repo, storage, clock, ana, tom, sol, vera, zed };
+  return { deps, members, repo, videos, reports, storage, clock, ana, tom, sol, vera, zed };
 }
 
 let photoIds = 0;
@@ -72,3 +79,28 @@ export function photoInput(overrides: Partial<PhotoInput> = {}): PhotoInput {
 }
 
 export const files = (fill = 0) => ({ image: jpegOf(4096, fill), thumb: jpegOf(512, fill) });
+
+let videoIds = 0;
+export const newVideoId = () => `01900000-0000-7000-8e00-${String(++videoIds).padStart(12, "0")}`;
+
+export function videoInput(overrides: Partial<VideoInput> = {}): VideoInput {
+  return {
+    id: newVideoId(),
+    memoryId: null,
+    takenAt: "2027-03-11T09:15",
+    dayNumber: 2,
+    stopId: STOP_ID,
+    width: 1280,
+    height: 720,
+    ...overrides,
+  };
+}
+
+/** Un MP4 (o MOV) de mentira y su portada; `posterFill` cambia los bytes de la portada. */
+export const videoFiles = (options: FakeVideoOptions = {}, posterFill = 0) => {
+  const bytes = fakeVideo(options);
+  return {
+    video: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+    poster: jpegOf(512, posterFill),
+  };
+};

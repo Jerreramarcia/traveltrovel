@@ -12,7 +12,8 @@ function flaky(failures: { times: number } | { keys: Set<string> }) {
   let calls = 0;
   const storage: FileStorage = {
     put: (key, body, m) => inner.put(key, body, m),
-    get: (key) => inner.get(key),
+    get: (key, range) => inner.get(key, range),
+    copy: (from, to) => inner.copy(from, to),
     deletePrefix: (prefix) => inner.deletePrefix(prefix),
     delete: async (key) => {
       calls += 1;
@@ -44,6 +45,16 @@ function memoryPending(): PendingDeletions & { keys: string[] } {
 const noWait = { sleep: () => Promise.resolve() };
 
 describe("withDeleteRetry", () => {
+  it("get con rango y copy pasan tal cual al almacén", async () => {
+    const { storage, inner } = flaky({ times: 0 });
+    const wrapped = withDeleteRetry(storage);
+    await inner.put("a", new Uint8Array([1, 2, 3, 4]).buffer, meta);
+    const part = await wrapped.get("a", { offset: 1, length: 2 });
+    expect(part?.range).toEqual({ offset: 1, length: 2 });
+    await wrapped.copy("a", "b");
+    expect(inner.keys()).toEqual(["a", "b"]);
+  });
+
   it("un borrado que falla una vez se reintenta y termina bien, sin apuntar nada", async () => {
     const { storage, inner } = flaky({ times: 1 });
     await inner.put("a", bytes, meta);

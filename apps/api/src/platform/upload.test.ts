@@ -1,6 +1,7 @@
 import { DomainError } from "@app/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
+import { fakeVideo } from "./testing/video-fixtures.js";
 import { detectFileType, readUpload, uploadBodyLimit } from "./upload.js";
 import { onError } from "./errors.js";
 
@@ -10,6 +11,12 @@ const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31];
 const GIF = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61];
 
 describe("detectFileType", () => {
+  it("reconoce MP4 y MOV por ftyp, no por otras cajas", () => {
+    expect(detectFileType(fakeVideo({ brand: "mp42" }))).toBe("video/mp4");
+    expect(detectFileType(fakeVideo({ kind: "mov" }))).toBe("video/quicktime");
+    expect(detectFileType(fakeVideo({ brand: "zzzz" }))).toBeNull();
+  });
+
   it("reconoce las tres firmas", () => {
     expect(detectFileType(new Uint8Array(JPEG_PLAIN))).toBe("image/jpeg");
     expect(detectFileType(new Uint8Array(PNG))).toBe("image/png");

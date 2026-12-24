@@ -64,6 +64,7 @@ async function setup() {
     timeZones: identidad.timeZones,
     bookingRepository: identidad.bookingRepository,
     photoRepository: identidad.photoRepository,
+    videoRepository: identidad.videoRepository,
     fileStorage: identidad.fileStorage,
     now: () => identidad.clock.now,
   });

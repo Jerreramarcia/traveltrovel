@@ -1,20 +1,26 @@
 import {
   deletePhotoRoute,
+  deleteVideoRoute,
   getPhotoImageRoute,
   getPhotoThumbRoute,
+  getVideoPosterRoute,
+  getVideoRoute,
   listPhotosRoute,
   PHOTO_MAX_BYTES,
   THUMB_MAX_BYTES,
   updatePhotoRoute,
   uploadPhotoRoute,
+  uploadVideoRoute,
+  VIDEO_MAX_BYTES,
   type Photo as PhotoResponse,
+  type Video as VideoResponse,
 } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { FileStorage } from "../../../platform/file-storage.js";
-import type { Logger } from "../../../platform/observability.js";
+import type { ErrorReporter, Logger } from "../../../platform/observability.js";
 import type { RateLimiter } from "../../../platform/rate-limit.js";
 import { readUpload, uploadBodyLimit } from "../../../platform/upload.js";
 import { currentProfile } from "../../perfil/index.js";
@@ -36,11 +42,18 @@ import {
   type PhotoView,
 } from "../application/photo-use-cases.js";
 import type { TripMembers } from "../application/trip-members.js";
+import type { VideoRepository } from "../application/video-repository.js";
+import {
+  deleteVideo,
+  getVideoFile,
+  uploadVideo,
+  type VideoView,
+} from "../application/video-use-cases.js";
 
 /**
  * Límites de `medios`, por perfil. Deben escalar (`scaledLimit`) a un binding de
  * `RATE_LIMIT_BINDINGS`: 30 por 60 s ya existe.
- * - `photoUploadPerProfile`: subir fotos (la app sube de una en una y espera si se pasa).
+ * - `photoUploadPerProfile`: subir fotos y vídeos (la app sube de una en una y espera si se pasa).
  * - `photoEditPerProfile`: recolocar y borrar fotos (comparten el cupo).
  */
 export const MEDIOS_RATE_POLICIES = {
@@ -50,6 +63,7 @@ export const MEDIOS_RATE_POLICIES = {
 
 export type MediosRoutesDeps = {
   repo: PhotoRepository;
+  videos: VideoRepository;
   /** Personas y plan del viaje (lo implementa `app.ts` sobre `grupo` y `viajes`). */
   members: TripMembers;
   storage: FileStorage;
@@ -60,6 +74,8 @@ export type MediosRoutesDeps = {
   dataExport: DataExportRegistry;
   /** Para los fallos de los suscriptores, que nunca se propagan. */
   logger: Pick<Logger, "error">;
+  /** Para el aviso de espacio (Sentry y registros). */
+  errorReporter: ErrorReporter;
   rateLimiter: RateLimiter;
   newId(): string;
   now(): Date;
@@ -71,6 +87,11 @@ const FILE_CACHE_CONTROL = "private, max-age=31536000, immutable";
 /** La foto grande y la miniatura van en la misma petición. */
 const UPLOAD_MAX_BYTES = PHOTO_MAX_BYTES + THUMB_MAX_BYTES;
 
+/** El vídeo y su portada van en la misma petición. */
+const VIDEO_UPLOAD_MAX_BYTES = VIDEO_MAX_BYTES + THUMB_MAX_BYTES;
+
+const videoOf = (v: VideoView): VideoResponse => ({ ...v, createdAt: v.createdAt.toISOString() });
+
 const photoOf = (p: PhotoView): PhotoResponse => ({ ...p, createdAt: p.createdAt.toISOString() });
 
 /**
@@ -80,13 +101,15 @@ const photoOf = (p: PhotoView): PhotoResponse => ({ ...p, createdAt: p.createdAt
 export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): void {
   const useCaseDeps: MediosDeps = {
     repo: deps.repo,
+    videos: deps.videos,
     members: deps.members,
     storage: deps.storage,
+    errorReporter: deps.errorReporter,
     newId: () => deps.newId(),
     now: () => deps.now(),
   };
 
-  registerPhotoExport(deps.dataExport, { repo: deps.repo });
+  registerPhotoExport(deps.dataExport, { repo: deps.repo, videos: deps.videos });
 
   // El bus es síncrono y un error convertiría en un 500 una escritura ya confirmada.
   const safely = <E extends TripDeletedEvent | AccountDeletedEvent>(
@@ -105,7 +128,7 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
   };
   safely<TripDeletedEvent>("viajes.TripDeleted", (e) => deps.cleanup.deleteTripData(e.tripId));
   safely<AccountDeletedEvent>("identidad.AccountDeleted", (e) =>
-    handleAccountDeleted({ repo: deps.repo }, e),
+    handleAccountDeleted({ repo: deps.repo, videos: deps.videos }, e),
   );
 
   const allow = async (key: string, policy: { limit: number; windowSeconds: number }) => {
@@ -194,6 +217,104 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
     const profileId = currentProfile(c).id;
     await allowEdit(profileId);
     await deletePhoto(useCaseDeps, profileId, tripId, photoId);
+    return c.body(null, 204);
+  });
+
+  // --- Vídeos ---------------------------------------------------------------------------------
+
+  app.openapi(
+    { ...uploadVideoRoute, middleware: [uploadBodyLimit(VIDEO_UPLOAD_MAX_BYTES)] },
+    async (c) => {
+      const { tripId } = c.req.valid("param");
+      const profileId = currentProfile(c).id;
+      await allow(`medios:subir:${profileId}`, MEDIOS_RATE_POLICIES.photoUploadPerProfile);
+      const form = c.req.valid("form");
+      const video = await uploadVideo(
+        useCaseDeps,
+        profileId,
+        tripId,
+        {
+          id: form.id,
+          memoryId: form.memoryId ?? null,
+          takenAt: form.takenAt ?? null,
+          dayNumber: form.dayNumber ?? null,
+          stopId: form.stopId ?? null,
+          width: form.width,
+          height: form.height,
+        },
+        async () => ({
+          video: (
+            await readUpload(c, {
+              field: "video",
+              maxBytes: VIDEO_MAX_BYTES,
+              types: ["video/mp4", "video/quicktime"],
+              bodyMaxBytes: VIDEO_UPLOAD_MAX_BYTES,
+            })
+          ).bytes,
+          poster: (
+            await readUpload(c, {
+              field: "poster",
+              maxBytes: THUMB_MAX_BYTES,
+              types: ["image/jpeg"],
+              bodyMaxBytes: VIDEO_UPLOAD_MAX_BYTES,
+            })
+          ).bytes,
+        }),
+      );
+      return c.json(videoOf(video), 201);
+    },
+  );
+
+  const videoHeaders = (
+    contentType: string,
+    length: number,
+    etag: string,
+  ): Record<string, string> => ({
+    "Content-Type": contentType,
+    "Content-Length": String(length),
+    "Cache-Control": FILE_CACHE_CONTROL,
+    ETag: `"${etag}"`,
+    "X-Content-Type-Options": "nosniff",
+    "Content-Disposition": "inline",
+  });
+  app.openapi(getVideoRoute, async (c) => {
+    const { tripId, videoId } = c.req.valid("param");
+    const file = await getVideoFile(
+      useCaseDeps,
+      currentProfile(c).id,
+      tripId,
+      videoId,
+      "video",
+      c.req.header("range"),
+    );
+    if (file.kind === "unsatisfiable") {
+      return c.json({ error: { code: "INVALID_REQUEST", message: "Rango no satisfacible" } }, 416, {
+        "Content-Range": `bytes */${String(file.size)}`,
+      });
+    }
+    const headers = {
+      ...videoHeaders(file.contentType, file.range?.length ?? file.size, file.id),
+      "Accept-Ranges": "bytes",
+    };
+    if (!file.range) return c.body(file.body, 200, headers);
+    const { offset, length } = file.range;
+    return c.body(file.body, 206, {
+      ...headers,
+      "Content-Range": `bytes ${String(offset)}-${String(offset + length - 1)}/${String(file.size)}`,
+    });
+  });
+  app.openapi(getVideoPosterRoute, async (c) => {
+    const { tripId, videoId } = c.req.valid("param");
+    const file = await getVideoFile(useCaseDeps, currentProfile(c).id, tripId, videoId, "poster");
+    if (file.kind !== "file") throw new DomainError("NOT_FOUND", "No encontrado", 404);
+    return c.body(file.body, 200, videoHeaders("image/jpeg", file.size, `${file.id}-poster`));
+  });
+
+  app.openapi(deleteVideoRoute, async (c) => {
+    const { tripId, videoId } = c.req.valid("param");
+    const profileId = currentProfile(c).id;
+    await allowEdit(profileId);
+    await deleteVideo(useCaseDeps, profileId, tripId, videoId);
     return c.body(null, 204);
   });
 }

@@ -13,7 +13,11 @@ import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/per
 import { DrizzleTripRepository } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzleBookingRepository } from "./modules/cartera/index.js";
-import { DrizzlePendingDeletions, DrizzlePhotoRepository } from "./modules/medios/index.js";
+import {
+  DrizzlePendingDeletions,
+  DrizzlePhotoRepository,
+  DrizzleVideoRepository,
+} from "./modules/medios/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import {
   DrizzleExpenseRepository,
@@ -204,6 +208,7 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           pendingDeletions: new DrizzlePendingDeletions(database.db),
           bookingRepository: new DrizzleBookingRepository(database.db),
           photoRepository: new DrizzlePhotoRepository(database.db),
+          videoRepository: new DrizzleVideoRepository(database.db),
         });
         const serve = () => app.fetch(request, env, ctx);
 

@@ -125,6 +125,14 @@ export function describePhotoRepositoryContract(
       expect(seen).toEqual(expected);
     });
 
+    it("totalBytes suma los tamaños de las fotos (solo se compara la diferencia)", async () => {
+      const repo = await make();
+      const before = await repo.totalBytes();
+      await repo.insert(newPhoto({ size: 1000 }));
+      await repo.insert(newPhoto({ size: 234 }));
+      expect((await repo.totalBytes()) - before).toBe(1234);
+    });
+
     it("countInTrip con lock dentro de una transacción", async () => {
       const repo = await make();
       const p = newPhoto();

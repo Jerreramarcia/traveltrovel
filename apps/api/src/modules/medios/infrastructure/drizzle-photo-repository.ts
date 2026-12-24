@@ -101,6 +101,13 @@ export class DrizzlePhotoRepository implements PhotoRepository {
     return row?.count ?? 0;
   }
 
+  async totalBytes(): Promise<number> {
+    const [row] = await this.db
+      .select({ total: sql<number>`coalesce(sum(${photos.size}), 0)::float8` })
+      .from(photos);
+    return row?.total ?? 0;
+  }
+
   async listPage(
     tripId: string,
     options: { after: PhotoCursor | null; limit: number },

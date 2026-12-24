@@ -42,6 +42,7 @@ import {
   registerMediosRoutes,
   type PhotoRepository,
   type PhotoTripMembers,
+  type VideoRepository,
 } from "./modules/medios/index.js";
 import {
   registerNotificacionesRoutes,
@@ -88,6 +89,7 @@ export type AppDeps = {
   pendingDeletions?: PendingDeletions;
   bookingRepository: BookingRepository;
   photoRepository: PhotoRepository;
+  videoRepository: VideoRepository;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
   tripExpenses?: TripExpenses;
   /** Reloj en ms; solo lo sustituyen los tests. */
@@ -183,7 +185,11 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     ...(deps.pendingDeletions ? { pending: deps.pendingDeletions } : {}),
   });
   const carteraCleanup = createCarteraCleanup({ repo: deps.bookingRepository, storage });
-  const mediosCleanup = createMediosCleanup({ repo: deps.photoRepository, storage });
+  const mediosCleanup = createMediosCleanup({
+    repo: deps.photoRepository,
+    videos: deps.videoRepository,
+    storage,
+  });
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
     membership,
@@ -299,12 +305,14 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   // Después de `viajes`: sus rutas cuelgan de su middleware de sesión y perfil.
   registerMediosRoutes(app, {
     repo: deps.photoRepository,
+    videos: deps.videoRepository,
     members: photoTripMembers,
     storage,
     cleanup: mediosCleanup,
     events: deps.events,
     dataExport,
     logger: deps.logger,
+    errorReporter: deps.errorReporter,
     rateLimiter: deps.rateLimiter,
     newId,
     now,

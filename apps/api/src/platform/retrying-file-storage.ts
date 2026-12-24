@@ -50,7 +50,8 @@ export function withDeleteRetry(
 
   return {
     put: (key, body, meta) => storage.put(key, body, meta),
-    get: (key) => storage.get(key),
+    get: (key, range) => storage.get(key, range),
+    copy: (fromKey, toKey) => storage.copy(fromKey, toKey),
     deletePrefix: (prefix) => storage.deletePrefix(prefix),
     async delete(key) {
       await sweep();

@@ -44,6 +44,10 @@ export class InMemoryPhotoRepository implements PhotoRepository {
     return Promise.resolve([...this.photos.values()].filter((p) => p.tripId === tripId).length);
   }
 
+  totalBytes(): Promise<number> {
+    return Promise.resolve([...this.photos.values()].reduce((sum, p) => sum + p.size, 0));
+  }
+
   listPage(tripId: string, options: { after: PhotoCursor | null; limit: number }) {
     const { after, limit } = options;
     return Promise.resolve(

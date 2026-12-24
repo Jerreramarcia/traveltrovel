@@ -1,9 +1,11 @@
 import type { DomainEvent } from "@app/shared";
 import type { FileStorage } from "../../../platform/file-storage.js";
 import { tripPhotosPrefix } from "../domain/photo.js";
+import { tripVideosPrefix } from "../domain/video.js";
 import type { PhotoRepository } from "./photo-repository.js";
+import type { VideoRepository } from "./video-repository.js";
 
-/** Borrado de las fotos de un viaje (lo usa también el borrado de cuenta en `app.ts`). */
+/** Borrado de las fotos y vídeos de un viaje (lo usa también el borrado de cuenta en `app.ts`). */
 export interface MediosCleanup {
   deleteTripData(tripId: string): Promise<void>;
 }
@@ -11,12 +13,15 @@ export interface MediosCleanup {
 /** Primero las filas y luego los ficheros: un fichero sin fila no se sirve nunca. */
 export function createMediosCleanup(deps: {
   repo: PhotoRepository;
+  videos: VideoRepository;
   storage: FileStorage;
 }): MediosCleanup {
   return {
     async deleteTripData(tripId) {
       await deps.repo.deleteTripData(tripId);
+      await deps.videos.deleteTripData(tripId);
       await deps.storage.deletePrefix(tripPhotosPrefix(tripId));
+      await deps.storage.deletePrefix(tripVideosPrefix(tripId));
     },
   };
 }
@@ -31,12 +36,16 @@ export type AccountDeletedEvent = DomainEvent & {
 };
 
 /**
- * Las fotos son recuerdos del grupo: borrar la cuenta las deja en el álbum sin autor («Foto de
+ * Las fotos y vídeos son recuerdos del grupo: borrar la cuenta las deja en el álbum sin autor («Foto de
  * alguien que ya no está»).
  */
 export async function handleAccountDeleted(
-  deps: { repo: Pick<PhotoRepository, "forgetProfile"> },
+  deps: {
+    repo: Pick<PhotoRepository, "forgetProfile">;
+    videos: Pick<VideoRepository, "forgetProfile">;
+  },
   event: Pick<AccountDeletedEvent, "profileId">,
 ): Promise<void> {
   await deps.repo.forgetProfile(event.profileId);
+  await deps.videos.forgetProfile(event.profileId);
 }

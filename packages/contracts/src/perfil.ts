@@ -95,7 +95,13 @@ export const DataExportSchema = z
     // Reservas que creó la persona (sin ficheros), objetos abiertos.
     cartera: z.object({ bookings: z.array(z.record(z.string(), z.unknown())) }).optional(),
     // Fotos que subió la persona (sin imágenes), objetos abiertos.
-    medios: z.object({ photos: z.array(z.record(z.string(), z.unknown())) }).optional(),
+    medios: z
+      .object({
+        photos: z.array(z.record(z.string(), z.unknown())),
+        // Desde la fase 6a; una descarga anterior no lo lleva.
+        videos: z.array(z.record(z.string(), z.unknown())).optional(),
+      })
+      .optional(),
   })
   .openapi("DataExport");
 export type DataExport = z.infer<typeof DataExportSchema>;

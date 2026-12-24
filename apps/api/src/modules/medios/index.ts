@@ -1,4 +1,5 @@
 export type { PhotoRepository } from "./application/photo-repository.js";
+export type { VideoRepository } from "./application/video-repository.js";
 export type {
   TripMembers as PhotoTripMembers,
   TripPlan,
@@ -14,3 +15,5 @@ export { InMemoryPhotoRepository } from "./infrastructure/in-memory-photo-reposi
 export { DrizzlePhotoRepository } from "./infrastructure/drizzle-photo-repository.js";
 export { DrizzlePendingDeletions } from "./infrastructure/drizzle-pending-deletions.js";
 export { InMemoryPendingDeletions } from "./infrastructure/in-memory-pending-deletions.js";
+export { InMemoryVideoRepository } from "./infrastructure/in-memory-video-repository.js";
+export { DrizzleVideoRepository } from "./infrastructure/drizzle-video-repository.js";

@@ -16,10 +16,12 @@ import {
   NotificationPageSchema,
   PhotoListSchema,
   PhotoSchema,
+  VideoSchema,
   TravelersSchema,
   TripSchema,
 } from "@app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
+import { COPYRIGHT_XYZ, fakeVideo, indexOfText } from "./platform/testing/video-fixtures.js";
 import { createApp } from "./app.js";
 import { InMemoryFileStorage } from "./platform/in-memory-file-storage.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
@@ -34,7 +36,11 @@ import { DrizzleTripRepository, type Stop } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import { DrizzleBookingRepository } from "./modules/cartera/index.js";
-import { DrizzlePendingDeletions, DrizzlePhotoRepository } from "./modules/medios/index.js";
+import {
+  DrizzlePendingDeletions,
+  DrizzlePhotoRepository,
+  DrizzleVideoRepository,
+} from "./modules/medios/index.js";
 import {
   DrizzleExpenseRepository,
   InMemoryExchangeRates,
@@ -95,7 +101,13 @@ const createdTrips: string[] = [];
 let people = 0;
 
 /** Una petición con su propio cliente de base, como hace `main.ts` en cada `fetch`. */
-async function call(method: string, path: string, token?: string, body?: unknown) {
+async function call(
+  method: string,
+  path: string,
+  token?: string,
+  body?: unknown,
+  extraHeaders: Record<string, string> = {},
+) {
   const database = createDb(databaseUrl as string);
   const profileRepository = new DrizzleProfileRepository(database.db);
   const app = createApp({
@@ -127,6 +139,7 @@ async function call(method: string, path: string, token?: string, body?: unknown
     pendingDeletions: new DrizzlePendingDeletions(database.db),
     bookingRepository: new DrizzleBookingRepository(database.db),
     photoRepository: new DrizzlePhotoRepository(database.db),
+    videoRepository: new DrizzleVideoRepository(database.db),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -138,6 +151,7 @@ async function call(method: string, path: string, token?: string, body?: unknown
     app.request(path, {
       method,
       headers: {
+        ...extraHeaders,
         "cf-connecting-ip": "203.0.113.7",
         ...(body === undefined || body instanceof FormData
           ? {}
@@ -277,6 +291,7 @@ afterAll(async () => {
       await cleanup.db.execute(`delete from gastos.reminders where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from cartera.bookings where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from medios.photos where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from medios.videos where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.invitations where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.participants where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from viajes.trips where id in (${ids})`);
@@ -980,6 +995,109 @@ describe("the app on one connection per request (max: 1)", () => {
     try {
       const rows = await check.db.execute(
         `select id from medios.photos where trip_id = '${trip.id}'`,
+      );
+      expect(rows.length).toBe(0);
+    } finally {
+      await check.close();
+    }
+  });
+
+  it("keeps videos on one connection: no location, ranges, client ids, delete and accounts", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const vera = await person("vera");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("A", 35.01),
+      dayNumber: 2,
+    });
+    const stopId = stopsOf(added.json())[0]?.id ?? "";
+    const poster = new Uint8Array(32).fill(5);
+    poster.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+    const form = (id: string, video: Uint8Array<ArrayBuffer>) => {
+      const fd = new FormData();
+      fd.append("id", id);
+      fd.append("dayNumber", "2");
+      fd.append("stopId", stopId);
+      fd.append("durationSeconds", "4");
+      fd.append("width", "1280");
+      fd.append("height", "720");
+      fd.append("video", new File([video], "v.mp4", { type: "video/mp4" }));
+      fd.append("poster", new File([poster], "p.jpg", { type: "image/jpeg" }));
+      return fd;
+    };
+    const videosOf = `${base}/videos`;
+    const tripKeys = () => fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`));
+    const located = fakeVideo({ withLocation: true, mdatBytes: 3000 }) as Uint8Array<ArrayBuffer>;
+
+    // Sin ubicación: el vídeo guardado ocupa lo mismo y sin ©xyz ni udta.
+    const id = "01900000-0000-7000-8000-00000000fb01";
+    const first = await call("POST", videosOf, tom.token, form(id, located));
+    const again = await call("POST", videosOf, tom.token, form(id, located));
+    expect([first.status, again.status]).toEqual([201, 201]);
+    expect(again.json()).toEqual(first.json());
+    expect(VideoSchema.parse(first.json())).toMatchObject({ id, durationSeconds: 4, mine: true });
+    const whole = await call("GET", `${videosOf}/${id}/video`, ana.token);
+    expect(whole.status).toBe(200);
+    expect(whole.bytes.length).toBe(located.length);
+    expect(indexOfText(whole.bytes, COPYRIGHT_XYZ)).toBe(-1);
+    expect(indexOfText(whole.bytes, "udta")).toBe(-1);
+    expect(indexOfText(whole.bytes, "mdat")).toBe(indexOfText(located, "mdat"));
+    expect(fileStorage.keys().filter((k) => k.includes(id))).toHaveLength(2);
+
+    // Rangos y 416.
+    const part = await call("GET", `${videosOf}/${id}/video`, ana.token, undefined, {
+      Range: "bytes=0-1023",
+    });
+    expect(part.status).toBe(206);
+    expect(part.headers.get("content-range")).toBe(`bytes 0-1023/${String(located.length)}`);
+    expect(part.bytes).toEqual(whole.bytes.slice(0, 1024));
+    const outside = await call("GET", `${videosOf}/${id}/video`, ana.token, undefined, {
+      Range: `bytes=${String(located.length)}-`,
+    });
+    expect(outside.status).toBe(416);
+
+    // Más de 30,5 s, 422 y sin ficheros nuevos; quien no es del viaje, 404.
+    const before = tripKeys().length;
+    const tooLong = fakeVideo({ durationSeconds: 31 }) as Uint8Array<ArrayBuffer>;
+    const long = await call("POST", videosOf, tom.token, form(crypto.randomUUID(), tooLong));
+    expect(long.status).toBe(422);
+    expect(tripKeys()).toHaveLength(before);
+    const stranger = await call("POST", videosOf, vera.token, form(crypto.randomUUID(), located));
+    expect(stranger.status).toBe(404);
+    expect((await call("GET", `${videosOf}/${id}/portada`, vera.token)).status).toBe(404);
+
+    // El mismo id nuevo subido a la vez con otros bytes: uno gana y lo guardado es lo suyo.
+    const raceId = "01900000-0000-7000-8000-00000000fb02";
+    const a = fakeVideo({ durationSeconds: 3 }) as Uint8Array<ArrayBuffer>;
+    const b = fakeVideo({ durationSeconds: 6 }) as Uint8Array<ArrayBuffer>;
+    const racing = await Promise.all(
+      [a, b].map((bytes) => call("POST", videosOf, ana.token, form(raceId, bytes))),
+    );
+    expect(racing.map((r) => r.status).sort()).toEqual([201, 409]);
+    const raced = await call("GET", `${videosOf}/${raceId}/video`, ana.token);
+    expect(raced.bytes).toEqual(racing.findIndex((r) => r.status === 201) === 0 ? a : b);
+    expect(fileStorage.keys().filter((k) => k.includes(raceId))).toHaveLength(2);
+
+    // Borrar: un traveler no borra el de otra persona; el organizador, sí.
+    expect((await call("DELETE", `${videosOf}/${raceId}`, tom.token)).status).toBe(403);
+    await ok("DELETE", `${videosOf}/${raceId}`, ana.token);
+    expect(fileStorage.keys().filter((k) => k.includes(raceId))).toEqual([]);
+
+    // Tom borra su cuenta: su vídeo se queda sin autor.
+    await ok("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" });
+    const check = createDb(databaseUrl);
+    try {
+      const kept = await check.db.execute(
+        `select uploaded_by from medios.videos where id = '${id}'`,
+      );
+      expect(kept[0]?.uploaded_by).toBeNull();
+      // Ana borra la suya, la última del viaje: el viaje se va con sus vídeos y ficheros.
+      await ok("DELETE", "/v1/perfil/yo", ana.token, { confirmation: "ELIMINAR" });
+      expect(tripKeys()).toEqual([]);
+      const rows = await check.db.execute(
+        `select id from medios.videos where trip_id = '${trip.id}'`,
       );
       expect(rows.length).toBe(0);
     } finally {

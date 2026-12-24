@@ -1,6 +1,7 @@
 import { TRIP_MAX_PHOTOS } from "@app/contracts";
 import { daysBetween, DomainError, inspectJpegMetadata } from "@app/shared";
 import type { FileStorage } from "../../../platform/file-storage.js";
+import type { ErrorReporter } from "../../../platform/observability.js";
 import {
   checkPlacement,
   checkTakenAt,
@@ -10,6 +11,7 @@ import {
   type PhotoPlacement,
 } from "../domain/photo.js";
 import type { PhotoCursor, PhotoRepository } from "./photo-repository.js";
+import type { VideoRepository } from "./video-repository.js";
 import {
   checkCanChange,
   checkCanUpload,
@@ -20,8 +22,11 @@ import {
 
 export type MediosDeps = {
   repo: PhotoRepository;
+  videos: VideoRepository;
   members: TripMembers;
   storage: FileStorage;
+  /** Para el aviso de espacio (Sentry y registros). */
+  errorReporter: ErrorReporter;
   newId(): string;
   now(): Date;
 };
@@ -83,7 +88,11 @@ async function viewOf(deps: MediosDeps, p: Photo, profileId: string): Promise<Ph
 }
 
 /** La colocación contra el viaje tal como está ahora (400 si no encaja). */
-async function checkPlacementInTrip(deps: MediosDeps, tripId: string, placement: PhotoPlacement) {
+export async function checkPlacementInTrip(
+  deps: MediosDeps,
+  tripId: string,
+  placement: PhotoPlacement,
+) {
   const plan = await deps.members.planOf(tripId);
   if (!plan) throw notFound();
   checkPlacement(placement, {

@@ -50,6 +50,7 @@ export function setup(nowIso = "2026-09-01T10:00:00Z", tripExpenses?: TripExpens
     timeZones: identidad.timeZones,
     bookingRepository: identidad.bookingRepository,
     photoRepository: identidad.photoRepository,
+    videoRepository: identidad.videoRepository,
     fileStorage: identidad.fileStorage,
     ...(tripExpenses ? { tripExpenses } : {}),
     now: () => identidad.clock.now,
