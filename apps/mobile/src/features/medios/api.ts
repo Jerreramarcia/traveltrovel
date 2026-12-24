@@ -1,6 +1,7 @@
 import type { paths } from "@app/contracts/client";
 import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
 import { guarded } from "../../lib/apiResult";
+import { localFilePart } from "../../lib/localFilePart";
 
 // Llamadas del álbum de fotos de un viaje. Ninguna lanza: devuelven `ApiResult`. Nunca se registra
 // lo que viaja. Los tipos salen del cliente generado.
@@ -63,17 +64,15 @@ export function photoForm(upload: PhotoUploadInput): FormData {
   if (upload.stopId !== null) form.append("stopId", upload.stopId);
   form.append("width", String(upload.width));
   form.append("height", String(upload.height));
-  // React Native sube cada fichero desde su `uri`.
-  form.append("image", {
-    uri: upload.image,
-    name: `${upload.id}.jpg`,
-    type: "image/jpeg",
-  });
-  form.append("thumb", {
-    uri: upload.thumb,
-    name: `${upload.id}-thumb.jpg`,
-    type: "image/jpeg",
-  });
+  // Cada fichero se lee del disco al enviar (`localFilePart`, lo que entiende el `fetch` de Expo).
+  form.append(
+    "image",
+    localFilePart({ uri: upload.image, name: `${upload.id}.jpg`, type: "image/jpeg" }),
+  );
+  form.append(
+    "thumb",
+    localFilePart({ uri: upload.thumb, name: `${upload.id}-thumb.jpg`, type: "image/jpeg" }),
+  );
   return form;
 }
 
