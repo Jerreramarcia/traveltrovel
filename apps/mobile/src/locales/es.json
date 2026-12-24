@@ -1373,7 +1373,6 @@
       "needsNetworkBody": "Conéctate para ver los planes."
     },
     "search": {
-      "label": "Buscar planes",
       "inputLabel": "Buscar destino",
       "filters": "Filtros",
       "count_one": "{{count}} plan",
@@ -1436,8 +1435,7 @@
       },
       "planBy": "Plan de {{name}}",
       "createAccount": "Crear cuenta",
-      "haveAccount": "Ya tengo cuenta",
-      "error": "No hemos podido cargar el plan."
+      "haveAccount": "Ya tengo cuenta"
     }
   }
 }

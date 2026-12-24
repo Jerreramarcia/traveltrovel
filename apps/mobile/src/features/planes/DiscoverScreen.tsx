@@ -1,5 +1,6 @@
 import {
   borderWidth,
+  Button,
   colors,
   controlHeight,
   Icon,
@@ -28,7 +29,7 @@ import type { PlanCategory, PlanSummary } from "./api";
 import { CATEGORIES } from "./categories";
 import { usePlans } from "./hooks";
 import { PlanCard } from "./PlanCard";
-import { FilterChip } from "./parts";
+import { FilterChip, nearEnd } from "./parts";
 import { resetSearch } from "./searchFilters";
 
 // Márgenes de los bocetos: 20 a los lados; entre fichas de una fila, 12.
@@ -99,41 +100,9 @@ export function DiscoverScreen({ header }: { header: ReactNode }) {
     router.push(`/planes/${plan.id}`);
   };
   const shown = category === null ? everything : inCategory;
+  const plans = shown.plans;
 
-  // Sin red y sin nada que enseñar: lo dice, con la cabecera y el buscador.
-  if (!online && shown.plans === undefined) {
-    return (
-      <View style={[styles.screen, { paddingBottom: clearance }]}>
-        <View style={styles.padded}>{top}</View>
-        <StateView
-          icon="alert-triangle"
-          tone="neutral"
-          title={t("planes.discover.needsNetworkTitle")}
-          body={t("planes.discover.needsNetworkBody")}
-        />
-      </View>
-    );
-  }
-  if (shown.plans === undefined) {
-    return (
-      <View style={[styles.screen, { paddingBottom: clearance }]}>
-        <View style={styles.padded}>{top}</View>
-        {shown.isError ? (
-          <View style={styles.padded}>
-            <QueryErrorCard
-              message={t("planes.discover.error")}
-              onRetry={() => {
-                void shown.refetch();
-              }}
-            />
-          </View>
-        ) : (
-          <StateScreen kind="loading" />
-        )}
-      </View>
-    );
-  }
-
+  // Un solo árbol: la cabecera, el buscador y las fichas no se desmontan al cambiar de categoría.
   return (
     <ScrollView
       testID="discover-scroll"
@@ -142,24 +111,57 @@ export function DiscoverScreen({ header }: { header: ReactNode }) {
       }}
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingBottom: clearance }]}
+      scrollEventThrottle={200}
+      onScroll={(event) => {
+        // La lista de una categoría pide más al llegar abajo; las filas de «Todos» son un adelanto.
+        if (
+          category !== null &&
+          nearEnd(event) &&
+          inCategory.hasNextPage &&
+          !inCategory.isFetchingNextPage
+        ) {
+          void inCategory.fetchNextPage();
+        }
+      }}
     >
       {top}
-      {category === null ? (
-        <Everything
-          featured={featured.plans ?? []}
-          plans={shown.plans}
-          width={width}
-          onOpen={open}
-        />
+      {plans === undefined ? (
+        !online ? (
+          <View style={styles.state}>
+            <StateView
+              icon="alert-triangle"
+              tone="neutral"
+              title={t("planes.discover.needsNetworkTitle")}
+              body={t("planes.discover.needsNetworkBody")}
+            />
+          </View>
+        ) : shown.isError ? (
+          <QueryErrorCard
+            message={t("planes.discover.error")}
+            onRetry={() => {
+              void shown.refetch();
+            }}
+          />
+        ) : (
+          <View style={styles.state}>
+            <StateScreen kind="loading" />
+          </View>
+        )
+      ) : shown.isPlaceholderData ? (
+        <View style={styles.state}>
+          <StateScreen kind="loading" />
+        </View>
+      ) : category === null ? (
+        <Everything featured={featured.plans ?? []} plans={plans} width={width} onOpen={open} />
       ) : (
         <View style={styles.list}>
           <NativeText accessibilityRole="header" style={styles.sectionTitle}>
             {t(`planes.categories.${category}`)}
           </NativeText>
-          {shown.plans.length === 0 ? (
+          {plans.length === 0 ? (
             <NativeText style={styles.empty}>{t("planes.discover.empty")}</NativeText>
           ) : (
-            shown.plans.map((plan) => (
+            plans.map((plan) => (
               <PlanCard
                 key={plan.id}
                 plan={plan}
@@ -170,6 +172,16 @@ export function DiscoverScreen({ header }: { header: ReactNode }) {
               />
             ))
           )}
+          {inCategory.hasNextPage ? (
+            <Button
+              variant="secondary"
+              label={t("planes.search.loadMore")}
+              loading={inCategory.isFetchingNextPage}
+              onPress={() => {
+                void inCategory.fetchNextPage();
+              }}
+            />
+          ) : null}
         </View>
       )}
     </ScrollView>
@@ -254,7 +266,7 @@ function Everything({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: SIDE, paddingTop: spacing.lg3 },
-  padded: { paddingHorizontal: SIDE, paddingTop: spacing.lg3 },
+  state: { minHeight: 320 },
   search: {
     minHeight: controlHeight.default,
     flexDirection: "row",

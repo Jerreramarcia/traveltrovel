@@ -5,7 +5,7 @@ import { useGoBack } from "../../navigation/useGoBack";
 import type { PlanCategory, PlanDuration } from "./api";
 import { usePlans } from "./hooks";
 import { FilterChip } from "./parts";
-import { useState } from "react";
+import { useEffect } from "react";
 import { clearFilters, type SearchState, setSearch, toQuery, useSearch } from "./searchFilters";
 
 const DURATIONS: readonly PlanDuration[] = ["1", "2", "3", "4+"];
@@ -27,10 +27,10 @@ const STYLES: readonly PlanCategory[] = [
 export function FiltersScreen({ initial }: { initial?: Partial<SearchState> }) {
   const { t } = useTranslation();
   // Un enlace con `?duracion=…` abre los filtros ya elegidos.
-  useState(() => {
+  useEffect(() => {
     if (initial !== undefined) setSearch(initial);
-    return null;
-  });
+    // Solo al abrir la pantalla.
+  }, []);
   const goBack = useGoBack("/buscar");
   const search = useSearch();
   const results = usePlans(toQuery(search));

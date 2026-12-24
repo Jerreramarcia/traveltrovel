@@ -9,3 +9,4 @@ export { searchFromParams } from "./searchParams";
 export { resetSearch } from "./searchFilters";
 export { useIsGuest } from "./useIsGuest";
 export type { PlanCategory, PlanDetail, PlanQuery, PlanSummary } from "./api";
+export { PlansCacheReset } from "./PlansCacheReset";

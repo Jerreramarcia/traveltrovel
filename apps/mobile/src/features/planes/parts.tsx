@@ -99,3 +99,18 @@ const styles = StyleSheet.create({
   label: { ...typography.label, color: colors.text },
   labelSelected: { color: colors.white },
 });
+
+// Lo que falta por llegar abajo para pedir más.
+const NEAR_END = 200;
+
+/** ¿Está el scroll cerca del final? Para pedir la página siguiente al llegar abajo. */
+export function nearEnd(event: {
+  nativeEvent: {
+    contentOffset: { y: number };
+    contentSize: { height: number };
+    layoutMeasurement: { height: number };
+  };
+}): boolean {
+  const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+  return contentOffset.y + layoutMeasurement.height >= contentSize.height - NEAR_END;
+}

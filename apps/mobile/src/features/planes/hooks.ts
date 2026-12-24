@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
 import { ApiFailure } from "../viajes";
@@ -29,6 +29,8 @@ export function usePlans(query: PlanQuery) {
   const result = useInfiniteQuery({
     queryKey: plansKey(owner, query),
     enabled: ready,
+    // Al cambiar la consulta se sigue viendo la anterior hasta que llega la nueva.
+    placeholderData: keepPreviousData,
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }): Promise<PlanList> => unwrap(await listPlans(query, pageParam)),
     getNextPageParam: (last) => last.nextCursor,

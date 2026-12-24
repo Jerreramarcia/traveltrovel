@@ -129,3 +129,55 @@ describe("SearchScreen", () => {
     expect(await screen.findByText("Buscar necesita conexión")).toBeTruthy();
   });
 });
+
+describe("SearchScreen typing and paging", () => {
+  it("keeps the same input mounted while the search changes, and delays the request", async () => {
+    const calls = installFakeApi({
+      "GET /v1/planes": () => {
+        const q = new URLSearchParams(calls.at(-1)?.search).get("q");
+        return reply(200, { plans: q === "zz" ? [] : plansFixture(), nextCursor: null });
+      },
+    });
+    await renderApp(<SearchScreen />);
+    await screen.findByText("3 planes");
+    const before = screen.getByLabelText("Buscar destino");
+    await fireEvent.changeText(before, "lis");
+    // Aún no se ha pedido nada con el texto.
+    expect(calls.some((call) => call.search.includes("q=lis"))).toBe(false);
+    await waitFor(() => {
+      expect(calls.some((call) => call.search.includes("q=lis"))).toBe(true);
+    });
+    expect(screen.getByLabelText("Buscar destino")).toBe(before);
+    // Con resultados -> sin resultados -> con resultados: el campo sigue siendo el mismo.
+    await fireEvent.changeText(before, "zz");
+    expect(await screen.findByText("No hay planes para «zz»")).toBeTruthy();
+    expect(screen.getByLabelText("Buscar destino")).toBe(before);
+    await fireEvent.changeText(before, "lisboa");
+    expect(await screen.findByText("3 planes")).toBeTruthy();
+    expect(screen.getByLabelText("Buscar destino")).toBe(before);
+  });
+
+  it("asks for the next page when the list is scrolled to the end and appends it", async () => {
+    const [one, two, three] = plansFixture();
+    const calls = installFakeApi({
+      "GET /v1/planes": () => {
+        const cursor = new URLSearchParams(calls.at(-1)?.search).get("cursor");
+        return cursor === null
+          ? reply(200, { plans: [one, two], nextCursor: "c2" })
+          : reply(200, { plans: [three], nextCursor: null });
+      },
+    });
+    await renderApp(<SearchScreen />);
+    await screen.findByText("2 planes");
+    await fireEvent.scroll(screen.getByTestId("search-scroll"), {
+      nativeEvent: {
+        contentOffset: { y: 500 },
+        contentSize: { height: 800 },
+        layoutMeasurement: { height: 400 },
+      },
+    });
+    expect(await screen.findByText("3 planes")).toBeTruthy();
+    expect(calls.some((call) => call.search.includes("cursor=c2"))).toBe(true);
+    expect(screen.getByRole("button", { name: "Marrakech en 3 días, 3 días" })).toBeTruthy();
+  });
+});

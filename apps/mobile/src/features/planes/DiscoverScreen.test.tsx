@@ -121,3 +121,57 @@ describe("DiscoverScreen layout", () => {
     expect(style.paddingBottom).toBe(tabBarClearance(34));
   });
 });
+
+describe("DiscoverScreen category list", () => {
+  it("keeps the chips mounted while another category loads", async () => {
+    let release: () => void = () => undefined;
+    const calls = installFakeApi({
+      "GET /v1/planes": async () => {
+        if (new URLSearchParams(calls.at(-1)?.search).has("categoria")) {
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        }
+        return reply(200, { plans: plansFixture(), nextCursor: null });
+      },
+    });
+    await renderApp(<DiscoverScreen header={null} />);
+    const chip = await screen.findByRole("button", { name: "A pie" });
+    await fireEvent.press(chip);
+    await waitFor(() => {
+      expect(calls.some((call) => call.search.includes("categoria=a-pie"))).toBe(true);
+    });
+    // Mientras llega, es la misma ficha y sigue marcada.
+    expect(screen.getByRole("button", { name: "A pie" })).toBe(chip);
+    expect(screen.getByText("Cargando…")).toBeTruthy();
+    release();
+    expect(await screen.findByText("Marrakech en 3 días")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "A pie" })).toBe(chip);
+  });
+
+  it("the list of a category loads the next page on scroll", async () => {
+    const [one, two, three] = plansFixture();
+    const calls = installFakeApi({
+      "GET /v1/planes": () => {
+        const query = new URLSearchParams(calls.at(-1)?.search);
+        if (!query.has("categoria")) return reply(200, { plans: plansFixture(), nextCursor: null });
+        return query.get("cursor") === null
+          ? reply(200, { plans: [one, two], nextCursor: "c2" })
+          : reply(200, { plans: [three], nextCursor: null });
+      },
+    });
+    await renderApp(<DiscoverScreen header={null} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Cultura" }));
+    await screen.findByRole("button", { name: "Kioto en 4 días, 4 días" });
+    expect(screen.queryByRole("button", { name: "Marrakech en 3 días, 3 días" })).toBeNull();
+    await fireEvent.scroll(screen.getByTestId("discover-scroll"), {
+      nativeEvent: {
+        contentOffset: { y: 500 },
+        contentSize: { height: 800 },
+        layoutMeasurement: { height: 400 },
+      },
+    });
+    expect(await screen.findByRole("button", { name: "Marrakech en 3 días, 3 días" })).toBeTruthy();
+    expect(calls.some((call) => call.search.includes("cursor=c2"))).toBe(true);
+  });
+});
