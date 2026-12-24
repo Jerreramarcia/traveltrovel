@@ -233,6 +233,18 @@ export function createPlanMediaStore(deps: Deps): PlanMediaStore {
         await deps.planMedia.insertMany(rows);
       } catch (error) {
         await discard(attempted);
+        // Una fila sin su fichero en R2 cuenta como un medio que falta, no como un fallo.
+        const gone: string[] = [];
+        for (const item of usable.values()) {
+          const names = [item.storageKey, item.thumbOrPosterKey];
+          for (const key of names) {
+            if (!(await deps.storage.get(key, { offset: 0, length: 1 }))) {
+              gone.push(item.id);
+              break;
+            }
+          }
+        }
+        if (gone.length > 0) return { media: [], missing: gone };
         throw error;
       }
       await warnIfStorageHigh(deps);

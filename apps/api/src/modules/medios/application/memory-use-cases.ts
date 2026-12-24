@@ -151,9 +151,20 @@ export async function deleteMemory(
 ): Promise<void> {
   const { role, memory } = await loadMemory(deps, profileId, tripId, memoryId);
   if (memory.authorProfileId !== profileId && role !== "organizer") throw forbidden();
+  await removeMemoryWithMedia(deps, memory);
+}
+
+/**
+ * Borra el recuerdo con sus fotos y vídeos (también los pendientes): primero las filas y luego los
+ * ficheros. Sin comprobar permisos: lo usan el borrado de un recuerdo y el de una cuenta.
+ */
+export async function removeMemoryWithMedia(
+  deps: Pick<MediosDeps, "repo" | "videos" | "memories" | "storage">,
+  memory: Pick<Memory, "id" | "tripId">,
+): Promise<void> {
   const [photos, videos] = await Promise.all([
-    deps.repo.listAllInTrip(tripId),
-    deps.videos.listByTrip(tripId),
+    deps.repo.listAllInTrip(memory.tripId),
+    deps.videos.listByTrip(memory.tripId),
   ]);
   const ownPhotos = photos.filter((p) => p.memoryId === memory.id);
   const ownVideos = videos.filter((v) => v.memoryId === memory.id);

@@ -14,7 +14,12 @@ import type { PhotoCursor, PhotoRepository } from "./photo-repository.js";
 import type { VideoRepository } from "./video-repository.js";
 import type { MemoryRepository } from "./memory-repository.js";
 import type { PlanMediaRepository } from "./plan-media-repository.js";
-import { assertMediaVisible, assertOwnMemory, hiddenMemoryIds } from "./memory-access.js";
+import {
+  assertMediaVisible,
+  assertMemoryAccepts,
+  assertOwnMemory,
+  hiddenMemoryIds,
+} from "./memory-access.js";
 import { warnIfStorageHigh } from "./storage-warning.js";
 import {
   checkCanChange,
@@ -238,6 +243,7 @@ export async function uploadPhoto(
   const existing = await deps.repo.find(input.id);
   if (existing) return replayOrConflict(deps, existing, profileId, tripId, input, files);
   await checkPlacementInTrip(deps, tripId, input);
+  if (input.memoryId !== null) await assertMemoryAccepts(deps, tripId, input.memoryId, "photo");
   if ((await deps.repo.countInTrip(tripId)) >= TRIP_MAX_PHOTOS) throw tooMany();
 
   const keys = photoKeys(tripId, input.id, deps.newId());

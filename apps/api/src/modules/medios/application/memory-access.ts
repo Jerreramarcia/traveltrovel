@@ -43,3 +43,26 @@ export async function assertOwnMemory(
     throw notFound();
   }
 }
+
+/**
+ * Un recuerdo lleva una o varias fotos O un solo vídeo: subir un vídeo a uno que ya tiene fotos o
+ * vídeo, o una foto a uno que ya tiene vídeo, da 409 `ID_CONFLICT`. Los vídeos pendientes cuentan.
+ */
+export async function assertMemoryAccepts(
+  deps: {
+    repo: { listAllInTrip(tripId: string): Promise<{ memoryId: string | null }[]> };
+    videos: { listByTrip(tripId: string): Promise<{ memoryId: string | null }[]> };
+  },
+  tripId: string,
+  memoryId: string,
+  kind: "photo" | "video",
+): Promise<void> {
+  const hasVideo = (await deps.videos.listByTrip(tripId)).some((v) => v.memoryId === memoryId);
+  const hasPhoto =
+    kind === "video" &&
+    !hasVideo &&
+    (await deps.repo.listAllInTrip(tripId)).some((p) => p.memoryId === memoryId);
+  if (hasVideo || hasPhoto) {
+    throw new DomainError("ID_CONFLICT", "Ese recuerdo ya tiene otro tipo de medio", 409);
+  }
+}

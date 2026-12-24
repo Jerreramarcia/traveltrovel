@@ -20,6 +20,7 @@ import { createVideo, deleteVideo, getVideoFile } from "./video-use-cases.js";
 
 const MEMORY_A = "60000000-0000-4000-8000-00000000000a";
 const MEMORY_B = "60000000-0000-4000-8000-00000000000b";
+const MEMORY_C = "60000000-0000-4000-8000-00000000000c";
 
 const memoryInput = (overrides: Partial<MemoryInput> = {}): MemoryInput => ({
   id: MEMORY_A,
@@ -131,11 +132,40 @@ describe("recuerdos y sus medios", () => {
     });
   });
 
+  it("un recuerdo lleva fotos o un solo vídeo: lo contrario da 409 ID_CONFLICT", async () => {
+    const { deps, tom } = setupMedios();
+    const M_PHOTOS = "60000000-0000-4000-8000-0000000000b1";
+    const M_VIDEO = "60000000-0000-4000-8000-0000000000b2";
+    await createMemory(deps, tom, TRIP_ID, memoryInput({ id: M_PHOTOS }));
+    await createMemory(deps, tom, TRIP_ID, memoryInput({ id: M_VIDEO }));
+    await storePhoto(deps, tom, photoInput({ memoryId: M_PHOTOS }));
+    await storePhoto(deps, tom, photoInput({ memoryId: M_PHOTOS }));
+    const conflict = { code: "ID_CONFLICT", status: 409 };
+    // Vídeo a un recuerdo con fotos.
+    await expect(
+      createVideo(deps, tom, TRIP_ID, videoInput({ memoryId: M_PHOTOS }), videoFiles().poster),
+    ).rejects.toMatchObject(conflict);
+    // Un vídeo (aunque esté pendiente) cierra el recuerdo: ni otro vídeo ni fotos.
+    const first = videoInput({ memoryId: M_VIDEO });
+    await createVideo(deps, tom, TRIP_ID, first, videoFiles().poster);
+    await expect(
+      createVideo(deps, tom, TRIP_ID, videoInput({ memoryId: M_VIDEO }), videoFiles({}, 2).poster),
+    ).rejects.toMatchObject(conflict);
+    await expect(storePhoto(deps, tom, photoInput({ memoryId: M_VIDEO }))).rejects.toMatchObject(
+      conflict,
+    );
+    // Repetir el mismo paso 1 sigue siendo un reintento, no un conflicto.
+    await expect(
+      createVideo(deps, tom, TRIP_ID, first, videoFiles().poster),
+    ).resolves.toMatchObject({ id: first.id });
+  });
+
   it("recuerdo private: sus fotos y vídeos no salen en la lista ni se sirven a otra persona (404)", async () => {
     const { deps, tom, ana } = setupMedios();
     await createMemory(deps, tom, TRIP_ID, memoryInput({ visibility: "private" }));
+    await createMemory(deps, tom, TRIP_ID, memoryInput({ id: MEMORY_B, visibility: "private" }));
     const photo = await storePhoto(deps, tom, photoInput({ memoryId: MEMORY_A }));
-    const video = await storeVideo(deps, tom, {}, videoInput({ memoryId: MEMORY_A }));
+    const video = await storeVideo(deps, tom, {}, videoInput({ memoryId: MEMORY_B }));
     const open = await storePhoto(deps, tom, photoInput());
 
     const mine = await listPhotos(deps, tom, TRIP_ID, { limit: 100 });
@@ -216,14 +246,16 @@ describe("updateMemory y deleteMemory", () => {
     await createMemory(deps, tom, TRIP_ID, memoryInput());
     const a = await storePhoto(deps, tom, photoInput({ memoryId: MEMORY_A }));
     const b = await storePhoto(deps, tom, photoInput({ memoryId: MEMORY_A }));
-    const video = await storeVideo(deps, tom, {}, videoInput({ memoryId: MEMORY_A }));
-    // Un vídeo pendiente del recuerdo también se va.
-    const pending = videoInput({ memoryId: MEMORY_A });
+    await createMemory(deps, tom, TRIP_ID, memoryInput({ id: MEMORY_B }));
+    await createMemory(deps, tom, TRIP_ID, memoryInput({ id: MEMORY_C }));
+    const video = await storeVideo(deps, tom, {}, videoInput({ memoryId: MEMORY_B }));
+    // Un vídeo pendiente de otro recuerdo también se va.
+    const pending = videoInput({ memoryId: MEMORY_C });
     await createVideo(deps, tom, TRIP_ID, pending, videoFiles().poster);
     const keep = await storePhoto(deps, tom, photoInput());
     expect(storage.keys().length).toBe(9);
 
-    await deleteMemory(deps, ana, TRIP_ID, MEMORY_A);
+    for (const id of [MEMORY_A, MEMORY_B, MEMORY_C]) await deleteMemory(deps, ana, TRIP_ID, id);
 
     expect(await deps.memories.find(MEMORY_A)).toBeNull();
     for (const id of [a.id, b.id]) expect(await deps.repo.find(id)).toBeNull();

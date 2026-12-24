@@ -11,7 +11,7 @@ import {
 import { checkTakenAt, type PhotoPlacement } from "../domain/photo.js";
 import { checkPlacementInTrip, type MediosDeps } from "./photo-use-cases.js";
 import { checkCanChange, checkCanUpload, FORMER_MEMBER, memberRole } from "./trip-members.js";
-import { assertMediaVisible, assertOwnMemory } from "./memory-access.js";
+import { assertMediaVisible, assertMemoryAccepts, assertOwnMemory } from "./memory-access.js";
 import { warnIfStorageHigh } from "./storage-warning.js";
 
 /** Lo que llega al subir, además de los ficheros. El id (UUID v7) lo elige la app. */
@@ -156,6 +156,7 @@ export async function createVideo(
   const existing = await deps.videos.find(input.id);
   if (existing) return replayOrConflict(deps, existing, profileId, tripId, input, poster);
   await checkPlacementInTrip(deps, tripId, input);
+  if (input.memoryId !== null) await assertMemoryAccepts(deps, tripId, input.memoryId, "video");
 
   const keys = videoKeys(tripId, input.id, deps.newId());
   const video: Video = {

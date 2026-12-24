@@ -55,14 +55,18 @@ describe("listDiary", () => {
   it("un vídeo de un recuerdo sale en su entrada; los vídeos pendientes no salen nunca", async () => {
     const { deps, tom, ana } = setupMedios();
     await createMemory(deps, tom, TRIP_ID, memory(M1));
+    await createMemory(deps, tom, TRIP_ID, memory(M2));
     const ready = videoInput({ memoryId: M1 });
     await storeVideo(deps, tom, {}, ready);
-    await createVideo(deps, tom, TRIP_ID, videoInput({ memoryId: M1 }), videoFiles().poster);
-    await createVideo(deps, tom, TRIP_ID, videoInput(), videoFiles().poster);
+    await createVideo(deps, tom, TRIP_ID, videoInput({ memoryId: M2 }), videoFiles().poster);
+    await createVideo(deps, tom, TRIP_ID, videoInput(), videoFiles({}, 2).poster);
     const { entries } = await listDiary(deps, ana, TRIP_ID, {});
-    expect(entries.length).toBe(1);
-    expect(entries[0]?.media).toHaveLength(1);
-    expect(entries[0]?.media[0]).toMatchObject({ kind: "video", video: { id: ready.id } });
+    expect(entries.length).toBe(2);
+    expect(entries.find((e) => e.memory?.id === M1)?.media[0]).toMatchObject({
+      kind: "video",
+      video: { id: ready.id },
+    });
+    expect(entries.find((e) => e.memory?.id === M2)?.media).toEqual([]);
   });
 
   it("el recuerdo private y sus fotos no salen para otra persona, pero sí para su autor", async () => {

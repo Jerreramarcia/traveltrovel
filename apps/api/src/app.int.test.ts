@@ -1288,8 +1288,20 @@ describe("the app on one connection per request (max: 1)", () => {
     expect(tripKeys().filter((k) => k.includes(`/${p1}/`) || k.includes(`/${secret}/`))).toEqual(
       [],
     );
+    // Borrar la cuenta de Tom borra sus recuerdos private con sus fotos (filas y ficheros).
+    const m3 = "01900000-0000-7000-8000-00000000fc03";
+    const p3 = "01900000-0000-7000-8000-00000000fc16";
+    await ok("POST", `${base}/recuerdos`, tom.token, memory(m3, "private"));
+    await ok("POST", `${base}/fotos`, tom.token, photoForm(p3, m3));
+    expect(tripKeys().some((k) => k.includes(`/${p3}/`))).toBe(true);
+    await ok("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" });
+    expect(tripKeys().some((k) => k.includes(`/${p3}/`))).toBe(false);
     const check = createDb(databaseUrl);
     try {
+      const gone = await check.db.execute(`select id from medios.memories where id = '${m3}'`);
+      expect(gone.length).toBe(0);
+      const gonePhoto = await check.db.execute(`select id from medios.photos where id = '${p3}'`);
+      expect(gonePhoto.length).toBe(0);
       const rows = await check.db.execute(
         `select id from medios.memories where trip_id = '${trip.id}'`,
       );

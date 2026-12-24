@@ -153,6 +153,24 @@ describe("PlanMediaStore.copyFromTrip", () => {
     expect(await planMedia.listForPlan(PLAN, 1)).toEqual([]);
   });
 
+  it("si el fichero de un medio ya no está en R2, lo da como missing y limpia lo copiado", async () => {
+    const { store, tom, storage, planMedia, photo, video, deps } = await setup();
+    const row = await deps.videos.find(video.id);
+    await storage.delete(row?.storageKey as string);
+    const result = await store.copyFromTrip(tom, {
+      planId: PLAN,
+      version: 1,
+      tripId: TRIP_ID,
+      items: [
+        { mediaId: photo.id, stopId: null, position: 0 },
+        { mediaId: video.id, stopId: null, position: 1 },
+      ],
+    });
+    expect(result).toEqual({ media: [], missing: [video.id] });
+    expect(planKeys(storage)).toEqual([]);
+    expect(await planMedia.listForPlan(PLAN, 1)).toEqual([]);
+  });
+
   it("si falla el guardado de filas no deja nada copiado en R2", async () => {
     const { store, tom, storage, planMedia, photo, video } = await setup();
     planMedia.insertMany = () => Promise.reject(new Error("base caída"));

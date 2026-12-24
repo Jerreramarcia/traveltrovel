@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { files, photoInput, setupMedios, TRIP_ID, storeVideo } from "../testing/use-case-setup.js";
+import {
+  files,
+  photoInput,
+  setupMedios,
+  TRIP_ID,
+  storeVideo,
+  videoInput,
+} from "../testing/use-case-setup.js";
 import { createMediosCleanup, handleAccountDeleted } from "./cleanup.js";
 import { createMemory } from "./memory-use-cases.js";
 import { listPhotos, uploadPhoto } from "./photo-use-cases.js";
@@ -41,13 +48,65 @@ describe("handleAccountDeleted", () => {
     });
     const p = await uploadPhoto(deps, tom, TRIP_ID, photoInput(), files());
     const { view: v } = await storeVideo(deps, tom);
-    await handleAccountDeleted({ repo, videos, memories }, { profileId: tom });
+    await handleAccountDeleted({ repo, videos, memories, storage }, { profileId: tom });
     expect(
       (await memories.find("60000000-0000-4000-8000-000000000001"))?.authorProfileId,
     ).toBeNull();
     expect((await videos.find(v.id))?.uploadedBy).toBeNull();
     const { photos } = await listPhotos(deps, ana, TRIP_ID, { limit: 10 });
     expect(photos.map((x) => [x.id, x.uploadedBy, x.mine])).toEqual([[p.id, null, false]]);
+    expect(storage.keys()).toHaveLength(4);
+  });
+
+  it("borra los recuerdos private de la cuenta con sus fotos y vídeos (filas y ficheros) y conserva los del grupo", async () => {
+    const { deps, tom, ana, repo, videos, memories, storage } = setupMedios();
+    const memory = (id: string, visibility: "group" | "private") => ({
+      id,
+      note: "x",
+      dayNumber: 1,
+      stopId: null,
+      visibility,
+    });
+    const PRIVATE = "60000000-0000-4000-8000-0000000000a1";
+    const GROUP = "60000000-0000-4000-8000-0000000000a2";
+    const ANA_PRIVATE = "60000000-0000-4000-8000-0000000000a3";
+    await createMemory(deps, tom, TRIP_ID, memory(PRIVATE, "private"));
+    await createMemory(deps, tom, TRIP_ID, memory(GROUP, "group"));
+    await createMemory(deps, ana, TRIP_ID, memory(ANA_PRIVATE, "private"));
+    const secret = await uploadPhoto(
+      deps,
+      tom,
+      TRIP_ID,
+      photoInput({ memoryId: PRIVATE }),
+      files(),
+    );
+    const kept = await uploadPhoto(deps, tom, TRIP_ID, photoInput({ memoryId: GROUP }), files(1));
+    const anas = await uploadPhoto(
+      deps,
+      ana,
+      TRIP_ID,
+      photoInput({ memoryId: ANA_PRIVATE }),
+      files(2),
+    );
+    const video = videoInput({ memoryId: PRIVATE });
+    // Un recuerdo lleva fotos o un vídeo: el vídeo va a otro recuerdo private de Tom.
+    const PRIVATE_VIDEO = "60000000-0000-4000-8000-0000000000a4";
+    await createMemory(deps, tom, TRIP_ID, memory(PRIVATE_VIDEO, "private"));
+    video.memoryId = PRIVATE_VIDEO;
+    await storeVideo(deps, tom, {}, video);
+    expect(storage.keys()).toHaveLength(8);
+
+    await handleAccountDeleted({ repo, videos, memories, storage }, { profileId: tom });
+
+    expect(await memories.find(PRIVATE)).toBeNull();
+    expect(await memories.find(PRIVATE_VIDEO)).toBeNull();
+    expect(await repo.find(secret.id)).toBeNull();
+    expect(await videos.find(video.id)).toBeNull();
+    expect((await memories.find(GROUP))?.authorProfileId).toBeNull();
+    expect((await repo.find(kept.id))?.uploadedBy).toBeNull();
+    expect(await memories.find(ANA_PRIVATE)).not.toBeNull();
+    expect(await repo.find(anas.id)).not.toBeNull();
+    // Solo quedan los ficheros de las dos fotos que siguen.
     expect(storage.keys()).toHaveLength(4);
   });
 });

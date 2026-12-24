@@ -174,7 +174,15 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
   };
   safely<TripDeletedEvent>("viajes.TripDeleted", (e) => deps.cleanup.deleteTripData(e.tripId));
   safely<AccountDeletedEvent>("identidad.AccountDeleted", (e) =>
-    handleAccountDeleted({ repo: deps.repo, videos: deps.videos, memories: deps.memories }, e),
+    handleAccountDeleted(
+      {
+        repo: deps.repo,
+        videos: deps.videos,
+        memories: deps.memories,
+        storage: deps.storage,
+      },
+      e,
+    ),
   );
 
   const allow = async (key: string, policy: { limit: number; windowSeconds: number }) => {

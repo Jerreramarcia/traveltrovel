@@ -2,6 +2,7 @@ import type { DomainEvent } from "@app/shared";
 import type { FileStorage } from "../../../platform/file-storage.js";
 import { tripPhotosPrefix } from "../domain/photo.js";
 import { tripVideosPrefix } from "../domain/video.js";
+import { removeMemoryWithMedia } from "./memory-use-cases.js";
 import type { MemoryRepository } from "./memory-repository.js";
 import type { PhotoRepository } from "./photo-repository.js";
 import type { VideoRepository } from "./video-repository.js";
@@ -44,12 +45,17 @@ export type AccountDeletedEvent = DomainEvent & {
  */
 export async function handleAccountDeleted(
   deps: {
-    repo: Pick<PhotoRepository, "forgetProfile">;
-    videos: Pick<VideoRepository, "forgetProfile">;
-    memories: Pick<MemoryRepository, "forgetProfile">;
+    repo: PhotoRepository;
+    videos: VideoRepository;
+    memories: MemoryRepository;
+    storage: FileStorage;
   },
   event: Pick<AccountDeletedEvent, "profileId">,
 ): Promise<void> {
+  // Los recuerdos private no son del grupo: se van con sus fotos y vídeos (filas y luego ficheros).
+  for (const memory of await deps.memories.listByAuthor(event.profileId)) {
+    if (memory.visibility === "private") await removeMemoryWithMedia(deps, memory);
+  }
   await deps.repo.forgetProfile(event.profileId);
   await deps.videos.forgetProfile(event.profileId);
   await deps.memories.forgetProfile(event.profileId);
