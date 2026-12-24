@@ -43,6 +43,7 @@ export function tripFixture(overrides: Partial<Trip> = {}): Trip {
     stopCount: 0,
     myRole: "organizer",
     currency: "EUR",
+    plan: null,
     days: [1, 2, 3, 4].map((dayNumber) => ({
       dayNumber,
       date: `2030-10-${String(13 + dayNumber)}`,

@@ -41,6 +41,7 @@ export function tripFixture(overrides: Partial<Trip> = {}): Trip {
     stopCount: 0,
     myRole: "organizer",
     currency: "EUR",
+    plan: null,
     days: [{ dayNumber: 1, date: "2030-10-14", stops: [] }],
     ...overrides,
   };

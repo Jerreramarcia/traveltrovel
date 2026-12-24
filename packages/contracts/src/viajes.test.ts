@@ -9,7 +9,14 @@ import {
   TravelSchema,
 } from "./lugares.js";
 import { CURRENCIES, MAX_INPUT_MINOR, type Currency } from "./schemas.js";
-import { StopCreateSchema, StopPatchSchema, TripCreateSchema, TripPatchSchema } from "./viajes.js";
+import {
+  StopCreateSchema,
+  StopPatchSchema,
+  StopSchema,
+  TripCreateSchema,
+  TripPatchSchema,
+  TripSchema,
+} from "./viajes.js";
 
 const place = {
   name: "Torre Eiffel",
@@ -236,5 +243,16 @@ describe("currencies", () => {
     const toContracts = (c: SharedCurrency): Currency => c;
     expect(toShared("EUR")).toBe("EUR");
     expect(toContracts("JPY")).toBe("JPY");
+  });
+});
+
+describe("fase 6a: origen en el plan", () => {
+  it("Stop and Trip carry sourcePlan and plan", () => {
+    expect(StopSchema.shape).toHaveProperty("sourcePlan");
+    expect(TripSchema.shape).toHaveProperty("plan");
+    expect(StopSchema.shape.sourcePlan.safeParse(null).success).toBe(true);
+    expect(
+      TripSchema.shape.plan.safeParse({ planId: "x", title: "t", authorName: "a" }).success,
+    ).toBe(false);
   });
 });

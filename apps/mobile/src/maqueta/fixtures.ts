@@ -126,6 +126,7 @@ function buildStops(dayNumber: number, seeds: StopSeed[]): Stop[] {
         seed.cost == null ? null : { amountMinor: seed.cost, currency: "JPY" as const },
       notes: seed.notes ?? null,
       travelFromPrevious: previous === undefined ? null : travelBetween(previous.place, seed.place),
+      sourcePlan: null,
     };
   });
 }
@@ -170,6 +171,7 @@ export function buildTrip(seed: TripSeed, now: Date = new Date()): Trip {
     stopCount: days.reduce((sum, day) => sum + day.stops.length, 0),
     myRole: "organizer",
     currency: "EUR",
+    plan: null,
     days,
   } satisfies Trip;
 }

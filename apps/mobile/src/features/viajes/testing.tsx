@@ -53,6 +53,7 @@ export function tripFixture(overrides: Partial<TripSummary> = {}): Trip {
   const summary = summaryFixture(overrides);
   return {
     ...summary,
+    plan: null,
     days: Array.from({ length: summary.dayCount }, (_, index) => ({
       dayNumber: index + 1,
       date: addDays(summary.startDate, index),
@@ -77,6 +78,7 @@ export function stopFixture(overrides: Partial<Stop> = {}): Stop {
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    sourcePlan: null,
     ...overrides,
   };
 }

@@ -39,6 +39,11 @@ export const ERROR_CODES = [
   "TOO_MANY_FILES",
   "TOO_MANY_PHOTOS",
   "PHOTO_HAS_METADATA",
+  "VIDEO_TOO_LONG",
+  "PLAN_DOES_NOT_FIT",
+  "PLAN_MEDIA_MISSING",
+  "PLAN_ALREADY_EXISTS",
+  "PLAN_NOT_SUBMITTABLE",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

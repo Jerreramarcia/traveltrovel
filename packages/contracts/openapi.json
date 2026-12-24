@@ -1337,10 +1337,34 @@
                     "stops"
                   ]
                 }
+              },
+              "plan": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "planId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "authorName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId",
+                  "title",
+                  "authorName"
+                ]
               }
             },
             "required": [
-              "days"
+              "days",
+              "plan"
             ]
           }
         ]
@@ -1446,6 +1470,31 @@
                 "type": "null"
               }
             ]
+          },
+          "sourcePlan": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "planId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "stopId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "planId",
+              "version",
+              "stopId"
+            ]
           }
         },
         "required": [
@@ -1457,7 +1506,8 @@
           "durationMinutes",
           "estimatedCost",
           "notes",
-          "travelFromPrevious"
+          "travelFromPrevious",
+          "sourcePlan"
         ]
       },
       "TripCreate": {
@@ -4605,6 +4655,10 @@
             "minimum": 1
           },
           "stopId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memoryId": {
             "type": "string",
             "format": "uuid"
           },

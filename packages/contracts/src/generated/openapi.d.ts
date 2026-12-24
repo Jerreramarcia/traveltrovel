@@ -5833,6 +5833,12 @@ export interface components {
                 date: string;
                 stops: components["schemas"]["Stop"][];
             }[];
+            plan: {
+                /** Format: uuid */
+                planId: string;
+                title: string;
+                authorName: string;
+            } | null;
         };
         Stop: {
             /** Format: uuid */
@@ -5849,6 +5855,13 @@ export interface components {
             } | null;
             notes: string | null;
             travelFromPrevious: components["schemas"]["Travel"] | null;
+            sourcePlan: {
+                /** Format: uuid */
+                planId: string;
+                version: number;
+                /** Format: uuid */
+                stopId: string;
+            } | null;
         };
         TripCreate: {
             name: string;
@@ -6447,6 +6460,8 @@ export interface components {
             dayNumber?: number;
             /** Format: uuid */
             stopId?: string;
+            /** Format: uuid */
+            memoryId?: string;
             width: number;
             height: number;
             /** Format: binary */

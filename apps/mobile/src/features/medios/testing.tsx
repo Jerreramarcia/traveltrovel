@@ -35,6 +35,7 @@ function stop(
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    sourcePlan: null,
   };
 }
 
@@ -59,6 +60,7 @@ export function tripFixture(overrides: Partial<Trip> = {}): Trip {
     stopCount: 3,
     myRole: "organizer",
     currency: "EUR",
+    plan: null,
     days: [
       {
         dayNumber: 1,

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  ERROR_CODES,
+  MemoryCreateSchema,
+  PLAN_STOP_MAX_PHOTOS,
+  VIDEO_MAX_BYTES,
+  VIDEO_MAX_SECONDS,
+  getDiaryRoute,
+  getVideoRoute,
+  listStopMediaRoute,
+  uploadVideoRoute,
   PHOTO_MAX_BYTES,
   PhotoSchema,
   PhotoUploadSchema,
@@ -34,5 +43,42 @@ describe("medios", () => {
       expect(side.safeParse("65536").success).toBe(false);
       expect(side.safeParse("99999999999").success).toBe(false);
     }
+  });
+});
+
+describe("medios de la fase 6a", () => {
+  const id = "8f14e45f-ceea-4e67-a1b4-0d7b7f0c3a11";
+  it("exports the new limits and errors", () => {
+    expect(VIDEO_MAX_BYTES).toBe(52_428_800);
+    expect(VIDEO_MAX_SECONDS).toBe(30);
+    expect(PLAN_STOP_MAX_PHOTOS).toBe(12);
+    expect(ERROR_CODES).toEqual(
+      expect.arrayContaining([
+        "VIDEO_TOO_LONG",
+        "PLAN_DOES_NOT_FIT",
+        "PLAN_MEDIA_MISSING",
+        "PLAN_ALREADY_EXISTS",
+        "PLAN_NOT_SUBMITTABLE",
+      ]),
+    );
+  });
+  it("video upload documents 413, 415 and 422", () => {
+    expect(Object.keys(uploadVideoRoute.responses)).toEqual(
+      expect.arrayContaining(["201", "404", "409", "413", "415", "422"]),
+    );
+    expect(Object.keys(getVideoRoute.responses)).toEqual(expect.arrayContaining(["200", "206"]));
+  });
+  it("memory note is capped at 500 and visibility is group or private", () => {
+    const memory = { id, note: null, dayNumber: 1, stopId: null, visibility: "group" };
+    expect(MemoryCreateSchema.safeParse(memory).success).toBe(true);
+    expect(MemoryCreateSchema.safeParse({ ...memory, note: "x".repeat(501) }).success).toBe(false);
+    expect(MemoryCreateSchema.safeParse({ ...memory, visibility: "trip" }).success).toBe(false);
+  });
+  it("photo upload accepts memoryId", () => {
+    expect(PhotoUploadSchema.shape).toHaveProperty("memoryId");
+  });
+  it("diary documents its route", () => {
+    expect(Object.keys(getDiaryRoute.responses)).toEqual(expect.arrayContaining(["200", "404"]));
+    expect(Object.keys(listStopMediaRoute.responses)).toContain("200");
   });
 });
