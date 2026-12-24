@@ -5,7 +5,6 @@ import { Text } from "react-native";
 import "../../src/lib/i18n";
 import { useSession } from "../../src/features/identidad";
 import TabsLayout from "./_layout";
-import Guardados from "./guardados";
 import MisViajes from "./mis-viajes";
 import Perfil from "./perfil";
 
@@ -52,17 +51,8 @@ function inClearance(ui: React.ReactElement) {
 }
 
 describe("hueco de la barra flotante en las pantallas de pestaña", () => {
-  // El de Descubrir se comprueba con la pantalla real en `features/planes`.
-  it("Guardados lo deja libre abajo", async () => {
-    setStatus("signedIn");
-    for (const Screen of [Guardados]) {
-      const view = await inClearance(<Screen />);
-      const root = screen.toJSON() as unknown as { props: { style: unknown } };
-      expect(flat(root.props.style).paddingBottom).toBe(tabBarClearance(34));
-      await view.unmount();
-    }
-  });
-
+  // El de Descubrir y el de Guardados se comprueban con la pantalla real en `features/planes` y
+  // `features/guardados`.
   it("Mis viajes y Perfil sin sesión lo dejan libre abajo", async () => {
     setStatus("signedOut");
     for (const Screen of [MisViajes, Perfil]) {

@@ -89,6 +89,17 @@ const NotificationPageSchema = contract("NotificationPage") as z.ZodType<{
   nextCursor: string | null;
 }>;
 const UnreadCountSchema = contract("UnreadCount") as z.ZodType<{ count: number }>;
+const SavedPlanListSchema = contract("SavedPlanList") as z.ZodType<{ plans: { id: string }[] }>;
+const SavedPlaceListSchema = contract("SavedPlaceList") as z.ZodType<{
+  places: { id: string; name: string }[];
+}>;
+const SavedListsSchema = contract("SavedLists") as z.ZodType<{
+  lists: { id: string; name: string; itemCount: number }[];
+}>;
+const SavedListSchema = contract("SavedList") as z.ZodType<{
+  id: string;
+  items: { id: string }[];
+}>;
 const PlanListSchema = contract("PlanList") as z.ZodType<{
   plans: {
     id: string;
@@ -603,6 +614,98 @@ describe("maqueta", () => {
     );
     expect(page.plans).toHaveLength(4);
     expect(page.nextCursor).not.toBeNull();
+  });
+
+  it("guardados: 4 planes, 3 lugares y 2 listas de partida, con la forma del contrato", async () => {
+    const { fetch } = installMaqueta();
+    const saved = SavedPlanListSchema.parse(
+      await (await call(fetch, "GET", "/v1/guardados/planes")).json(),
+    );
+    expect(saved.plans).toHaveLength(4);
+    expect(
+      SavedPlaceListSchema.parse(await (await call(fetch, "GET", "/v1/guardados/lugares")).json())
+        .places,
+    ).toHaveLength(3);
+    const lists = SavedListsSchema.parse(
+      await (await call(fetch, "GET", "/v1/guardados/listas")).json(),
+    ).lists;
+    expect(lists.map((list) => list.name)).toEqual(["Para Lisboa", "Comer en Kioto"]);
+    const first = lists[0];
+    expect(
+      SavedListSchema.parse(
+        await (await call(fetch, "GET", `/v1/guardados/listas/${first?.id ?? ""}`)).json(),
+      ).items,
+    ).toHaveLength(first?.itemCount ?? -1);
+  });
+
+  it("guardados: guardar y quitar un plan cambia la lista y la marca de la ficha", async () => {
+    const { fetch } = installMaqueta();
+    const all = PlanListSchema.parse(await (await call(fetch, "GET", "/v1/planes")).json());
+    const sixth = all.plans[5]?.id ?? "";
+    const saved = async () =>
+      SavedPlanListSchema.parse(await (await call(fetch, "GET", "/v1/guardados/planes")).json())
+        .plans;
+    const flag = async () =>
+      ((await (await call(fetch, "GET", `/v1/planes/${sixth}`)).json()) as { saved: boolean })
+        .saved;
+    expect(await flag()).toBe(false);
+    expect((await call(fetch, "PUT", `/v1/guardados/planes/${sixth}`)).status).toBe(204);
+    expect(await saved()).toHaveLength(5);
+    expect(await flag()).toBe(true);
+    expect((await call(fetch, "DELETE", `/v1/guardados/planes/${sixth}`)).status).toBe(204);
+    expect(await saved()).toHaveLength(4);
+    expect(
+      (await call(fetch, "PUT", "/v1/guardados/planes/f6a00000-0000-4000-8000-0000000000ff"))
+        .status,
+    ).toBe(404);
+  });
+
+  it("guardados: crear una lista (de grupo solo con un viaje mío) y añadirle y quitarle elementos", async () => {
+    const { fetch } = installMaqueta();
+    const post = async (body: unknown) => await call(fetch, "POST", "/v1/guardados/listas", body);
+    expect((await post({ name: "X", visibility: "trip", tripId: "no-existe" })).status).toBe(404);
+    const created = SavedListSchema.parse(
+      await (await post({ name: "Con Ana", visibility: "trip", tripId: TRIP_IDS.kioto })).json(),
+    );
+    const plan = (await (await call(fetch, "GET", "/v1/guardados/planes")).json()) as {
+      plans: { id: string }[];
+    };
+    const path = `/v1/guardados/listas/${created.id}`;
+    const item = (await (
+      await call(fetch, "POST", `${path}/elementos`, { planId: plan.plans[0]?.id })
+    ).json()) as { id: string };
+    expect(SavedListSchema.parse(await (await call(fetch, "GET", path)).json()).items).toHaveLength(
+      1,
+    );
+    expect((await call(fetch, "DELETE", `${path}/elementos/${item.id}`)).status).toBe(204);
+    expect(SavedListSchema.parse(await (await call(fetch, "GET", path)).json()).items).toHaveLength(
+      0,
+    );
+    expect((await call(fetch, "DELETE", path)).status).toBe(204);
+    expect((await call(fetch, "GET", path)).status).toBe(404);
+  });
+
+  it("guardados: guardar una parada como lugar es idempotente", async () => {
+    const { fetch } = installMaqueta();
+    const all = PlanListSchema.parse(await (await call(fetch, "GET", "/v1/planes")).json());
+    const plan = (await (
+      await call(fetch, "GET", `/v1/planes/${all.plans[5]?.id ?? ""}`)
+    ).json()) as {
+      id: string;
+      itinerary: { stops: { id: string }[] }[];
+    };
+    const body = { planId: plan.id, stopId: plan.itinerary[0]?.stops[0]?.id };
+    const one = (await (await call(fetch, "POST", "/v1/guardados/lugares", body)).json()) as {
+      id: string;
+    };
+    const two = (await (await call(fetch, "POST", "/v1/guardados/lugares", body)).json()) as {
+      id: string;
+    };
+    expect(two.id).toBe(one.id);
+    expect(
+      SavedPlaceListSchema.parse(await (await call(fetch, "GET", "/v1/guardados/lugares")).json())
+        .places,
+    ).toHaveLength(4);
   });
 
   it("cartera: las reservas de Kioto y crear, editar, subir y eliminar una", async () => {

@@ -188,7 +188,31 @@
   {
     "id": "guardados",
     "ruta": "/guardados",
-    "boceto": "MisViajesVacio.dc.html",
+    "boceto": "Guardados.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "guardados-lugares",
+    "ruta": "/guardados?pestana=lugares",
+    "boceto": "GuardadosLugares.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "guardados-listas",
+    "ruta": "/guardados?pestana=listas",
+    "boceto": "GuardadosListas.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "nueva-lista",
+    "ruta": "/guardados/listas/nueva",
+    "boceto": "NuevaLista.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "plan-guardado",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/guardado",
+    "boceto": "GratisAnadido.dc.html",
     "sesion": true
   },
   {
@@ -504,7 +528,7 @@
     "sesion": true
   },
   {
-    "id": "necesitas-cuenta",
+    "id": "necesitas-cuenta-gratis",
     "ruta": "/necesitas-cuenta?planId=f6a00000-0000-4000-8000-000000000001&accion=guardar",
     "boceto": "NecesitasCuentaGratis.dc.html",
     "sesion": false

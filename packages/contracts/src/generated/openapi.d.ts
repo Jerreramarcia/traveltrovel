@@ -9952,9 +9952,39 @@ export interface components {
         ListItem: {
             /** Format: uuid */
             id: string;
-            plan: components["schemas"]["PlanSummary"] & (Record<string, never> | null);
-            place: components["schemas"]["SavedPlace"] & (Record<string, never> | null);
+            plan: components["schemas"]["ListItemPlan"];
+            place: components["schemas"]["ListItemPlace"];
         };
+        ListItemPlan: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            city: string;
+            country: string;
+            days: number;
+            stops: number;
+            categories: components["schemas"]["PlanCategory"][];
+            author: {
+                /** @enum {string} */
+                kind: "app" | "profile";
+                name: string;
+            };
+            uses: number;
+            cover: components["schemas"]["PlanCover"];
+            featured: boolean;
+        } | null;
+        ListItemPlace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: string;
+            neighborhood: string;
+            lat: number;
+            lng: number;
+            /** Format: uuid */
+            planId: string;
+            planTitle: string;
+        } | null;
         ListInput: {
             name: string;
             /** @enum {string} */

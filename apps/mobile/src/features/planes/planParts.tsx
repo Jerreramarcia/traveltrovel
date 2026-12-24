@@ -30,19 +30,23 @@ export function StatTile({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** Dirección de «Crea tu cuenta para…» con el plan que se miraba y lo que se quería hacer. */
-export const needAccountHref = (planId: string, action: NeedAccountAction): Href =>
-  `/necesitas-cuenta?planId=${planId}&accion=${action}` as Href;
+/**
+ * Dirección de «Crea tu cuenta para…» con el plan que se miraba, lo que se quería hacer y, si era
+ * de una parada (guardar el lugar, añadirla al día), cuál.
+ */
+export const needAccountHref = (planId: string, action: NeedAccountAction, stopId?: string): Href =>
+  `/necesitas-cuenta?planId=${planId}&accion=${action}${stopId === undefined ? "" : `&parada=${stopId}`}` as Href;
 
 /**
  * Acciones que necesitan cuenta (guardar, usar en un viaje): sin sesión llevan a «Crea tu cuenta» y
- * con ella, a `href`. Guardar y usar un plan son de otras tareas: aquí solo se llega a su pantalla.
+ * con ella, a `href`. `stopId` es la parada de la que se pedía (el lugar a guardar), para volver a
+ * ella tras entrar.
  */
 export function useAccountAction(planId: string) {
   const router = useRouter();
   const guest = useIsGuest();
-  return (action: NeedAccountAction, href: Href) => {
-    router.push(guest ? needAccountHref(planId, action) : href);
+  return (action: NeedAccountAction, href: Href, stopId?: string) => {
+    router.push(guest ? needAccountHref(planId, action, stopId) : href);
   };
 }
 

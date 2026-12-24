@@ -107,11 +107,11 @@ describe("StopCardScreen (de un plan)", () => {
     await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(1)} />);
     await fireEvent.press(await screen.findByRole("button", { name: "Añadir a mi día" }));
     expect(mockRouter.push).toHaveBeenCalledWith(
-      `/necesitas-cuenta?planId=${planId(1)}&accion=usar`,
+      `/necesitas-cuenta?planId=${planId(1)}&accion=usar&parada=${stopId(1)}`,
     );
     await fireEvent.press(screen.getByRole("button", { name: "Guardar parada" }));
     expect(mockRouter.push).toHaveBeenLastCalledWith(
-      `/necesitas-cuenta?planId=${planId(1)}&accion=lugar`,
+      `/necesitas-cuenta?planId=${planId(1)}&accion=lugar&parada=${stopId(1)}`,
     );
   });
 

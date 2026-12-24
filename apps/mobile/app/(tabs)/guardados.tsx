@@ -1,17 +1,8 @@
-import { colors, StateView, useTabBarClearance } from "@app/ui";
-import { useTranslation } from "react-i18next";
-import { StyleSheet, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
+import { SavedScreen, savedTabFrom } from "../../src/features/guardados";
 
-export default function SavedScreen() {
-  const { t } = useTranslation();
-  const clearance = useTabBarClearance();
-  return (
-    <View style={[styles.screen, { paddingBottom: clearance }]}>
-      <StateView icon="bookmark" title={t("tabs.soonTitle")} body={t("tabs.savedSoon")} />
-    </View>
-  );
+// Guardados: planes, lugares y listas. `?pestana=lugares|listas` abre esa pestaña.
+export default function SavedRoute() {
+  const { pestana } = useLocalSearchParams<{ pestana?: string }>();
+  return <SavedScreen key={pestana ?? "planes"} initialTab={savedTabFrom(pestana)} />;
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-});

@@ -18,6 +18,8 @@ type Handler = (context: {
 
 export type PlanesDeps = {
   route: (key: string, handler: Handler) => void;
+  /** Si el plan está en los guardados de la maqueta (`saved` de la ficha). */
+  isSaved?: (planId: string) => boolean;
   reply: (status: number, body?: unknown) => Response;
   fail: (status: number, code: string) => Response;
 };
@@ -215,7 +217,8 @@ export function fixturePlans(): FixturePlan[] {
   });
 }
 
-const summarize = (plan: FixturePlan): FixtureSummary => ({
+/** El plan como lo lista la API (sin lo de la ficha). */
+export const summarizePlan = (plan: FixturePlan): FixtureSummary => ({
   id: plan.id,
   title: plan.title,
   city: plan.city,
@@ -257,7 +260,7 @@ const DURATION_MATCH: Record<string, (days: number) => boolean> = {
   "4+": (days) => days >= 4,
 };
 
-export function registerPlanes({ route, reply, fail }: PlanesDeps) {
+export function registerPlanes({ route, reply, fail, isSaved }: PlanesDeps) {
   const plans = fixturePlans();
 
   route("GET /v1/planes", ({ query }) => {
@@ -285,13 +288,15 @@ export function registerPlanes({ route, reply, fail }: PlanesDeps) {
     const page = found.slice(offset, offset + limit);
     const next = offset + limit;
     return reply(200, {
-      plans: page.map(summarize),
+      plans: page.map(summarizePlan),
       nextCursor: next < found.length ? String(next) : null,
     });
   });
 
   route("GET /v1/planes/:planId", ({ params }) => {
     const plan = plans.find((candidate) => candidate.id === params["planId"]);
-    return plan === undefined ? fail(404, "NOT_FOUND") : reply(200, plan);
+    return plan === undefined
+      ? fail(404, "NOT_FOUND")
+      : reply(200, { ...plan, saved: isSaved?.(plan.id) ?? false });
   });
 }

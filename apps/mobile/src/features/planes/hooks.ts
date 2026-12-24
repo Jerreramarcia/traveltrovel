@@ -13,7 +13,8 @@ export const plansKey = (owner: string, query: PlanQuery) =>
 export const planKey = (owner: string, planId: string) =>
   ["planes", owner, "plan", planId] as const;
 
-function unwrap<T>(result: ApiResult<T>): T {
+/** El dato de un resultado, o lanza `ApiFailure` con su estado. */
+export function unwrapPlan<T>(result: ApiResult<T>): T {
   if (!result.ok) throw new ApiFailure(result);
   return result.data;
 }
@@ -32,7 +33,8 @@ export function usePlans(query: PlanQuery) {
     // Al cambiar la consulta se sigue viendo la anterior hasta que llega la nueva.
     placeholderData: keepPreviousData,
     initialPageParam: null as string | null,
-    queryFn: async ({ pageParam }): Promise<PlanList> => unwrap(await listPlans(query, pageParam)),
+    queryFn: async ({ pageParam }): Promise<PlanList> =>
+      unwrapPlan(await listPlans(query, pageParam)),
     getNextPageParam: (last) => last.nextCursor,
   });
   const plans = result.data?.pages.flatMap((page) => page.plans);
@@ -45,6 +47,6 @@ export function usePlan(planId: string, enabled = true) {
   return useQuery({
     queryKey: planKey(owner, planId),
     enabled: ready && enabled,
-    queryFn: async () => unwrap(await getPlan(planId)),
+    queryFn: async () => unwrapPlan(await getPlan(planId)),
   });
 }

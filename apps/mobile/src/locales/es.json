@@ -4,9 +4,7 @@
     "saved": "Guardados",
     "trips": "Mis viajes",
     "profile": "Perfil",
-    "soonTitle": "Muy pronto",
     "discoverSoon": "Descubrir llegará muy pronto.",
-    "savedSoon": "Guardados llegará muy pronto.",
     "brand": "TravelTrovel"
   },
   "update": {
@@ -1592,5 +1590,103 @@
       "header": "{{stops}} · {{counts}}",
       "back": "Volver"
     }
+  },
+  "guardados": {
+    "title": "Guardados",
+    "back": "Volver",
+    "tabs": {
+      "plans": "Planes",
+      "places": "Lugares",
+      "lists": "Listas"
+    },
+    "planCount_one": "{{count}} plan guardado",
+    "planCount_other": "{{count}} planes guardados",
+    "unsavePlan": "Quitar {{title}} de guardados",
+    "unsavePlace": "Quitar {{name}} de guardados",
+    "listCount": {
+      "items_one": "{{count}} elemento",
+      "items_other": "{{count}} elementos",
+      "empty": "Vacía",
+      "group": "{{detail}} · De grupo"
+    },
+    "newList": "Nueva lista",
+    "empty": {
+      "plansTitle": "Aún no has guardado planes",
+      "plansBody": "Guarda un plan desde Descubrir y lo tendrás aquí, también sin conexión.",
+      "placesTitle": "Aún no has guardado lugares",
+      "placesBody": "Guarda una parada de un plan y la tendrás aquí.",
+      "listsTitle": "Aún no tienes listas",
+      "listsBody": "Ordena tus planes y lugares en listas, solo para ti o para tu grupo de viaje.",
+      "discover": "Ir a Descubrir"
+    },
+    "error": "No hemos podido cargar tus guardados.",
+    "retry": "Reintentar",
+    "added": {
+      "plan": {
+        "title": "Plan guardado",
+        "body": "«{{title}}» ya está en Mis planes. Puedes usarlo sin conexión cuando quieras.",
+        "see": "Ver en Mis planes"
+      },
+      "place": {
+        "title": "Lugar guardado",
+        "body": "«{{name}}» ya está en tus lugares guardados.",
+        "see": "Ver en Guardados"
+      },
+      "keepExploring": "Seguir explorando",
+      "back": "Volver",
+      "saving": "Guardando…",
+      "errorTitle": "No hemos podido guardarlo",
+      "errorBody": "Inténtalo de nuevo en unos segundos.",
+      "retry": "Reintentar",
+      "notFoundTitle": "Este plan ya no está",
+      "notFoundBody": "Puede que su autor lo haya retirado.",
+      "thisPlan": "Este plan"
+    },
+    "newListScreen": {
+      "crumb": "Guardados",
+      "back": "Volver",
+      "title": "Nueva lista",
+      "name": "Nombre",
+      "visibility": "Quién la ve",
+      "private": {
+        "label": "Solo yo",
+        "hint": "Nadie más la verá"
+      },
+      "trip": {
+        "label": "Con mi grupo de viaje",
+        "hint": "Podrán añadir planes y lugares"
+      },
+      "pickTrip": "Elige el viaje",
+      "noTrips": "Aún no tienes viajes para compartir una lista.",
+      "tripsError": "No hemos podido cargar tus viajes.",
+      "create": "Crear lista",
+      "error": "No hemos podido crear la lista. Inténtalo de nuevo.",
+      "tripNotFound": "No puedes compartir una lista con ese viaje."
+    },
+    "list": {
+      "back": "Volver",
+      "group": "Lista de grupo",
+      "private": "Solo yo",
+      "empty": "Esta lista está vacía.",
+      "emptyHint": "Añade planes o lugares que hayas guardado.",
+      "add": "Añadir",
+      "adding": "Añade a «{{name}}»",
+      "nothingToAdd": "No tienes nada más guardado para añadir.",
+      "done": "Hecho",
+      "remove": "Quitar {{name}} de la lista",
+      "delete": "Eliminar lista",
+      "deleteTitle": "¿Eliminar la lista?",
+      "deleteBody": "Se borra la lista, no los planes ni los lugares guardados.",
+      "deleteConfirm": "Eliminar",
+      "cancel": "Cancelar",
+      "deleteForbidden": "Solo quien creó la lista puede eliminarla.",
+      "error": "No hemos podido hacerlo. Inténtalo de nuevo.",
+      "notFoundTitle": "Esta lista ya no está",
+      "notFoundBody": "Puede que se haya eliminado o que ya no la veas.",
+      "toGuardados": "Volver a Guardados",
+      "loadError": "No hemos podido cargar la lista.",
+      "addOne": "Añadir {{name}}"
+    },
+    "unsaveShort": "Quitar de guardados"
   }
 }

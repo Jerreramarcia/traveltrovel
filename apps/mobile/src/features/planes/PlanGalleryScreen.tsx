@@ -25,6 +25,7 @@ import {
   mediaOf,
   orderedMedia,
 } from "./planMedia";
+import { useSavedThumb } from "./offline";
 import { Avatar, useCountsText } from "./planParts";
 import { FilterChip } from "./parts";
 import { WithPlan } from "./WithPlan";
@@ -85,6 +86,7 @@ function Gallery({ plan, initial }: { plan: PlanDetail; initial: GalleryView }) 
   const { t } = useTranslation();
   const router = useRouter();
   const countsText = useCountsText();
+  const savedThumb = useSavedThumb();
   const [view, setView] = useState<GalleryView>(initial === "lugar" ? "lugar" : initial);
   const all = orderedMedia(plan);
   const total = countMedia(mediaOf(plan));
@@ -153,7 +155,12 @@ function Gallery({ plan, initial }: { plan: PlanDetail; initial: GalleryView }) 
                 {group.items.map((item) => (
                   <MediaTile
                     key={item.media.id}
-                    item={mediaItem(plan.id, item.media, "thumb")}
+                    item={mediaItem(
+                      plan.id,
+                      item.media,
+                      "thumb",
+                      savedThumb(plan.id, item.media.id),
+                    )}
                     style={styles.gridTile}
                     onPress={() => {
                       openMedia(item.media.id);
@@ -214,6 +221,7 @@ function PlaceGallery({ plan, stopId }: { plan: PlanDetail; stopId: string }) {
   const router = useRouter();
   const online = useIsOnline();
   const countsText = useCountsText();
+  const savedThumb = useSavedThumb();
   const [index, setIndex] = useState(0);
   const goBack = useGoBack(`/planes/${plan.id}`);
   const day: PlanDay | undefined = plan.itinerary.find((candidate) =>
@@ -232,7 +240,9 @@ function PlaceGallery({ plan, stopId }: { plan: PlanDetail; stopId: string }) {
   }
   const own = orderedMedia(plan).filter((item) => item.stop?.id === stop.id);
   const items = own.map((item) => mediaItem(plan.id, item.media, "full"));
-  const thumbs = own.map((item) => mediaItem(plan.id, item.media, "thumb"));
+  const thumbs = own.map((item) =>
+    mediaItem(plan.id, item.media, "thumb", savedThumb(plan.id, item.media.id)),
+  );
   const open = (id: string) => {
     router.push(`/planes/${plan.id}/foto/${id}`);
   };

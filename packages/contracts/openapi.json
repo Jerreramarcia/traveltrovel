@@ -6629,36 +6629,143 @@
             "format": "uuid"
           },
           "plan": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PlanSummary"
-              },
-              {
-                "type": [
-                  "object",
-                  "null"
-                ]
-              }
-            ]
+            "$ref": "#/components/schemas/ListItemPlan"
           },
           "place": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SavedPlace"
-              },
-              {
-                "type": [
-                  "object",
-                  "null"
-                ]
-              }
-            ]
+            "$ref": "#/components/schemas/ListItemPlace"
           }
         },
         "required": [
           "id",
           "plan",
           "place"
+        ]
+      },
+      "ListItemPlan": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 90
+          },
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "stops": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanCategory"
+            }
+          },
+          "author": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "app",
+                  "profile"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name"
+            ]
+          },
+          "uses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cover": {
+            "$ref": "#/components/schemas/PlanCover"
+          },
+          "featured": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city",
+          "country",
+          "days",
+          "stops",
+          "categories",
+          "author",
+          "uses",
+          "cover",
+          "featured"
+        ]
+      },
+      "ListItemPlace": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "neighborhood": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planTitle": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "neighborhood",
+          "lat",
+          "lng",
+          "planId",
+          "planTitle"
         ]
       },
       "ListInput": {

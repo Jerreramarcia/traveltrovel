@@ -149,7 +149,7 @@ function Details({
               variant="onDark"
               accessibilityLabel={t("planes.stop.saveStop")}
               onPress={() => {
-                accountAction("lugar", `/planes/${plan.id}/guardado?parada=${stop.id}`);
+                accountAction("lugar", `/planes/${plan.id}/guardado?parada=${stop.id}`, stop.id);
               }}
             />
           </View>
@@ -222,7 +222,7 @@ function Details({
             label={t("planes.stop.addToDay")}
             variant="secondary"
             onPress={() => {
-              accountAction("usar", `/planes/${plan.id}/usar?parada=${stop.id}`);
+              accountAction("usar", `/planes/${plan.id}/usar?parada=${stop.id}`, stop.id);
             }}
           />
         </View>

@@ -1,5 +1,8 @@
 import {
   colors,
+  hitSlopTo44,
+  Icon,
+  iconSize,
   coverGradientFor,
   coverGradientPoints,
   coverScrim,
@@ -12,8 +15,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
 import { Image, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { type PlanSummary, planMediaUri } from "./api";
+import { useSavedThumb } from "./offline";
 
-export type PlanCardVariant = "featured" | "row" | "tile";
+export type PlanCardVariant = "featured" | "row" | "tile" | "saved";
 
 export type PlanCardProps = {
   plan: PlanSummary;
@@ -22,16 +26,23 @@ export type PlanCardProps = {
   onPress: () => void;
   /** Ancho de la ficha (solo `tile`; en una fila de dos son la mitad cada una). */
   width?: number;
+  /** `saved` (Guardados): el corazón rojo que quita el plan de guardados. */
+  onUnsave?: () => void;
+  unsaveLabel?: string;
 };
 
 // Altura de las portadas de los bocetos: grande de Descubrir (170) y ficha de categoría (120).
 const FEATURED_HEIGHT = 170;
+const SAVED_HEIGHT = 176;
+const HEART = 36;
 const TILE_HEIGHT = 120;
 const SCRIM_START = { x: 0, y: 0 } as const;
 const SCRIM_END = { x: 0, y: 1 } as const;
 
 /** Portada: la foto del plan si la tiene o, si no, el degradado de siempre para ese plan. */
 function Cover({ plan }: { plan: PlanSummary }) {
+  const savedThumb = useSavedThumb();
+  const saved = plan.cover === null ? null : savedThumb(plan.id, plan.cover.id);
   return (
     <>
       <LinearGradient
@@ -44,7 +55,7 @@ function Cover({ plan }: { plan: PlanSummary }) {
         <Image
           testID={`plan-cover-${plan.id}`}
           accessibilityIgnoresInvertColors
-          source={{ uri: planMediaUri(plan.id, plan.cover.id, "miniatura") }}
+          source={{ uri: saved ?? planMediaUri(plan.id, plan.cover.id, "miniatura") }}
           resizeMode="cover"
           style={StyleSheet.absoluteFill}
         />
@@ -54,7 +65,7 @@ function Cover({ plan }: { plan: PlanSummary }) {
 }
 
 /** Tarjeta de un plan en Descubrir y en Buscar (bocetos Descubrir y Buscar, sin precios). */
-export function PlanCard({ plan, variant, onPress, width }: PlanCardProps) {
+export function PlanCard({ plan, variant, onPress, width, onUnsave, unsaveLabel }: PlanCardProps) {
   const { t } = useTranslation();
   const days = t("planes.card.days", { count: plan.days });
   // Autor y viajeros («Marta R. · 126 viajeros»); sin usos, solo el autor.
@@ -82,6 +93,53 @@ export function PlanCard({ plan, variant, onPress, width }: PlanCardProps) {
           {byline}
         </NativeText>
       </Pressable>
+    );
+  }
+  if (variant === "saved") {
+    return (
+      <View style={styles.savedBox}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          testID={`plan-card-${plan.id}`}
+          onPress={onPress}
+          style={styles.saved}
+        >
+          <Cover plan={plan} />
+          <LinearGradient
+            colors={coverScrim}
+            start={SCRIM_START}
+            end={SCRIM_END}
+            style={styles.scrimSaved}
+          />
+          <View style={styles.textsSaved}>
+            <NativeText numberOfLines={2} style={styles.titleSaved}>
+              {plan.title}
+            </NativeText>
+            <NativeText numberOfLines={1} style={styles.detailSaved}>
+              {byline}
+            </NativeText>
+          </View>
+        </Pressable>
+        {onUnsave === undefined ? null : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={unsaveLabel ?? label}
+            testID={`plan-unsave-${plan.id}`}
+            onPress={onUnsave}
+            hitSlop={hitSlopTo44(HEART)}
+            style={styles.heart}
+          >
+            <Icon
+              name="heart"
+              size={iconSize.text}
+              color={colors.danger}
+              fill={colors.danger}
+              strokeWidth={2}
+            />
+          </Pressable>
+        )}
+      </View>
     );
   }
   const featured = variant === "featured";
@@ -118,6 +176,35 @@ export function PlanCard({ plan, variant, onPress, width }: PlanCardProps) {
 }
 
 const styles = StyleSheet.create({
+  savedBox: { flex: 1, minHeight: SAVED_HEIGHT },
+  saved: {
+    flex: 1,
+    minHeight: SAVED_HEIGHT,
+    overflow: "hidden",
+    justifyContent: "flex-end",
+    borderRadius: radius.lg,
+    backgroundColor: colors.text,
+  },
+  scrimSaved: { position: "absolute", left: 0, right: 0, bottom: 0, top: "38%" },
+  textsSaved: { paddingHorizontal: spacing.md2, paddingBottom: spacing.sm2 + spacing.xxs2 },
+  titleSaved: { ...typography.monthTitle, fontSize: 16, lineHeight: 18, color: colors.white },
+  detailSaved: {
+    ...typography.captionSmall,
+    color: colors.white,
+    opacity: 0.92,
+    marginTop: spacing.xxs,
+  },
+  heart: {
+    position: "absolute",
+    top: spacing.sm2,
+    right: spacing.sm2,
+    width: HEART,
+    height: HEART,
+    borderRadius: HEART / 2,
+    backgroundColor: colors.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   card: { overflow: "hidden", justifyContent: "flex-end", backgroundColor: colors.text },
   featured: { minHeight: FEATURED_HEIGHT, borderRadius: radius.chip },
   row: { minHeight: layout.tripHero, borderRadius: radius.lg },

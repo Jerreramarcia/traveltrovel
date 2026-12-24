@@ -1,8 +1,9 @@
 import { Button, CircleIconButton, colors, IconBadge, radius, spacing, typography } from "@app/ui";
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
+import { setPostLoginTarget } from "../identidad";
 import { usePlan } from "./hooks";
 import { PlanThumb } from "./parts";
 
@@ -10,24 +11,53 @@ export type NeedAccountAction = "guardar" | "usar" | "lugar" | "publicar";
 const HERO_TOP = 171;
 const ACTIONS: readonly NeedAccountAction[] = ["guardar", "usar", "lugar", "publicar"];
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A donde volver tras entrar o crear la cuenta: la pantalla que guarda el plan (o la parada como
+ * lugar). Usar un plan y publicar no vuelven a su acción: la persona los vuelve a pedir. Los ids
+ * vienen de la dirección: solo se aceptan con forma de UUID, para no armar rutas con otra cosa.
+ */
+function resumeHref(
+  planId: string | undefined,
+  action: NeedAccountAction,
+  stopId: string | undefined,
+): Href | null {
+  if (planId === undefined || !UUID.test(planId)) return null;
+  if (action === "guardar") return `/planes/${planId}/guardado`;
+  if (action === "lugar" && stopId !== undefined && UUID.test(stopId)) {
+    return `/planes/${planId}/guardado?parada=${stopId}` as Href;
+  }
+  return null;
+}
+
 /**
  * «Cuenta para guardar» (boceto NecesitasCuentaGratis): leer los planes es libre, pero guardarlos,
  * usarlos en un viaje o publicar necesita cuenta. `action` es lo que se quería hacer (`guardar`,
- * `usar`, `lugar` o `publicar`; otra cosa cuenta como `guardar`) y `planId`, el plan que se miraba.
+ * `usar`, `lugar` o `publicar`; otra cosa cuenta como `guardar`), `planId`, el plan que se miraba y
+ * `stopId`, la parada de la que se pedía. Al entrar o crear la cuenta se vuelve a guardar el plan o
+ * el lugar que se quería (`setPostLoginTarget`).
  * El «Gratis» del boceto es de otra fase y no se pinta.
  */
 export function NeedAccountScreen({
   planId,
   action,
+  stopId,
 }: {
   planId: string | undefined;
   action: string | undefined;
+  stopId?: string | undefined;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
   const goBack = useGoBack("/descubrir");
   const known = ACTIONS.find((candidate) => candidate === action) ?? "guardar";
   const plan = usePlan(planId ?? "", planId !== undefined);
+  // Se apunta a donde volver al pasar a entrar; si se vuelve atrás sin entrar, se olvida.
+  const toAccount = (href: Href) => {
+    setPostLoginTarget(resumeHref(planId, known, stopId));
+    router.push(href);
+  };
   return (
     <View style={styles.screen}>
       <View style={styles.body}>
@@ -35,7 +65,10 @@ export function NeedAccountScreen({
           <CircleIconButton
             icon="chevron-left"
             accessibilityLabel={t("planes.needAccount.back")}
-            onPress={goBack}
+            onPress={() => {
+              setPostLoginTarget(null);
+              goBack();
+            }}
           />
           <NativeText style={styles.label}>
             {t(`planes.needAccount.actions.${known}.label`)}
@@ -66,14 +99,14 @@ export function NeedAccountScreen({
         <Button
           label={t("planes.needAccount.createAccount")}
           onPress={() => {
-            router.push("/crear-cuenta");
+            toAccount("/crear-cuenta");
           }}
         />
         <Button
           variant="secondary"
           label={t("planes.needAccount.haveAccount")}
           onPress={() => {
-            router.push("/entrar");
+            toAccount("/entrar");
           }}
         />
       </View>

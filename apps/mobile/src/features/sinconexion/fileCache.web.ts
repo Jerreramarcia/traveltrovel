@@ -9,6 +9,8 @@ export const fileCache = {
   get: (): Promise<string | null> => Promise.resolve(null),
   tripIds: (): string[] => [],
   clearTrip: (): void => undefined,
+  planIds: (): string[] => [],
+  clearPlan: (): void => undefined,
   clear: (): void => undefined,
 };
 

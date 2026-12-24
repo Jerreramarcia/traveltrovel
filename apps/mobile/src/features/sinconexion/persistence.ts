@@ -9,8 +9,15 @@ import { kvStore } from "./kvStore";
 // almacén clave-valor (SQLite). Solo los datos de los viajes; nunca búsquedas de sitios, el perfil
 // ni las fotos elegidas para subir (con su EXIF: viven solo en memoria).
 
-/** Raíces de las claves que se guardan: viajes, grupo, gastos, Cartera y fotos. */
+/** Raíces de las claves que se guardan: viajes, grupo, gastos, Cartera y fotos (`[raíz, tripId, …]`). */
 export const PERSISTED_ROOTS = ["viajes", "grupo", "gastos", "cartera", "fotos"] as const;
+/**
+ * Raíces de la cuenta, `[raíz, cuentaId, …]`: los planes guardados (`guardados`) y, de `planes`, solo
+ * la ficha de los guardados. No son de un viaje: su segundo elemento es la cuenta.
+ */
+export const ACCOUNT_ROOTS = ["guardados", "planes"] as const;
+/** Todas las raíces cuyas consultas viven en la caché guardada (y se olvidan al cambiar de cuenta). */
+export const ALL_PERSISTED_ROOTS = [...PERSISTED_ROOTS, ...ACCOUNT_ROOTS] as const;
 /** Lo guardado vale 30 días; después se descarta al abrir la app. */
 export const CACHE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 
@@ -25,6 +32,23 @@ export const CACHE_SCHEMA_VERSION = "v1";
 
 const isPersistedRoot = (root: unknown) =>
   typeof root === "string" && (PERSISTED_ROOTS as readonly string[]).includes(root);
+
+const isAccountRoot = (root: unknown) =>
+  typeof root === "string" && (ACCOUNT_ROOTS as readonly string[]).includes(root);
+
+/**
+ * De la cuenta se guarda lo guardado (`guardados`) y la ficha de un plan solo si está guardado
+ * (`saved`): lo que se mira en Descubrir o Buscar no se guarda.
+ */
+function isSavedPlansQuery(query: Pick<Query, "queryKey" | "state">): boolean {
+  const [root, , kind] = query.queryKey;
+  if (root === "guardados") return true;
+  return (
+    root === "planes" &&
+    kind === "plan" &&
+    (query.state.data as { saved?: unknown } | undefined)?.saved === true
+  );
+}
 
 /**
  * Nunca se guarda lo que lleva el token de una invitación: la vista previa (el token va en la
@@ -47,7 +71,8 @@ export function shouldPersistQuery(query: Pick<Query, "queryKey" | "state">): bo
   return (
     query.state.data !== undefined &&
     (query.state.status !== "error" || isNetworkFailure(query.state.error)) &&
-    isPersistedRoot(query.queryKey[0]) &&
+    (isPersistedRoot(query.queryKey[0]) || isAccountRoot(query.queryKey[0])) &&
+    (!isAccountRoot(query.queryKey[0]) || isSavedPlansQuery(query)) &&
     !isInvitation(query.queryKey)
   );
 }
@@ -64,7 +89,7 @@ export const dehydrateOptions: DehydrateOptions = {
  * más de 2^31 ms salta al momento. Se llama antes de pintar nada que consulte.
  */
 export function keepPersistedQueries(queryClient: QueryClient): void {
-  for (const root of PERSISTED_ROOTS) {
+  for (const root of ALL_PERSISTED_ROOTS) {
     queryClient.setQueryDefaults([root], { gcTime: Infinity });
   }
 }

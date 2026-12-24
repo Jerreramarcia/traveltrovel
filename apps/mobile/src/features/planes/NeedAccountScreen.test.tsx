@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
+import { takePostLoginTarget } from "../identidad";
 import { NeedAccountScreen } from "./NeedAccountScreen";
 import { planFixture, planId, renderApp } from "./testing";
 
@@ -20,6 +21,7 @@ jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  takePostLoginTarget();
 });
 
 function serve() {
@@ -76,5 +78,51 @@ describe("NeedAccountScreen", () => {
     await renderApp(<NeedAccountScreen planId={undefined} action="guardar" />);
     expect(screen.getByText("Crea tu cuenta para guardarlo")).toBeTruthy();
     expect(screen.queryByText(/^Plan de /)).toBeNull();
+  });
+
+  describe("after signing in it goes back to what was asked", () => {
+    const press = async (name: string) => {
+      await fireEvent.press(screen.getByRole("button", { name }));
+    };
+
+    it("saving: to the screen that saves that plan", async () => {
+      serve();
+      await renderApp(<NeedAccountScreen planId={planId(1)} action="guardar" />);
+      await press("Ya tengo cuenta");
+      expect(takePostLoginTarget()).toBe(`/planes/${planId(1)}/guardado`);
+    });
+
+    it("saving a place: the same screen with its stop", async () => {
+      serve();
+      await renderApp(<NeedAccountScreen planId={planId(1)} action="lugar" stopId={planId(7)} />);
+      await press("Crear cuenta");
+      expect(takePostLoginTarget()).toBe(`/planes/${planId(1)}/guardado?parada=${planId(7)}`);
+    });
+
+    it("what has no screen to go back to (use, publish) or has no plan leaves nothing", async () => {
+      serve();
+      const view = await renderApp(<NeedAccountScreen planId={planId(1)} action="usar" />);
+      await press("Ya tengo cuenta");
+      expect(takePostLoginTarget()).toBeNull();
+      await view.unmount();
+      await renderApp(<NeedAccountScreen planId={undefined} action="guardar" />);
+      await press("Ya tengo cuenta");
+      expect(takePostLoginTarget()).toBeNull();
+    });
+
+    it("never builds a route from an ill-formed plan id", async () => {
+      serve();
+      await renderApp(<NeedAccountScreen planId="../../ajustes" action="guardar" />);
+      await press("Ya tengo cuenta");
+      expect(takePostLoginTarget()).toBeNull();
+    });
+
+    it("going back without signing in forgets it", async () => {
+      serve();
+      await renderApp(<NeedAccountScreen planId={planId(1)} action="guardar" />);
+      await press("Ya tengo cuenta");
+      await press("Volver");
+      expect(takePostLoginTarget()).toBeNull();
+    });
   });
 });

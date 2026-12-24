@@ -25,6 +25,13 @@ jest.mock("../../src/features/planes", () => ({
     );
   },
 }));
+jest.mock("../../src/features/guardados", () => ({
+  savedTabFrom: () => "planes",
+  SavedScreen: () => {
+    const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+    return <Text>Tus guardados</Text>;
+  },
+}));
 // La cabecera de Descubrir (campana e inicial) tiene su propio test con react-query.
 jest.mock("../../src/features/notificaciones", () => ({ NotificationBell: () => null }));
 jest.mock("../../src/features/perfil", () => ({
@@ -71,7 +78,7 @@ describe("tabs layout", () => {
     );
     expect(screen.getByText("Planes de Descubrir")).toBeTruthy();
     await fireEvent.press(screen.getByRole("tab", { name: "Guardados" }));
-    expect(await screen.findByText("Guardados llegará muy pronto.")).toBeTruthy();
+    expect(await screen.findByText("Tus guardados")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Guardados" }).props.accessibilityState).toMatchObject({
       selected: true,
     });

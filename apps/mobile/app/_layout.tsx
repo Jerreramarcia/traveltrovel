@@ -19,6 +19,7 @@ import { appConfig } from "../src/config";
 import { WalletCacheReset } from "../src/features/cartera";
 import { InvitationMarkersReset } from "../src/features/grupo";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
+import { GuardadosCacheReset } from "../src/features/guardados";
 import { PhotosCacheReset, setPickedPhotos } from "../src/features/medios";
 import { NotificationsCacheReset } from "../src/features/notificaciones";
 import { OnboardingGate } from "../src/features/perfil";
@@ -102,6 +103,7 @@ export default function RootLayout() {
                   <PhotosCacheReset />
                   <NotificationsCacheReset />
                   <PlansCacheReset />
+                  <GuardadosCacheReset />
                   <InvitationMarkersReset />
                   <OfflineProvider sources={offlineSources}>
                     <ExpensesOutboxSync />

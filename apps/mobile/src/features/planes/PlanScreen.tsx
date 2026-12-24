@@ -19,6 +19,7 @@ import { useGoBack } from "../../navigation/useGoBack";
 import { MediaCarousel, MediaTile } from "../medios";
 import type { PlanDay, PlanDetail, PlanStop } from "./api";
 import { Avatar, StatTile, useAccountAction } from "./planParts";
+import { useSavedThumb } from "./offline";
 import { mediaItem, orderedMedia, planPriceLevel } from "./planMedia";
 import { useIsGuest } from "./useIsGuest";
 import { WithPlan } from "./WithPlan";
@@ -47,6 +48,7 @@ function Plan({ plan }: { plan: PlanDetail }) {
   const goBack = useGoBack("/descubrir");
   const guest = useIsGuest();
   const accountAction = useAccountAction(plan.id);
+  const savedThumb = useSavedThumb();
   const media = orderedMedia(plan);
   const hasMedia = media.length > 0;
   const save = () => {
@@ -176,7 +178,12 @@ function Plan({ plan }: { plan: PlanDetail }) {
                   return (
                     <MediaTile
                       key={item.media.id}
-                      item={mediaItem(plan.id, item.media, "thumb")}
+                      item={mediaItem(
+                        plan.id,
+                        item.media,
+                        "thumb",
+                        savedThumb(plan.id, item.media.id),
+                      )}
                       style={styles.stripTile}
                       onPress={() => {
                         if (last) router.push(`/planes/${plan.id}/galeria`);

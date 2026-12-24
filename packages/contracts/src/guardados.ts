@@ -46,8 +46,9 @@ export type ListInput = z.infer<typeof ListInputSchema>;
 export const ListItemSchema = z
   .object({
     id: z.uuid(),
-    plan: PlanSummarySchema.nullable(),
-    place: SavedPlaceSchema.nullable(),
+    // Con nombre propio: sin él el cliente generado pinta `PlanSummary & (Record<string, never> | null)`.
+    plan: PlanSummarySchema.nullable().openapi("ListItemPlan"),
+    place: SavedPlaceSchema.nullable().openapi("ListItemPlace"),
   })
   .openapi("ListItem");
 

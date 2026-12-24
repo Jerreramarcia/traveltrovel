@@ -30,6 +30,7 @@ import {
 } from "./fixtures";
 import { registerCartera } from "./cartera";
 import { registerGastos } from "./gastos";
+import { registerGuardados } from "./guardados";
 import { registerMedios } from "./medios";
 import { registerPlanes } from "./planes";
 
@@ -514,7 +515,14 @@ export function createMaquetaServer(
   });
 
   // Planes públicos: sin sesión, igual que la API.
-  registerPlanes({ route, reply: json, fail: errorResponse });
+  const guardados = registerGuardados({
+    route,
+    reply: json,
+    fail: errorResponse,
+    newId,
+    trips: () => [...trips.values()],
+  });
+  registerPlanes({ route, reply: json, fail: errorResponse, isSaved: guardados.isSaved });
 
   // Salir del viaje: desaparece de tu lista con su grupo. La maqueta no mira roles ni sucesor.
   route("POST /v1/viajes/:tripId/salir", ({ params }) =>

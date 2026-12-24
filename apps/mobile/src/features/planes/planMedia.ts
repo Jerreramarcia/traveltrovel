@@ -134,13 +134,23 @@ export function planPriceLevel(plan: Pick<PlanDetail, "itinerary">): PlanStop["p
   return best;
 }
 
-/** El medio como lo pintan las tiras, el carrusel y el visor: foto (o portada del vídeo), pública. */
-export function mediaItem(planId: string, media: PlanMedia, size: "thumb" | "full"): MediaItem {
+/**
+ * El medio como lo pintan las tiras, el carrusel y el visor: foto (o portada del vídeo), pública.
+ * `saved` es la miniatura que ya está en el móvil (plan guardado): se usa en lugar de la de la API.
+ */
+export function mediaItem(
+  planId: string,
+  media: PlanMedia,
+  size: "thumb" | "full",
+  saved: string | null = null,
+): MediaItem {
   const variant = media.kind === "video" ? "portada" : size === "thumb" ? "miniatura" : "imagen";
   return {
     id: media.id,
     kind: media.kind,
-    source: { uri: planMediaUri(planId, media.id, variant) },
+    source: {
+      uri: size === "thumb" && saved !== null ? saved : planMediaUri(planId, media.id, variant),
+    },
     durationSeconds: media.durationSeconds,
   };
 }
