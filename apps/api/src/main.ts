@@ -13,7 +13,7 @@ import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/per
 import { DrizzleTripRepository } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzleBookingRepository } from "./modules/cartera/index.js";
-import { DrizzlePhotoRepository } from "./modules/medios/index.js";
+import { DrizzlePendingDeletions, DrizzlePhotoRepository } from "./modules/medios/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import {
   DrizzleExpenseRepository,
@@ -201,6 +201,7 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           }),
           timeZones: new LocalTimeZoneLookup(),
           fileStorage: new R2FileStorage(filesBucket),
+          pendingDeletions: new DrizzlePendingDeletions(database.db),
           bookingRepository: new DrizzleBookingRepository(database.db),
           photoRepository: new DrizzlePhotoRepository(database.db),
         });

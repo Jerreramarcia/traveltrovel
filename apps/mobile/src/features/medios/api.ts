@@ -1,6 +1,6 @@
 import type { paths } from "@app/contracts/client";
 import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
-import { guarded } from "../../lib/apiResult";
+import { acceptIfAlreadyDone, guarded } from "../../lib/apiResult";
 import { localFilePart } from "../../lib/localFilePart";
 
 // Llamadas del álbum de fotos de un viaje. Ninguna lanza: devuelven `ApiResult`. Nunca se registra
@@ -80,8 +80,8 @@ export function photoForm(upload: PhotoUploadInput): FormData {
  * Sube una foto (`multipart/form-data`) con su `id` del cliente: repetirla no la duplica.
  * 413 `FILE_TOO_LARGE`, 415 `UNSUPPORTED_FILE_TYPE`, 422 `TOO_MANY_PHOTOS` o `PHOTO_HAS_METADATA`.
  */
-export const uploadPhoto = async (tripId: string, upload: PhotoUploadInput) =>
-  await guarded(
+export const uploadPhoto = async (tripId: string, upload: PhotoUploadInput) => {
+  const uploaded = await guarded(
     async () =>
       // El cliente manda el `FormData` tal cual: el tipo generado describe sus campos. Por el
       // cliente de subidas, con su propio plazo.
@@ -90,6 +90,31 @@ export const uploadPhoto = async (tripId: string, upload: PhotoUploadInput) =>
         body: photoForm(upload) as unknown as PhotoUploadBody,
       }),
   );
+  // 409 `ID_CONFLICT`: si la foto ya está en el álbum, tuya y con las mismas medidas, llegó.
+  return await acceptIfAlreadyDone(uploaded, async () => {
+    const stored = await findPhoto(tripId, upload.id);
+    return stored !== null &&
+      stored.mine &&
+      stored.width === upload.width &&
+      stored.height === upload.height &&
+      stored.takenAt === upload.takenAt
+      ? stored
+      : null;
+  });
+};
+
+/** Busca una foto en el álbum, página a página (un viaje tiene como mucho 1.000). */
+async function findPhoto(tripId: string, photoId: string): Promise<Photo | null> {
+  let cursor: string | null = null;
+  do {
+    const page = await listPhotos(tripId, cursor);
+    if (!page.ok) return null;
+    const found = page.data.photos.find((photo) => photo.id === photoId);
+    if (found !== undefined) return found;
+    cursor = page.data.nextCursor;
+  } while (cursor !== null);
+  return null;
+}
 
 /** Recoloca una foto (día y parada). */
 export const updatePhoto = async (tripId: string, photoId: string, body: PhotoPlacement) =>

@@ -22,6 +22,7 @@ import { ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, TextAction } from "../../ui";
 import { useGoBack } from "../../navigation/useGoBack";
 import { StateScreen } from "../sistema";
+import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import type { Stop, Trip } from "./api";
 import { formatDuration, formatStopTime, formatTravel } from "./format";
 import { DayTabs } from "./ItineraryParts";
@@ -87,6 +88,8 @@ function StopDetails({
   const [error, setError] = useState<"open" | "move" | "delete" | null>(null);
   const refreshControl = useTripRefreshControl();
   const editable = canEditPlan(trip);
+  // Editar, eliminar y abrir el mapa necesitan red: sin ella se ven apagados y dicen por qué.
+  const online = useIsOnline();
 
   const time = formatStopTime(stop.startTime, stop.durationMinutes);
   const lines = [
@@ -211,6 +214,8 @@ function StopDetails({
                   <NativeText style={styles.question}>{t("viajes.stop.deleteQuestion")}</NativeText>
                   <Button
                     label={t("viajes.stop.deleteConfirm")}
+                    disabled={!online}
+                    {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
                     onPress={() => {
                       void confirmDelete();
                     }}
@@ -226,6 +231,8 @@ function StopDetails({
                 <Button
                   label={t("viajes.stop.delete")}
                   variant="secondary"
+                  disabled={!online}
+                  {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
                   onPress={() => {
                     setConfirming(true);
                   }}
@@ -243,6 +250,8 @@ function StopDetails({
               <Button
                 label={t("viajes.stop.edit")}
                 variant="secondary"
+                disabled={!online}
+                {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
                 onPress={() => {
                   setEditing(true);
                 }}
@@ -250,7 +259,13 @@ function StopDetails({
             </View>
           ) : null}
           <View style={styles.footerMain}>
-            <Button label={t("viajes.stop.openInMaps")} onPress={open} />
+            <Button
+              label={t("viajes.stop.openInMaps")}
+              disabled={!online}
+              {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
+              onPress={open}
+            />
+            <NeedsNetwork />
           </View>
         </View>
       )}

@@ -11,6 +11,7 @@ import {
   radius,
   spacing,
   typography,
+  opacity,
 } from "./tokens";
 
 export type ButtonProps = {
@@ -122,7 +123,7 @@ export const styles = StyleSheet.create({
     borderWidth: borderWidth.thin,
   },
   compact: { minHeight: controlHeight.compact, paddingHorizontal: spacing.md2 },
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: opacity.disabled },
   content: {
     flexDirection: "row",
     alignItems: "center",

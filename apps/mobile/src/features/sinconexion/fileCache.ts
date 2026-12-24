@@ -73,6 +73,16 @@ export const fileCache = {
     }
   },
 
+  /** Cuentas con ficheros guardados en este móvil. */
+  accountIds(): string[] {
+    try {
+      const dir = new Directory(Paths.document, "files");
+      return dir.exists ? dir.list().map((entry) => entry.name) : [];
+    } catch {
+      return [];
+    }
+  },
+
   /** Ids de los viajes con ficheros guardados. */
   tripIds(profileId: string): string[] {
     try {

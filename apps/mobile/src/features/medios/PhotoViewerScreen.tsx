@@ -1,4 +1,13 @@
-import { Button, colors, Icon, iconSize, spacing, typography } from "@app/ui";
+import {
+  Button,
+  colors,
+  Icon,
+  iconSize,
+  opacity,
+  spacing,
+  typography,
+  controlHeight,
+} from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,6 +23,7 @@ import {
 } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
 import { StateScreen } from "../sistema";
+import { useIsOnline } from "../sinconexion";
 import { type Trip, WithTrip } from "../viajes";
 import { buildAlbum } from "./album";
 import type { Photo } from "./api";
@@ -25,6 +35,9 @@ import { useDeletePhoto, usePhotos } from "./usePhotos";
 const VIEWER_BACKGROUND = "#0B1714";
 const ON_DARK_SOFT = "rgba(255,255,255,.14)";
 const DOT_DIM = "rgba(255,255,255,.4)";
+/** Medidas de los puntos de posición: el actual es alargado. */
+const DOT_SIZE = spacing.xs2;
+const DOT_ACTIVE_WIDTH = 18;
 /** Puntos de posición que se ven a la vez. */
 const DOTS = 5;
 
@@ -91,6 +104,8 @@ function Pager({
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Borrar necesita red: sin ella el botón se ve apagado y dice por qué.
+  const online = useIsOnline();
   const current = order[Math.min(index, order.length - 1)] as Photo;
   const stop =
     current.stopId === null
@@ -133,6 +148,7 @@ function Pager({
           <RoundButton
             icon="trash"
             label={t("medios.viewer.delete")}
+            disabled={!online}
             onPress={() => {
               setConfirming(true);
             }}
@@ -235,18 +251,25 @@ function Slide({ trip, photo, width }: { trip: Trip; photo: Photo; width: number
 function RoundButton({
   icon,
   label,
+  disabled = false,
   onPress,
 }: {
   icon: "close" | "trash";
   label: string;
+  /** Sin red el botón se ve apagado y dice por qué («Necesita conexión»). */
+  disabled?: boolean;
   onPress: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      {...(disabled ? { accessibilityHint: t("sinconexion.needsNetwork") } : {})}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={styles.round}
+      style={[styles.round, disabled && styles.roundDisabled]}
     >
       <Icon name={icon} size={iconSize.back} color={colors.white} />
     </Pressable>
@@ -265,30 +288,36 @@ const styles = StyleSheet.create({
   },
   position: { ...typography.caption, flex: 1, color: colors.onDarkMuted },
   round: {
-    width: 44,
-    minHeight: 44,
-    borderRadius: 22,
+    width: controlHeight.min,
+    minHeight: controlHeight.min,
+    borderRadius: controlHeight.min / 2,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: ON_DARK_SOFT,
   },
+  roundDisabled: { opacity: opacity.disabled },
   pager: { flex: 1 },
   slide: { flex: 1 },
   info: { gap: spacing.xs, paddingHorizontal: spacing.lg3, paddingTop: spacing.lg3 },
   title: { ...typography.headline, color: colors.white },
   author: { ...typography.bodySmall, color: colors.onDarkMuted, marginBottom: spacing.sm },
   dots: { flexDirection: "row", justifyContent: "center", gap: spacing.xs2 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: DOT_DIM },
-  dotActive: { width: 18, backgroundColor: colors.white },
+  dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: DOT_SIZE / 2, backgroundColor: DOT_DIM },
+  dotActive: { width: DOT_ACTIVE_WIDTH, backgroundColor: colors.white },
   bottom: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    minHeight: 44,
+    minHeight: controlHeight.min,
     paddingHorizontal: spacing.lg3,
     paddingTop: spacing.md,
     paddingBottom: spacing.xl,
   },
-  viewPlace: { flexDirection: "row", alignItems: "center", gap: spacing.xs2, minHeight: 44 },
+  viewPlace: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs2,
+    minHeight: controlHeight.min,
+  },
   viewPlaceText: { ...typography.label, color: colors.white },
   confirm: {
     gap: spacing.sm,

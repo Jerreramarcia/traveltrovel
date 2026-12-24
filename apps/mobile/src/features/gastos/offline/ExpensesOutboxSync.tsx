@@ -2,11 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import { useIsOnline } from "../../sinconexion";
+import { cancelResume, scheduleResume } from "./resumeSync";
 import { syncOutbox } from "./syncOutbox";
 import { useProfileId } from "./useOutbox";
-
-/** Espera tras un 429 sin `Retry-After`: el periodo del límite de la API. */
-export const RATE_LIMIT_WAIT_S = 60;
 
 /**
  * Envía la cola de cambios de gastos y pagos de la cuenta con sesión: al abrir la app con red, al
@@ -21,14 +19,12 @@ export function ExpensesOutboxSync() {
   useEffect(() => {
     if (profileId === null || !online) return;
     let active = true;
-    let resume: ReturnType<typeof setTimeout> | undefined;
     const sync = () => {
       void syncOutbox(profileId, { queryClient, isActive: () => active, onRateLimited });
     };
     function onRateLimited(retryAfter: number | undefined) {
-      if (!active) return;
-      clearTimeout(resume);
-      resume = setTimeout(sync, (retryAfter ?? RATE_LIMIT_WAIT_S) * 1000);
+      if (!active || profileId === null) return;
+      scheduleResume(profileId, queryClient, retryAfter);
     }
     sync();
     const subscription = AppState.addEventListener("change", (state) => {
@@ -36,7 +32,7 @@ export function ExpensesOutboxSync() {
     });
     return () => {
       active = false;
-      clearTimeout(resume);
+      cancelResume();
       subscription.remove();
     };
   }, [profileId, online, queryClient]);

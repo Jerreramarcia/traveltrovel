@@ -18,6 +18,7 @@ import {
   PERSISTED_ROOTS,
 } from "./persistence";
 import { type OfflineSources, prefetchOfflineTrips } from "./prefetch";
+import { purgeStaleAccounts } from "./staleAccounts";
 
 /**
  * Caché guardada en el móvil por cuenta. Va dentro del `QueryClientProvider` y del
@@ -66,6 +67,8 @@ export function OfflineProvider({
 
   useEffect(() => {
     if (status === "loading") return;
+    // Al arrancar (y al cambiar de cuenta): se borran los datos de las cuentas que no vuelven.
+    if (previous.current === null) void purgeStaleAccounts(profileId);
     const before = previous.current;
     previous.current = profileId;
     if (before !== null && before !== profileId) {

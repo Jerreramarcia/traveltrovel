@@ -474,7 +474,7 @@ describe("ExpenseFormScreen · offline and conflicts", () => {
   });
 
   it("a 408 or 5xx while saving may have arrived: it goes to the queue as sent (attempted)", async () => {
-    serve({ [`POST ${base}/gastos`]: () => apiError(502, "BAD_GATEWAY") });
+    const calls = serve({ [`POST ${base}/gastos`]: () => apiError(502, "BAD_GATEWAY") });
     await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
     await fill("10,00");
     await fireEvent.press(save());
@@ -484,6 +484,10 @@ describe("ExpenseFormScreen · offline and conflicts", () => {
     expect(await outboxOf()).toMatchObject([
       { kind: "createExpense", status: "pending", attempted: true },
     ]);
+    // Con red, la cola no se queda esperando: se lanza la sincronización (reenvío del mismo gasto).
+    await waitFor(() => {
+      expect(calls.filter((call) => call.key === `POST ${base}/gastos`).length).toBeGreaterThan(1);
+    });
   });
 
   it("saving again by hand after an error sends the same expense id (no repeated expense)", async () => {

@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
+import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply, type RecordedCall } from "../../lib/testing";
 import { openInMaps } from "./openInMaps";
 import { pullToRefresh, renderApp, stopFixture, TRIP_ID, tripWithStops } from "./testing";
@@ -30,8 +31,9 @@ jest.mock("expo-router", () => ({
   },
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await setNetwork({ online: true });
 });
 
 const STOP = "0190a000-0000-7000-8000-0000000000a1";
@@ -87,6 +89,20 @@ describe("StopCardScreen", () => {
       lat: 34.9671,
       lng: 135.7727,
     });
+  });
+
+  it("offline, Editar parada, Eliminar parada and Abrir en Mapas are disabled with their reason", async () => {
+    installFakeApi({ [tripRoute]: () => reply(200, trip()) });
+    await setNetwork({ online: false });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    for (const name of ["Editar parada", "Eliminar parada", "Abrir en Mapas"]) {
+      const button = await screen.findByRole("button", { name });
+      expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+      expect(button.props.accessibilityHint).toBe("Necesita conexión");
+      await fireEvent.press(button);
+    }
+    expect(openInMaps).not.toHaveBeenCalled();
+    expect(screen.queryByText("¿Eliminar esta parada?")).toBeNull();
   });
 
   it("edits only what changed", async () => {

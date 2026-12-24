@@ -30,3 +30,12 @@ export const photos = medios.table(
     index("photos_uploaded_by_idx").on(t.uploadedBy),
   ],
 );
+
+/**
+ * Claves de R2 cuyo borrado falló tras los reintentos: el siguiente borrado las barre (sin cron).
+ * Solo claves; no guardan nada del contenido.
+ */
+export const pendingDeletions = medios.table("pending_deletions", {
+  key: text("key").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

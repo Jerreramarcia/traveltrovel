@@ -40,6 +40,20 @@ function toResult<T>(raw: Raw<T>): ApiResult<T> {
   };
 }
 
+/**
+ * Un reintento que recibe 409 `ID_CONFLICT` puede ser un envío que sí llegó y cuya respuesta se
+ * perdió. `confirm` pide al servidor lo que hay (con `GET`) y devuelve el dato si coincide con lo
+ * que se mandó, o `null` si no coincide o no se pudo comprobar: entonces el error queda como está.
+ */
+export async function acceptIfAlreadyDone<T>(
+  result: ApiResult<T>,
+  confirm: () => Promise<T | null>,
+): Promise<ApiResult<T>> {
+  if (result.ok || result.status !== 409 || result.code !== "ID_CONFLICT") return result;
+  const stored = await confirm();
+  return stored === null ? result : { ok: true, data: stored };
+}
+
 export async function guarded<T>(run: () => Promise<Raw<T>>): Promise<ApiResult<T>> {
   try {
     return toResult(await run());

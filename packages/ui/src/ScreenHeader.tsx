@@ -11,6 +11,7 @@ import {
   radius,
   spacing,
   typography,
+  opacity,
 } from "./tokens";
 
 export type ScreenHeaderProps = {
@@ -107,7 +108,7 @@ export const styles = StyleSheet.create({
     gap: spacing.xs2,
   },
   actionFilled: { backgroundColor: colors.text },
-  actionDisabled: { opacity: 0.5 },
+  actionDisabled: { opacity: opacity.disabled },
   actionLabel: { ...typography.labelSmall, color: colors.text },
   actionLabelFilled: { color: colors.white },
 });

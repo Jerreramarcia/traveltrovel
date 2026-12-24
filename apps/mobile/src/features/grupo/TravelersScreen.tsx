@@ -10,6 +10,7 @@ import {
   radius,
   spacing,
   typography,
+  opacity,
 } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -597,7 +598,7 @@ const styles = StyleSheet.create({
   pillOutline: { borderWidth: borderWidth.strong, borderColor: colors.text },
   pillFilled: { backgroundColor: colors.text },
   pillLabel: { ...typography.labelSmall },
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: opacity.disabled },
   personRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   personField: {
     flex: 1,

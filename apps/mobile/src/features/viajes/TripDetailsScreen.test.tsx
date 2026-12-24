@@ -56,6 +56,19 @@ describe("TripDetailsScreen", () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
+  it("offline, Archivar y Eliminar viaje are disabled with their reason", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture()) });
+    await setNetwork({ online: false });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
+    for (const name of [/Archivar viaje/, /Eliminar viaje/]) {
+      const row = await screen.findByRole("button", { name });
+      expect(row.props.accessibilityState).toMatchObject({ disabled: true });
+      expect(row.props.accessibilityHint).toBe("Necesita conexión");
+      await fireEvent.press(row);
+    }
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
   it("offers «Reabrir viaje» instead of Archivar when it is archived", async () => {
     installFakeApi({
       [trip]: () => reply(200, tripFixture({ archived: true })),

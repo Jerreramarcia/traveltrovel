@@ -6,7 +6,12 @@ import {
   type TripMembership,
   type TripRepository,
 } from "../../viajes/index.js";
-import type { MemberLeft, OrganizerChanged, RoleChanged } from "../domain/events.js";
+import type {
+  GuestClaimUndone,
+  MemberLeft,
+  OrganizerChanged,
+  RoleChanged,
+} from "../domain/events.js";
 import type { Invitation } from "../domain/invitation.js";
 import type { Participant, ParticipantRole } from "../domain/participant.js";
 import type { GroupRepository } from "./group-repository.js";
@@ -184,10 +189,10 @@ export async function undoGuestClaim(
   tripId: string,
   participantId: string,
 ): Promise<TravelerView> {
-  await access(deps, profileId, tripId, "manage");
+  const { trip } = await access(deps, profileId, tripId, "manage");
   const now = deps.now();
   const id = deps.newId();
-  return await deps.repo.withTransaction(async (repo) => {
+  const { view, memberProfileId } = await deps.repo.withTransaction(async (repo) => {
     const claimed = await repo.findParticipant(participantId);
     if (!claimed || claimed.tripId !== tripId || claimed.claimedFromName === null) {
       throw notFound();
@@ -207,8 +212,19 @@ export async function undoGuestClaim(
     });
     const restored = await repo.findParticipant(claimed.id);
     if (!restored) throw notFound();
-    return travelerOf(restored, profileId, true);
+    return { view: travelerOf(restored, profileId, true), memberProfileId: claimed.profileId };
   });
+  // Tras confirmar: `cartera` borra las reservas privadas de la cuenta en este viaje.
+  const undone: GuestClaimUndone = {
+    type: "grupo.GuestClaimUndone",
+    occurredAt: now,
+    tripId,
+    tripName: trip.name,
+    actorProfileId: profileId,
+    memberProfileId,
+  };
+  await deps.events.publish(undone);
+  return view;
 }
 
 /** Cambia el rol de un miembro con cuenta entre `traveler`, `spender` y `viewer`. Solo el organizador. */

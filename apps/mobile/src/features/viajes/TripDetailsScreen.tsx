@@ -8,6 +8,7 @@ import {
   spacing,
   TripCard,
   typography,
+  opacity,
 } from "@app/ui";
 import { useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
@@ -106,6 +107,7 @@ function Details({
               icon="download"
               title={t("viajes.details.reopen")}
               body={t("viajes.details.reopenBody")}
+              disabled={!online}
               onPress={() => {
                 setError(null);
                 void reopen().then((result) => {
@@ -118,6 +120,7 @@ function Details({
               icon="download"
               title={t("viajes.details.archive")}
               body={t("viajes.details.archiveBody")}
+              disabled={!online}
               onPress={() => {
                 router.push(`${base}/archivar`);
               }}
@@ -135,6 +138,7 @@ function Details({
             icon="trash"
             title={t("viajes.details.delete")}
             body={t("viajes.details.deleteBody")}
+            disabled={!online}
             onPress={() => {
               router.push(`${base}/eliminar`);
             }}
@@ -160,6 +164,7 @@ export function DetailRow({
   body,
   danger = false,
   chevron = false,
+  disabled = false,
   onPress,
 }: {
   icon: IconName;
@@ -167,16 +172,29 @@ export function DetailRow({
   body: string;
   danger?: boolean;
   chevron?: boolean;
+  /** Sin red la fila se ve apagada y dice por qué («Necesita conexión»). */
+  disabled?: boolean;
   /** Sin `onPress` la fila solo informa («Solo ver» no edita las fechas). */
   onPress?: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Pressable
       {...(onPress === undefined
         ? { accessible: true, accessibilityLabel: `${title}, ${body}` }
-        : { accessibilityRole: "button", accessibilityLabel: `${title}, ${body}`, onPress })}
-      disabled={onPress === undefined}
-      style={[styles.row, (chevron || onPress === undefined) && styles.rowCompact]}
+        : {
+            accessibilityRole: "button",
+            accessibilityLabel: `${title}, ${body}`,
+            accessibilityState: { disabled },
+            ...(disabled ? { accessibilityHint: t("sinconexion.needsNetwork") } : {}),
+            onPress,
+          })}
+      disabled={onPress === undefined || disabled}
+      style={[
+        styles.row,
+        (chevron || onPress === undefined) && styles.rowCompact,
+        disabled && styles.rowDisabled,
+      ]}
     >
       <Icon
         name={icon}
@@ -210,6 +228,7 @@ const styles = StyleSheet.create({
     minHeight: controlHeight.row,
   },
   rowCompact: { minHeight: controlHeight.min },
+  rowDisabled: { opacity: opacity.disabled },
   texts: { flex: 1, minWidth: 0 },
   title: { ...typography.rowTitle, color: colors.text },
   titleDanger: { color: colors.danger },

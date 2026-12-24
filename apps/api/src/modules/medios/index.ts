@@ -12,3 +12,5 @@ export {
 } from "./http/routes.js";
 export { InMemoryPhotoRepository } from "./infrastructure/in-memory-photo-repository.js";
 export { DrizzlePhotoRepository } from "./infrastructure/drizzle-photo-repository.js";
+export { DrizzlePendingDeletions } from "./infrastructure/drizzle-pending-deletions.js";
+export { InMemoryPendingDeletions } from "./infrastructure/in-memory-pending-deletions.js";

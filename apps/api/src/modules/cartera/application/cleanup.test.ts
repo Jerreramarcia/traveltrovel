@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { bookingInput, PDF, setupCartera, TRIP_ID } from "../testing/use-case-setup.js";
 import { uploadBookingFile } from "./booking-files.js";
 import { createBooking, getBooking, listBookings } from "./booking-use-cases.js";
-import { createCarteraCleanup, handleAccountDeleted, handleMemberLeft } from "./cleanup.js";
+import {
+  createCarteraCleanup,
+  handleAccountDeleted,
+  handleGuestClaimUndone,
+  handleMemberLeft,
+} from "./cleanup.js";
 
 const pdf = { bytes: PDF, contentType: "application/pdf" as const };
 
@@ -32,6 +37,27 @@ describe("handleMemberLeft", () => {
     );
     members.leave(TRIP_ID, tom);
     await handleMemberLeft({ repo, storage }, { tripId: TRIP_ID, actorProfileId: tom });
+    expect(await repo.findBooking(priv.id)).toBeNull();
+    expect(storage.keys()).toEqual([]);
+    expect((await listBookings(deps, ana, TRIP_ID)).map((b) => b.id).sort()).toEqual(
+      [group.id, anaPriv.id].sort(),
+    );
+  });
+});
+
+describe("handleGuestClaimUndone", () => {
+  it("borra las privadas de esa cuenta en ese viaje (con ficheros), como al salir, y deja las del grupo", async () => {
+    const { deps, ana, tom, repo, storage } = setupCartera();
+    const priv = await createBooking(deps, tom, TRIP_ID, bookingInput({ visibility: "private" }));
+    await uploadBookingFile(deps, tom, TRIP_ID, priv.id, pdf);
+    const group = await createBooking(deps, tom, TRIP_ID, bookingInput({ title: "Hotel" }));
+    const anaPriv = await createBooking(
+      deps,
+      ana,
+      TRIP_ID,
+      bookingInput({ visibility: "private" }),
+    );
+    await handleGuestClaimUndone({ repo, storage }, { tripId: TRIP_ID, memberProfileId: tom });
     expect(await repo.findBooking(priv.id)).toBeNull();
     expect(storage.keys()).toEqual([]);
     expect((await listBookings(deps, ana, TRIP_ID)).map((b) => b.id).sort()).toEqual(

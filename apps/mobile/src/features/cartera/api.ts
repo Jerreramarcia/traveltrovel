@@ -1,6 +1,6 @@
 import type { paths } from "@app/contracts/client";
 import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
-import { guarded } from "../../lib/apiResult";
+import { acceptIfAlreadyDone, guarded } from "../../lib/apiResult";
 import { localFilePart } from "../../lib/localFilePart";
 
 // Llamadas de la Cartera de un viaje. Ninguna lanza: devuelven `ApiResult`. Nunca se registra lo
@@ -44,9 +44,24 @@ export const listBookings = async (tripId: string) =>
 export const getBooking = async (tripId: string, bookingId: string) =>
   await guarded(async () => await getApiClient().GET(ONE, bookingParams(tripId, bookingId)));
 
-/** Con `id` del cliente: repetir el mismo envío devuelve la misma reserva (201). */
-export const createBooking = async (tripId: string, body: BookingInput) =>
-  await guarded(async () => await getApiClient().POST(LIST, { ...tripParams(tripId), body }));
+/**
+ * Con `id` del cliente: repetir el mismo envío devuelve la misma reserva (201). Si el servidor
+ * contesta 409 `ID_CONFLICT` pero la reserva que tiene es la que se mandó, cuenta como hecho.
+ */
+export const createBooking = async (tripId: string, body: BookingInput) => {
+  const created = await guarded(
+    async () => await getApiClient().POST(LIST, { ...tripParams(tripId), body }),
+  );
+  return await acceptIfAlreadyDone(created, async () => {
+    if (body.id === undefined) return null;
+    const stored = await getBooking(tripId, body.id);
+    if (!stored.ok || !stored.data.mine) return null;
+    const same = (Object.keys(body) as (keyof BookingInput)[]).every(
+      (key) => JSON.stringify(body[key]) === JSON.stringify(stored.data[key]),
+    );
+    return same ? stored.data : null;
+  });
+};
 
 export const updateBooking = async (tripId: string, bookingId: string, body: BookingFields) =>
   await guarded(
@@ -63,6 +78,23 @@ export const deleteBooking = async (tripId: string, bookingId: string) =>
  * 413 `FILE_TOO_LARGE`, 415 `UNSUPPORTED_FILE_TYPE`, 422 `TOO_MANY_FILES`.
  */
 export const uploadBookingFile = async (
+  tripId: string,
+  bookingId: string,
+  fileId: string,
+  file: LocalFile,
+) => {
+  const uploaded = await sendBookingFile(tripId, bookingId, fileId, file);
+  // 409 `ID_CONFLICT`: si el fichero ya está en la reserva con ese tipo, el envío anterior llegó.
+  return await acceptIfAlreadyDone(uploaded, async () => {
+    const stored = await getBooking(tripId, bookingId);
+    const there =
+      stored.ok &&
+      stored.data.files.some((item) => item.id === fileId && item.contentType === file.type);
+    return stored.ok && there ? stored.data : null;
+  });
+};
+
+const sendBookingFile = async (
   tripId: string,
   bookingId: string,
   fileId: string,

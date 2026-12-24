@@ -2,7 +2,7 @@ import { Pressable, StyleSheet } from "react-native";
 import { hitSlopTo44 } from "./hitSlop";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
-import { borderWidth, colors, controlHeight, iconSize } from "./tokens";
+import { borderWidth, colors, controlHeight, iconSize, opacity } from "./tokens";
 
 export type CircleIconButtonProps = {
   icon: IconName;
@@ -57,5 +57,5 @@ export function CircleIconButton({
 const styles = StyleSheet.create({
   base: { backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
   surface: { borderColor: colors.border, borderWidth: borderWidth.thin },
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: opacity.disabled },
 });

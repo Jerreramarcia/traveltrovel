@@ -1,7 +1,7 @@
 import { getApiClient, getUploadClient } from "../../lib/api";
-import { installFakeApi, reply } from "../../lib/testing";
-import { deleteBookingFile, uploadBookingFile } from "./api";
-import { FLIGHT_ID, IMAGE_FILE_ID, TRIP_ID } from "./testing";
+import { apiError, installFakeApi, reply } from "../../lib/testing";
+import { createBooking, deleteBookingFile, uploadBookingFile } from "./api";
+import { bookingFixture, FLIGHT_ID, IMAGE_FILE_ID, TRIP_ID } from "./testing";
 
 jest.mock("../../lib/api");
 
@@ -47,5 +47,85 @@ describe("booking files", () => {
     await deleteBookingFile(TRIP_ID, FLIGHT_ID, IMAGE_FILE_ID);
     expect(getApiClient).toHaveBeenCalledTimes(1);
     expect(getUploadClient).not.toHaveBeenCalled();
+  });
+});
+
+const list = `/v1/viajes/${TRIP_ID}/reservas`;
+const input = (() => {
+  const { id, kind, title, startDate, startTime, endDate, endTime } = bookingFixture();
+  const { locator, notes, price, code, visibility } = bookingFixture();
+  return {
+    id,
+    kind,
+    title,
+    startDate,
+    startTime,
+    endDate,
+    endTime,
+    locator,
+    notes,
+    price,
+    code,
+    visibility,
+  };
+})();
+const pdf = { uri: "file:///billete.pdf", name: "billete.pdf", type: "application/pdf" } as const;
+
+describe("409 ID_CONFLICT al reintentar", () => {
+  it("una reserva que ya está en el servidor con lo mismo se da por hecha", async () => {
+    const stored = bookingFixture();
+    installFakeApi({
+      [`POST ${list}`]: () => apiError(409, "ID_CONFLICT"),
+      [`GET ${list}/${FLIGHT_ID}`]: () => reply(200, stored),
+    });
+    expect(await createBooking(TRIP_ID, input)).toEqual({ ok: true, data: stored });
+  });
+
+  it("una reserva con otro contenido sigue siendo el error", async () => {
+    installFakeApi({
+      [`POST ${list}`]: () => apiError(409, "ID_CONFLICT"),
+      [`GET ${list}/${FLIGHT_ID}`]: () => reply(200, bookingFixture({ title: "Otra cosa" })),
+    });
+    expect(await createBooking(TRIP_ID, input)).toEqual({
+      ok: false,
+      status: 409,
+      code: "ID_CONFLICT",
+    });
+  });
+
+  it("si no se puede comprobar (la reserva no se ve), sigue siendo el error", async () => {
+    installFakeApi({ [`POST ${list}`]: () => apiError(409, "ID_CONFLICT") });
+    expect(await createBooking(TRIP_ID, input)).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it("un fichero que ya está en la reserva con su tipo se da por hecho", async () => {
+    const stored = bookingFixture({
+      files: [{ id: IMAGE_FILE_ID, contentType: "application/pdf", size: 10, position: 0 }],
+    });
+    installFakeApi({
+      [`POST ${list}/${FLIGHT_ID}/ficheros`]: () => apiError(409, "ID_CONFLICT"),
+      [`GET ${list}/${FLIGHT_ID}`]: () => reply(200, stored),
+    });
+    expect(await uploadBookingFile(TRIP_ID, FLIGHT_ID, IMAGE_FILE_ID, pdf)).toEqual({
+      ok: true,
+      data: stored,
+    });
+  });
+
+  it("un fichero con otro tipo, o que no está, sigue siendo el error", async () => {
+    installFakeApi({
+      [`POST ${list}/${FLIGHT_ID}/ficheros`]: () => apiError(409, "ID_CONFLICT"),
+      [`GET ${list}/${FLIGHT_ID}`]: () =>
+        reply(
+          200,
+          bookingFixture({
+            files: [{ id: IMAGE_FILE_ID, contentType: "image/png", size: 10, position: 0 }],
+          }),
+        ),
+    });
+    expect(await uploadBookingFile(TRIP_ID, FLIGHT_ID, IMAGE_FILE_ID, pdf)).toMatchObject({
+      ok: false,
+      status: 409,
+    });
   });
 });

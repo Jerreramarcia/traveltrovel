@@ -4,6 +4,7 @@ import {
   colors,
   controlHeight,
   hitSlopTo44,
+  opacity,
   radius,
   spacing,
   typography,
@@ -119,6 +120,8 @@ function AlbumView({ trip, album }: { trip: Trip; album: Album }) {
   const { t } = useTranslation();
   const router = useRouter();
   const [placing, setPlacing] = useState(false);
+  // Colocar una foto necesita red.
+  const online = useIsOnline();
   const numberOf = (photo: Photo) => album.order.indexOf(photo) + 1;
   const open = (photo: Photo) => {
     router.push(`/viajes/${trip.id}/fotos/${photo.id}`);
@@ -201,11 +204,14 @@ function AlbumView({ trip, album }: { trip: Trip; album: Album }) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("medios.album.place")}
+                {...(online ? {} : { accessibilityHint: t("sinconexion.needsNetwork") })}
+                accessibilityState={{ disabled: !online }}
+                disabled={!online}
                 onPress={() => {
                   setPlacing(true);
                 }}
                 hitSlop={hitSlopTo44(controlHeight.compact)}
-                style={styles.placeButton}
+                style={[styles.placeButton, !online && styles.placeDisabled]}
               >
                 <NativeText style={styles.placeText}>{t("medios.album.place")}</NativeText>
               </Pressable>
@@ -448,6 +454,7 @@ const styles = StyleSheet.create({
   unplacedTitle: { ...typography.label, color: colors.danger },
   unplacedRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   unplacedTiles: { flex: 1 },
+  placeDisabled: { opacity: opacity.disabled },
   placeButton: {
     minHeight: controlHeight.compact,
     justifyContent: "center",

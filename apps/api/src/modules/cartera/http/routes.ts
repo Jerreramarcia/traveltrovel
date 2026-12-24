@@ -37,9 +37,11 @@ import {
 } from "../application/booking-use-cases.js";
 import {
   handleAccountDeleted,
+  handleGuestClaimUndone,
   handleMemberLeft,
   type AccountDeletedEvent,
   type CarteraCleanup,
+  type GuestClaimUndoneEvent,
   type MemberLeftEvent,
   type TripDeletedEvent,
 } from "../application/cleanup.js";
@@ -98,7 +100,9 @@ export function registerCarteraRoutes(app: OpenAPIHono, deps: CarteraRoutesDeps)
   registerBookingExport(deps.dataExport, { repo: deps.repo });
 
   // El bus es síncrono y un error convertiría en un 500 una escritura ya confirmada.
-  const safely = <E extends TripDeletedEvent | AccountDeletedEvent | MemberLeftEvent>(
+  const safely = <
+    E extends TripDeletedEvent | AccountDeletedEvent | MemberLeftEvent | GuestClaimUndoneEvent,
+  >(
     type: E["type"],
     handle: (e: E) => Promise<void>,
   ) => {
@@ -117,6 +121,9 @@ export function registerCarteraRoutes(app: OpenAPIHono, deps: CarteraRoutesDeps)
     handleAccountDeleted(cleanupDeps, e),
   );
   safely<MemberLeftEvent>("grupo.MemberLeft", (e) => handleMemberLeft(cleanupDeps, e));
+  safely<GuestClaimUndoneEvent>("grupo.GuestClaimUndone", (e) =>
+    handleGuestClaimUndone(cleanupDeps, e),
+  );
 
   const allowWrite = async (profileId: string) => {
     const policy = CARTERA_RATE_POLICIES.bookingWritePerProfile;

@@ -36,6 +36,7 @@ export {
   heroScrim,
   layout,
   iconSize,
+  opacity,
   radius,
   shadows,
   spacing,

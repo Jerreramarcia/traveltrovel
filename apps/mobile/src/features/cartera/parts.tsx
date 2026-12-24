@@ -1,4 +1,4 @@
-import { colors, Icon, type IconName, spacing, typography } from "@app/ui";
+import { colors, Icon, type IconName, spacing, typography, controlHeight } from "@app/ui";
 import type { TFunction } from "i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { useOfflineFile } from "../sinconexion";
@@ -75,8 +75,8 @@ export function useBookingFile(tripId: string, bookingId: string, file: BookingF
 
 const styles = StyleSheet.create({
   tile: {
-    width: 44,
-    minHeight: 44,
+    width: controlHeight.min,
+    minHeight: controlHeight.min,
     borderRadius: spacing.md,
     alignItems: "center",
     justifyContent: "center",

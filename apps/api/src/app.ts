@@ -55,7 +55,8 @@ import { uuidv7 } from "./platform/uuid.js";
 import type { Config } from "./platform/config.js";
 import { notFound, onError } from "./platform/errors.js";
 import type { EventBus } from "./platform/events.js";
-import type { FileStorage } from "./platform/file-storage.js";
+import type { FileStorage, PendingDeletions } from "./platform/file-storage.js";
+import { withDeleteRetry } from "./platform/retrying-file-storage.js";
 import type { RateLimiter } from "./platform/rate-limit.js";
 import { defaultHook } from "./platform/validation.js";
 import type { ErrorReporter, Logger } from "./platform/observability.js";
@@ -83,6 +84,8 @@ export type AppDeps = {
   receiptOcr: ReceiptOcr;
   /** Ficheros de reservas y fotos (R2). */
   fileStorage: FileStorage;
+  /** Claves de R2 cuyo borrado falló, para barrerlas en el siguiente borrado. */
+  pendingDeletions?: PendingDeletions;
   bookingRepository: BookingRepository;
   photoRepository: PhotoRepository;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
@@ -175,14 +178,12 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     newId,
     now,
   });
-  const carteraCleanup = createCarteraCleanup({
-    repo: deps.bookingRepository,
-    storage: deps.fileStorage,
+  // Los borrados de ficheros aguantan un fallo pasajero de R2 (3 intentos y, si no, se apuntan).
+  const storage = withDeleteRetry(deps.fileStorage, {
+    ...(deps.pendingDeletions ? { pending: deps.pendingDeletions } : {}),
   });
-  const mediosCleanup = createMediosCleanup({
-    repo: deps.photoRepository,
-    storage: deps.fileStorage,
-  });
+  const carteraCleanup = createCarteraCleanup({ repo: deps.bookingRepository, storage });
+  const mediosCleanup = createMediosCleanup({ repo: deps.photoRepository, storage });
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
     membership,
@@ -275,7 +276,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   registerCarteraRoutes(app, {
     repo: deps.bookingRepository,
     members: tripMembers,
-    storage: deps.fileStorage,
+    storage,
     cleanup: carteraCleanup,
     events: deps.events,
     dataExport,
@@ -299,7 +300,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   registerMediosRoutes(app, {
     repo: deps.photoRepository,
     members: photoTripMembers,
-    storage: deps.fileStorage,
+    storage,
     cleanup: mediosCleanup,
     events: deps.events,
     dataExport,

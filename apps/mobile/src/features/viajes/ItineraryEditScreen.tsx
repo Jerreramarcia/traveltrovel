@@ -8,6 +8,7 @@ import {
   ScreenHeader,
   spacing,
   typography,
+  opacity,
 } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -194,5 +195,5 @@ const styles = StyleSheet.create({
   },
   addLabel: { ...typography.label, color: colors.textBody },
   footer: { gap: spacing.xs2 },
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: opacity.disabled },
 });

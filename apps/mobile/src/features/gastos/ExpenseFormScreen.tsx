@@ -5,7 +5,16 @@ import {
   type Money,
   parseAmount,
 } from "@app/shared";
-import { borderWidth, Button, colors, Icon, radius, spacing, typography } from "@app/ui";
+import {
+  borderWidth,
+  Button,
+  colors,
+  Icon,
+  radius,
+  spacing,
+  typography,
+  controlHeight,
+} from "@app/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -563,7 +572,7 @@ const styles = StyleSheet.create({
   amountHint: { ...typography.caption, color: colors.textSecondary },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   chip: {
-    minHeight: 44,
+    minHeight: controlHeight.min,
     justifyContent: "center",
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,

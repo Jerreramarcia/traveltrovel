@@ -1,6 +1,6 @@
 import type { ImagePickerAsset } from "expo-image-picker";
 import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
-import { installFakeApi, reply } from "../../lib/testing";
+import { apiError, installFakeApi, reply } from "../../lib/testing";
 import { uploadPhoto } from "./api";
 import { photoFixture, PHOTO_A, STOP_FUSHIMI, TRIP_ID, tripFixture } from "./testing";
 import { pickedPhoto, uploadPickedPhoto } from "./upload";
@@ -162,5 +162,36 @@ describe("uploadPickedPhoto", () => {
     const result = await uploadPickedPhoto(tripFixture(), pickedPhoto(asset), PHOTO_A);
     expect(result.ok).toBe(false);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("409 ID_CONFLICT al reintentar una foto", () => {
+  const upload = {
+    id: PHOTO_A,
+    takenAt: "2030-10-14T10:00",
+    dayNumber: 1,
+    stopId: STOP_FUSHIMI,
+    width: 2048,
+    height: 1536,
+    image: "file:///image.jpg",
+    thumb: "file:///thumb.jpg",
+  };
+  const list = (photos: unknown[]) => () => reply(200, { photos, nextCursor: null });
+
+  it("si la foto ya está en el servidor con lo mismo, se da por hecha", async () => {
+    const stored = photoFixture({ mine: true });
+    installFakeApi({
+      [`POST ${base}/fotos`]: () => apiError(409, "ID_CONFLICT"),
+      [`GET ${base}/fotos`]: list([photoFixture({ id: "otra" }), stored]),
+    });
+    expect(await uploadPhoto(TRIP_ID, upload)).toEqual({ ok: true, data: stored });
+  });
+
+  it("si las medidas no coinciden o no es tuya, sigue siendo el error", async () => {
+    installFakeApi({
+      [`POST ${base}/fotos`]: () => apiError(409, "ID_CONFLICT"),
+      [`GET ${base}/fotos`]: list([photoFixture({ mine: true, width: 100 })]),
+    });
+    expect(await uploadPhoto(TRIP_ID, upload)).toMatchObject({ ok: false, status: 409 });
   });
 });

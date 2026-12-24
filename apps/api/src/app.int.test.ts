@@ -34,7 +34,7 @@ import { DrizzleTripRepository, type Stop } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import { DrizzleBookingRepository } from "./modules/cartera/index.js";
-import { DrizzlePhotoRepository } from "./modules/medios/index.js";
+import { DrizzlePendingDeletions, DrizzlePhotoRepository } from "./modules/medios/index.js";
 import {
   DrizzleExpenseRepository,
   InMemoryExchangeRates,
@@ -82,7 +82,14 @@ const receiptOcr = new InMemoryReceiptOcr({
   date: "2026-12-19",
 });
 // Compartido entre peticiones como R2: lo que una sube, otra lo descarga.
-const fileStorage = new InMemoryFileStorage();
+class FlakyFileStorage extends InMemoryFileStorage {
+  /** Con `true`, todo borrado falla, como un R2 caído. */
+  failDeletes = false;
+  override delete(key: string): Promise<void> {
+    return this.failDeletes ? Promise.reject(new Error("R2 caído")) : super.delete(key);
+  }
+}
+const fileStorage = new FlakyFileStorage();
 const createdProfiles: string[] = [];
 const createdTrips: string[] = [];
 let people = 0;
@@ -117,6 +124,7 @@ async function call(method: string, path: string, token?: string, body?: unknown
     receiptOcr,
     timeZones: new LocalTimeZoneLookup(),
     fileStorage,
+    pendingDeletions: new DrizzlePendingDeletions(database.db),
     bookingRepository: new DrizzleBookingRepository(database.db),
     photoRepository: new DrizzlePhotoRepository(database.db),
   });
@@ -413,7 +421,32 @@ describe("the app on one connection per request (max: 1)", () => {
       claimedFromName: "Pepa",
     });
 
+    // Tom tiene una reserva privada (y Ana una del grupo): al deshacer la unión, la privada se va.
+    const reserva = (title: string, visibility: string) => ({
+      kind: "lodging",
+      title,
+      startDate: "2027-10-14",
+      startTime: null,
+      endDate: null,
+      endTime: null,
+      locator: null,
+      notes: null,
+      price: null,
+      code: null,
+      visibility,
+    });
+    await ok("POST", `${base}/reservas`, tom.token, reserva("Solo mía", "private"));
+    await ok("POST", `${base}/reservas`, ana.token, reserva("Del grupo", "group"));
+    const titlesOf = async () =>
+      (
+        (await ok("GET", `${base}/reservas`, tom.token)).json() as { bookings: { title: string }[] }
+      ).bookings
+        .map((b) => b.title)
+        .sort();
+    expect(await titlesOf()).toEqual(["Del grupo", "Solo mía"]);
+
     await ok("POST", `${base}/viajeros/${guest.participantId}/deshacer-union`, ana.token);
+    expect(await titlesOf()).toEqual(["Del grupo"]);
     const undone = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
     expect(undone.members.find((m) => m.participantId === guest.participantId)).toMatchObject({
       name: "Pepa",
@@ -952,6 +985,55 @@ describe("the app on one connection per request (max: 1)", () => {
     } finally {
       await check.close();
     }
+  });
+
+  it("a failed file delete is retried, left in medios.pending_deletions and swept by the next delete", async () => {
+    const ana = await person("ana");
+    const { trip, base } = await newTrip(ana.token);
+    const upload = async (id: string) => {
+      const bytes = new Uint8Array(64).fill(1);
+      bytes.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+      const fd = new FormData();
+      fd.append("id", id);
+      fd.append("width", "2048");
+      fd.append("height", "1536");
+      fd.append("image", new File([bytes], "foto.jpg", { type: "image/jpeg" }));
+      fd.append("thumb", new File([bytes.slice(0, 16)], "mini.jpg", { type: "image/jpeg" }));
+      return await call("POST", `${base}/fotos`, ana.token, fd);
+    };
+    const tripKeys = () => fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`));
+    const pendingKeys = async () => {
+      const check = createDb(databaseUrl);
+      try {
+        const rows = await check.db.execute(
+          `select key from medios.pending_deletions where key like 'trips/${trip.id}/%'`,
+        );
+        return rows.map((row) => String(row["key"])).sort();
+      } finally {
+        await check.close();
+      }
+    };
+    const one = "01900000-0000-7000-8000-00000000fb01";
+    const two = "01900000-0000-7000-8000-00000000fb02";
+    expect((await upload(one)).status).toBe(201);
+    expect((await upload(two)).status).toBe(201);
+    const stored = tripKeys();
+    expect(stored).toHaveLength(4);
+
+    // R2 caído: el borrado responde bien (la fila ya no está) y las claves quedan apuntadas.
+    fileStorage.failDeletes = true;
+    try {
+      await ok("DELETE", `${base}/fotos/${one}`, ana.token);
+    } finally {
+      fileStorage.failDeletes = false;
+    }
+    expect(tripKeys()).toEqual(stored);
+    expect(await pendingKeys()).toEqual(stored.filter((k) => k.includes(one)).sort());
+
+    // R2 vuelve: el siguiente borrado barre lo apuntado.
+    await ok("DELETE", `${base}/fotos/${two}`, ana.token);
+    expect(tripKeys()).toEqual([]);
+    expect(await pendingKeys()).toEqual([]);
   });
 
   it("reads a ticket on one connection, counts it and gives it back on a provider failure", async () => {

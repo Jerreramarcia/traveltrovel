@@ -9,6 +9,7 @@ import {
   type ScreenHeaderProps,
   spacing,
   typography,
+  opacity,
 } from "@app/ui";
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -205,7 +206,7 @@ export function InlinePrompt({ text, action }: { text: string; action: TextActio
 }
 
 const styles = StyleSheet.create({
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: opacity.disabled },
   prompt: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
   promptText: { ...typography.secondary, color: colors.textBody },
   flex: { flex: 1, backgroundColor: colors.background },

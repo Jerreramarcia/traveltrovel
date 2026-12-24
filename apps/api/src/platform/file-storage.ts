@@ -6,3 +6,16 @@ export type FileStorage = {
   /** Borra todas las claves que empiezan por `prefix` (incluye subcarpetas). */
   deletePrefix(prefix: string): Promise<void>;
 };
+
+/**
+ * Claves de ficheros cuyo borrado falló y que hay que volver a intentar (tabla
+ * `medios.pending_deletions`). Las apunta y las barre `withDeleteRetry`.
+ */
+export type PendingDeletions = {
+  /** Apunta la clave (si ya estaba, no la duplica). */
+  add(key: string): Promise<void>;
+  /** Hasta `limit` claves, las más antiguas primero. */
+  take(limit: number): Promise<string[]>;
+  /** Quita la clave de la lista (si no estaba, no hace nada). */
+  remove(key: string): Promise<void>;
+};

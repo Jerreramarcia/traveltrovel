@@ -159,6 +159,17 @@ describe("PhotosScreen", () => {
     });
   });
 
+  it("offline, «Colocar» is disabled with its reason", async () => {
+    serve(albumFixture());
+    await setNetwork({ online: false });
+    await renderApp(<PhotosScreen tripId={TRIP_ID} />);
+    const place = await screen.findByRole("button", { name: "Colocar" });
+    expect(place.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(place.props.accessibilityHint).toBe("Necesita conexión");
+    await fireEvent.press(place);
+    expect(screen.queryByText("Colocar foto")).toBeNull();
+  });
+
   it("«Colocar» only shows when you can move one of the photos «Sin ubicación»", async () => {
     // Un viajero solo recoloca las suyas, y ninguna de las tres sin ubicación lo es.
     serve(albumFixture(), "traveler");
