@@ -107,6 +107,8 @@ export interface PlanMediaStore {
     version: number,
     keep: { mediaId: string; stopId: string | null; position: number; people: PlanPeople }[],
   ): Promise<PlanMedia[]>;
+  /** Borra solo esos medios de esa versión (filas y ficheros); los demás ids se ignoran. */
+  removeMany(planId: string, version: number, mediaIds: string[]): Promise<void>;
   /** Borra filas y ficheros de una versión. */
   deleteVersion(planId: string, version: number): Promise<void>;
   /** Borra filas y ficheros de todas las versiones de un plan. */
@@ -321,6 +323,15 @@ export function createPlanMediaStore(deps: Deps): PlanMediaStore {
         });
       await deps.planMedia.updatePlacement(placements);
       return deps.planMedia.listForPlan(planId, version);
+    },
+
+    async removeMany(planId, version, mediaIds) {
+      const wanted = new Set(mediaIds);
+      const rows = (await deps.planMedia.listForPlan(planId, version)).filter((m) =>
+        wanted.has(m.id),
+      );
+      await deps.planMedia.deleteMany(rows.map((m) => m.id));
+      for (const m of rows) await discard([m.storageKey, m.thumbOrPosterKey]);
     },
 
     async deleteVersion(planId, version) {

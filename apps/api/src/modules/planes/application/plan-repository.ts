@@ -5,6 +5,8 @@ export interface PlanRepository {
   /** Crea el plan con sus versiones, días y paradas, todo o nada. */
   insert(plan: Plan, versions: PlanVersion[]): Promise<void>;
   findById(id: string): Promise<Plan | null>;
+  /** Como `findById`, y dentro de `withTransaction` bloquea la fila hasta el final: serializa envíos. */
+  findByIdForUpdate(id: string): Promise<Plan | null>;
   /** La versión con sus días y paradas, o `null` si no existe. */
   getVersion(planId: string, version: number): Promise<PlanVersion | null>;
   /**

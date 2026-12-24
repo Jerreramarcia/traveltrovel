@@ -219,6 +219,11 @@ export class DrizzlePlanRepository implements PlanRepository {
     return row ? toPlan(row) : null;
   }
 
+  async findByIdForUpdate(id: string): Promise<Plan | null> {
+    const [row] = await this.db.select().from(plans).where(eq(plans.id, id)).for("update");
+    return row ? toPlan(row) : null;
+  }
+
   async getVersion(planId: string, version: number): Promise<PlanVersion | null> {
     const [row] = await this.db
       .select()

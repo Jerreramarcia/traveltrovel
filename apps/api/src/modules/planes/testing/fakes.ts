@@ -210,7 +210,7 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
   async copyFromTrip(
     profileId: string,
     input: Parameters<PlanMediaWriter["copyFromTrip"]>[1],
-  ): Promise<{ missing: string[] }> {
+  ): Promise<Awaited<ReturnType<PlanMediaWriter["copyFromTrip"]>>> {
     this.copyCalls += 1;
     const found = await this.getForPlan(
       profileId,
@@ -219,10 +219,23 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
     );
     const usable = new Set(found.filter((m) => m.visibleToProfile).map((m) => m.id));
     const missing = [...new Set(input.items.map((i) => i.mediaId))].filter((id) => !usable.has(id));
-    if (missing.length > 0) return { missing };
+    if (missing.length > 0) return { missing, media: [] };
+    const media: {
+      id: string;
+      stopId: string | null;
+      position: number;
+      people: "none" | "blurred" | "permission";
+    }[] = [];
     for (const item of input.items) {
+      const id = `00000000-0000-7000-8d05-c${String(++this.counter).padStart(11, "0")}`;
+      media.push({
+        id,
+        stopId: item.stopId,
+        position: item.position,
+        people: item.people ?? "none",
+      });
       this.rows.push({
-        id: `00000000-0000-7000-8d05-c${String(++this.counter).padStart(11, "0")}`,
+        id,
         planId: input.planId,
         version: input.version,
         kind: this.tripMedia.get(item.mediaId)?.kind ?? "photo",
@@ -235,7 +248,15 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
         people: item.people ?? "none",
       });
     }
-    return { missing: [] };
+    return { missing: [], media };
+  }
+
+  removeMany(planId: string, version: number, mediaIds: string[]): Promise<void> {
+    const gone = new Set(mediaIds);
+    this.rows = this.rows.filter(
+      (r) => r.planId !== planId || r.version !== version || !gone.has(r.id),
+    );
+    return Promise.resolve();
   }
 
   putBlurredPhoto(input: Parameters<PlanMediaWriter["putBlurredPhoto"]>[0]) {

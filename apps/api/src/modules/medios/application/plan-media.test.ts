@@ -365,4 +365,24 @@ describe("PlanMediaStore: fotos difuminadas, lectura, servir y borrar", () => {
     // Los ficheros del viaje no se tocan.
     expect(storage.keys().filter((k) => k.startsWith("trips/"))).toHaveLength(4);
   });
+
+  it("removeMany borra solo esos medios de esa versión, filas y ficheros", async () => {
+    const { deps, tom, storage } = setupMedios();
+    const store = createPlanMediaStore(deps);
+    const a = await storePhoto(deps, tom, photoInput());
+    const b = await storePhoto(deps, tom, photoInput());
+    const copied = await store.copyFromTrip(tom, {
+      planId: PLAN,
+      version: 1,
+      tripId: TRIP_ID,
+      items: [
+        { mediaId: a.id, stopId: PLAN_STOP, position: 0 },
+        { mediaId: b.id, stopId: PLAN_STOP, position: 1 },
+      ],
+    });
+    const [first, second] = copied.media;
+    await store.removeMany(PLAN, 1, [first?.id as string, M1]);
+    expect((await store.listForPlan(PLAN, 1)).map((m) => m.id)).toEqual([second?.id]);
+    expect(storage.keys().filter((k) => k.startsWith(`plans/${PLAN}/1/`))).toHaveLength(2);
+  });
 });

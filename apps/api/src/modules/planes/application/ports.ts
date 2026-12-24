@@ -116,7 +116,17 @@ export interface PlanMediaWriter {
         people?: "none" | "blurred" | "permission";
       }[];
     },
-  ): Promise<{ missing: string[] }>;
+  ): Promise<{
+    missing: string[];
+    media: {
+      id: string;
+      stopId: string | null;
+      position: number;
+      people: "none" | "blurred" | "permission";
+    }[];
+  }>;
+  /** Borra solo esos medios de esa versión (filas y ficheros); los que no existen se ignoran. */
+  removeMany(planId: string, version: number, mediaIds: string[]): Promise<void>;
   putBlurredPhoto(input: {
     planId: string;
     version: number;

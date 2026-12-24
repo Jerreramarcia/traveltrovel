@@ -39,6 +39,8 @@ export type DraftDeps = {
   now(): Date;
 };
 
+type Keep = { people: "none" | "blurred" | "permission" };
+
 const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
 const invalid = (message = "Petición no válida") =>
   new DomainError("INVALID_REQUEST", message, 400);
@@ -275,7 +277,8 @@ async function checkSelection(
     const own = new Map((await deps.media.listForPlan(plan.id, version)).map((m) => [m.id, m]));
     for (const item of fromPlan) {
       const found = own.get(item.source.mediaId);
-      if (!found) throw notFound();
+      // Solo las fotos nuevas del plan (difuminadas): una copia de una foto del viaje no se vuelve a elegir.
+      if (!found || found.sourceMediaId !== null) throw notFound();
       kinds.set(`plan#${item.source.mediaId}`, found.kind);
     }
   }
@@ -298,6 +301,11 @@ async function checkSelection(
     }
   }
 
+  assertCaps(selection, kinds);
+}
+
+/** Fotos y vídeos por parada, con el tipo ya resuelto (un vídeo pendiente al guardar puede ya estar listo). */
+function assertCaps(selection: DraftSelection[], kinds: Map<string, "photo" | "video">): void {
   const photos = new Map<string, number>();
   const videos = new Map<string, number>();
   for (const item of selection) {
@@ -324,6 +332,10 @@ export async function saveDraft(
   const current = await currentDraft(deps, plan);
   await assertNotInReview(deps, plan);
 
+  // Días seguidos desde el 1 y ninguno vacío: un plan se copia en días consecutivos.
+  if (input.itinerary.some((d, i) => d.day !== i + 1 || d.stops.length === 0)) {
+    throw invalid("Los días del plan van seguidos desde el 1 y llevan paradas");
+  }
   const known = new Map(stopsOf(current.itinerary).map((s) => [s.id, s]));
   const used = new Set<string>();
   const itinerary: DraftDay[] = input.itinerary.map((day) => ({
@@ -402,7 +414,7 @@ export async function uploadDraftPhoto(
     throw invalid("La parada no está en el borrador");
   }
   const own = (await deps.media.listForPlan(plan.id, draft.version)).filter(
-    (m) => m.stopId === input.stopId && m.kind === "photo",
+    (m) => m.stopId === input.stopId && m.kind === "photo" && m.sourceMediaId === null,
   );
   if (own.length >= MAX_PHOTOS_PER_STOP) {
     throw new DomainError(
@@ -439,6 +451,10 @@ export async function submitDraft(
   await assertNotInReview(deps, plan);
   const missing = submitProblems(draft, input.confirmed);
   if (missing.length > 0) throw notSubmittable(missing);
+  // Solo se publica desde un viaje que sigo organizando (403 si ya no, 404 si ya no existe).
+  if (plan.sourceTripId === null) throw notFound();
+  await deps.trips.readForPlan(profileId, plan.sourceTripId);
+  const tripId = plan.sourceTripId;
 
   const tripItems = draft.selection.filter((s) => s.source.kind === "trip");
   const planItems = draft.selection.filter((s) => s.source.kind === "plan");
@@ -452,15 +468,23 @@ export async function submitDraft(
     new DomainError("PLAN_MEDIA_MISSING", "Faltan fotos o vídeos del viaje", 409, { mediaIds });
 
   // Antes de tocar nada: ¿siguen estando las fotos elegidas?
-  const ownIds = new Set((await deps.media.listForPlan(plan.id, draft.version)).map((m) => m.id));
-  const lostOwn = planItems.map((s) => s.source.mediaId).filter((id) => !ownIds.has(id));
+  const kinds = new Map<string, "photo" | "video">();
+  const own = new Map((await deps.media.listForPlan(plan.id, draft.version)).map((m) => [m.id, m]));
+  const lostOwn: string[] = [];
+  for (const s of planItems) {
+    const row = own.get(s.source.mediaId);
+    if (!row || row.sourceMediaId !== null) lostOwn.push(s.source.mediaId);
+    else kinds.set(`plan#${row.id}`, row.kind);
+  }
   let lostTrip: string[] = [];
   if (tripItems.length > 0) {
     const ids = [...new Set(tripItems.map((s) => s.source.mediaId))];
     try {
-      const found = await deps.tripMedia.getForPlan(profileId, plan.sourceTripId as string, ids);
-      const usable = new Set(found.filter((m) => m.visibleToProfile).map((m) => m.id));
-      lostTrip = ids.filter((id) => !usable.has(id));
+      const found = await deps.tripMedia.getForPlan(profileId, tripId, ids);
+      const usable = found.filter((m) => m.visibleToProfile);
+      for (const m of usable) kinds.set(`trip#${m.id}`, m.kind);
+      const ok = new Set(usable.map((m) => m.id));
+      lostTrip = ids.filter((id) => !ok.has(id));
     } catch (error) {
       // El viaje ya no existe o ya no estoy en él: ninguna de sus fotos está.
       if (!(error instanceof DomainError) || error.status !== 404) throw error;
@@ -468,14 +492,17 @@ export async function submitDraft(
     }
   }
   if (lostOwn.length + lostTrip.length > 0) throw gone([...lostOwn, ...lostTrip]);
+  assertCaps(draft.selection, kinds);
 
-  // Lo que hubiera de un envío anterior (rechazado) sobra: solo se queda lo que sigue elegido.
-  await deps.media.arrange(plan.id, draft.version, keep);
+  // Se copia lo nuevo sin tocar lo que hubiera: lo anterior solo se retira cuando el envío ya está
+  // confirmado, y si falla se borra únicamente lo que ha creado ESTA petición.
+  let created: { id: string; stopId: string | null; position: number; people: Keep["people"] }[] =
+    [];
   if (tripItems.length > 0) {
     const copied = await deps.media.copyFromTrip(profileId, {
       planId: plan.id,
       version: draft.version,
-      tripId: plan.sourceTripId as string,
+      tripId,
       items: tripItems.map((s) => ({
         mediaId: s.source.mediaId,
         stopId: s.stopId,
@@ -484,24 +511,50 @@ export async function submitDraft(
       })),
     });
     if (copied.missing.length > 0) throw gone(copied.missing);
+    created = copied.media;
   }
+  const undo = () =>
+    deps.media
+      .removeMany(
+        plan.id,
+        draft.version,
+        created.map((m) => m.id),
+      )
+      .catch(() => undefined);
 
   const now = deps.now();
-  const next: Plan = {
-    ...plan,
-    // Un plan que ya se publicó sigue publicado mientras se revisa su versión siguiente.
-    status: plan.publishedVersion === null ? "in_review" : plan.status,
-    updatedAt: now,
-  };
+  let next: Plan;
   try {
-    await deps.plans.withTransaction(async (tx) => {
+    next = await deps.plans.withTransaction(async (tx) => {
+      // Dos envíos a la vez: el segundo espera aquí y ve la versión ya en revisión.
+      const locked = await tx.findByIdForUpdate(planId);
+      if (!locked) throw notFound();
+      const existing = await tx.getVersion(planId, draft.version);
+      if (existing?.state === "in_review") throw conflict("El plan está en revisión");
+      const updated: Plan = {
+        ...locked,
+        // Un plan que ya se publicó sigue publicado mientras se revisa su versión siguiente.
+        status: locked.publishedVersion === null ? "in_review" : locked.status,
+        updatedAt: now,
+      };
       await tx.putVersion(versionOf(draft, now));
-      await tx.update(next);
+      await tx.update(updated);
+      return updated;
     });
   } catch (error) {
-    await deps.media.arrange(plan.id, draft.version, keep).catch(() => undefined);
+    await undo();
     throw error;
   }
+  // Confirmado: ya sobra lo de un envío anterior (rechazado) y lo que dejó de estar elegido.
+  await deps.media.arrange(plan.id, draft.version, [
+    ...keep,
+    ...created.map((m) => ({
+      mediaId: m.id,
+      stopId: m.stopId,
+      position: m.position,
+      people: m.people,
+    })),
+  ]);
   return myPlanOf(deps, next);
 }
 

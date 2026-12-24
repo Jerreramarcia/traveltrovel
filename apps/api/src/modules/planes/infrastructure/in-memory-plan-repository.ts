@@ -44,6 +44,10 @@ export class InMemoryPlanRepository implements PlanRepository {
     return Promise.resolve(plan ? { ...plan } : null);
   }
 
+  findByIdForUpdate(id: string): Promise<Plan | null> {
+    return this.findById(id);
+  }
+
   getVersion(planId: string, version: number): Promise<PlanVersion | null> {
     const found = this.versions.get(InMemoryPlanRepository.key(planId, version));
     return Promise.resolve(found ? structuredClone(found) : null);

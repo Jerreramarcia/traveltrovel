@@ -650,6 +650,158 @@ describe("submitDraft", () => {
   });
 });
 
+describe("envío: carreras, copias y topes", () => {
+  it("un envío que pierde la carrera borra solo lo que copió él, no lo de quien ganó", async () => {
+    const { deps, plans, media } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    const stopId = stopIdsOf(created)[0] as string;
+    const id = nextTestId();
+    media.addTrip(id);
+    await complete(deps, created.planId, (u) => {
+      u.selection = [
+        { stopId, source: { kind: "trip", mediaId: id }, position: 0, people: "none" },
+      ];
+    });
+    // Mientras este envío abre su transacción, otro ya ha confirmado el suyo con su copia.
+    const realTx = plans.withTransaction.bind(plans);
+    deps.plans.withTransaction = async (fn) => {
+      const winner = "00000000-0000-7000-8d05-c99999999999";
+      media.rows.push({
+        id: winner,
+        planId: created.planId,
+        version: 1,
+        kind: "photo",
+        stopId,
+        width: 8,
+        height: 6,
+        durationSeconds: null,
+        position: 0,
+        sourceMediaId: id,
+        people: "none",
+      });
+      const version = (await plans.getDraft(created.planId, 1)) as NonNullable<
+        Awaited<ReturnType<typeof plans.getDraft>>
+      >;
+      const { versionOf } = await import("../domain/draft.js");
+      await plans.putVersion(versionOf(version, new Date()));
+      return realTx(fn);
+    };
+    expect(
+      await failure(submitDraft(deps, ANA, created.planId, { confirmed: true })),
+    ).toMatchObject({
+      status: 409,
+    });
+    expect(media.rows.map((r) => r.id)).toEqual(["00000000-0000-7000-8d05-c99999999999"]);
+  });
+
+  it("una copia de un envío rechazado no se vuelve a elegir como foto del plan", async () => {
+    const { deps, plans, media } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    const stopId = stopIdsOf(created)[0] as string;
+    const id = nextTestId();
+    media.addTrip(id);
+    await complete(deps, created.planId, (u) => {
+      u.selection = [
+        { stopId, source: { kind: "trip", mediaId: id }, position: 0, people: "none" },
+      ];
+    });
+    await submitDraft(deps, ANA, created.planId, { confirmed: true });
+    const copy = media.rows[0]?.id as string;
+    const plan = await plans.findById(created.planId);
+    const version = await plans.getVersion(created.planId, 1);
+    if (!plan || !version) throw new Error("sin plan");
+    await plans.update({ ...plan, status: "rejected" });
+    await plans.putVersion({ ...version, state: "rejected" });
+    // La foto original pasa a ser privada de otra persona.
+    media.addTrip(id, "photo", false);
+    expect(
+      await failure(
+        complete(deps, created.planId, (u) => {
+          u.selection = [
+            { stopId, source: { kind: "plan", mediaId: copy }, position: 0, people: "none" },
+          ];
+        }),
+      ),
+    ).toMatchObject({ status: 404 });
+  });
+
+  it("al enviar, un vídeo pendiente al guardar que ya está listo cuenta para el tope: 2 vídeos, 400", async () => {
+    const { deps, media } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    const stopId = stopIdsOf(created)[0] as string;
+    const [v1, v2] = [nextTestId(), nextTestId()];
+    media.addTrip(v1, "video");
+    // Al guardar, el segundo aún no existe (pendiente): se acepta.
+    await complete(deps, created.planId, (u) => {
+      u.selection = [
+        { stopId, source: { kind: "trip", mediaId: v1 }, position: 0, people: "permission" },
+        { stopId, source: { kind: "trip", mediaId: v2 }, position: 1, people: "permission" },
+      ];
+    });
+    media.addTrip(v2, "video");
+    expect(
+      await failure(submitDraft(deps, ANA, created.planId, { confirmed: true })),
+    ).toMatchObject({
+      status: 400,
+    });
+    expect(media.rows).toEqual([]);
+  });
+
+  it("las copias de un envío anterior no cuentan para las 12 fotos nuevas de una parada", async () => {
+    const { deps, media } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    const stopId = stopIdsOf(created)[0] as string;
+    for (let i = 0; i < 12; i++) {
+      media.rows.push({
+        id: nextTestId(),
+        planId: created.planId,
+        version: 1,
+        kind: "photo",
+        stopId,
+        width: 8,
+        height: 6,
+        durationSeconds: null,
+        position: i,
+        sourceMediaId: nextTestId(),
+        people: "none",
+      });
+    }
+    const files = () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) });
+    await expect(
+      uploadDraftPhoto(deps, ANA, created.planId, { stopId, width: 8, height: 6, files }),
+    ).resolves.toHaveProperty("mediaId");
+  });
+
+  it("los días van seguidos desde el 1 y ninguno vacío: si no, 400", async () => {
+    const { deps } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    const dup = updateOf(created);
+    dup.itinerary = dup.itinerary.map((d) => ({ ...d, day: 1 }));
+    expect(await failure(saveDraft(deps, ANA, created.planId, dup))).toMatchObject({ status: 400 });
+    const gap = updateOf(created);
+    gap.itinerary = gap.itinerary.map((d, i) => ({ ...d, day: i + 2 }));
+    expect(await failure(saveDraft(deps, ANA, created.planId, gap))).toMatchObject({ status: 400 });
+    const empty = updateOf(created);
+    (empty.itinerary[1] as NonNullable<(typeof empty.itinerary)[1]>).stops = [];
+    expect(await failure(saveDraft(deps, ANA, created.planId, empty))).toMatchObject({
+      status: 400,
+    });
+  });
+
+  it("si ya no organizo el viaje, enviar da 403", async () => {
+    const { deps, trips } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    await complete(deps, created.planId);
+    const trip = await trips.readForPlan(ANA, TRIP);
+    trips.add(TRIP, { trip: trip.trip, stops: trip.stops }, { [ANA]: "traveler" });
+    expect(
+      await failure(submitDraft(deps, ANA, created.planId, { confirmed: true })),
+    ).toMatchObject({
+      status: 403,
+    });
+  });
+});
+
 describe("planes publicados", () => {
   /** Un plan de Ana ya publicado (versión 1) que sale de TRIP, con una foto copiada y una difuminada. */
   async function published() {

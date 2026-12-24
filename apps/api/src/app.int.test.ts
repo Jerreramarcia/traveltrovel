@@ -1691,6 +1691,67 @@ describe("the app on one connection per request (max: 1)", () => {
     ).toBe(404);
   });
 
+  it("keeps one copy of the photos when a plan is submitted twice at the same time", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("Kinkaku-ji", 35.04),
+      dayNumber: 1,
+      startTime: "09:30",
+      durationMinutes: 60,
+      estimatedCost: { amountMinor: 0, currency: "EUR" },
+      notes: null,
+    });
+    const stop = stopsOf(added.json())[0]?.id ?? "";
+    const fd = new FormData();
+    const photoId = "01900000-0000-7000-8000-00000000fd11";
+    fd.append("id", photoId);
+    fd.append("dayNumber", "1");
+    fd.append("stopId", stop);
+    fd.append("width", "2048");
+    fd.append("height", "1536");
+    const bytes = new Uint8Array(2000).fill(3);
+    bytes.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+    fd.append("image", new File([bytes], "foto.jpg", { type: "image/jpeg" }));
+    fd.append("thumb", new File([bytes.slice(0, 300)], "mini.jpg", { type: "image/jpeg" }));
+    await ok("POST", `${base}/fotos`, tom.token, fd);
+    const draft = DraftSchema.parse(
+      (await ok("POST", "/v1/mis-planes", ana.token, { tripId: trip.id })).json(),
+    );
+    createdPlans.push(draft.planId);
+    const planStop = draft.itinerary[0]?.stops[0]?.id ?? "";
+    await ok("PUT", `/v1/mis-planes/${draft.planId}/borrador`, ana.token, {
+      step: 4,
+      peopleConfirmed: false,
+      itinerary: draft.itinerary,
+      details: {
+        ...draft.details,
+        summary: "Un día entre templos, bosques de bambú y tiendas de té.",
+        categories: ["cultura"],
+        tips: ["Madruga.", "Lleva efectivo.", "Descálzate en los templos."],
+      },
+      selection: [
+        {
+          stopId: planStop,
+          source: { kind: "trip", mediaId: photoId },
+          position: 0,
+          people: "none",
+        },
+      ],
+    });
+    const send = () =>
+      call("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, { confirmed: true });
+    const results = await Promise.all([send(), send()]);
+    const statuses = results.map((r) => r.status).sort();
+    // Uno gana; el otro, 409 (ya en revisión) o, si llegó tarde, también 409.
+    expect(statuses).toEqual([200, 409]);
+    // Ni se pierde la copia del ganador ni se duplica.
+    const keys = fileStorage.keys().filter((k) => k.startsWith(`plans/${draft.planId}/1/`));
+    expect(keys).toHaveLength(2);
+  });
+
   it("reads a ticket on one connection, counts it and gives it back on a provider failure", async () => {
     const ana = await person("ana");
     const { base } = await newTrip(ana.token);
