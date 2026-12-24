@@ -14,8 +14,7 @@ export type PlanList = Json<paths[typeof LIST]["get"]["responses"][200]>;
 export type PlanSummary = PlanList["plans"][number];
 export type PlanDetail = Json<paths[typeof ONE]["get"]["responses"][200]>;
 export type PlanCategory = PlanSummary["categories"][number];
-// El contrato marca el medio como anulable (por la portada); en la lista de medios nunca lo es.
-export type PlanMedia = NonNullable<PlanDetail["media"][number]>;
+export type PlanMedia = PlanDetail["media"][number];
 export type PlanDay = PlanDetail["itinerary"][number];
 export type PlanStop = PlanDay["stops"][number];
 export type PlanDuration = "1" | "2" | "3" | "4+";

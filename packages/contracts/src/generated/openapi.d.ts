@@ -9665,12 +9665,12 @@ export interface components {
                 name: string;
             };
             uses: number;
-            cover: components["schemas"]["PlanMedia"];
+            cover: components["schemas"]["PlanCover"];
             featured: boolean;
         };
         /** @enum {string} */
         PlanCategory: "escapadas" | "gastronomia" | "naturaleza" | "cultura" | "a-pie" | "familia";
-        PlanMedia: {
+        PlanCover: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -9736,6 +9736,18 @@ export interface components {
             mode: "a pie" | "metro" | "bus" | "tranvia" | "tren" | "taxi" | "barco" | "bici";
             minutes: number;
         } | null;
+        PlanMedia: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "photo" | "video";
+            /** Format: uuid */
+            stopId: string | null;
+            width: number;
+            height: number;
+            durationSeconds: number | null;
+            position: number;
+        };
         MyPlanList: {
             plans: components["schemas"]["MyPlan"][];
         };

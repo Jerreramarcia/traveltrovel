@@ -16,10 +16,10 @@ describe("caché de imágenes al cerrar sesión", () => {
     expect(clearMemoryCache).toHaveBeenCalledTimes(1);
   });
 
-  it("si la sesión caduca no se borra nada", async () => {
+  it("si la sesión caduca también se vacían: la caché no distingue cuentas", async () => {
     await accountSignedOut("p1", "expired");
-    expect(clearDiskCache).not.toHaveBeenCalled();
-    expect(clearMemoryCache).not.toHaveBeenCalled();
+    expect(clearDiskCache).toHaveBeenCalledTimes(1);
+    expect(clearMemoryCache).toHaveBeenCalledTimes(1);
   });
 
   it("si una de las dos falla, la otra se vacía igual y el cierre no falla", async () => {

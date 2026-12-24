@@ -1,5 +1,5 @@
 import { colors, controlHeight, Icon, iconSize, spacing, typography } from "@app/ui";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   FlatList,
@@ -79,9 +79,17 @@ export function MediaViewer({
   const [index, setIndex] = useState(start);
   // Alto del visor: cada medio ocupa todo el alto (en web la celda no lo hereda sola).
   const [height, setHeight] = useState(0);
+  const list = useRef<FlatList<ViewerMedia>>(null);
   const last = Math.max(0, media.length - 1);
   const shown = Math.min(index, last);
   const heading = title(shown);
+
+  // El ancho real llega con `onLayout` y puede no ser el de la ventana: se vuelve al medio que se
+  // abrió (o al que se ve) con el ancho medido, sin animación.
+  useEffect(() => {
+    list.current?.scrollToOffset({ offset: width * shown, animated: false });
+    // Solo al cambiar el ancho: al deslizar, el propio scroll ya está en su sitio.
+  }, [width]);
 
   const onScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.max(0, Math.min(last, Math.round(event.nativeEvent.contentOffset.x / width)));
@@ -107,6 +115,7 @@ export function MediaViewer({
         {topAction}
       </View>
       <FlatList
+        ref={list}
         testID={pagerTestID}
         data={media}
         keyExtractor={(item) => item.id}
@@ -122,7 +131,7 @@ export function MediaViewer({
           setWidth(event.nativeEvent.layout.width);
           setHeight(event.nativeEvent.layout.height);
         }}
-        renderItem={({ item }) => (
+        renderItem={({ item, index: position }) => (
           <View style={height === 0 ? { width } : { width, height }}>
             {item.kind === "video" && item.video !== undefined ? (
               <VideoPlayer
@@ -132,6 +141,7 @@ export function MediaViewer({
                 {...(item.video.headers === undefined ? {} : { headers: item.video.headers })}
                 poster={item.video.poster}
                 fit="contain"
+                active={position === shown}
                 style={styles.slide}
               />
             ) : (

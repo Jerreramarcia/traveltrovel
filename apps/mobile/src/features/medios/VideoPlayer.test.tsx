@@ -3,10 +3,30 @@ import { useVideoPlayer } from "expo-video";
 import "../../lib/i18n";
 import { VideoPlayer } from "./VideoPlayer";
 
+const mockPlayers: { pause: () => void }[] = [];
+const mockFocus: { blur: (() => void) | undefined } = { blur: undefined };
 jest.mock("expo-video", () => {
   const actual = jest.requireActual<typeof import("expo-video")>("expo-video");
-  return { ...actual, useVideoPlayer: jest.fn(actual.useVideoPlayer) };
+  return {
+    ...actual,
+    useVideoPlayer: jest.fn((...args: Parameters<typeof actual.useVideoPlayer>) => {
+      const player = actual.useVideoPlayer(...args);
+      mockPlayers.push(player);
+      return player;
+    }),
+  };
 });
+// `useFocusEffect` que deja a mano el «salir de la pantalla» (el limpiador del efecto).
+jest.mock("expo-router", () => ({
+  useFocusEffect: (effect: () => undefined | (() => void)) => {
+    const { useEffect } = jest.requireActual<typeof import("react")>("react");
+    useEffect(() => {
+      const cleanup = effect();
+      mockFocus.blur = cleanup;
+      return cleanup;
+    }, [effect]);
+  },
+}));
 
 const source = { uri: "http://api.test/video" };
 const poster = { uri: "http://api.test/portada" };
@@ -48,5 +68,25 @@ describe("VideoPlayer", () => {
       { uri: source.uri, headers: { Authorization: "Bearer x" } },
       expect.any(Function),
     );
+  });
+
+  it("pauses when it stops being the medium on view (active=false)", async () => {
+    const view = await render(<VideoPlayer id="v1" testID="v" uri={source.uri} poster={poster} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Reproducir vídeo" }));
+    const player = mockPlayers.at(-1) as { pause: () => void };
+    const pause = jest.spyOn(player, "pause");
+    await view.rerender(
+      <VideoPlayer id="v1" testID="v" uri={source.uri} poster={poster} active={false} />,
+    );
+    expect(pause).toHaveBeenCalled();
+  });
+
+  it("pauses when the screen loses the focus", async () => {
+    await render(<VideoPlayer id="v1" testID="v" uri={source.uri} poster={poster} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Reproducir vídeo" }));
+    const player = mockPlayers.at(-1) as { pause: () => void };
+    const pause = jest.spyOn(player, "pause");
+    mockFocus.blur?.();
+    expect(pause).toHaveBeenCalled();
   });
 });

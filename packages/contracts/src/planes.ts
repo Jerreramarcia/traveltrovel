@@ -117,7 +117,7 @@ export const PlanSummarySchema = z
     categories: z.array(PlanCategorySchema),
     author: z.object({ kind: z.enum(PLAN_AUTHOR_KINDS), name: z.string() }),
     uses: z.number().int().min(0),
-    cover: PlanMediaSchema.nullable(),
+    cover: PlanMediaSchema.nullable().openapi("PlanCover"),
     featured: z.boolean(),
   })
   .openapi("PlanSummary");

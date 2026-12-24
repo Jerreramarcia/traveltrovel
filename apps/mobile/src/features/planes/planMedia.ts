@@ -14,9 +14,9 @@ export type PlanMediaItem = {
 
 type WithMedia = Pick<PlanDetail, "itinerary" | "media">;
 
-/** Los medios del plan sin los huecos (el contrato marca cada medio como anulable). */
+/** Los medios del plan. */
 export function mediaOf(plan: Pick<PlanDetail, "media">): PlanMedia[] {
-  return plan.media.filter((media): media is PlanMedia => media !== null);
+  return plan.media;
 }
 
 /** Los medios del plan en el orden del itinerario. */

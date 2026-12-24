@@ -10,7 +10,8 @@ import {
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import type { ImageSource } from "./MediaTile";
 import { useTranslation } from "react-i18next";
 import {
@@ -36,6 +37,8 @@ export type VideoPlayerProps = {
   /** Para elegir el degradado de detrás de la portada (el mismo para el mismo medio). */
   id?: string;
   fit?: "cover" | "contain";
+  /** `false`: el vídeo ya no es el que se ve (otro del visor); se pausa. */
+  active?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
@@ -51,12 +54,16 @@ export function VideoPlayer({
   poster,
   id = uri,
   fit = "cover",
+  active = true,
   style,
   testID,
 }: VideoPlayerProps) {
   const { t } = useTranslation();
   const [started, setStarted] = useState(false);
   const [failed, setFailed] = useState(false);
+  const onFail = useCallback(() => {
+    setFailed(true);
+  }, []);
   return (
     <LinearGradient
       colors={coverGradientFor(id)}
@@ -79,9 +86,8 @@ export function VideoPlayer({
           headers={headers}
           fit={fit}
           testID={testID}
-          onFail={() => {
-            setFailed(true);
-          }}
+          active={active}
+          onFail={onFail}
         />
       ) : (
         <Pressable
@@ -113,17 +119,31 @@ function Playing({
   headers,
   fit,
   testID,
+  active,
   onFail,
 }: {
   uri: string;
   headers: Record<string, string> | undefined;
   fit: "cover" | "contain";
   testID: string | undefined;
+  active: boolean;
   onFail: () => void;
 }) {
   const player = useVideoPlayer(headers === undefined ? { uri } : { uri, headers }, (created) => {
     created.play();
   });
+  // Pausa al dejar de ser el medio que se ve y al salir de la pantalla (abrir otra encima o volver).
+  useEffect(() => {
+    if (!active) player.pause();
+  }, [active, player]);
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        player.pause();
+      },
+      [player],
+    ),
+  );
   useEffect(() => {
     const subscription = player.addListener("statusChange", ({ status }) => {
       if (status === "error") onFail();
