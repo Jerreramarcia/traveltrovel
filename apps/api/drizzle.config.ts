@@ -14,6 +14,7 @@ export default defineConfig({
     "gastos",
     "cartera",
     "medios",
+    "planes",
   ],
   dbCredentials: { url: process.env.DATABASE_URL ?? "" },
 });

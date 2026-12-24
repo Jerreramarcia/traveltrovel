@@ -5173,6 +5173,456 @@
           "stops"
         ]
       },
+      "PlanList": {
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanSummary"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "plans",
+          "nextCursor"
+        ]
+      },
+      "PlanSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 90
+          },
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "stops": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanCategory"
+            }
+          },
+          "author": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "app",
+                  "profile"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name"
+            ]
+          },
+          "uses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cover": {
+            "$ref": "#/components/schemas/PlanMedia"
+          },
+          "featured": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city",
+          "country",
+          "days",
+          "stops",
+          "categories",
+          "author",
+          "uses",
+          "cover",
+          "featured"
+        ]
+      },
+      "PlanCategory": {
+        "type": "string",
+        "enum": [
+          "escapadas",
+          "gastronomia",
+          "naturaleza",
+          "cultura",
+          "a-pie",
+          "familia"
+        ]
+      },
+      "PlanMedia": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "photo",
+              "video"
+            ]
+          },
+          "stopId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "durationSeconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "stopId",
+          "width",
+          "height",
+          "durationSeconds",
+          "position"
+        ]
+      },
+      "Plan": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PlanSummary"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 600
+              },
+              "forWhom": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 300
+              },
+              "pace": {
+                "$ref": "#/components/schemas/PlanPace"
+              },
+              "bestTime": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 300
+              },
+              "budgetPerDayEur": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "tips": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 300
+                },
+                "maxItems": 8
+              },
+              "checkedOn": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "timeZone": {
+                "type": "string",
+                "minLength": 1
+              },
+              "itinerary": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlanDay"
+                }
+              },
+              "media": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlanMedia"
+                }
+              },
+              "hiddenByAuthor": {
+                "type": "boolean"
+              },
+              "saved": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "version",
+              "summary",
+              "forWhom",
+              "pace",
+              "bestTime",
+              "budgetPerDayEur",
+              "tips",
+              "checkedOn",
+              "timeZone",
+              "itinerary",
+              "media",
+              "hiddenByAuthor",
+              "saved"
+            ]
+          }
+        ]
+      },
+      "PlanPace": {
+        "type": "string",
+        "enum": [
+          "tranquilo",
+          "medio",
+          "intenso"
+        ]
+      },
+      "PlanDay": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 90
+          },
+          "excursion": {
+            "$ref": "#/components/schemas/PlanExcursion"
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanStop"
+            }
+          }
+        },
+        "required": [
+          "day",
+          "title",
+          "excursion",
+          "stops"
+        ]
+      },
+      "PlanExcursion": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "tren",
+              "bus",
+              "barco",
+              "metro"
+            ]
+          },
+          "minutesOneWay": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 120
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "destination",
+          "mode",
+          "minutesOneWay",
+          "why"
+        ]
+      },
+      "PlanStop": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 300
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 40
+          },
+          "neighborhood": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "priceLevel": {
+            "$ref": "#/components/schemas/PriceLevel"
+          },
+          "isHiddenGem": {
+            "type": "boolean"
+          },
+          "whatToDo": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 800
+          },
+          "tip": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 0,
+            "maxLength": 400
+          },
+          "travelToNext": {
+            "$ref": "#/components/schemas/PlanTravelToNext"
+          }
+        },
+        "required": [
+          "id",
+          "time",
+          "durationMinutes",
+          "name",
+          "kind",
+          "neighborhood",
+          "lat",
+          "lng",
+          "priceLevel",
+          "isHiddenGem",
+          "whatToDo",
+          "tip",
+          "travelToNext"
+        ]
+      },
+      "PriceLevel": {
+        "type": "string",
+        "enum": [
+          "gratis",
+          "€",
+          "€€",
+          "€€€"
+        ]
+      },
+      "PlanTravelToNext": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "a pie",
+              "metro",
+              "bus",
+              "tranvia",
+              "tren",
+              "taxi",
+              "barco",
+              "bici"
+            ]
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          }
+        },
+        "required": [
+          "mode",
+          "minutes"
+        ]
+      },
       "NotificationPage": {
         "type": "object",
         "properties": {
@@ -11802,6 +12252,273 @@
           },
           "404": {
             "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/planes": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PlanCategory"
+            },
+            "required": false,
+            "name": "categoria",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "2",
+                "3",
+                "4+"
+              ]
+            },
+            "required": false,
+            "name": "duracion",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "destacados",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Planes publicados, con cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/planes/{planId}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "planId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha de la versión publicada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no puedes verlo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/planes/{planId}/medios/{mediaId}/{variant}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "planId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "mediaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "imagen",
+                "miniatura",
+                "video",
+                "portada"
+              ]
+            },
+            "required": true,
+            "name": "variant",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Imagen, miniatura, vídeo (con Range) o portada. Cache-Control: public, max-age=31536000, immutable",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Rango del vídeo",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no puedes verlo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Rango no satisfacible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {

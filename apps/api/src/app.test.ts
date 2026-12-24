@@ -33,6 +33,8 @@ function identidadDeps() {
     videoRepository: identidad.videoRepository,
     memoryRepository: identidad.memoryRepository,
     planMediaRepository: identidad.planMediaRepository,
+    planRepository: identidad.planRepository,
+    searchIndex: identidad.searchIndex,
     fileStorage: identidad.fileStorage,
   };
 }

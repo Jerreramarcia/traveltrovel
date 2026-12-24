@@ -6111,6 +6111,215 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/planes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    categoria?: components["schemas"]["PlanCategory"];
+                    duracion?: "1" | "2" | "3" | "4+";
+                    destacados?: "true" | "false";
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Planes publicados, con cursor */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanList"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planes/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    planId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ficha de la versión publicada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Plan"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no puedes verlo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planes/{planId}/medios/{mediaId}/{variant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    planId: string;
+                    mediaId: string;
+                    variant: "imagen" | "miniatura" | "video" | "portada";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Imagen, miniatura, vídeo (con Range) o portada. Cache-Control: public, max-age=31536000, immutable */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": string;
+                        "video/mp4": string;
+                    };
+                };
+                /** @description Rango del vídeo */
+                206: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "video/mp4": string;
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no puedes verlo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rango no satisfacible */
+                416: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notificaciones": {
         parameters: {
             query?: never;
@@ -7368,6 +7577,96 @@ export interface components {
                 videos: components["schemas"]["Video"][];
             }[];
         };
+        PlanList: {
+            plans: components["schemas"]["PlanSummary"][];
+            nextCursor: string | null;
+        };
+        PlanSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            city: string;
+            country: string;
+            days: number;
+            stops: number;
+            categories: components["schemas"]["PlanCategory"][];
+            author: {
+                /** @enum {string} */
+                kind: "app" | "profile";
+                name: string;
+            };
+            uses: number;
+            cover: components["schemas"]["PlanMedia"];
+            featured: boolean;
+        };
+        /** @enum {string} */
+        PlanCategory: "escapadas" | "gastronomia" | "naturaleza" | "cultura" | "a-pie" | "familia";
+        PlanMedia: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "photo" | "video";
+            /** Format: uuid */
+            stopId: string | null;
+            width: number;
+            height: number;
+            durationSeconds: number | null;
+            position: number;
+        } | null;
+        Plan: components["schemas"]["PlanSummary"] & {
+            version: number;
+            summary: string;
+            forWhom: string;
+            pace: components["schemas"]["PlanPace"];
+            bestTime: string;
+            budgetPerDayEur: number | null;
+            tips: string[];
+            /** Format: date */
+            checkedOn: string | null;
+            timeZone: string;
+            itinerary: components["schemas"]["PlanDay"][];
+            media: components["schemas"]["PlanMedia"][];
+            hiddenByAuthor: boolean;
+            saved: boolean;
+        };
+        /** @enum {string} */
+        PlanPace: "tranquilo" | "medio" | "intenso";
+        PlanDay: {
+            day: number;
+            title: string;
+            excursion: components["schemas"]["PlanExcursion"];
+            stops: components["schemas"]["PlanStop"][];
+        };
+        PlanExcursion: {
+            destination: string;
+            /** @enum {string} */
+            mode: "tren" | "bus" | "barco" | "metro";
+            minutesOneWay: number;
+            why: string;
+        } | null;
+        PlanStop: {
+            /** Format: uuid */
+            id: string;
+            time: string;
+            durationMinutes: number;
+            name: string;
+            kind: string;
+            neighborhood: string;
+            lat: number;
+            lng: number;
+            priceLevel: components["schemas"]["PriceLevel"];
+            isHiddenGem: boolean;
+            whatToDo: string;
+            tip: string | null;
+            travelToNext: components["schemas"]["PlanTravelToNext"];
+        };
+        /** @enum {string} */
+        PriceLevel: "gratis" | "€" | "€€" | "€€€";
+        PlanTravelToNext: {
+            /** @enum {string} */
+            mode: "a pie" | "metro" | "bus" | "tranvia" | "tren" | "taxi" | "barco" | "bici";
+            minutes: number;
+        } | null;
         NotificationPage: {
             items: components["schemas"]["Notification"][];
             nextCursor: string | null;

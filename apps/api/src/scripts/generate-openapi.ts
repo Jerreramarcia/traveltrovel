@@ -19,6 +19,7 @@ import {
   InMemoryPlanMediaRepository,
   InMemoryVideoRepository,
 } from "../modules/medios/index.js";
+import { InMemoryPlanRepository, InMemorySearchIndex } from "../modules/planes/index.js";
 import { InMemoryNotificationRepository } from "../modules/notificaciones/index.js";
 import {
   InMemoryExchangeRates,
@@ -88,6 +89,8 @@ const app = createApp({
   videoRepository: new InMemoryVideoRepository(),
   memoryRepository: new InMemoryMemoryRepository(),
   planMediaRepository: new InMemoryPlanMediaRepository(),
+  planRepository: new InMemoryPlanRepository(),
+  searchIndex: new InMemorySearchIndex(),
 });
 
 const document = app.getOpenAPI31Document({

@@ -58,3 +58,20 @@ export function requireAuth(
 export function authenticatedUser(c: Context): AuthenticatedUser {
   return (c as unknown as Context<{ Variables: AuthVariables }>).get("user");
 }
+
+/**
+ * La persona de la petición si trae una sesión válida; si no (sin cabecera, token rechazado o
+ * verificador caído), `null`: es para las rutas públicas, que se leen igual sin cuenta.
+ */
+export async function optionalUser(
+  verify: (token: string) => Promise<AuthenticatedUser | null>,
+  c: Context,
+): Promise<AuthenticatedUser | null> {
+  const token = BEARER.exec(c.req.header("authorization") ?? "")?.[1];
+  if (!token) return null;
+  try {
+    return await verify(token);
+  } catch {
+    return null;
+  }
+}

@@ -1,6 +1,11 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { authenticatedUser, requireAuth, type AuthenticatedUser } from "./auth-middleware.js";
+import {
+  authenticatedUser,
+  optionalUser,
+  requireAuth,
+  type AuthenticatedUser,
+} from "./auth-middleware.js";
 import { onError } from "./errors.js";
 
 const USER: AuthenticatedUser = { authId: "u1", email: "a@example.test", emailVerified: true };
@@ -55,5 +60,29 @@ describe("requireAuth", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ authId: "u1" });
     expect(seen).toEqual(["tok.en"]);
+  });
+});
+
+describe("optionalUser", () => {
+  const who = async (
+    verify: (token: string) => Promise<AuthenticatedUser | null>,
+    headers: Record<string, string> = {},
+  ) => {
+    const app = new Hono();
+    app.get("/", async (c) => c.json({ user: (await optionalUser(verify, c))?.authId ?? null }));
+    return (await app.request("/", { headers })).json();
+  };
+
+  it("da la persona si el token es válido y null en cualquier otro caso", async () => {
+    const bearer = { Authorization: "Bearer bueno" };
+    expect(await who(() => Promise.resolve(USER), bearer)).toEqual({ user: "u1" });
+    expect(await who(() => Promise.resolve(USER))).toEqual({ user: null });
+    expect(await who(() => Promise.resolve(USER), { Authorization: "Basic abc" })).toEqual({
+      user: null,
+    });
+    expect(await who(() => Promise.resolve(null), bearer)).toEqual({ user: null });
+    expect(await who(() => Promise.reject(new Error("JWKS caído")), bearer)).toEqual({
+      user: null,
+    });
   });
 });

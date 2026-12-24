@@ -3,6 +3,8 @@
 // que tiene abierta, la única conexión está reservada y la petición se queda colgada: aquí cada
 // petición tiene un tiempo máximo para que eso falle enseguida en vez de esperar para siempre.
 import {
+  PlanListSchema,
+  PlanSchema,
   BalancesSchema,
   BookingListSchema,
   BookingSchema,
@@ -36,6 +38,8 @@ import {
 import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
 import { DrizzleTripRepository, type Stop } from "./modules/viajes/index.js";
 import { DrizzleGroupRepository } from "./modules/grupo/index.js";
+import { DrizzlePlanRepository, PostgresSearchIndex, reindexPlan } from "./modules/planes/index.js";
+import { buildPlan, nextVersion } from "./modules/planes/testing/fixtures.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import { DrizzleBookingRepository } from "./modules/cartera/index.js";
 import {
@@ -148,6 +152,8 @@ async function call(
     videoRepository: new DrizzleVideoRepository(database.db),
     memoryRepository: new DrizzleMemoryRepository(database.db),
     planMediaRepository: new DrizzlePlanMediaRepository(database.db),
+    planRepository: new DrizzlePlanRepository(database.db),
+    searchIndex: new PostgresSearchIndex(database.db),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -313,6 +319,10 @@ afterAll(async () => {
     if (createdPlans.length > 0) {
       const ids = uuidList(createdPlans);
       await cleanup.db.execute(`delete from medios.plan_media where plan_id in (${ids})`);
+      for (const table of ["plan_search", "plan_stops", "plan_days", "plan_versions", "plans"]) {
+        const column = table === "plans" ? "id" : "plan_id";
+        await cleanup.db.execute(`delete from planes.${table} where ${column} in (${ids})`);
+      }
     }
     if (createdProfiles.length > 0) {
       const ids = uuidList(createdProfiles);
@@ -1362,6 +1372,147 @@ describe("the app on one connection per request (max: 1)", () => {
     await ok("DELETE", `${base}/fotos/${two}`, ana.token);
     expect(tripKeys()).toEqual([]);
     expect(await pendingKeys()).toEqual([]);
+  });
+
+  it("reads and searches published plans on one connection and keeps unapproved versions private", async () => {
+    const ana = await person("ana");
+    const stranger = await person("otra");
+    const jpeg = new Uint8Array(100).map((_, i) => i);
+    const conn = createDb(databaseUrl);
+    const plan = (spec: Parameters<typeof buildPlan>[0]) => {
+      const built = buildPlan(spec);
+      createdPlans.push(built.plan.id);
+      return built;
+    };
+    const lisboa = plan({
+      title: "Lisboa en 3 días",
+      city: "Lisboa",
+      stopNames: ["Miradouro da Senhora do Monte", "Torre de Belém"],
+      authorKind: "profile",
+      authorProfileId: ana.profileId,
+    });
+    const kioto = plan({ title: "Kioto en 4 días", city: "Kioto", country: "JP", days: 4 });
+    const draft = plan({ title: "Borrador de ana", city: "Roma", status: "draft" });
+    const hidden = plan({
+      title: "Retirado",
+      city: "Oporto",
+      status: "hidden",
+      authorKind: "profile",
+      authorProfileId: ana.profileId,
+    });
+    const v2 = nextVersion(lisboa.versions[0] as (typeof lisboa.versions)[0], {
+      title: "Lisboa versión dos",
+    });
+    const mediaIds = {
+      photo: crypto.randomUUID(),
+      video: crypto.randomUUID(),
+      inV2: crypto.randomUUID(),
+      inDraft: crypto.randomUUID(),
+    };
+    try {
+      const repo = new DrizzlePlanRepository(conn.db);
+      const search = new PostgresSearchIndex(conn.db);
+      await repo.insert({ ...lisboa.plan, currentVersion: 2 }, [...lisboa.versions, v2]);
+      for (const built of [kioto, draft, hidden]) await repo.insert(built.plan, built.versions);
+      for (const id of [lisboa, kioto, draft, hidden].map((b) => b.plan.id)) {
+        await reindexPlan({ plans: repo, search }, id);
+      }
+      const planMedia = new DrizzlePlanMediaRepository(conn.db);
+      const put = async (planId: string, version: number, id: string, kind: "photo" | "video") => {
+        const base = `plans/${planId}/${String(version)}/${id}`;
+        const thumb = kind === "video" ? `${base}-poster` : `${base}-thumb`;
+        await planMedia.insertMany([
+          {
+            id,
+            planId,
+            version,
+            stopId: null,
+            kind,
+            storageKey: base,
+            thumbOrPosterKey: thumb,
+            width: 1600,
+            height: 1200,
+            durationSeconds: kind === "video" ? 9 : null,
+            size: jpeg.byteLength,
+            position: 0,
+            sourceMediaId: null,
+            people: "none",
+            createdAt: new Date(),
+          },
+        ]);
+        const meta = { contentType: kind === "video" ? "video/mp4" : "image/jpeg", size: 100 };
+        await fileStorage.put(base, jpeg.buffer, meta);
+        await fileStorage.put(thumb, jpeg.slice(0, 10).buffer, {
+          contentType: "image/jpeg",
+          size: 10,
+        });
+      };
+      await put(lisboa.plan.id, 1, mediaIds.photo, "photo");
+      await put(lisboa.plan.id, 1, mediaIds.video, "video");
+      await put(lisboa.plan.id, 2, mediaIds.inV2, "photo");
+      await put(draft.plan.id, 1, mediaIds.inDraft, "photo");
+    } finally {
+      await conn.close();
+    }
+
+    // Sin sesión: la lista y la búsqueda (sin mayúsculas ni tildes) salen de Postgres.
+    const idsOf = async (query: string) =>
+      PlanListSchema.parse((await ok("GET", `/v1/planes${query}`)).json()).plans.map((p) => p.id);
+    const all = await idsOf("");
+    expect(all).toContain(lisboa.plan.id);
+    expect(all).toContain(kioto.plan.id);
+    expect(all).not.toContain(draft.plan.id);
+    expect(all).not.toContain(hidden.plan.id);
+    expect(await idsOf("?q=Lisb%C3%B3A")).toEqual([lisboa.plan.id]);
+    expect(await idsOf("?q=miradouro")).toEqual([lisboa.plan.id]);
+    expect(await idsOf("?q=kyoto")).toEqual([kioto.plan.id]);
+    expect(await idsOf("?q=lisboa&duracion=4%2B")).toEqual([]);
+    expect(await idsOf("?duracion=4%2B")).toContain(kioto.plan.id);
+    expect(await idsOf("?duracion=4%2B")).not.toContain(lisboa.plan.id);
+
+    // La ficha: la versión 1 publicada, con su portada; sin sources.
+    const detail = await ok("GET", `/v1/planes/${lisboa.plan.id}`);
+    expect(detail.text).not.toContain("sources");
+    const view = PlanSchema.parse(detail.json());
+    expect(view).toMatchObject({ title: "Lisboa en 3 días", version: 1, saved: false });
+    expect(view.cover?.id).toBe(mediaIds.photo);
+    expect(view.author).toEqual({ kind: "profile", name: "ana" });
+
+    // Foco 1: borrador, versión sin aprobar y medios sin aprobar dan 404 a todos.
+    for (const token of [undefined, stranger.token, ana.token]) {
+      expect((await call("GET", `/v1/planes/${draft.plan.id}`, token)).status).toBe(404);
+      for (const { planId, mediaId } of [
+        { planId: draft.plan.id, mediaId: mediaIds.inDraft },
+        { planId: lisboa.plan.id, mediaId: mediaIds.inV2 },
+      ]) {
+        const res = await call("GET", `/v1/planes/${planId}/medios/${mediaId}/imagen`, token);
+        expect(res.status).toBe(404);
+      }
+    }
+
+    // Los medios publicados: caché pública y vídeo por rangos.
+    const photo = await call("GET", `/v1/planes/${lisboa.plan.id}/medios/${mediaIds.photo}/imagen`);
+    expect(photo.status).toBe(200);
+    expect(photo.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(photo.bytes).toEqual(jpeg);
+    const part = await call(
+      "GET",
+      `/v1/planes/${lisboa.plan.id}/medios/${mediaIds.video}/video`,
+      undefined,
+      undefined,
+      { range: "bytes=5-9" },
+    );
+    expect(part.status).toBe(206);
+    expect(part.headers.get("content-range")).toBe("bytes 5-9/100");
+    expect([...part.bytes]).toEqual([5, 6, 7, 8, 9]);
+
+    // Oculto: 404 a los demás y a ana se le ve con hiddenByAuthor.
+    expect((await call("GET", `/v1/planes/${hidden.plan.id}`)).status).toBe(404);
+    expect((await call("GET", `/v1/planes/${hidden.plan.id}`, stranger.token)).status).toBe(404);
+    const mine = PlanSchema.parse(
+      (await ok("GET", `/v1/planes/${hidden.plan.id}`, ana.token)).json(),
+    );
+    expect(mine.hiddenByAuthor).toBe(true);
   });
 
   it("reads a ticket on one connection, counts it and gives it back on a provider failure", async () => {

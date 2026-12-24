@@ -127,6 +127,20 @@
       "when": 1798081949923,
       "tag": "0017_melted_thing",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798082984787,
+      "tag": "0018_planes_extensiones_busqueda",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798082990733,
+      "tag": "0019_planes_modelo",
+      "breakpoints": true
     }
   ]
 }

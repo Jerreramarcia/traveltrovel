@@ -39,6 +39,7 @@ import {
 } from "./modules/cartera/index.js";
 import {
   createMediosCleanup,
+  createPlanMediaStore,
   registerMediosRoutes,
   type PhotoRepository,
   type PhotoTripMembers,
@@ -46,6 +47,13 @@ import {
   type PlanMediaRepository,
   type VideoRepository,
 } from "./modules/medios/index.js";
+import {
+  noSavedPlans,
+  registerPlanesRoutes,
+  type PlanRepository,
+  type SavedPlans,
+  type SearchIndex,
+} from "./modules/planes/index.js";
 import {
   registerNotificacionesRoutes,
   type NotificationRepository,
@@ -94,6 +102,10 @@ export type AppDeps = {
   videoRepository: VideoRepository;
   memoryRepository: MemoryRepository;
   planMediaRepository: PlanMediaRepository;
+  planRepository: PlanRepository;
+  searchIndex: SearchIndex;
+  /** Lo implementa `guardados`; hasta entonces nadie tiene nada guardado. */
+  savedPlans?: SavedPlans;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
   tripExpenses?: TripExpenses;
   /** Reloj en ms; solo lo sustituyen los tests. */
@@ -323,6 +335,34 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     rateLimiter: deps.rateLimiter,
     newId,
     now,
+  });
+  // `planes` lee los ficheros de los planes y los nombres de los autores por puertos; nunca importa
+  // `medios` ni `perfil`. La lectura pública no pasa por el middleware de `/v1/viajes/*`.
+  const planMediaStore = createPlanMediaStore({
+    repo: deps.photoRepository,
+    videos: deps.videoRepository,
+    memories: deps.memoryRepository,
+    planMedia: deps.planMediaRepository,
+    members: photoTripMembers,
+    storage,
+    errorReporter: deps.errorReporter,
+    newId,
+    now,
+  });
+  registerPlanesRoutes(app, {
+    plans: deps.planRepository,
+    search: deps.searchIndex,
+    media: planMediaStore,
+    saved: deps.savedPlans ?? noSavedPlans,
+    authors: {
+      nameOf: async (profileId) => (await deps.profileRepository.findById(profileId))?.name ?? null,
+    },
+    rateLimiter: deps.rateLimiter,
+    auth: deps.auth,
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
   });
   // Después de `grupo` y `viajes`: sus suscriptores van detrás de los de borrado de cuenta y viaje.
   registerNotificacionesRoutes(app, {

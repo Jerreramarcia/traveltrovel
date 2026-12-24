@@ -1,0 +1,221 @@
+import type { Plan, PlanMedia, PlanSummary } from "@app/contracts";
+import { DomainError } from "@app/shared";
+import {
+  isPublic,
+  type Plan as PlanRecord,
+  type PlanDurationFilter,
+  type PlanSummaryRow,
+} from "../domain/plan.js";
+import {
+  APP_AUTHOR_NAME,
+  type AuthorNames,
+  type PlanMediaFile,
+  type PlanMediaItem,
+  type PlanMediaReader,
+  type SavedPlans,
+} from "./ports.js";
+import type { PlanRepository } from "./plan-repository.js";
+import type { SearchIndex } from "./search-index.js";
+
+export type PublicPlanDeps = {
+  plans: PlanRepository;
+  search: SearchIndex;
+  media: PlanMediaReader;
+  saved: SavedPlans;
+  authors: AuthorNames;
+};
+
+export type PublicListQuery = {
+  q?: string;
+  categoria?: string;
+  duracion?: PlanDurationFilter;
+  /** Solo `true` filtra; `false` es lo mismo que no decir nada. */
+  destacados?: boolean;
+  cursor?: string;
+  limit: number;
+};
+
+export type MediaVariant = "imagen" | "miniatura" | "video" | "portada";
+
+const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
+
+const mediaOf = (m: PlanMediaItem): PlanMedia => ({
+  id: m.id,
+  kind: m.kind,
+  stopId: m.stopId,
+  width: m.width,
+  height: m.height,
+  durationSeconds: m.durationSeconds,
+  position: m.position,
+});
+
+/** La portada: la primera foto, o el primer medio si solo hay vídeos. */
+const coverOf = (media: PlanMediaItem[]): PlanMedia | null => {
+  const first = media.find((m) => m.kind === "photo") ?? media[0];
+  return first ? mediaOf(first) : null;
+};
+
+async function authorOf(
+  deps: Pick<PublicPlanDeps, "authors">,
+  plan: { authorKind: "app" | "profile"; authorProfileId: string | null },
+): Promise<PlanSummary["author"]> {
+  if (plan.authorKind === "app") return { kind: "app", name: APP_AUTHOR_NAME };
+  const name = plan.authorProfileId ? await deps.authors.nameOf(plan.authorProfileId) : null;
+  return { kind: "profile", name: name ?? "" };
+}
+
+async function summaryOf(deps: PublicPlanDeps, row: PlanSummaryRow): Promise<PlanSummary> {
+  const { plan, version } = row;
+  const media = await deps.media.listForPlan(plan.id, version.version);
+  return {
+    id: plan.id,
+    title: version.title,
+    city: version.city,
+    country: version.country,
+    days: version.days,
+    stops: version.stops,
+    categories: version.categories as PlanSummary["categories"],
+    author: await authorOf(deps, plan),
+    uses: plan.uses,
+    cover: coverOf(media),
+    featured: plan.featured,
+  };
+}
+
+/** Planes publicados: búsqueda y filtros en el índice, la tarjeta de cada uno en el repositorio. */
+export async function listPublicPlans(
+  deps: PublicPlanDeps,
+  query: PublicListQuery,
+): Promise<{ plans: PlanSummary[]; nextCursor: string | null }> {
+  const found = await deps.search.search({
+    ...(query.q === undefined ? {} : { q: query.q }),
+    ...(query.categoria === undefined ? {} : { categories: [query.categoria] }),
+    ...(query.duracion === undefined ? {} : { duration: query.duracion }),
+    ...(query.destacados === true ? { featured: true } : {}),
+    ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+    limit: query.limit,
+  });
+  // El índice puede ir un paso por detrás (un plan recién ocultado): la lectura manda.
+  const rows = (await deps.plans.listSummaries(found.ids)).filter((r) => isPublic(r.plan));
+  const plans: PlanSummary[] = [];
+  for (const row of rows) plans.push(await summaryOf(deps, row));
+  return { plans, nextCursor: found.nextCursor };
+}
+
+/**
+ * Lo que puede ver `viewer` (sin sesión, `null`) de un plan: la versión publicada de un plan
+ * público; la de uno oculto solo su autor y quien lo guardó. Cualquier otro caso es 404.
+ */
+async function visiblePublishedVersion(
+  deps: Pick<PublicPlanDeps, "plans" | "saved">,
+  viewer: string | null,
+  planId: string,
+): Promise<{
+  plan: PlanRecord;
+  version: number;
+  hiddenByAuthor: boolean;
+  saved: boolean;
+}> {
+  const plan = await deps.plans.findById(planId);
+  if (!plan || plan.publishedVersion === null) throw notFound();
+  const saved = viewer !== null && (await deps.saved.isSaved(viewer, planId));
+  const hiddenByAuthor = plan.status === "hidden";
+  if (hiddenByAuthor) {
+    const isAuthor =
+      viewer !== null && plan.authorKind === "profile" && plan.authorProfileId === viewer;
+    if (!isAuthor && !saved) throw notFound();
+  }
+  return { plan, version: plan.publishedVersion, hiddenByAuthor, saved };
+}
+
+/** La ficha de la versión publicada de un plan, sin `sources`. */
+export async function getPublicPlan(
+  deps: PublicPlanDeps,
+  viewer: string | null,
+  planId: string,
+): Promise<Plan> {
+  const seen = await visiblePublishedVersion(deps, viewer, planId);
+  const version = await deps.plans.getVersion(planId, seen.version);
+  if (!version) throw notFound();
+  const media = await deps.media.listForPlan(planId, seen.version);
+  return {
+    id: seen.plan.id,
+    title: version.title,
+    city: version.city,
+    country: version.country,
+    days: version.itinerary.length,
+    stops: version.itinerary.reduce((sum, d) => sum + d.stops.length, 0),
+    categories: version.categories as Plan["categories"],
+    author: await authorOf(deps, seen.plan),
+    uses: seen.plan.uses,
+    cover: coverOf(media),
+    featured: seen.plan.featured,
+    version: version.version,
+    summary: version.summary,
+    forWhom: version.forWhom,
+    pace: version.pace as Plan["pace"],
+    bestTime: version.bestTime,
+    budgetPerDayEur: version.budgetPerDayEur,
+    tips: version.tips,
+    checkedOn: version.checkedOn,
+    timeZone: version.timeZone,
+    itinerary: version.itinerary.map((d) => ({
+      day: d.day,
+      title: d.title,
+      excursion: d.excursion as Plan["itinerary"][number]["excursion"],
+      stops: d.stops.map((s) => ({
+        id: s.id,
+        time: s.time,
+        durationMinutes: s.durationMinutes,
+        name: s.name,
+        kind: s.kind,
+        neighborhood: s.neighborhood,
+        lat: s.lat,
+        lng: s.lng,
+        priceLevel: s.priceLevel as Plan["itinerary"][number]["stops"][number]["priceLevel"],
+        isHiddenGem: s.isHiddenGem,
+        whatToDo: s.whatToDo,
+        tip: s.tip,
+        travelToNext: s.travelToNext as Plan["itinerary"][number]["stops"][number]["travelToNext"],
+      })),
+    })),
+    media: media.map(mediaOf),
+    hiddenByAuthor: seen.hiddenByAuthor,
+    saved: seen.saved,
+  };
+}
+
+const KIND_OF_VARIANT: Record<MediaVariant, "photo" | "video"> = {
+  imagen: "photo",
+  miniatura: "photo",
+  video: "video",
+  portada: "video",
+};
+
+/**
+ * Un fichero de la versión publicada de un plan. `publicCache` es `true` si se puede guardar en
+ * cachés compartidas (el plan es público); en uno oculto, no.
+ */
+export async function getPublicPlanMedia(
+  deps: PublicPlanDeps,
+  viewer: string | null,
+  planId: string,
+  mediaId: string,
+  variant: MediaVariant,
+  rangeHeader?: string,
+): Promise<{ file: PlanMediaFile; kind: "photo" | "video"; publicCache: boolean }> {
+  const seen = await visiblePublishedVersion(deps, viewer, planId);
+  const item = (await deps.media.listForPlan(planId, seen.version)).find((m) => m.id === mediaId);
+  // Un medio de una versión sin aprobar no está en la lista de la publicada.
+  if (!item || item.kind !== KIND_OF_VARIANT[variant]) throw notFound();
+  const wantsPreview = variant === "miniatura" || variant === "portada";
+  const file = await deps.media.serve(
+    planId,
+    seen.version,
+    mediaId,
+    wantsPreview ? "preview" : "main",
+    wantsPreview ? undefined : rangeHeader,
+  );
+  if (!file) throw notFound();
+  return { file, kind: item.kind, publicCache: !seen.hiddenByAuthor };
+}
