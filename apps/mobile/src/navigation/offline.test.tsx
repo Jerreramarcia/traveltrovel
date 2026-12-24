@@ -368,6 +368,64 @@ describe("planes guardados", () => {
     expect(screen.getByText("Lisboa a pie, 1 día")).toBeTruthy();
   });
 
+  it("baja como mucho los 20 planes guardados más recientes", async () => {
+    const { sessionStore } = jest.requireActual<typeof import("../lib/session")>("../lib/session");
+    await sessionStore.save(session);
+    const many = Array.from({ length: 25 }, (_, index) => planFixture(index + 1));
+    const calls = installFakeApi({
+      "GET /v1/viajes": () => reply(200, { trips: [] }),
+      "GET /v1/guardados/planes": () => reply(200, { plans: many }),
+      "GET /v1/guardados/lugares": () => reply(200, { places: [] }),
+      "GET /v1/guardados/listas": () => reply(200, { lists: [] }),
+      ...Object.fromEntries(
+        many.map((plan) => [
+          `GET /v1/planes/${plan.id}`,
+          () => reply(200, { ...PLAN, id: plan.id, media: [] }),
+        ]),
+      ),
+    });
+    await prefetchOfflineTrips(new QueryClient(), {
+      wifi: true,
+      profileId: PROFILE,
+      sources: offlineSources,
+    });
+    const fetched = calls.filter((call) => /^GET \/v1\/planes\/[^/]+$/.test(call.key));
+    expect(fetched.map((call) => call.key)).toEqual(
+      many.slice(0, 20).map((plan) => `GET /v1/planes/${plan.id}`),
+    );
+  });
+
+  it("deja de bajar y de escribir en la caché si la cuenta deja de estar activa", async () => {
+    const { sessionStore } = jest.requireActual<typeof import("../lib/session")>("../lib/session");
+    await sessionStore.save(session);
+    serveSaved();
+    const client = new QueryClient();
+    await prefetchOfflineTrips(client, {
+      wifi: true,
+      profileId: PROFILE,
+      sources: offlineSources,
+      isActive: () => false,
+    });
+    expect(
+      client
+        .getQueryCache()
+        .findAll()
+        .filter((query) => query.queryKey[0] === "guardados" || query.queryKey[0] === "planes"),
+    ).toEqual([]);
+    expect(diskFiles()).toEqual([]);
+
+    // Se corta a media descarga de miniaturas: ya no se baja ninguna más.
+    let checks = 0;
+    await prefetchOfflineTrips(client, {
+      wifi: true,
+      profileId: PROFILE,
+      sources: offlineSources,
+      isActive: () => ++checks <= 8,
+    });
+    expect(diskFiles().length).toBeGreaterThan(0);
+    expect(diskFiles().length).toBeLessThan(6);
+  });
+
   it("un plan que ya no está guardado pierde sus miniaturas y deja de contar como guardado", async () => {
     const { sessionStore } = jest.requireActual<typeof import("../lib/session")>("../lib/session");
     await sessionStore.save(session);

@@ -151,13 +151,20 @@ type ListView = {
   name: string;
   visibility: "private" | "trip";
   tripId: string | null;
+  /** `true` si quien pregunta la creó: solo esa persona cambia su visibilidad o la borra. */
+  mine: boolean;
 };
 
-const summaryOf = (l: SavedList, itemCount: number): ListView & { itemCount: number } => ({
+const summaryOf = (
+  l: SavedList,
+  itemCount: number,
+  viewerId: string,
+): ListView & { itemCount: number } => ({
   id: l.id,
   name: l.name,
   visibility: l.visibility,
   tripId: l.tripId,
+  mine: l.profileId === viewerId,
   itemCount,
 });
 
@@ -199,7 +206,7 @@ async function fullView(
   list: SavedList,
 ): Promise<SavedListView> {
   const items = await itemsOf(deps, profileId, await deps.repo.listItems(list.id));
-  return { ...summaryOf(list, items.length), items };
+  return { ...summaryOf(list, items.length, profileId), items };
 }
 
 export async function createList(
@@ -217,7 +224,7 @@ export async function createList(
     createdAt: deps.now(),
   };
   await deps.repo.insertList(list);
-  return { ...summaryOf(list, 0), items: [] };
+  return { ...summaryOf(list, 0, profileId), items: [] };
 }
 
 export async function listLists(
@@ -225,7 +232,7 @@ export async function listLists(
   profileId: string,
 ): Promise<(ListView & { itemCount: number })[]> {
   const lists = await deps.repo.listListsFor(profileId, await deps.members.tripIdsOf(profileId));
-  return lists.map((l) => summaryOf(l, l.itemCount));
+  return lists.map((l) => summaryOf(l, l.itemCount, profileId));
 }
 
 export async function getList(

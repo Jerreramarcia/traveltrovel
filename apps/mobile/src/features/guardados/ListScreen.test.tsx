@@ -144,6 +144,54 @@ describe("ListScreen", () => {
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
   });
 
+  it("someone who is not the creator is not offered «Eliminar lista»", async () => {
+    serve(
+      {},
+      listFixture(1, [{ plan: lisboa }], { visibility: "trip", tripId: TRIP_ID, mine: false }),
+    );
+    await renderApp(<ListScreen listId={listId(1)} />, { signedIn: true });
+    expect(await screen.findByText("Lisboa en 3 días")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Añadir" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Eliminar lista" })).toBeNull();
+  });
+
+  it("the error of a failed change goes away after the next one works", async () => {
+    let failing = true;
+    serve({
+      [`DELETE ${base}/elementos/${itemId(1)}`]: () =>
+        failing ? reply(500, { error: { code: "INTERNAL", message: "" } }) : reply(204),
+    });
+    await renderApp(<ListScreen listId={listId(1)} />, { signedIn: true });
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Quitar Lisboa en 3 días de la lista" }),
+    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    failing = false;
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Quitar Lisboa en 3 días de la lista" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
+  it("does not offer a place that a group mate already added (their copy is another row)", async () => {
+    const theirs = placeFixture(7, {
+      name: nishiki.name,
+      planId: nishiki.planId,
+      lat: nishiki.lat,
+      lng: nishiki.lng,
+    });
+    serve(
+      {},
+      listFixture(1, [{ place: theirs }], { visibility: "trip", tripId: TRIP_ID, mine: false }),
+    );
+    await renderApp(<ListScreen listId={listId(1)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Añadir" }));
+    expect(await screen.findByRole("button", { name: "Añadir Lugar 2" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Añadir Mercado de Nishiki" })).toBeNull();
+  });
+
   it("a list that is gone says so", async () => {
     installFakeApi({
       [`GET ${base}`]: () => reply(404, { error: { code: "NOT_FOUND", message: "" } }),

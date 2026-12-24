@@ -6587,6 +6587,9 @@
             ],
             "format": "uuid"
           },
+          "mine": {
+            "type": "boolean"
+          },
           "itemCount": {
             "type": "integer",
             "minimum": 0
@@ -6597,6 +6600,7 @@
           "name",
           "visibility",
           "tripId",
+          "mine",
           "itemCount"
         ]
       },

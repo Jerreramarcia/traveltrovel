@@ -117,6 +117,14 @@ describe("NeedAccountScreen", () => {
       expect(takePostLoginTarget()).toBeNull();
     });
 
+    it("leaving by any other way (the back gesture) without signing in forgets it too", async () => {
+      serve();
+      const view = await renderApp(<NeedAccountScreen planId={planId(1)} action="guardar" />);
+      await press("Ya tengo cuenta");
+      await view.unmount();
+      expect(takePostLoginTarget()).toBeNull();
+    });
+
     it("going back without signing in forgets it", async () => {
       serve();
       await renderApp(<NeedAccountScreen planId={planId(1)} action="guardar" />);

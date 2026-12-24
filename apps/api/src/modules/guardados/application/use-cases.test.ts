@@ -163,6 +163,12 @@ describe("listas", () => {
     await updateList(deps, TOM, list.id, { name: "Renombrada", visibility: "trip", tripId: TRIP });
     expect((await getList(deps, ANA, list.id)).name).toBe("Renombrada");
     expect((await listLists(deps, TOM)).map((l) => l.itemCount)).toEqual([1]);
+    // `mine` es true solo para quien la creó.
+    expect(list.mine).toBe(true);
+    expect((await getList(deps, ANA, list.id)).mine).toBe(true);
+    expect((await getList(deps, TOM, list.id)).mine).toBe(false);
+    expect((await listLists(deps, ANA)).map((l) => l.mine)).toEqual([true]);
+    expect((await listLists(deps, TOM)).map((l) => l.mine)).toEqual([false]);
 
     members.remove(TRIP, TOM);
     expect(await code(getList(deps, TOM, list.id))).toBe("NOT_FOUND:404");

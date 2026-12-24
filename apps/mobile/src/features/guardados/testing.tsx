@@ -138,6 +138,7 @@ export function listSummaryFixture(
     name: `Lista ${String(n)}`,
     visibility: "private",
     tripId: null,
+    mine: true,
     itemCount: 0,
     ...overrides,
   };

@@ -1603,6 +1603,7 @@
     "planCount_other": "{{count}} planes guardados",
     "unsavePlan": "Quitar {{title}} de guardados",
     "unsavePlace": "Quitar {{name}} de guardados",
+    "unsaveError": "No hemos podido quitarlo de guardados. Inténtalo de nuevo.",
     "listCount": {
       "items_one": "{{count}} elemento",
       "items_other": "{{count}} elementos",

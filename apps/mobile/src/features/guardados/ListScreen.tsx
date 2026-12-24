@@ -14,7 +14,7 @@ import { ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
 import { StateScreen } from "../sistema";
 import { ApiFailure } from "../viajes";
-import type { SavedList } from "./api";
+import type { SavedList, SavedPlace } from "./api";
 import {
   useAddListItem,
   useDeleteList,
@@ -87,6 +87,10 @@ function Content({
     setForbidden(error.status === 403);
     setFailed(error.status !== 403);
   };
+  const succeeded = () => {
+    setForbidden(false);
+    setFailed(false);
+  };
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -124,7 +128,7 @@ function Content({
                 }}
                 removeLabel={t("guardados.list.remove", { name: plan.title })}
                 onRemove={() => {
-                  remove.mutate(item.id, { onError: fail });
+                  remove.mutate(item.id, { onSuccess: succeeded, onError: fail });
                 }}
               />
             );
@@ -142,7 +146,7 @@ function Content({
               }}
               removeLabel={t("guardados.list.remove", { name: place.name })}
               onRemove={() => {
-                remove.mutate(item.id, { onError: fail });
+                remove.mutate(item.id, { onSuccess: succeeded, onError: fail });
               }}
             />
           );
@@ -162,11 +166,11 @@ function Content({
           <Adder
             list={list}
             onAdd={(item) => {
-              add.mutate(item, { onError: fail });
+              add.mutate(item, { onSuccess: succeeded, onError: fail });
             }}
           />
         ) : null}
-        {confirming ? (
+        {!list.mine ? null : confirming ? (
           <View style={styles.confirm}>
             <NativeText style={styles.confirmTitle}>{t("guardados.list.deleteTitle")}</NativeText>
             <NativeText style={styles.confirmBody}>{t("guardados.list.deleteBody")}</NativeText>
@@ -212,6 +216,9 @@ function Content({
   );
 }
 
+const placeKey = (place: SavedPlace) =>
+  `${place.planId}|${place.name}|${String(place.lat)}|${String(place.lng)}`;
+
 /** Lo guardado que aún no está en la lista: se añade con un toque. */
 function Adder({
   list,
@@ -223,11 +230,14 @@ function Adder({
   const { t } = useTranslation();
   const plans = useSavedPlans();
   const places = useSavedPlaces();
-  const inList = new Set(
-    list.items.flatMap((item) => [item.plan?.id, item.place?.id]).filter((id) => id !== undefined),
+  // Un lugar de la lista puede ser el de otro miembro: se compara por lo que es (la parada), no por
+  // el identificador de cada copia.
+  const planIds = new Set(list.items.flatMap((item) => (item.plan === null ? [] : [item.plan.id])));
+  const placeKeys = new Set(
+    list.items.flatMap((item) => (item.place === null ? [] : [placeKey(item.place)])),
   );
-  const freePlans = (plans.data ?? []).filter((plan) => !inList.has(plan.id));
-  const freePlaces = (places.data ?? []).filter((place) => !inList.has(place.id));
+  const freePlans = (plans.data ?? []).filter((plan) => !planIds.has(plan.id));
+  const freePlaces = (places.data ?? []).filter((place) => !placeKeys.has(placeKey(place)));
   if (freePlans.length === 0 && freePlaces.length === 0) {
     return <NativeText style={styles.emptyHint}>{t("guardados.list.nothingToAdd")}</NativeText>;
   }

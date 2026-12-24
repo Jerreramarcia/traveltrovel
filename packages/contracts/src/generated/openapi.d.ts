@@ -9944,6 +9944,7 @@ export interface components {
             visibility: "private" | "trip";
             /** Format: uuid */
             tripId: string | null;
+            mine: boolean;
             itemCount: number;
         };
         SavedList: components["schemas"]["SavedListSummary"] & {

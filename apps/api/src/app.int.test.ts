@@ -2040,6 +2040,11 @@ describe("the app on one connection per request (max: 1)", () => {
       SavedListSchema.parse((await ok("GET", `/v1/guardados/listas/${list.id}`, tom.token)).json())
         .items,
     ).toHaveLength(2);
+    expect(
+      SavedListSchema.parse((await ok("GET", `/v1/guardados/listas/${list.id}`, tom.token)).json())
+        .mine,
+    ).toBe(false);
+    expect(list.mine).toBe(true);
 
     await ok("POST", `${base}/salir`, tom.token, {});
     expect((await call("GET", `/v1/guardados/listas/${list.id}`, tom.token)).status).toBe(404);

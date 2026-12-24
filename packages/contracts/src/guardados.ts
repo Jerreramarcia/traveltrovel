@@ -58,6 +58,8 @@ export const SavedListSummarySchema = z
     name: z.string(),
     visibility: z.enum(LIST_VISIBILITIES),
     tripId: z.uuid().nullable(),
+    /** `true` si quien pregunta la creó: solo esa persona cambia su visibilidad o la borra. */
+    mine: z.boolean(),
     itemCount: z.number().int().min(0),
   })
   .openapi("SavedListSummary");

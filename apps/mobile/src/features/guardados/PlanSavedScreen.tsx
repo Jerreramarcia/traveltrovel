@@ -62,8 +62,9 @@ export function PlanSavedScreen({
       />
     );
   }
-  // Mientras se guarda, y hasta saber el nombre del plan (o que no se pudo leer), «Guardando…».
-  if (!mutation.isSuccess || (plan.data === undefined && !plan.isError)) {
+  // Mientras se guarda, y mientras se lee el nombre del plan, «Guardando…». Si la ficha no llega ni
+  // se está pidiendo (cancelada, sin red), no se espera: sale «este plan».
+  if (!mutation.isSuccess || (!isPlace && plan.data === undefined && plan.isFetching)) {
     return <StateScreen kind="loading" />;
   }
   const kind = isPlace ? "place" : "plan";

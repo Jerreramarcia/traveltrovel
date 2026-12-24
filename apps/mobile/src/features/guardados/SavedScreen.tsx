@@ -47,6 +47,7 @@ const LABEL: Record<SavedTab, "plans" | "places" | "lists"> = {
 export function SavedScreen({ initialTab = "planes" }: { initialTab?: SavedTab }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<SavedTab>(initialTab);
+  const [unsaveFailed, setUnsaveFailed] = useState(false);
   const clearance = useTabBarClearance();
   const plans = useSavedPlans();
   const places = useSavedPlaces();
@@ -90,8 +91,13 @@ export function SavedScreen({ initialTab = "planes" }: { initialTab?: SavedTab }
           />
         ))}
       </View>
-      {tab === "planes" ? <PlansTab query={plans} /> : null}
-      {tab === "lugares" ? <PlacesTab query={places} /> : null}
+      {unsaveFailed ? (
+        <NativeText accessibilityRole="alert" style={styles.error}>
+          {t("guardados.unsaveError")}
+        </NativeText>
+      ) : null}
+      {tab === "planes" ? <PlansTab query={plans} onUnsaveResult={setUnsaveFailed} /> : null}
+      {tab === "lugares" ? <PlacesTab query={places} onUnsaveResult={setUnsaveFailed} /> : null}
       {tab === "listas" ? <ListsTab query={lists} /> : null}
     </ScrollView>
   );
@@ -129,7 +135,16 @@ function Loading<T>({
   );
 }
 
-function PlansTab({ query }: { query: Query<PlanSummary[]> }) {
+/** `true` si quitar de guardados falló, `false` si salió bien (se borra el aviso). */
+type UnsaveResult = (failed: boolean) => void;
+
+function PlansTab({
+  query,
+  onUnsaveResult,
+}: {
+  query: Query<PlanSummary[]>;
+  onUnsaveResult: UnsaveResult;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   return (
@@ -156,7 +171,7 @@ function PlansTab({ query }: { query: Query<PlanSummary[]> }) {
             <NativeText style={styles.count}>
               {t("guardados.planCount", { count: plans.length })}
             </NativeText>
-            <Grid plans={plans} />
+            <Grid plans={plans} onUnsaveResult={onUnsaveResult} />
           </>
         )
       }
@@ -165,7 +180,7 @@ function PlansTab({ query }: { query: Query<PlanSummary[]> }) {
 }
 
 /** Las fichas de dos en dos; si sobra una, el hueco de la otra queda vacío. */
-function Grid({ plans }: { plans: PlanSummary[] }) {
+function Grid({ plans, onUnsaveResult }: { plans: PlanSummary[]; onUnsaveResult: UnsaveResult }) {
   const rows: PlanSummary[][] = [];
   for (let i = 0; i < plans.length; i += 2) rows.push(plans.slice(i, i + 2));
   return (
@@ -173,7 +188,7 @@ function Grid({ plans }: { plans: PlanSummary[] }) {
       {rows.map((row) => (
         <View key={row[0]?.id} style={styles.gridRow}>
           {row.map((plan) => (
-            <SavedPlanCard key={plan.id} plan={plan} />
+            <SavedPlanCard key={plan.id} plan={plan} onUnsaveResult={onUnsaveResult} />
           ))}
           {row.length === 1 ? <View style={styles.gridSpacer} /> : null}
         </View>
@@ -182,7 +197,13 @@ function Grid({ plans }: { plans: PlanSummary[] }) {
   );
 }
 
-function SavedPlanCard({ plan }: { plan: PlanSummary }) {
+function SavedPlanCard({
+  plan,
+  onUnsaveResult,
+}: {
+  plan: PlanSummary;
+  onUnsaveResult: UnsaveResult;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const toggle = useToggleSavedPlan(plan.id);
@@ -194,14 +215,27 @@ function SavedPlanCard({ plan }: { plan: PlanSummary }) {
         router.push(`/planes/${plan.id}`);
       }}
       onUnsave={() => {
-        toggle.mutate(false);
+        toggle.mutate(false, {
+          onSuccess: () => {
+            onUnsaveResult(false);
+          },
+          onError: () => {
+            onUnsaveResult(true);
+          },
+        });
       }}
       unsaveLabel={t("guardados.unsavePlan", { title: plan.title })}
     />
   );
 }
 
-function PlacesTab({ query }: { query: Query<SavedPlace[]> }) {
+function PlacesTab({
+  query,
+  onUnsaveResult,
+}: {
+  query: Query<SavedPlace[]>;
+  onUnsaveResult: UnsaveResult;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const remove = useDeleteSavedPlace();
@@ -227,7 +261,14 @@ function PlacesTab({ query }: { query: Query<SavedPlace[]> }) {
                   router.push(`/planes/${place.planId}`);
                 }}
                 onUnsave={() => {
-                  remove.mutate(place.id);
+                  remove.mutate(place.id, {
+                    onSuccess: () => {
+                      onUnsaveResult(false);
+                    },
+                    onError: () => {
+                      onUnsaveResult(true);
+                    },
+                  });
                 }}
               />
             ))}
@@ -293,6 +334,7 @@ const styles = StyleSheet.create({
   grid: { gap: spacing.lg3 },
   gridRow: { flexDirection: "row", gap: spacing.sm2 },
   gridSpacer: { flex: 1 },
+  error: { ...typography.caption, color: colors.danger, marginBottom: spacing.sm },
   state: { paddingVertical: spacing.xl, gap: spacing.md },
   newList: { marginTop: spacing.xs2 },
 });

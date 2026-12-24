@@ -15,7 +15,12 @@ export type OfflineTrip = {
   timeZone: string;
 };
 
-export type OfflineContext = { profileId: string; wifi: boolean };
+export type OfflineContext = {
+  profileId: string;
+  wifi: boolean;
+  /** Falso si entretanto cambió la cuenta o se cortó la red: lo largo se deja de bajar. */
+  isActive: () => boolean;
+};
 
 /** Baja a la caché (y a los ficheros) una parte de un viaje. Puede lanzar: se ignora. */
 export type OfflineTripPrefetch = (
@@ -56,7 +61,8 @@ export function isOfflineTrip(trip: OfflineTrip, now: Date = new Date()): boolea
 }
 
 /**
- * Baja lo de la cuenta (`sources.account`), la lista de viajes y, de los que cumplen `isOfflineTrip`, todo lo de `sources.perTrip`.
+ * Baja la lista de viajes y, de los que cumplen `isOfflineTrip`, todo lo de `sources.perTrip`; después,
+ * lo de la cuenta (`sources.account`), que no debe retrasar lo del próximo viaje.
  * Las miniaturas solo con `wifi` (lo decide cada fuente con el contexto). Nunca lanza.
  */
 export async function prefetchOfflineTrips(
@@ -76,12 +82,21 @@ export async function prefetchOfflineTrips(
     isActive?: () => boolean;
   },
 ): Promise<void> {
-  const context = { profileId, wifi };
+  const context = { profileId, wifi, isActive };
+  await prefetchTrips(queryClient, sources, context, now);
   if (sources.account !== undefined && isActive()) {
     await Promise.allSettled(
       sources.account.map(async (prefetch) => await prefetch(queryClient, context)),
     );
   }
+}
+
+async function prefetchTrips(
+  queryClient: QueryClient,
+  sources: OfflineSources,
+  context: OfflineContext,
+  now: Date,
+): Promise<void> {
   let trips: OfflineTrip[];
   try {
     trips = await sources.trips(queryClient);
@@ -89,7 +104,7 @@ export async function prefetchOfflineTrips(
     return;
   }
   for (const trip of trips.filter((candidate) => isOfflineTrip(candidate, now))) {
-    if (!isActive()) return;
+    if (!context.isActive()) return;
     await Promise.allSettled(
       sources.perTrip.map(async (prefetch) => await prefetch(queryClient, trip.id, context)),
     );

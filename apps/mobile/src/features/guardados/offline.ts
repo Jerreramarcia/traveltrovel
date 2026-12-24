@@ -1,6 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { fileCache, type OfflineAccountPrefetch } from "../sinconexion";
-import { forgetPlanFiles, planKey, prefetchPlanForOffline, type PlanDetail } from "../planes";
+import {
+  forgetPlanFiles,
+  MAX_SAVED_PLANS_PREFETCH,
+  planKey,
+  prefetchPlanForOffline,
+  type PlanDetail,
+} from "../planes";
 import {
   fetchLists,
   fetchSavedPlaces,
@@ -18,26 +24,27 @@ import {
  */
 export const prefetchSavedForOffline: OfflineAccountPrefetch = async (
   queryClient,
-  { profileId, wifi },
+  { profileId, wifi, isActive },
 ) => {
+  // Nada se escribe en la caché de la cuenta si entretanto se cambió de cuenta.
+  const load = async <T>(key: readonly unknown[], fetcher: () => Promise<T>): Promise<T> => {
+    const data = await fetcher();
+    if (!isActive()) throw new Error("inactive");
+    queryClient.setQueryData(key, data);
+    return data;
+  };
   const [plans] = await Promise.allSettled([
-    queryClient.query({
-      queryKey: savedPlansKey(profileId),
-      queryFn: fetchSavedPlans,
-      staleTime: 0,
-    }),
-    queryClient.query({
-      queryKey: savedPlacesKey(profileId),
-      queryFn: fetchSavedPlaces,
-      staleTime: 0,
-    }),
-    queryClient.query({ queryKey: listsKey(profileId), queryFn: fetchLists, staleTime: 0 }),
+    load(savedPlansKey(profileId), fetchSavedPlans),
+    load(savedPlacesKey(profileId), fetchSavedPlaces),
+    load(listsKey(profileId), fetchLists),
   ]);
-  if (plans.status !== "fulfilled") return;
+  if (plans.status !== "fulfilled" || !isActive()) return;
   const keep = new Set(plans.value.map((plan) => plan.id));
   forgetUnsaved(queryClient, profileId, keep);
-  for (const plan of plans.value) {
-    await prefetchPlanForOffline(queryClient, plan.id, { profileId, wifi });
+  // La lista llega con el último guardado primero: solo los más recientes.
+  for (const plan of plans.value.slice(0, MAX_SAVED_PLANS_PREFETCH)) {
+    if (!isActive()) return;
+    await prefetchPlanForOffline(queryClient, plan.id, { profileId, wifi, isActive });
   }
 };
 

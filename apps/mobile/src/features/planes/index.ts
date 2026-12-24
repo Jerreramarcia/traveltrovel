@@ -5,7 +5,7 @@ export { NeedAccountScreen, type NeedAccountAction } from "./NeedAccountScreen";
 export { PlanCard, type PlanCardProps } from "./PlanCard";
 export { SearchScreen } from "./SearchScreen";
 export { planKey, plansKey, usePlan, usePlans } from "./hooks";
-export { forgetPlanFiles, prefetchPlanForOffline } from "./offline";
+export { forgetPlanFiles, MAX_SAVED_PLANS_PREFETCH, prefetchPlanForOffline } from "./offline";
 export { FilterChip } from "./parts";
 export { searchFromParams } from "./searchParams";
 export { resetSearch } from "./searchFilters";

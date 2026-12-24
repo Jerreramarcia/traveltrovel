@@ -124,6 +124,37 @@ describe("SavedScreen", () => {
     expect(await screen.findByText("1 plan guardado")).toBeTruthy();
   });
 
+  it("when taking a plan or a place out fails it says so, and the notice goes away on success", async () => {
+    let failing = true;
+    installFakeApi({
+      "GET /v1/guardados/planes": () => reply(200, { plans }),
+      "GET /v1/guardados/lugares": () => reply(200, { places: [placeFixture(1)] }),
+      "GET /v1/guardados/listas": () => reply(200, { lists: [] }),
+      [`DELETE /v1/guardados/planes/${planId(1)}`]: () =>
+        failing ? reply(500, { error: { code: "INTERNAL", message: "" } }) : reply(204),
+      [`DELETE /v1/guardados/lugares/${placeId(1)}`]: () =>
+        reply(500, { error: { code: "INTERNAL", message: "" } }),
+    });
+    await renderApp(<SavedScreen />, { signedIn: true });
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Quitar Lisboa en 3 días de guardados" }),
+    );
+    expect(await screen.findByText(/No hemos podido quitarlo de guardados/)).toBeTruthy();
+    expect(screen.getByText("Lisboa en 3 días")).toBeTruthy();
+
+    failing = false;
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Quitar Lisboa en 3 días de guardados" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByText(/No hemos podido quitarlo de guardados/)).toBeNull();
+    });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Lugares" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Quitar .* de guardados$/ }));
+    expect(await screen.findByText(/No hemos podido quitarlo de guardados/)).toBeTruthy();
+  });
+
   it("with no saved plans it says so", async () => {
     serve({ saved: [] });
     await renderApp(<SavedScreen />, { signedIn: true });

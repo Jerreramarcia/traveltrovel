@@ -89,9 +89,20 @@ export const dehydrateOptions: DehydrateOptions = {
  * más de 2^31 ms salta al momento. Se llama antes de pintar nada que consulte.
  */
 export function keepPersistedQueries(queryClient: QueryClient): void {
-  for (const root of ALL_PERSISTED_ROOTS) {
+  for (const root of [...PERSISTED_ROOTS, "guardados"]) {
     queryClient.setQueryDefaults([root], { gcTime: Infinity });
   }
+  // De `planes` solo la ficha de un plan guardado (`["planes", cuenta, "plan", id]`): lo que se mira
+  // en Descubrir o Buscar se recoge de la memoria como siempre. La clave lleva la cuenta en medio, y
+  // un valor por defecto no admite comodín: se marca la consulta cuando se sabe que está guardada.
+  queryClient.getQueryCache().subscribe((event) => {
+    const { query } = event;
+    const [root] = query.queryKey as readonly unknown[];
+    if (root !== "planes" || query.gcTime === Infinity || !isSavedPlansQuery(query)) return;
+    query.setOptions({ ...query.options, gcTime: Infinity });
+    // El recogido ya estaba programado con el tiempo de antes: se reprograma con el nuevo.
+    (query as unknown as { scheduleGc: () => void }).scheduleGc();
+  });
 }
 
 /**

@@ -1,5 +1,6 @@
 import { Button, CircleIconButton, colors, IconBadge, radius, spacing, typography } from "@app/ui";
 import { type Href, useRouter } from "expo-router";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
@@ -53,9 +54,19 @@ export function NeedAccountScreen({
   const goBack = useGoBack("/descubrir");
   const known = ACTIONS.find((candidate) => candidate === action) ?? "guardar";
   const plan = usePlan(planId ?? "", planId !== undefined);
-  // Se apunta a donde volver al pasar a entrar; si se vuelve atrás sin entrar, se olvida.
+  // Se apunta a donde volver al pasar a entrar; si se sale de esta pantalla sin haber entrado (el
+  // botón, el gesto de volver…), se olvida. Entrar lo recoge antes (`takePostLoginTarget`).
+  const pending = useRef(false);
+  useEffect(
+    () => () => {
+      if (pending.current) setPostLoginTarget(null);
+    },
+    [],
+  );
   const toAccount = (href: Href) => {
-    setPostLoginTarget(resumeHref(planId, known, stopId));
+    const target = resumeHref(planId, known, stopId);
+    setPostLoginTarget(target);
+    pending.current = target !== null;
     router.push(href);
   };
   return (

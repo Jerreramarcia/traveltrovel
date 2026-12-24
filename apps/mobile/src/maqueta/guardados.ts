@@ -103,6 +103,7 @@ export function registerGuardados({ route, reply, fail, newId, trips }: Guardado
     name: list.name,
     visibility: list.visibility,
     tripId: list.tripId,
+    mine: true,
     itemCount: list.items.length,
   });
   const itemOf = (item: ListRecord["items"][number]) => {

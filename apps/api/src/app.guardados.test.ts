@@ -240,7 +240,9 @@ describe("guardados: listas", () => {
     expect(
       SavedListsSchema.parse(await (await call("GET", "/v1/guardados/listas", tom.token)).json())
         .lists,
-    ).toMatchObject([{ id: list.id, itemCount: 1 }]);
+    ).toMatchObject([{ id: list.id, itemCount: 1, mine: false }]);
+    expect(list.mine).toBe(true);
+    expect(seen.mine).toBe(true);
 
     expect((await call("POST", `/v1/viajes/${t.id}/salir`, tom.token, {})).status).toBeLessThan(
       300,

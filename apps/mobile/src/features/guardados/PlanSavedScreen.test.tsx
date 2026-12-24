@@ -101,6 +101,17 @@ describe("PlanSavedScreen", () => {
     expect(await screen.findByText("Plan guardado")).toBeTruthy();
   });
 
+  it("does not wait for the plan's page: if it never arrives it says «este plan»", async () => {
+    installFakeApi({
+      [`PUT /v1/guardados/planes/${planId(1)}`]: () => reply(204),
+      [`GET /v1/planes/${planId(1)}`]: () =>
+        reply(500, { error: { code: "INTERNAL", message: "" } }),
+    });
+    await renderApp(<PlanSavedScreen planId={planId(1)} stopId={undefined} />, { signedIn: true });
+    expect(await screen.findByText("Plan guardado")).toBeTruthy();
+    expect(screen.getByText(/«Este plan» ya está en Mis planes/)).toBeTruthy();
+  });
+
   it("a plan that is gone (404) says so", async () => {
     installFakeApi({
       [`PUT /v1/guardados/planes/${planId(1)}`]: () =>

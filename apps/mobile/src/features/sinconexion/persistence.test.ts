@@ -1,5 +1,5 @@
 import { type Query, QueryClient } from "@tanstack/react-query";
-import { forgetMissingTrips, shouldPersistQuery } from "./persistence";
+import { forgetMissingTrips, keepPersistedQueries, shouldPersistQuery } from "./persistence";
 
 // Qué consultas se guardan en el móvil: nunca las que llevan el token de una invitación.
 
@@ -57,5 +57,43 @@ describe("forgetMissingTrips", () => {
     forgetMissingTrips(client, owner, []);
     expect(client.getQueryData(["guardados", owner, "planes"])).toBeDefined();
     expect(client.getQueryData(["planes", owner, "plan", "x"])).toBeDefined();
+  });
+});
+
+describe("keepPersistedQueries", () => {
+  const FIVE_MINUTES_AND_MORE = 10 * 60 * 1000;
+
+  function setup() {
+    jest.useFakeTimers();
+    const client = new QueryClient();
+    keepPersistedQueries(client);
+    return client;
+  }
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("a saved plan's page stays in memory; discover, search and unsaved pages are collected", () => {
+    const client = setup();
+    client.setQueryData(["planes", "me", "plan", "saved"], { saved: true });
+    client.setQueryData(["planes", "me", "plan", "seen"], { saved: false });
+    client.setQueryData(["planes", "me", "descubrir"], { plans: [] });
+    client.setQueryData(["planes", "me", "buscar", "lisboa"], { plans: [] });
+    client.setQueryData(["guardados", "me", "planes"], []);
+    client.setQueryData(["viajes", "t1"], { id: "t1" });
+    jest.advanceTimersByTime(FIVE_MINUTES_AND_MORE);
+    const left = client
+      .getQueryCache()
+      .findAll()
+      .map((query) => query.queryKey.join("/"));
+    expect(left.sort()).toEqual(["guardados/me/planes", "planes/me/plan/saved", "viajes/t1"]);
+  });
+
+  it("a page that becomes saved later is kept; it stays until it is collected like any other", () => {
+    const client = setup();
+    client.setQueryData(["planes", "me", "plan", "p"], { saved: false });
+    client.setQueryData(["planes", "me", "plan", "p"], { saved: true });
+    jest.advanceTimersByTime(FIVE_MINUTES_AND_MORE);
+    expect(client.getQueryData(["planes", "me", "plan", "p"])).toEqual({ saved: true });
   });
 });
