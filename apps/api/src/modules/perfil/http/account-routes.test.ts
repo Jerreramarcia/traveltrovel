@@ -42,6 +42,7 @@ function setup() {
     planMediaRepository: identidad.planMediaRepository,
     planRepository: identidad.planRepository,
     searchIndex: identidad.searchIndex,
+    savedRepository: identidad.savedRepository,
     fileStorage: identidad.fileStorage,
     now: () => identidad.clock.now,
   });

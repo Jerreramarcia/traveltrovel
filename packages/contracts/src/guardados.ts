@@ -201,6 +201,7 @@ export const updateSavedListRoute = createRoute({
     200: { content: json(SavedListSchema), description: "Lista actualizada" },
     400: invalid,
     401: unauthenticated,
+    403: { content: errorContent, description: "Solo quien la creó puede hacerlo" },
     404: notFound,
   },
 });
@@ -214,6 +215,7 @@ export const deleteSavedListRoute = createRoute({
     204: { description: "Lista eliminada" },
     400: invalid,
     401: unauthenticated,
+    403: { content: errorContent, description: "Solo quien la creó puede hacerlo" },
     404: notFound,
   },
 });

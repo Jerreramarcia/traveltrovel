@@ -1,10 +1,7 @@
-/** Puerto de `guardados` (tarea 8): ¿tiene esa persona guardado el plan? */
+/** Puerto de `guardados`: ¿tiene esa persona guardado el plan? */
 export interface SavedPlans {
   isSaved(profileId: string, planId: string): Promise<boolean>;
 }
-
-/** Quien no guardó nada: hasta que `guardados` implemente el puerto. */
-export const noSavedPlans: SavedPlans = { isSaved: () => Promise.resolve(false) };
 
 /** Nombres de los autores (los implementa `app.ts` sobre `perfil`). */
 export interface AuthorNames {

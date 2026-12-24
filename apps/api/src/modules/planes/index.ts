@@ -23,9 +23,10 @@ export type {
   TripSource,
   TripTarget,
 } from "./application/ports.js";
-export { APP_AUTHOR_NAME, noSavedPlans } from "./application/ports.js";
+export { APP_AUTHOR_NAME } from "./application/ports.js";
 export type { PlanApproved, PlanEvent, PlanRejected } from "./domain/review.js";
 export { deleteAccountPlans } from "./application/cleanup.js";
+export { getPublicPlan, type PublicPlanDeps } from "./application/public-use-cases.js";
 export { reindexPlan } from "./application/reindex.js";
 export { PLANES_RATE_POLICIES } from "./http/public-routes.js";
 export { InMemoryPlanRepository } from "./infrastructure/in-memory-plan-repository.js";

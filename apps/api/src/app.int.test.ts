@@ -27,6 +27,9 @@ import {
   StopMediaListSchema,
   TravelersSchema,
   TripSchema,
+  SavedListSchema,
+  SavedPlaceSchema,
+  SavedPlanListSchema,
 } from "@app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { COPYRIGHT_XYZ, fakeVideo, indexOfText } from "./platform/testing/video-fixtures.js";
@@ -44,6 +47,7 @@ import { DrizzleTripRepository, type Stop } from "./modules/viajes/index.js";
 import { ANONYMOUS_MEMBER_NAME, DrizzleGroupRepository } from "./modules/grupo/index.js";
 import { DrizzlePlanRepository, PostgresSearchIndex, reindexPlan } from "./modules/planes/index.js";
 import { buildPlan, nextVersion } from "./modules/planes/testing/fixtures.js";
+import { DrizzleSavedRepository } from "./modules/guardados/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import { DrizzleBookingRepository } from "./modules/cartera/index.js";
 import {
@@ -158,6 +162,7 @@ async function call(
     planMediaRepository: new DrizzlePlanMediaRepository(database.db),
     planRepository: new DrizzlePlanRepository(database.db),
     searchIndex: new PostgresSearchIndex(database.db),
+    savedRepository: new DrizzleSavedRepository(database.db),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -346,6 +351,10 @@ afterAll(async () => {
       await cleanup.db.execute(
         `delete from soporte_legal.acceptances where profile_id in (${ids})`,
       );
+      // Los elementos de lista se van en cascada con la lista y con el lugar.
+      await cleanup.db.execute(`delete from guardados.lists where profile_id in (${ids})`);
+      await cleanup.db.execute(`delete from guardados.saved_places where profile_id in (${ids})`);
+      await cleanup.db.execute(`delete from guardados.saved_plans where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from planes.reviewers where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from perfil.profiles where id in (${ids})`);
     }
@@ -1972,5 +1981,79 @@ describe("the app on one connection per request (max: 1)", () => {
       receiptOcr.recover();
     }
     await ok("POST", `${base}/tickets`, ana.token, image);
+  });
+
+  it("saves plans and places and shares trip lists on one connection (max: 1)", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const built = buildPlan({ title: "Guardable", city: "Lisboa" });
+    createdPlans.push(built.plan.id);
+    const conn = createDb(databaseUrl);
+    try {
+      await new DrizzlePlanRepository(conn.db).insert(built.plan, built.versions);
+    } finally {
+      await conn.close();
+    }
+    const stop = (built.versions[0] as (typeof built.versions)[0]).itinerary[0]?.stops[0];
+    if (!stop) throw new Error("el plan de prueba no tiene paradas");
+
+    await ok("PUT", `/v1/guardados/planes/${built.plan.id}`, ana.token);
+    await ok("PUT", `/v1/guardados/planes/${built.plan.id}`, ana.token);
+    expect(
+      SavedPlanListSchema.parse(
+        (await ok("GET", "/v1/guardados/planes", ana.token)).json(),
+      ).plans.map((p) => p.id),
+    ).toEqual([built.plan.id]);
+    expect(
+      PlanSchema.parse((await ok("GET", `/v1/planes/${built.plan.id}`, ana.token)).json()).saved,
+    ).toBe(true);
+    expect(
+      PlanSchema.parse((await ok("GET", `/v1/planes/${built.plan.id}`, tom.token)).json()).saved,
+    ).toBe(false);
+
+    const place = SavedPlaceSchema.parse(
+      (
+        await ok("POST", "/v1/guardados/lugares", ana.token, {
+          planId: built.plan.id,
+          stopId: stop.id,
+        })
+      ).json(),
+    );
+    expect(place).toMatchObject({ name: stop.name, planTitle: "Guardable" });
+
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const list = SavedListSchema.parse(
+      (
+        await ok("POST", "/v1/guardados/listas", ana.token, {
+          name: "Grupo",
+          visibility: "trip",
+          tripId: trip.id,
+        })
+      ).json(),
+    );
+    await ok("POST", `/v1/guardados/listas/${list.id}/elementos`, ana.token, { placeId: place.id });
+    await ok("POST", `/v1/guardados/listas/${list.id}/elementos`, tom.token, {
+      planId: built.plan.id,
+    });
+    expect(
+      SavedListSchema.parse((await ok("GET", `/v1/guardados/listas/${list.id}`, tom.token)).json())
+        .items,
+    ).toHaveLength(2);
+
+    await ok("POST", `${base}/salir`, tom.token, {});
+    expect((await call("GET", `/v1/guardados/listas/${list.id}`, tom.token)).status).toBe(404);
+
+    await ok("DELETE", base, ana.token);
+    const kept = SavedListSchema.parse(
+      (await ok("GET", `/v1/guardados/listas/${list.id}`, ana.token)).json(),
+    );
+    expect(kept).toMatchObject({ visibility: "private", tripId: null });
+
+    await ok("DELETE", `/v1/guardados/lugares/${place.id}`, ana.token);
+    expect(
+      SavedListSchema.parse((await ok("GET", `/v1/guardados/listas/${list.id}`, ana.token)).json())
+        .items,
+    ).toHaveLength(1);
   });
 });

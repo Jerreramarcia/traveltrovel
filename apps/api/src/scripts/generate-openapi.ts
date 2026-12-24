@@ -26,6 +26,7 @@ import {
   InMemoryExpenseRepository,
   InMemoryReceiptOcr,
 } from "../modules/gastos/index.js";
+import { InMemorySavedRepository } from "../modules/guardados/index.js";
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
@@ -91,6 +92,7 @@ const app = createApp({
   planMediaRepository: new InMemoryPlanMediaRepository(),
   planRepository: new InMemoryPlanRepository(),
   searchIndex: new InMemorySearchIndex(),
+  savedRepository: new InMemorySavedRepository(),
 });
 
 const document = app.getOpenAPI31Document({

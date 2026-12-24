@@ -27,6 +27,7 @@ import {
   InMemoryVideoRepository,
 } from "./modules/medios/index.js";
 import { InMemoryPlanRepository, InMemorySearchIndex } from "./modules/planes/index.js";
+import { InMemorySavedRepository } from "./modules/guardados/index.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import type { ProfileIdResolver } from "./modules/identidad/index.js";
 import type { Config } from "./platform/config.js";
@@ -84,6 +85,7 @@ export type TestIdentidad = {
   planMediaRepository: InMemoryPlanMediaRepository;
   planRepository: InMemoryPlanRepository;
   searchIndex: InMemorySearchIndex;
+  savedRepository: InMemorySavedRepository;
   clock: { now: number };
 };
 
@@ -128,6 +130,7 @@ export function testIdentidad(): TestIdentidad {
     planMediaRepository: new InMemoryPlanMediaRepository(),
     planRepository: new InMemoryPlanRepository(),
     searchIndex: new InMemorySearchIndex(),
+    savedRepository: new InMemorySavedRepository(),
     clock,
   };
 }

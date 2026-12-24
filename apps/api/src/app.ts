@@ -56,8 +56,9 @@ import {
   type VideoRepository,
 } from "./modules/medios/index.js";
 import {
-  noSavedPlans,
+  getPublicPlan,
   registerPlanesRoutes,
+  type PublicPlanDeps,
   type PlanRepository,
   type SavedPlans,
   type SearchIndex,
@@ -66,6 +67,13 @@ import {
   type TripSource,
   type TripTarget,
 } from "./modules/planes/index.js";
+import {
+  createSavedPlans,
+  registerGuardadosRoutes,
+  type PlanSource,
+  type SavedRepository,
+  type TripMembers as SavedTripMembers,
+} from "./modules/guardados/index.js";
 import {
   registerNotificacionesRoutes,
   type NotificationRepository,
@@ -116,7 +124,8 @@ export type AppDeps = {
   planMediaRepository: PlanMediaRepository;
   planRepository: PlanRepository;
   searchIndex: SearchIndex;
-  /** Lo implementa `guardados`; hasta entonces nadie tiene nada guardado. */
+  savedRepository: SavedRepository;
+  /** Solo lo sustituyen los tests de `planes`; por defecto, lo implementa `guardados`. */
   savedPlans?: SavedPlans;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
   tripExpenses?: TripExpenses;
@@ -508,6 +517,14 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       });
     },
   };
+  // `planes` pregunta a `guardados` si alguien guardó un plan, y `guardados` pide a `planes` la ficha
+  // de un plan: los dos por puertos, sin que un módulo importe al otro.
+  const savedPlans: SavedPlans =
+    deps.savedPlans ?? createSavedPlans({ repo: deps.savedRepository });
+  const authorNames = {
+    nameOf: async (profileId: string) =>
+      (await deps.profileRepository.findById(profileId))?.name ?? null,
+  };
   registerPlanesRoutes(app, {
     tripUse: tripTarget,
     tripAuthors: {
@@ -526,16 +543,77 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     events: deps.events,
     newId,
     now,
-    saved: deps.savedPlans ?? noSavedPlans,
-    authors: {
-      nameOf: async (profileId) => (await deps.profileRepository.findById(profileId))?.name ?? null,
-    },
+    saved: savedPlans,
+    authors: authorNames,
     rateLimiter: deps.rateLimiter,
     auth: deps.auth,
     profileDeps: {
       repo: deps.profileRepository,
       ...(clock ? { now: () => new Date(clock()) } : {}),
     },
+  });
+  const publicPlanDeps: PublicPlanDeps = {
+    plans: deps.planRepository,
+    search: deps.searchIndex,
+    media: planMediaStore,
+    saved: savedPlans,
+    authors: authorNames,
+  };
+  // `guardados` lee la ficha de un plan tal como la ve cada persona; nunca importa `planes`.
+  const planSource: PlanSource = {
+    async get(profileId, planId) {
+      try {
+        const plan = await getPublicPlan(publicPlanDeps, profileId, planId);
+        return {
+          summary: {
+            id: plan.id,
+            title: plan.title,
+            city: plan.city,
+            country: plan.country,
+            days: plan.days,
+            stops: plan.stops,
+            categories: plan.categories,
+            author: plan.author,
+            uses: plan.uses,
+            cover: plan.cover,
+            featured: plan.featured,
+          },
+          stops: plan.itinerary.flatMap((d) =>
+            d.stops.map((s) => ({
+              id: s.id,
+              name: s.name,
+              kind: s.kind,
+              neighborhood: s.neighborhood,
+              lat: s.lat,
+              lng: s.lng,
+            })),
+          ),
+        };
+      } catch (error) {
+        if (error instanceof DomainError && error.status === 404) return null;
+        throw error;
+      }
+    },
+  };
+  // `guardados` pregunta por los miembros de un viaje por este puerto; nunca importa `grupo`.
+  const savedTripMembers: SavedTripMembers = {
+    isMember: async (tripId, profileId) => (await membership.roleOf(tripId, profileId)) !== null,
+    tripIdsOf: (profileId) => membership.tripIdsOf(profileId),
+  };
+  registerGuardadosRoutes(app, {
+    repo: deps.savedRepository,
+    members: savedTripMembers,
+    plans: planSource,
+    events: deps.events,
+    dataExport,
+    logger: deps.logger,
+    auth: deps.auth,
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
+    newId,
+    now,
   });
   // Después de `grupo` y `viajes`: sus suscriptores van detrás de los de borrado de cuenta y viaje.
   registerNotificacionesRoutes(app, {
