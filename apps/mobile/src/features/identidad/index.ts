@@ -11,7 +11,7 @@ export { RecoverScreen } from "./RecoverScreen";
 export { RegisterScreen } from "./RegisterScreen";
 export { SessionGuard } from "./SessionGuard";
 export { SessionProvider } from "./SessionProvider";
-export { useSession, type SessionState } from "./useSession";
+export { useOptionalSession, useSession, type SessionState } from "./useSession";
 export { VerifyScreen } from "./VerifyScreen";
 // Mensajes de error de acceso que reutilizan otras features (perfil).
 export { authErrorKey, type AuthErrorKey } from "./authErrors";

@@ -31,6 +31,7 @@ import {
 import { registerCartera } from "./cartera";
 import { registerGastos } from "./gastos";
 import { registerMedios } from "./medios";
+import { registerPlanes } from "./planes";
 
 // Servidor falso de la maqueta: enruta por "MÉTODO /v1/ruta/:param", guarda el estado en memoria
 // y responde con la forma de los esquemas de `@app/contracts`. No valida cuerpos: solo sirve
@@ -511,6 +512,9 @@ export function createMaquetaServer(
     newId,
     now,
   });
+
+  // Planes públicos: sin sesión, igual que la API.
+  registerPlanes({ route, reply: json, fail: errorResponse });
 
   // Salir del viaje: desaparece de tu lista con su grupo. La maqueta no mira roles ni sucesor.
   route("POST /v1/viajes/:tripId/salir", ({ params }) =>

@@ -89,6 +89,14 @@ const NotificationPageSchema = contract("NotificationPage") as z.ZodType<{
   nextCursor: string | null;
 }>;
 const UnreadCountSchema = contract("UnreadCount") as z.ZodType<{ count: number }>;
+const PlanListSchema = contract("PlanList") as z.ZodType<{
+  plans: { id: string; title: string; days: number; categories: string[] }[];
+  nextCursor: string | null;
+}>;
+const PlanSchema = contract("Plan") as z.ZodType<{
+  id: string;
+  itinerary: { stops: { id: string }[] }[];
+}>;
 const InvitationSchema = contract("Invitation") as z.ZodType<{
   id: string;
   url: string;
@@ -526,6 +534,48 @@ describe("maqueta", () => {
       await call(fetch, "GET", `${kioto}/gastos?tz=Europe/Madrid`)
     ).json();
     expect(ExpensesSummarySchema.parse(list).recent).toHaveLength(3);
+  });
+
+  it("planes: los seis de partida, públicos, con la forma del contrato", async () => {
+    const { fetch } = installMaqueta();
+    const all = PlanListSchema.parse(await (await call(fetch, "GET", "/v1/planes")).json());
+    expect(all.plans).toHaveLength(6);
+    expect(all.nextCursor).toBeNull();
+    const first = all.plans[0];
+    const plan = PlanSchema.parse(
+      await (await call(fetch, "GET", `/v1/planes/${first?.id ?? ""}`)).json(),
+    );
+    expect(plan.id).toBe(first?.id);
+    // Todas las paradas con id distinto.
+    const ids = plan.itinerary.flatMap((day) => day.stops.map((stop) => stop.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(
+      (await call(fetch, "GET", "/v1/planes/f6a00000-0000-4000-8000-0000000000ff")).status,
+    ).toBe(404);
+  });
+
+  it("planes: búsqueda sin tildes ni mayúsculas, categoría, duración y destacados", async () => {
+    const { fetch } = installMaqueta();
+    const list = async (query: string) =>
+      PlanListSchema.parse(await (await call(fetch, "GET", `/v1/planes?${query}`)).json()).plans;
+    expect((await list("q=LISBOA")).map((plan) => plan.title)).toEqual([
+      expect.stringContaining("Lisboa"),
+    ]);
+    // Por el nombre de una parada.
+    expect((await list("q=jeronimos")).length).toBeGreaterThan(0);
+    expect(await list("q=zzzzqx")).toEqual([]);
+    expect((await list("duracion=3")).every((plan) => plan.days === 3)).toBe(true);
+    expect((await list("duracion=4%2B")).every((plan) => plan.days >= 4)).toBe(true);
+    expect(
+      (await list("categoria=escapadas")).every((plan) => plan.categories.includes("escapadas")),
+    ).toBe(true);
+    expect(await list("destacados=true")).toHaveLength(6);
+    // Con cursor: de dos en dos.
+    const page = PlanListSchema.parse(
+      await (await call(fetch, "GET", "/v1/planes?limit=4")).json(),
+    );
+    expect(page.plans).toHaveLength(4);
+    expect(page.nextCursor).not.toBeNull();
   });
 
   it("cartera: las reservas de Kioto y crear, editar, subir y eliminar una", async () => {

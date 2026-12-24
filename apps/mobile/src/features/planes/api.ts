@@ -1,0 +1,61 @@
+import type { paths } from "@app/contracts/client";
+import { apiBaseUrl, getApiClient } from "../../lib/api";
+import { guarded } from "../../lib/apiResult";
+
+// Llamadas de los planes públicos. Ninguna lanza: devuelven `ApiResult`. Funcionan sin sesión; con
+// ella la API añade `saved`. Los tipos salen del cliente generado.
+
+type Json<T> = T extends { content: { "application/json": infer B } } ? B : never;
+
+const LIST = "/v1/planes";
+const ONE = "/v1/planes/{planId}";
+
+export type PlanList = Json<paths[typeof LIST]["get"]["responses"][200]>;
+export type PlanSummary = PlanList["plans"][number];
+export type PlanDetail = Json<paths[typeof ONE]["get"]["responses"][200]>;
+export type PlanCategory = PlanSummary["categories"][number];
+export type PlanDuration = "1" | "2" | "3" | "4+";
+
+/** Lo que se pregunta a la lista: texto, estilo (categoría), duración y «destacados». */
+export type PlanQuery = {
+  q?: string;
+  categoria?: PlanCategory;
+  duracion?: PlanDuration;
+  destacados?: boolean;
+};
+
+/** Planes por página: el máximo de la API (los planes de partida caben de sobra). */
+export const PLAN_PAGE_LIMIT = 50;
+
+/** Una página de planes publicados. */
+export const listPlans = async (query: PlanQuery, cursor: string | null) =>
+  await guarded(
+    async () =>
+      await getApiClient().GET(LIST, {
+        params: {
+          query: {
+            limit: PLAN_PAGE_LIMIT,
+            ...(query.q === undefined || query.q.trim() === "" ? {} : { q: query.q.trim() }),
+            ...(query.categoria === undefined ? {} : { categoria: query.categoria }),
+            ...(query.duracion === undefined ? {} : { duracion: query.duracion }),
+            ...(query.destacados === undefined
+              ? {}
+              : { destacados: query.destacados ? ("true" as const) : ("false" as const) }),
+            ...(cursor === null ? {} : { cursor }),
+          },
+        },
+      }),
+  );
+
+/** La ficha de un plan publicado. */
+export const getPlan = async (planId: string) =>
+  await guarded(async () => await getApiClient().GET(ONE, { params: { path: { planId } } }));
+
+/** Dirección de una imagen del plan (portada o foto), pública. */
+export function planMediaUri(
+  planId: string,
+  mediaId: string,
+  variant: "imagen" | "miniatura",
+): string {
+  return `${apiBaseUrl()}/v1/planes/${encodeURIComponent(planId)}/medios/${encodeURIComponent(mediaId)}/${variant}`;
+}

@@ -141,7 +141,7 @@ type TextActionProps = {
   onPress: () => void;
   /** Tamaño de la letra: 15 (por defecto), 14 o 13. */
   size?: "body" | "label" | "small";
-  /** Fila de 44 de alto con el texto centrado («Explorar sin cuenta»). */
+  /** Fila de 44 de alto con el texto centrado («Explorar planes sin cuenta»). */
   block?: boolean;
   tone?: "accent" | "muted";
   disabled?: boolean;

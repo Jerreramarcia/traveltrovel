@@ -171,6 +171,19 @@ export const icons = {
     { type: "path", d: "M4 18l5-5 4 4 3-3 4 4" },
   ],
   close: [{ type: "path", d: "M6 6l12 12M18 6L6 18" }],
+  // «Sin conexión» de Sin resultados (boceto): una nube tachada.
+  "cloud-off": [
+    {
+      type: "path",
+      d: "M3 3l18 18M8 8.5A5 5 0 0 0 7 18h10a4 4 0 0 0 1.6-.3M9.5 5.5A5 5 0 0 1 17 9a4 4 0 0 1 3 5",
+    },
+  ],
+  // Filtros de Buscar (boceto Buscar): dos deslizadores.
+  sliders: [
+    { type: "path", d: "M4 7h9M18 7h2M4 17h2M11 17h9" },
+    { type: "circle", cx: 15.5, cy: 7, r: 2.2 },
+    { type: "circle", cx: 8.5, cy: 17, r: 2.2 },
+  ],
 } as const satisfies Record<string, readonly IconShape[]>;
 
 export type IconName = keyof typeof icons;

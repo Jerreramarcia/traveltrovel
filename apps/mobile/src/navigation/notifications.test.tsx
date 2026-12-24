@@ -49,6 +49,7 @@ describe("campana de notificaciones", () => {
   it("Descubrir -> avisos (se marcan leídos) -> volver: la campana pierde el punto", async () => {
     let unread = 2;
     const calls = installFakeApi({
+      "GET /v1/planes": () => reply(200, { plans: [], nextCursor: null }),
       "GET /v1/perfil/yo": () => reply(200, profileFixture({ name: "Juanma Herrera" })),
       "GET /v1/notificaciones/sin-leer": () => reply(200, { count: unread }),
       "GET /v1/notificaciones": () => reply(200, pageFixture([notificationFixture()])),
@@ -58,9 +59,9 @@ describe("campana de notificaciones", () => {
       },
     });
     await renderRouter(routes, { initialUrl: "/descubrir" });
-    // La cabecera del boceto sobre el estado vacío de siempre.
+    // La cabecera del boceto sobre Descubrir.
     expect(screen.getByText("TravelTrovel")).toBeTruthy();
-    expect(screen.getByText("Descubrir llegará muy pronto.")).toBeTruthy();
+    expect(screen.getByText("¿A dónde vas?")).toBeTruthy();
     // La inicial es decorativa: el lector de pantalla no la lee.
     expect(await screen.findByText("J", { includeHiddenElements: true })).toBeTruthy();
     const bell = await screen.findByRole("button", { name: "Notificaciones, 2 sin leer" });

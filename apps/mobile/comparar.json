@@ -182,12 +182,6 @@
   {
     "id": "descubrir",
     "ruta": "/descubrir",
-    "boceto": "MisViajesVacio.dc.html",
-    "sesion": true
-  },
-  {
-    "id": "descubrir-cabecera",
-    "ruta": "/descubrir",
     "boceto": "Descubrir.dc.html",
     "sesion": true
   },
@@ -484,5 +478,35 @@
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/f3000000-0000-4000-8000-000000000003",
     "boceto": "VisorFoto.dc.html",
     "sesion": true
+  },
+  {
+    "id": "descubrir-invitado",
+    "ruta": "/descubrir",
+    "boceto": "Descubrir.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "buscar",
+    "ruta": "/buscar?q=Lisboa&duracion=3&categoria=gastronomia",
+    "boceto": "Buscar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "filtros",
+    "ruta": "/filtros?duracion=3&categoria=gastronomia",
+    "boceto": "Filtros.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "sin-resultados",
+    "ruta": "/buscar?q=Lisbon3",
+    "boceto": "SinResultados.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "necesitas-cuenta",
+    "ruta": "/necesitas-cuenta?planId=f6a00000-0000-4000-8000-000000000001&accion=guardar",
+    "boceto": "NecesitasCuentaGratis.dc.html",
+    "sesion": false
   }
 ]

@@ -37,7 +37,7 @@
       "apple": "Apple",
       "soon": "Muy pronto",
       "google": "Google",
-      "explore": "Explorar sin cuenta",
+      "explore": "Explorar planes sin cuenta",
       "noAccount": "¿No tienes cuenta?",
       "createAccount": "Crear cuenta",
       "noticePrefix": "Al continuar aceptas los ",
@@ -1337,5 +1337,107 @@
       "expenses": "Los gastos que añadas se sincronizarán al volver."
     },
     "retry": "Reintentar"
+  },
+  "planes": {
+    "categories": {
+      "escapadas": "Escapadas",
+      "gastronomia": "Gastronomía",
+      "naturaleza": "Naturaleza",
+      "cultura": "Cultura",
+      "a-pie": "A pie",
+      "familia": "Con niños"
+    },
+    "card": {
+      "days_one": "{{count}} día",
+      "days_other": "{{count}} días",
+      "travelers_one": "{{count}} viajero",
+      "travelers_other": "{{count}} viajeros",
+      "label": "{{title}}, {{days}}"
+    },
+    "discover": {
+      "search": "¿A dónde vas?",
+      "searchLabel": "Buscar destino",
+      "all": "Todos",
+      "featured": "Planes destacados",
+      "rows": {
+        "escapadas": "Escapadas de fin de semana",
+        "gastronomia": "Gastronomía",
+        "naturaleza": "Naturaleza",
+        "cultura": "Cultura",
+        "a-pie": "A pie",
+        "familia": "Con niños"
+      },
+      "empty": "Aún no hay planes en esta categoría.",
+      "error": "No hemos podido cargar los planes.",
+      "needsNetworkTitle": "Descubrir necesita conexión",
+      "needsNetworkBody": "Conéctate para ver los planes."
+    },
+    "search": {
+      "label": "Buscar planes",
+      "inputLabel": "Buscar destino",
+      "filters": "Filtros",
+      "count_one": "{{count}} plan",
+      "count_other": "{{count}} planes",
+      "loadMore": "Ver más planes",
+      "error": "No hemos podido buscar planes.",
+      "needsNetworkTitle": "Buscar necesita conexión",
+      "needsNetworkBody": "Conéctate para buscar planes.",
+      "noResultsTitle": "No hay planes para «{{query}}»",
+      "noResultsTitleFilters": "No hay planes con estos filtros",
+      "noResultsBody": "Prueba con otro destino o quita algún filtro. También puedes crear tu propio itinerario.",
+      "clearFilters": "Quitar filtros",
+      "createOwn": "Crear mi propio itinerario",
+      "offlineTipTitle": "¿Sin conexión en el viaje?",
+      "offlineTipBody": "Tus planes y reservas guardados se pueden ver sin internet."
+    },
+    "filters": {
+      "title": "Filtros",
+      "close": "Cerrar filtros",
+      "clearAll": "Borrar todo",
+      "duration": "Duración",
+      "durations": {
+        "1": "1 día",
+        "2": "2 días",
+        "3": "3 días",
+        "4+": "4 o más"
+      },
+      "style": "Estilo de viaje",
+      "show_one": "Ver {{count}} plan",
+      "show_other": "Ver {{count}} planes",
+      "showAny": "Ver los planes"
+    },
+    "guest": {
+      "discover": "Descubrir",
+      "enter": "Entrar"
+    },
+    "needAccount": {
+      "back": "Volver",
+      "actions": {
+        "guardar": {
+          "label": "Guardar",
+          "title": "Crea tu cuenta para guardarlo",
+          "body": "Leer los planes gratis es libre. Para guardarlos o usarlos en un viaje necesitas una cuenta."
+        },
+        "usar": {
+          "label": "Usar en un viaje",
+          "title": "Crea tu cuenta para usarlo en un viaje",
+          "body": "Leer los planes gratis es libre. Para guardarlos o usarlos en un viaje necesitas una cuenta."
+        },
+        "lugar": {
+          "label": "Guardar lugar",
+          "title": "Crea tu cuenta para guardar el lugar",
+          "body": "Leer los planes gratis es libre. Para guardar lugares y planes necesitas una cuenta."
+        },
+        "publicar": {
+          "label": "Publicar",
+          "title": "Crea tu cuenta para publicar",
+          "body": "Leer los planes gratis es libre. Para publicar un plan necesitas una cuenta."
+        }
+      },
+      "planBy": "Plan de {{name}}",
+      "createAccount": "Crear cuenta",
+      "haveAccount": "Ya tengo cuenta",
+      "error": "No hemos podido cargar el plan."
+    }
   }
 }
