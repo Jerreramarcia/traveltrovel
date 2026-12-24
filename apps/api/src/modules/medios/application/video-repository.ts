@@ -4,8 +4,18 @@ export interface VideoRepository {
   /** Guarda el vídeo y devuelve `true`; si ya hay uno con ese id, no escribe y devuelve `false`. */
   insert(v: Video): Promise<boolean>;
   find(id: string): Promise<Video | null>;
+  /**
+   * Deja lista una pendiente con su vídeo guardado; `true` si lo hizo, `false` si ya no existe o
+   * ya estaba lista (otra petición llegó antes).
+   */
+  markReady(
+    id: string,
+    file: { storageKey: string; size: number; durationSeconds: number },
+  ): Promise<boolean>;
+  /** Las pendientes del viaje creadas antes de `before`. */
+  listStalePending(tripId: string, before: Date): Promise<Video[]>;
   delete(id: string): Promise<void>;
-  /** Suma de bytes de todos los vídeos guardados (aviso de espacio). */
+  /** Suma de bytes de todos los vídeos listos (aviso de espacio). */
   totalBytes(): Promise<number>;
   /** Los que subió esa cuenta, en todos sus viajes (exportación). */
   listUploadedBy(profileId: string): Promise<Video[]>;

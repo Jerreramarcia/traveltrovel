@@ -9,6 +9,9 @@ import {
   getVideoRoute,
   listStopMediaRoute,
   uploadVideoRoute,
+  putVideoRoute,
+  VideoSchema,
+  VideoUploadSchema,
   PHOTO_MAX_BYTES,
   PhotoSchema,
   PhotoUploadSchema,
@@ -67,6 +70,17 @@ describe("medios de la fase 6a", () => {
       expect.arrayContaining(["201", "404", "409", "413", "415", "422"]),
     );
     expect(Object.keys(getVideoRoute.responses)).toEqual(expect.arrayContaining(["200", "206"]));
+  });
+  it("video upload is two steps: metadata and poster, then the raw video by PUT", () => {
+    expect(VideoUploadSchema.shape).not.toHaveProperty("video");
+    expect(VideoUploadSchema.shape).toHaveProperty("poster");
+    expect(VideoSchema.shape).toHaveProperty("ready");
+    expect(putVideoRoute.method).toBe("put");
+    expect(putVideoRoute.path).toBe("/v1/viajes/{tripId}/videos/{videoId}/video");
+    expect(Object.keys(putVideoRoute.responses)).toEqual(
+      expect.arrayContaining(["200", "403", "404", "409", "413", "415", "422"]),
+    );
+    expect(Object.keys(getVideoRoute.responses)).toContain("416");
   });
   it("memory note is capped at 500 and visibility is group or private", () => {
     const memory = { id, note: null, dayNumber: 1, stopId: null, visibility: "group" };

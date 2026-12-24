@@ -150,17 +150,17 @@ export function inspectVideo(
 }
 
 /**
- * Copia con toda caja `udta` y `meta` (dentro de `moov`, a cualquier profundidad, y la de primer
- * nivel) convertida en `free` y con el contenido a ceros: misma longitud, así que los
- * desplazamientos de `stco` y `co64` siguen valiendo. Lanza si el fichero no se puede recorrer.
+ * Cambia EN SITIO toda caja `udta` y `meta` (dentro de `moov`, a cualquier profundidad, y la de
+ * primer nivel) a `free` con el contenido a ceros, y devuelve los mismos bytes: misma longitud y
+ * sin copia (un vídeo de 50 MB no se duplica en memoria), así que los desplazamientos de `stco` y
+ * `co64` siguen valiendo. Lanza si el fichero no se puede recorrer (sin tocarlo).
  */
 export function stripVideoMetadata(bytes: Uint8Array): Uint8Array {
   const found = scan(bytes);
   if (!found) throw new Error("No es un MP4 o MOV legible");
-  const out = bytes.slice();
   for (const box of found.metadata) {
-    out.set([0x66, 0x72, 0x65, 0x65], box.start + 4);
-    out.fill(0, box.start + box.header, box.end);
+    bytes.set([0x66, 0x72, 0x65, 0x65], box.start + 4);
+    bytes.fill(0, box.start + box.header, box.end);
   }
-  return out;
+  return bytes;
 }

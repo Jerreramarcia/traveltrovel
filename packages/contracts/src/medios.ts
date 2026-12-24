@@ -189,8 +189,9 @@ export const deletePhotoRoute = createRoute({
 
 // --- Fase 6a: vídeos, recuerdos y diario ---------------------------------------------------------
 
-const videoFile = z.instanceof(File).openapi({ type: "string", format: "binary" });
-const mp4 = { "video/mp4": { schema: z.string().openapi({ format: "binary" }) } };
+const binary = z.string().openapi({ format: "binary" });
+const mp4 = { "video/mp4": { schema: binary } };
+const videoBody = { "video/mp4": { schema: binary }, "video/quicktime": { schema: binary } };
 const VideoParamsSchema = z.object({ tripId: z.uuid(), videoId: z.uuid() });
 const MemoryParamsSchema = z.object({ tripId: z.uuid(), memoryId: z.uuid() });
 const videoCacheNote =
@@ -201,6 +202,8 @@ export const VideoSchema = z
     id: z.uuid(),
     tripId: z.uuid(),
     memoryId: z.uuid().nullable(),
+    /** `false` hasta que el vídeo llega por `PUT .../video`; mientras, solo lo ve quien lo subió. */
+    ready: z.boolean(),
     dayNumber: z.number().int().min(1).nullable(),
     stopId: z.uuid().nullable(),
     takenAt: TakenAtSchema.nullable(),
@@ -230,7 +233,6 @@ export const VideoUploadSchema = z
       .max(VIDEO_MAX_SECONDS + 0.5),
     width: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
     height: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
-    video: videoFile,
     poster: imageFile,
   })
   .openapi("VideoUpload");
@@ -315,21 +317,46 @@ export const uploadVideoRoute = createRoute({
     body: { content: { "multipart/form-data": { schema: VideoUploadSchema } }, required: true },
   },
   responses: {
-    201: { content: json(VideoSchema), description: "Vídeo subido (o ya subido con ese id)" },
+    201: {
+      content: json(VideoSchema),
+      description:
+        "Paso 1 de 2: metadatos y portada; el vídeo queda pendiente (ready: false) hasta el PUT. Repetir con el mismo id y lo mismo devuelve lo guardado",
+    },
     400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
     409: { content: errorContent, description: "ID_CONFLICT" },
-    413: { content: errorContent, description: "FILE_TOO_LARGE: vídeo de más de 50 MB o portada" },
+    413: { content: errorContent, description: "FILE_TOO_LARGE: portada de más de 100 KB" },
+    415: { content: errorContent, description: "UNSUPPORTED_FILE_TYPE: la portada es JPEG" },
+    422: { content: errorContent, description: "PHOTO_HAS_METADATA en la portada" },
+  },
+});
+
+export const putVideoRoute = createRoute({
+  method: "put",
+  path: "/v1/viajes/{tripId}/videos/{videoId}/video",
+  security: bearer,
+  request: {
+    params: VideoParamsSchema,
+    body: { content: videoBody, required: true },
+  },
+  responses: {
+    200: { content: json(VideoSchema), description: "Paso 2 de 2: vídeo guardado (ready: true)" },
+    400: invalid,
+    401: unauthenticated,
+    403: forbidden,
+    404: {
+      content: errorContent,
+      description: "No existe, no eres miembro o no lo subiste tú (pendiente)",
+    },
+    409: { content: errorContent, description: "ID_CONFLICT: el vídeo ya está subido" },
+    413: { content: errorContent, description: "FILE_TOO_LARGE: más de 50 MB" },
     415: {
       content: errorContent,
-      description: "UNSUPPORTED_FILE_TYPE: solo MP4 o MOV (ftyp real) y portada JPEG",
+      description: "UNSUPPORTED_FILE_TYPE: solo MP4 o MOV (ftyp real)",
     },
-    422: {
-      content: errorContent,
-      description: "VIDEO_TOO_LONG (más de 30,5 s) o PHOTO_HAS_METADATA en la portada",
-    },
+    422: { content: errorContent, description: "VIDEO_TOO_LONG: más de 30,5 s según mvhd" },
   },
 });
 
@@ -344,7 +371,10 @@ export const getVideoRoute = createRoute({
     400: invalid,
     401: unauthenticated,
     404: notFound,
-    416: { content: errorContent, description: "Rango no satisfacible" },
+    416: {
+      content: errorContent,
+      description: "Rango no satisfacible (Content-Range: bytes */<total>)",
+    },
   },
 });
 

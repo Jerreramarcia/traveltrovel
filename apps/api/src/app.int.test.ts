@@ -153,14 +153,19 @@ async function call(
       headers: {
         ...extraHeaders,
         "cf-connecting-ip": "203.0.113.7",
-        ...(body === undefined || body instanceof FormData
+        ...(body === undefined || body instanceof FormData || body instanceof Uint8Array
           ? {}
           : { "content-type": "application/json" }),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       ...(body === undefined
         ? {}
-        : { body: body instanceof FormData ? body : JSON.stringify(body) }),
+        : {
+            body:
+              body instanceof FormData || body instanceof Uint8Array
+                ? (body as BodyInit)
+                : JSON.stringify(body),
+          }),
     }),
     timeout,
   ]).catch((error: unknown) => {
@@ -1015,7 +1020,7 @@ describe("the app on one connection per request (max: 1)", () => {
     const stopId = stopsOf(added.json())[0]?.id ?? "";
     const poster = new Uint8Array(32).fill(5);
     poster.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
-    const form = (id: string, video: Uint8Array<ArrayBuffer>) => {
+    const form = (id: string) => {
       const fd = new FormData();
       fd.append("id", id);
       fd.append("dayNumber", "2");
@@ -1023,21 +1028,37 @@ describe("the app on one connection per request (max: 1)", () => {
       fd.append("durationSeconds", "4");
       fd.append("width", "1280");
       fd.append("height", "720");
-      fd.append("video", new File([video], "v.mp4", { type: "video/mp4" }));
       fd.append("poster", new File([poster], "p.jpg", { type: "image/jpeg" }));
       return fd;
     };
     const videosOf = `${base}/videos`;
+    const put = (token: string, id: string, video: Uint8Array<ArrayBuffer>) =>
+      call("PUT", `${videosOf}/${id}/video`, token, video, { "content-type": "video/mp4" });
+    const upload = async (token: string, id: string, video: Uint8Array<ArrayBuffer>) => {
+      const created = await call("POST", videosOf, token, form(id));
+      return created.status === 201 ? await put(token, id, video) : created;
+    };
     const tripKeys = () => fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`));
     const located = fakeVideo({ withLocation: true, mdatBytes: 3000 }) as Uint8Array<ArrayBuffer>;
 
     // Sin ubicación: el vídeo guardado ocupa lo mismo y sin ©xyz ni udta.
     const id = "01900000-0000-7000-8000-00000000fb01";
-    const first = await call("POST", videosOf, tom.token, form(id, located));
-    const again = await call("POST", videosOf, tom.token, form(id, located));
-    expect([first.status, again.status]).toEqual([201, 201]);
-    expect(again.json()).toEqual(first.json());
-    expect(VideoSchema.parse(first.json())).toMatchObject({ id, durationSeconds: 4, mine: true });
+    const created = await call("POST", videosOf, tom.token, form(id));
+    const createdAgain = await call("POST", videosOf, tom.token, form(id));
+    expect([created.status, createdAgain.status]).toEqual([201, 201]);
+    expect(VideoSchema.parse(created.json())).toMatchObject({ id, ready: false });
+    // Pendiente: el vídeo no se sirve y solo lo sube quien lo creó.
+    expect((await call("GET", `${videosOf}/${id}/video`, tom.token)).status).toBe(404);
+    expect((await put(ana.token, id, located)).status).toBe(404);
+    const first = await put(tom.token, id, located);
+    expect(first.status).toBe(200);
+    expect(VideoSchema.parse(first.json())).toMatchObject({
+      id,
+      ready: true,
+      durationSeconds: 4,
+      mine: true,
+    });
+    expect((await put(tom.token, id, located)).status).toBe(409);
     const whole = await call("GET", `${videosOf}/${id}/video`, ana.token);
     expect(whole.status).toBe(200);
     expect(whole.bytes.length).toBe(located.length);
@@ -1061,10 +1082,11 @@ describe("the app on one connection per request (max: 1)", () => {
     // Más de 30,5 s, 422 y sin ficheros nuevos; quien no es del viaje, 404.
     const before = tripKeys().length;
     const tooLong = fakeVideo({ durationSeconds: 31 }) as Uint8Array<ArrayBuffer>;
-    const long = await call("POST", videosOf, tom.token, form(crypto.randomUUID(), tooLong));
+    const long = await upload(tom.token, crypto.randomUUID(), tooLong);
     expect(long.status).toBe(422);
-    expect(tripKeys()).toHaveLength(before);
-    const stranger = await call("POST", videosOf, vera.token, form(crypto.randomUUID(), located));
+    // Solo queda la portada de la pendiente.
+    expect(tripKeys()).toHaveLength(before + 1);
+    const stranger = await upload(vera.token, crypto.randomUUID(), located);
     expect(stranger.status).toBe(404);
     expect((await call("GET", `${videosOf}/${id}/portada`, vera.token)).status).toBe(404);
 
@@ -1072,13 +1094,13 @@ describe("the app on one connection per request (max: 1)", () => {
     const raceId = "01900000-0000-7000-8000-00000000fb02";
     const a = fakeVideo({ durationSeconds: 3 }) as Uint8Array<ArrayBuffer>;
     const b = fakeVideo({ durationSeconds: 6 }) as Uint8Array<ArrayBuffer>;
-    const racing = await Promise.all(
-      [a, b].map((bytes) => call("POST", videosOf, ana.token, form(raceId, bytes))),
-    );
-    expect(racing.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect((await call("POST", videosOf, ana.token, form(raceId))).status).toBe(201);
+    const racing = await Promise.all([a, b].map((bytes) => put(ana.token, raceId, bytes)));
+    expect(racing.map((r) => r.status).sort()).toEqual([200, 409]);
     const raced = await call("GET", `${videosOf}/${raceId}/video`, ana.token);
-    expect(raced.bytes).toEqual(racing.findIndex((r) => r.status === 201) === 0 ? a : b);
+    expect(raced.bytes).toEqual(racing.findIndex((r) => r.status === 200) === 0 ? a : b);
     expect(fileStorage.keys().filter((k) => k.includes(raceId))).toHaveLength(2);
+    expect(raced.status).toBe(200);
 
     // Borrar: un traveler no borra el de otra persona; el organizador, sí.
     expect((await call("DELETE", `${videosOf}/${raceId}`, tom.token)).status).toBe(403);

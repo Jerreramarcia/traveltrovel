@@ -23,6 +23,7 @@ function newVideo(overrides: Partial<Video> = {}): Video {
     tripId,
     uploadedBy: nextId(),
     memoryId: null,
+    ready: true,
     dayNumber: 2,
     stopId: nextId(),
     takenAt: "2027-03-11T09:15",
@@ -76,6 +77,32 @@ export function describeVideoRepositoryContract(
       await repo.insert(v);
       expect(await repo.insert({ ...v, width: 1 })).toBe(false);
       expect((await repo.find(v.id))?.width).toBe(1280);
+    });
+
+    it("una pendiente se guarda sin vídeo y markReady la deja lista una sola vez", async () => {
+      const repo = await make();
+      const pending = newVideo({ ready: false, storageKey: null, size: 0, durationSeconds: 0 });
+      await repo.insert(pending);
+      expect(await repo.find(pending.id)).toEqual(pending);
+      const file = { storageKey: "trips/x/videos/y/b", size: 777, durationSeconds: 4.5 };
+      expect(await repo.markReady(pending.id, file)).toBe(true);
+      expect(await repo.find(pending.id)).toEqual({ ...pending, ...file, ready: true });
+      expect(await repo.markReady(pending.id, { ...file, size: 1 })).toBe(false);
+      expect((await repo.find(pending.id))?.size).toBe(777);
+      expect(await repo.markReady(nextId(), file)).toBe(false);
+    });
+
+    it("listStalePending da solo las pendientes del viaje más viejas que el corte", async () => {
+      const repo = await make();
+      const tripId = nextId();
+      const pend = { ready: false, storageKey: null, size: 0, durationSeconds: 0 };
+      const old = newVideo({ tripId, ...pend, createdAt: new Date("2026-12-18T10:00:00Z") });
+      const fresh = newVideo({ tripId, ...pend, createdAt: new Date("2026-12-20T09:00:00Z") });
+      const readyOld = newVideo({ tripId, createdAt: new Date("2026-12-18T10:00:00Z") });
+      const elsewhere = newVideo({ ...pend, createdAt: new Date("2026-12-18T10:00:00Z") });
+      for (const v of [old, fresh, readyOld, elsewhere]) await repo.insert(v);
+      const stale = await repo.listStalePending(tripId, new Date("2026-12-19T10:00:00Z"));
+      expect(stale.map((v) => v.id)).toEqual([old.id]);
     });
 
     it("delete y deleteTripData borran solo lo suyo", async () => {

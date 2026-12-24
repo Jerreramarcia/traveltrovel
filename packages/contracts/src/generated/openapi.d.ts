@@ -5352,7 +5352,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Vídeo subido (o ya subido con ese id) */
+                /** @description Paso 1 de 2: metadatos y portada; el vídeo queda pendiente (ready: false) hasta el PUT. Repetir con el mismo id y lo mismo devuelve lo guardado */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -5406,7 +5406,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description FILE_TOO_LARGE: vídeo de más de 50 MB o portada */
+                /** @description FILE_TOO_LARGE: portada de más de 100 KB */
                 413: {
                     headers: {
                         [name: string]: unknown;
@@ -5415,7 +5415,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description UNSUPPORTED_FILE_TYPE: solo MP4 o MOV (ftyp real) y portada JPEG */
+                /** @description UNSUPPORTED_FILE_TYPE: la portada es JPEG */
                 415: {
                     headers: {
                         [name: string]: unknown;
@@ -5424,7 +5424,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description VIDEO_TOO_LONG (más de 30,5 s) o PHOTO_HAS_METADATA en la portada */
+                /** @description PHOTO_HAS_METADATA en la portada */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -5505,7 +5505,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Rango no satisfacible */
+                /** @description Rango no satisfacible (Content-Range: bytes *\/<total>) */
                 416: {
                     headers: {
                         [name: string]: unknown;
@@ -5516,7 +5516,106 @@ export interface paths {
                 };
             };
         };
-        put?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tripId: string;
+                    videoId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "video/mp4": string;
+                    "video/quicktime": string;
+                };
+            };
+            responses: {
+                /** @description Paso 2 de 2: vídeo guardado (ready: true) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Video"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Miembro sin permiso */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe, no eres miembro o no lo subiste tú (pendiente) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description ID_CONFLICT: el vídeo ya está subido */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description FILE_TOO_LARGE: más de 50 MB */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNSUPPORTED_FILE_TYPE: solo MP4 o MOV (ftyp real) */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description VIDEO_TOO_LONG: más de 30,5 s según mvhd */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -6817,6 +6916,7 @@ export interface components {
             tripId: string;
             /** Format: uuid */
             memoryId: string | null;
+            ready: boolean;
             dayNumber: number | null;
             /** Format: uuid */
             stopId: string | null;
@@ -6843,8 +6943,6 @@ export interface components {
             durationSeconds: number | null;
             width: number;
             height: number;
-            /** Format: binary */
-            video: string;
             /** Format: binary */
             poster: string;
         };

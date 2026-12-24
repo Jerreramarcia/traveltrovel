@@ -5,6 +5,7 @@ import {
   getPhotoThumbRoute,
   getVideoPosterRoute,
   getVideoRoute,
+  putVideoRoute,
   listPhotosRoute,
   PHOTO_MAX_BYTES,
   THUMB_MAX_BYTES,
@@ -22,7 +23,12 @@ import type { EventBus } from "../../../platform/events.js";
 import type { FileStorage } from "../../../platform/file-storage.js";
 import type { ErrorReporter, Logger } from "../../../platform/observability.js";
 import type { RateLimiter } from "../../../platform/rate-limit.js";
-import { readUpload, uploadBodyLimit } from "../../../platform/upload.js";
+import {
+  rawBodyLimit,
+  readRawUpload,
+  readUpload,
+  uploadBodyLimit,
+} from "../../../platform/upload.js";
 import { currentProfile } from "../../perfil/index.js";
 import {
   handleAccountDeleted,
@@ -46,7 +52,8 @@ import type { VideoRepository } from "../application/video-repository.js";
 import {
   deleteVideo,
   getVideoFile,
-  uploadVideo,
+  createVideo,
+  uploadVideoFile,
   type VideoView,
 } from "../application/video-use-cases.js";
 
@@ -86,9 +93,6 @@ const FILE_CACHE_CONTROL = "private, max-age=31536000, immutable";
 
 /** La foto grande y la miniatura van en la misma petición. */
 const UPLOAD_MAX_BYTES = PHOTO_MAX_BYTES + THUMB_MAX_BYTES;
-
-/** El vídeo y su portada van en la misma petición. */
-const VIDEO_UPLOAD_MAX_BYTES = VIDEO_MAX_BYTES + THUMB_MAX_BYTES;
 
 const videoOf = (v: VideoView): VideoResponse => ({ ...v, createdAt: v.createdAt.toISOString() });
 
@@ -222,14 +226,15 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
 
   // --- Vídeos ---------------------------------------------------------------------------------
 
+  // Paso 1: metadatos y portada. Es lo que cuenta para el límite de subidas.
   app.openapi(
-    { ...uploadVideoRoute, middleware: [uploadBodyLimit(VIDEO_UPLOAD_MAX_BYTES)] },
+    { ...uploadVideoRoute, middleware: [uploadBodyLimit(THUMB_MAX_BYTES)] },
     async (c) => {
       const { tripId } = c.req.valid("param");
       const profileId = currentProfile(c).id;
       await allow(`medios:subir:${profileId}`, MEDIOS_RATE_POLICIES.photoUploadPerProfile);
       const form = c.req.valid("form");
-      const video = await uploadVideo(
+      const video = await createVideo(
         useCaseDeps,
         profileId,
         tripId,
@@ -242,28 +247,37 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
           width: form.width,
           height: form.height,
         },
-        async () => ({
-          video: (
-            await readUpload(c, {
-              field: "video",
-              maxBytes: VIDEO_MAX_BYTES,
-              types: ["video/mp4", "video/quicktime"],
-              bodyMaxBytes: VIDEO_UPLOAD_MAX_BYTES,
-            })
-          ).bytes,
-          poster: (
+        async () =>
+          (
             await readUpload(c, {
               field: "poster",
               maxBytes: THUMB_MAX_BYTES,
               types: ["image/jpeg"],
-              bodyMaxBytes: VIDEO_UPLOAD_MAX_BYTES,
             })
           ).bytes,
-        }),
       );
       return c.json(videoOf(video), 201);
     },
   );
+
+  // Paso 2: el vídeo tal cual en el cuerpo. El tope va delante de todo y se lee una sola vez.
+  app.openapi({ ...putVideoRoute, middleware: [rawBodyLimit(VIDEO_MAX_BYTES)] }, async (c) => {
+    const { tripId, videoId } = c.req.valid("param");
+    const video = await uploadVideoFile(
+      useCaseDeps,
+      currentProfile(c).id,
+      tripId,
+      videoId,
+      async () =>
+        (
+          await readRawUpload(c, {
+            maxBytes: VIDEO_MAX_BYTES,
+            types: ["video/mp4", "video/quicktime"],
+          })
+        ).bytes,
+    );
+    return c.json(videoOf(video), 200);
+  });
 
   const videoHeaders = (
     contentType: string,

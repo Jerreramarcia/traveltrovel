@@ -1,4 +1,5 @@
 import {
+  boolean,
   doublePrecision,
   index,
   integer,
@@ -51,6 +52,8 @@ export const videos = medios.table(
     // `null` si la cuenta que lo subió se borró.
     uploadedBy: uuid("uploaded_by"),
     memoryId: uuid("memory_id"),
+    // `false` hasta que llega el vídeo (segundo paso); entonces `storage_key` ya no es null.
+    ready: boolean("ready").notNull().default(false),
     dayNumber: integer("day_number"),
     stopId: uuid("stop_id"),
     takenAt: timestamp("taken_at", { mode: "string" }),
@@ -58,7 +61,7 @@ export const videos = medios.table(
     width: integer("width").notNull(),
     height: integer("height").notNull(),
     size: integer("size").notNull(),
-    storageKey: text("storage_key").notNull(),
+    storageKey: text("storage_key"),
     posterKey: text("poster_key").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -82,14 +82,19 @@ async function setup() {
       headers: {
         ...extraHeaders,
         "cf-connecting-ip": "203.0.113.7",
-        ...(body === undefined || body instanceof FormData
+        ...(body === undefined || body instanceof FormData || body instanceof Uint8Array
           ? {}
           : { "content-type": "application/json" }),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       ...(body === undefined
         ? {}
-        : { body: body instanceof FormData ? body : JSON.stringify(body) }),
+        : {
+            body:
+              body instanceof FormData || body instanceof Uint8Array
+                ? (body as BodyInit)
+                : JSON.stringify(body),
+          }),
     });
 
   async function person(email: string, name: string) {
@@ -426,7 +431,8 @@ describe("vídeos", () => {
       poster?: Uint8Array<ArrayBuffer>;
       type?: string;
     };
-    const uploadVideo = async (who: { token: string }, fields: VideoFields = {}, trip = base) => {
+    /** Paso 1: metadatos y portada. */
+    const createStep = async (who: { token: string }, fields: VideoFields = {}, trip = base) => {
       const form = new FormData();
       form.append("id", fields.id ?? newId());
       form.append("takenAt", "2027-03-11T09:15");
@@ -436,31 +442,50 @@ describe("vídeos", () => {
       form.append("width", "1280");
       form.append("height", "720");
       form.append(
-        "video",
-        new File([fields.video ?? mp4()], "video.mp4", { type: fields.type ?? "video/mp4" }),
-      );
-      form.append(
         "poster",
         new File([fields.poster ?? jpegOf(512)], "portada.jpg", { type: "image/jpeg" }),
       );
-      return await call("POST", `${trip}/videos`, who.token, form);
+      const res = await call("POST", `${trip}/videos`, who.token, form);
+      return { res, id: form.get("id") as string };
+    };
+    /** Paso 2: el vídeo tal cual en el cuerpo. */
+    const putStep = async (
+      who: { token: string },
+      id: string,
+      video: Uint8Array<ArrayBuffer> = mp4(),
+      type = "video/mp4",
+      trip = base,
+    ) =>
+      await call("PUT", `${trip}/videos/${id}/video`, who.token, video, { "content-type": type });
+    /** Los dos pasos; si el primero falla, su respuesta. */
+    const uploadVideo = async (who: { token: string }, fields: VideoFields = {}, trip = base) => {
+      const created = await createStep(who, fields, trip);
+      if (created.res.status !== 201) return created.res;
+      return await putStep(who, created.id, fields.video, fields.type, trip);
     };
     const uploadedVideo = async (who: { token: string }, fields: VideoFields = {}) => {
       const res = await uploadVideo(who, fields);
-      expect(res.status).toBe(201);
+      expect(res.status).toBe(200);
       return VideoSchema.parse(await res.json());
     };
     const storedBytes = async (key: string) =>
       new Uint8Array(
         await new Response((await ctx.storage.get(key))?.body as ReadableStream).arrayBuffer(),
       );
-    return { ...ctx, mp4, uploadVideo, uploadedVideo, storedBytes };
+    return { ...ctx, mp4, createStep, putStep, uploadVideo, uploadedVideo, storedBytes };
   }
 
-  it("sube un vídeo, devuelve su vista y no enseña claves", async () => {
-    const { ana, uploadedVideo, trip, storage } = await videoSetup();
-    const video = await uploadedVideo(ana);
+  it("sube un vídeo en dos pasos, devuelve su vista y no enseña claves", async () => {
+    const { ana, createStep, putStep, trip, storage } = await videoSetup();
+    const { res, id } = await createStep(ana);
+    expect(res.status).toBe(201);
+    expect(VideoSchema.parse(await res.json())).toMatchObject({ id, ready: false });
+    expect(storage.keys()).toHaveLength(1);
+    const done = await putStep(ana, id);
+    expect(done.status).toBe(200);
+    const video = VideoSchema.parse(await done.json());
     expect(video).toMatchObject({
+      ready: true,
       tripId: trip.id,
       durationSeconds: 4,
       width: 1280,
@@ -503,10 +528,14 @@ describe("vídeos", () => {
     expect(await errorCode(png)).toBe("UNSUPPORTED_FILE_TYPE");
     const noFtyp = await uploadVideo(ana, { video: new Uint8Array(2048).fill(1) });
     expect(noFtyp.status).toBe(415);
+    // Los tres vídeos rechazados dejan solo su portada (la fila sigue pendiente).
+    expect(storage.keys().every((k) => k.endsWith("-poster"))).toBe(true);
+    expect(storage.keys()).toHaveLength(3);
+    const before = storage.keys().length;
     const exif = await uploadVideo(ana, { poster: withHead(JPEG_EXIF_HEAD, 512) });
     expect(exif.status).toBe(422);
     expect(await errorCode(exif)).toBe("PHOTO_HAS_METADATA");
-    expect(storage.keys()).toEqual([]);
+    expect(storage.keys()).toHaveLength(before);
   });
 
   it("50 MB entran; 1 byte más, 413 FILE_TOO_LARGE", async () => {
@@ -514,43 +543,69 @@ describe("vídeos", () => {
     const base = fakeVideo({ mdatBytes: 0 }).length;
     const exact = fakeVideo({ mdatBytes: VIDEO_MAX_BYTES - base }) as Uint8Array<ArrayBuffer>;
     expect(exact.length).toBe(VIDEO_MAX_BYTES);
-    expect((await uploadVideo(ana, { video: exact })).status).toBe(201);
+    expect((await uploadVideo(ana, { video: exact })).status).toBe(200);
     const over = fakeVideo({ mdatBytes: VIDEO_MAX_BYTES - base + 1 }) as Uint8Array<ArrayBuffer>;
     const res = await uploadVideo(ana, { video: over });
     expect(res.status).toBe(413);
     expect(await errorCode(res)).toBe("FILE_TOO_LARGE");
   });
 
-  it("un cuerpo por encima del tope se corta antes de leerlo (413)", async () => {
-    const { ana, uploadVideo } = await videoSetup();
-    const huge = new Uint8Array(VIDEO_MAX_BYTES + THUMB_MAX_BYTES + 20_000);
-    const res = await uploadVideo(ana, { video: huge });
+  it("una portada de más de 100 KB, 413; un cuerpo muy por encima del tope se corta antes de leerlo", async () => {
+    const { ana, createStep } = await videoSetup();
+    for (const extra of [1, 20_000]) {
+      const { res } = await createStep(ana, { poster: jpegOf(THUMB_MAX_BYTES + extra) });
+      expect(res.status).toBe(413);
+      expect(await errorCode(res)).toBe("FILE_TOO_LARGE");
+    }
+  });
+
+  it("el PUT de más de 50 MB se corta por Content-Length (413)", async () => {
+    const { ana, createStep, putStep, storage } = await videoSetup();
+    const { id } = await createStep(ana);
+    const res = await putStep(ana, id, new Uint8Array(VIDEO_MAX_BYTES + 20_000));
     expect(res.status).toBe(413);
-    expect(await errorCode(res)).toBe("FILE_TOO_LARGE");
+    expect(storage.keys()).toHaveLength(1);
   });
 
   it("viewer no sube (403); quien no es del viaje, 404", async () => {
     const { vera, zed, sol, uploadVideo } = await videoSetup();
     expect((await uploadVideo(vera)).status).toBe(403);
     expect((await uploadVideo(zed)).status).toBe(404);
-    expect((await uploadVideo(sol)).status).toBe(201);
+    expect((await uploadVideo(sol)).status).toBe(200);
   });
 
-  it("mismo id dos veces: el mismo 201; con otro vídeo, 409 ID_CONFLICT", async () => {
-    const { ana, uploadVideo, uploadedVideo, mp4 } = await videoSetup();
-    const first = await uploadedVideo(ana);
-    const again = await uploadVideo(ana, { id: first.id });
-    expect(again.status).toBe(201);
-    expect(await again.json()).toEqual(first);
-    const other = await uploadVideo(ana, { id: first.id, video: mp4({ durationSeconds: 9 }) });
-    expect(other.status).toBe(409);
-    expect(await errorCode(other)).toBe("ID_CONFLICT");
+  it("paso 1 repetido: el mismo 201; otra portada, 409; PUT sobre uno listo, 409", async () => {
+    const { ana, createStep, putStep, storage } = await videoSetup();
+    const { res, id } = await createStep(ana);
+    const again = await createStep(ana, { id });
+    expect(again.res.status).toBe(201);
+    expect(await again.res.json()).toEqual(await res.json());
+    const other = await createStep(ana, { id, poster: jpegOf(512, 9) });
+    expect(other.res.status).toBe(409);
+    expect(await errorCode(other.res)).toBe("ID_CONFLICT");
+    expect(storage.keys()).toHaveLength(1);
+    expect((await putStep(ana, id)).status).toBe(200);
+    const second = await putStep(ana, id);
+    expect(second.status).toBe(409);
+    expect(await errorCode(second)).toBe("ID_CONFLICT");
+  });
+
+  it("una pendiente: el vídeo da 404, solo la sube quien la creó y el PUT no cuenta para el límite", async () => {
+    const { ana, tom, createStep, putStep, call, base } = await videoSetup();
+    const { id } = await createStep(tom);
+    expect((await call("GET", `${base}/videos/${id}/video`, tom.token)).status).toBe(404);
+    expect((await call("GET", `${base}/videos/${id}/video`, ana.token)).status).toBe(404);
+    expect((await call("GET", `${base}/videos/${id}/portada`, ana.token)).status).toBe(404);
+    expect((await call("GET", `${base}/videos/${id}/portada`, tom.token)).status).toBe(200);
+    expect((await putStep(ana, id)).status).toBe(404);
+    expect((await putStep(tom, id)).status).toBe(200);
+    expect((await call("GET", `${base}/videos/${id}/video`, ana.token)).status).toBe(200);
   });
 
   it("las subidas de fotos y vídeos comparten el límite de 30 por minuto", async () => {
     const { ana, upload, uploadVideo } = await videoSetup();
     for (let i = 0; i < 15; i += 1) expect((await upload(ana)).status).toBe(201);
-    for (let i = 0; i < 15; i += 1) expect((await uploadVideo(ana)).status).toBe(201);
+    for (let i = 0; i < 15; i += 1) expect((await uploadVideo(ana)).status).toBe(200);
     const res = await uploadVideo(ana);
     expect(res.status).toBe(429);
   });

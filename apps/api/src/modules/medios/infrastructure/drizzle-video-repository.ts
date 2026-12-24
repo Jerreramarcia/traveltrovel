@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, lt, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { VideoRepository } from "../application/video-repository.js";
 import type { Video } from "../domain/video.js";
@@ -15,6 +15,7 @@ const toVideo = (row: VideoRow): Video => ({
   tripId: row.tripId,
   uploadedBy: row.uploadedBy,
   memoryId: row.memoryId,
+  ready: row.ready,
   dayNumber: row.dayNumber,
   stopId: row.stopId,
   takenAt: toTakenAt(row.takenAt),
@@ -42,6 +43,26 @@ export class DrizzleVideoRepository implements VideoRepository {
   async find(id: string): Promise<Video | null> {
     const [row] = await this.db.select().from(videos).where(eq(videos.id, id));
     return row ? toVideo(row) : null;
+  }
+
+  async markReady(
+    id: string,
+    file: { storageKey: string; size: number; durationSeconds: number },
+  ): Promise<boolean> {
+    const updated = await this.db
+      .update(videos)
+      .set({ ...file, ready: true })
+      .where(and(eq(videos.id, id), eq(videos.ready, false)))
+      .returning({ id: videos.id });
+    return updated.length > 0;
+  }
+
+  async listStalePending(tripId: string, before: Date): Promise<Video[]> {
+    const rows = await this.db
+      .select()
+      .from(videos)
+      .where(and(eq(videos.tripId, tripId), eq(videos.ready, false), lt(videos.createdAt, before)));
+    return rows.map(toVideo);
   }
 
   async delete(id: string): Promise<void> {

@@ -3,7 +3,7 @@ import type { MediosDeps, PhotoInput } from "../application/photo-use-cases.js";
 import { InMemoryPhotoRepository } from "../infrastructure/in-memory-photo-repository.js";
 import { InMemoryVideoRepository } from "../infrastructure/in-memory-video-repository.js";
 import { fakeVideo, type FakeVideoOptions } from "../../../platform/testing/video-fixtures.js";
-import type { VideoInput } from "../application/video-use-cases.js";
+import { createVideo, uploadVideoFile, type VideoInput } from "../application/video-use-cases.js";
 import { FakeTripMembers } from "./fake-trip-members.js";
 
 export const TRIP_ID = "30000000-0000-4000-8000-000000000001";
@@ -104,3 +104,17 @@ export const videoFiles = (options: FakeVideoOptions = {}, posterFill = 0) => {
     poster: jpegOf(512, posterFill),
   };
 };
+
+/** Los dos pasos de una subida de vídeo; devuelve la vista final, los ficheros y la entrada. */
+export async function storeVideo(
+  deps: MediosDeps,
+  profileId: string,
+  options: FakeVideoOptions = {},
+  input: VideoInput = videoInput(),
+  tripId = TRIP_ID,
+) {
+  const files = videoFiles(options);
+  await createVideo(deps, profileId, tripId, input, files.poster);
+  const view = await uploadVideoFile(deps, profileId, tripId, input.id, files.video);
+  return { view, files, input };
+}

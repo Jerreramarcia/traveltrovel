@@ -1,6 +1,8 @@
 /**
  * Un vídeo del viaje (de un recuerdo o de una parada). Los bytes van en `FileStorage`: el vídeo
- * (ya sin ubicación) bajo `storageKey` y su portada JPEG bajo `posterKey`.
+ * (ya sin ubicación) bajo `storageKey` y su portada JPEG bajo `posterKey`. La subida es en dos
+ * pasos: primero la fila con la portada (`ready: false`, sin `storageKey`, tamaño y duración 0)
+ * y luego el vídeo por PUT, que la deja lista. Una pendiente solo la ve quien la subió.
  */
 export type Video = {
   id: string;
@@ -12,13 +14,16 @@ export type Video = {
   stopId: string | null;
   /** `YYYY-MM-DDTHH:mm`, hora local de la cámara sin zona, o `null`. */
   takenAt: string | null;
-  /** La de `mvhd`, no la que dice el cliente. */
+  /** `false` hasta que llega el vídeo. */
+  ready: boolean;
+  /** La de `mvhd`, no la que dice el cliente; 0 mientras está pendiente. */
   durationSeconds: number;
   width: number;
   height: number;
-  /** Bytes del vídeo guardado. */
+  /** Bytes del vídeo guardado; 0 mientras está pendiente. */
   size: number;
-  storageKey: string;
+  /** `null` mientras está pendiente. */
+  storageKey: string | null;
   posterKey: string;
   createdAt: Date;
 };
@@ -28,6 +33,9 @@ export const STORAGE_WARN_BYTES = 8_589_934_592;
 
 /** Más largo que esto (30 s con medio segundo de margen por redondeos de la cámara) no se guarda. */
 export const VIDEO_DURATION_LIMIT_SECONDS = 30.5;
+
+/** Una fila pendiente de más de 24 h es basura: se borra al empezar la siguiente subida del viaje. */
+export const PENDING_VIDEO_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** Prefijo de los ficheros de todos los vídeos de un viaje. */
 export const tripVideosPrefix = (tripId: string) => `trips/${tripId}/videos/`;

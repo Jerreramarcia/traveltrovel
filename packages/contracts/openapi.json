@@ -4737,6 +4737,9 @@
             ],
             "format": "uuid"
           },
+          "ready": {
+            "type": "boolean"
+          },
           "dayNumber": {
             "type": [
               "integer",
@@ -4797,6 +4800,7 @@
           "id",
           "tripId",
           "memoryId",
+          "ready",
           "dayNumber",
           "stopId",
           "takenAt",
@@ -4849,10 +4853,6 @@
             "minimum": 1,
             "maximum": 65535
           },
-          "video": {
-            "type": "string",
-            "format": "binary"
-          },
           "poster": {
             "type": "string",
             "format": "binary"
@@ -4863,7 +4863,6 @@
           "durationSeconds",
           "width",
           "height",
-          "video",
           "poster"
         ]
       },
@@ -10643,7 +10642,7 @@
         },
         "responses": {
           "201": {
-            "description": "Vídeo subido (o ya subido con ese id)",
+            "description": "Paso 1 de 2: metadatos y portada; el vídeo queda pendiente (ready: false) hasta el PUT. Repetir con el mismo id y lo mismo devuelve lo guardado",
             "content": {
               "application/json": {
                 "schema": {
@@ -10703,7 +10702,7 @@
             }
           },
           "413": {
-            "description": "FILE_TOO_LARGE: vídeo de más de 50 MB o portada",
+            "description": "FILE_TOO_LARGE: portada de más de 100 KB",
             "content": {
               "application/json": {
                 "schema": {
@@ -10713,7 +10712,7 @@
             }
           },
           "415": {
-            "description": "UNSUPPORTED_FILE_TYPE: solo MP4 o MOV (ftyp real) y portada JPEG",
+            "description": "UNSUPPORTED_FILE_TYPE: la portada es JPEG",
             "content": {
               "application/json": {
                 "schema": {
@@ -10723,7 +10722,7 @@
             }
           },
           "422": {
-            "description": "VIDEO_TOO_LONG (más de 30,5 s) o PHOTO_HAS_METADATA en la portada",
+            "description": "PHOTO_HAS_METADATA en la portada",
             "content": {
               "application/json": {
                 "schema": {
@@ -10736,6 +10735,142 @@
       }
     },
     "/v1/viajes/{tripId}/videos/{videoId}/video": {
+      "put": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "videoId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "video/mp4": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "video/quicktime": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paso 2 de 2: vídeo guardado (ready: true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Video"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe, no eres miembro o no lo subiste tú (pendiente)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ID_CONFLICT: el vídeo ya está subido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE: más de 50 MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_FILE_TYPE: solo MP4 o MOV (ftyp real)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VIDEO_TOO_LONG: más de 30,5 s según mvhd",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "security": [
           {
@@ -10816,7 +10951,7 @@
             }
           },
           "416": {
-            "description": "Rango no satisfacible",
+            "description": "Rango no satisfacible (Content-Range: bytes */<total>)",
             "content": {
               "application/json": {
                 "schema": {

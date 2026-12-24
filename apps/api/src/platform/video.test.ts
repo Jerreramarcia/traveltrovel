@@ -62,29 +62,33 @@ describe("inspectVideo", () => {
 describe("stripVideoMetadata", () => {
   it("MP4 con moov/udta/©xyz: tipo free, mismo tamaño, sin ubicación", () => {
     const src = fakeVideo({ withLocation: true });
+    const original = src.slice();
     expect(indexOfText(src, COPYRIGHT_XYZ)).toBeGreaterThan(0);
     const out = stripVideoMetadata(src);
+    // En sitio: los mismos bytes, sin copia.
+    expect(out).toBe(src);
+    expect(out.buffer).toBe(src.buffer);
     expect(out.length).toBe(src.length);
     expect(indexOfText(out, COPYRIGHT_XYZ)).toBe(-1);
     expect(indexOfText(out, "udta")).toBe(-1);
     expect(indexOfText(out, "+40.4168")).toBe(-1);
     expect(indexOfText(out, "free")).toBeGreaterThan(0);
     // mdat y moov, donde estaban.
-    expect(indexOfText(out, "mdat")).toBe(indexOfText(src, "mdat"));
-    expect(inspectVideo(out)).toEqual(inspectVideo(src));
-    // El original no se toca.
-    expect(indexOfText(src, COPYRIGHT_XYZ)).toBeGreaterThan(0);
+    expect(indexOfText(out, "mdat")).toBe(indexOfText(original, "mdat"));
+    expect(inspectVideo(out)).toEqual(inspectVideo(original));
   });
 
   it("MOV con moov/meta (ISO6709): tipo free, mismo tamaño, sin ubicación", () => {
     const src = fakeVideo({ kind: "mov", withLocation: true });
+    const original = src.slice();
     expect(indexOfText(src, LOCATION_KEY)).toBeGreaterThan(0);
     const out = stripVideoMetadata(src);
-    expect(out.length).toBe(src.length);
+    expect(out).toBe(src);
+    expect(out.length).toBe(original.length);
     expect(indexOfText(out, LOCATION_KEY)).toBe(-1);
     expect(indexOfText(out, "ISO6709")).toBe(-1);
     expect(indexOfText(out, "meta")).toBe(-1);
-    expect(indexOfText(out, "mdat")).toBe(indexOfText(src, "mdat"));
+    expect(indexOfText(out, "mdat")).toBe(indexOfText(original, "mdat"));
     expect(inspectVideo(out)?.contentType).toBe("video/quicktime");
   });
 
@@ -103,8 +107,9 @@ describe("stripVideoMetadata", () => {
     const top = box("meta", new TextEncoder().encode("secreto"));
     const ftyp = box("ftyp", new TextEncoder().encode("isom"), new Uint8Array(8));
     const src = new Uint8Array([...ftyp, ...deep, ...top]);
+    const length = src.length;
     const out = stripVideoMetadata(src);
-    expect(out.length).toBe(src.length);
+    expect(out.length).toBe(length);
     expect(indexOfText(out, "udta")).toBe(-1);
     expect(indexOfText(out, "meta")).toBe(-1);
     expect(indexOfText(out, "secreto")).toBe(-1);
@@ -112,7 +117,8 @@ describe("stripVideoMetadata", () => {
 
   it("un vídeo sin metadatos queda igual", () => {
     const src = fakeVideo();
-    expect(stripVideoMetadata(src)).toEqual(src);
+    const original = src.slice();
+    expect(stripVideoMetadata(src)).toEqual(original);
   });
 
   it("lanza si no se puede recorrer", () => {

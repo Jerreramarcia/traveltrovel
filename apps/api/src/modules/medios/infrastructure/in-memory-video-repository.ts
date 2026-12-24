@@ -15,6 +15,24 @@ export class InMemoryVideoRepository implements VideoRepository {
     return Promise.resolve(found ? { ...found } : null);
   }
 
+  markReady(
+    id: string,
+    file: { storageKey: string; size: number; durationSeconds: number },
+  ): Promise<boolean> {
+    const current = this.videos.get(id);
+    if (!current || current.ready) return Promise.resolve(false);
+    this.videos.set(id, { ...current, ...file, ready: true });
+    return Promise.resolve(true);
+  }
+
+  listStalePending(tripId: string, before: Date): Promise<Video[]> {
+    return Promise.resolve(
+      [...this.videos.values()]
+        .filter((v) => v.tripId === tripId && !v.ready && v.createdAt < before)
+        .map((v) => ({ ...v })),
+    );
+  }
+
   delete(id: string): Promise<void> {
     this.videos.delete(id);
     return Promise.resolve();
