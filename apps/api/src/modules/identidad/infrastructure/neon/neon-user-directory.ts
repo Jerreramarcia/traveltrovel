@@ -9,11 +9,15 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 export class NeonUserDirectory {
   constructor(private readonly db: PostgresJsDatabase) {}
 
-  /** El id de la cuenta en Neon Auth (el `authId` del perfil), o `null`. Sin distinguir mayúsculas. */
-  async findAuthIdByEmail(email: string): Promise<string | null> {
-    const rows = await this.db.execute<{ id: string }>(
-      sql`SELECT id FROM neon_auth."user" WHERE lower(email) = ${email.trim().toLowerCase()} LIMIT 1`,
+  /**
+   * El id de la cuenta en Neon Auth (el `authId` del perfil) y si su correo está verificado, o
+   * `null`. Sin distinguir mayúsculas.
+   */
+  async findByEmail(email: string): Promise<{ authId: string; emailVerified: boolean } | null> {
+    const rows = await this.db.execute<{ id: string; verified: boolean | null }>(
+      sql`SELECT id, "emailVerified" AS verified FROM neon_auth."user" WHERE lower(email) = ${email.trim().toLowerCase()} LIMIT 1`,
     );
-    return rows[0]?.id ?? null;
+    const row = rows[0];
+    return row ? { authId: row.id, emailVerified: row.verified === true } : null;
   }
 }

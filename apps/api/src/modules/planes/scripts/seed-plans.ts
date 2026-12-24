@@ -265,10 +265,12 @@ export async function seedPlans(deps: SeedDeps, files: PlanFile[]): Promise<Seed
       result.created++;
       continue;
     }
-    const published =
-      existing.publishedVersion === null
-        ? null
-        : await deps.plans.getVersion(existing.id, existing.publishedVersion);
+    // Un plan sin versión publicada se retiró a propósito (moderación): no se vuelve a publicar.
+    if (existing.publishedVersion === null) {
+      result.unchanged++;
+      continue;
+    }
+    const published = await deps.plans.getVersion(existing.id, existing.publishedVersion);
     const candidate = versionOf(json, existing.id, existing.currentVersion + 1, deps.newId, now);
     if (published && contentKey(published) === contentKey(candidate)) {
       // Sin cambios no se escribe, pero se deja el índice como el plan (es idempotente).

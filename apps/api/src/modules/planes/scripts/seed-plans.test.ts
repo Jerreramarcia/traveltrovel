@@ -147,4 +147,23 @@ describe("seedPlans", () => {
       uses: 9,
     });
   });
+
+  it("un plan existente sin versión publicada no se toca ni se vuelve a publicar", async () => {
+    const { plans, deps } = setup();
+    const files = realFiles();
+    await seedPlans(deps, files);
+    const plan = await plans.findBySlug("lisboa-3-dias");
+    if (!plan) throw new Error("falta lisboa");
+    const withdrawn = { ...plan, status: "rejected" as const, publishedVersion: null };
+    await plans.update(withdrawn);
+    const changed = structuredClone(files);
+    const json = changed.find((f) => (f.content as { id: string }).id === "lisboa-3-dias")
+      ?.content as { resumen: string };
+    json.resumen = `${json.resumen} Cambiado.`;
+
+    const result = await seedPlans(deps, changed);
+    expect(result).toEqual({ created: 0, updated: 0, unchanged: 6 });
+    expect(await plans.findBySlug("lisboa-3-dias")).toEqual(withdrawn);
+    expect(await plans.getVersion(plan.id, 2)).toBeNull();
+  });
 });

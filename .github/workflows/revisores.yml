@@ -15,7 +15,7 @@ on:
         description: Correo de la cuenta
         type: string
         required: true
-      on:
+      activar:
         description: true para dar la cuenta revisora, false para quitarla
         type: choice
         options: ["true", "false"]
@@ -47,9 +47,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Cambiar la cuenta revisora
         # El correo y el valor llegan por variables de entorno, nunca dentro del texto del comando.
-        run: pnpm --filter @app/api set-reviewer "$CORREO" "$ON"
+        run: pnpm --filter @app/api set-reviewer "$CORREO" "$ACTIVAR"
         env:
           # URL directa (sin pooler) de Neon, la misma que usan las migraciones del despliegue.
           DATABASE_URL: ${{ inputs.entorno == 'production' && secrets.DATABASE_URL_PRODUCTION || secrets.DATABASE_URL_STAGING }}
           CORREO: ${{ inputs.correo }}
-          ON: ${{ inputs.on }}
+          ACTIVAR: ${{ inputs.activar }}

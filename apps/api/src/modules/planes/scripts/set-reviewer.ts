@@ -2,8 +2,8 @@ import type { PlanRepository } from "../application/plan-repository.js";
 
 /** Puerto: el perfil de una cuenta por su correo (lo implementa el script que lo ejecuta). */
 export interface ProfileDirectory {
-  /** El id del perfil de esa cuenta, o `null` si no hay cuenta (o su perfil está borrado). */
-  findProfileIdByEmail(email: string): Promise<string | null>;
+  /** El perfil de esa cuenta y si su correo está verificado, o `null` si no hay cuenta (o su perfil está borrado). */
+  findAccountByEmail(email: string): Promise<{ profileId: string; emailVerified: boolean } | null>;
 }
 
 export type SetReviewerDeps = {
@@ -22,8 +22,12 @@ export async function setReviewer(
 ): Promise<void> {
   const normalized = email.trim().toLowerCase();
   if (normalized === "") throw new Error("Falta el correo de la cuenta");
-  const profileId = await deps.profiles.findProfileIdByEmail(normalized);
-  if (profileId === null) throw new Error(`No hay ninguna cuenta con el correo ${normalized}`);
-  if (on) await deps.plans.addReviewer(profileId);
-  else await deps.plans.deleteReviewer(profileId);
+  const account = await deps.profiles.findAccountByEmail(normalized);
+  if (account === null) throw new Error(`No hay ninguna cuenta con el correo ${normalized}`);
+  // Dar la cuenta revisora a un correo sin verificar la daría a quien lo registre sin ser su dueño.
+  if (on && !account.emailVerified) {
+    throw new Error(`El correo ${normalized} no está verificado: no se le da la cuenta revisora`);
+  }
+  if (on) await deps.plans.addReviewer(account.profileId);
+  else await deps.plans.deleteReviewer(account.profileId);
 }

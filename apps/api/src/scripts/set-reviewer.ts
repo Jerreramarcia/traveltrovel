@@ -23,11 +23,13 @@ try {
     {
       plans: new DrizzlePlanRepository(conn.db),
       profiles: {
-        async findProfileIdByEmail(address) {
-          const authId = await users.findAuthIdByEmail(address);
-          if (authId === null) return null;
-          const profile = await profiles.findByAuthId(authId);
-          return profile && profile.deletedAt === null ? profile.id : null;
+        async findAccountByEmail(address) {
+          const user = await users.findByEmail(address);
+          if (user === null) return null;
+          const profile = await profiles.findByAuthId(user.authId);
+          return profile && profile.deletedAt === null
+            ? { profileId: profile.id, emailVerified: user.emailVerified }
+            : null;
         },
       },
     },

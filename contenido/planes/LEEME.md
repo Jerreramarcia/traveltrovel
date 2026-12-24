@@ -1,6 +1,6 @@
 # Planes de partida
 
-Planes gratis escritos por el equipo para que el marketplace tenga contenido desde el primer día. Se importan en la fase 6 («Planes gratis») con el mismo caso de uso de publicar, como planes de la cuenta del equipo.
+Planes gratis escritos por el equipo para que el marketplace tenga contenido desde el primer día. Se cargan en cada despliegue con `pnpm --filter @app/api seed:planes`, justo después de las migraciones: son planes de autoría `app` (sin cuenta), publicados y destacados, y solo se crea una versión nueva si cambia su contenido.
 
 ## Reglas
 
