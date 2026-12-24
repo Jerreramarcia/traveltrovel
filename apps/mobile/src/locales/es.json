@@ -1092,7 +1092,9 @@
       "invitation_declined": "{{actor}} ha rechazado tu invitación a {{trip}}",
       "expense_added": "{{actor}} ha añadido un gasto en {{trip}}",
       "payment_reminder": "{{actor}} te recuerda un pago en {{trip}}",
-      "guest_claimed": "{{actor}} ha ocupado una ficha en {{trip}}"
+      "guest_claimed": "{{actor}} ha ocupado una ficha en {{trip}}",
+      "plan_approved": "Tu plan «{{trip}}» se ha publicado",
+      "plan_rejected": "Tu plan «{{trip}}» necesita cambios antes de publicarse"
     },
     "expenseOne": "{{actor}} añadió un gasto: {{text}} · {{amount}}",
     "expenseOneBare": "{{actor}} añadió un gasto",

@@ -423,4 +423,19 @@ describe("NotificationsScreen · avisos de gastos y fichas", () => {
     );
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${KIOTO_ID}/viajeros`);
   });
+
+  it("plan_approved and plan_rejected name the plan and open nothing", async () => {
+    serveOne(notificationFixture({ type: "plan_approved", tripId: null, tripName: "Lisboa" }));
+    await renderApp(<NotificationsScreen />);
+    expect(await screen.findByText("Tu plan «Lisboa» se ha publicado")).toBeTruthy();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it("a rejected plan says it needs changes", async () => {
+    serveOne(notificationFixture({ type: "plan_rejected", tripId: null, tripName: "Lisboa" }));
+    await renderApp(<NotificationsScreen />);
+    expect(
+      await screen.findByText("Tu plan «Lisboa» necesita cambios antes de publicarse"),
+    ).toBeTruthy();
+  });
 });

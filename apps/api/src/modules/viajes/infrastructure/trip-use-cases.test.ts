@@ -19,6 +19,7 @@ function trip(id: string, startDate: string): Trip {
     startDate,
     endDate: startDate,
     archivedAt: null,
+    sourcePlan: null,
     createdAt: NOW,
     updatedAt: NOW,
   };

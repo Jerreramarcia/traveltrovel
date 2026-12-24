@@ -103,6 +103,8 @@ export const DataExportSchema = z
         memories: z.array(z.record(z.string(), z.unknown())).optional(),
       })
       .optional(),
+    // Planes que publicó la persona con su última versión (sin ficheros), objetos abiertos.
+    planes: z.object({ plans: z.array(z.record(z.string(), z.unknown())) }).optional(),
   })
   .openapi("DataExport");
 export type DataExport = z.infer<typeof DataExportSchema>;

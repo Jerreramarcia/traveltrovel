@@ -55,6 +55,7 @@ describe("DataExportSchema", () => {
       "grupo",
       "medios",
       "notificaciones",
+      "planes",
       "preferences",
       "profile",
       "viajes",

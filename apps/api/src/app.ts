@@ -14,6 +14,10 @@ import {
   type TravelTimeEstimator,
 } from "./modules/lugares/index.js";
 import {
+  addStopsFromPlan,
+  createTripFromPlan,
+  daysInTrip,
+  loadTrip,
   registerViajesRoutes,
   type TripExpenses,
   type TripRepository,
@@ -56,8 +60,10 @@ import {
   type PlanRepository,
   type SavedPlans,
   type SearchIndex,
+  type StopToCopy,
   type TripBudget,
   type TripSource,
+  type TripTarget,
 } from "./modules/planes/index.js";
 import {
   registerNotificacionesRoutes,
@@ -427,7 +433,84 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     },
     now,
   });
+  // `planes` mete un plan en un viaje por este puerto, con la API pública de `viajes`; nunca lee
+  // sus tablas. Las paradas se copian en una sola transacción de `viajes`.
+  const tripUseDeps = {
+    repo: deps.tripRepository,
+    membership,
+    expenses: deps.tripExpenses ?? createTripExpenses(deps.expenseRepository),
+    events: deps.events,
+    timeZones: deps.timeZones,
+    estimator: deps.travelEstimator,
+    now,
+  };
+  const toNewStops = (day: StopToCopy[]) => ({
+    stops: day.map((s) => ({
+      place: {
+        name: s.name,
+        address: s.address,
+        lat: s.lat,
+        lng: s.lng,
+        source: "search" as const,
+        ref: null,
+      },
+      startTime: s.startTime,
+      durationMinutes: s.durationMinutes,
+      notes: s.notes,
+      sourcePlan: { planId: s.source.planId, version: s.source.version, stopId: s.source.stopId },
+    })),
+  });
+  const editableTripOf = async (trip: {
+    id: string;
+    name: string;
+    startDate: string;
+    endDate: string;
+  }) => ({
+    tripId: trip.id,
+    name: trip.name,
+    days: daysInTrip(trip),
+    stops: (await deps.tripRepository.getStops(trip.id)).map((s) => ({
+      lat: s.place.lat,
+      lng: s.place.lng,
+    })),
+  });
+  const tripTarget: TripTarget = {
+    async editableTrips(profileId) {
+      const roles = await membership.rolesOf(profileId);
+      const editable = [...roles].filter(([, role]) => role === "organizer" || role === "traveler");
+      const trips = await deps.tripRepository.listByIds(editable.map(([id]) => id));
+      return Promise.all(trips.filter((t) => t.archivedAt === null).map(editableTripOf));
+    },
+    async getEditableTrip(profileId, tripId) {
+      const { trip } = await loadTrip(tripUseDeps, profileId, tripId, "editPlan");
+      return editableTripOf(trip);
+    },
+    addStops: (profileId, tripId, startDay, days, tripPlan) =>
+      addStopsFromPlan(tripUseDeps, profileId, tripId, startDay, days.map(toNewStops), tripPlan),
+    async createTrip(profileId, input) {
+      const currency = (await deps.profileRepository.findById(profileId))?.currency ?? "EUR";
+      return createTripFromPlan(tripUseDeps, profileId, {
+        name: input.name,
+        destination: {
+          name: input.destinationName,
+          address: null,
+          lat: input.lat,
+          lng: input.lng,
+          source: "search",
+          ref: null,
+        },
+        timeZone: input.timeZone,
+        currency,
+        startDate: input.startDate,
+        days: input.days.map(toNewStops),
+        plan: input.plan,
+      });
+    },
+  };
   registerPlanesRoutes(app, {
+    tripUse: tripTarget,
+    dataExport,
+    logger: deps.logger,
     plans: deps.planRepository,
     search: deps.searchIndex,
     media: planMediaStore,

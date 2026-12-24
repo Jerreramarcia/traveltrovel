@@ -62,7 +62,7 @@ const coverOf = (media: PlanMediaItem[]): PlanMedia | null => {
   return first ? mediaOf(first) : null;
 };
 
-async function authorOf(
+export async function authorOf(
   deps: Pick<PublicPlanDeps, "authors">,
   plan: { authorKind: "app" | "profile"; authorProfileId: string | null },
 ): Promise<PlanSummary["author"]> {
@@ -113,7 +113,7 @@ export async function listPublicPlans(
  * Lo que puede ver `viewer` (sin sesión, `null`) de un plan: la versión publicada de un plan
  * público; la de uno oculto solo su autor y quien lo guardó. Cualquier otro caso es 404.
  */
-async function visiblePublishedVersion(
+export async function visiblePublishedVersion(
   deps: Pick<PublicPlanDeps, "plans" | "saved">,
   viewerOf: Viewer,
   planId: string,

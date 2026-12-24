@@ -3,7 +3,16 @@ import { describePlanRepositoryContract } from "../application/plan-repository.c
 import { createDb } from "../../../platform/db.js";
 import { TEST_PLAN_ID_PREFIX } from "../testing/fixtures.js";
 import { DrizzlePlanRepository } from "./drizzle-plan-repository.js";
-import { planDays, planDrafts, planStops, planVersions, plans } from "./schema.js";
+import {
+  planDays,
+  planDrafts,
+  planReviews,
+  planStops,
+  planUses,
+  planVersions,
+  plans,
+  reviewers,
+} from "./schema.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL es obligatoria para test:int");
@@ -16,6 +25,9 @@ describePlanRepositoryContract("postgres", () => {
     repo: new DrizzlePlanRepository(db),
     cleanup: async () => {
       try {
+        await db.delete(planReviews).where(sql`${planReviews.planId}::text like ${like}`);
+        await db.delete(planUses).where(sql`${planUses.planId}::text like ${like}`);
+        await db.delete(reviewers).where(sql`${reviewers.profileId}::text like ${like}`);
         await db.delete(planDrafts).where(sql`${planDrafts.planId}::text like ${like}`);
         await db.delete(planStops).where(sql`${planStops.planId}::text like ${like}`);
         await db.delete(planDays).where(sql`${planDays.planId}::text like ${like}`);

@@ -33,10 +33,21 @@ export const trips = viajes.table(
     startDate: date("start_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }).notNull(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    // El último plan usado en el viaje, con su título y su autor tal como eran (sin clave foránea:
+    // el plan es de `planes` y puede borrarse). Las tres columnas, o ninguna.
+    sourcePlanId: uuid("source_plan_id"),
+    sourcePlanTitle: text("source_plan_title"),
+    sourcePlanAuthor: text("source_plan_author"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("trips_owner_profile_id_idx").on(t.ownerProfileId)],
+  (t) => [
+    index("trips_owner_profile_id_idx").on(t.ownerProfileId),
+    check(
+      "trips_source_plan_all_or_none",
+      sql`(${t.sourcePlanId} is null) = (${t.sourcePlanTitle} is null) and (${t.sourcePlanTitle} is null) = (${t.sourcePlanAuthor} is null)`,
+    ),
+  ],
 );
 
 /**
@@ -69,10 +80,18 @@ export const stops = viajes.table(
     travelMinutes: integer("travel_minutes"),
     travelMode: text("travel_mode"),
     travelEstimator: text("travel_estimator"),
+    // De qué parada de un plan se copió (sin clave foránea: el plan es de `planes`). Las tres, o ninguna.
+    sourcePlanId: uuid("source_plan_id"),
+    sourcePlanVersion: integer("source_plan_version"),
+    sourcePlanStopId: uuid("source_plan_stop_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check(
+      "stops_source_plan_all_or_none",
+      sql`(${t.sourcePlanId} is null) = (${t.sourcePlanVersion} is null) and (${t.sourcePlanVersion} is null) = (${t.sourcePlanStopId} is null)`,
+    ),
     // El coste son dos columnas: o están las dos o ninguna.
     check(
       "stops_estimated_cost_both_or_none",

@@ -90,6 +90,7 @@ describe("trip use cases on Postgres", () => {
       estimatedCost: null,
       notes: null,
       travelFromPrevious: null,
+      sourcePlan: null,
       createdAt: NOW,
       updatedAt: NOW,
     };
@@ -123,6 +124,7 @@ describe("trip use cases on Postgres", () => {
       estimatedCost: null,
       notes: null,
       travelFromPrevious: null,
+      sourcePlan: null,
       createdAt: NOW,
       updatedAt: NOW,
     };

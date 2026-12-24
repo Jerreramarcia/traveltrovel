@@ -275,6 +275,7 @@ async function tripWithStops() {
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    sourcePlan: null,
     createdAt: at,
     updatedAt: at,
   });
@@ -1492,7 +1493,7 @@ describe("the app on one connection per request (max: 1)", () => {
     expect(view.cover?.id).toBe(mediaIds.photo);
     expect(view.author).toEqual({ kind: "profile", name: "ana" });
 
-    // Foco 1: borrador, versión sin aprobar y medios sin aprobar dan 404 a todos.
+    // Foco 1: borrador, versión sin aprobar y medios sin aprobar dan 404 salvo a su autor (los medios).
     for (const token of [undefined, stranger.token, ana.token]) {
       expect((await call("GET", `/v1/planes/${draft.plan.id}`, token)).status).toBe(404);
       for (const { planId, mediaId } of [
@@ -1500,7 +1501,10 @@ describe("the app on one connection per request (max: 1)", () => {
         { planId: lisboa.plan.id, mediaId: mediaIds.inV2 },
       ]) {
         const res = await call("GET", `/v1/planes/${planId}/medios/${mediaId}/imagen`, token);
-        expect(res.status).toBe(404);
+        // La autora ve sus propios ficheros sin aprobar (para corregir el plan), nunca con caché pública.
+        const hers = token === ana.token && planId === lisboa.plan.id;
+        expect(res.status).toBe(hers ? 200 : 404);
+        if (hers) expect(res.headers.get("cache-control")).toMatch(/^private/);
       }
     }
 
@@ -1723,6 +1727,129 @@ describe("the app on one connection per request (max: 1)", () => {
     expect(
       (await call("GET", `/v1/mis-planes/${otherDraft.planId}/borrador`, ana.token)).status,
     ).toBe(404);
+  });
+
+  it("uses a plan in a trip on one connection: fit, roles, a new trip, uses, add-to-day and account deletion", async () => {
+    const ana = await person("ana");
+    const zoe = await person("zoe");
+    const sam = await person("sam");
+    const viewer = await person("viewer");
+    const spender = await person("spender");
+    const conn = createDb(databaseUrl);
+    const built = buildPlan({
+      title: "Kioto en 4 días",
+      city: "Kioto",
+      country: "JP",
+      days: 4,
+      authorKind: "profile",
+      authorProfileId: zoe.profileId,
+    });
+    createdPlans.push(built.plan.id);
+    try {
+      const repo = new DrizzlePlanRepository(conn.db);
+      await repo.insert(built.plan, built.versions);
+      await reindexPlan({ plans: repo, search: new PostgresSearchIndex(conn.db) }, built.plan.id);
+    } finally {
+      await conn.close();
+    }
+    const planId = built.plan.id;
+    const version = built.versions[0];
+    const usar = (body: unknown, token = ana.token) =>
+      call("POST", `/v1/planes/${planId}/usar`, token, body);
+
+    // Un viaje de 4 días (14 a 17) y otro de 3: el plan de 4 días solo cabe en el primero.
+    const four = await newTrip(ana.token);
+    const three = await ok("POST", "/v1/viajes", ana.token, {
+      ...TRIP,
+      endDate: "2027-10-16",
+    });
+    const threeTrip = TripSchema.parse(three.json());
+    createdTrips.push(threeTrip.id);
+    const refused = await usar({ trip: { tripId: threeTrip.id }, startDay: 1 });
+    expect(refused.status).toBe(422);
+    expect(JSON.parse(refused.text)).toMatchObject({ error: { code: "PLAN_DOES_NOT_FIT" } });
+    expect(
+      TripSchema.parse((await ok("GET", `/v1/viajes/${threeTrip.id}`, ana.token)).json()).stopCount,
+    ).toBe(0);
+    const late = await usar({ trip: { tripId: four.trip.id }, startDay: 2 });
+    expect(late.status).toBe(422);
+
+    // Los roles del viaje: un viewer y un spender no pueden meter el plan (403); quien no está, 404.
+    for (const [who, role] of [
+      [viewer, "viewer"],
+      [spender, "spender"],
+    ] as const) {
+      const link = (
+        await ok("PUT", `${four.base}/invitaciones/enlace`, ana.token, { role })
+      ).json() as { url: string };
+      await ok(
+        "POST",
+        `/v1/invitaciones/${link.url.slice(link.url.lastIndexOf("/") + 1)}/aceptar`,
+        who.token,
+      );
+      expect((await usar({ trip: { tripId: four.trip.id }, startDay: 1 }, who.token)).status).toBe(
+        403,
+      );
+    }
+    expect((await usar({ trip: { tripId: four.trip.id }, startDay: 1 }, sam.token)).status).toBe(
+      404,
+    );
+
+    // Un viajero sí puede; las paradas llevan sourcePlan y el viaje, su plan.
+    await join(four.base, ana.token, sam.token);
+    const used = await usar({ trip: { tripId: four.trip.id }, startDay: 1 }, sam.token);
+    expect(used.status).toBe(201);
+    const after = TripSchema.parse((await ok("GET", four.base, ana.token)).json());
+    expect(after.days.map((d) => d.stops.length)).toEqual([3, 1, 1, 1]);
+    const first = after.days[0]?.stops[0];
+    expect(first?.sourcePlan).toMatchObject({
+      planId,
+      version: 1,
+      stopId: version?.itinerary[0]?.stops[0]?.id,
+    });
+    expect(first?.notes).toContain(version?.itinerary[0]?.stops[0]?.whatToDo);
+    expect(after.plan).toEqual({ planId, title: "Kioto en 4 días", authorName: "zoe" });
+    const uses = async () =>
+      PlanSchema.parse((await ok("GET", `/v1/planes/${planId}`)).json()).uses;
+    expect(await uses()).toBe(1);
+
+    // «Nuevo viaje» con fecha de llegada, y otra vez en el mismo viaje: un uso por viaje.
+    const fresh = JSON.parse(
+      (await usar({ trip: { arrivalDate: "2027-11-01" }, startDay: 1 })).text,
+    ) as {
+      tripId: string;
+    };
+    createdTrips.push(fresh.tripId);
+    expect(await uses()).toBe(2);
+    const newTripView = TripSchema.parse(
+      (await ok("GET", `/v1/viajes/${fresh.tripId}`, ana.token)).json(),
+    );
+    expect(newTripView).toMatchObject({ endDate: "2027-11-04", stopCount: 6, myRole: "organizer" });
+    await ok("POST", `/v1/planes/${planId}/usar`, ana.token, {
+      trip: { tripId: fresh.tripId },
+      startDay: 1,
+    });
+    expect(await uses()).toBe(2);
+
+    // Una parada suelta a mi día; no cuenta como uso.
+    const stop = version?.itinerary[1]?.stops[0];
+    expect(
+      (
+        await call("POST", `/v1/planes/${planId}/paradas/${stop?.id ?? ""}/a-mi-dia`, ana.token, {
+          tripId: threeTrip.id,
+          dayNumber: 2,
+        })
+      ).status,
+    ).toBe(201);
+    expect(await uses()).toBe(2);
+
+    // Al borrar la cuenta de la autora se va el plan y las paradas copiadas se quedan.
+    expect((await call("GET", `/v1/planes/${planId}`)).status).toBe(200);
+    await ok("DELETE", "/v1/perfil/yo", zoe.token, { confirmation: "ELIMINAR" });
+    expect((await call("GET", `/v1/planes/${planId}`)).status).toBe(404);
+    const kept = TripSchema.parse((await ok("GET", four.base, ana.token)).json());
+    expect(kept.days[0]?.stops[0]?.sourcePlan?.planId).toBe(planId);
+    expect(kept.plan?.planId).toBe(planId);
   });
 
   it("keeps one copy of the photos when a plan is submitted twice at the same time", async () => {

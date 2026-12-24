@@ -32,6 +32,14 @@ const toTrip = (row: TripRow): Trip => ({
   startDate: row.startDate,
   endDate: row.endDate,
   archivedAt: row.archivedAt,
+  sourcePlan:
+    row.sourcePlanId === null || row.sourcePlanTitle === null || row.sourcePlanAuthor === null
+      ? null
+      : {
+          planId: row.sourcePlanId,
+          title: row.sourcePlanTitle,
+          authorName: row.sourcePlanAuthor,
+        },
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
 });
@@ -51,6 +59,9 @@ const fromTrip = (trip: Trip): typeof trips.$inferInsert => ({
   startDate: trip.startDate,
   endDate: trip.endDate,
   archivedAt: trip.archivedAt,
+  sourcePlanId: trip.sourcePlan?.planId ?? null,
+  sourcePlanTitle: trip.sourcePlan?.title ?? null,
+  sourcePlanAuthor: trip.sourcePlan?.authorName ?? null,
   createdAt: trip.createdAt,
   updatedAt: trip.updatedAt,
 });
@@ -90,6 +101,14 @@ const toStop = (row: StopRow): Stop => ({
           mode: row.travelMode as "walk",
           estimator: row.travelEstimator,
         },
+  sourcePlan:
+    row.sourcePlanId === null || row.sourcePlanVersion === null || row.sourcePlanStopId === null
+      ? null
+      : {
+          planId: row.sourcePlanId,
+          version: row.sourcePlanVersion,
+          stopId: row.sourcePlanStopId,
+        },
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
 });
@@ -114,6 +133,9 @@ const fromStop = (stop: Stop): typeof stops.$inferInsert => ({
   travelMinutes: stop.travelFromPrevious?.minutes ?? null,
   travelMode: stop.travelFromPrevious?.mode ?? null,
   travelEstimator: stop.travelFromPrevious?.estimator ?? null,
+  sourcePlanId: stop.sourcePlan?.planId ?? null,
+  sourcePlanVersion: stop.sourcePlan?.version ?? null,
+  sourcePlanStopId: stop.sourcePlan?.stopId ?? null,
   createdAt: stop.createdAt,
   updatedAt: stop.updatedAt,
 });

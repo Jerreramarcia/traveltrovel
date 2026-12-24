@@ -79,6 +79,61 @@ export interface TripSource {
   readForPlan(profileId: string, tripId: string): Promise<TripForPlan>;
 }
 
+/** Un viaje en el que puedo editar el plan (organizador o viajero) tal como lo ve `planes`. */
+export type EditableTrip = {
+  tripId: string;
+  name: string;
+  /** Días que dura el viaje. */
+  days: number;
+  /** Dónde están sus paradas (para saber si el plan es del mismo destino). */
+  stops: { lat: number; lng: number }[];
+};
+
+/** Una parada de un plan lista para copiarse en un viaje. */
+export type StopToCopy = {
+  name: string;
+  address: string | null;
+  lat: number;
+  lng: number;
+  startTime: string;
+  durationMinutes: number;
+  notes: string;
+  /** De dónde sale: el plan, su versión y la parada. */
+  source: { planId: string; version: number; stopId: string };
+};
+
+/** Puerto de `viajes`: los viajes donde puedo meter un plan y copiar en ellos (se implementa en `app.ts`). */
+export interface TripTarget {
+  /** Solo los viajes donde mi rol es organizador o viajero. */
+  editableTrips(profileId: string): Promise<EditableTrip[]>;
+  /** 404 si no soy miembro; 403 si mi rol no puede editar el plan del viaje. */
+  getEditableTrip(profileId: string, tripId: string): Promise<EditableTrip>;
+  /**
+   * Copia los días (el `i`-ésimo va al día `startDay + i`), detrás de lo que hubiera, en una
+   * sola transacción. 422 `PLAN_DOES_NOT_FIT` si no caben. Con `tripPlan`, el viaje lo recuerda.
+   */
+  addStops(
+    profileId: string,
+    tripId: string,
+    startDay: number,
+    days: StopToCopy[][],
+    tripPlan?: { planId: string; title: string; authorName: string },
+  ): Promise<void>;
+  createTrip(
+    profileId: string,
+    input: {
+      name: string;
+      destinationName: string;
+      lat: number;
+      lng: number;
+      timeZone: string;
+      startDate: string;
+      days: StopToCopy[][];
+      plan: { planId: string; title: string; authorName: string };
+    },
+  ): Promise<{ tripId: string }>;
+}
+
 /** Puerto de `gastos`: el gasto real por persona y día, en euros redondeados (`null` si no se sabe). */
 export interface TripBudget {
   perPersonPerDay(tripId: string): Promise<number | null>;

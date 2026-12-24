@@ -16,6 +16,7 @@ function stop(name: string, startTime: string | null, dayNumber = 1): Stop {
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    sourcePlan: null,
     createdAt: AT,
     updatedAt: AT,
   };

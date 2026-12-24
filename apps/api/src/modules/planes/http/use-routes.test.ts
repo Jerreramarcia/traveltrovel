@@ -1,0 +1,256 @@
+import { PlanSchema, TripSchema, UsePlanOptionsSchema } from "@app/contracts";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../../app.js";
+import { testConfig, testIdentidad } from "../../../test-support.js";
+import { InMemorySettingsRepository } from "../../sistema/index.js";
+import { buildPlan } from "../testing/fixtures.js";
+
+const PASSWORD = "clave-segura-1";
+const DOCS = ["terminos-uso@2026-12-19", "privacidad@2026-12-19", "mayoria-edad@2026-12-19"];
+const LISBOA = {
+  name: "Lisboa",
+  address: "Portugal",
+  lat: 38.7223,
+  lng: -9.1393,
+  source: "search",
+  ref: null,
+} as const;
+const MADRID = { ...LISBOA, name: "Madrid", lat: 40.4168, lng: -3.7038 };
+
+function setup() {
+  const identidad = testIdentidad();
+  identidad.clock.now = Date.parse("2026-12-20T12:00:00Z");
+  const app = createApp({
+    config: testConfig(),
+    settings: new InMemorySettingsRepository("0.1.0"),
+    errorReporter: { capture() {} },
+    logger: { info() {}, error() {} },
+    ...identidad,
+    now: () => identidad.clock.now,
+  });
+  const call = (method: string, path: string, token?: string, body?: unknown) =>
+    Promise.resolve(
+      app.request(path, {
+        method,
+        headers: {
+          "cf-connecting-ip": "203.0.113.7",
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
+  async function person(email: string, name: string) {
+    await call("POST", "/v1/identidad/registro", undefined, {
+      name,
+      email,
+      password: PASSWORD,
+      acceptedDocuments: DOCS,
+    });
+    await call("POST", "/v1/identidad/verificar", undefined, {
+      email,
+      code: identidad.auth.readCode(email),
+    });
+    const session = await identidad.auth.signIn(email, PASSWORD);
+    if (!session.ok) throw new Error("signIn falló");
+    const token = session.value.accessToken;
+    const me = await (await call("GET", "/v1/perfil/yo", token)).json<{ id: string }>();
+    return { token, profileId: me.id };
+  }
+  /** Un viaje con `days` días desde el 10 de marzo de 2027. */
+  async function trip(
+    token: string,
+    days: number,
+    destination: typeof LISBOA | typeof MADRID = LISBOA,
+  ) {
+    const res = await call("POST", "/v1/viajes", token, {
+      name: `Viaje de ${String(days)} días`,
+      destination,
+      startDate: "2027-03-10",
+      endDate: `2027-03-${String(9 + days)}`,
+    });
+    return TripSchema.parse(await res.json());
+  }
+  /** Un plan publicado de la app con `days` días (el primero con tres paradas). */
+  async function published(days: number, extra: Partial<Parameters<typeof buildPlan>[0]> = {}) {
+    const built = buildPlan({ title: "Lisboa clásica", city: "Lisboa", days, ...extra });
+    await identidad.planRepository.insert(built.plan, built.versions);
+    return { plan: built.plan, version: built.versions[0] };
+  }
+  return { call, person, trip, published, identidad };
+}
+
+describe("usar un plan", () => {
+  it("un plan de 4 días en un viaje de 3 da 422 PLAN_DOES_NOT_FIT y no crea nada", async () => {
+    const { call, person, trip, published } = setup();
+    const ana = await person("ana@example.test", "Ana");
+    const { plan } = await published(4);
+    const t = await trip(ana.token, 3);
+    const res = await call("POST", `/v1/planes/${plan.id}/usar`, ana.token, {
+      trip: { tripId: t.id },
+      startDay: 1,
+    });
+    expect(res.status).toBe(422);
+    expect((await res.json<{ error: { code: string } }>()).error.code).toBe("PLAN_DOES_NOT_FIT");
+    const after = TripSchema.parse(
+      await (await call("GET", `/v1/viajes/${t.id}`, ana.token)).json(),
+    );
+    expect(after.stopCount).toBe(0);
+    expect(after.plan).toBeNull();
+  });
+
+  it("desde el día 3 de un viaje de 5 no cabe; desde el 2 crea las paradas en los días 2 a 5 detrás de las que había", async () => {
+    const { call, person, trip, published } = setup();
+    const ana = await person("ana@example.test", "Ana");
+    const { plan, version } = await published(4);
+    const t = await trip(ana.token, 5);
+    await call("POST", `/v1/viajes/${t.id}/paradas`, ana.token, {
+      place: LISBOA,
+      dayNumber: 2,
+      notes: "Ya estaba",
+    });
+    const url = `/v1/planes/${plan.id}/usar`;
+    const late = await call("POST", url, ana.token, { trip: { tripId: t.id }, startDay: 3 });
+    expect(late.status).toBe(422);
+    expect(
+      TripSchema.parse(await (await call("GET", `/v1/viajes/${t.id}`, ana.token)).json()).stopCount,
+    ).toBe(1);
+
+    const ok = await call("POST", url, ana.token, { trip: { tripId: t.id }, startDay: 2 });
+    expect(ok.status).toBe(201);
+    expect(await ok.json()).toEqual({ tripId: t.id });
+    const after = TripSchema.parse(
+      await (await call("GET", `/v1/viajes/${t.id}`, ana.token)).json(),
+    );
+    expect(after.days.map((d) => d.stops.length)).toEqual([0, 4, 1, 1, 1]);
+    const day2 = after.days[1]?.stops ?? [];
+    expect(day2[0]?.notes).toBe("Ya estaba");
+    expect(day2[0]?.sourcePlan).toBeNull();
+    const first = version?.itinerary[0]?.stops[0];
+    expect(day2[1]).toMatchObject({
+      startTime: first?.time,
+      durationMinutes: first?.durationMinutes,
+      sourcePlan: { planId: plan.id, version: 1, stopId: first?.id },
+    });
+    expect(day2[1]?.notes).toContain(first?.whatToDo);
+    expect(day2[1]?.notes).toContain(first?.tip);
+    expect(day2[1]?.notes).toContain("5 min");
+    expect(after.plan).toEqual({
+      planId: plan.id,
+      title: "Lisboa clásica",
+      authorName: "TravelTrovel",
+    });
+  });
+
+  it("«Nuevo viaje» con fecha de llegada crea el viaje con los días del plan; usarlo dos veces en un viaje suma un solo uso", async () => {
+    const { call, person, trip, published } = setup();
+    const ana = await person("ana@example.test", "Ana");
+    const { plan } = await published(3);
+    const created = await call("POST", `/v1/planes/${plan.id}/usar`, ana.token, {
+      trip: { arrivalDate: "2027-05-01" },
+      startDay: 1,
+    });
+    expect(created.status).toBe(201);
+    const { tripId } = await created.json<{ tripId: string }>();
+    const made = TripSchema.parse(
+      await (await call("GET", `/v1/viajes/${tripId}`, ana.token)).json(),
+    );
+    expect(made).toMatchObject({
+      startDate: "2027-05-01",
+      endDate: "2027-05-03",
+      dayCount: 3,
+      stopCount: 5,
+      myRole: "organizer",
+      timeZone: "Europe/Lisbon",
+    });
+    expect(made.destination.name).toBe("Lisboa");
+
+    const uses = async () =>
+      PlanSchema.parse(await (await call("GET", `/v1/planes/${plan.id}`)).json()).uses;
+    expect(await uses()).toBe(1);
+    const again = await call("POST", `/v1/planes/${plan.id}/usar`, ana.token, {
+      trip: { tripId },
+      startDay: 1,
+    });
+    // Ya hay un plan entero en esos días: sigue cabiendo (se suma detrás) pero no cuenta otro uso.
+    expect(again.status).toBe(201);
+    expect(await uses()).toBe(1);
+    const other = await trip(ana.token, 3);
+    await call("POST", `/v1/planes/${plan.id}/usar`, ana.token, {
+      trip: { tripId: other.id },
+      startDay: 1,
+    });
+    expect(await uses()).toBe(2);
+  });
+
+  it("quien no es miembro del viaje recibe 404; sin sesión, 401; un plan sin publicar, 404", async () => {
+    const { call, person, trip, published } = setup();
+    const ana = await person("ana@example.test", "Ana");
+    const bea = await person("bea@example.test", "Bea");
+    const { plan } = await published(2);
+    const t = await trip(ana.token, 3);
+    const body = { trip: { tripId: t.id }, startDay: 1 };
+    expect((await call("POST", `/v1/planes/${plan.id}/usar`, bea.token, body)).status).toBe(404);
+    expect((await call("POST", `/v1/planes/${plan.id}/usar`, undefined, body)).status).toBe(401);
+    const { plan: draft } = await published(2, {
+      title: "Borrador",
+      city: "Roma",
+      status: "draft",
+    });
+    expect((await call("POST", `/v1/planes/${draft.id}/usar`, ana.token, body)).status).toBe(404);
+  });
+
+  it("las opciones dan los días donde cabe y avisan si el destino es otro", async () => {
+    const { call, person, trip, published } = setup();
+    const ana = await person("ana@example.test", "Ana");
+    const { plan } = await published(4);
+    const lisboa = await trip(ana.token, 5);
+    const madrid = await trip(ana.token, 3, MADRID);
+    await call("POST", `/v1/viajes/${madrid.id}/paradas`, ana.token, {
+      place: MADRID,
+      dayNumber: 1,
+    });
+    const res = await call("GET", `/v1/planes/${plan.id}/usar/opciones`, ana.token);
+    const options = UsePlanOptionsSchema.parse(await res.json());
+    const byId = new Map(options.trips.map((t) => [t.tripId, t]));
+    expect(byId.get(lisboa.id)).toMatchObject({
+      days: 5,
+      startDays: [1, 2],
+      destinationMismatch: false,
+    });
+    expect(byId.get(madrid.id)).toMatchObject({
+      days: 3,
+      startDays: [],
+      destinationMismatch: true,
+    });
+  });
+});
+
+describe("«Añadir a mi día»", () => {
+  it("copia la parada al final del día con su sourcePlan, sin contar como uso ni cambiar el plan del viaje", async () => {
+    const { call, person, trip, published } = setup();
+    const ana = await person("ana@example.test", "Ana");
+    const { plan, version } = await published(2);
+    const t = await trip(ana.token, 2);
+    const stop = version?.itinerary[1]?.stops[0];
+    const url = `/v1/planes/${plan.id}/paradas/${stop?.id ?? ""}/a-mi-dia`;
+    expect((await call("POST", url, ana.token, { tripId: t.id, dayNumber: 3 })).status).toBe(400);
+    const res = await call("POST", url, ana.token, { tripId: t.id, dayNumber: 2 });
+    expect(res.status).toBe(201);
+    const after = TripSchema.parse(
+      await (await call("GET", `/v1/viajes/${t.id}`, ana.token)).json(),
+    );
+    expect(after.days[1]?.stops[0]).toMatchObject({
+      place: { name: stop?.name },
+      sourcePlan: { planId: plan.id, stopId: stop?.id },
+    });
+    expect(after.plan).toBeNull();
+    expect(PlanSchema.parse(await (await call("GET", `/v1/planes/${plan.id}`)).json()).uses).toBe(
+      0,
+    );
+    const unknown = `/v1/planes/${plan.id}/paradas/${crypto.randomUUID()}/a-mi-dia`;
+    expect((await call("POST", unknown, ana.token, { tripId: t.id, dayNumber: 1 })).status).toBe(
+      404,
+    );
+  });
+});

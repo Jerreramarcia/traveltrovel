@@ -85,15 +85,14 @@ const stopOf = (stop: Stop) => ({
   estimatedCost: stop.estimatedCost,
   notes: stop.notes,
   travelFromPrevious: stop.travelFromPrevious,
-  // La tarea 7 de la fase 6a lo rellena al usar un plan.
-  sourcePlan: null,
+  sourcePlan: stop.sourcePlan,
 });
 
 function tripOf({ trip, status, role, stops }: TripDetails): TripResponse {
   const summary = summaryOf({ trip, status, role, stopCount: stops.length });
   return {
     ...summary,
-    plan: null,
+    plan: trip.sourcePlan,
     days: Array.from({ length: summary.dayCount }, (_, index) => {
       const dayNumber = index + 1;
       return {
