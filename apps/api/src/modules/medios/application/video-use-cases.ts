@@ -4,7 +4,6 @@ import { inspectVideo, stripVideoMetadata } from "../../../platform/video.js";
 import {
   parseByteRange,
   PENDING_VIDEO_TTL_MS,
-  STORAGE_WARN_BYTES,
   VIDEO_DURATION_LIMIT_SECONDS,
   videoKeys,
   type Video,
@@ -12,11 +11,13 @@ import {
 import { checkTakenAt, type PhotoPlacement } from "../domain/photo.js";
 import { checkPlacementInTrip, type MediosDeps } from "./photo-use-cases.js";
 import { checkCanChange, checkCanUpload, FORMER_MEMBER, memberRole } from "./trip-members.js";
+import { assertMediaVisible, assertOwnMemory } from "./memory-access.js";
+import { warnIfStorageHigh } from "./storage-warning.js";
 
 /** Lo que llega al subir, además de los ficheros. El id (UUID v7) lo elige la app. */
 export type VideoInput = PhotoPlacement & {
   id: string;
-  /** Hasta que existan los recuerdos (tarea 4), siempre `null`: otro valor da 400. */
+  /** Recuerdo del diario al que se sube (de quien sube y del mismo viaje), o `null`. */
   memoryId: string | null;
   takenAt: string | null;
   width: number;
@@ -41,7 +42,6 @@ export type VideoView = PhotoPlacement & {
 };
 
 const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
-const invalid = () => new DomainError("INVALID_REQUEST", "Petición no válida", 400);
 /** Sin detalles: no se dice nada del registro que ya tiene ese id. */
 const idConflict = () => new DomainError("ID_CONFLICT", "Ese id ya está en uso", 409);
 const unsupported = () =>
@@ -50,7 +50,7 @@ const tooLong = () => new DomainError("VIDEO_TOO_LONG", "El vídeo dura más de 
 const hasMetadata = () =>
   new DomainError("PHOTO_HAS_METADATA", "La portada lleva metadatos: hay que quitarlos antes", 422);
 
-function toView(v: Video, profileId: string, names: Map<string, string>): VideoView {
+export function toView(v: Video, profileId: string, names: Map<string, string>): VideoView {
   return {
     id: v.id,
     tripId: v.tripId,
@@ -114,31 +114,12 @@ async function replayOrConflict(
     existing.takenAt === input.takenAt &&
     existing.dayNumber === input.dayNumber &&
     existing.stopId === input.stopId &&
+    existing.memoryId === input.memoryId &&
     existing.width === input.width &&
     existing.height === input.height &&
     (await storedEquals(deps, existing.posterKey, poster));
   if (!same) throw idConflict();
   return viewOf(deps, existing, profileId);
-}
-
-/**
- * Aviso (registros y Sentry) si lo guardado en `medios` pasa de `STORAGE_WARN_BYTES`: suma de los
- * tamaños de las tablas, sin listar R2. Una vez por subida; nunca rompe la subida.
- */
-async function warnIfStorageHigh(deps: MediosDeps): Promise<void> {
-  try {
-    const total = (await deps.repo.totalBytes()) + (await deps.videos.totalBytes());
-    if (total > STORAGE_WARN_BYTES) {
-      deps.errorReporter.capture(
-        new Error(
-          `medios: ${String(total)} bytes guardados, por encima de ${String(STORAGE_WARN_BYTES)}`,
-        ),
-        { totalBytes: total, limit: STORAGE_WARN_BYTES },
-      );
-    }
-  } catch {
-    // El aviso es un extra: la subida ya está hecha.
-  }
 }
 
 /** Borra las pendientes del viaje de más de 24 h (fila primero, luego su portada). Sin cron. */
@@ -166,7 +147,7 @@ export async function createVideo(
 ): Promise<VideoView> {
   checkCanUpload(await memberRole(deps.members, profileId, tripId));
   checkTakenAt(input.takenAt);
-  if (input.memoryId !== null) throw invalid();
+  if (input.memoryId !== null) await assertOwnMemory(deps, profileId, tripId, input.memoryId);
   const posterBytes = typeof source === "function" ? await source() : source;
   if (inspectJpegMetadata(new Uint8Array(posterBytes)) !== "none") throw hasMetadata();
   const poster = new Uint8Array(posterBytes);
@@ -181,7 +162,7 @@ export async function createVideo(
     id: input.id,
     tripId,
     uploadedBy: profileId,
-    memoryId: null,
+    memoryId: input.memoryId,
     ready: false,
     dayNumber: input.dayNumber,
     stopId: input.stopId,
@@ -227,9 +208,10 @@ export async function uploadVideoFile(
   videoId: string,
   source: ArrayBuffer | (() => Promise<ArrayBuffer>),
 ): Promise<VideoView> {
-  const { role, video } = await loadVideo(deps, profileId, tripId, videoId, { pending: true });
-  checkCanUpload(role);
-  if (video.uploadedBy !== profileId) throw notFound();
+  // El rol, antes de buscar el vídeo: «Solo ver» recibe 403 exista o no ese id.
+  checkCanUpload(await memberRole(deps.members, profileId, tripId));
+  const video = await deps.videos.find(videoId);
+  if (!video || video.tripId !== tripId || video.uploadedBy !== profileId) throw notFound();
   if (video.ready) throw idConflict();
   const bytes = new Uint8Array(typeof source === "function" ? await source() : source);
   const info = inspectVideo(bytes);
@@ -264,20 +246,15 @@ export async function uploadVideoFile(
 
 /**
  * El vídeo del viaje, con el permiso de lectura comprobado (404 si no). Una pendiente solo existe
- * para quien la subió (404 para el resto), salvo con `pending: true`, que la deja pasar a quien
- * llama para que decida.
+ * para quien la subió (404 para el resto).
  */
-async function loadVideo(
-  deps: MediosDeps,
-  profileId: string,
-  tripId: string,
-  videoId: string,
-  options: { pending?: boolean } = {},
-) {
+async function loadVideo(deps: MediosDeps, profileId: string, tripId: string, videoId: string) {
   const role = await memberRole(deps.members, profileId, tripId);
   const video = await deps.videos.find(videoId);
   if (!video || video.tripId !== tripId) throw notFound();
-  if (!video.ready && !options.pending && video.uploadedBy !== profileId) throw notFound();
+  if (!video.ready && video.uploadedBy !== profileId) throw notFound();
+  // Un vídeo de un recuerdo private ajeno no existe para esta persona.
+  await assertMediaVisible(deps, profileId, video);
   return { role, video };
 }
 

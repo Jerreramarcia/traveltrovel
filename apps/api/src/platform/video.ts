@@ -1,6 +1,6 @@
 /**
  * Cajas de MP4 y MOV: marca (`ftyp`), duración (`mvhd`) y quitar lo que el usuario deja dentro
- * (`udta` y `meta`: ubicación `©xyz`, `com.apple.quicktime.location.ISO6709`, nombres, etc.).
+ * (`udta`, `meta` y `uuid`: ubicación `©xyz`, `com.apple.quicktime.location.ISO6709`, XMP con GPS, nombres, etc.).
  */
 
 export type VideoContentType = "video/mp4" | "video/quicktime";
@@ -20,7 +20,7 @@ const CONTAINERS: ReadonlySet<string> = new Set([
   "mvex",
 ]);
 /** Se cambian a `free` (no se recorren: su contenido deja de tener sentido). */
-const METADATA: ReadonlySet<string> = new Set(["udta", "meta"]);
+const METADATA: ReadonlySet<string> = new Set(["udta", "meta", "uuid"]);
 
 const MAX_DEPTH = 16;
 const MAX_BOX_SIZE = 2 ** 53 - 1;
@@ -67,7 +67,7 @@ function readBox(bytes: Uint8Array, pos: number, limit: number): Box | null {
 type Scan = {
   contentType: VideoContentType;
   durationSeconds: number;
-  /** Cajas `udta` y `meta` a neutralizar. */
+  /** Cajas `udta`, `meta` y `uuid` a neutralizar. */
   metadata: Box[];
 };
 
@@ -150,7 +150,7 @@ export function inspectVideo(
 }
 
 /**
- * Cambia EN SITIO toda caja `udta` y `meta` (dentro de `moov`, a cualquier profundidad, y la de
+ * Cambia EN SITIO toda caja `udta`, `meta` y `uuid` (esta guarda XMP con GPS; dentro de `moov`, a cualquier profundidad, y la de
  * primer nivel) a `free` con el contenido a ceros, y devuelve los mismos bytes: misma longitud y
  * sin copia (un vídeo de 50 MB no se duplica en memoria), así que los desplazamientos de `stco` y
  * `co64` siguen valiendo. Lanza si el fichero no se puede recorrer (sin tocarlo).

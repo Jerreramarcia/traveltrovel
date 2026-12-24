@@ -7,6 +7,7 @@ import {
   fakeVideo,
   indexOfText,
   LOCATION_KEY,
+  XMP_UUID,
 } from "./testing/video-fixtures.js";
 
 describe("inspectVideo", () => {
@@ -113,6 +114,19 @@ describe("stripVideoMetadata", () => {
     expect(indexOfText(out, "udta")).toBe(-1);
     expect(indexOfText(out, "meta")).toBe(-1);
     expect(indexOfText(out, "secreto")).toBe(-1);
+  });
+
+  it("cambia a free las cajas uuid (XMP con GPS), de primer nivel y dentro de moov", () => {
+    const src = fakeVideo({ withXmp: true });
+    const original = src.slice();
+    expect(indexOfText(src, "GPSLatitude")).toBeGreaterThan(0);
+    const out = stripVideoMetadata(src);
+    expect(out.length).toBe(original.length);
+    expect(indexOfText(out, "uuid")).toBe(-1);
+    expect(indexOfText(out, "GPSLatitude")).toBe(-1);
+    expect(indexOfText(out, XMP_UUID)).toBe(-1);
+    expect(indexOfText(out, "mdat")).toBe(indexOfText(original, "mdat"));
+    expect(inspectVideo(out)).toEqual(inspectVideo(original));
   });
 
   it("un vídeo sin metadatos queda igual", () => {

@@ -1,9 +1,12 @@
 import { InMemoryFileStorage } from "../../../platform/in-memory-file-storage.js";
 import type { MediosDeps, PhotoInput } from "../application/photo-use-cases.js";
 import { InMemoryPhotoRepository } from "../infrastructure/in-memory-photo-repository.js";
+import { InMemoryMemoryRepository } from "../infrastructure/in-memory-memory-repository.js";
+import { InMemoryPlanMediaRepository } from "../infrastructure/in-memory-plan-media-repository.js";
 import { InMemoryVideoRepository } from "../infrastructure/in-memory-video-repository.js";
 import { fakeVideo, type FakeVideoOptions } from "../../../platform/testing/video-fixtures.js";
 import { createVideo, uploadVideoFile, type VideoInput } from "../application/video-use-cases.js";
+import { uploadPhoto } from "../application/photo-use-cases.js";
 import { FakeTripMembers } from "./fake-trip-members.js";
 
 export const TRIP_ID = "30000000-0000-4000-8000-000000000001";
@@ -46,6 +49,8 @@ export function setupMedios() {
   });
   const repo = new InMemoryPhotoRepository();
   const videos = new InMemoryVideoRepository();
+  const memories = new InMemoryMemoryRepository();
+  const planMedia = new InMemoryPlanMediaRepository();
   const reports: unknown[] = [];
   const storage = new InMemoryFileStorage();
   const clock = { now: NOW.getTime() };
@@ -53,13 +58,30 @@ export function setupMedios() {
   const deps: MediosDeps = {
     repo,
     videos,
+    memories,
+    planMedia,
     members,
     storage,
     errorReporter: { capture: (error) => void reports.push(error) },
     newId: () => `40000000-0000-4000-8000-${String(++ids).padStart(12, "0")}`,
     now: () => new Date(clock.now),
   };
-  return { deps, members, repo, videos, reports, storage, clock, ana, tom, sol, vera, zed };
+  return {
+    deps,
+    members,
+    repo,
+    videos,
+    memories,
+    planMedia,
+    reports,
+    storage,
+    clock,
+    ana,
+    tom,
+    sol,
+    vera,
+    zed,
+  };
 }
 
 let photoIds = 0;
@@ -72,6 +94,7 @@ export function photoInput(overrides: Partial<PhotoInput> = {}): PhotoInput {
     takenAt: "2027-03-11T09:15",
     dayNumber: 2,
     stopId: STOP_ID,
+    memoryId: null,
     width: 2048,
     height: 1536,
     ...overrides,
@@ -94,6 +117,16 @@ export function videoInput(overrides: Partial<VideoInput> = {}): VideoInput {
     height: 720,
     ...overrides,
   };
+}
+
+/** Sube una foto (con su recuerdo si lo lleva) y devuelve la vista. */
+export async function storePhoto(
+  deps: MediosDeps,
+  profileId: string,
+  input: PhotoInput = photoInput(),
+  tripId = TRIP_ID,
+) {
+  return uploadPhoto(deps, profileId, tripId, input, files());
 }
 
 /** Un MP4 (o MOV) de mentira y su portada; `posterFill` cambia los bytes de la portada. */

@@ -12,6 +12,10 @@ import {
 } from "../domain/photo.js";
 import type { PhotoCursor, PhotoRepository } from "./photo-repository.js";
 import type { VideoRepository } from "./video-repository.js";
+import type { MemoryRepository } from "./memory-repository.js";
+import type { PlanMediaRepository } from "./plan-media-repository.js";
+import { assertMediaVisible, assertOwnMemory, hiddenMemoryIds } from "./memory-access.js";
+import { warnIfStorageHigh } from "./storage-warning.js";
 import {
   checkCanChange,
   checkCanUpload,
@@ -23,6 +27,8 @@ import {
 export type MediosDeps = {
   repo: PhotoRepository;
   videos: VideoRepository;
+  memories: MemoryRepository;
+  planMedia: PlanMediaRepository;
   members: TripMembers;
   storage: FileStorage;
   /** Para el aviso de espacio (Sentry y registros). */
@@ -34,6 +40,8 @@ export type MediosDeps = {
 /** Lo que llega al subir, además de los ficheros. El id (UUID v7) lo elige la app. */
 export type PhotoInput = PhotoPlacement & {
   id: string;
+  /** Recuerdo del diario al que se sube (de quien sube y del mismo viaje), o `null`. */
+  memoryId: string | null;
   takenAt: string | null;
   width: number;
   height: number;
@@ -68,7 +76,7 @@ const tooMany = () =>
 const hasMetadata = () =>
   new DomainError("PHOTO_HAS_METADATA", "La foto lleva metadatos: hay que quitarlos antes", 422);
 
-function toView(p: Photo, profileId: string, names: Map<string, string>): PhotoView {
+export function toView(p: Photo, profileId: string, names: Map<string, string>): PhotoView {
   return {
     id: p.id,
     tripId: p.tripId,
@@ -137,14 +145,19 @@ export async function listPhotos(
 ): Promise<{ photos: PhotoView[]; nextCursor: string | null }> {
   await memberRole(deps.members, profileId, tripId);
   const after = options.cursor === undefined ? null : decodeCursor(options.cursor);
-  const [page, names] = await Promise.all([
+  const [page, names, hidden] = await Promise.all([
     deps.repo.listPage(tripId, { after, limit: options.limit + 1 }),
     deps.members.namesOf(tripId),
+    hiddenMemoryIds(deps, tripId, profileId),
   ]);
   const photos = page.slice(0, options.limit);
   const last = photos[photos.length - 1];
   return {
-    photos: photos.map((p) => toView(p, profileId, names)),
+    // Los de un recuerdo private ajeno no existen para esta persona; el cursor sigue al último de
+    // la página sin filtrar, así que una página puede traer menos de `limit`.
+    photos: photos
+      .filter((p) => p.memoryId === null || !hidden.has(p.memoryId))
+      .map((p) => toView(p, profileId, names)),
     nextCursor:
       page.length > options.limit && last
         ? encodeCursor({ takenAt: last.takenAt, id: last.id })
@@ -180,6 +193,7 @@ async function replayOrConflict(
     existing.takenAt === input.takenAt &&
     existing.dayNumber === input.dayNumber &&
     existing.stopId === input.stopId &&
+    existing.memoryId === input.memoryId &&
     existing.width === input.width &&
     existing.height === input.height &&
     existing.size === files.image.byteLength &&
@@ -217,6 +231,7 @@ export async function uploadPhoto(
 ): Promise<PhotoView> {
   checkCanUpload(await memberRole(deps.members, profileId, tripId));
   checkTakenAt(input.takenAt);
+  if (input.memoryId !== null) await assertOwnMemory(deps, profileId, tripId, input.memoryId);
   const files = typeof source === "function" ? await source() : source;
   checkNoMetadata(files);
 
@@ -232,6 +247,7 @@ export async function uploadPhoto(
     uploadedBy: profileId,
     dayNumber: input.dayNumber,
     stopId: input.stopId,
+    memoryId: input.memoryId,
     takenAt: input.takenAt,
     ...keys,
     width: input.width,
@@ -263,7 +279,10 @@ export async function uploadPhoto(
     await discard().catch(() => undefined);
     throw error;
   }
-  if (outcome.inserted) return viewOf(deps, photo, profileId);
+  if (outcome.inserted) {
+    await warnIfStorageHigh(deps);
+    return viewOf(deps, photo, profileId);
+  }
   // La fila es de otra petición y apunta a sus claves: lo subido aquí sobra. Si no se puede borrar,
   // la respuesta no cambia (lo guardado es de la otra petición).
   await discard().catch(() => undefined);
@@ -276,6 +295,8 @@ async function loadPhoto(deps: MediosDeps, profileId: string, tripId: string, ph
   const role = await memberRole(deps.members, profileId, tripId);
   const photo = await deps.repo.find(photoId);
   if (!photo || photo.tripId !== tripId) throw notFound();
+  // Una foto de un recuerdo private ajeno no existe para esta persona.
+  await assertMediaVisible(deps, profileId, photo);
   return { role, photo };
 }
 

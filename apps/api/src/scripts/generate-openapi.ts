@@ -13,7 +13,12 @@ import {
 import { InMemoryTripRepository } from "../modules/viajes/index.js";
 import { InMemoryGroupRepository } from "../modules/grupo/index.js";
 import { InMemoryBookingRepository } from "../modules/cartera/index.js";
-import { InMemoryPhotoRepository, InMemoryVideoRepository } from "../modules/medios/index.js";
+import {
+  InMemoryMemoryRepository,
+  InMemoryPhotoRepository,
+  InMemoryPlanMediaRepository,
+  InMemoryVideoRepository,
+} from "../modules/medios/index.js";
 import { InMemoryNotificationRepository } from "../modules/notificaciones/index.js";
 import {
   InMemoryExchangeRates,
@@ -81,6 +86,8 @@ const app = createApp({
   bookingRepository: new InMemoryBookingRepository(),
   photoRepository: new InMemoryPhotoRepository(),
   videoRepository: new InMemoryVideoRepository(),
+  memoryRepository: new InMemoryMemoryRepository(),
+  planMediaRepository: new InMemoryPlanMediaRepository(),
 });
 
 const document = app.getOpenAPI31Document({

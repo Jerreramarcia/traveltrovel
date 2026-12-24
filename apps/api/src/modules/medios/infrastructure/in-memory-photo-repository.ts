@@ -59,6 +59,15 @@ export class InMemoryPhotoRepository implements PhotoRepository {
     );
   }
 
+  listAllInTrip(tripId: string): Promise<Photo[]> {
+    return Promise.resolve(
+      [...this.photos.values()]
+        .filter((p) => p.tripId === tripId)
+        .sort(byTakenAt)
+        .map((p) => ({ ...p })),
+    );
+  }
+
   listUploadedBy(profileId: string): Promise<Photo[]> {
     return Promise.resolve(
       [...this.photos.values()]

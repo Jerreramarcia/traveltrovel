@@ -17,6 +17,8 @@ import {
   PhotoListSchema,
   PhotoSchema,
   VideoSchema,
+  DiaryListSchema,
+  StopMediaListSchema,
   TravelersSchema,
   TripSchema,
 } from "@app/contracts";
@@ -38,7 +40,10 @@ import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js
 import { DrizzleBookingRepository } from "./modules/cartera/index.js";
 import {
   DrizzlePendingDeletions,
+  createPlanMediaStore,
+  DrizzleMemoryRepository,
   DrizzlePhotoRepository,
+  DrizzlePlanMediaRepository,
   DrizzleVideoRepository,
 } from "./modules/medios/index.js";
 import {
@@ -98,6 +103,7 @@ class FlakyFileStorage extends InMemoryFileStorage {
 const fileStorage = new FlakyFileStorage();
 const createdProfiles: string[] = [];
 const createdTrips: string[] = [];
+const createdPlans: string[] = [];
 let people = 0;
 
 /** Una petición con su propio cliente de base, como hace `main.ts` en cada `fetch`. */
@@ -140,6 +146,8 @@ async function call(
     bookingRepository: new DrizzleBookingRepository(database.db),
     photoRepository: new DrizzlePhotoRepository(database.db),
     videoRepository: new DrizzleVideoRepository(database.db),
+    memoryRepository: new DrizzleMemoryRepository(database.db),
+    planMediaRepository: new DrizzlePlanMediaRepository(database.db),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -297,9 +305,14 @@ afterAll(async () => {
       await cleanup.db.execute(`delete from cartera.bookings where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from medios.photos where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from medios.videos where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from medios.memories where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.invitations where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.participants where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from viajes.trips where id in (${ids})`);
+    }
+    if (createdPlans.length > 0) {
+      const ids = uuidList(createdPlans);
+      await cleanup.db.execute(`delete from medios.plan_media where plan_id in (${ids})`);
     }
     if (createdProfiles.length > 0) {
       const ids = uuidList(createdProfiles);
@@ -1122,6 +1135,169 @@ describe("the app on one connection per request (max: 1)", () => {
         `select id from medios.videos where trip_id = '${trip.id}'`,
       );
       expect(rows.length).toBe(0);
+    } finally {
+      await check.close();
+    }
+  });
+
+  it("keeps memories, the diary and plan media on one connection", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const vera = await person("vera");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("A", 35.01),
+      dayNumber: 2,
+    });
+    const stopId = stopsOf(added.json())[0]?.id ?? "";
+    const jpeg = (size: number) => {
+      const bytes = new Uint8Array(size).fill(3);
+      bytes.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+      return bytes;
+    };
+    const photoForm = (id: string, memoryId?: string) => {
+      const fd = new FormData();
+      fd.append("id", id);
+      fd.append("dayNumber", "2");
+      fd.append("stopId", stopId);
+      if (memoryId) fd.append("memoryId", memoryId);
+      fd.append("width", "2048");
+      fd.append("height", "1536");
+      fd.append("image", new File([jpeg(2000)], "foto.jpg", { type: "image/jpeg" }));
+      fd.append("thumb", new File([jpeg(300)], "mini.jpg", { type: "image/jpeg" }));
+      return fd;
+    };
+    const tripKeys = () => fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`));
+    const diaryOf = async (token: string) =>
+      DiaryListSchema.parse((await ok("GET", `${base}/diario`, token)).json());
+
+    const m1 = "01900000-0000-7000-8000-00000000fc01";
+    const m2 = "01900000-0000-7000-8000-00000000fc02";
+    const memory = (id: string, visibility: string) => ({
+      id,
+      note: "Atardecer",
+      dayNumber: 2,
+      stopId,
+      visibility,
+    });
+    expect((await call("POST", `${base}/recuerdos`, tom.token, memory(m1, "group"))).status).toBe(
+      201,
+    );
+    // Repetir la creación no duplica.
+    expect((await call("POST", `${base}/recuerdos`, tom.token, memory(m1, "group"))).status).toBe(
+      201,
+    );
+    expect((await call("POST", `${base}/recuerdos`, tom.token, memory(m2, "private"))).status).toBe(
+      201,
+    );
+    const p1 = "01900000-0000-7000-8000-00000000fc11";
+    const p2 = "01900000-0000-7000-8000-00000000fc12";
+    const secret = "01900000-0000-7000-8000-00000000fc13";
+    const loose = "01900000-0000-7000-8000-00000000fc14";
+    for (const [id, memoryId] of [
+      [p1, m1],
+      [p2, m1],
+      [secret, m2],
+    ] as const) {
+      expect((await call("POST", `${base}/fotos`, tom.token, photoForm(id, memoryId))).status).toBe(
+        201,
+      );
+    }
+    expect((await call("POST", `${base}/fotos`, ana.token, photoForm(loose))).status).toBe(201);
+    // Subir a un recuerdo ajeno: 404; a uno que no existe: 404.
+    expect(
+      (
+        await call(
+          "POST",
+          `${base}/fotos`,
+          ana.token,
+          photoForm("01900000-0000-7000-8000-00000000fc15", m1),
+        )
+      ).status,
+    ).toBe(404);
+
+    // Diario: ana ve el recuerdo del grupo con sus dos fotos y la foto suelta, no lo privado.
+    const forAna = await diaryOf(ana.token);
+    expect(forAna.entries).toHaveLength(2);
+    expect(forAna.entries.find((e) => e.memory?.id === m1)?.media).toHaveLength(2);
+    expect(forAna.entries.find((e) => e.memory === null)?.author).toEqual({ name: "ana" });
+    expect((await diaryOf(tom.token)).entries).toHaveLength(3);
+    expect((await call("GET", `${base}/fotos/${secret}/imagen`, ana.token)).status).toBe(404);
+    expect((await call("GET", `${base}/fotos/${secret}/imagen`, tom.token)).status).toBe(200);
+    expect((await call("GET", `${base}/diario`, vera.token)).status).toBe(404);
+    const grouped = StopMediaListSchema.parse(
+      (await ok("GET", `${base}/medios-por-parada`, ana.token)).json(),
+    );
+    expect(grouped.stops.map((s) => [s.stopId, s.photos.length])).toEqual([[stopId, 3]]);
+
+    // Medios de un plan: copyFromTrip con los repos de Postgres, ficheros en R2, nada si falta uno.
+    const planId = crypto.randomUUID();
+    createdPlans.push(planId);
+    const conn = createDb(databaseUrl);
+    try {
+      const store = createPlanMediaStore({
+        repo: new DrizzlePhotoRepository(conn.db),
+        videos: new DrizzleVideoRepository(conn.db),
+        memories: new DrizzleMemoryRepository(conn.db),
+        planMedia: new DrizzlePlanMediaRepository(conn.db),
+        members: {
+          roleOf: () => Promise.resolve("organizer"),
+          namesOf: () => Promise.resolve(new Map()),
+          planOf: () => Promise.resolve(null),
+        },
+        storage: fileStorage,
+        errorReporter: { capture() {} },
+        newId: () => crypto.randomUUID(),
+        now: () => new Date(),
+      });
+      const before = fileStorage.keys();
+      const missing = await store.copyFromTrip(ana.profileId, {
+        planId,
+        version: 1,
+        tripId: trip.id,
+        items: [p1, loose, secret].map((mediaId, position) => ({ mediaId, stopId, position })),
+      });
+      // `secret` es de un recuerdo private de tom: para ana no se puede elegir.
+      expect(missing).toEqual({ media: [], missing: [secret] });
+      expect(fileStorage.keys()).toEqual(before);
+      const copied = await store.copyFromTrip(ana.profileId, {
+        planId,
+        version: 1,
+        tripId: trip.id,
+        items: [p1, loose].map((mediaId, position) => ({ mediaId, stopId, position })),
+      });
+      expect(copied.media.map((m) => m.storageKey)).toEqual(
+        copied.media.map((m) => `plans/${planId}/1/${m.id}`),
+      );
+      expect((await store.listForPlan(planId, 1)).map((m) => m.sourceMediaId)).toEqual([p1, loose]);
+      const served = await store.serve(planId, 1, copied.media[0]?.id ?? "", "preview");
+      expect(served?.kind).toBe("file");
+      await store.deleteVersion(planId, 1);
+      expect(fileStorage.keys().filter((k) => k.startsWith(`plans/${planId}/`))).toEqual([]);
+      expect(await store.listForPlan(planId, 1)).toEqual([]);
+    } finally {
+      await conn.close();
+    }
+
+    // Cambiar a private saca el recuerdo del diario de ana; borrarlo quita filas y ficheros.
+    await ok("PATCH", `${base}/recuerdos/${m1}`, tom.token, { visibility: "private" });
+    expect((await diaryOf(ana.token)).entries).toHaveLength(1);
+    await ok("DELETE", `${base}/recuerdos/${m1}`, tom.token);
+    await ok("DELETE", `${base}/recuerdos/${m2}`, tom.token);
+    expect(tripKeys().filter((k) => k.includes(`/${p1}/`) || k.includes(`/${secret}/`))).toEqual(
+      [],
+    );
+    const check = createDb(databaseUrl);
+    try {
+      const rows = await check.db.execute(
+        `select id from medios.memories where trip_id = '${trip.id}'`,
+      );
+      expect(rows.length).toBe(0);
+      const photoRows = await check.db.execute(
+        `select id from medios.photos where trip_id = '${trip.id}'`,
+      );
+      expect(photoRows.map((r) => String(r["id"]))).toEqual([loose]);
     } finally {
       await check.close();
     }

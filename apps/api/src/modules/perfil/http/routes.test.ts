@@ -41,6 +41,8 @@ function setup() {
     bookingRepository: identidad.bookingRepository,
     photoRepository: identidad.photoRepository,
     videoRepository: identidad.videoRepository,
+    memoryRepository: identidad.memoryRepository,
+    planMediaRepository: identidad.planMediaRepository,
     fileStorage: identidad.fileStorage,
     now: () => identidad.clock.now,
   });

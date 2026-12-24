@@ -16,6 +16,8 @@ import { DrizzleBookingRepository } from "./modules/cartera/index.js";
 import {
   DrizzlePendingDeletions,
   DrizzlePhotoRepository,
+  DrizzleMemoryRepository,
+  DrizzlePlanMediaRepository,
   DrizzleVideoRepository,
 } from "./modules/medios/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
@@ -209,6 +211,8 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           bookingRepository: new DrizzleBookingRepository(database.db),
           photoRepository: new DrizzlePhotoRepository(database.db),
           videoRepository: new DrizzleVideoRepository(database.db),
+          memoryRepository: new DrizzleMemoryRepository(database.db),
+          planMediaRepository: new DrizzlePlanMediaRepository(database.db),
         });
         const serve = () => app.fetch(request, env, ctx);
 

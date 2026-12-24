@@ -1,6 +1,13 @@
 import {
+  createMemoryRoute,
+  deleteMemoryRoute,
   deletePhotoRoute,
   deleteVideoRoute,
+  getDiaryRoute,
+  listStopMediaRoute,
+  updateMemoryRoute,
+  type DiaryEntry as DiaryEntryResponse,
+  type Memory as MemoryResponse,
   getPhotoImageRoute,
   getPhotoThumbRoute,
   getVideoPosterRoute,
@@ -37,7 +44,16 @@ import {
   type TripDeletedEvent,
 } from "../application/cleanup.js";
 import { registerPhotoExport } from "../application/export.js";
+import { listDiary, mediaByStop, type DiaryEntryView } from "../application/diary-use-cases.js";
+import type { MemoryRepository } from "../application/memory-repository.js";
+import {
+  createMemory,
+  deleteMemory,
+  updateMemory,
+  type MemoryView,
+} from "../application/memory-use-cases.js";
 import type { PhotoRepository } from "../application/photo-repository.js";
+import type { PlanMediaRepository } from "../application/plan-media-repository.js";
 import {
   deletePhoto,
   getPhotoFile,
@@ -71,6 +87,8 @@ export const MEDIOS_RATE_POLICIES = {
 export type MediosRoutesDeps = {
   repo: PhotoRepository;
   videos: VideoRepository;
+  memories: MemoryRepository;
+  planMedia: PlanMediaRepository;
   /** Personas y plan del viaje (lo implementa `app.ts` sobre `grupo` y `viajes`). */
   members: TripMembers;
   storage: FileStorage;
@@ -98,6 +116,24 @@ const videoOf = (v: VideoView): VideoResponse => ({ ...v, createdAt: v.createdAt
 
 const photoOf = (p: PhotoView): PhotoResponse => ({ ...p, createdAt: p.createdAt.toISOString() });
 
+const memoryOf = (m: MemoryView): MemoryResponse => ({
+  ...m,
+  createdAt: m.createdAt.toISOString(),
+});
+
+const entryOf = (e: DiaryEntryView): DiaryEntryResponse => ({
+  memory: e.memory && memoryOf(e.memory),
+  author: e.author,
+  media: e.media.map((m) =>
+    m.kind === "photo"
+      ? { kind: "photo" as const, photo: photoOf(m.photo) }
+      : { kind: "video" as const, video: videoOf(m.video) },
+  ),
+  dayNumber: e.dayNumber,
+  stopId: e.stopId,
+  at: e.at.toISOString(),
+});
+
 /**
  * Las rutas de `medios`. Van detrás de `registerViajesRoutes`: su middleware de `/v1/viajes/*`
  * ya deja la sesión y el perfil.
@@ -106,6 +142,8 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
   const useCaseDeps: MediosDeps = {
     repo: deps.repo,
     videos: deps.videos,
+    memories: deps.memories,
+    planMedia: deps.planMedia,
     members: deps.members,
     storage: deps.storage,
     errorReporter: deps.errorReporter,
@@ -113,7 +151,11 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
     now: () => deps.now(),
   };
 
-  registerPhotoExport(deps.dataExport, { repo: deps.repo, videos: deps.videos });
+  registerPhotoExport(deps.dataExport, {
+    repo: deps.repo,
+    videos: deps.videos,
+    memories: deps.memories,
+  });
 
   // El bus es síncrono y un error convertiría en un 500 una escritura ya confirmada.
   const safely = <E extends TripDeletedEvent | AccountDeletedEvent>(
@@ -132,7 +174,7 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
   };
   safely<TripDeletedEvent>("viajes.TripDeleted", (e) => deps.cleanup.deleteTripData(e.tripId));
   safely<AccountDeletedEvent>("identidad.AccountDeleted", (e) =>
-    handleAccountDeleted({ repo: deps.repo, videos: deps.videos }, e),
+    handleAccountDeleted({ repo: deps.repo, videos: deps.videos, memories: deps.memories }, e),
   );
 
   const allow = async (key: string, policy: { limit: number; windowSeconds: number }) => {
@@ -176,6 +218,7 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
           takenAt: form.takenAt ?? null,
           dayNumber: form.dayNumber ?? null,
           stopId: form.stopId ?? null,
+          memoryId: form.memoryId ?? null,
           width: form.width,
           height: form.height,
         },
@@ -330,5 +373,62 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
     await allowEdit(profileId);
     await deleteVideo(useCaseDeps, profileId, tripId, videoId);
     return c.body(null, 204);
+  });
+
+  // --- Recuerdos y diario ---------------------------------------------------------------------
+
+  app.openapi(createMemoryRoute, async (c) => {
+    const { tripId } = c.req.valid("param");
+    const profileId = currentProfile(c).id;
+    await allowEdit(profileId);
+    const memory = await createMemory(useCaseDeps, profileId, tripId, c.req.valid("json"));
+    return c.json(memoryOf(memory), 201);
+  });
+
+  app.openapi(updateMemoryRoute, async (c) => {
+    const { tripId, memoryId } = c.req.valid("param");
+    const profileId = currentProfile(c).id;
+    await allowEdit(profileId);
+    const memory = await updateMemory(
+      useCaseDeps,
+      profileId,
+      tripId,
+      memoryId,
+      c.req.valid("json"),
+    );
+    return c.json(memoryOf(memory), 200);
+  });
+
+  app.openapi(deleteMemoryRoute, async (c) => {
+    const { tripId, memoryId } = c.req.valid("param");
+    const profileId = currentProfile(c).id;
+    await allowEdit(profileId);
+    await deleteMemory(useCaseDeps, profileId, tripId, memoryId);
+    return c.body(null, 204);
+  });
+
+  app.openapi(getDiaryRoute, async (c) => {
+    const { tripId } = c.req.valid("param");
+    const { dayNumber, cursor } = c.req.valid("query");
+    const page = await listDiary(useCaseDeps, currentProfile(c).id, tripId, {
+      ...(dayNumber === undefined ? {} : { dayNumber }),
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+    return c.json({ entries: page.entries.map(entryOf), nextCursor: page.nextCursor }, 200);
+  });
+
+  app.openapi(listStopMediaRoute, async (c) => {
+    const { tripId } = c.req.valid("param");
+    const { stops } = await mediaByStop(useCaseDeps, currentProfile(c).id, tripId);
+    return c.json(
+      {
+        stops: stops.map((s) => ({
+          stopId: s.stopId,
+          photos: s.photos.map(photoOf),
+          videos: s.videos.map(videoOf),
+        })),
+      },
+      200,
+    );
   });
 }

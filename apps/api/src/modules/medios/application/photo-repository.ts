@@ -23,6 +23,8 @@ export interface PhotoRepository {
    * `id`, a partir de la siguiente a `after`.
    */
   listPage(tripId: string, options: { after: PhotoCursor | null; limit: number }): Promise<Photo[]>;
+  /** Todas las fotos del viaje (a lo sumo `TRIP_MAX_PHOTOS`), en el orden de `listPage`. */
+  listAllInTrip(tripId: string): Promise<Photo[]>;
   /** Suma de bytes de todas las fotos grandes guardadas (aviso de espacio). */
   totalBytes(): Promise<number>;
   /** Las que subió esa cuenta, en todos sus viajes (exportación). */

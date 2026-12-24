@@ -1,0 +1,294 @@
+import { describe, expect, it } from "vitest";
+import { exifJpeg, jpegOf } from "../testing/use-case-setup.js";
+import {
+  files,
+  newPhotoId,
+  photoInput,
+  setupMedios,
+  STOP_ID,
+  storePhoto,
+  storeVideo,
+  TRIP_ID,
+  videoFiles,
+  videoInput,
+} from "../testing/use-case-setup.js";
+import { createVideo } from "./video-use-cases.js";
+import { createMemory } from "./memory-use-cases.js";
+import { createPlanMediaStore, createTripMediaSource } from "./plan-media.js";
+
+const PLAN = "70000000-0000-4000-8000-000000000001";
+const PLAN_STOP = "50000000-0000-4000-8000-0000000000aa";
+const M1 = "60000000-0000-4000-8000-000000000001";
+
+const bytesOf = async (body: ReadableStream) =>
+  new Uint8Array(await new Response(body).arrayBuffer());
+
+describe("TripMediaSource.getForPlan", () => {
+  it("da fotos y vídeos listos con sus claves, y marca los privados ajenos como no visibles", async () => {
+    const { deps, tom, ana, zed } = setupMedios();
+    const source = createTripMediaSource(deps);
+    await createMemory(deps, tom, TRIP_ID, {
+      id: M1,
+      note: null,
+      dayNumber: 2,
+      stopId: STOP_ID,
+      visibility: "private",
+    });
+    const open = await storePhoto(deps, tom, photoInput());
+    const secret = await storePhoto(deps, tom, photoInput({ memoryId: M1 }));
+    const video = videoInput();
+    await storeVideo(deps, tom, { durationSeconds: 5 }, video);
+    const pending = videoInput();
+    await createVideo(deps, tom, TRIP_ID, pending, videoFiles().poster);
+
+    const ids = [open.id, secret.id, video.id, pending.id, newPhotoId()];
+    const forAna = await source.getForPlan(ana, TRIP_ID, ids);
+    expect(forAna.map((m) => m.id).sort()).toEqual([open.id, secret.id, video.id].sort());
+    const byId = new Map(forAna.map((m) => [m.id, m]));
+    expect(byId.get(open.id)).toMatchObject({
+      kind: "photo",
+      stopId: STOP_ID,
+      width: 2048,
+      height: 1536,
+      durationSeconds: null,
+      visibleToProfile: true,
+    });
+    expect(byId.get(open.id)?.storageKey).toMatch(new RegExp(`^trips/${TRIP_ID}/photos/`));
+    expect(byId.get(open.id)?.thumbOrPosterKey).toMatch(/-thumb$/);
+    expect(byId.get(secret.id)?.visibleToProfile).toBe(false);
+    expect(byId.get(video.id)).toMatchObject({ kind: "video", durationSeconds: 5 });
+    expect(byId.get(video.id)?.thumbOrPosterKey).toMatch(/-poster$/);
+    expect(byId.get(video.id)?.size).toBeGreaterThan(0);
+
+    const forTom = await source.getForPlan(tom, TRIP_ID, [secret.id]);
+    expect(forTom[0]?.visibleToProfile).toBe(true);
+    await expect(source.getForPlan(zed, TRIP_ID, [open.id])).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});
+
+describe("PlanMediaStore.copyFromTrip", () => {
+  const setup = async () => {
+    const ctx = setupMedios();
+    const store = createPlanMediaStore(ctx.deps);
+    const photo = await storePhoto(ctx.deps, ctx.tom, photoInput());
+    const video = videoInput();
+    await storeVideo(ctx.deps, ctx.tom, { durationSeconds: 6 }, video);
+    return { ...ctx, store, photo, video };
+  };
+  const planKeys = (storage: { keys(): string[] }) =>
+    storage.keys().filter((k) => k.startsWith("plans/"));
+
+  it("copia en R2 a plans/<plan>/<versión>/... y crea filas plan_media", async () => {
+    const { store, tom, storage, planMedia, photo, video, deps } = await setup();
+    const result = await store.copyFromTrip(tom, {
+      planId: PLAN,
+      version: 1,
+      tripId: TRIP_ID,
+      items: [
+        { mediaId: photo.id, stopId: PLAN_STOP, position: 0 },
+        { mediaId: video.id, stopId: PLAN_STOP, position: 1, people: "permission" },
+      ],
+    });
+    expect(result.missing).toEqual([]);
+    expect(result.media).toHaveLength(2);
+    const [p, v] = result.media;
+    expect(p).toMatchObject({
+      planId: PLAN,
+      version: 1,
+      stopId: PLAN_STOP,
+      kind: "photo",
+      position: 0,
+      sourceMediaId: photo.id,
+      people: "none",
+      width: 2048,
+      durationSeconds: null,
+    });
+    expect(p?.storageKey).toBe(`plans/${PLAN}/1/${p?.id ?? ""}`);
+    expect(p?.thumbOrPosterKey).toBe(`plans/${PLAN}/1/${p?.id ?? ""}-thumb`);
+    expect(v).toMatchObject({ kind: "video", people: "permission", durationSeconds: 6 });
+    expect(v?.thumbOrPosterKey).toBe(`plans/${PLAN}/1/${v?.id ?? ""}-poster`);
+    expect(planKeys(storage)).toEqual(
+      [p?.storageKey, p?.thumbOrPosterKey, v?.storageKey, v?.thumbOrPosterKey].sort(),
+    );
+    expect((await planMedia.listForPlan(PLAN, 1)).map((m) => m.id)).toEqual([p?.id, v?.id]);
+    // Los bytes copiados son los del viaje.
+    const source = await deps.repo.find(photo.id);
+    const original = await storage.get(source?.storageKey as string);
+    const copy = await storage.get(p?.storageKey as string);
+    expect(await bytesOf(copy?.body as ReadableStream)).toEqual(
+      await bytesOf(original?.body as ReadableStream),
+    );
+  });
+
+  it("si falta un medio no copia nada y devuelve los que faltan (borrado, pendiente o privado ajeno)", async () => {
+    const { store, tom, ana, storage, planMedia, photo, deps } = await setup();
+    const gone = newPhotoId();
+    const pending = videoInput();
+    await createVideo(deps, tom, TRIP_ID, pending, videoFiles().poster);
+    await createMemory(deps, tom, TRIP_ID, {
+      id: M1,
+      note: null,
+      dayNumber: 2,
+      stopId: null,
+      visibility: "private",
+    });
+    const secret = await storePhoto(deps, tom, photoInput({ memoryId: M1 }));
+    const before = storage.keys();
+
+    const result = await store.copyFromTrip(ana, {
+      planId: PLAN,
+      version: 1,
+      tripId: TRIP_ID,
+      items: [photo.id, gone, pending.id, secret.id].map((mediaId, position) => ({
+        mediaId,
+        stopId: PLAN_STOP,
+        position,
+      })),
+    });
+    expect(result.media).toEqual([]);
+    expect(result.missing.sort()).toEqual([gone, pending.id, secret.id].sort());
+    expect(storage.keys()).toEqual(before);
+    expect(await planMedia.listForPlan(PLAN, 1)).toEqual([]);
+  });
+
+  it("si falla el guardado de filas no deja nada copiado en R2", async () => {
+    const { store, tom, storage, planMedia, photo, video } = await setup();
+    planMedia.insertMany = () => Promise.reject(new Error("base caída"));
+    await expect(
+      store.copyFromTrip(tom, {
+        planId: PLAN,
+        version: 1,
+        tripId: TRIP_ID,
+        items: [
+          { mediaId: photo.id, stopId: null, position: 0 },
+          { mediaId: video.id, stopId: null, position: 1 },
+        ],
+      }),
+    ).rejects.toThrow("base caída");
+    expect(planKeys(storage)).toEqual([]);
+  });
+
+  it("quien no es miembro del viaje, 404", async () => {
+    const { store, zed, photo } = await setup();
+    await expect(
+      store.copyFromTrip(zed, {
+        planId: PLAN,
+        version: 1,
+        tripId: TRIP_ID,
+        items: [{ mediaId: photo.id, stopId: null, position: 0 }],
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("PlanMediaStore: fotos difuminadas, lectura, servir y borrar", () => {
+  it("putBlurredPhoto guarda foto y miniatura sin metadatos y respeta los topes", async () => {
+    const { deps, storage, planMedia } = setupMedios();
+    const store = createPlanMediaStore(deps);
+    const item = await store.putBlurredPhoto({
+      planId: PLAN,
+      version: 2,
+      stopId: PLAN_STOP,
+      position: 3,
+      width: 1000,
+      height: 800,
+      sourceMediaId: null,
+      files: files(),
+    });
+    expect(item).toMatchObject({
+      kind: "photo",
+      version: 2,
+      position: 3,
+      people: "blurred",
+      sourceMediaId: null,
+      size: 4096,
+    });
+    expect(item.storageKey).toBe(`plans/${PLAN}/2/${item.id}`);
+    expect(storage.keys()).toEqual([item.storageKey, item.thumbOrPosterKey].sort());
+    expect((await planMedia.find(item.id))?.id).toBe(item.id);
+
+    const base = { planId: PLAN, version: 2, stopId: null, position: 0, width: 1, height: 1 };
+    await expect(
+      store.putBlurredPhoto({ ...base, files: { image: exifJpeg(), thumb: jpegOf(512) } }),
+    ).rejects.toMatchObject({ code: "PHOTO_HAS_METADATA", status: 422 });
+    await expect(
+      store.putBlurredPhoto({ ...base, files: { image: jpegOf(512), thumb: exifJpeg() } }),
+    ).rejects.toMatchObject({ code: "PHOTO_HAS_METADATA" });
+    await expect(
+      store.putBlurredPhoto({
+        ...base,
+        files: { image: jpegOf(1_048_577), thumb: jpegOf(512) },
+      }),
+    ).rejects.toMatchObject({ code: "FILE_TOO_LARGE", status: 413 });
+    await expect(
+      store.putBlurredPhoto({
+        ...base,
+        files: { image: jpegOf(512), thumb: jpegOf(102_401) },
+      }),
+    ).rejects.toMatchObject({ code: "FILE_TOO_LARGE", status: 413 });
+    expect(storage.keys().length).toBe(2);
+  });
+
+  it("listForPlan, serve (con rango para vídeo) y borrado por versión y por plan", async () => {
+    const { deps, tom, storage } = setupMedios();
+    const store = createPlanMediaStore(deps);
+    const photo = await storePhoto(deps, tom, photoInput());
+    const video = videoInput();
+    await storeVideo(deps, tom, {}, video);
+    const v1 = await store.copyFromTrip(tom, {
+      planId: PLAN,
+      version: 1,
+      tripId: TRIP_ID,
+      items: [
+        { mediaId: video.id, stopId: PLAN_STOP, position: 1 },
+        { mediaId: photo.id, stopId: PLAN_STOP, position: 0 },
+      ],
+    });
+    await store.copyFromTrip(tom, {
+      planId: PLAN,
+      version: 2,
+      tripId: TRIP_ID,
+      items: [{ mediaId: photo.id, stopId: PLAN_STOP, position: 0 }],
+    });
+    const listed = await store.listForPlan(PLAN, 1);
+    expect(listed.map((m) => m.kind)).toEqual(["photo", "video"]);
+    expect(await store.listForPlan(PLAN, 3)).toEqual([]);
+
+    const [p, v] = listed;
+    const main = await store.serve(PLAN, 1, p?.id as string, "main");
+    expect(main).toMatchObject({ kind: "file", contentType: "image/jpeg", range: null });
+    const thumb = await store.serve(PLAN, 1, p?.id as string, "preview");
+    expect(thumb?.kind === "file" && thumb.size).toBe(512);
+    const whole = await store.serve(PLAN, 1, v?.id as string, "main");
+    expect(whole).toMatchObject({ kind: "file", contentType: "video/mp4" });
+    const size = whole?.kind === "file" ? whole.size : 0;
+    const part = await store.serve(PLAN, 1, v?.id as string, "main", "bytes=0-9");
+    expect(part).toMatchObject({ kind: "file", range: { offset: 0, length: 10 }, size });
+    if (part?.kind === "file") expect((await bytesOf(part.body)).length).toBe(10);
+    expect(await store.serve(PLAN, 1, v?.id as string, "main", `bytes=${String(size)}-`)).toEqual({
+      kind: "unsatisfiable",
+      size,
+    });
+    // Un id de otra versión o de otro plan no se sirve.
+    expect(await store.serve(PLAN, 2, p?.id as string, "main")).toBeNull();
+    expect(
+      await store.serve("70000000-0000-4000-8000-0000000000ff", 1, p?.id as string, "main"),
+    ).toBeNull();
+    expect(await store.serve(PLAN, 1, newPhotoId(), "main")).toBeNull();
+
+    await store.deleteVersion(PLAN, 1);
+    expect(await store.listForPlan(PLAN, 1)).toEqual([]);
+    expect(await store.listForPlan(PLAN, 2)).toHaveLength(1);
+    expect(storage.keys().filter((k) => k.startsWith(`plans/${PLAN}/1/`))).toEqual([]);
+    expect(storage.keys().filter((k) => k.startsWith(`plans/${PLAN}/2/`))).toHaveLength(2);
+    // La copia no toca los ficheros del viaje.
+    expect(storage.keys().filter((k) => k.startsWith("trips/"))).toHaveLength(4);
+
+    await store.deletePlan(PLAN);
+    expect(await store.listForPlan(PLAN, 2)).toEqual([]);
+    expect(storage.keys().filter((k) => k.startsWith("plans/"))).toEqual([]);
+    expect(v1.media).toHaveLength(2);
+  });
+});

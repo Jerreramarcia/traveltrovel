@@ -45,9 +45,17 @@ export type FakeVideoOptions = {
   mdatBytes?: number;
   /** `moov` antes de `mdat` (por defecto, detrás). */
   moovFirst?: boolean;
+  /** Con XMP (con GPS): una caja `uuid` de primer nivel y otra dentro de `moov`. */
+  withXmp?: boolean;
 };
 
 export const LOCATION_TEXT = "+40.4168-003.7038/";
+/** UUID de las cajas XMP (BE7ACFCB-97A9-42E8-9C71-999491E3AFAC) y su texto con GPS. */
+export const XMP_UUID = new Uint8Array([
+  0xbe, 0x7a, 0xcf, 0xcb, 0x97, 0xa9, 0x42, 0xe8, 0x9c, 0x71, 0x99, 0x94, 0x91, 0xe3, 0xaf, 0xac,
+]);
+export const XMP_TEXT = "<x:xmpmeta><exif:GPSLatitude>40,25.0N</exif:GPSLatitude></x:xmpmeta>";
+
 export const LOCATION_KEY = "com.apple.quicktime.location.ISO6709";
 
 function mvhd(version: 0 | 1, timescale: number, duration: number): Uint8Array {
@@ -101,8 +109,10 @@ export function fakeVideo(options: FakeVideoOptions = {}): Uint8Array {
       );
     }
   }
+  if (options.withXmp) children.push(box("uuid", XMP_UUID, ascii(XMP_TEXT)));
   const moov = box("moov", ...children);
-  return concat(options.moovFirst ? [ftyp, moov, mdat] : [ftyp, mdat, moov]);
+  const xmp = options.withXmp ? [box("uuid", XMP_UUID, ascii(XMP_TEXT))] : [];
+  return concat(options.moovFirst ? [ftyp, moov, mdat, ...xmp] : [ftyp, mdat, moov, ...xmp]);
 }
 
 /** Posición del primer `mdat`, para comprobar que no se movió. */

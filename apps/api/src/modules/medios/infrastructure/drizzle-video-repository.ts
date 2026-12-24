@@ -57,6 +57,15 @@ export class DrizzleVideoRepository implements VideoRepository {
     return updated.length > 0;
   }
 
+  async listByTrip(tripId: string): Promise<Video[]> {
+    const rows = await this.db
+      .select()
+      .from(videos)
+      .where(eq(videos.tripId, tripId))
+      .orderBy(asc(videos.createdAt), asc(videos.id));
+    return rows.map(toVideo);
+  }
+
   async listStalePending(tripId: string, before: Date): Promise<Video[]> {
     const rows = await this.db
       .select()

@@ -12,6 +12,8 @@ export interface VideoRepository {
     id: string,
     file: { storageKey: string; size: number; durationSeconds: number },
   ): Promise<boolean>;
+  /** Todos los vídeos del viaje (listos y pendientes), por `createdAt` y luego `id`. */
+  listByTrip(tripId: string): Promise<Video[]>;
   /** Las pendientes del viaje creadas antes de `before`. */
   listStalePending(tripId: string, before: Date): Promise<Video[]>;
   delete(id: string): Promise<void>;

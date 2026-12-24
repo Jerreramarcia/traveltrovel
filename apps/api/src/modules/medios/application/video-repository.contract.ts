@@ -92,6 +92,28 @@ export function describeVideoRepositoryContract(
       expect(await repo.markReady(nextId(), file)).toBe(false);
     });
 
+    it("listByTrip da todos los del viaje, listos y pendientes, por createdAt", async () => {
+      const repo = await make();
+      const tripId = nextId();
+      const pend = { ready: false, storageKey: null, size: 0, durationSeconds: 0 };
+      const late = newVideo({ tripId, createdAt: new Date("2026-12-20T12:00:00Z") });
+      const early = newVideo({ tripId, ...pend, createdAt: new Date("2026-12-20T11:00:00Z") });
+      const memoryId = nextId();
+      const withMemory = newVideo({
+        tripId,
+        memoryId,
+        createdAt: new Date("2026-12-20T13:00:00Z"),
+      });
+      const elsewhere = newVideo();
+      for (const v of [late, early, withMemory, elsewhere]) await repo.insert(v);
+      expect((await repo.listByTrip(tripId)).map((v) => v.id)).toEqual([
+        early.id,
+        late.id,
+        withMemory.id,
+      ]);
+      expect((await repo.find(withMemory.id))?.memoryId).toBe(memoryId);
+    });
+
     it("listStalePending da solo las pendientes del viaje más viejas que el corte", async () => {
       const repo = await make();
       const tripId = nextId();

@@ -100,6 +100,7 @@ export const DataExportSchema = z
         photos: z.array(z.record(z.string(), z.unknown())),
         // Desde la fase 6a; una descarga anterior no lo lleva.
         videos: z.array(z.record(z.string(), z.unknown())).optional(),
+        memories: z.array(z.record(z.string(), z.unknown())).optional(),
       })
       .optional(),
   })

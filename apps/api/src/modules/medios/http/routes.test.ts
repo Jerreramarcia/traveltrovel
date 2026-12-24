@@ -1,5 +1,8 @@
 import {
   DataExportSchema,
+  DiaryListSchema,
+  MemorySchema,
+  StopMediaListSchema,
   InvitationSchema,
   PHOTO_MAX_BYTES,
   PhotoListSchema,
@@ -150,6 +153,7 @@ async function setup() {
     takenAt?: string;
     dayNumber?: string;
     stopId?: string;
+    memoryId?: string;
     image?: Uint8Array<ArrayBuffer>;
     thumb?: Uint8Array<ArrayBuffer>;
   };
@@ -159,6 +163,7 @@ async function setup() {
     form.append("takenAt", fields.takenAt ?? "2027-03-11T09:15");
     form.append("dayNumber", fields.dayNumber ?? "2");
     form.append("stopId", fields.stopId ?? stopId);
+    if (fields.memoryId) form.append("memoryId", fields.memoryId);
     form.append("width", "2048");
     form.append("height", "1536");
     form.append(
@@ -192,6 +197,8 @@ async function setup() {
     storage: identidad.fileStorage,
     photoRepository: identidad.photoRepository,
     videoRepository: identidad.videoRepository,
+    memoryRepository: identidad.memoryRepository,
+    planMediaRepository: identidad.planMediaRepository,
   };
 }
 
@@ -273,6 +280,7 @@ describe("fotos: subir", () => {
         uploadedBy: null,
         dayNumber: null,
         stopId: null,
+        memoryId: null,
         takenAt: null,
         storageKey: `k${String(i)}`,
         thumbKey: `k${String(i)}-thumb`,
@@ -707,5 +715,100 @@ describe("vídeos", () => {
     expect(data.medios?.videos).toHaveLength(1);
     expect(data.medios?.videos?.[0]).toMatchObject({ id: video.id, durationSeconds: 4 });
     expect(data.medios?.videos?.[0]).not.toHaveProperty("storageKey");
+  });
+});
+
+describe("recuerdos, diario y medios por parada", () => {
+  const memoryBody = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    note: "  Atardecer  ",
+    dayNumber: 2,
+    stopId: null,
+    visibility: "group",
+    ...extra,
+  });
+
+  it("crea un recuerdo, sube dos fotos con su memoryId y el diario da una entrada con la nota y las dos", async () => {
+    const { call, base, tom, ana, uploaded, upload } = await setup();
+    const memoryId = newId();
+    const created = await call("POST", `${base}/recuerdos`, tom.token, memoryBody(memoryId));
+    expect(created.status).toBe(201);
+    expect(MemorySchema.parse(await created.json())).toMatchObject({
+      id: memoryId,
+      note: "Atardecer",
+      author: { name: "Tom" },
+      mine: true,
+    });
+    const a = await uploaded(tom, { memoryId });
+    const b = await uploaded(tom, { memoryId });
+    // El recuerdo es de Tom: Ana no puede subir a él.
+    expect((await upload(ana, { memoryId })).status).toBe(404);
+    const loose = await uploaded(ana);
+
+    const diary = DiaryListSchema.parse(
+      await (await call("GET", `${base}/diario`, ana.token)).json(),
+    );
+    expect(diary.entries).toHaveLength(2);
+    const withNote = diary.entries.find((e) => e.memory?.id === memoryId);
+    expect(
+      withNote?.media.map((m) => (m.kind === "photo" ? m.photo.id : m.video.id)).sort(),
+    ).toEqual([a.id, b.id].sort());
+    const bare = diary.entries.find((e) => e.memory === null);
+    expect(bare?.author).toEqual({ name: "Ana" });
+    expect(bare?.media[0]).toMatchObject({ kind: "photo", photo: { id: loose.id } });
+    const day3 = DiaryListSchema.parse(
+      await (await call("GET", `${base}/diario?dayNumber=3`, ana.token)).json(),
+    );
+    expect(day3.entries).toEqual([]);
+  });
+
+  it("un recuerdo private no sale a otra persona (diario, lista, imagen y miniatura dan 404) y vuelve al hacerlo group", async () => {
+    const { call, base, tom, ana, uploaded } = await setup();
+    const memoryId = newId();
+    await call(
+      "POST",
+      `${base}/recuerdos`,
+      tom.token,
+      memoryBody(memoryId, { visibility: "private" }),
+    );
+    const photo = await uploaded(tom, { memoryId });
+    const seenBy = async (who: { token: string }) =>
+      DiaryListSchema.parse(await (await call("GET", `${base}/diario`, who.token)).json());
+    expect((await seenBy(ana)).entries).toEqual([]);
+    expect((await seenBy(tom)).entries).toHaveLength(1);
+    for (const path of ["imagen", "miniatura"]) {
+      expect((await call("GET", `${base}/fotos/${photo.id}/${path}`, ana.token)).status).toBe(404);
+      expect((await call("GET", `${base}/fotos/${photo.id}/${path}`, tom.token)).status).toBe(200);
+    }
+    expect(
+      (await call("PATCH", `${base}/recuerdos/${memoryId}`, ana.token, { note: "x" })).status,
+    ).toBe(404);
+    const patched = await call("PATCH", `${base}/recuerdos/${memoryId}`, tom.token, {
+      visibility: "group",
+    });
+    expect(patched.status).toBe(200);
+    expect((await seenBy(ana)).entries).toHaveLength(1);
+  });
+
+  it("medios-por-parada agrupa por parada y borrar el recuerdo borra sus fotos (filas y R2)", async () => {
+    const { call, base, tom, ana, stopId, uploaded, storage, photoRepository } = await setup();
+    const memoryId = newId();
+    await call("POST", `${base}/recuerdos`, tom.token, memoryBody(memoryId));
+    const inMemory = await uploaded(tom, { memoryId });
+    const loose = await uploaded(tom);
+    const grouped = StopMediaListSchema.parse(
+      await (await call("GET", `${base}/medios-por-parada`, ana.token)).json(),
+    );
+    expect(grouped.stops).toHaveLength(1);
+    expect(grouped.stops[0]?.stopId).toBe(stopId);
+    expect(grouped.stops[0]?.photos.map((p) => p.id).sort()).toEqual(
+      [inMemory.id, loose.id].sort(),
+    );
+
+    expect((await call("DELETE", `${base}/recuerdos/${memoryId}`, tom.token)).status).toBe(204);
+    expect(await photoRepository.find(inMemory.id)).toBeNull();
+    expect(await photoRepository.find(loose.id)).not.toBeNull();
+    expect(storage.keys()).toHaveLength(2);
+    expect((await call("DELETE", `${base}/recuerdos/${memoryId}`, tom.token)).status).toBe(404);
   });
 });

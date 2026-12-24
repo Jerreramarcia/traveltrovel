@@ -1,0 +1,48 @@
+import type { PlanMediaRepository } from "../application/plan-media-repository.js";
+import type { PlanMedia } from "../domain/plan-media.js";
+
+export class InMemoryPlanMediaRepository implements PlanMediaRepository {
+  private readonly items = new Map<string, PlanMedia>();
+
+  insertMany(items: PlanMedia[]): Promise<void> {
+    const ids = new Set<string>();
+    for (const item of items) {
+      if (this.items.has(item.id) || ids.has(item.id)) {
+        return Promise.reject(new Error("Ya hay un medio de plan con ese id"));
+      }
+      ids.add(item.id);
+    }
+    for (const item of items) this.items.set(item.id, { ...item });
+    return Promise.resolve();
+  }
+
+  find(id: string): Promise<PlanMedia | null> {
+    const found = this.items.get(id);
+    return Promise.resolve(found ? { ...found } : null);
+  }
+
+  listForPlan(planId: string, version: number): Promise<PlanMedia[]> {
+    return Promise.resolve(
+      [...this.items.values()]
+        .filter((m) => m.planId === planId && m.version === version)
+        .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+        .map((m) => ({ ...m })),
+    );
+  }
+
+  deleteVersion(planId: string, version: number): Promise<void> {
+    for (const [id, m] of this.items) {
+      if (m.planId === planId && m.version === version) this.items.delete(id);
+    }
+    return Promise.resolve();
+  }
+
+  deletePlan(planId: string): Promise<void> {
+    for (const [id, m] of this.items) if (m.planId === planId) this.items.delete(id);
+    return Promise.resolve();
+  }
+
+  totalBytes(): Promise<number> {
+    return Promise.resolve([...this.items.values()].reduce((sum, m) => sum + m.size, 0));
+  }
+}

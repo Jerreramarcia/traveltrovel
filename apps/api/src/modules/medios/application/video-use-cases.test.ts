@@ -99,19 +99,6 @@ describe("createVideo (paso 1)", () => {
     expect(storage.keys()).toHaveLength(1);
   });
 
-  it("memoryId se rechaza hasta que existan los recuerdos (400)", async () => {
-    const { deps, tom } = setupMedios();
-    await expect(
-      createVideo(
-        deps,
-        tom,
-        TRIP_ID,
-        videoInput({ memoryId: "60000000-0000-4000-8000-000000000001" }),
-        videoFiles().poster,
-      ),
-    ).rejects.toMatchObject({ code: "INVALID_REQUEST" });
-  });
-
   it("borra las pendientes del viaje de más de 24 h (fila y portada) al empezar otra subida", async () => {
     const { deps, tom, ana, storage, videos, clock } = setupMedios();
     const stale = videoInput();
@@ -253,6 +240,18 @@ describe("uploadVideoFile (paso 2)", () => {
       {
         status: 403,
       },
+    );
+  });
+
+  it("Solo ver recibe 403 también con un id que no existe: no se entera de si existe", async () => {
+    const { deps, vera, files, input } = await pending();
+    const unknown = videoInput().id;
+    const denied = { code: "FORBIDDEN", status: 403 };
+    await expect(uploadVideoFile(deps, vera, TRIP_ID, input.id, files.video)).rejects.toMatchObject(
+      denied,
+    );
+    await expect(uploadVideoFile(deps, vera, TRIP_ID, unknown, files.video)).rejects.toMatchObject(
+      denied,
     );
   });
 

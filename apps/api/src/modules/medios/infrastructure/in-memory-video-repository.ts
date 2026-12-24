@@ -25,6 +25,15 @@ export class InMemoryVideoRepository implements VideoRepository {
     return Promise.resolve(true);
   }
 
+  listByTrip(tripId: string): Promise<Video[]> {
+    return Promise.resolve(
+      [...this.videos.values()]
+        .filter((v) => v.tripId === tripId)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+        .map((v) => ({ ...v })),
+    );
+  }
+
   listStalePending(tripId: string, before: Date): Promise<Video[]> {
     return Promise.resolve(
       [...this.videos.values()]

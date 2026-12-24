@@ -42,6 +42,8 @@ import {
   registerMediosRoutes,
   type PhotoRepository,
   type PhotoTripMembers,
+  type MemoryRepository,
+  type PlanMediaRepository,
   type VideoRepository,
 } from "./modules/medios/index.js";
 import {
@@ -90,6 +92,8 @@ export type AppDeps = {
   bookingRepository: BookingRepository;
   photoRepository: PhotoRepository;
   videoRepository: VideoRepository;
+  memoryRepository: MemoryRepository;
+  planMediaRepository: PlanMediaRepository;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
   tripExpenses?: TripExpenses;
   /** Reloj en ms; solo lo sustituyen los tests. */
@@ -188,6 +192,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   const mediosCleanup = createMediosCleanup({
     repo: deps.photoRepository,
     videos: deps.videoRepository,
+    memories: deps.memoryRepository,
     storage,
   });
   registerViajesRoutes(app, {
@@ -306,6 +311,8 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   registerMediosRoutes(app, {
     repo: deps.photoRepository,
     videos: deps.videoRepository,
+    memories: deps.memoryRepository,
+    planMedia: deps.planMediaRepository,
     members: photoTripMembers,
     storage,
     cleanup: mediosCleanup,
