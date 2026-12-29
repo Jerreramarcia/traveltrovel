@@ -137,6 +137,57 @@ describe("withDeleteRetry", () => {
     expect(inner.keys()).toEqual([]);
   });
 
+  it("un borrado por prefijo que falla se reintenta y, si sigue fallando, apunta el prefijo y no lanza", async () => {
+    const inner = new InMemoryFileStorage();
+    let calls = 0;
+    const storage: FileStorage = {
+      put: (key, body, m) => inner.put(key, body, m),
+      get: (key, range) => inner.get(key, range),
+      copy: (from, to) => inner.copy(from, to),
+      delete: (key) => inner.delete(key),
+      deletePrefix: async (prefix) => {
+        calls += 1;
+        if (calls <= 1) throw new Error("R2 caído");
+        await inner.deletePrefix(prefix);
+      },
+    };
+    await inner.put("plans/p/1/a", bytes, meta);
+    const pending = memoryPending();
+    await withDeleteRetry(storage, { pending, ...noWait }).deletePrefix("plans/p/1/");
+    expect(calls).toBe(2);
+    expect(inner.keys()).toEqual([]);
+    expect(pending.keys).toEqual([]);
+
+    calls = -99;
+    await inner.put("plans/p/2/a", bytes, meta);
+    await withDeleteRetry(storage, { pending, ...noWait }).deletePrefix("plans/p/2/");
+    expect(calls).toBe(-96);
+    expect(pending.keys).toEqual(["plans/p/2/"]);
+  });
+
+  it("el barrido borra los prefijos apuntados como prefijos", async () => {
+    const { storage, inner } = flaky({ keys: new Set() });
+    await inner.put("plans/p/1/a", bytes, meta);
+    await inner.put("plans/p/1/a-thumb", bytes, meta);
+    await inner.put("suelta", bytes, meta);
+    const pending = memoryPending();
+    await pending.add("plans/p/1/");
+    await withDeleteRetry(storage, { pending, ...noWait }).delete("suelta");
+    expect(inner.keys()).toEqual([]);
+    expect(pending.keys).toEqual([]);
+  });
+
+  it("sin dónde apuntar, un borrado por prefijo que sigue fallando lanza", async () => {
+    const { storage } = flaky({ times: 0 });
+    const failing: FileStorage = {
+      ...storage,
+      deletePrefix: () => Promise.reject(new Error("R2 caído")),
+    };
+    await expect(withDeleteRetry(failing, noWait).deletePrefix("plans/p/")).rejects.toThrow(
+      "R2 caído",
+    );
+  });
+
   it("el resto de operaciones pasan tal cual", async () => {
     const { storage, inner } = flaky({ keys: new Set() });
     const wrapped = withDeleteRetry(storage, noWait);

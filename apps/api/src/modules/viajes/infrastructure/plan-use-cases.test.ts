@@ -199,5 +199,12 @@ describe("createTripFromPlan", () => {
       [2, "Parada 3"],
     ]);
     expect(await membership.roleOf(tripId, ANA)).toBe("organizer");
+    // Ids v7 con el reloj del caso de uso, como el resto de ids nuevos de la API.
+    const v7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    const stamp = NOW.getTime().toString(16).padStart(12, "0");
+    for (const id of [tripId, ...(await repo.getStops(tripId)).map((s) => s.id)]) {
+      expect(id).toMatch(v7);
+      expect(id.replace("-", "").slice(0, 12)).toBe(stamp);
+    }
   });
 });

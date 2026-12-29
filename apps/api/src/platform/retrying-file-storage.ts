@@ -14,13 +14,16 @@ export type DeleteRetryOptions = {
   sleep?: (ms: number) => Promise<void>;
 };
 
+/** Los prefijos (`plans/<plan>/`, `trips/<viaje>/photos/`…) acaban en `/`; las claves, nunca. */
+const isPrefix = (key: string) => key.endsWith("/");
+
 const wait = (ms: number) =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
   });
 
 /**
- * `FileStorage` cuyo `delete` aguanta un fallo pasajero de R2: al principio barre las claves
+ * `FileStorage` cuyo `delete` (y `deletePrefix`) aguanta un fallo pasajero de R2: al principio barre las claves
  * apuntadas de borrados anteriores (sin cron: lo hace el siguiente borrado), reintenta 3 veces con
  * espera corta y, si sigue fallando, apunta la clave para el próximo barrido. La fila del dato ya se
  * borró antes (primero la fila, luego el fichero), así que apuntarla es lo único que falta; si ni
@@ -37,7 +40,8 @@ export function withDeleteRetry(
     try {
       for (const key of await pending.take(sweepLimit)) {
         try {
-          await storage.delete(key);
+          // Una clave que acaba en `/` es un prefijo apuntado por `deletePrefix`.
+          await (isPrefix(key) ? storage.deletePrefix(key) : storage.delete(key));
           await pending.remove(key);
         } catch {
           // Sigue sin poder borrarse: se queda apuntada para el próximo barrido.
@@ -48,29 +52,32 @@ export function withDeleteRetry(
     }
   }
 
+  /** Reintenta `remove` y, si sigue fallando, apunta `key` (una clave o un prefijo). */
+  async function withRetry(key: string, remove: () => Promise<void>): Promise<void> {
+    await sweep();
+    let failure: unknown;
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+      try {
+        await remove();
+        return;
+      } catch (error) {
+        failure = error;
+        if (attempt < ATTEMPTS) await sleep(BASE_WAIT_MS * attempt);
+      }
+    }
+    if (!pending) throw failure;
+    try {
+      await pending.add(key);
+    } catch {
+      throw failure;
+    }
+  }
+
   return {
     put: (key, body, meta) => storage.put(key, body, meta),
     get: (key, range) => storage.get(key, range),
     copy: (fromKey, toKey) => storage.copy(fromKey, toKey),
-    deletePrefix: (prefix) => storage.deletePrefix(prefix),
-    async delete(key) {
-      await sweep();
-      let failure: unknown;
-      for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
-        try {
-          await storage.delete(key);
-          return;
-        } catch (error) {
-          failure = error;
-          if (attempt < ATTEMPTS) await sleep(BASE_WAIT_MS * attempt);
-        }
-      }
-      if (!pending) throw failure;
-      try {
-        await pending.add(key);
-      } catch {
-        throw failure;
-      }
-    },
+    deletePrefix: (prefix) => withRetry(prefix, () => storage.deletePrefix(prefix)),
+    delete: (key) => withRetry(key, () => storage.delete(key)),
   };
 }

@@ -8,6 +8,7 @@ import {
   videoInput,
 } from "../testing/use-case-setup.js";
 import { createMediosCleanup, handleAccountDeleted } from "./cleanup.js";
+import type { MemoryRepository } from "./memory-repository.js";
 import { createMemory } from "./memory-use-cases.js";
 import { listPhotos, uploadPhoto } from "./photo-use-cases.js";
 
@@ -108,5 +109,42 @@ describe("handleAccountDeleted", () => {
     expect(await repo.find(anas.id)).not.toBeNull();
     // Solo quedan los ficheros de las dos fotos que siguen.
     expect(storage.keys()).toHaveLength(4);
+  });
+
+  it("si un recuerdo private no se puede borrar, sigue con los demás, olvida la cuenta igual y avisa del fallo", async () => {
+    const { deps, tom, repo, videos, memories, storage } = setupMedios();
+    const memory = (id: string, visibility: "group" | "private") => ({
+      id,
+      note: "x",
+      dayNumber: 1,
+      stopId: null,
+      visibility,
+    });
+    const BROKEN = "60000000-0000-4000-8000-0000000000b1";
+    const OTHER = "60000000-0000-4000-8000-0000000000b2";
+    const GROUP = "60000000-0000-4000-8000-0000000000b3";
+    await createMemory(deps, tom, TRIP_ID, memory(BROKEN, "private"));
+    await createMemory(deps, tom, TRIP_ID, memory(OTHER, "private"));
+    await createMemory(deps, tom, TRIP_ID, memory(GROUP, "group"));
+    const kept = await uploadPhoto(deps, tom, TRIP_ID, photoInput({ memoryId: GROUP }), files(1));
+    const failing: MemoryRepository = {
+      insert: (m) => memories.insert(m),
+      find: (id) => memories.find(id),
+      update: (id, changes, at) => memories.update(id, changes, at),
+      delete: (id) =>
+        id === BROKEN ? Promise.reject(new Error("base caída")) : memories.delete(id),
+      listByTrip: (tripId) => memories.listByTrip(tripId),
+      listByAuthor: (profileId) => memories.listByAuthor(profileId),
+      forgetProfile: (profileId) => memories.forgetProfile(profileId),
+      deleteTripData: (tripId) => memories.deleteTripData(tripId),
+    };
+
+    await expect(
+      handleAccountDeleted({ repo, videos, memories: failing, storage }, { profileId: tom }),
+    ).rejects.toThrow("base caída");
+
+    expect(await memories.find(OTHER)).toBeNull();
+    expect((await memories.find(GROUP))?.authorProfileId).toBeNull();
+    expect((await repo.find(kept.id))?.uploadedBy).toBeNull();
   });
 });

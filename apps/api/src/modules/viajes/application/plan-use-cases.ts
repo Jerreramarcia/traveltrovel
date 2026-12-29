@@ -1,4 +1,5 @@
 import { DomainError, addDays, daysBetween, type Currency } from "@app/shared";
+import { uuidv7 } from "../../../platform/uuid.js";
 import {
   validateTripDates,
   type Stop,
@@ -25,8 +26,9 @@ export type PlanDayToCopy = { stops: NewStopFromPlan[] };
 
 const doesNotFit = () => new DomainError("PLAN_DOES_NOT_FIT", "El plan no cabe desde ese día", 422);
 
+// Ids v7 con el reloj del caso de uso, como el resto de ids nuevos de la API: ordenan por fecha.
 const stopOf = (tripId: string, input: NewStopFromPlan, dayNumber: number, at: Date): Stop => ({
-  id: crypto.randomUUID(),
+  id: uuidv7(at.getTime()),
   tripId,
   dayNumber,
   position: 0,
@@ -106,7 +108,7 @@ export async function createTripFromPlan(
   validateTripDates(input.startDate, endDate);
   const at = deps.now();
   const trip: Trip = {
-    id: crypto.randomUUID(),
+    id: uuidv7(at.getTime()),
     ownerProfileId: profileId,
     name: input.name,
     destination: input.destination,

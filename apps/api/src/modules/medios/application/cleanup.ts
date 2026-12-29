@@ -53,10 +53,21 @@ export async function handleAccountDeleted(
   event: Pick<AccountDeletedEvent, "profileId">,
 ): Promise<void> {
   // Los recuerdos private no son del grupo: se van con sus fotos y vídeos (filas y luego ficheros).
-  for (const memory of await deps.memories.listByAuthor(event.profileId)) {
-    if (memory.visibility === "private") await removeMemoryWithMedia(deps, memory);
+  // Uno que falla no frena a los demás ni deja la cuenta sin olvidar: el fallo sale al final.
+  let failure: { error: unknown } | null = null;
+  try {
+    for (const memory of await deps.memories.listByAuthor(event.profileId)) {
+      if (memory.visibility !== "private") continue;
+      try {
+        await removeMemoryWithMedia(deps, memory);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+  } finally {
+    await deps.repo.forgetProfile(event.profileId);
+    await deps.videos.forgetProfile(event.profileId);
+    await deps.memories.forgetProfile(event.profileId);
   }
-  await deps.repo.forgetProfile(event.profileId);
-  await deps.videos.forgetProfile(event.profileId);
-  await deps.memories.forgetProfile(event.profileId);
+  if (failure) throw failure.error;
 }
