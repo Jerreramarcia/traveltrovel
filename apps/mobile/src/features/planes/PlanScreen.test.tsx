@@ -93,6 +93,16 @@ describe("PlanScreen", () => {
     expect(marker().props.accessibilityState).toMatchObject({ selected: false });
   });
 
+  it("sin red, guardar dice que necesita conexión", async () => {
+    installFakeApi({ [`GET /v1/planes/${planId(1)}`]: () => reply(200, planDetailFixture()) });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    await screen.findByText("Lisboa a pie, 1 día");
+    await setNetwork({ online: false });
+    await fireEvent.press(marker());
+    expect(await screen.findByText("Necesita conexión")).toBeTruthy();
+    expect(screen.queryByText(/No hemos podido/)).toBeNull();
+  });
+
   it("un tramo con nota la pinta", async () => {
     const plan = planDetailFixture();
     const first = plan.itinerary[0]?.stops[0];

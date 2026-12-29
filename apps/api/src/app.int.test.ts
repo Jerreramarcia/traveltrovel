@@ -1865,6 +1865,7 @@ describe("the app on one connection per request (max: 1)", () => {
     );
     const withAlone = stopsOf((await ok("GET", `/v1/viajes/${used.tripId}`, ana.token)).json());
     expect(withAlone.map((s) => s.travelNote)).toEqual(["Autobús 205", null, null]);
+    expect(withAlone.at(-1)?.notes).not.toContain("Después:");
 
     // Criterio 11: borrar la foto del viaje que hace de portada no rompe el plan publicado, ni
     // borrar el viaje entero: la imagen y la miniatura de la portada siguen saliendo (200).

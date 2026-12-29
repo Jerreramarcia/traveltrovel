@@ -326,6 +326,9 @@ describe("«Añadir a mi día»", () => {
       await (await call("GET", `/v1/viajes/${t.id}`, ana.token)).json(),
     );
     expect(noted.days[0]?.stops[0]?.travelNote).toBeNull();
+    // Ni la línea de cómo seguir a la siguiente, que también es de la secuencia.
+    expect(noted.days[0]?.stops[0]?.notes).not.toContain("Después:");
+    expect(noted.days[0]?.stops[0]?.notes).toContain(first?.whatToDo);
     expect(PlanSchema.parse(await (await call("GET", `/v1/planes/${plan.id}`)).json()).uses).toBe(
       0,
     );

@@ -21,7 +21,7 @@ import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "rea
 import { useToast } from "../../lib/toast";
 import { useGoBack } from "../../navigation/useGoBack";
 import { MediaCarousel } from "../medios";
-import { NeedsNetwork, useIsOnline } from "../sinconexion";
+import { getNetwork, NeedsNetwork, useIsOnline } from "../sinconexion";
 import { StateScreen } from "../sistema";
 import { openInMaps } from "../viajes";
 import type { PlanDetail, PlanStop } from "./api";
@@ -158,7 +158,9 @@ function Details({
         },
       });
     } catch {
-      toast.show({ message: t("planes.stop.saveError") });
+      toast.show({
+        message: t(getNetwork().online ? "planes.stop.saveError" : "sinconexion.needsNetwork"),
+      });
     } finally {
       saving.current = false;
     }

@@ -25,8 +25,6 @@ appId: com.jerreramarcia.viajes
 - scrollUntilVisible:
     element: "Día 3 · .*"
 # Guardar pide cuenta, y al entrar se guarda lo que se pidió
-- scrollUntilVisible:
-    element: "Itinerario"
 - tapOn: "Guardar"
 - assertVisible: "Crea tu cuenta para guardarlo"
 - tapOn: "Ya tengo cuenta"

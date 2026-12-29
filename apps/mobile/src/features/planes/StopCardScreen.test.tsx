@@ -161,6 +161,27 @@ describe("StopCardScreen (de un plan)", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/guardados?pestana=listas");
   });
 
+  it("sin red, guardar la parada dice que necesita conexión", async () => {
+    serve();
+    await renderApp(
+      <StopCardScreen
+        planId={planId(1)}
+        stopId={stopId(1)}
+        onSaveStop={() => Promise.reject(new Error("sin red"))}
+      />,
+      { signedIn: true },
+    );
+    const save = await screen.findByRole("button", { name: "Guardar parada" });
+    await setNetwork({ online: false });
+    // El pie ya lo dice bajo «Abrir en Mapas»; el aviso lo repite.
+    expect(await screen.findAllByText("Necesita conexión")).toHaveLength(1);
+    await fireEvent.press(save);
+    await waitFor(() => {
+      expect(screen.getAllByText("Necesita conexión")).toHaveLength(2);
+    });
+    expect(screen.queryByText(/No hemos podido guardarla/)).toBeNull();
+  });
+
   it("la nota del tramo anterior sale en «Cómo llegar»", async () => {
     const plan = planDetailFixture();
     const first = plan.itinerary[0]?.stops[0];

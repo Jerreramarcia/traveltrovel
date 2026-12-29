@@ -17,6 +17,7 @@ import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "rea
 import { useToast } from "../../lib/toast";
 import { useGoBack } from "../../navigation/useGoBack";
 import { MediaCarousel, MediaTile } from "../medios";
+import { getNetwork } from "../sinconexion";
 import type { PlanDay, PlanDetail, PlanStop } from "./api";
 import { Avatar, ExcursionBox, Fact, Include, StatTile, useAccountAction } from "./planParts";
 import { FeatureAction } from "./review/FeatureAction";
@@ -75,7 +76,8 @@ function useToggleSave(plan: PlanDetail, onSetSaved: SetSaved) {
         });
       }
     } catch {
-      toast.show({ message: t(save ? "planes.plan.saveError" : "planes.plan.unsaveError") });
+      const failed = save ? "planes.plan.saveError" : "planes.plan.unsaveError";
+      toast.show({ message: t(getNetwork().online ? failed : "sinconexion.needsNetwork") });
     } finally {
       busy.current = false;
     }
