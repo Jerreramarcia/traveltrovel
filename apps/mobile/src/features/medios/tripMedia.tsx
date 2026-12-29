@@ -31,7 +31,10 @@ export function photoItem(photo: Photo, headers: Headers): ViewerMedia {
 }
 
 /** Un vídeo del viaje para el carrusel y el visor. */
-export function videoItem(video: TripVideo, headers: Headers): ViewerMedia {
+export function videoItem(
+  video: Pick<TripVideo, "id" | "tripId" | "durationSeconds">,
+  headers: Headers,
+): ViewerMedia {
   const poster = { uri: videoPosterUri(video.tripId, video.id), headers };
   return {
     id: video.id,

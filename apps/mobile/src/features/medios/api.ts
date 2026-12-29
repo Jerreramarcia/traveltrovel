@@ -188,6 +188,38 @@ export const createVideoRecord = async (tripId: string, video: VideoRecordInput)
   );
 };
 
+const VIDEO = "/v1/viajes/{tripId}/videos/{videoId}";
+
+export type VideoList = Json<paths[typeof VIDEOS]["get"]["responses"][200]>;
+export type Video = VideoList["videos"][number];
+
+const videoParams = (tripId: string, videoId: string) => ({
+  params: { path: { tripId, videoId } },
+});
+
+/** Una página de los vídeos listos del viaje (el mismo orden que las fotos). */
+export const listVideos = async (tripId: string, cursor: string | null) =>
+  await guarded(
+    async () =>
+      await getApiClient().GET(VIDEOS, {
+        params: {
+          path: { tripId },
+          query: { limit: PAGE_LIMIT, ...(cursor === null ? {} : { cursor }) },
+        },
+      }),
+  );
+
+/** Recoloca un vídeo (día y parada). */
+export const updateVideo = async (tripId: string, videoId: string, body: PhotoPlacement) =>
+  await guarded(
+    async () => await getApiClient().PATCH(VIDEO, { ...videoParams(tripId, videoId), body }),
+  );
+
+export const deleteVideo = async (tripId: string, videoId: string) =>
+  await guarded<undefined>(
+    async () => await getApiClient().DELETE(VIDEO, videoParams(tripId, videoId)),
+  );
+
 /** Dirección (sin la base) del paso 2 de un vídeo: el fichero, con `PUT`. */
 export const videoFilePath = (tripId: string, videoId: string) =>
   `/v1/viajes/${encodeURIComponent(tripId)}/videos/${encodeURIComponent(videoId)}/video`;

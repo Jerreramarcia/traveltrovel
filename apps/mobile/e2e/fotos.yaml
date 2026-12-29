@@ -30,8 +30,8 @@ appId: com.jerreramarcia.viajes
 - scrollUntilVisible:
     element: "Fotos del viaje"
 - tapOn: "Fotos del viaje"
-# Álbum: con fotos sale el resumen por día; sin ellas, el estado vacío
-- assertVisible: "Añadir fotos"
+# Álbum: con fotos, un grupo por día; sin ellas, el estado vacío
+- assertVisible: "Añadir"
 - runFlow:
     when:
       visible: "Aún no hay fotos"
@@ -47,7 +47,7 @@ appId: com.jerreramarcia.viajes
       - assertVisible: "Foto de .*"
       - tapOn: "Cerrar"
 # Elegir fotos: la pantalla enseña la cuadrícula o el botón para abrir la galería
-- tapOn: "Añadir fotos"
+- tapOn: "Añadir"
 - assertVisible: "Elegir fotos"
 - tapOn: "Volver"
-- assertVisible: "Añadir fotos"
+- assertVisible: "Añadir"

@@ -126,6 +126,7 @@ function serveOnline() {
     [`GET ${base}/tipos`]: () =>
       reply(200, { currency: "EUR", date: dayFromToday(0), rates: { JPY: "0.006" } }),
     [`GET ${base}/fotos`]: () => reply(200, { photos: [PHOTO], nextCursor: null }),
+    [`GET ${base}/videos`]: () => reply(200, { videos: [], nextCursor: null }),
   });
 }
 

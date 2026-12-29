@@ -21,7 +21,8 @@ import { buildAlbum } from "./album";
 import { type Photo, photoUri } from "./api";
 import { MediaViewer } from "./MediaViewer";
 import { canEditPhoto } from "./roles";
-import { useDeletePhoto, usePhotos } from "./usePhotos";
+import { usePhotos } from "./usePhotos";
+import { useDeleteMedia } from "./useTripMedia";
 
 const ON_DARK_SOFT = "rgba(255,255,255,.14)";
 
@@ -83,7 +84,7 @@ function Pager({
   const { t } = useTranslation();
   const router = useRouter();
   const { session } = useSession();
-  const remove = useDeletePhoto(trip.id);
+  const remove = useDeleteMedia(trip.id);
   const [index, setIndex] = useState(start);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -102,7 +103,7 @@ function Pager({
   const confirmDelete = async () => {
     setBusy(true);
     setFailed(false);
-    const gone = await remove(current.id);
+    const gone = await remove({ id: current.id, kind: "photo" });
     setBusy(false);
     if (gone) onClose();
     else setFailed(true);

@@ -1,17 +1,16 @@
-import { type InfiniteData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect } from "react";
+import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
 import { downloadWithSession, fileCache, type OfflineTripPrefetch } from "../sinconexion";
 import { ApiFailure } from "../viajes";
 import {
-  deletePhoto,
   type Photo,
   type PhotoList,
-  type PhotoPlacement,
   listPhotos,
+  listVideos,
   photoUri,
-  updatePhoto,
+  type VideoList,
 } from "./api";
 
 /** Clave de la caché del álbum de un viaje. */
@@ -26,6 +25,11 @@ function unwrap<T>(result: ApiResult<T>): T {
   if (!result.ok) throw new ApiFailure(result);
   return result.data;
 }
+
+export const videosPage =
+  (tripId: string) =>
+  async ({ pageParam }: { pageParam: string | null }): Promise<VideoList> =>
+    unwrap(await listVideos(tripId, pageParam));
 
 /** Clave de la miniatura de una foto en la caché del móvil (como en R2). */
 export const photoThumbKey = (tripId: string, photoId: string) =>
@@ -77,42 +81,23 @@ export const prefetchPhotosForOffline: OfflineTripPrefetch = async (
     pages: MAX_PAGES,
     staleTime: 0,
   });
-  if (!wifi) return;
-  for (const photo of album.pages.flatMap((page) => page.photos)) {
-    await fileCache.get(
-      profileId,
-      photoThumbKey(tripId, photo.id),
-      downloadWithSession(profileId, photoUri(tripId, photo.id, "thumb")),
-    );
+  if (wifi) {
+    for (const photo of album.pages.flatMap((page) => page.photos)) {
+      await fileCache.get(
+        profileId,
+        photoThumbKey(tripId, photo.id),
+        downloadWithSession(profileId, photoUri(tripId, photo.id, "thumb")),
+      );
+    }
   }
+  // Los vídeos, solo su lista (ni portadas ni ficheros); al final, para que un fallo suyo no
+  // deje sin miniaturas.
+  await queryClient.infiniteQuery({
+    queryKey: videosKey(tripId),
+    queryFn: videosPage(tripId),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last: VideoList) => last.nextCursor,
+    pages: MAX_PAGES,
+    staleTime: 0,
+  });
 };
-
-/** Recoloca una foto y recarga el álbum. */
-export function useMovePhoto(tripId: string) {
-  const queryClient = useQueryClient();
-  return useCallback(
-    async (photoId: string, placement: PhotoPlacement) => {
-      const result = await updatePhoto(tripId, photoId, placement);
-      if (result.ok) await queryClient.invalidateQueries({ queryKey: photosKey(tripId) });
-      return result;
-    },
-    [queryClient, tripId],
-  );
-}
-
-/**
- * Borra una foto y pide de nuevo el álbum sin esperarlo (el visor se cierra antes de que la foto
- * desaparezca de la lista). Si ya no estaba, cuenta como borrada.
- */
-export function useDeletePhoto(tripId: string) {
-  const queryClient = useQueryClient();
-  return useCallback(
-    async (photoId: string) => {
-      const result = await deletePhoto(tripId, photoId);
-      const gone = result.ok || result.status === 404;
-      if (gone) void queryClient.invalidateQueries({ queryKey: photosKey(tripId) });
-      return gone;
-    },
-    [queryClient, tripId],
-  );
-}

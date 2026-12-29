@@ -70,6 +70,9 @@ function fixturePhotos(trip: Trip, now: Date): Photo[] {
   add(2, kiyomizu, 5);
   add(2, null, 4);
   add(null, null, 3);
+  // Una tuya del segundo día es de un recuerdo «Solo tú» (boceto FotosViaje).
+  const secret = photos.find((photo) => photo.dayNumber === 2 && photo.mine);
+  if (secret !== undefined) secret.private = true;
   // La última, de alguien que ya no tiene cuenta.
   const last = photos[photos.length - 1];
   if (last !== undefined) {
@@ -116,7 +119,8 @@ export function registerMedios({
             ready: true,
             dayNumber: 1,
             stopId: KIOTO_DAY1_STOP_IDS[1],
-            takenAt: null,
+            // Entre las primeras fotos del día, como en el boceto FotosViaje.
+            takenAt: `${addDays(kioto.startDate, 0)}T09:30`,
             durationSeconds: 24,
             width: 1280,
             height: 720,
@@ -232,6 +236,14 @@ export function registerMedios({
       video.dayNumber = typeof body["dayNumber"] === "number" ? body["dayNumber"] : null;
       video.stopId = text(body["stopId"]);
       return reply(200, video);
+    }),
+  );
+  route("DELETE /v1/viajes/:tripId/videos/:videoId", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const at = videos.findIndex((v) => v.tripId === trip.id && v.id === params["videoId"]);
+      if (at === -1) return fail(404, "NOT_FOUND");
+      videos.splice(at, 1);
+      return reply(204);
     }),
   );
   route("GET /v1/viajes/:tripId/fotos", ({ params }) =>

@@ -811,6 +811,8 @@ describe("maqueta", () => {
       new Request(`${BASE}${kioto}/fotos`, { method: "POST", body: form }),
     );
     expect(await created.json()).toMatchObject({ private: true });
+    expect((await call(fetch, "DELETE", path)).status).toBe(204);
+    expect((await list()).videos).toEqual([]);
   });
 
   it("el arranque registra la cadena centinela", () => {

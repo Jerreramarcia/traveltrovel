@@ -1,7 +1,7 @@
 import "./imageCache";
 export { PhotosEntry } from "./PhotosEntry";
 export { PhotosCacheReset } from "./PhotosCacheReset";
-export { PhotosScreen } from "./PhotosScreen";
+export { AlbumScreen } from "./AlbumScreen";
 export { PickPhotosScreen } from "./PickPhotosScreen";
 export { PhotoViewerScreen } from "./PhotoViewerScreen";
 export { setPickedPhotos } from "./pickedPhotos";
@@ -42,6 +42,7 @@ export { DiaryScreen } from "./DiaryScreen";
 export { uploadDraftPhoto, type DraftPhotoInput } from "./api";
 export { type MemoryInput } from "./memories";
 export { videosKey } from "./usePhotos";
+export { type TripMedia, useDeleteMedia, useMoveMedia, useTripMedia } from "./useTripMedia";
 export {
   cancelAll,
   enqueueUploads,

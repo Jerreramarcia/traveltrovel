@@ -22,6 +22,7 @@ import { MediaCarousel } from "./MediaCarousel";
 import { type DiaryEntry, useDiary } from "./memories";
 import { canUploadPhotos } from "./roles";
 import { photoItem, useByline, useMediaHeaders, useMediaViewer, videoItem } from "./tripMedia";
+import { photoMedia, type TripMedia, videoMedia } from "./useTripMedia";
 import { VideoPlayer } from "./VideoPlayer";
 
 // Medidas del boceto DiarioViaje: la foto de cada recuerdo y el círculo de su autor.
@@ -143,7 +144,7 @@ function Diary({
             </NativeText>
             {group.entries.map(({ entry, time }) => (
               <Entry
-                key={entry.memory?.id ?? mediaId(entry.media[0]) ?? entry.at}
+                key={entry.memory?.id ?? mediaOf(entry)[0]?.id ?? entry.at}
                 trip={trip}
                 entry={entry}
                 time={time}
@@ -158,14 +159,15 @@ function Diary({
   );
 }
 
-const mediaId = (media: DiaryEntry["media"][number] | undefined) =>
-  media === undefined ? undefined : media.kind === "photo" ? media.photo.id : media.video.id;
+/** Los medios de una entrada con la forma común de la colección del viaje. */
+const mediaOf = (entry: DiaryEntry): TripMedia[] =>
+  entry.media.map((media) =>
+    media.kind === "photo" ? photoMedia(media.photo) : videoMedia(media.video),
+  );
 
 /** `16:02`: la hora de la cámara del primer medio o, sin ella, la de la subida en el destino. */
 function timeOf(entry: DiaryEntry, timeZone: string): string {
-  const first = entry.media[0];
-  const takenAt =
-    first === undefined ? null : first.kind === "photo" ? first.photo.takenAt : first.video.takenAt;
+  const takenAt = mediaOf(entry)[0]?.takenAt ?? null;
   return takenAt === null ? nowInZone(timeZone, new Date(entry.at)).time : takenAt.slice(11, 16);
 }
 
@@ -183,9 +185,7 @@ function Entry({
   const { t } = useTranslation();
   const headers = useMediaHeaders();
   const byline = useByline();
-  const mine =
-    entry.memory?.mine ??
-    entry.media.some((media) => (media.kind === "photo" ? media.photo.mine : media.video.mine));
+  const mine = entry.memory?.mine ?? mediaOf(entry).some((media) => media.mine);
   const name = entry.author?.name ?? null;
   const author = mine ? t("medios.diary.you") : (name ?? t("medios.diary.gone"));
   const stop = trip.days

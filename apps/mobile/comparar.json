@@ -492,9 +492,9 @@
     "sesion": true
   },
   {
-    "id": "fotos",
+    "id": "FotosViaje",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos",
-    "boceto": "Fotos.dc.html",
+    "boceto": "FotosViaje.dc.html",
     "sesion": true
   },
   {
