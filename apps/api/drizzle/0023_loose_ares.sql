@@ -1,0 +1,1 @@
+ALTER TABLE "planes"."plans" ADD COLUMN "hidden_at" timestamp with time zone;

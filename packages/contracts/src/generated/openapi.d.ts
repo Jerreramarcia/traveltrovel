@@ -9832,6 +9832,8 @@ export interface components {
             hasDraftVersion: boolean;
             /** Format: uuid */
             sourceTripId: string | null;
+            /** Format: date-time */
+            hiddenAt: string | null;
         };
         /** @enum {string} */
         PlanStatus: "draft" | "in_review" | "published" | "rejected" | "hidden";

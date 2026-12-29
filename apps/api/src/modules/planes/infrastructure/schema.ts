@@ -43,6 +43,7 @@ export const plans = planes.table(
     sourceTripId: uuid("source_trip_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("plans_slug_idx").on(t.slug),

@@ -46,6 +46,8 @@ const toPlan = (row: PlanRow): Plan => ({
   sourceTripId: row.sourceTripId,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
+  // Sin la clave si no hay fecha: un plan visible es igual que antes de guardarlo.
+  ...(row.hiddenAt === null ? {} : { hiddenAt: row.hiddenAt }),
 });
 
 const toStop = (row: StopRow): PlanStop => ({
@@ -375,6 +377,7 @@ export class DrizzlePlanRepository implements PlanRepository {
         featured: plan.featured,
         uses: plan.uses,
         updatedAt: plan.updatedAt,
+        hiddenAt: plan.hiddenAt ?? null,
       })
       .where(eq(plans.id, plan.id))
       .returning({ id: plans.id });

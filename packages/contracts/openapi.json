@@ -5741,6 +5741,13 @@
                   "null"
                 ],
                 "format": "uuid"
+              },
+              "hiddenAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
               }
             },
             "required": [
@@ -5749,7 +5756,8 @@
               "rejection",
               "publishedVersion",
               "hasDraftVersion",
-              "sourceTripId"
+              "sourceTripId",
+              "hiddenAt"
             ]
           }
         ]

@@ -162,6 +162,13 @@
       "when": 1798088540681,
       "tag": "0022_rare_goliath",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798543996589,
+      "tag": "0023_loose_ares",
+      "breakpoints": true
     }
   ]
 }

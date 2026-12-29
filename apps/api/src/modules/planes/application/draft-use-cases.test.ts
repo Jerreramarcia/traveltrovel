@@ -9,6 +9,7 @@ import {
   deleteNeverPublished,
   getDraft,
   hidePlan,
+  listMyPlans,
   reloadDraft,
   saveDraft,
   showPlan,
@@ -968,11 +969,18 @@ describe("planes publicados", () => {
     const { deps, plans, search, plan } = await published();
     const found = async () => (await search.search({ q: "publicada", limit: 5 })).ids;
     expect(await found()).toEqual([plan.id]);
-    expect(await hidePlan(deps, ANA, plan.id)).toMatchObject({ status: "hidden" });
+    const hidden = await hidePlan(deps, ANA, plan.id);
+    expect(hidden).toMatchObject({ status: "hidden" });
+    // La fecha en que se ocultó la enseña «Mis planes».
+    expect(hidden.hiddenAt).toBe(deps.now().toISOString());
+    expect((await listMyPlans(deps, ANA))[0]?.hiddenAt).toBe(hidden.hiddenAt);
     expect((await plans.findById(plan.id))?.status).toBe("hidden");
     expect(await found()).toEqual([]);
     expect(await failure(hidePlan(deps, ANA, plan.id))).toMatchObject({ status: 409 });
-    expect(await showPlan(deps, ANA, plan.id)).toMatchObject({ status: "published" });
+    expect(await showPlan(deps, ANA, plan.id)).toMatchObject({
+      status: "published",
+      hiddenAt: null,
+    });
     expect(await found()).toEqual([plan.id]);
     expect(await failure(showPlan(deps, ANA, plan.id))).toMatchObject({ status: 409 });
     expect(await failure(hidePlan(deps, TOM, plan.id))).toMatchObject({ status: 404 });

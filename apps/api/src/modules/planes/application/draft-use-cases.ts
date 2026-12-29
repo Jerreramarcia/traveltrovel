@@ -173,6 +173,7 @@ export async function myPlanOf(
     publishedVersion: plan.publishedVersion,
     hasDraftVersion,
     sourceTripId: null,
+    hiddenAt: plan.status === "hidden" ? (plan.hiddenAt?.toISOString() ?? null) : null,
   };
 }
 
@@ -658,7 +659,8 @@ export async function hidePlan(
 ): Promise<MyPlan> {
   const plan = await ownedPlan(deps, profileId, planId);
   if (plan.status !== "published") throw conflict("El plan no está publicado");
-  const next: Plan = { ...plan, status: "hidden", updatedAt: deps.now() };
+  const now = deps.now();
+  const next: Plan = { ...plan, status: "hidden", updatedAt: now, hiddenAt: now };
   await deps.plans.update(next);
   await reindexPlan(deps, planId);
   return myPlanOf(deps, next);
@@ -671,7 +673,7 @@ export async function showPlan(
 ): Promise<MyPlan> {
   const plan = await ownedPlan(deps, profileId, planId);
   if (plan.status !== "hidden") throw conflict("El plan no está oculto");
-  const next: Plan = { ...plan, status: "published", updatedAt: deps.now() };
+  const next: Plan = { ...plan, status: "published", updatedAt: deps.now(), hiddenAt: null };
   await deps.plans.update(next);
   await reindexPlan(deps, planId);
   return myPlanOf(deps, next);

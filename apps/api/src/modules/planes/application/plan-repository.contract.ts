@@ -116,7 +116,13 @@ export function describePlanRepositoryContract(
       const repo = await make();
       const { plan, versions } = buildPlan({ title: "A", city: "Lisboa" });
       await repo.insert(plan, versions);
-      const hidden = { ...plan, status: "hidden" as const, uses: 3, featured: true };
+      const hidden = {
+        ...plan,
+        status: "hidden" as const,
+        uses: 3,
+        featured: true,
+        hiddenAt: new Date("2026-11-03T10:00:00.000Z"),
+      };
       expect(await repo.update(hidden)).toBe(true);
       expect(await repo.findById(plan.id)).toEqual(hidden);
       const ghost = buildPlan({ title: "X", city: "X" }).plan;

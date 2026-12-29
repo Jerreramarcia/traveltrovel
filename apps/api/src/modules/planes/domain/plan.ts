@@ -72,6 +72,8 @@ export type Plan = {
   sourceTripId: string | null;
   createdAt: Date;
   updatedAt: Date;
+  /** Cuándo lo ocultó su autor; sin valor mientras no está oculto. */
+  hiddenAt?: Date | null;
 };
 
 /** Lo que enseña una tarjeta de plan: la versión publicada, resumida. */

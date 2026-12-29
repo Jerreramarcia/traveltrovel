@@ -211,6 +211,8 @@ export const MyPlanSchema = PlanSummarySchema.extend({
   hasDraftVersion: z.boolean(),
   // El viaje del que sale: solo en la lista de mis planes; en lo demás, null.
   sourceTripId: z.uuid().nullable(),
+  // Cuándo lo ocultó su autor; null si no está oculto.
+  hiddenAt: z.iso.datetime().nullable(),
 }).openapi("MyPlan");
 export type MyPlan = z.infer<typeof MyPlanSchema>;
 
