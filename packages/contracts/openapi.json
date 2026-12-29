@@ -5734,6 +5734,13 @@
               },
               "hasDraftVersion": {
                 "type": "boolean"
+              },
+              "sourceTripId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
               }
             },
             "required": [
@@ -5741,7 +5748,8 @@
               "draftStep",
               "rejection",
               "publishedVersion",
-              "hasDraftVersion"
+              "hasDraftVersion",
+              "sourceTripId"
             ]
           }
         ]
@@ -6154,6 +6162,21 @@
         },
         "required": [
           "tripId"
+        ]
+      },
+      "PlanDraftBudget": {
+        "type": "object",
+        "properties": {
+          "perPersonPerDayEur": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "perPersonPerDayEur"
         ]
       },
       "PlanDraftUpdate": {
@@ -13989,6 +14012,78 @@
           },
           "409": {
             "description": "El plan está en revisión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mis-planes/{planId}/borrador/presupuesto": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "planId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gasto real por persona y día del viaje, en euros (null si no se sabe)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanDraftBudget"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no puedes verlo",
             "content": {
               "application/json": {
                 "schema": {

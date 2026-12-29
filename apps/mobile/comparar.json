@@ -574,5 +574,35 @@
     "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/foto/f6c00000-0001-4000-8000-000000000004",
     "boceto": "VisorFoto.dc.html",
     "sesion": true
+  },
+  {
+    "id": "publicar-1",
+    "ruta": "/publicar",
+    "boceto": "Publicar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "publicar-2",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/detalles",
+    "boceto": "Publicar2Gratis.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "publicar-3",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/paradas",
+    "boceto": "Publicar3.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "publicar-4",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/revisar",
+    "boceto": "Publicar4.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "enviado-revision",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/enviado",
+    "boceto": "ExitoRevision.dc.html",
+    "sesion": true
   }
 ]

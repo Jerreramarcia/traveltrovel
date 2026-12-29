@@ -190,7 +190,9 @@
     "noBio": "Aún no has escrito nada sobre ti.",
     "edit": "Editar perfil",
     "settings": "Ajustes",
-    "avatarLabel": "Tu inicial"
+    "avatarLabel": "Tu inicial",
+    "createPlan": "Crear un plan",
+    "myPlans": "Mis planes publicados"
   },
   "editProfile": {
     "title": "Editar perfil",
@@ -1622,6 +1624,150 @@
       "loading": "Cargando tus viajes…",
       "loadError": "No hemos podido cargar tus viajes.",
       "error": "No hemos podido añadirlo. Inténtalo de nuevo."
+    },
+    "publish": {
+      "continue": "Continuar",
+      "toMyPlans": "Ver mis planes",
+      "notFoundTitle": "Este borrador no está disponible",
+      "notFoundBody": "Puede que ya se haya enviado o eliminado.",
+      "status": {
+        "draft": "Borrador",
+        "in_review": "En revisión",
+        "published": "Publicado",
+        "rejected": "Rechazado",
+        "hidden": "Oculto"
+      },
+      "errors": {
+        "inReview": "El plan está en revisión y no se puede cambiar.",
+        "offline": "Sin conexión. No se ha guardado.",
+        "save": "No se ha podido guardar. Vuelve a intentarlo.",
+        "notOrganizer": "Ya no organizas este viaje: no puedes publicar su plan.",
+        "tripGone": "El viaje de este plan ya no existe: no se puede enviar."
+      },
+      "trip": {
+        "step": "Paso 1 de 4 · Elegir viaje",
+        "title": "Elige el viaje que quieres publicar",
+        "subtitle": "Usamos tus fotos, ubicaciones y reservas para crear el borrador.",
+        "edit": "Editar el plan",
+        "empty": "Aún no tienes viajes con paradas que puedas publicar. Solo se publica un viaje que organizas.",
+        "takenByOther": "Otra persona ya hizo un plan con este viaje.",
+        "oldTripTitle": "¿Un viaje de hace tiempo o que no está en la app?",
+        "oldTripBody": "Añádelo con fotos, reservas o a mano.",
+        "addTrip": "Añadir viaje",
+        "whatWeUse": "QUÉ USAREMOS",
+        "used": {
+          "media": "Fotos y vídeos",
+          "places": "Ubicaciones y horarios",
+          "expenses": "Gastos del viaje"
+        },
+        "privacy": "Nunca publicamos localizadores ni datos personales de tus reservas."
+      },
+      "details": {
+        "step": "Paso 2 de 4 · Detalles y precio",
+        "title": "Convierte tu viaje en un plan",
+        "subtitle": "Hemos preparado un borrador a partir de tus ubicaciones y reservas. Tus fotos no se publican hasta que las elijas.",
+        "ready": "Borrador listo para revisar",
+        "draftStops": "{{stops}} en {{days}}",
+        "realTimes": "horarios reales",
+        "tripExpenses": "gastos del viaje",
+        "name": "Título del plan",
+        "price": "Precio",
+        "freeTitle": "Los planes gratis no generan ingresos.",
+        "freeBody": "Ganas visibilidad y reseñas, y los viajeros pueden guardarlos sin cuenta de pago. Sin enlaces de reserva ni precios reales, y sin ajuste a fechas.",
+        "showBudget": "Mostrar mi gasto real como presupuesto",
+        "budgetValue": "≈ {{amount}} € por persona y día",
+        "noExpenses": "No hay gastos apuntados en el viaje para calcularlo.",
+        "summary": "Resumen",
+        "summaryHelp": "Entre 20 y 600 caracteres.",
+        "categories": "Categorías",
+        "pace": "Ritmo",
+        "tips": "Consejos generales",
+        "tipsHelp": "Para enviar el plan hacen falta entre {{min}} y {{max}}.",
+        "tip": "Consejo {{number}}",
+        "removeTip": "Quitar consejo {{number}}",
+        "addTip": "Añadir consejo",
+        "missing": {
+          "title": "Escribe un título de al menos 4 caracteres.",
+          "summary": "Escribe un resumen de al menos 20 caracteres.",
+          "categories": "Elige al menos una categoría.",
+          "tips": "Añade al menos 3 consejos generales."
+        }
+      },
+      "stops": {
+        "step": "Paso 3 de 4 · Paradas y consejos",
+        "title": "Revisa tus paradas",
+        "subtitle": "Ordénalas, añade tu consejo y comprueba lo que se publica.",
+        "tipsAdded": "Consejos añadidos",
+        "of": "{{done}} de {{total}}",
+        "day": "Día {{day}}",
+        "tipDone": "Consejo añadido",
+        "tipMissing": "Falta tu consejo",
+        "missing": "Falta {{what}}",
+        "missingTime": "la hora",
+        "missingPrice": "el nivel de precio",
+        "and": "y",
+        "edit": "Editar",
+        "editStop": "Editar {{name}}",
+        "reorder": "Reordenar {{name}}",
+        "reload": "Volver a cargar desde el viaje",
+        "empty": "No quedan paradas. Vuelve a cargarlas desde el viaje.",
+        "editorLabel": "Parada",
+        "time": "Hora",
+        "badTime": "Escribe la hora como 09:30.",
+        "kind": "Tipo",
+        "neighborhood": "Barrio",
+        "priceLevel": "Nivel de precio",
+        "whatToDo": "Qué hacer",
+        "tip": "Tu consejo",
+        "remove": "Quitar parada",
+        "saveStop": "Guardar parada"
+      },
+      "review": {
+        "step": "Paso 4 de 4 · Revisar y publicar",
+        "title": "Así lo verán los viajeros",
+        "subtitle": "Revisa la vista previa y publica cuando estés listo.",
+        "you": "Tú",
+        "summary": "{{stops}} en {{days}} con horarios",
+        "free": "Plan gratis",
+        "withoutTip_one": "{{count}} parada sin consejo: puedes añadirlo después",
+        "withoutTip_other": "{{count}} paradas sin consejo: puedes añadirlos después",
+        "checkbox": "Confirmo que he estado en estos lugares y que las fotos son mías o de mi grupo de viaje, con su permiso.",
+        "submit": "Publicar plan",
+        "keepDraft": "Guardar como borrador",
+        "missingTitle": "Antes de enviarlo falta:",
+        "field": {
+          "title": "El título (mínimo 4 caracteres)",
+          "summary": "El resumen (mínimo 20 caracteres)",
+          "categories": "Al menos una categoría",
+          "tips": "Al menos 3 consejos generales",
+          "stops": "Al menos una parada",
+          "confirmed": "Marcar la casilla"
+        },
+        "stopField": {
+          "name": "el nombre",
+          "time": "la hora",
+          "coordinates": "la ubicación",
+          "priceLevel": "el nivel de precio"
+        },
+        "emptyDay": "El día {{day}} no tiene paradas",
+        "fixDetails": "Completar los detalles",
+        "fixStops": "Completar las paradas",
+        "mediaMissing_one": "Una foto o vídeo que habías elegido ya no está en el viaje.",
+        "mediaMissing_other": "{{count}} fotos o vídeos que habías elegido ya no están en el viaje.",
+        "dropMedia": "Quitarlas y publicar"
+      },
+      "sent": {
+        "label": "Listo",
+        "title": "Plan enviado a revisión",
+        "body": "Revisaremos «{{title}}» y te avisaremos del resultado.",
+        "bodyNoTitle": "Revisaremos tu plan y te avisaremos del resultado.",
+        "toMyPlans": "Ver mis planes"
+      },
+      "mine": {
+        "label": "Mis planes publicados",
+        "create": "Crear un plan",
+        "empty": "Aún no has creado ningún plan."
+      }
     }
   },
   "guardados": {

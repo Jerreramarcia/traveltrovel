@@ -33,6 +33,7 @@ import { registerGastos } from "./gastos";
 import { registerGuardados } from "./guardados";
 import { registerMedios } from "./medios";
 import { fixturePlans, registerPlanes } from "./planes";
+import { registerPublicar } from "./publicar";
 import { registerUsePlan } from "./usePlan";
 
 // Servidor falso de la maqueta: enruta por "MÉTODO /v1/ruta/:param", guarda el estado en memoria
@@ -524,6 +525,13 @@ export function createMaquetaServer(
     trips: () => [...trips.values()],
   });
   registerPlanes({ route, reply: json, fail: errorResponse, isSaved: guardados.isSaved });
+  registerPublicar({
+    route,
+    reply: json,
+    fail: errorResponse,
+    newId,
+    trips: () => [...trips.values()],
+  });
   registerUsePlan({
     route,
     reply: json,

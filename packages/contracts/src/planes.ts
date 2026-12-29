@@ -209,10 +209,16 @@ export const MyPlanSchema = PlanSummarySchema.extend({
   rejection: RejectionSchema.nullable(),
   publishedVersion: z.number().int().min(1).nullable(),
   hasDraftVersion: z.boolean(),
+  // El viaje del que sale: solo en la lista de mis planes; en lo demás, null.
+  sourceTripId: z.uuid().nullable(),
 }).openapi("MyPlan");
 export type MyPlan = z.infer<typeof MyPlanSchema>;
 
 export const MyPlanListSchema = z.object({ plans: z.array(MyPlanSchema) }).openapi("MyPlanList");
+
+export const DraftBudgetSchema = z
+  .object({ perPersonPerDayEur: z.number().int().min(0).nullable() })
+  .openapi("PlanDraftBudget");
 
 // El borrador es tolerante: las reglas de enviar a revisión viven en el caso de uso.
 export const DraftDetailsSchema = z
@@ -506,6 +512,23 @@ export const reloadDraftRoute = createRoute({
     401: unauthenticated,
     404: notFound,
     409: { content: errorContent, description: "El plan está en revisión" },
+  },
+});
+
+export const getDraftBudgetRoute = createRoute({
+  method: "get",
+  path: "/v1/mis-planes/{planId}/borrador/presupuesto",
+  security: bearer,
+  request: { params: PlanParamsSchema },
+  responses: {
+    200: {
+      content: json(DraftBudgetSchema),
+      description: "Gasto real por persona y día del viaje, en euros (null si no se sabe)",
+    },
+    400: invalid,
+    401: unauthenticated,
+    403: forbidden,
+    404: notFound,
   },
 });
 

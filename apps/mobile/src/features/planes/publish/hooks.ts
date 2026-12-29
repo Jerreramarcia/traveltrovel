@@ -1,0 +1,116 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef } from "react";
+import type { ApiResult } from "../../../lib/apiResult";
+import { useSession } from "../../identidad";
+import { unwrapPlan } from "../hooks";
+import {
+  type Draft,
+  type DraftUpdate,
+  getDraft,
+  getDraftBudget,
+  listMyPlans,
+  putDraft,
+} from "./api";
+
+const myPlansKey = (owner: string) => ["planes", owner, "mios"] as const;
+const draftKey = (owner: string, planId: string) => ["planes", owner, "borrador", planId] as const;
+
+function useOwner() {
+  const { status, session } = useSession();
+  return { ready: status === "signedIn", owner: session?.user.id ?? "guest" };
+}
+
+/** Mis planes, con su estado. */
+export function useMyPlans() {
+  const { ready, owner } = useOwner();
+  return useQuery({
+    queryKey: myPlansKey(owner),
+    enabled: ready,
+    queryFn: async () => unwrapPlan(await listMyPlans()).plans,
+  });
+}
+
+/** El gasto real por persona y día del viaje del plan (`null` si no se sabe). */
+export function useDraftBudget(planId: string) {
+  const { ready, owner } = useOwner();
+  return useQuery({
+    queryKey: ["planes", owner, "presupuesto", planId] as const,
+    enabled: ready,
+    queryFn: async () => unwrapPlan(await getDraftBudget(planId)).perPersonPerDayEur,
+  });
+}
+
+/** Deja en la caché un borrador que acaba de devolver la API y da por vieja «Mis planes». */
+export function useStoreDraft() {
+  const { owner } = useOwner();
+  const queryClient = useQueryClient();
+  return useCallback(
+    (draft: Draft) => {
+      queryClient.setQueryData(draftKey(owner, draft.planId), draft);
+      void queryClient.invalidateQueries({ queryKey: myPlansKey(owner) });
+    },
+    [owner, queryClient],
+  );
+}
+
+/**
+ * El borrador de un plan. `save` manda al servidor el borrador que hay en la caché con lo que
+ * cambia (`patch`): así cada paso solo dice lo suyo y no pisa lo de los demás.
+ */
+export function useDraft(planId: string) {
+  const { ready, owner } = useOwner();
+  const queryClient = useQueryClient();
+  const store = useStoreDraft();
+  const query = useQuery({
+    queryKey: draftKey(owner, planId),
+    enabled: ready,
+    queryFn: async () => unwrapPlan(await getDraft(planId)),
+  });
+  const cached = useCallback(
+    () => queryClient.getQueryData<Draft>(draftKey(owner, planId)),
+    [queryClient, owner, planId],
+  );
+  const save = useCallback(
+    async (patch: Partial<DraftUpdate>): Promise<ApiResult<Draft>> => {
+      const current = cached();
+      if (current === undefined) return { ok: false, status: 0 };
+      const next: DraftUpdate = {
+        step: current.step,
+        details: current.details,
+        itinerary: current.itinerary,
+        selection: current.selection,
+        peopleConfirmed: current.peopleConfirmed,
+        ...patch,
+      };
+      // Las fotos de una parada que se ha quitado no tienen dónde ir.
+      const stops = new Set(next.itinerary.flatMap((day) => day.stops.map((stop) => stop.id)));
+      next.selection = next.selection.filter((item) => stops.has(item.stopId));
+      const result = await putDraft(planId, next);
+      if (result.ok) store(result.data);
+      return result;
+    },
+    [cached, planId, store],
+  );
+  return { query, save, cached };
+}
+
+/**
+ * Al salir de un paso (volver atrás, también con el gesto), guarda lo que se haya cambiado.
+ * `pending` devuelve lo que falta por guardar, o `null`.
+ */
+export function useSaveOnLeave(
+  pending: () => Partial<DraftUpdate> | null,
+  save: (patch: Partial<DraftUpdate>) => Promise<unknown>,
+) {
+  const latest = useRef({ pending, save });
+  useEffect(() => {
+    latest.current = { pending, save };
+  });
+  useEffect(
+    () => () => {
+      const patch = latest.current.pending();
+      if (patch !== null) void latest.current.save(patch);
+    },
+    [],
+  );
+}

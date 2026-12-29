@@ -38,6 +38,14 @@ describe("MyProfileScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/ajustes/editar-perfil");
   });
 
+  it("leads to creating a plan and to my published plans", async () => {
+    await renderApp(<MyProfileScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Crear un plan" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/publicar");
+    await fireEvent.press(screen.getByRole("button", { name: "Mis planes publicados" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/mis-planes");
+  });
+
   it("deja libre abajo el hueco de la barra flotante", async () => {
     await renderApp(
       <TabBarClearanceProvider value={tabBarClearance(34)}>

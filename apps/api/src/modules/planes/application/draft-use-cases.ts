@@ -172,6 +172,7 @@ export async function myPlanOf(
     rejection,
     publishedVersion: plan.publishedVersion,
     hasDraftVersion,
+    sourceTripId: null,
   };
 }
 
@@ -179,7 +180,10 @@ export async function myPlanOf(
 export async function listMyPlans(deps: DraftDeps, profileId: string): Promise<MyPlan[]> {
   const mine = await deps.plans.listByAuthor(profileId);
   const out: MyPlan[] = [];
-  for (const plan of mine) out.push(await myPlanOf(deps, plan));
+  // El viaje de origen solo se dice a su autor, en su lista: con él la app sabe qué viaje ya tiene plan.
+  for (const plan of mine) {
+    out.push({ ...(await myPlanOf(deps, plan)), sourceTripId: plan.sourceTripId });
+  }
   return out;
 }
 

@@ -1,6 +1,7 @@
 import {
   createPlanRoute,
   deletePlanRoute,
+  getDraftBudgetRoute,
   getDraftRoute,
   hidePlanRoute,
   listMyPlansRoute,
@@ -28,6 +29,7 @@ import {
   listMyPlans,
   reloadDraft,
   saveDraft,
+  suggestedBudget,
   showPlan,
   startNewVersion,
   submitDraft,
@@ -66,6 +68,12 @@ export function registerPlanesDraftRoutes(app: OpenAPIHono, deps: PlanesDraftRou
   app.openapi(getDraftRoute, async (c) => {
     const { planId } = c.req.valid("param");
     return c.json(await getDraft(deps, currentProfile(c).id, planId), 200);
+  });
+
+  app.openapi(getDraftBudgetRoute, async (c) => {
+    const { planId } = c.req.valid("param");
+    const perPersonPerDayEur = await suggestedBudget(deps, currentProfile(c).id, planId);
+    return c.json({ perPersonPerDayEur }, 200);
   });
 
   app.openapi(putDraftRoute, async (c) => {

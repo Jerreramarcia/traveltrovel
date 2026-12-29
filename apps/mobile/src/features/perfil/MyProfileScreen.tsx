@@ -2,6 +2,8 @@ import {
   Button,
   CircleIconButton,
   colors,
+  ListRow,
+  ListSection,
   radius,
   spacing,
   typography,
@@ -76,6 +78,26 @@ function Content({ profile }: { profile: Profile }) {
           router.push("/ajustes/editar-perfil");
         }}
       />
+      <View style={styles.plans}>
+        <ListSection>
+          <ListRow
+            label={t("profile.createPlan")}
+            icon="plus"
+            trailing="chevron"
+            onPress={() => {
+              router.push("/publicar");
+            }}
+          />
+          <ListRow
+            label={t("profile.myPlans")}
+            icon="list"
+            trailing="chevron"
+            onPress={() => {
+              router.push("/mis-planes");
+            }}
+          />
+        </ListSection>
+      </View>
     </ScrollView>
   );
 }
@@ -85,6 +107,7 @@ const AVATAR = 72;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  plans: { marginTop: spacing.md },
   top: { alignItems: "flex-end", marginBottom: spacing.xs },
   header: {
     flexDirection: "row",

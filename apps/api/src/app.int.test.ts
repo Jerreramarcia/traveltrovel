@@ -1689,6 +1689,14 @@ describe("the app on one connection per request (max: 1)", () => {
     expect(rejected.status).toBe("rejected");
     const mine = MyPlanListSchema.parse((await ok("GET", "/v1/mis-planes", ana.token)).json());
     expect(mine.plans.find((p) => p.id === draft.planId)?.rejection?.note).toBe("Faltan precios");
+    // Lo que pide la app para publicar: el viaje de origen y el presupuesto (con los gastos reales).
+    expect(mine.plans.find((p) => p.id === draft.planId)?.sourceTripId).toBe(trip.id);
+    const budget = await ok(
+      "GET",
+      `/v1/mis-planes/${draft.planId}/borrador/presupuesto`,
+      ana.token,
+    );
+    expect(budget.json()).toEqual({ perPersonPerDayEur: null });
     await ok("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, { confirmed: true });
     expect(
       (await ok("POST", `/v1/revision/planes/${draft.planId}/aprobar`, rev.token)).status,

@@ -834,4 +834,37 @@ describe("maqueta", () => {
     });
     expect(added.status).toBe(201);
   });
+
+  it("publicar: mis planes, el borrador de Kioto, guardarlo, presupuesto y enviarlo", async () => {
+    const { fetch } = installMaqueta();
+    const json = async (method: string, path: string, body?: unknown) =>
+      (await (await call(fetch, method, path, body)).json()) as unknown;
+    const DraftSchema = contract("PlanDraft") as z.ZodType<{
+      planId: string;
+      step: number;
+      itinerary: { stops: unknown[] }[];
+    }>;
+    const MyPlansSchema = contract("MyPlanList") as z.ZodType<{
+      plans: { id: string; status: string; sourceTripId: string | null }[];
+    }>;
+    const BudgetSchema = contract("PlanDraftBudget");
+
+    const mine = MyPlansSchema.parse(await json("GET", "/v1/mis-planes"));
+    const seeded = mine.plans.find((plan) => plan.sourceTripId === TRIP_IDS.kioto);
+    expect(seeded?.status).toBe("draft");
+    const path = `/v1/mis-planes/${seeded?.id ?? ""}/borrador`;
+    const draft = DraftSchema.parse(await json("GET", path));
+    expect(draft.itinerary.length).toBeGreaterThan(1);
+    BudgetSchema.parse(await json("GET", `${path}/presupuesto`));
+    const { planId, ...update } = draft;
+    expect(DraftSchema.parse(await json("PUT", path, { ...update, step: 3 })).step).toBe(3);
+    DraftSchema.parse(await json("POST", `${path}/recargar`));
+    const created = DraftSchema.parse(
+      await json("POST", "/v1/mis-planes", { tripId: TRIP_IDS.lisboa }),
+    );
+    expect(created.step).toBe(1);
+    await json("POST", `/v1/mis-planes/${planId}/enviar`, { confirmed: true });
+    const after = MyPlansSchema.parse(await json("GET", "/v1/mis-planes"));
+    expect(after.plans.find((plan) => plan.id === planId)?.status).toBe("in_review");
+  });
 });

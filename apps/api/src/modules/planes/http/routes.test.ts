@@ -174,6 +174,31 @@ async function setup() {
   };
 }
 
+describe("lo que pide la app para publicar", () => {
+  it("la lista dice de qué viaje sale cada plan", async () => {
+    const { call, ana, trip, create } = await setup();
+    await create();
+    const list = await (
+      await call("GET", "/v1/mis-planes", ana.token)
+    ).json<{
+      plans: unknown[];
+    }>();
+    expect(MyPlanSchema.parse(list.plans[0]).sourceTripId).toBe(trip.id);
+  });
+
+  it("el presupuesto: gasto por persona y día del viaje, solo para su autor", async () => {
+    const { call, ana, tom, create } = await setup();
+    const draft = await create();
+    const path = `/v1/mis-planes/${draft.planId}/borrador/presupuesto`;
+    expect((await call("GET", path)).status).toBe(401);
+    expect((await call("GET", path, tom.token)).status).toBe(404);
+    const mine = await call("GET", path, ana.token);
+    expect(mine.status).toBe(200);
+    // El viaje de la prueba no tiene gastos apuntados.
+    expect(await mine.json()).toEqual({ perPersonPerDayEur: null });
+  });
+});
+
 describe("borrador desde un viaje", () => {
   it("sin sesión 401; un viaje ajeno 404; uno que no organizo 403; sin paradas 422; con plan 409", async () => {
     const { call, ana, tom, zed, trip, create, errorOf } = await setup();

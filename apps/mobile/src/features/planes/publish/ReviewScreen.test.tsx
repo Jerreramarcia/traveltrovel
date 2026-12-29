@@ -1,0 +1,171 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import "../../../lib/i18n";
+import { setNetwork } from "../../../lib/offlineTesting";
+import { apiError, installFakeApi, reply } from "../../../lib/testing";
+import { renderApp, stopId } from "../testing";
+
+jest.mock("../../../lib/api");
+jest.mock("expo-secure-store", () =>
+  jest
+    .requireActual<typeof import("../../../lib/secureStoreMock")>("../../../lib/secureStoreMock")
+    .secureStoreMock(),
+);
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  dismissTo: jest.fn(),
+  dismissAll: jest.fn(),
+  canGoBack: () => true,
+  canDismiss: () => true,
+};
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  await setNetwork({ online: true });
+});
+
+const press = async (name: string | RegExp) => {
+  await fireEvent.press(await screen.findByRole("button", { name }));
+};
+import { ReviewScreen } from "./ReviewScreen";
+import { SentScreen } from "./SentScreen";
+import { draftFixture, myPlan, PLAN } from "./testing";
+
+const BASE = `/v1/mis-planes/${PLAN}/borrador`;
+const SEND = `POST /v1/mis-planes/${PLAN}/enviar`;
+// El texto exacto de la casilla (`PLAN_PUBLISH_CHECKBOX` de los contratos).
+const CHECKBOX =
+  "Confirmo que he estado en estos lugares y que las fotos son mías o de mi grupo de viaje, con su permiso.";
+
+function serve(send: () => Response = () => reply(200, myPlan({ status: "in_review" }))) {
+  const draft = draftFixture({ step: 4 });
+  return installFakeApi({
+    [`GET ${BASE}`]: () => reply(200, draft),
+    [`PUT ${BASE}`]: () => reply(200, draft),
+    [SEND]: send,
+  });
+}
+
+const show = () => renderApp(<ReviewScreen planId={PLAN} />, { signedIn: true });
+
+const confirm = async () => {
+  await fireEvent.press(await screen.findByRole("checkbox", { name: CHECKBOX }));
+};
+
+describe("Publicar 4: revisar y publicar", () => {
+  it("shows the preview, the notices and the checkbox, unchecked", async () => {
+    serve();
+    await show();
+    expect(await screen.findByText("Kioto en 3 días")).toBeOnTheScreen();
+    expect(screen.getByText("3 paradas en 2 días con horarios")).toBeOnTheScreen();
+    expect(screen.getByText("2 paradas sin consejo: puedes añadirlos después")).toBeOnTheScreen();
+    expect(screen.getByRole("checkbox", { name: CHECKBOX })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Publicar plan" })).toBeDisabled();
+    expect(screen.queryByText(/comisión|Plan probado|€/)).toBeNull();
+  });
+
+  it("«Publicar plan» sends it and goes to the sent screen", async () => {
+    const calls = serve();
+    await show();
+    await confirm();
+    await press("Publicar plan");
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith(`/publicar/${PLAN}/enviado`);
+    });
+    expect(mockRouter.dismissAll).toHaveBeenCalled();
+    expect(calls.find((c) => c.key === SEND)?.body).toEqual({ confirmed: true });
+    expect(calls.find((c) => c.key === `PUT ${BASE}`)?.body).toMatchObject({ step: 4 });
+  });
+
+  it("«Guardar como borrador» saves and goes back to my plans", async () => {
+    const calls = serve();
+    await show();
+    await press("Guardar como borrador");
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith("/mis-planes");
+    });
+    // Los pasos del asistente no quedan debajo.
+    expect(mockRouter.dismissAll).toHaveBeenCalled();
+    expect(calls.some((c) => c.key === SEND)).toBe(false);
+  });
+
+  it("says what is missing and takes you to the step that fixes it", async () => {
+    serve(() =>
+      reply(422, {
+        error: {
+          code: "PLAN_NOT_SUBMITTABLE",
+          message: "",
+          details: { missing: ["summary", "tips", `stop:${stopId(1)}:priceLevel`, "day:2:stops"] },
+        },
+      }),
+    );
+    await show();
+    await confirm();
+    await press("Publicar plan");
+    expect(await screen.findByText("El resumen (mínimo 20 caracteres)")).toBeOnTheScreen();
+    expect(screen.getByText("Al menos 3 consejos generales")).toBeOnTheScreen();
+    expect(screen.getByText("Desayuno en Nishiki: el nivel de precio")).toBeOnTheScreen();
+    expect(screen.getByText("El día 2 no tiene paradas")).toBeOnTheScreen();
+    await press("Completar los detalles");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith(
+      `/publicar/${PLAN}/detalles?faltan=summary,tips`,
+    );
+    await press("Completar las paradas");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/publicar/${PLAN}/paradas`);
+  });
+
+  it("when trip photos are gone, drops them and sends again", async () => {
+    let sends = 0;
+    const gone = stopId(91);
+    const draft = draftFixture({
+      step: 4,
+      selection: [
+        { stopId: stopId(1), source: { kind: "trip", mediaId: gone }, position: 0, people: "none" },
+      ],
+    });
+    const calls = installFakeApi({
+      [`GET ${BASE}`]: () => reply(200, draft),
+      [`PUT ${BASE}`]: () => reply(200, draft),
+      [SEND]: () =>
+        ++sends === 1
+          ? reply(409, {
+              error: { code: "PLAN_MEDIA_MISSING", message: "", details: { mediaIds: [gone] } },
+            })
+          : reply(200, myPlan({ status: "in_review" })),
+    });
+    await show();
+    await confirm();
+    await press("Publicar plan");
+    await press("Quitarlas y publicar");
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith(`/publicar/${PLAN}/enviado`);
+    });
+    const puts = calls.filter((c) => c.key === `PUT ${BASE}`);
+    expect(puts.at(-1)?.body).toMatchObject({ selection: [] });
+  });
+
+  it("someone who no longer organises the trip is told so", async () => {
+    serve(() => apiError(403, "FORBIDDEN"));
+    await show();
+    await confirm();
+    await press("Publicar plan");
+    expect(await screen.findByText(/Ya no organizas este viaje/)).toBeOnTheScreen();
+  });
+});
+
+describe("Enviado a revisión", () => {
+  it("names the plan and leads to my plans", async () => {
+    installFakeApi({
+      "GET /v1/mis-planes": () => reply(200, { plans: [myPlan({ status: "in_review" })] }),
+    });
+    await renderApp(<SentScreen planId={PLAN} />, { signedIn: true });
+    expect(await screen.findByText("Plan enviado a revisión")).toBeOnTheScreen();
+    expect(
+      await screen.findByText("Revisaremos «Kioto en 3 días» y te avisaremos del resultado."),
+    ).toBeOnTheScreen();
+    await press("Ver mis planes");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/mis-planes");
+  });
+});

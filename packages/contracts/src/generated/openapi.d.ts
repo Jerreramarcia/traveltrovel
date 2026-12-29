@@ -6566,6 +6566,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mis-planes/{planId}/borrador/presupuesto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    planId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Gasto real por persona y día del viaje, en euros (null si no se sabe) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanDraftBudget"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin permiso */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no puedes verlo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/mis-planes/{planId}/borrador/recargar": {
         parameters: {
             query?: never;
@@ -9757,6 +9830,8 @@ export interface components {
             rejection: components["schemas"]["Rejection"];
             publishedVersion: number | null;
             hasDraftVersion: boolean;
+            /** Format: uuid */
+            sourceTripId: string | null;
         };
         /** @enum {string} */
         PlanStatus: "draft" | "in_review" | "published" | "rejected" | "hidden";
@@ -9836,6 +9911,9 @@ export interface components {
         CreatePlanInput: {
             /** Format: uuid */
             tripId: string;
+        };
+        PlanDraftBudget: {
+            perPersonPerDayEur: number | null;
         };
         PlanDraftUpdate: {
             step: number;
