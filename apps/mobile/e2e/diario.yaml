@@ -1,0 +1,41 @@
+# Flujo de Maestro de la fase 6a (diario): con un usuario de staging ya verificado y un viaje suyo,
+# abre el diario desde la ficha del viaje, entra en «Añadir recuerdo» y vuelve sin guardar. Las
+# credenciales y el nombre del viaje llegan por variables, nunca en el repo:
+#   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> -e TRIP=<nombre del viaje> apps/mobile/e2e/diario.yaml
+# La cuenta debe poder añadir recuerdos (no «Solo ver»). Se ejecuta a mano contra un build de
+# staging. No corre en el CI (no hay dispositivo en el plan gratuito) y queda aplazado, como
+# `viajes.yaml`, hasta tener un Android. La cámara y el selector del sistema no se manejan bien con
+# Maestro: guardar un recuerdo con foto, vídeo y nota se prueba en el móvil.
+appId: com.jerreramarcia.viajes
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "tab-perfil"
+- tapOn: "Entrar o crear cuenta"
+- tapOn: "Correo"
+- inputText: ${EMAIL}
+- tapOn: "Contraseña"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "login-submit"
+- tapOn:
+    id: "tab-mis-viajes"
+- tapOn: "${TRIP}.*"
+- tapOn: "Ficha del viaje"
+- scrollUntilVisible:
+    element: "Diario del viaje.*"
+- tapOn: "Diario del viaje.*"
+# Diario
+- assertVisible: "Diario del viaje"
+- assertVisible: "Las fotos y vídeos del grupo, puestos en su parada y por días."
+- tapOn: "Añadir recuerdo"
+# Añadir recuerdo: sin foto ni vídeo no se guarda nada
+- assertVisible: "Hacer foto"
+- assertVisible: "Elegir de la galería"
+- assertVisible: "Elegir un vídeo"
+- scrollUntilVisible:
+    element: "Guardar en el diario"
+- tapOn: "Volver"
+- assertVisible: "Diario del viaje"

@@ -1,0 +1,45 @@
+# Flujo de Maestro de la fase 6a (planes gratis): sin sesión, ve Descubrir, busca «lisboa», lee el
+# plan y, al querer guardarlo, se le pide cuenta; entra con un usuario de staging ya verificado, lo
+# guarda, lo ve en Guardados y lo quita. Las credenciales llegan por variables, nunca en el repo:
+#   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> apps/mobile/e2e/planes.yaml
+# Se ejecuta a mano contra un build de staging con los planes de partida cargados. No corre en el CI
+# (no hay dispositivo en el plan gratuito) y queda aplazado, como `viajes.yaml`, hasta tener un
+# Android. El vídeo, el visor y el modo avión se prueban en el móvil.
+appId: com.jerreramarcia.viajes
+---
+- launchApp:
+    clearState: true
+# Descubrir sin cuenta
+- assertVisible: "Planes destacados"
+- tapOn: "Buscar destino"
+- inputText: "lisboa"
+- hideKeyboard
+- assertVisible: "1 plan"
+- tapOn:
+    id: "plan-card-.*"
+# Ficha del plan, con su itinerario
+- assertVisible: "Lisboa en 3 días.*"
+- assertVisible: "Estás explorando sin cuenta.*"
+- scrollUntilVisible:
+    element: "Itinerario"
+- scrollUntilVisible:
+    element: "Día 3 · .*"
+# Guardar pide cuenta, y al entrar se guarda lo que se pidió
+- scrollUntilVisible:
+    element: "Crear cuenta para guardarlo"
+- tapOn: "Crear cuenta para guardarlo"
+- assertVisible: "Crea tu cuenta para guardarlo"
+- tapOn: "Ya tengo cuenta"
+- tapOn: "Correo"
+- inputText: ${EMAIL}
+- tapOn: "Contraseña"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "login-submit"
+- assertVisible: "Plan guardado"
+- tapOn: "Ver en Mis planes"
+# Guardados: el plan está y se quita, para dejar la cuenta como estaba
+- assertVisible: "1 plan guardado|[0-9]+ planes guardados"
+- tapOn: "Quitar Lisboa en 3 días.* de guardados"
+- assertNotVisible: "Lisboa en 3 días.*"
