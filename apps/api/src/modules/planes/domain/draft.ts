@@ -1,4 +1,11 @@
-import type { Excursion, PlanDay, PlanStop, PlanVersion, TravelToNext } from "./plan.js";
+import {
+  lineageOf,
+  type Excursion,
+  type PlanDay,
+  type PlanStop,
+  type PlanVersion,
+  type TravelToNext,
+} from "./plan.js";
 
 /** Fotos como mucho por parada de un plan, y vídeos. */
 export const MAX_PHOTOS_PER_STOP = 12;
@@ -30,6 +37,8 @@ export type DraftStop = {
   tip: string | null;
   travelToNext: TravelToNext | null;
   sources: string[];
+  /** La parada de una versión anterior de la que sale (su linaje); `null` en una parada nueva. */
+  originStopId?: string | null;
 };
 
 export type DraftDay = {
@@ -144,12 +153,38 @@ export function itineraryFromTrip(
           tip: kept?.tip ?? null,
           travelToNext: clampTravel(s.travelToNext),
           sources: kept?.sources ?? [],
+          originStopId: kept?.originStopId ?? null,
         };
       }),
   }));
 }
 
 export const stopsOf = (itinerary: DraftDay[]): DraftStop[] => itinerary.flatMap((d) => d.stops);
+
+/** Un medio de una versión con lo justo para saber si su selección lo elige. */
+export type SelectableMedia = { id: string; stopId: string | null; sourceMediaId?: string | null };
+
+/**
+ * Los medios de una versión que su selección elige: los del plan, por su id; los del viaje, la
+ * copia de esa foto o vídeo en esa parada. Lo que no está en la selección no sale (sin selección,
+ * nada): así una fila que debía retirarse y no se pudo nunca se enseña.
+ */
+export function selectedMedia<T extends SelectableMedia>(
+  selection: DraftSelection[],
+  rows: T[],
+): T[] {
+  const own = new Set(
+    selection.flatMap((s) => (s.source.kind === "plan" ? [s.source.mediaId] : [])),
+  );
+  const copies = new Set(
+    selection.flatMap((s) => (s.source.kind === "trip" ? [`${s.stopId}#${s.source.mediaId}`] : [])),
+  );
+  return rows.filter(
+    (m) =>
+      own.has(m.id) ||
+      (typeof m.sourceMediaId === "string" && copies.has(`${m.stopId ?? ""}#${m.sourceMediaId}`)),
+  );
+}
 
 /** Lo que falta para enviar a revisión: vacío si se puede. Los ids de parada van en el texto. */
 export function submitProblems(draft: Draft, confirmed: boolean): string[] {
@@ -194,6 +229,8 @@ export function versionOf(draft: Draft, now: Date): PlanVersion {
       tip: s.tip,
       travelToNext: s.travelToNext,
       sources: s.sources,
+      // Una parada nueva empieza su linaje con su propio id.
+      originStopId: lineageOf(s),
     })),
   }));
   return {
@@ -218,7 +255,10 @@ export function versionOf(draft: Draft, now: Date): PlanVersion {
   };
 }
 
-/** El borrador de la versión siguiente: el contenido de una versión ya publicada, con paradas nuevas. */
+/**
+ * El borrador de la versión siguiente: el contenido de una versión ya publicada, con paradas nuevas
+ * que conservan su linaje (`originStopId`).
+ */
 export function draftFromVersion(
   version: PlanVersion,
   next: number,
@@ -250,6 +290,7 @@ export function draftFromVersion(
         tip: s.tip,
         travelToNext: s.travelToNext,
         sources: s.sources,
+        originStopId: lineageOf(s),
       };
     }),
   }));

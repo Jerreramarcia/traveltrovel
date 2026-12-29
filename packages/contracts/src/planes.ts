@@ -79,6 +79,9 @@ export const PlanStopSchema = z
     whatToDo: Text(800),
     tip: Text(400).nullable(),
     travelToNext: TravelToNextSchema.nullable(),
+    // La misma parada en todas las versiones del plan: el id que tuvo cuando se creó. Las paradas
+    // copiadas a un viaje y los lugares guardados se refieren a ella por este id.
+    originStopId: z.uuid(),
   })
   .openapi("PlanStop");
 export type PlanStop = z.infer<typeof PlanStopSchema>;
@@ -292,6 +295,18 @@ export const DraftSchema = z
     peopleConfirmed: z.boolean(),
     // De qué foto del viaje sale cada copia difuminada. Solo en las respuestas del borrador.
     blurredCopies: z.array(z.object({ mediaId: z.uuid(), blurredFrom: z.uuid() })).optional(),
+    // Las copias de fotos y vídeos del viaje que el plan ya tiene (las de la versión publicada,
+    // que una versión nueva conserva): de cuál sale cada una. Solo en las respuestas del borrador.
+    tripCopies: z
+      .array(
+        z.object({
+          mediaId: z.uuid(),
+          sourceMediaId: z.uuid(),
+          kind: z.enum(["photo", "video"]),
+          durationSeconds: z.number().min(0).nullable(),
+        }),
+      )
+      .optional(),
   })
   .openapi("PlanDraft");
 export type Draft = z.infer<typeof DraftSchema>;
@@ -300,6 +315,7 @@ export const DraftUpdateSchema = DraftSchema.omit({
   planId: true,
   version: true,
   blurredCopies: true,
+  tripCopies: true,
 }).openapi("PlanDraftUpdate");
 export type DraftUpdate = z.infer<typeof DraftUpdateSchema>;
 

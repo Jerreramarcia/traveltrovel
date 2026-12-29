@@ -224,6 +224,39 @@ describe("aprobar", () => {
     expect((await search.search({ q: "Lisboa", limit: 10 })).ids).toEqual([planId]);
   });
 
+  it("al aprobar la versión 2 se quedan las fotos que pasaron de la 1 (y las difuminadas) aunque se borren del viaje", async () => {
+    const { deps, media } = setupReview();
+    const draft = await createDraft(deps, ANA, TRIP);
+    const stopId = draft.itinerary[0]?.stops[0]?.id as string;
+    const photo = "00000000-0000-7000-8d05-d0000000aaa1";
+    media.addTrip(photo);
+    const { mediaId: blurred } = await uploadDraftPhoto(deps, ANA, draft.planId, {
+      stopId,
+      width: 8,
+      height: 6,
+      blurredFrom: photo,
+      files: () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) }),
+    });
+    await saveDraft(deps, ANA, draft.planId, {
+      ...(await getDraft(deps, ANA, draft.planId)),
+      selection: [
+        { stopId, source: { kind: "trip", mediaId: photo }, position: 0, people: "permission" },
+        { stopId, source: { kind: "plan", mediaId: blurred }, position: 1, people: "blurred" },
+      ],
+    });
+    await resubmit(deps, ANA, draft.planId);
+    await approve(deps, REVIEWER, draft.planId);
+    media.removeTrip(photo);
+    await startNewVersion(deps, ANA, draft.planId);
+    await resubmit(deps, ANA, draft.planId);
+    await approve(deps, REVIEWER, draft.planId);
+    const v2 = media.rows.filter((r) => r.planId === draft.planId);
+    expect(v2.map((r) => [r.version, r.people, r.sourceMediaId, r.blurredFrom])).toEqual([
+      [2, "permission", photo, null],
+      [2, "blurred", null, photo],
+    ]);
+  });
+
   it("al aprobar retira los medios que sobran de la selección", async () => {
     const { deps, media } = setupReview();
     const planId = await submitted(deps);

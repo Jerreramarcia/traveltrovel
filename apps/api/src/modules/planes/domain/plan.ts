@@ -22,7 +22,17 @@ export type PlanStop = {
   tip: string | null;
   travelToNext: TravelToNext | null;
   sources: string[];
+  /**
+   * La misma parada en todas las versiones: el id que tuvo al crearse. Las paradas copiadas a un
+   * viaje y los lugares guardados se refieren a ella por este id. Sin valor (paradas de antes de
+   * la migración 0025), es la propia parada: usar `lineageOf`.
+   */
+  originStopId?: string | null;
 };
+
+/** El id de linaje de una parada: el de la parada de la que sale, o el suyo si es la primera. */
+export const lineageOf = (stop: { id: string; originStopId?: string | null }): string =>
+  stop.originStopId ?? stop.id;
 
 export type PlanDay = {
   day: number;

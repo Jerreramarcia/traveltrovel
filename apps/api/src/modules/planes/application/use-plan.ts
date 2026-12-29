@@ -1,7 +1,7 @@
 import type { UsePlanInput } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import { destinationMismatch, startDaysThatFit } from "../domain/fit.js";
-import type { PlanDay, PlanStop, PlanVersion } from "../domain/plan.js";
+import { lineageOf, type PlanDay, type PlanStop, type PlanVersion } from "../domain/plan.js";
 import type { PlanRepository } from "./plan-repository.js";
 import { authorOf, visiblePublishedVersion } from "./public-use-cases.js";
 import type { AuthorNames, SavedPlans, StopToCopy, TripTarget } from "./ports.js";
@@ -46,7 +46,9 @@ const copyOf = (planId: string, version: number, stop: PlanStop): StopToCopy => 
   startTime: stop.time,
   durationMinutes: stop.durationMinutes,
   notes: notesOf(stop),
-  source: { planId, version, stopId: stop.id },
+  // El linaje, no el id de esta versión: así el viaje sigue encontrando las fotos y el consejo de
+  // la parada cuando se aprueba una versión nueva del plan.
+  source: { planId, version, stopId: lineageOf(stop) },
 });
 
 const daysOf = (planId: string, version: PlanVersion): StopToCopy[][] =>
@@ -147,7 +149,9 @@ export async function addStopToMyDay(
   target: { tripId: string; dayNumber: number },
 ): Promise<void> {
   const { version } = await usableVersion(deps, profileId, planId);
-  const stop = version.itinerary.flatMap((d) => d.stops).find((s) => s.id === stopId);
+  // Por su id o por su linaje: una ficha guardada sin red puede ser de una versión anterior.
+  const stops = version.itinerary.flatMap((d) => d.stops);
+  const stop = stops.find((s) => s.id === stopId) ?? stops.find((s) => lineageOf(s) === stopId);
   if (!stop) throw notFound();
   const trip = await deps.tripUse.getEditableTrip(profileId, target.tripId);
   if (target.dayNumber < 1 || target.dayNumber > trip.days) {

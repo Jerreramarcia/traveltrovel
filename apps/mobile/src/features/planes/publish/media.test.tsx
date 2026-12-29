@@ -112,8 +112,9 @@ function serve(
   selection: Item[] = [],
   extra: Parameters<typeof installFakeApi>[0] = {},
   blurredCopies: NonNullable<Draft["blurredCopies"]> = [],
+  more: Partial<Draft> = {},
 ) {
-  let draft = draftFixture({ step: 3, selection, blurredCopies });
+  let draft = draftFixture({ step: 3, selection, blurredCopies, ...more });
   uploadedCopies = [];
   const calls = installFakeApi({
     [`GET ${BASE}`]: () => reply(200, draft),
@@ -582,5 +583,116 @@ describe("Difuminar", () => {
     expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/publicar/${PLAN}/elegir/${STOP}`);
     // Lo que `preparePhoto` dejó en el móvil se borra.
     expect(deleted()).toContain("file:///reducida.jpg");
+  });
+});
+
+describe("Una versión nueva: lo que el plan ya publicó", () => {
+  const CARRIED = "f6000000-0000-4000-8000-000000000001";
+  const CARRIED_VIDEO = "f6000000-0000-4000-8000-000000000002";
+  const tripCopies = [
+    { mediaId: CARRIED, sourceMediaId: PHOTO(2), kind: "photo" as const, durationSeconds: null },
+    { mediaId: CARRIED_VIDEO, sourceMediaId: VIDEO, kind: "video" as const, durationSeconds: 24 },
+  ];
+  const carried = (mediaId: string, position: number, people: Item["people"] = "none"): Item => ({
+    stopId: STOP,
+    source: { kind: "plan", mediaId },
+    position,
+    people,
+  });
+
+  it("shows a published trip photo once, as the copy of the plan, and keeps it as such when ticked again", async () => {
+    const calls = serve([carried(CARRIED, 0)], {}, [], { tripCopies });
+    await show(<ChooseMediaScreen planId={PLAN} stopId={STOP} />);
+    expect(await screen.findByRole("checkbox", { name: "Foto 2" })).toBeChecked();
+    // Tres fotos y un vídeo del viaje: ni una casilla de más por la copia.
+    expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 2" }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Vídeo 4" }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 2" }));
+    await press(/Publicar/);
+    await waitFor(() => {
+      expect(saved(calls)).toEqual([carried(CARRIED_VIDEO, 0), carried(CARRIED, 1)]);
+    });
+  });
+
+  it("without the trip, the stop album still shows what the plan had and says new ones cannot be added", async () => {
+    serve(
+      [carried(CARRIED, 0), carried(CARRIED_VIDEO, 1)],
+      {
+        [`GET /v1/viajes/${TRIP_KYOTO}`]: () =>
+          reply(404, { error: { code: "NOT_FOUND", message: "" } }),
+      },
+      [],
+      { tripCopies },
+    );
+    await show(<StopAlbumScreen planId={PLAN} stopId={STOP} />);
+    expect(
+      await screen.findByText(
+        "Sin el viaje de este plan solo están las fotos y vídeos que el plan ya tenía: no se pueden añadir nuevos.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByText("0:24")).toBeOnTheScreen();
+  });
+
+  it("a published trip photo can still be published as it is, with permission", async () => {
+    const calls = serve([carried(CARRIED, 0)], {}, [], { tripCopies });
+    await show(<PeopleScreen planId={PLAN} stopId={STOP} mediaId={CARRIED} />);
+    await fireEvent.press(await screen.findByRole("radio", { name: /Publicar tal cual/ }));
+    await press("Guardar");
+    await waitFor(() => {
+      expect(saved(calls)).toEqual([carried(CARRIED, 0, "permission")]);
+    });
+  });
+
+  it("blurring a photo takes its original (not the ones with permission) out of the other stops too", async () => {
+    const elsewhere = (stop: number, people: Item["people"]): Item => ({
+      ...chosen(1, 0, people),
+      stopId: stopId(stop),
+    });
+    const calls = serve([chosen(1, 0), elsewhere(2, "none"), elsewhere(3, "permission")], {
+      [`POST ${BASE}/fotos`]: () => {
+        uploadedCopies.push({ mediaId: BLURRED, blurredFrom: PHOTO(1) });
+        return reply(201, { mediaId: BLURRED });
+      },
+    });
+    await show(<BlurScreen planId={PLAN} stopId={STOP} mediaId={PHOTO(1)} />);
+    const frame = await screen.findByTestId("blur-frame");
+    await fireEvent(frame, "layout", { nativeEvent: { layout: { width: 400, height: 600 } } });
+    await fireEvent(screen.getByTestId("blur-area"), "responderGrant", {
+      nativeEvent: { pageX: 120, pageY: 220 },
+    });
+    await press("Guardar");
+    await waitFor(() => {
+      expect(saved(calls)).toEqual([
+        elsewhere(3, "permission"),
+        { ...chosen(1, 0, "blurred"), source: { kind: "plan", mediaId: BLURRED } },
+      ]);
+    });
+  });
+
+  it("when the API refuses an original of a blurred photo, it names the stop where it is", async () => {
+    serve(
+      [{ ...chosen(1, 0), stopId: stopId(2) }],
+      {
+        [`PUT ${BASE}`]: () =>
+          reply(422, {
+            error: {
+              code: "PLAN_ORIGINAL_BLURRED",
+              message: "",
+              details: { mediaIds: [PHOTO(1)] },
+            },
+          }),
+      },
+      [COPY],
+    );
+    await show(<ChooseMediaScreen planId={PLAN} stopId={STOP} />);
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Foto 2" }));
+    await press(/Publicar/);
+    expect(
+      await screen.findByText(
+        "En «Santuario Yasaka» hay una foto que ya está difuminada en el plan: publica la difuminada, quítala o márcala como publicada con permiso.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/No se ha podido guardar/)).toBeNull();
   });
 });

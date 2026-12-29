@@ -7,7 +7,13 @@ import { InMemorySettingsRepository } from "../../sistema/index.js";
 import { APP_AUTHOR_NAME } from "../application/ports.js";
 import { reindexPlan } from "../application/reindex.js";
 import { FakeSavedPlans } from "../testing/fakes.js";
-import { buildPlan, nextTestId, nextVersion, type PlanSpec } from "../testing/fixtures.js";
+import {
+  buildDraft,
+  buildPlan,
+  nextTestId,
+  nextVersion,
+  type PlanSpec,
+} from "../testing/fixtures.js";
 
 const PASSWORD = "clave-segura-1";
 const DOCS = ["terminos-uso@2026-12-19", "privacidad@2026-12-19", "mayoria-edad@2026-12-19"];
@@ -107,6 +113,22 @@ function setup() {
       ...overrides,
     };
     await identidad.planMediaRepository.insertMany([row]);
+    // Elegido en la selección de su versión, como al enviarla: lo que no se elige no se enseña.
+    const draft =
+      (await identidad.planRepository.getDraft(planId, version)) ??
+      buildDraft(planId, { version, selection: [] });
+    await identidad.planRepository.saveDraft({
+      ...draft,
+      selection: [
+        ...draft.selection,
+        {
+          stopId: row.stopId ?? nextTestId(),
+          source: { kind: "plan", mediaId: id },
+          position: row.position,
+          people: row.people,
+        },
+      ],
+    });
     const contentType = kind === "video" ? "video/mp4" : "image/jpeg";
     await identidad.fileStorage.put(row.storageKey, bytes.buffer, {
       contentType,

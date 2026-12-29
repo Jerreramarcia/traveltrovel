@@ -8,8 +8,8 @@ import { AuthScreen, FieldError } from "../../../ui";
 import { MediaTile } from "../../medios";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { itemsOf, tripItem, withStopItems } from "./album";
-import { samePhoto } from "./blurredCopies";
-import { saveErrorKey } from "./parts";
+import { isBlurredCopy, samePhoto, sourceOf } from "./blurredCopies";
+import { useSaveErrorText } from "./parts";
 import { type StopContext, WithStopMedia } from "./StopMedia";
 
 type Choice = "blur" | "remove" | "permission";
@@ -40,8 +40,9 @@ function People({ context, mediaId }: { context: StopContext; mediaId: string })
   const router = useRouter();
   const goBack = useGoBack(`/publicar/${draft.planId}/elegir/${stop.id}`);
   const online = useIsOnline();
+  const saveErrorText = useSaveErrorText();
   const current = itemsOf(draft.selection, stop.id).find((i) => i.source.mediaId === mediaId);
-  const source = current?.source ?? tripItem(stop.id, mediaId).source;
+  const source = current?.source ?? sourceOf(draft, mediaId);
   const view = media(source);
   const video = view.kind === "video";
   // De un vídeo no se propone nada: lo decide el autor.
@@ -66,8 +67,8 @@ function People({ context, mediaId }: { context: StopContext; mediaId: string })
       title: t(video ? "planes.publish.media.dropVideo" : "planes.publish.media.dropPhoto"),
       hint: t("planes.publish.media.dropHint"),
     },
-    // Una difuminada ya no se publica «tal cual».
-    ...(source.kind === "plan"
+    // Una difuminada ya no se publica «tal cual» (una que el plan ya publicó del viaje, sí).
+    ...(isBlurredCopy(draft, source.mediaId)
       ? []
       : [
           {
@@ -100,7 +101,10 @@ function People({ context, mediaId }: { context: StopContext; mediaId: string })
       if (choice === "remove") {
         if (at >= 0) next.splice(at, 1);
       } else {
-        const item = { ...(next[at] ?? tripItem(stop.id, mediaId)), people: choice };
+        const item = {
+          ...(next[at] ?? { ...tripItem(stop.id, mediaId), source: sourceOf(latest, mediaId) }),
+          people: choice,
+        };
         if (at >= 0) next[at] = item;
         else next.push(item);
       }
@@ -108,7 +112,7 @@ function People({ context, mediaId }: { context: StopContext; mediaId: string })
     });
     setSending(false);
     if (result.ok) goBack();
-    else setError(t(saveErrorKey(result.status)));
+    else setError(saveErrorText(draft, result));
   };
 
   return (

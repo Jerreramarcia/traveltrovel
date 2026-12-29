@@ -1706,8 +1706,10 @@
         "inReview": "El plan está en revisión y no se puede cambiar.",
         "offline": "Sin conexión. No se ha guardado.",
         "save": "No se ha podido guardar. Vuelve a intentarlo.",
-        "notOrganizer": "Ya no organizas este viaje: no puedes publicar su plan.",
-        "tripGone": "El viaje de este plan ya no existe: no se puede enviar."
+        "notOrganizer": "Ya no organizas el viaje de este plan: no se pueden publicar sus fotos y vídeos nuevos. Las que el plan ya tenía, sí.",
+        "tripGone": "El viaje de este plan ya no existe: no se pueden publicar sus fotos y vídeos nuevos. Las que el plan ya tenía, sí.",
+        "originalBlurred_one": "En {{stops}} hay una foto que ya está difuminada en el plan: publica la difuminada, quítala o márcala como publicada con permiso.",
+        "originalBlurred_other": "En {{stops}} hay fotos que ya están difuminadas en el plan: publica las difuminadas, quítalas o márcalas como publicadas con permiso."
       },
       "trip": {
         "step": "Paso 1 de 4 · Elegir viaje",
@@ -1828,7 +1830,8 @@
         "mediaMissing_one": "Una foto o vídeo que habías elegido ya no está en el viaje.",
         "mediaMissing_other": "{{count}} fotos o vídeos que habías elegido ya no están en el viaje.",
         "dropMedia": "Quitarlas y publicar",
-        "rules": "Normas de la comunidad"
+        "rules": "Normas de la comunidad",
+        "dropTripMedia": "Quitar las nuevas y publicar"
       },
       "sent": {
         "label": "Listo",
@@ -1917,7 +1920,8 @@
         "videoRetry": "Reintentar el vídeo",
         "blurFailed": "No se ha podido difuminar la foto. Vuelve a intentarlo.",
         "stopPhotos": "Fotos y vídeo · {{total}}",
-        "stopPhotosOf": "Fotos y vídeo de {{name}}"
+        "stopPhotosOf": "Fotos y vídeo de {{name}}",
+        "noTrip": "Sin el viaje de este plan solo están las fotos y vídeos que el plan ya tenía: no se pueden añadir nuevos."
       }
     },
     "mine": {

@@ -51,6 +51,7 @@ export function planFixture(n: number, overrides: Partial<PlanSummary> = {}): Pl
 export function planDetailFixture(overrides: Partial<PlanDetail> = {}): PlanDetail {
   const stop = (n: number, name: string): PlanDetail["itinerary"][number]["stops"][number] => ({
     id: stopId(n),
+    originStopId: stopId(n),
     time: "09:00",
     durationMinutes: 90,
     name,

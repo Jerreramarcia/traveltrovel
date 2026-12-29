@@ -185,12 +185,62 @@ describe("Publicar 4: revisar y publicar", () => {
     expect(puts.at(-1)?.body).toMatchObject({ selection: [] });
   });
 
-  it("someone who no longer organises the trip is told so", async () => {
-    serve(() => apiError(403, "FORBIDDEN"));
+  it("someone who no longer organises the trip is told the new trip photos cannot go, and can drop them and send", async () => {
+    const PLAN_PHOTO = "f6c00000-0001-4000-8000-0000000000a1";
+    const TRIP_PHOTO = "f6c00000-0001-4000-8000-0000000000a2";
+    const draft = draftFixture({
+      step: 4,
+      selection: [
+        {
+          stopId: stopId(1),
+          source: { kind: "plan", mediaId: PLAN_PHOTO },
+          position: 0,
+          people: "none",
+        },
+        {
+          stopId: stopId(1),
+          source: { kind: "trip", mediaId: TRIP_PHOTO },
+          position: 1,
+          people: "none",
+        },
+      ],
+    });
+    let sends = 0;
+    const calls = installFakeApi({
+      [`GET ${BASE}`]: () => reply(200, draft),
+      [`PUT ${BASE}`]: () => reply(200, draft),
+      [SEND]: () =>
+        ++sends === 1 ? apiError(403, "FORBIDDEN") : reply(200, myPlan({ status: "in_review" })),
+    });
     await show();
     await confirm();
     await press("Publicar plan");
-    expect(await screen.findByText(/Ya no organizas este viaje/)).toBeOnTheScreen();
+    expect(
+      await screen.findByText(
+        "Ya no organizas el viaje de este plan: no se pueden publicar sus fotos y vídeos nuevos. Las que el plan ya tenía, sí.",
+      ),
+    ).toBeOnTheScreen();
+    await press("Quitar las nuevas y publicar");
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith(`/publicar/${PLAN}/enviado`);
+    });
+    const puts = calls.filter((c) => c.key === `PUT ${BASE}`);
+    expect((puts[puts.length - 1]?.body as { selection: unknown[] }).selection).toEqual([
+      expect.objectContaining({ source: { kind: "plan", mediaId: PLAN_PHOTO } }),
+    ]);
+  });
+
+  it("if the trip is gone, it says so (only the new trip photos are a problem)", async () => {
+    serve(() => apiError(404, "NOT_FOUND"));
+    await show();
+    await confirm();
+    await press("Publicar plan");
+    expect(
+      await screen.findByText(
+        "El viaje de este plan ya no existe: no se pueden publicar sus fotos y vídeos nuevos. Las que el plan ya tenía, sí.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Quitar las nuevas y publicar" })).toBeNull();
   });
 });
 

@@ -16,6 +16,10 @@ import {
 const myPlansKey = (owner: string) => ["planes", owner, "mios"] as const;
 const draftKey = (owner: string, planId: string) => ["planes", owner, "borrador", planId] as const;
 
+/** Un guardado que no ha ido bien, con lo que se mandó (`sent`, si se llegó a mandar). */
+export type SaveFailure = Extract<ApiResult<Draft>, { ok: false }> & { sent?: DraftUpdate };
+export type SaveResult = Extract<ApiResult<Draft>, { ok: true }> | SaveFailure;
+
 /** Lo que cambia, o cómo sacarlo del borrador que haya cuando le toque. */
 type DraftPatch = Partial<DraftUpdate> | ((current: Draft) => Partial<DraftUpdate>);
 
@@ -101,7 +105,7 @@ export function useDraft(planId: string) {
     [queryClient, owner, planId],
   );
   const save = useCallback(
-    (patch: DraftPatch): Promise<ApiResult<Draft>> =>
+    (patch: DraftPatch): Promise<SaveResult> =>
       inTurn(queryClient, planId, async () => {
         const current = cached();
         if (current === undefined) return { ok: false, status: 0 };
@@ -117,7 +121,8 @@ export function useDraft(planId: string) {
         const stops = new Set(next.itinerary.flatMap((day) => day.stops.map((stop) => stop.id)));
         next.selection = next.selection.filter((item) => stops.has(item.stopId));
         const result = await putDraft(planId, next);
-        if (result.ok) store(result.data);
+        if (!result.ok) return { ...result, sent: next };
+        store(result.data);
         return result;
       }),
     [cached, planId, queryClient, store],

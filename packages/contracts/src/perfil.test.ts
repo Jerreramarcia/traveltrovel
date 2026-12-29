@@ -53,6 +53,7 @@ describe("DataExportSchema", () => {
       "gastos",
       "generatedAt",
       "grupo",
+      "guardados",
       "medios",
       "notificaciones",
       "planes",

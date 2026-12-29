@@ -15,6 +15,7 @@ import type {
   PlanVersionState,
   TravelToNext,
 } from "../domain/plan.js";
+import { lineageOf } from "../domain/plan.js";
 import {
   planDays,
   planDrafts,
@@ -65,6 +66,7 @@ const toStop = (row: StopRow): PlanStop => ({
   tip: row.tip,
   travelToNext: row.travelToNext as TravelToNext | null,
   sources: row.sources,
+  originStopId: row.originStopId ?? row.id,
 });
 
 const toVersion = (row: VersionRow, itinerary: PlanDay[]): PlanVersion => ({
@@ -139,6 +141,7 @@ export class DrizzlePlanRepository implements PlanRepository {
     const stops = itinerary.flatMap((d) =>
       d.stops.map((s, position) => ({
         ...s,
+        originStopId: lineageOf(s),
         planId: v.planId,
         version: v.version,
         day: d.day,

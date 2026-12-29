@@ -64,5 +64,12 @@ describe("seedPlans (postgres)", () => {
     expect(plan).toMatchObject({ publishedVersion: 2, currentVersion: 2 });
     expect((await plans.getVersion(plan?.id ?? "", 1))?.summary).not.toContain("Cambiado.");
     expect((await plans.getVersion(plan?.id ?? "", 2))?.summary).toContain("Cambiado.");
+    // Paradas nuevas con el linaje de las de la 1, guardado en Postgres (origin_stop_id).
+    const stops = async (version: number) =>
+      (await plans.getVersion(plan?.id ?? "", version))?.itinerary.flatMap((d) => d.stops) ?? [];
+    const [v1, v2] = [await stops(1), await stops(2)];
+    expect(v1.map((st) => st.originStopId)).toEqual(v1.map((st) => st.id));
+    expect(v2.map((st) => st.originStopId)).toEqual(v1.map((st) => st.id));
+    expect(v2.map((st) => st.id)).not.toEqual(v1.map((st) => st.id));
   });
 });

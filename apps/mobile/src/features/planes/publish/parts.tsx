@@ -7,7 +7,8 @@ import { OfflineBanner, useIsOnline } from "../../sinconexion";
 import { StateScreen } from "../../sistema";
 import { ApiFailure } from "../../viajes";
 import type { Draft } from "./api";
-import { useDraft } from "./hooks";
+import { exposedOriginal } from "./blurredCopies";
+import { type SaveFailure, useDraft } from "./hooks";
 
 const STEPS = 4;
 const BAR = 5;
@@ -75,6 +76,35 @@ export const saveErrorKey = (status: number) =>
     : status === 0
       ? ("planes.publish.errors.offline" as const)
       : ("planes.publish.errors.save" as const);
+
+/**
+ * El texto de por qué no se ha podido guardar `draft`. Si la API rechaza la original de una foto
+ * difuminada (`PLAN_ORIGINAL_BLURRED`), dice en qué paradas está: las de lo que se mandó.
+ */
+export function useSaveErrorText() {
+  const { t } = useTranslation();
+  return (draft: Draft, failure: SaveFailure): string => {
+    if (failure.code !== "PLAN_ORIGINAL_BLURRED") return t(saveErrorKey(failure.status));
+    const raw = failure.details?.["mediaIds"];
+    const ids = new Set(Array.isArray(raw) ? raw.filter((id) => typeof id === "string") : []);
+    const sent = failure.sent ?? draft;
+    const stopIds = new Set(
+      sent.selection.flatMap((item) => {
+        const original = exposedOriginal(draft, item);
+        return original !== null && (ids.size === 0 || ids.has(original)) ? [item.stopId] : [];
+      }),
+    );
+    const names = sent.itinerary
+      .flatMap((day) => day.stops)
+      .filter((stop) => stopIds.has(stop.id))
+      .map((stop) => `«${stop.name}»`);
+    if (names.length === 0) return t(saveErrorKey(failure.status));
+    return t("planes.publish.errors.originalBlurred", {
+      count: Math.max(ids.size, 1),
+      stops: names.join(", "),
+    });
+  };
+}
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.sm, marginBottom: spacing.lg },

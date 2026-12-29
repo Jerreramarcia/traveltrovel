@@ -29,6 +29,7 @@ export function planCard(id = PLAN, title = "Lisboa en 3 días") {
     stops: [
       {
         id: STOP,
+        originStopId: STOP,
         name: "Miradouro da Graça",
         kind: "mirador",
         neighborhood: "Graça",
@@ -37,6 +38,7 @@ export function planCard(id = PLAN, title = "Lisboa en 3 días") {
       },
       {
         id: STOP_2,
+        originStopId: STOP_2,
         name: "Time Out Market",
         kind: "mercado",
         neighborhood: "Cais do Sodré",

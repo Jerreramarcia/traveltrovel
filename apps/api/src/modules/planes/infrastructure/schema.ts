@@ -118,6 +118,10 @@ export const planStops = planes.table(
     travelToNext: jsonb("travel_to_next"),
     // Se guardan para comprobar el plan; nunca salen en las respuestas públicas.
     sources: jsonb("sources").$type<string[]>().notNull(),
+    // Linaje: el id que tuvo la parada al crearse, el mismo en todas las versiones del plan. Las
+    // paradas copiadas a un viaje y los lugares guardados se refieren a ella por él. Sin valor
+    // (paradas de antes de la migración 0025), es la propia parada.
+    originStopId: uuid("origin_stop_id"),
   },
   (t) => [index("plan_stops_version_idx").on(t.planId, t.version, t.day, t.position)],
 );

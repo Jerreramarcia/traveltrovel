@@ -24,7 +24,14 @@ import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import { StateScreen } from "../sistema";
 import { openInMaps } from "../viajes";
 import type { PlanDetail, PlanStop } from "./api";
-import { countMedia, formatMinutes, formatSpan, mediaItem, orderedMedia } from "./planMedia";
+import {
+  countMedia,
+  findPlanStop,
+  formatMinutes,
+  formatSpan,
+  mediaItem,
+  orderedMedia,
+} from "./planMedia";
 import { Avatar, useAccountAction, useCountsText } from "./planParts";
 import { useIsGuest } from "./useIsGuest";
 import { WithPlan } from "./WithPlan";
@@ -71,8 +78,7 @@ function Card({ plan, stopId, addToDay }: { plan: PlanDetail; stopId: string; ad
   const { t } = useTranslation();
   useOpenAddToDay(plan.id, stopId, addToDay);
   const goBack = useGoBack(`/planes/${plan.id}`);
-  const day = plan.itinerary.find((candidate) => candidate.stops.some((s) => s.id === stopId));
-  const stop = day?.stops.find((s) => s.id === stopId);
+  const { day, stop } = findPlanStop(plan, stopId) ?? {};
   if (day === undefined || stop === undefined) {
     return (
       <StateScreen

@@ -76,15 +76,21 @@ export async function savePlace(
   input: { planId: string; stopId: string },
 ): Promise<SavedPlaceView> {
   const card = await deps.plans.get(profileId, input.planId);
-  const stop = card?.stops.find((s) => s.id === input.stopId);
+  // Por su id en la versión publicada o por su linaje (una ficha guardada sin red puede ser de una
+  // versión anterior). El lugar se guarda por el linaje: así una versión nueva no lo duplica.
+  const stop =
+    card?.stops.find((s) => s.id === input.stopId) ??
+    card?.stops.find((s) => s.originStopId === input.stopId);
   if (!card || !stop) throw notFound();
-  const existing = await deps.repo.findPlace(profileId, input.planId, input.stopId);
+  const existing =
+    (await deps.repo.findPlace(profileId, input.planId, stop.originStopId)) ??
+    (await deps.repo.findPlace(profileId, input.planId, stop.id));
   if (existing) return placeView(existing);
   const place: SavedPlace = {
     id: deps.newId(),
     profileId,
     planId: input.planId,
-    stopId: input.stopId,
+    stopId: stop.originStopId,
     planTitle: card.summary.title,
     name: stop.name,
     kind: stop.kind,

@@ -8890,6 +8890,15 @@ export interface components {
                     [key: string]: unknown;
                 }[];
             };
+            guardados?: {
+                plans: string[];
+                places: {
+                    [key: string]: unknown;
+                }[];
+                lists: {
+                    [key: string]: unknown;
+                }[];
+            };
         };
         DeleteAccountRequest: {
             /** @enum {string} */
@@ -9810,6 +9819,8 @@ export interface components {
             whatToDo: string;
             tip: string | null;
             travelToNext: components["schemas"]["PlanTravelToNext"];
+            /** Format: uuid */
+            originStopId: string;
         };
         /** @enum {string} */
         PriceLevel: "gratis" | "€" | "€€" | "€€€";
@@ -9872,6 +9883,15 @@ export interface components {
                 mediaId: string;
                 /** Format: uuid */
                 blurredFrom: string;
+            }[];
+            tripCopies?: {
+                /** Format: uuid */
+                mediaId: string;
+                /** Format: uuid */
+                sourceMediaId: string;
+                /** @enum {string} */
+                kind: "photo" | "video";
+                durationSeconds: number | null;
             }[];
         };
         PlanDraftDetails: {

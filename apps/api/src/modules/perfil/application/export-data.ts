@@ -47,6 +47,12 @@ export type DataExportResult = {
   medios?: { photos: Record<string, unknown>[] };
   /** Sección de `planes`, si el módulo está montado. */
   planes?: { plans: Record<string, unknown>[] };
+  /** Sección de `guardados` (planes, lugares y listas), si el módulo está montado. */
+  guardados?: {
+    plans: string[];
+    places: Record<string, unknown>[];
+    lists: Record<string, unknown>[];
+  };
 };
 
 export type ExportDataDeps = {
@@ -99,6 +105,7 @@ export async function exportData(
   const cartera = sections["cartera"] as DataExportResult["cartera"];
   const medios = sections["medios"] as DataExportResult["medios"];
   const planes = sections["planes"] as DataExportResult["planes"];
+  const guardados = sections["guardados"] as DataExportResult["guardados"];
   if (!perfil || !legal) throw new Error("data export: missing section");
   return ok({
     generatedAt: (deps.now ?? (() => new Date()))().toISOString(),
@@ -113,5 +120,6 @@ export async function exportData(
     ...(cartera && { cartera }),
     ...(medios && { medios }),
     ...(planes && { planes }),
+    ...(guardados && { guardados }),
   });
 }

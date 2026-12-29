@@ -105,6 +105,15 @@ export const DataExportSchema = z
       .optional(),
     // Planes que publicó la persona con su última versión (sin ficheros), objetos abiertos.
     planes: z.object({ plans: z.array(z.record(z.string(), z.unknown())) }).optional(),
+    // Lo que guardó la persona: ids de planes, lugares con su copia y listas con sus elementos
+    // (objetos abiertos). Desde la fase 6a; una descarga anterior no lo lleva.
+    guardados: z
+      .object({
+        plans: z.array(z.string()),
+        places: z.array(z.record(z.string(), z.unknown())),
+        lists: z.array(z.record(z.string(), z.unknown())),
+      })
+      .optional(),
   })
   .openapi("DataExport");
 export type DataExport = z.infer<typeof DataExportSchema>;

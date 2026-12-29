@@ -86,6 +86,7 @@ export function planDetailFixture(overrides: Partial<Detail> = {}): Detail {
     extra: Partial<Detail["itinerary"][number]["stops"][number]> = {},
   ): Detail["itinerary"][number]["stops"][number] => ({
     id: stopId(n),
+    originStopId: stopId(n),
     time,
     durationMinutes: 90,
     name,

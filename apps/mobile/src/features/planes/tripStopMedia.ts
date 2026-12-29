@@ -4,9 +4,12 @@ import type { PlanStopMedia } from "../medios";
 import { useSession } from "../identidad";
 import { getPlan } from "./api";
 import { planKey, unwrapPlan } from "./hooks";
-import { monthName, orderedMedia, viewerMedia } from "./planMedia";
+import { findPlanStop, monthName, orderedMedia, viewerMedia } from "./planMedia";
 
-/** Una parada del viaje copiada de la parada `planStopId` de un plan. */
+/**
+ * Una parada del viaje copiada de la parada `planStopId` de un plan: su linaje (el mismo en todas
+ * las versiones del plan) o, en viajes hechos antes del linaje, el id de la parada en esa versión.
+ */
 export type CopiedStop = { stopId: string; planId: string; planStopId: string };
 
 /**
@@ -34,8 +37,10 @@ export function usePlanStopMedia(
     if (plan === undefined) continue;
     const month = monthName(plan.checkedOn);
     const name = plan.author.name;
+    // Por el id exacto o por linaje: así una versión nueva del plan no la deja sin nada.
+    const stop = findPlanStop(plan, copied.planStopId)?.stop;
     const media = orderedMedia(plan)
-      .filter((item) => item.stop?.id === copied.planStopId)
+      .filter((item) => stop !== undefined && item.stop?.id === stop.id)
       .map(({ media: one }) => {
         const video = one.kind === "video";
         return {
@@ -46,10 +51,7 @@ export function usePlanStopMedia(
               : t(video ? "planes.viewer.videoByMonth" : "planes.viewer.byMonth", { name, month }),
         };
       });
-    const tip = plan.itinerary
-      .flatMap((day) => day.stops)
-      .find((stop) => stop.id === copied.planStopId)?.tip;
-    result[copied.stopId] = { media, tip: tip ?? null };
+    result[copied.stopId] = { media, tip: stop?.tip ?? null };
   }
   return result;
 }

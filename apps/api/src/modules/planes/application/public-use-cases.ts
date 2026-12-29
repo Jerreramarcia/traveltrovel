@@ -1,11 +1,13 @@
 import type { Plan, PlanMedia, PlanSummary } from "@app/contracts";
 import { DomainError } from "@app/shared";
+import { selectedMedia } from "../domain/draft.js";
 import {
   isPublic,
   type PlanVersion,
   type Plan as PlanRecord,
   type PlanDurationFilter,
   type PlanSummaryRow,
+  lineageOf,
 } from "../domain/plan.js";
 import {
   APP_AUTHOR_NAME,
@@ -71,9 +73,26 @@ export async function authorOf(
   return { kind: "profile", name: name ?? "" };
 }
 
+/**
+ * Los medios que se enseñan de una versión publicada: solo los que elige su selección (la del
+ * borrador de esa versión). Sin selección, ninguno: una fila que se debía retirar tras confirmar y
+ * no se pudo nunca sale al público.
+ */
+export async function publishedMediaOf(
+  deps: Pick<PublicPlanDeps, "plans" | "media">,
+  planId: string,
+  version: number,
+): Promise<PlanMediaItem[]> {
+  const [draft, rows] = await Promise.all([
+    deps.plans.getDraft(planId, version),
+    deps.media.listForPlan(planId, version),
+  ]);
+  return selectedMedia(draft?.selection ?? [], rows);
+}
+
 async function summaryOf(deps: PublicPlanDeps, row: PlanSummaryRow): Promise<PlanSummary> {
   const { plan, version } = row;
-  const media = await deps.media.listForPlan(plan.id, version.version);
+  const media = await publishedMediaOf(deps, plan.id, version.version);
   return {
     id: plan.id,
     title: version.title,
@@ -151,7 +170,7 @@ export async function getPublicPlan(
   const version = await deps.plans.getVersion(planId, seen.version);
   // Por si algo apuntara a una versión sin aprobar: lo público es solo lo publicado.
   if (!version || version.state !== "published") throw notFound();
-  const media = await deps.media.listForPlan(planId, seen.version);
+  const media = await publishedMediaOf(deps, planId, seen.version);
   return planViewOf(deps, seen.plan, version, media, seen);
 }
 
@@ -203,6 +222,7 @@ export async function planViewOf(
         whatToDo: s.whatToDo,
         tip: s.tip,
         travelToNext: s.travelToNext as Plan["itinerary"][number]["stops"][number]["travelToNext"],
+        originStopId: lineageOf(s),
       })),
     })),
     media: media.map(mediaOf),
@@ -245,7 +265,7 @@ export async function getPublicPlanMedia(
     // Por si algo apuntara a una versión sin aprobar: lo público es solo lo publicado.
     const row = await deps.plans.getVersion(planId, seen.version);
     if (row?.state === "published") {
-      item = (await deps.media.listForPlan(planId, seen.version)).find((m) => m.id === mediaId);
+      item = (await publishedMediaOf(deps, planId, seen.version)).find((m) => m.id === mediaId);
     }
   }
   if (!item) {

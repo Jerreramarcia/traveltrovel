@@ -1,6 +1,7 @@
 import type { MyPlan, RejectInput, ReviewPlan } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { EventBus } from "../../../platform/events.js";
+import { selectedMedia } from "../domain/draft.js";
 import type { Plan, PlanVersion } from "../domain/plan.js";
 import type { PlanApproved, PlanRejected, PlanReview } from "../domain/review.js";
 import { myPlanOf, type DraftDeps } from "./draft-use-cases.js";
@@ -90,16 +91,10 @@ async function tidyMedia(deps: ReviewDeps, planId: string, version: number): Pro
   const draft = await deps.plans.getDraft(planId, version);
   if (!draft) return;
   const rows = await deps.media.listForPlan(planId, version);
-  const wanted = (m: (typeof rows)[number]) =>
-    draft.selection.some((s) =>
-      m.sourceMediaId === null
-        ? s.source.kind === "plan" && s.source.mediaId === m.id
-        : s.source.kind === "trip" && s.source.mediaId === m.sourceMediaId && s.stopId === m.stopId,
-    );
   await deps.media.arrange(
     planId,
     version,
-    rows.filter(wanted).map((m) => ({
+    selectedMedia(draft.selection, rows).map((m) => ({
       mediaId: m.id,
       stopId: m.stopId,
       position: m.position,

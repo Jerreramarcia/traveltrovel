@@ -583,6 +583,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
           stops: plan.itinerary.flatMap((d) =>
             d.stops.map((s) => ({
               id: s.id,
+              originStopId: s.originStopId,
               name: s.name,
               kind: s.kind,
               neighborhood: s.neighborhood,

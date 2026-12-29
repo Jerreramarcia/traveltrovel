@@ -66,6 +66,26 @@ describe("exportData", () => {
     );
   });
 
+  it("includes what the person saved (plans, places and lists) when guardados registers it", async () => {
+    const { registry } = await setup();
+    const guardados = {
+      plans: ["00000000-0000-7000-8000-0000000000a1"],
+      places: [{ id: "00000000-0000-7000-8000-0000000000b1", name: "Alfama" }],
+      lists: [{ name: "Lisboa", visibility: "private", items: [] }],
+    };
+    registry.register("guardados", () => Promise.resolve(guardados));
+    const result = await exportData(
+      {
+        registry,
+        getAccount: () =>
+          Promise.resolve(ok({ email: "ana@example.test", loginMethods: ["password" as const] })),
+        now: () => NOW,
+      },
+      { profileId: ID, authId: "auth-1" },
+    );
+    expect(result.ok && result.value.guardados).toEqual(guardados);
+  });
+
   it("fails with the provider error and does not export when the account cannot be read", async () => {
     const { registry } = await setup();
     const result = await exportData(

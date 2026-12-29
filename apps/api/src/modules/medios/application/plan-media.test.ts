@@ -389,3 +389,121 @@ describe("PlanMediaStore: fotos difuminadas, lectura, servir y borrar", () => {
     expect(storage.keys().filter((k) => k.startsWith(`plans/${PLAN}/1/`))).toHaveLength(2);
   });
 });
+
+describe("PlanMediaStore.copyFromPlan", () => {
+  const PLAN_STOP_2 = "50000000-0000-4000-8000-0000000000bb";
+  /** Una versión 1 con una copia de una foto del viaje, un vídeo y una difuminada. */
+  const setup = async () => {
+    const ctx = setupMedios();
+    const store = createPlanMediaStore(ctx.deps);
+    const photo = await storePhoto(ctx.deps, ctx.tom, photoInput());
+    const video = videoInput();
+    await storeVideo(ctx.deps, ctx.tom, { durationSeconds: 6 }, video);
+    const copied = await store.copyFromTrip(ctx.tom, {
+      planId: PLAN,
+      version: 1,
+      tripId: TRIP_ID,
+      items: [
+        { mediaId: photo.id, stopId: PLAN_STOP, position: 0, people: "permission" },
+        { mediaId: video.id, stopId: PLAN_STOP, position: 1 },
+      ],
+    });
+    const blurred = await store.putBlurredPhoto({
+      planId: PLAN,
+      version: 1,
+      stopId: PLAN_STOP,
+      position: 2,
+      width: 8,
+      height: 6,
+      blurredFrom: photo.id,
+      files: files(3),
+    });
+    const v1 = [...copied.media, blurred];
+    return { ...ctx, store, photo, video, v1 };
+  };
+
+  it("copia en R2 de la versión publicada a la siguiente, con filas que recuerdan su origen", async () => {
+    const { store, storage, v1, photo } = await setup();
+    const result = await store.copyFromPlan({
+      planId: PLAN,
+      fromVersion: 1,
+      toVersion: 2,
+      items: v1.map((m, position) => ({
+        mediaId: m.id,
+        stopId: PLAN_STOP_2,
+        position,
+        people: m.people,
+      })),
+    });
+    expect(result.map((r) => r.fromId)).toEqual(v1.map((m) => m.id));
+    const v2 = await store.listForPlan(PLAN, 2);
+    expect(v2.map((m) => [m.kind, m.stopId, m.people, m.sourceMediaId, m.blurredFrom])).toEqual([
+      ["photo", PLAN_STOP_2, "permission", photo.id, null],
+      ["video", PLAN_STOP_2, "none", v1[1]?.sourceMediaId, null],
+      ["photo", PLAN_STOP_2, "blurred", null, photo.id],
+    ]);
+    for (const m of v2) {
+      expect(m.storageKey).toBe(`plans/${PLAN}/2/${m.id}`);
+      expect(await storage.get(m.storageKey)).not.toBeNull();
+      expect(await storage.get(m.thumbOrPosterKey)).not.toBeNull();
+    }
+    // Los bytes son los de la versión 1, que sigue igual.
+    const from = await storage.get(v1[2]?.storageKey as string);
+    const to = await storage.get(v2[2]?.storageKey as string);
+    expect(await bytesOf(to?.body as ReadableStream)).toEqual(
+      await bytesOf(from?.body as ReadableStream),
+    );
+    expect(await store.listForPlan(PLAN, 1)).toHaveLength(3);
+  });
+
+  it("si R2 falla a medias, borra lo copiado y no deja filas", async () => {
+    const { store, storage, v1, planMedia } = await setup();
+    const realCopy = storage.copy.bind(storage);
+    let copies = 0;
+    storage.copy = (from, to) => {
+      copies += 1;
+      return copies === 3 ? Promise.reject(new Error("R2 caído")) : realCopy(from, to);
+    };
+    await expect(
+      store.copyFromPlan({
+        planId: PLAN,
+        fromVersion: 1,
+        toVersion: 2,
+        items: v1.map((m, position) => ({
+          mediaId: m.id,
+          stopId: null,
+          position,
+          people: m.people,
+        })),
+      }),
+    ).rejects.toThrow("R2 caído");
+    expect(storage.keys().filter((k) => k.startsWith(`plans/${PLAN}/2/`))).toEqual([]);
+    expect(await planMedia.listForPlan(PLAN, 2)).toEqual([]);
+  });
+
+  it("si falla el guardado de filas no deja nada copiado en R2; un medio que no es de la versión, error", async () => {
+    const { store, storage, v1, planMedia } = await setup();
+    const realInsert = planMedia.insertMany.bind(planMedia);
+    planMedia.insertMany = () => Promise.reject(new Error("base caída"));
+    const items = v1.map((m, position) => ({
+      mediaId: m.id,
+      stopId: null,
+      position,
+      people: m.people,
+    }));
+    await expect(
+      store.copyFromPlan({ planId: PLAN, fromVersion: 1, toVersion: 2, items }),
+    ).rejects.toThrow("base caída");
+    expect(storage.keys().filter((k) => k.startsWith(`plans/${PLAN}/2/`))).toEqual([]);
+    planMedia.insertMany = realInsert;
+    await expect(
+      store.copyFromPlan({
+        planId: PLAN,
+        fromVersion: 1,
+        toVersion: 2,
+        items: [{ mediaId: newPhotoId(), stopId: null, position: 0, people: "none" }],
+      }),
+    ).rejects.toThrow();
+    expect(storage.keys().filter((k) => k.startsWith(`plans/${PLAN}/2/`))).toEqual([]);
+  });
+});

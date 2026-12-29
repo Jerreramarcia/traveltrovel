@@ -55,6 +55,20 @@ export type CopyFromTripInput = {
   }[];
 };
 
+export type CopyFromPlanInput = {
+  planId: string;
+  fromVersion: number;
+  toVersion: number;
+  items: {
+    /** Medio de `fromVersion`. */
+    mediaId: string;
+    /** Parada de `toVersion` a la que va. */
+    stopId: string | null;
+    position: number;
+    people: PlanPeople;
+  }[];
+};
+
 export type PutBlurredPhotoInput = {
   planId: string;
   version: number;
@@ -94,6 +108,13 @@ export interface PlanMediaStore {
     profileId: string,
     input: CopyFromTripInput,
   ): Promise<{ media: PlanMedia[]; missing: string[] }>;
+  /**
+   * Copia en R2 medios de una versión del plan a otra (la publicada a la siguiente) y crea sus
+   * filas, que conservan de qué foto del viaje salen (`sourceMediaId`) y de cuál son copia
+   * difuminada (`blurredFrom`). Un id que no es de `fromVersion` es un error. Si algo falla a
+   * medias, borra lo copiado y lanza: nunca queda nada en R2 sin fila.
+   */
+  copyFromPlan(input: CopyFromPlanInput): Promise<(PlanMedia & { fromId: string })[]>;
   /** Guarda una foto nueva (la difuminada) con los mismos topes y comprobación que las del viaje. */
   putBlurredPhoto(input: PutBlurredPhotoInput): Promise<PlanMedia>;
   /** Los medios de una versión de un plan, por posición. */
@@ -263,6 +284,47 @@ export function createPlanMediaStore(deps: Deps): PlanMediaStore {
       }
       await warnIfStorageHigh(deps);
       return { media: rows, missing: [] };
+    },
+
+    async copyFromPlan(input) {
+      if (input.items.length === 0) return [];
+      const from = new Map(
+        (await deps.planMedia.listForPlan(input.planId, input.fromVersion)).map((m) => [m.id, m]),
+      );
+      const now = deps.now();
+      const rows = input.items.map((item) => {
+        const source = from.get(item.mediaId);
+        if (!source) throw new Error("El medio no es de la versión que se copia");
+        const id = deps.newId();
+        const row: PlanMedia = {
+          ...source,
+          id,
+          version: input.toVersion,
+          stopId: item.stopId,
+          ...planMediaKeys(input.planId, input.toVersion, id, source.kind),
+          position: item.position,
+          people: item.people,
+          createdAt: now,
+        };
+        return { row, source };
+      });
+      // Como al copiar del viaje: R2 copia por dentro y, si algo falla, se borra lo copiado (con
+      // los reintentos y la lista de pendientes de `storage`).
+      const attempted: string[] = [];
+      try {
+        for (const { row, source } of rows) {
+          attempted.push(row.storageKey);
+          await deps.storage.copy(source.storageKey, row.storageKey);
+          attempted.push(row.thumbOrPosterKey);
+          await deps.storage.copy(source.thumbOrPosterKey, row.thumbOrPosterKey);
+        }
+        await deps.planMedia.insertMany(rows.map(({ row }) => row));
+      } catch (error) {
+        await discard(attempted);
+        throw error;
+      }
+      await warnIfStorageHigh(deps);
+      return rows.map(({ row, source }) => ({ ...row, fromId: source.id }));
     },
 
     async putBlurredPhoto(input) {

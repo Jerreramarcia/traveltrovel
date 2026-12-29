@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { PlanRepository } from "../application/plan-repository.js";
 import { reindexPlan } from "../application/reindex.js";
 import type { SearchIndex } from "../application/search-index.js";
-import type { Plan, PlanDay, PlanVersion } from "../domain/plan.js";
+import { lineageOf, type Plan, type PlanDay, type PlanVersion } from "../domain/plan.js";
 
 /** Un fichero de `contenido/planes`: su nombre y su JSON ya leído. */
 export type PlanFile = { name: string; content: unknown };
@@ -123,15 +123,54 @@ function parseAll(files: PlanFile[]): PlanJson[] {
   return parsed;
 }
 
-/** El JSON como contenido de versión; los ids de parada los pone `newId`. */
+/**
+ * El linaje de cada parada del JSON en la versión anterior (`previous`), para que una versión
+ * nueva del contenido siga siendo «la misma parada» para los viajes y lugares guardados que la usan.
+ * Los JSON no llevan un id de parada, así que se casa así, siempre igual para el mismo contenido:
+ * 1. por nombre exacto (la primera parada anterior aún sin casar con ese nombre), que sobrevive a
+ *    reordenar paradas o días;
+ * 2. si no, por día y posición en el día, si la parada anterior de ese sitio sigue sin casar (un
+ *    nombre corregido en el mismo sitio).
+ * Una parada que no casa empieza su propio linaje.
+ */
+function lineagesOf(json: PlanJson, previous: PlanVersion | null): (string | null)[][] {
+  if (!previous) return json.itinerario.map((d) => d.paradas.map(() => null));
+  const taken = new Set<string>();
+  const before = previous.itinerary.flatMap((d) =>
+    d.stops.map((s, position) => ({ day: d.day, position, name: s.name, lineage: lineageOf(s) })),
+  );
+  const out = json.itinerario.map((d) => d.paradas.map((): string | null => null));
+  json.itinerario.forEach((d, i) => {
+    d.paradas.forEach((s, j) => {
+      const match = before.find((b) => !taken.has(b.lineage) && b.name === s.nombre);
+      if (!match) return;
+      taken.add(match.lineage);
+      (out[i] as (string | null)[])[j] = match.lineage;
+    });
+  });
+  json.itinerario.forEach((d, i) => {
+    d.paradas.forEach((_, j) => {
+      if ((out[i] as (string | null)[])[j] !== null) return;
+      const match = before.find((b) => b.day === d.dia && b.position === j);
+      if (!match || taken.has(match.lineage)) return;
+      taken.add(match.lineage);
+      (out[i] as (string | null)[])[j] = match.lineage;
+    });
+  });
+  return out;
+}
+
+/** El JSON como contenido de versión; los ids de parada los pone `newId` y el linaje, `previous`. */
 function versionOf(
   json: PlanJson,
   planId: string,
   version: number,
   newId: () => string,
   now: Date,
+  previous: PlanVersion | null = null,
 ) {
-  const itinerary: PlanDay[] = json.itinerario.map((day) => ({
+  const lineages = lineagesOf(json, previous);
+  const itinerary: PlanDay[] = json.itinerario.map((day, i) => ({
     day: day.dia,
     title: day.titulo,
     excursion: day.excursion
@@ -142,24 +181,28 @@ function versionOf(
           why: day.excursion.porQue,
         }
       : null,
-    stops: day.paradas.map((s) => ({
-      id: newId(),
-      time: s.hora,
-      durationMinutes: s.duracionMin,
-      name: s.nombre,
-      kind: s.tipo,
-      neighborhood: s.barrio,
-      lat: s.lat,
-      lng: s.lng,
-      priceLevel: s.precio,
-      isHiddenGem: s.rincon,
-      whatToDo: s.queHacer,
-      tip: s.consejo ?? null,
-      travelToNext: s.trasladoSiguiente
-        ? { mode: s.trasladoSiguiente.modo, minutes: s.trasladoSiguiente.minutos }
-        : null,
-      sources: s.fuentes,
-    })),
+    stops: day.paradas.map((s, j) => {
+      const id = newId();
+      return {
+        id,
+        time: s.hora,
+        durationMinutes: s.duracionMin,
+        name: s.nombre,
+        kind: s.tipo,
+        neighborhood: s.barrio,
+        lat: s.lat,
+        lng: s.lng,
+        priceLevel: s.precio,
+        isHiddenGem: s.rincon,
+        whatToDo: s.queHacer,
+        tip: s.consejo ?? null,
+        travelToNext: s.trasladoSiguiente
+          ? { mode: s.trasladoSiguiente.modo, minutes: s.trasladoSiguiente.minutos }
+          : null,
+        sources: s.fuentes,
+        originStopId: lineages[i]?.[j] ?? id,
+      };
+    }),
   }));
   const result: PlanVersion = {
     planId,
@@ -271,7 +314,14 @@ export async function seedPlans(deps: SeedDeps, files: PlanFile[]): Promise<Seed
       continue;
     }
     const published = await deps.plans.getVersion(existing.id, existing.publishedVersion);
-    const candidate = versionOf(json, existing.id, existing.currentVersion + 1, deps.newId, now);
+    const candidate = versionOf(
+      json,
+      existing.id,
+      existing.currentVersion + 1,
+      deps.newId,
+      now,
+      published,
+    );
     if (published && contentKey(published) === contentKey(candidate)) {
       // Sin cambios no se escribe, pero se deja el índice como el plan (es idempotente).
       await reindexPlan(deps, existing.id);

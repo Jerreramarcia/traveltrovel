@@ -28,7 +28,7 @@ import {
 } from "../../medios";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { type Item, STOP_MAX_PHOTOS, STOP_MAX_VIDEOS, tripItem } from "./album";
-import { saveErrorKey } from "./parts";
+import { useSaveErrorText } from "./parts";
 import { type StopContext, WithStopMedia } from "./StopMedia";
 import { useStopSelection } from "./useStopSelection";
 
@@ -52,6 +52,7 @@ function Album({ context }: { context: StopContext }) {
   const queryClient = useQueryClient();
   const goBack = useGoBack(`/publicar/${draft.planId}/paradas`);
   const online = useIsOnline();
+  const saveErrorText = useSaveErrorText();
   const { items, setItems, persist } = useStopSelection(draft, tools, stop.id);
   const [moving, setMoving] = useState<number | null>(null);
   const [busy, setBusy] = useState<"photos" | "video" | "saving" | null>(null);
@@ -66,10 +67,10 @@ function Album({ context }: { context: StopContext }) {
   const then = async (go: () => void) => {
     setError(null);
     setBusy("saving");
-    const status = await persist();
+    const failure = await persist();
     setBusy(null);
-    if (status === null) go();
-    else setError(t(saveErrorKey(status)));
+    if (failure === null) go();
+    else setError(saveErrorText(draft, failure));
   };
 
   const touch = (index: number) => {
@@ -94,13 +95,13 @@ function Album({ context }: { context: StopContext }) {
   const keep = async (added: Item[]) => {
     if (added.length === 0) return;
     // Antes de guardar: el álbum del viaje tiene que saber qué es cada cosa (foto o vídeo).
-    await queryClient.invalidateQueries({ queryKey: photosKey(tripId) });
-    const status = await persist([...items, ...added]);
-    if (status !== null) setError(t(saveErrorKey(status)));
+    if (tripId !== null) await queryClient.invalidateQueries({ queryKey: photosKey(tripId) });
+    const failure = await persist([...items, ...added]);
+    if (failure !== null) setError(saveErrorText(draft, failure));
   };
 
   const addPhotos = async () => {
-    if (placement === null) return;
+    if (placement === null || tripId === null) return;
     setError(null);
     const room = STOP_MAX_PHOTOS - photos;
     if (room <= 0) {
@@ -123,7 +124,7 @@ function Album({ context }: { context: StopContext }) {
   };
 
   const addVideo = async (retry?: PickedVideo) => {
-    if (placement === null) return;
+    if (placement === null || tripId === null) return;
     setError(null);
     if (videos >= STOP_MAX_VIDEOS) {
       setError(t("planes.publish.media.maxVideos"));
@@ -293,7 +294,9 @@ function Album({ context }: { context: StopContext }) {
         </NativeText>
       ) : null}
       {placement === null ? (
-        <NativeText style={styles.note}>{t("planes.publish.media.stopChanged")}</NativeText>
+        <NativeText style={styles.note}>
+          {t(tripId === null ? "planes.publish.media.noTrip" : "planes.publish.media.stopChanged")}
+        </NativeText>
       ) : null}
       <NativeText style={styles.note}>{t("planes.publish.media.limits")}</NativeText>
     </AuthScreen>

@@ -11,6 +11,8 @@ export interface TripMembers {
 /** Una parada de un plan tal como se copia a un lugar guardado. */
 export type PlanStopCard = {
   id: string;
+  /** El linaje de la parada: el mismo en todas las versiones del plan. */
+  originStopId: string;
   name: string;
   kind: string;
   neighborhood: string;

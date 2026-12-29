@@ -260,6 +260,42 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
     return { missing: [], media };
   }
 
+  copyFromPlanCalls = 0;
+  /** Con `true`, copiar de una versión a otra falla (como R2 caído). */
+  failPlanCopy = false;
+
+  copyFromPlan(input: Parameters<PlanMediaWriter["copyFromPlan"]>[0]) {
+    this.copyFromPlanCalls += 1;
+    if (this.failPlanCopy) return Promise.reject(new Error("R2 caído"));
+    const from = new Map(
+      this.rows
+        .filter((r) => r.planId === input.planId && r.version === input.fromVersion)
+        .map((r) => [r.id, r]),
+    );
+    const media: Awaited<ReturnType<PlanMediaWriter["copyFromPlan"]>> = [];
+    for (const item of input.items) {
+      const row = from.get(item.mediaId);
+      if (!row) return Promise.reject(new Error(`No existe ${item.mediaId}`));
+      const id = `00000000-0000-7000-8d05-d${String(++this.counter).padStart(11, "0")}`;
+      this.rows.push({
+        ...row,
+        id,
+        version: input.toVersion,
+        stopId: item.stopId,
+        position: item.position,
+        people: item.people,
+      });
+      media.push({
+        id,
+        fromId: row.id,
+        stopId: item.stopId,
+        position: item.position,
+        people: item.people,
+      });
+    }
+    return Promise.resolve(media);
+  }
+
   removeMany(planId: string, version: number, mediaIds: string[]): Promise<void> {
     const gone = new Set(mediaIds);
     this.rows = this.rows.filter(

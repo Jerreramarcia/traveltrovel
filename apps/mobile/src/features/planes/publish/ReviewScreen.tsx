@@ -22,7 +22,7 @@ import { AuthScreen, Checkbox, FieldError, TextAction } from "../../../ui";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { type Draft, submitPlan } from "./api";
 import { useRefreshMyPlans } from "./hooks";
-import { type DraftTools, saveErrorKey, StepProgress, WithDraft } from "./parts";
+import { type DraftTools, saveErrorKey, StepProgress, useSaveErrorText, WithDraft } from "./parts";
 import { describeProblem, type Problem, problemsOf } from "./problems";
 
 /**
@@ -51,6 +51,12 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<Problem[]>([]);
   const [lost, setLost] = useState<string[]>([]);
+  // Sin el viaje (borrado, o ya no lo organizo) no se publican sus fotos nuevas: las del plan, sí.
+  const [tripLost, setTripLost] = useState<{
+    reason: "notOrganizer" | "tripGone";
+    mediaIds: string[];
+  } | null>(null);
+  const saveErrorText = useSaveErrorText();
 
   const stops = draft.itinerary.flatMap((day) => day.stops);
   const withoutTip = stops.filter((stop) => stop.tip === null).length;
@@ -59,6 +65,7 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
     setError(null);
     setProblems([]);
     setLost([]);
+    setTripLost(null);
   };
 
   // Sale del asistente: sus pasos no quedan debajo en la pila.
@@ -73,7 +80,7 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
     const result = await tools.save({ step: 4 });
     setSending(false);
     if (result.ok) leaveTo("/mis-planes");
-    else setError(t(saveErrorKey(result.status)));
+    else setError(saveErrorText(draft, result));
   };
 
   // `without`: fotos que ya no están en el viaje y se quitan de lo elegido antes de enviar.
@@ -87,7 +94,7 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
     const saved = await tools.save({ step: 4, selection });
     if (!saved.ok) {
       setSending(false);
-      setError(t(saveErrorKey(saved.status)));
+      setError(saveErrorText(draft, saved));
       return;
     }
     const result = await submitPlan(draft.planId);
@@ -102,10 +109,14 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
       setProblems(problemsOf(strings(result.details?.["missing"])));
     } else if (result.code === "PLAN_MEDIA_MISSING") {
       setLost(strings(result.details?.["mediaIds"]));
-    } else if (result.status === 403) {
-      setError(t("planes.publish.errors.notOrganizer"));
-    } else if (result.status === 404) {
-      setError(t("planes.publish.errors.tripGone"));
+    } else if (result.status === 403 || result.status === 404) {
+      // Solo pasa con fotos o vídeos nuevos del viaje: se pueden quitar y enviar con los del plan.
+      setTripLost({
+        reason: result.status === 403 ? "notOrganizer" : "tripGone",
+        mediaIds: selection
+          .filter((item) => item.source.kind === "trip")
+          .map((item) => item.source.mediaId),
+      });
     } else {
       setError(t(saveErrorKey(result.status)));
     }
@@ -233,6 +244,21 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
             label={t("planes.publish.review.dropMedia")}
             onPress={() => void send(lost)}
           />
+        </View>
+      )}
+      {tripLost === null ? null : (
+        <View style={styles.problems} accessibilityLiveRegion="polite">
+          <NativeText style={styles.problem}>
+            {t(`planes.publish.errors.${tripLost.reason}`)}
+          </NativeText>
+          {tripLost.mediaIds.length === 0 ? null : (
+            <TextAction
+              block
+              size="label"
+              label={t("planes.publish.review.dropTripMedia")}
+              onPress={() => void send(tripLost.mediaIds)}
+            />
+          )}
         </View>
       )}
       {error === null ? null : <FieldError message={error} />}

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  DraftSchema,
+  DraftUpdateSchema,
+  ERROR_CODES,
   DraftSelectionSchema,
   PLAN_CATEGORIES,
   PLAN_PACES,
@@ -31,12 +34,32 @@ const stop = {
   whatToDo: "Pasear",
   tip: null,
   travelToNext: null,
+  originStopId: id,
 };
 
 describe("planes", () => {
   it("uses the enums of plan.schema.json", () => {
     expect(PLAN_CATEGORIES).toContain("a-pie");
     expect(PLAN_PACES).toEqual(["tranquilo", "medio", "intenso"]);
+  });
+  it("has an error code for every plan rule the API can break", () => {
+    for (const code of [
+      "PLAN_DOES_NOT_FIT",
+      "PLAN_MEDIA_MISSING",
+      "PLAN_ALREADY_EXISTS",
+      "PLAN_NOT_SUBMITTABLE",
+      "PLAN_ORIGINAL_BLURRED",
+    ]) {
+      expect(ERROR_CODES).toContain(code);
+    }
+  });
+  it("public stops carry the id of the stop they come from across versions", () => {
+    expect(PlanStopSchema.safeParse({ ...stop, originStopId: undefined }).success).toBe(false);
+    expect(PlanStopSchema.parse(stop).originStopId).toBe(id);
+  });
+  it("a draft says which trip photo each plan copy comes from, and saving ignores it", () => {
+    expect(Object.keys(DraftSchema.shape)).toContain("tripCopies");
+    expect(Object.keys(DraftUpdateSchema.shape)).not.toContain("tripCopies");
   });
   it("rejects a price level outside the four", () => {
     expect(PlanStopSchema.safeParse(stop).success).toBe(true);

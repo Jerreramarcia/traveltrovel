@@ -133,7 +133,7 @@ describe("getPublicPlan", () => {
   });
 
   it("enseña los medios de la versión publicada, no los de la siguiente", async () => {
-    const { deps, add, media } = setup();
+    const { deps, add, media, select } = setup();
     const plan = await add(
       { title: "Con fotos", city: "Lisboa" },
       { nextVersionTitle: "Con fotos 2" },
@@ -144,10 +144,34 @@ describe("getPublicPlan", () => {
     media.add(plan.id, 1, { id: p1, position: 0 });
     media.add(plan.id, 1, { id: v1, kind: "video", durationSeconds: 12.5, position: 1 });
     media.add(plan.id, 2, { id: secret, position: 0 });
+    await select(plan.id, 1, [p1, v1]);
+    await select(plan.id, 2, [secret]);
     const view = await getPublicPlan(deps, null, plan.id);
     expect(view.media.map((m) => m.id)).toEqual([p1, v1]);
     expect(view.media[1]).toMatchObject({ kind: "video", durationSeconds: 12.5 });
     expect(view.cover?.id).toBe(p1);
+  });
+
+  it("solo enseña lo que elige la selección de la versión publicada; sin selección, nada", async () => {
+    const { deps, add, media, select } = setup();
+    const plan = await add({ title: "Con restos", city: "Lisboa" });
+    const kept = nextTestId();
+    const left = nextTestId();
+    media.add(plan.id, 1, { id: left, position: 0 });
+    media.add(plan.id, 1, { id: kept, position: 1 });
+    // Sin la selección de la versión (no hay borrador): ninguna.
+    expect((await getPublicPlan(deps, null, plan.id)).media).toEqual([]);
+    // Una fila que debía retirarse y no se pudo (falló el arreglo tras confirmar) no sale.
+    await select(plan.id, 1, [kept]);
+    const view = await getPublicPlan(deps, null, plan.id);
+    expect(view.media.map((m) => m.id)).toEqual([kept]);
+    expect(view.cover?.id).toBe(kept);
+    const [summary] = (await listPublicPlans(deps, QUERY)).plans;
+    expect(summary?.cover?.id).toBe(kept);
+    await expect(getPublicPlanMedia(deps, null, plan.id, left, "imagen")).rejects.toMatchObject({
+      status: 404,
+    });
+    expect((await getPublicPlanMedia(deps, null, plan.id, kept, "imagen")).file.kind).toBe("file");
   });
 });
 
@@ -229,10 +253,11 @@ describe("listPublicPlans", () => {
   });
 
   it("pone de portada la primera foto de la versión publicada", async () => {
-    const { deps, add, media } = setup();
+    const { deps, add, media, select } = setup();
     const plan = await add({ title: "Con portada", city: "Lisboa" });
     const photo = nextTestId();
     media.add(plan.id, 1, { id: photo, position: 0 });
+    await select(plan.id, 1, [photo]);
     const [summary] = (await listPublicPlans(deps, QUERY)).plans;
     expect(summary?.cover).toMatchObject({ id: photo, kind: "photo" });
   });
@@ -284,6 +309,7 @@ describe("getPublicPlanMedia", () => {
       new Uint8Array(100),
     );
     ctx.media.add(plan.id, 2, { id: draftPhoto });
+    await ctx.select(plan.id, 1, [photo, video]);
     return { ...ctx, plan, photo, video, draftPhoto };
   }
 

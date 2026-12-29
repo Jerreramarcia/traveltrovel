@@ -35,9 +35,9 @@ import { planMediaUri } from "../api";
 import { FilterChip } from "../parts";
 import { itemsOf, withStopItems } from "./album";
 import { uploadDraftPhoto } from "./api";
-import { originalOf, samePhoto } from "./blurredCopies";
+import { isBlurredCopy, isPlanCopy, originalOf, samePhoto } from "./blurredCopies";
 import { measureOrigin } from "./measureOrigin";
-import { saveErrorKey } from "./parts";
+import { saveErrorKey, useSaveErrorText } from "./parts";
 import { type StopContext, WithStopMedia } from "./StopMedia";
 
 const SIZES = ["small", "medium", "large"] as const;
@@ -104,12 +104,16 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
   const chooseHref = `/publicar/${draft.planId}/elegir/${stop.id}` as const;
   const goBack = useGoBack(chooseHref);
   const online = useIsOnline();
-  const fromPlan = draft.selection.some(
-    (item) => item.source.kind === "plan" && item.source.mediaId === mediaId,
-  );
-  const url = fromPlan
-    ? planMediaUri(draft.planId, mediaId, "imagen")
-    : photoUri(tripId, mediaId, "image");
+  const saveErrorText = useSaveErrorText();
+  // Del plan: elegida como suya, una difuminada o una que el plan ya publicó (`tripCopies`).
+  const fromPlan =
+    draft.selection.some(
+      (item) => item.source.kind === "plan" && item.source.mediaId === mediaId,
+    ) || isPlanCopy(draft, mediaId);
+  const url =
+    fromPlan || tripId === null
+      ? planMediaUri(draft.planId, mediaId, "imagen")
+      : photoUri(tripId, mediaId, "image");
   const { source, failed, retry } = useBlurSource(mediaId, url);
   const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
   // Cada toque o arrastre es un trazo: «Deshacer» quita uno entero.
@@ -223,6 +227,15 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
         // Sustituye a todo lo que hubiera de esta foto: ella misma y sus copias anteriores.
         const same = (item: (typeof items)[number]) =>
           samePhoto(latest, item.source.mediaId, mediaId);
+        // En las demás paradas la original (o una copia sin difuminar) sale también: con una copia
+        // difuminada solo se publica con permiso. Las difuminadas y las «con permiso» se quedan.
+        const others = latest.selection.filter(
+          (one) =>
+            one.stopId === stop.id ||
+            !same(one) ||
+            one.people === "permission" ||
+            isBlurredCopy(latest, one.source.mediaId),
+        );
         const at = items.findIndex(same);
         const item = {
           stopId: stop.id,
@@ -232,10 +245,10 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
         };
         const next = items.filter((one) => !same(one));
         next.splice(at >= 0 ? at : next.length, 0, item);
-        return { selection: withStopItems(latest.selection, stop.id, next) };
+        return { selection: withStopItems(others, stop.id, next) };
       });
       if (result.ok) router.dismissTo(chooseHref);
-      else setError(t(saveErrorKey(result.status)));
+      else setError(saveErrorText(draft, result));
     } catch {
       setError(t("planes.publish.media.blurFailed"));
     } finally {

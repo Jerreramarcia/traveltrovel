@@ -911,6 +911,36 @@
             "required": [
               "plans"
             ]
+          },
+          "guardados": {
+            "type": "object",
+            "properties": {
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "places": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              },
+              "lists": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            },
+            "required": [
+              "plans",
+              "places",
+              "lists"
+            ]
           }
         },
         "required": [
@@ -5578,6 +5608,10 @@
           },
           "travelToNext": {
             "$ref": "#/components/schemas/PlanTravelToNext"
+          },
+          "originStopId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
@@ -5593,7 +5627,8 @@
           "isHiddenGem",
           "whatToDo",
           "tip",
-          "travelToNext"
+          "travelToNext",
+          "originStopId"
         ]
       },
       "PriceLevel": {
@@ -5884,6 +5919,42 @@
               "required": [
                 "mediaId",
                 "blurredFrom"
+              ]
+            }
+          },
+          "tripCopies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mediaId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sourceMediaId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "photo",
+                    "video"
+                  ]
+                },
+                "durationSeconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "mediaId",
+                "sourceMediaId",
+                "kind",
+                "durationSeconds"
               ]
             }
           }

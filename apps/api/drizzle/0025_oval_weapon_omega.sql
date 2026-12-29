@@ -1,0 +1,1 @@
+ALTER TABLE "planes"."plan_stops" ADD COLUMN "origin_stop_id" uuid;

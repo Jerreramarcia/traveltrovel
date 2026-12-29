@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type Item, itemsOf, withStopItems } from "./album";
 import type { Draft } from "./api";
-import { useSaveOnLeave } from "./hooks";
+import { type SaveFailure, useSaveOnLeave } from "./hooks";
 import type { DraftTools } from "./parts";
 
 const renumber = (items: Item[]) => items.map((item, position) => ({ ...item, position }));
@@ -31,11 +31,11 @@ export function useStopSelection(draft: Draft, tools: DraftTools, stopId: string
     setItems: (next: Item[]) => {
       setState({ key, items: renumber(next) });
     },
-    /** Guarda `next` (o lo que hay). `null` si ya estaba guardado y ha ido bien; si no, el estado. */
-    persist: async (next: Item[] = items): Promise<number | null> => {
+    /** Guarda `next` (o lo que hay). `null` si ya estaba guardado y ha ido bien; si no, el fallo. */
+    persist: async (next: Item[] = items): Promise<SaveFailure | null> => {
       if (!changed(next)) return null;
       const result = await tools.save(patch(next));
-      return result.ok ? null : result.status;
+      return result.ok ? null : result;
     },
   };
 }

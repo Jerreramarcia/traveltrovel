@@ -6,6 +6,7 @@ import {
   itineraryFromTrip,
   MAX_PHOTOS_PER_STOP,
   MAX_VIDEOS_PER_STOP,
+  selectedMedia,
   stopsOf,
   submitProblems,
   versionOf,
@@ -96,7 +97,10 @@ async function blurredCopiesOf(
   );
 }
 
-/** Con una copia difuminada de una foto, la original solo va «con permiso». */
+/**
+ * Con una copia difuminada de una foto, la original solo va «con permiso»: elegida del viaje o
+ * como la copia que el plan ya tiene de ella (la de la versión publicada).
+ */
 async function assertOriginalsNotExposed(
   deps: DraftDeps,
   plan: Plan,
@@ -104,24 +108,76 @@ async function assertOriginalsNotExposed(
   selection: DraftSelection[],
 ): Promise<void> {
   const blurred = new Set((await blurredCopiesOf(deps, plan, version)).map((c) => c.blurredFrom));
-  const exposed = selection.filter(
-    (s) => s.source.kind === "trip" && blurred.has(s.source.mediaId) && s.people !== "permission",
+  const copyOf = new Map(
+    (await deps.media.listForPlan(plan.id, version)).flatMap((m) =>
+      m.sourceMediaId === null ? [] : [[m.id, m.sourceMediaId] as const],
+    ),
   );
+  const originalOf = (s: DraftSelection) =>
+    s.source.kind === "trip" ? s.source.mediaId : copyOf.get(s.source.mediaId);
+  const exposed = selection.flatMap((s) => {
+    const original = originalOf(s);
+    return original !== undefined && blurred.has(original) && s.people !== "permission"
+      ? [original]
+      : [];
+  });
   if (exposed.length === 0) return;
   throw new DomainError(
     "PLAN_ORIGINAL_BLURRED",
     "De una foto difuminada solo se publica la original con permiso",
     422,
-    { mediaIds: [...new Set(exposed.map((s) => s.source.mediaId))] },
+    { mediaIds: [...new Set(exposed)] },
+  );
+}
+
+/**
+ * Las fotos y vídeos del viaje que el plan ya publicó (copias en la versión publicada). Una copia
+ * de una de ellas se puede elegir como medio del plan sin pasar por el viaje: ya está publicada.
+ */
+async function publishedTripSources(deps: DraftDeps, plan: Plan): Promise<Set<string>> {
+  if (plan.publishedVersion === null) return new Set();
+  const rows = await deps.media.listForPlan(plan.id, plan.publishedVersion);
+  return new Set(rows.flatMap((m) => (m.sourceMediaId === null ? [] : [m.sourceMediaId])));
+}
+
+/**
+ * ¿Se puede elegir esta fila como medio del plan? Las fotos nuevas (difuminadas) siempre; una copia
+ * de una foto del viaje, solo si esa foto ya está en la versión publicada (la versión nueva la
+ * conserva). La copia de un envío que nunca se aprobó no: la foto pasa otra vez por el viaje.
+ */
+const ownedByPlan = (row: PlanMediaRow, published: Set<string>) =>
+  row.sourceMediaId === null || published.has(row.sourceMediaId);
+
+type TripCopy = NonNullable<DraftView["tripCopies"]>[number];
+
+/** Las copias de fotos y vídeos del viaje que la versión conserva de la publicada. */
+async function tripCopiesOf(deps: DraftDeps, plan: Plan, version: number): Promise<TripCopy[]> {
+  const published = await publishedTripSources(deps, plan);
+  if (published.size === 0) return [];
+  return (await deps.media.listForPlan(plan.id, version)).flatMap((m) =>
+    m.sourceMediaId !== null && published.has(m.sourceMediaId)
+      ? [
+          {
+            mediaId: m.id,
+            sourceMediaId: m.sourceMediaId,
+            kind: m.kind,
+            durationSeconds: m.durationSeconds,
+          },
+        ]
+      : [],
   );
 }
 
 const viewOf = async (deps: DraftDeps, plan: Plan, draft: Draft): Promise<DraftView> =>
-  draftView(draft, await blurredCopiesOf(deps, plan, draft.version));
+  draftView(
+    draft,
+    await blurredCopiesOf(deps, plan, draft.version),
+    await tripCopiesOf(deps, plan, draft.version),
+  );
 
 // Solo para su autor: lleva la parada del viaje de la que sale cada una (la app busca sus fotos),
-// de qué original sale cada copia difuminada y nada que no sea del borrador.
-const draftView = (d: Draft, blurredCopies: BlurredCopy[]): DraftView => ({
+// de qué original sale cada copia difuminada o conservada y nada que no sea del borrador.
+const draftView = (d: Draft, blurredCopies: BlurredCopy[], tripCopies: TripCopy[]): DraftView => ({
   planId: d.planId,
   version: d.version,
   step: d.step,
@@ -152,6 +208,7 @@ const draftView = (d: Draft, blurredCopies: BlurredCopy[]): DraftView => ({
   selection: d.selection,
   peopleConfirmed: d.peopleConfirmed,
   blurredCopies,
+  tripCopies,
 });
 
 const mediaOf = (m: PlanMediaRow): PlanMedia => ({
@@ -354,10 +411,12 @@ async function checkSelection(
   const fromPlan = selection.filter((s) => s.source.kind === "plan");
   if (fromPlan.length > 0) {
     const own = new Map((await deps.media.listForPlan(plan.id, version)).map((m) => [m.id, m]));
+    const published = await publishedTripSources(deps, plan);
     for (const item of fromPlan) {
       const found = own.get(item.source.mediaId);
-      // Solo las fotos nuevas del plan (difuminadas): una copia de una foto del viaje no se vuelve a elegir.
-      if (!found || found.sourceMediaId !== null) throw notFound();
+      // Las fotos nuevas del plan (difuminadas) y las copias que conserva de la publicada; la copia
+      // de un envío sin aprobar no se vuelve a elegir: la foto pasa otra vez por el viaje.
+      if (!found || !ownedByPlan(found, published)) throw notFound();
       kinds.set(`plan#${item.source.mediaId}`, found.kind);
     }
   }
@@ -426,7 +485,8 @@ export async function saveDraft(
       const before = known.get(s.id);
       if (!before || used.has(s.id)) throw invalid("Parada desconocida");
       used.add(s.id);
-      return { ...s, sourceStopId: before.sourceStopId };
+      // Lo que no manda la app (de qué parada del viaje y de qué versión sale) lo pone el servidor.
+      return { ...s, sourceStopId: before.sourceStopId, originStopId: before.originStopId ?? null };
     }),
   }));
   await checkSelection(deps, profileId, plan, current.version, itinerary, input.selection);
@@ -496,12 +556,18 @@ export async function uploadDraftPhoto(
     throw invalid("La parada no está en el borrador");
   }
   const from = input.blurredFrom;
-  if (from !== undefined) {
+  const rows = await deps.media.listForPlan(plan.id, draft.version);
+  // Una foto que el plan ya publicó (y conserva) se difumina sin pasar por el viaje: puede no
+  // existir ya. Cualquier otra tiene que ser una foto del viaje que puedo usar.
+  const kept =
+    from !== undefined &&
+    (await publishedTripSources(deps, plan)).has(from) &&
+    rows.some((m) => m.kind === "photo" && (m.sourceMediaId === from || m.blurredFrom === from));
+  if (from !== undefined && !kept) {
     if (plan.sourceTripId === null) throw notFound();
     const [original] = await deps.tripMedia.getForPlan(profileId, plan.sourceTripId, [from]);
     if (!original?.visibleToProfile || original.kind !== "photo") throw notFound();
   }
-  const rows = await deps.media.listForPlan(plan.id, draft.version);
   // Las copias anteriores de la misma original se sustituyen: no cuentan para el tope.
   const earlier = from === undefined ? [] : rows.filter((m) => m.blurredFrom === from);
   const own = rows.filter(
@@ -554,13 +620,16 @@ export async function submitDraft(
   await assertNotInReview(deps, plan);
   const missing = submitProblems(draft, input.confirmed);
   if (missing.length > 0) throw notSubmittable(missing);
-  // Solo se publica desde un viaje que sigo organizando (403 si ya no, 404 si ya no existe).
-  if (plan.sourceTripId === null) throw notFound();
-  await deps.trips.readForPlan(profileId, plan.sourceTripId);
-  const tripId = plan.sourceTripId;
-
   const tripItems = draft.selection.filter((s) => s.source.kind === "trip");
   const planItems = draft.selection.filter((s) => s.source.kind === "plan");
+  // Las fotos y vídeos nuevos del viaje solo salen de un viaje que sigo organizando (403 si ya no,
+  // 404 si ya no existe). Sin ellos, el plan ya es una copia: se envía sin mirar el viaje (una
+  // versión nueva con lo que ya tenía, o un rechazado con solo fotos del plan).
+  const tripId = plan.sourceTripId;
+  if (tripItems.length > 0) {
+    if (tripId === null) throw notFound();
+    await deps.trips.readForPlan(profileId, tripId);
+  }
   const keep = planItems.map((s) => ({
     mediaId: s.source.mediaId,
     stopId: s.stopId,
@@ -573,14 +642,15 @@ export async function submitDraft(
   // Antes de tocar nada: ¿siguen estando las fotos elegidas?
   const kinds = new Map<string, "photo" | "video">();
   const own = new Map((await deps.media.listForPlan(plan.id, draft.version)).map((m) => [m.id, m]));
+  const published = await publishedTripSources(deps, plan);
   const lostOwn: string[] = [];
   for (const s of planItems) {
     const row = own.get(s.source.mediaId);
-    if (!row || row.sourceMediaId !== null) lostOwn.push(s.source.mediaId);
+    if (!row || !ownedByPlan(row, published)) lostOwn.push(s.source.mediaId);
     else kinds.set(`plan#${row.id}`, row.kind);
   }
   let lostTrip: string[] = [];
-  if (tripItems.length > 0) {
+  if (tripItems.length > 0 && tripId !== null) {
     const ids = [...new Set(tripItems.map((s) => s.source.mediaId))];
     try {
       const found = await deps.tripMedia.getForPlan(profileId, tripId, ids);
@@ -602,7 +672,7 @@ export async function submitDraft(
   // confirmado, y si falla se borra únicamente lo que ha creado ESTA petición.
   let created: { id: string; stopId: string | null; position: number; people: Keep["people"] }[] =
     [];
-  if (tripItems.length > 0) {
+  if (tripItems.length > 0 && tripId !== null) {
     const copied = await deps.media.copyFromTrip(profileId, {
       planId: plan.id,
       version: draft.version,
@@ -699,26 +769,59 @@ export async function startNewVersion(
     () => deps.newId(),
     now,
   );
-  // Las fotos que salieron del viaje se vuelven a elegir (y se copian de nuevo al enviar); las
-  // difuminadas son ficheros de la versión publicada y se vuelven a subir.
-  const media = await deps.media.listForPlan(plan.id, published.version);
-  draft.selection = media.flatMap((m): DraftSelection[] => {
+  // Lo publicado pasa tal cual a la versión nueva como medios propios del plan: se copia en R2
+  // (fuera de la transacción) con su parada nueva, su posición y sus personas, y las difuminadas
+  // siguen sabiendo de qué original salen. Así la versión nueva no depende del viaje: borrar el
+  // viaje o una de sus fotos, o dejar de organizarlo, no la rompe ni hace volver lo borrado.
+  // Solo lo que de verdad salió: lo que elige la selección de la publicada (una fila que debía
+  // retirarse y no se pudo no pasa a la versión nueva).
+  const media = selectedMedia(
+    before?.selection ?? [],
+    await deps.media.listForPlan(plan.id, published.version),
+  );
+  const carried = media.flatMap((m) => {
     const stopId = m.stopId === null ? undefined : stopIds.get(m.stopId);
-    if (!stopId || m.sourceMediaId === null || m.people === "blurred") return [];
-    return [
-      {
-        stopId,
-        source: { kind: "trip", mediaId: m.sourceMediaId },
-        position: m.position,
-        people: m.people,
-      },
-    ];
+    return stopId ? [{ mediaId: m.id, stopId, position: m.position, people: m.people }] : [];
   });
+  const copies =
+    carried.length === 0
+      ? []
+      : await deps.media.copyFromPlan({
+          planId: plan.id,
+          fromVersion: published.version,
+          toVersion: draft.version,
+          items: carried,
+        });
+  draft.selection = copies.map((c): DraftSelection => ({
+    stopId: c.stopId as string,
+    source: { kind: "plan", mediaId: c.id },
+    position: c.position,
+    people: c.people,
+  }));
   if (before) draft.peopleConfirmed = before.peopleConfirmed;
-  await deps.plans.withTransaction(async (tx) => {
-    await tx.update({ ...plan, currentVersion: draft.version, updatedAt: now });
-    await tx.saveDraft(draft);
-  });
+  const undo = () =>
+    deps.media
+      .removeMany(
+        plan.id,
+        draft.version,
+        copies.map((c) => c.id),
+      )
+      .catch(() => undefined);
+  try {
+    await deps.plans.withTransaction(async (tx) => {
+      // Dos peticiones a la vez: la segunda ve que ya hay versión siguiente.
+      const locked = await tx.findByIdForUpdate(plan.id);
+      if (!locked) throw notFound();
+      if (locked.currentVersion !== locked.publishedVersion) {
+        throw conflict("Ya hay un borrador o una versión en revisión");
+      }
+      await tx.update({ ...locked, currentVersion: draft.version, updatedAt: now });
+      await tx.saveDraft(draft);
+    });
+  } catch (error) {
+    await undo();
+    throw error;
+  }
   return viewOf(deps, { ...plan, currentVersion: draft.version }, draft);
 }
 

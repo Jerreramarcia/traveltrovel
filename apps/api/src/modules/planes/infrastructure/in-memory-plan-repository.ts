@@ -1,7 +1,14 @@
 import type { Draft } from "../domain/draft.js";
-import type { Plan, PlanSummaryRow, PlanVersion } from "../domain/plan.js";
+import { lineageOf, type Plan, type PlanSummaryRow, type PlanVersion } from "../domain/plan.js";
 import type { PlanReview } from "../domain/review.js";
 import type { PlanRepository } from "../application/plan-repository.js";
+
+/** Como Postgres: cada parada guarda su linaje (el suyo propio si es la primera). */
+const withLineage = (v: PlanVersion): PlanVersion => {
+  const copy = structuredClone(v);
+  for (const d of copy.itinerary) for (const s of d.stops) s.originStopId = lineageOf(s);
+  return copy;
+};
 
 export class InMemoryPlanRepository implements PlanRepository {
   private plans = new Map<string, Plan>();
@@ -38,7 +45,7 @@ export class InMemoryPlanRepository implements PlanRepository {
     if (problem) return Promise.reject(problem);
     this.plans.set(plan.id, { ...plan });
     for (const v of versions) {
-      this.versions.set(InMemoryPlanRepository.key(plan.id, v.version), structuredClone(v));
+      this.versions.set(InMemoryPlanRepository.key(plan.id, v.version), withLineage(v));
     }
     return Promise.resolve();
   }
@@ -125,7 +132,7 @@ export class InMemoryPlanRepository implements PlanRepository {
   putVersion(version: PlanVersion): Promise<void> {
     this.versions.set(
       InMemoryPlanRepository.key(version.planId, version.version),
-      structuredClone(version),
+      withLineage(version),
     );
     return Promise.resolve();
   }

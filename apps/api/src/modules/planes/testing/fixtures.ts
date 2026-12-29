@@ -10,8 +10,11 @@ export const nextTestId = (): string =>
   `${TEST_PLAN_ID_PREFIX}${String(++counter).padStart(12, "0")}`;
 
 export function newStop(overrides: Partial<PlanStop> = {}): PlanStop {
+  const id = overrides.id ?? nextTestId();
   return {
-    id: nextTestId(),
+    id,
+    // Una parada nueva empieza su linaje con su propio id (`nextVersion` lo conserva).
+    originStopId: id,
     time: "09:30",
     durationMinutes: 60,
     name: "Mosteiro dos Jerónimos",

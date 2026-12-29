@@ -2,7 +2,8 @@ import type { Draft, DraftUpdate } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import { describe, expect, it } from "vitest";
 import { ANA, BEA, setupDraft, TOM, TRIP, TRIP_STOPS } from "../testing/draft-setup.js";
-import { buildPlan, nextTestId } from "../testing/fixtures.js";
+import type { FakeMedia } from "../testing/fakes.js";
+import { buildDraft, buildPlan, nextTestId } from "../testing/fixtures.js";
 import { reindexPlan } from "./reindex.js";
 import {
   createDraft,
@@ -961,10 +962,17 @@ describe("envío: carreras, copias y topes", () => {
     expect(reports).toHaveLength(1);
   });
 
-  it("si ya no organizo el viaje, enviar da 403", async () => {
-    const { deps, trips } = setupDraft();
+  it("si ya no organizo el viaje, enviar fotos nuevas del viaje da 403", async () => {
+    const { deps, trips, media } = setupDraft();
     const created = await createDraft(deps, ANA, TRIP);
-    await complete(deps, created.planId);
+    const stopId = stopIdsOf(created)[0] as string;
+    const id = nextTestId();
+    media.addTrip(id);
+    await complete(deps, created.planId, (u) => {
+      u.selection = [
+        { stopId, source: { kind: "trip", mediaId: id }, position: 0, people: "none" },
+      ];
+    });
     const trip = await trips.readForPlan(ANA, TRIP);
     trips.add(TRIP, { trip: trip.trip, stops: trip.stops }, { [ANA]: "traveler" });
     expect(
@@ -972,7 +980,57 @@ describe("envío: carreras, copias y topes", () => {
     ).toMatchObject({
       status: 403,
     });
+    expect(media.copyCalls).toBe(0);
   });
+
+  it("sin fotos nuevas del viaje, un plan rechazado se reenvía aunque el viaje ya no exista", async () => {
+    const { deps, plans, trips, media } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    const stopId = stopIdsOf(created)[0] as string;
+    const { mediaId } = await uploadDraftPhoto(deps, ANA, created.planId, {
+      stopId,
+      width: 8,
+      height: 6,
+      files: () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) }),
+    });
+    await complete(deps, created.planId, (u) => {
+      u.selection = [{ stopId, source: { kind: "plan", mediaId }, position: 0, people: "blurred" }];
+    });
+    await submitDraft(deps, ANA, created.planId, { confirmed: true });
+    const plan = (await plans.findById(created.planId)) as NonNullable<
+      Awaited<ReturnType<typeof plans.findById>>
+    >;
+    const version = (await plans.getVersion(created.planId, 1)) as NonNullable<
+      Awaited<ReturnType<typeof plans.getVersion>>
+    >;
+    await plans.update({ ...plan, status: "rejected" });
+    await plans.putVersion({ ...version, state: "rejected" });
+    trips.remove(TRIP);
+    media.tripGone = true;
+    expect(await submitDraft(deps, ANA, created.planId, { confirmed: true })).toMatchObject({
+      status: "in_review",
+    });
+  });
+});
+
+/** Una fila de medio de la versión 1 de un plan, con lo que se le cambie. */
+const row = (
+  planId: string,
+  overrides: Partial<FakeMedia["rows"][number]> = {},
+): FakeMedia["rows"][number] => ({
+  id: nextTestId(),
+  planId,
+  version: 1,
+  kind: "photo",
+  stopId: null,
+  width: 8,
+  height: 6,
+  durationSeconds: null,
+  position: 0,
+  sourceMediaId: null,
+  blurredFrom: null,
+  people: "none",
+  ...overrides,
 });
 
 describe("planes publicados", () => {
@@ -988,49 +1046,60 @@ describe("planes publicados", () => {
     });
     await ctx.plans.insert(built.plan, built.versions);
     await reindexPlan(ctx.deps, built.plan.id);
-    return { ...ctx, plan: built.plan, version: built.versions[0] as (typeof built.versions)[0] };
+    /** Fotos y vídeos de la versión 1, elegidos en su selección como salieron publicados. */
+    const withMedia = async (...rows: FakeMedia["rows"]) => {
+      ctx.media.rows.push(...rows);
+      await ctx.plans.saveDraft(
+        buildDraft(built.plan.id, {
+          selection: rows.map((r) => ({
+            stopId: r.stopId as string,
+            source: { kind: "plan" as const, mediaId: r.id },
+            position: r.position,
+            people: r.people,
+          })),
+        }),
+      );
+    };
+    return {
+      ...ctx,
+      withMedia,
+      plan: built.plan,
+      version: built.versions[0] as (typeof built.versions)[0],
+    };
   }
 
   it("nueva-version crea la versión 2 como borrador y la 1 sigue pública", async () => {
-    const { deps, plans, media, plan, version, search } = await published();
+    const { deps, withMedia, plans, media, plan, version, search } = await published();
     const stop = version.itinerary[0]?.stops[0]?.id as string;
-    media.rows.push(
-      {
-        id: nextTestId(),
-        planId: plan.id,
-        version: 1,
-        kind: "photo",
-        stopId: stop,
-        width: 8,
-        height: 6,
-        durationSeconds: null,
-        position: 0,
-        sourceMediaId: nextTestId(),
-        blurredFrom: null,
-        people: "none",
-      },
-      {
-        id: nextTestId(),
-        planId: plan.id,
-        version: 1,
-        kind: "photo",
-        stopId: stop,
-        width: 8,
-        height: 6,
-        durationSeconds: null,
-        position: 1,
-        sourceMediaId: null,
-        blurredFrom: null,
-        people: "blurred",
-      },
+    const fromTrip = nextTestId();
+    await withMedia(
+      row(plan.id, { stopId: stop, position: 0, sourceMediaId: fromTrip }),
+      row(plan.id, { stopId: stop, position: 1, people: "blurred" }),
     );
     const draft = await startNewVersion(deps, ANA, plan.id);
     expect(draft).toMatchObject({ version: 2, step: 1, details: { title: "Lisboa publicada" } });
-    // Paradas con ids nuevos; las fotos que salieron del viaje se vuelven a elegir, las difuminadas no.
+    // Paradas con ids nuevos; las fotos de la publicada pasan a la 2 como fotos del plan.
     expect(stopIdsOf(draft)).not.toContain(stop);
-    expect(draft.selection).toHaveLength(1);
-    expect(draft.selection[0]).toMatchObject({ source: { kind: "trip" }, people: "none" });
-    expect(draft.selection[0]?.stopId).toBe(draft.itinerary[0]?.stops[0]?.id);
+    const v2 = media.rows.filter((r) => r.version === 2);
+    expect(v2).toHaveLength(2);
+    expect(draft.selection).toEqual([
+      {
+        stopId: draft.itinerary[0]?.stops[0]?.id,
+        source: { kind: "plan", mediaId: v2[0]?.id },
+        position: 0,
+        people: "none",
+      },
+      {
+        stopId: draft.itinerary[0]?.stops[0]?.id,
+        source: { kind: "plan", mediaId: v2[1]?.id },
+        position: 1,
+        people: "blurred",
+      },
+    ]);
+    // Su autora sabe de qué foto del viaje sale la copia (para no elegirla dos veces).
+    expect(draft.tripCopies).toEqual([
+      { mediaId: v2[0]?.id, sourceMediaId: fromTrip, kind: "photo", durationSeconds: null },
+    ]);
 
     const after = await plans.findById(plan.id);
     expect(after).toMatchObject({ status: "published", publishedVersion: 1, currentVersion: 2 });
@@ -1040,6 +1109,159 @@ describe("planes publicados", () => {
     // Ya hay un borrador: otra versión nueva, 409.
     expect(await failure(startNewVersion(deps, ANA, plan.id))).toMatchObject({ status: 409 });
     expect(await failure(startNewVersion(deps, TOM, plan.id))).toMatchObject({ status: 404 });
+  });
+
+  it("la versión nueva se envía sin el viaje (borrado o que ya no organizo) con las fotos que ya tenía", async () => {
+    const { deps, withMedia, plans, media, trips, plan, version } = await published();
+    const stop = version.itinerary[0]?.stops[0]?.id as string;
+    await withMedia(row(plan.id, { stopId: stop, sourceMediaId: nextTestId() }));
+    trips.remove(TRIP);
+    media.tripGone = true;
+    await startNewVersion(deps, ANA, plan.id);
+    await complete(deps, plan.id, (u) => {
+      u.details.title = "Lisboa dos";
+    });
+    const sent = await submitDraft(deps, ANA, plan.id, { confirmed: true });
+    expect(sent).toMatchObject({ status: "published", hasDraftVersion: true });
+    expect((await plans.getVersion(plan.id, 2))?.state).toBe("in_review");
+    expect(media.rows.filter((r) => r.version === 2)).toHaveLength(1);
+    expect(media.copyCalls).toBe(0);
+  });
+
+  it("una foto del viaje borrada después de publicar no vuelve, y la versión nueva se envía", async () => {
+    const { deps, withMedia, plans, media, plan, version } = await published();
+    const stop = version.itinerary[0]?.stops[0]?.id as string;
+    const photo = nextTestId();
+    media.addTrip(photo);
+    await withMedia(row(plan.id, { stopId: stop, sourceMediaId: photo }));
+    media.removeTrip(photo);
+    const draft = await startNewVersion(deps, ANA, plan.id);
+    expect(draft.selection.map((s) => s.source.kind)).toEqual(["plan"]);
+    expect(JSON.stringify(draft.selection)).not.toContain(photo);
+    await complete(deps, plan.id);
+    await submitDraft(deps, ANA, plan.id, { confirmed: true });
+    expect((await plans.getVersion(plan.id, 2))?.state).toBe("in_review");
+    expect(media.rows.filter((r) => r.version === 2).map((r) => r.sourceMediaId)).toEqual([photo]);
+  });
+
+  it("las difuminadas siguen difuminadas en la versión nueva y la original sigue sin poder ir «sin personas»", async () => {
+    const { deps, withMedia, media, plan, version } = await published();
+    const stop = version.itinerary[0]?.stops[0]?.id as string;
+    const original = nextTestId();
+    media.addTrip(original);
+    await withMedia(
+      row(plan.id, { stopId: stop, position: 0, sourceMediaId: original, people: "permission" }),
+      row(plan.id, { stopId: stop, position: 1, blurredFrom: original, people: "blurred" }),
+    );
+    const draft = await startNewVersion(deps, ANA, plan.id);
+    const v2 = media.rows.filter((r) => r.version === 2);
+    expect(v2.map((r) => [r.people, r.sourceMediaId, r.blurredFrom])).toEqual([
+      ["permission", original, null],
+      ["blurred", null, original],
+    ]);
+    expect(draft.blurredCopies).toContainEqual({ mediaId: v2[1]?.id, blurredFrom: original });
+    const refused = {
+      status: 422,
+      code: "PLAN_ORIGINAL_BLURRED",
+      details: { mediaIds: [original] },
+    };
+    // La copia de la original, cambiada a «sin personas»: no.
+    expect(
+      await failure(
+        complete(deps, plan.id, (u) => {
+          u.selection = u.selection.map((s, i) => (i === 0 ? { ...s, people: "none" } : s));
+        }),
+      ),
+    ).toEqual(refused);
+    // La original del viaje «sin personas»: tampoco.
+    const newStop = draft.itinerary[0]?.stops[0]?.id as string;
+    expect(
+      await failure(
+        complete(deps, plan.id, (u) => {
+          u.selection = [
+            {
+              stopId: newStop,
+              source: { kind: "trip", mediaId: original },
+              position: 0,
+              people: "none",
+            },
+          ];
+        }),
+      ),
+    ).toEqual(refused);
+    // Tal cual, se envía y la difuminada sale difuminada.
+    await complete(deps, plan.id);
+    await submitDraft(deps, ANA, plan.id, { confirmed: true });
+    expect(media.rows.filter((r) => r.version === 2).map((r) => [r.people, r.blurredFrom])).toEqual(
+      [
+        ["permission", null],
+        ["blurred", original],
+      ],
+    );
+  });
+
+  it("se vuelve a difuminar una copia de la publicada aunque el viaje ya no exista", async () => {
+    const { deps, withMedia, media, trips, plan, version } = await published();
+    const stop = version.itinerary[0]?.stops[0]?.id as string;
+    const original = nextTestId();
+    await withMedia(row(plan.id, { stopId: stop, sourceMediaId: original }));
+    trips.remove(TRIP);
+    media.tripGone = true;
+    const draft = await startNewVersion(deps, ANA, plan.id);
+    const uploaded = await uploadDraftPhoto(deps, ANA, plan.id, {
+      stopId: draft.itinerary[0]?.stops[0]?.id as string,
+      width: 8,
+      height: 6,
+      blurredFrom: original,
+      files: () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) }),
+    });
+    expect((await getDraft(deps, ANA, plan.id)).blurredCopies).toContainEqual({
+      mediaId: uploaded.mediaId,
+      blurredFrom: original,
+    });
+    // Una foto que el plan no tiene sigue necesitando el viaje.
+    expect(
+      await failure(
+        uploadDraftPhoto(deps, ANA, plan.id, {
+          stopId: draft.itinerary[0]?.stops[0]?.id as string,
+          width: 8,
+          height: 6,
+          blurredFrom: nextTestId(),
+          files: () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) }),
+        }),
+      ),
+    ).toMatchObject({ status: 404 });
+  });
+
+  it("si la copia a la versión nueva falla, o falla la transacción, no queda ni borrador ni ficheros", async () => {
+    const { deps, withMedia, plans, media, plan, version } = await published();
+    const stop = version.itinerary[0]?.stops[0]?.id as string;
+    await withMedia(row(plan.id, { stopId: stop, sourceMediaId: nextTestId() }));
+    media.failPlanCopy = true;
+    await expect(startNewVersion(deps, ANA, plan.id)).rejects.toThrow("R2 caído");
+    expect((await plans.findById(plan.id))?.currentVersion).toBe(1);
+    media.failPlanCopy = false;
+    const realTransaction = plans.withTransaction.bind(plans);
+    plans.withTransaction = () => Promise.reject(new Error("base caída"));
+    await expect(startNewVersion(deps, ANA, plan.id)).rejects.toThrow("base caída");
+    plans.withTransaction = realTransaction;
+    expect(media.rows.filter((r) => r.version === 2)).toEqual([]);
+    expect(await plans.getDraft(plan.id, 2)).toBeNull();
+    expect((await plans.findById(plan.id))?.currentVersion).toBe(1);
+  });
+
+  it("cada parada recuerda de qué parada de la versión 1 sale: al crearse, en la versión nueva y al enviarla", async () => {
+    const { deps, plans, plan, version } = await published();
+    const v1 = version.itinerary.flatMap((d) => d.stops.map((s) => s.id));
+    await startNewVersion(deps, ANA, plan.id);
+    const stored = await plans.getDraft(plan.id, 2);
+    expect(stored?.itinerary.flatMap((d) => d.stops.map((s) => s.originStopId))).toEqual(v1);
+    // Guardar el borrador (la app no manda el origen) no lo pierde.
+    await complete(deps, plan.id);
+    await submitDraft(deps, ANA, plan.id, { confirmed: true });
+    const v2 = await plans.getVersion(plan.id, 2);
+    expect(v2?.itinerary.flatMap((d) => d.stops.map((s) => s.originStopId))).toEqual(v1);
+    expect(v2?.itinerary.flatMap((d) => d.stops.map((s) => s.id))).not.toEqual(v1);
   });
 
   it("enviar la versión 2 la deja en revisión sin quitar la publicada", async () => {

@@ -18,9 +18,9 @@ import { AuthScreen, FieldError } from "../../../ui";
 import { MediaTile } from "../../medios";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { FilterChip } from "../parts";
-import { copiesOf } from "./blurredCopies";
+import { copiesOf, isBlurredCopy, originalOf, publishedCopyOf } from "./blurredCopies";
 import { type Item, STOP_MAX_PHOTOS, STOP_MAX_VIDEOS, tripItem } from "./album";
-import { saveErrorKey } from "./parts";
+import { useSaveErrorText } from "./parts";
 import { type StopContext, WithStopMedia } from "./StopMedia";
 import { useStopSelection } from "./useStopSelection";
 
@@ -45,6 +45,7 @@ function Choose({ context }: { context: StopContext }) {
   const albumHref = `/publicar/${draft.planId}/parada/${stop.id}` as const;
   const goBack = useGoBack(albumHref);
   const online = useIsOnline();
+  const saveErrorText = useSaveErrorText();
   const { items, setItems, persist } = useStopSelection(draft, tools, stop.id);
   // Marcadas sin decidir que ya no están en la parada: siguen a la vista para volver a por ellas.
   const [unpicked, setUnpicked] = useState<Item["source"][]>([]);
@@ -52,17 +53,26 @@ function Choose({ context }: { context: StopContext }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Las del viaje en la parada y, después, lo elegido que no está entre ellas (difuminadas, o
-  // fotos que se cambiaron de parada en el viaje).
-  const known = new Set(candidates.map((one) => one.id));
+  // Las del viaje en la parada (las que el plan ya publicó, como la copia del plan: no hace falta
+  // el viaje para volver a publicarlas) y, después, lo elegido que no está entre ellas
+  // (difuminadas, las que ya publicó el plan sin el viaje, o fotos que se cambiaron de parada).
+  const fromTrip = candidates.map((one) => {
+    const copy = publishedCopyOf(draft, one.id);
+    return copy === undefined
+      ? { kind: "trip" as const, mediaId: one.id }
+      : { kind: "plan" as const, mediaId: copy };
+  });
+  const known = new Set(fromTrip.map((one) => one.mediaId));
   const extra = items.filter((item) => !known.has(item.source.mediaId)).map((item) => item.source);
   const all: Item["source"][] = [
-    ...candidates.map((one) => ({ kind: "trip" as const, mediaId: one.id })),
+    ...fromTrip,
     ...extra,
     ...unpicked.filter((one) => extra.every((other) => other.mediaId !== one.mediaId)),
   ];
+  // La original (o una copia sin difuminar) de una foto que ya tiene copia difuminada.
   const isBlurred = (source: Item["source"]) =>
-    source.kind === "trip" && copiesOf(draft, source.mediaId).length > 0;
+    !isBlurredCopy(draft, source.mediaId) &&
+    copiesOf(draft, originalOf(draft, source.mediaId)).length > 0;
   const itemOf = (source: Item["source"]) =>
     items.find((item) => item.source.mediaId === source.mediaId);
   const withPeople = items.filter((item) => item.people !== "none");
@@ -110,10 +120,10 @@ function Choose({ context }: { context: StopContext }) {
   const then = async (next: Item[], go: () => void) => {
     setError(null);
     setSending(true);
-    const status = await persist(next);
+    const failure = await persist(next);
     setSending(false);
-    if (status === null) go();
-    else setError(t(saveErrorKey(status)));
+    if (failure === null) go();
+    else setError(saveErrorText(draft, failure));
   };
 
   /**
@@ -123,7 +133,7 @@ function Choose({ context }: { context: StopContext }) {
   const people = (source: Item["source"]) => {
     const item = itemOf(source);
     // Cambiar una copia elegida por su original no ocupa sitio.
-    const copies = copiesOf(draft, source.mediaId);
+    const copies = copiesOf(draft, originalOf(draft, source.mediaId));
     const replaces = items.some((one) => copies.includes(one.source.mediaId));
     if (item === undefined && !replaces && full(source)) return;
     const next = item?.people === "none" ? without(source) : items;

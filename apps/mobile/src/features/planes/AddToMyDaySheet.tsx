@@ -11,6 +11,7 @@ import { shortDate } from "../viajes";
 import { addStopToDay, type PlanDetail, type PlanStop, type UseOption } from "./api";
 import { useUseOptions } from "./hooks";
 import { FilterChip } from "./parts";
+import { findPlanStop } from "./planMedia";
 import { isGone, TripOption, tripTitle, useSendToTrip, useTripDates } from "./TripChoice";
 import { WithPlan } from "./WithPlan";
 
@@ -30,7 +31,7 @@ function Sheet({ plan, stopId }: { plan: PlanDetail; stopId: string }) {
   const query = useUseOptions(plan.id);
   // Mientras se envía, tocar fuera de la hoja no la cierra.
   const busy = useRef(false);
-  const stop = plan.itinerary.flatMap((day) => day.stops).find((one) => one.id === stopId);
+  const stop = findPlanStop(plan, stopId)?.stop;
 
   return (
     <View style={styles.screen}>

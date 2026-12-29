@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { SavedRepository } from "./saved-repository.js";
-import { ANA, PLAN, PLAN_2, STOP, TOM, TRIP, ZED, setupGuardados } from "../testing/setup.js";
+import {
+  ANA,
+  PLAN,
+  PLAN_2,
+  STOP,
+  TOM,
+  TRIP,
+  ZED,
+  planCard,
+  setupGuardados,
+} from "../testing/setup.js";
 import {
   addListItem,
   createList,
@@ -94,6 +104,21 @@ describe("lugares guardados", () => {
         savePlace(deps, ANA, { planId: "30000000-0000-4000-8000-0000000000ff", stopId: STOP }),
       ),
     ).toBe("NOT_FOUND:404");
+  });
+
+  it("una versión nueva del plan (paradas con ids nuevos y el mismo linaje) no duplica el lugar", async () => {
+    const { deps, plans } = setupGuardados();
+    const saved = await savePlace(deps, ANA, { planId: PLAN, stopId: STOP });
+    const NEW_STOP = "40000000-0000-4000-8000-0000000000a1";
+    const card = planCard();
+    plans.add({
+      ...card,
+      stops: card.stops.map((s, i) => (i === 0 ? { ...s, id: NEW_STOP } : s)),
+    });
+    // Con el id de la parada nueva o con el de la vieja (una ficha guardada sin red), el mismo.
+    expect((await savePlace(deps, ANA, { planId: PLAN, stopId: NEW_STOP })).id).toBe(saved.id);
+    expect((await savePlace(deps, ANA, { planId: PLAN, stopId: STOP })).id).toBe(saved.id);
+    expect(await listSavedPlaces(deps, ANA)).toHaveLength(1);
   });
 
   it("borrar un lugar lo quita de las listas; los de otra persona no se tocan", async () => {

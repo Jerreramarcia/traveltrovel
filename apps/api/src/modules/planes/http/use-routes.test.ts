@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../../../app.js";
 import { testConfig, testIdentidad } from "../../../test-support.js";
 import { InMemorySettingsRepository } from "../../sistema/index.js";
-import { buildPlan } from "../testing/fixtures.js";
+import { buildPlan, nextVersion } from "../testing/fixtures.js";
 
 const PASSWORD = "clave-segura-1";
 const DOCS = ["terminos-uso@2026-12-19", "privacidad@2026-12-19", "mayoria-edad@2026-12-19"];
@@ -242,6 +242,49 @@ describe("si apuntar el uso falla", () => {
       await (await call("GET", `/v1/viajes/${t.id}`, ana.token)).json(),
     );
     expect(after.stopCount).toBe(4);
+  });
+});
+
+describe("linaje de las paradas", () => {
+  it("las paradas copiadas guardan el linaje de la parada (el mismo en todas las versiones) y «Añadir a mi día» lo acepta", async () => {
+    const { call, person, trip, identidad } = setup();
+    const ana = await person("ana@example.test", "Ana");
+    const built = buildPlan({ title: "Lisboa clásica", city: "Lisboa", days: 2 });
+    const v1 = built.versions[0] as (typeof built.versions)[0];
+    // La versión 2 publicada: paradas nuevas que vienen de las de la 1.
+    const v2 = nextVersion(v1, { state: "published", publishedAt: v1.publishedAt });
+    v2.itinerary.forEach((d, i) => {
+      d.stops.forEach((st, j) => {
+        st.originStopId = v1.itinerary[i]?.stops[j]?.id ?? null;
+      });
+    });
+    await identidad.planRepository.insert(
+      { ...built.plan, publishedVersion: 2, currentVersion: 2 },
+      [v1, v2],
+    );
+    const t = await trip(ana.token, 2);
+    const res = await call("POST", `/v1/planes/${built.plan.id}/usar`, ana.token, {
+      trip: { tripId: t.id },
+      startDay: 1,
+    });
+    expect(res.status).toBe(201);
+    const after = TripSchema.parse(
+      await (await call("GET", `/v1/viajes/${t.id}`, ana.token)).json(),
+    );
+    expect(after.days[0]?.stops[0]?.sourcePlan).toMatchObject({
+      planId: built.plan.id,
+      version: 2,
+      stopId: v1.itinerary[0]?.stops[0]?.id,
+    });
+    // La ficha dice el linaje de cada parada.
+    const view = PlanSchema.parse(await (await call("GET", `/v1/planes/${built.plan.id}`)).json());
+    expect(view.itinerary[0]?.stops[0]).toMatchObject({
+      id: v2.itinerary[0]?.stops[0]?.id,
+      originStopId: v1.itinerary[0]?.stops[0]?.id,
+    });
+    // «Añadir a mi día» con el id de la parada de la versión 1 (una ficha guardada sin red).
+    const old = `/v1/planes/${built.plan.id}/paradas/${v1.itinerary[1]?.stops[0]?.id ?? ""}/a-mi-dia`;
+    expect((await call("POST", old, ana.token, { tripId: t.id, dayNumber: 2 })).status).toBe(201);
   });
 });
 

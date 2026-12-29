@@ -34,7 +34,11 @@ export type PlanMediaFile =
 
 /** Puerto de `medios` (`PlanMediaStore`): los ficheros de cada versión de un plan. */
 export interface PlanMediaReader {
-  listForPlan(planId: string, version: number): Promise<PlanMediaItem[]>;
+  /** Con `sourceMediaId` (la foto del viaje de la que es copia) si lo sabe: lo pide la selección. */
+  listForPlan(
+    planId: string,
+    version: number,
+  ): Promise<(PlanMediaItem & { sourceMediaId?: string | null })[]>;
   serve(
     planId: string,
     version: number,
@@ -181,6 +185,31 @@ export interface PlanMediaWriter {
       people: "none" | "blurred" | "permission";
     }[];
   }>;
+  /**
+   * Copia en R2 medios de una versión del plan (la publicada) a otra (la siguiente), con filas
+   * nuevas que conservan de qué foto del viaje salen y de cuál son copia difuminada. Si algo falla
+   * a medias, borra lo copiado y lanza: nunca queda nada en R2 sin fila. Fuera de transacciones.
+   */
+  copyFromPlan(input: {
+    planId: string;
+    fromVersion: number;
+    toVersion: number;
+    items: {
+      mediaId: string;
+      stopId: string | null;
+      position: number;
+      people: "none" | "blurred" | "permission";
+    }[];
+  }): Promise<
+    {
+      id: string;
+      /** El medio de `fromVersion` del que es copia. */
+      fromId: string;
+      stopId: string | null;
+      position: number;
+      people: "none" | "blurred" | "permission";
+    }[]
+  >;
   /** Borra solo esos medios de esa versión (filas y ficheros); los que no existen se ignoran. */
   removeMany(planId: string, version: number, mediaIds: string[]): Promise<void>;
   putBlurredPhoto(input: {

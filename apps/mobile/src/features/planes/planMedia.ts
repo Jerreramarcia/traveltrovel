@@ -14,6 +14,27 @@ export type PlanMediaItem = {
 
 type WithMedia = Pick<PlanDetail, "itinerary" | "media">;
 
+/**
+ * La parada `stopId` del plan y su día: por su id en esta versión o, si no, por su linaje
+ * (`originStopId`, el mismo en todas las versiones). Así un viaje, un lugar guardado o un enlace de
+ * una versión anterior siguen encontrando su parada cuando se aprueba una versión nueva.
+ */
+export function findPlanStop(
+  plan: Pick<PlanDetail, "itinerary">,
+  stopId: string,
+): { day: PlanDay; stop: PlanStop } | undefined {
+  for (const match of [
+    (s: PlanStop) => s.id === stopId,
+    (s: PlanStop) => s.originStopId === stopId,
+  ]) {
+    for (const day of plan.itinerary) {
+      const stop = day.stops.find(match);
+      if (stop !== undefined) return { day, stop };
+    }
+  }
+  return undefined;
+}
+
 /** Los medios del plan. */
 export function mediaOf(plan: Pick<PlanDetail, "media">): PlanMedia[] {
   return plan.media;

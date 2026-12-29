@@ -122,6 +122,8 @@ function toPlan(source: Source, index: number, uses: number) {
             },
       stops: day.paradas.map((stop, position) => ({
         id: stopUuid(index + 1, day.dia, position + 1),
+        // Versión 1: cada parada es su propio linaje.
+        originStopId: stopUuid(index + 1, day.dia, position + 1),
         time: stop.hora,
         durationMinutes: stop.duracionMin,
         name: stop.nombre,

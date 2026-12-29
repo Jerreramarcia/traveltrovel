@@ -16,9 +16,10 @@ import { MediaCarousel, MediaTile } from "../medios";
 import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import { StateScreen } from "../sistema";
 import { openInMaps } from "../viajes";
-import type { PlanDay, PlanDetail, PlanStop } from "./api";
+import type { PlanDetail, PlanStop } from "./api";
 import {
   countMedia,
+  findPlanStop,
   groupMedia,
   type MediaGroup,
   mediaItem,
@@ -224,10 +225,7 @@ function PlaceGallery({ plan, stopId }: { plan: PlanDetail; stopId: string }) {
   const savedThumb = useSavedThumb();
   const [index, setIndex] = useState(0);
   const goBack = useGoBack(`/planes/${plan.id}`);
-  const day: PlanDay | undefined = plan.itinerary.find((candidate) =>
-    candidate.stops.some((s) => s.id === stopId),
-  );
-  const stop = day?.stops.find((s) => s.id === stopId);
+  const { day, stop } = findPlanStop(plan, stopId) ?? {};
   if (day === undefined || stop === undefined) {
     return (
       <StateScreen

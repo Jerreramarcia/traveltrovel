@@ -2,7 +2,7 @@ import { InMemoryPlanRepository } from "../infrastructure/in-memory-plan-reposit
 import { InMemorySearchIndex } from "../infrastructure/in-memory-search-index.js";
 import { reindexPlan } from "../application/reindex.js";
 import { FakeAuthorNames, FakePlanMediaReader, FakeSavedPlans } from "./fakes.js";
-import { buildPlan, nextVersion, type PlanSpec } from "./fixtures.js";
+import { buildDraft, buildPlan, nextTestId, nextVersion, type PlanSpec } from "./fixtures.js";
 
 export const ANA = "00000000-0000-7000-8d05-00000000a001";
 export const BEA = "00000000-0000-7000-8d05-00000000a002";
@@ -31,5 +31,19 @@ export function setupPublic() {
     await reindexPlan(deps, built.plan.id);
     return built.plan;
   }
-  return { deps, plans, search, media, saved, add };
+  /** La selección de esa versión: los medios que salen (los demás no se enseñan). */
+  async function select(planId: string, version: number, mediaIds: string[]) {
+    await plans.saveDraft(
+      buildDraft(planId, {
+        version,
+        selection: mediaIds.map((mediaId, position) => ({
+          stopId: nextTestId(),
+          source: { kind: "plan" as const, mediaId },
+          position,
+          people: "none" as const,
+        })),
+      }),
+    );
+  }
+  return { deps, plans, search, media, saved, add, select };
 }

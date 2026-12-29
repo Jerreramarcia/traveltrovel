@@ -105,6 +105,55 @@ describe("seedPlans", () => {
     expect(hits.ids).toContain(plan?.id);
   });
 
+  it("una versión nueva del contenido conserva el linaje de las paradas: por nombre y, si cambia, por día y orden", async () => {
+    const { plans, deps } = setup();
+    const files = realFiles();
+    await seedPlans(deps, files);
+    const changed = structuredClone(files);
+    const target = changed.find((f) => (f.content as { id: string }).id === "roma-4-dias");
+    type Stop = { nombre: string; queHacer: string };
+    const json = target?.content as { itinerario: { paradas: Stop[] }[] };
+    const [first, second] = json.itinerario[0]?.paradas ?? [];
+    if (!first || !second) throw new Error("roma-4-dias sin paradas");
+    // Dos paradas cambian de orden, una cambia de nombre (mismo día y sitio en el día) y otro texto cambia.
+    const day = json.itinerario[0] as { paradas: Stop[] };
+    day.paradas = [second, first, ...day.paradas.slice(2)];
+    const renamed = day.paradas[2] as Stop;
+    renamed.nombre = `${renamed.nombre} (renombrada)`.slice(0, 80);
+    first.queHacer = `${first.queHacer} Texto nuevo.`;
+
+    await seedPlans(deps, changed);
+    const plan = await plans.findBySlug("roma-4-dias");
+    const v1 = await plans.getVersion(plan?.id ?? "", 1);
+    const v2 = await plans.getVersion(plan?.id ?? "", 2);
+    const stops = (v: typeof v1) => v?.itinerary.flatMap((d) => d.stops) ?? [];
+    const originOf = (v: typeof v1, at: number) => {
+      const stop = stops(v)[at];
+      return stop?.originStopId ?? stop?.id;
+    };
+    // En la 1 cada parada es su propio linaje.
+    expect(stops(v1).map((s) => s.originStopId ?? s.id)).toEqual(stops(v1).map((s) => s.id));
+    // En la 2: ids nuevos, el linaje de la parada de la que sale.
+    expect(stops(v2).map((s) => s.id)).not.toContain(stops(v1)[0]?.id);
+    expect(originOf(v2, 0)).toBe(stops(v1)[1]?.id);
+    expect(originOf(v2, 1)).toBe(stops(v1)[0]?.id);
+    expect(originOf(v2, 2)).toBe(stops(v1)[2]?.id);
+    expect(
+      stops(v2)
+        .slice(3)
+        .map((s) => s.originStopId),
+    ).toEqual(
+      stops(v1)
+        .slice(3)
+        .map((s) => s.id),
+    );
+    // Una tercera carga con más cambios sigue el linaje desde la 1.
+    first.queHacer = `${first.queHacer} Más.`;
+    await seedPlans(deps, changed);
+    const v3 = await plans.getVersion(plan?.id ?? "", 3);
+    expect(stops(v3).map((s) => s.originStopId)).toEqual(stops(v2).map((s) => s.originStopId));
+  });
+
   it("un JSON que no pasa el esquema falla sin escribir nada, ni siquiera los válidos", async () => {
     const { plans, deps } = setup();
     const files = realFiles();
