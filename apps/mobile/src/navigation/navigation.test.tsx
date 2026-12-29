@@ -82,6 +82,7 @@ const routes = {
     },
   }),
   "viajes/_layout": TripsLayout,
+  "viajes/[tripId]/subidas": () => null,
   "viajes/[tripId]/index": stub("Viaje", {
     ficha: (r) => {
       r.push("/viajes/t1/ficha");

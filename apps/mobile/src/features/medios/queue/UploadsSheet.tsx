@@ -170,6 +170,7 @@ function Row({
     <View style={[styles.card, failed && styles.cardFailed]}>
       <View style={styles.row}>
         <PhotoSlot
+          testID={`upload-thumb-${entry.id}`}
           id={entry.id}
           source={entry.thumbUri === null ? null : { uri: entry.thumbUri }}
           style={styles.thumb}

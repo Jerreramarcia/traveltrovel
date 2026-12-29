@@ -2,8 +2,9 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import "../../../lib/i18n";
 import { resetDisk } from "../../../lib/offlineTesting";
 import { renderApp, TRIP_ID } from "../testing";
-import { enqueuePhotos, ME } from "./testing";
+import { enqueuePhotos, ME, photoUpload } from "./testing";
 import {
+  enqueueUploads,
   failUpload,
   finishUpload,
   forgetUploadsMemory,
@@ -86,4 +87,13 @@ it("counts down while the queue waits for the upload limit", async () => {
     await jest.advanceTimersByTimeAsync(44_000);
   });
   expect(screen.queryByText(/Seguimos en/)).toBeNull();
+});
+
+it("a new batch starts its own count, without the ones already uploaded", async () => {
+  await enqueuePhotos(2);
+  await finishUpload(ME, "f1");
+  await finishUpload(ME, "f2");
+  await enqueueUploads(ME, [photoUpload("f3")]);
+  await renderApp(banner);
+  expect(await screen.findByRole("button", { name: "Subiendo 0 de 1. Ver" })).toBeTruthy();
 });

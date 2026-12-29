@@ -7,6 +7,7 @@ import {
   enqueueUploads,
   forgetUploadsMemory,
   listUploads,
+  finishUpload,
   type NewUpload,
   removeUpload,
   retryUpload,
@@ -158,6 +159,61 @@ describe("al cerrar sesión", () => {
     await accountSignedOut(ME, "signOut");
     expect(await kv().getItem(uploadsKey(ME))).toBeNull();
     expect(await listUploads(ME)).toEqual([]);
+    expect(copies()).toEqual([]);
+  });
+});
+
+describe("las hechas", () => {
+  const thumbs = () => copies().filter((uri) => uri.endsWith("-thumb.jpg"));
+  const ids = async () => (await listUploads(ME)).map((entry) => entry.id);
+
+  it("conservan su miniatura mientras siguen en la cola", async () => {
+    await enqueueUploads(ME, [photo(PHOTO_A)]);
+    await finishUpload(ME, PHOTO_A);
+    const [entry] = await listUploads(ME);
+    expect(entry).toMatchObject({
+      status: "done",
+      fileUri: null,
+      thumbUri: `${UPLOADS}/${PHOTO_A}-thumb.jpg`,
+    });
+    expect(copies()).toEqual([`${UPLOADS}/${PHOTO_A}-thumb.jpg`]);
+  });
+
+  it("se sueltan, con su miniatura, al encolar otra tanda del mismo viaje ya vacío", async () => {
+    await enqueueUploads(ME, [photo(PHOTO_A), photo(PHOTO_B, OTHER_TRIP)]);
+    await finishUpload(ME, PHOTO_A);
+    await finishUpload(ME, PHOTO_B);
+    await enqueueUploads(ME, [photo(PHOTO_C)]);
+    // La del otro viaje sigue.
+    expect(await ids()).toEqual([PHOTO_B, PHOTO_C]);
+    expect(thumbs()).toEqual([
+      `${UPLOADS}/${PHOTO_B}-thumb.jpg`,
+      `${UPLOADS}/${PHOTO_C}-thumb.jpg`,
+    ]);
+  });
+
+  it("se quedan si en su viaje aún hay algo sin terminar", async () => {
+    await enqueueUploads(ME, [photo(PHOTO_A), photo(PHOTO_B)]);
+    await finishUpload(ME, PHOTO_A);
+    await enqueueUploads(ME, [photo(PHOTO_C)]);
+    expect(await ids()).toEqual([PHOTO_A, PHOTO_B, PHOTO_C]);
+  });
+
+  it("al volver a abrir la app se van con su miniatura", async () => {
+    await enqueueUploads(ME, [photo(PHOTO_A)]);
+    await finishUpload(ME, PHOTO_A);
+    forgetUploadsMemory();
+    expect(await ids()).toEqual([]);
+    expect(copies()).toEqual([]);
+  });
+
+  it("«Quitar» y «Cancelar todo» borran su miniatura", async () => {
+    await enqueueUploads(ME, [photo(PHOTO_A), photo(PHOTO_B)]);
+    await finishUpload(ME, PHOTO_A);
+    await finishUpload(ME, PHOTO_B);
+    await removeUpload(ME, PHOTO_A);
+    expect(thumbs()).toEqual([`${UPLOADS}/${PHOTO_B}-thumb.jpg`]);
+    await cancelAll(ME, TRIP_ID);
     expect(copies()).toEqual([]);
   });
 });

@@ -115,8 +115,13 @@ function parse(raw: string | null): UploadsState {
     if (!Array.isArray(value.entries)) return EMPTY;
     const entries = value.entries
       .filter((entry) => STATUSES.has(entry.status))
-      // Lo ya subido se enseñó en la sesión anterior: al volver a abrir no cuenta.
-      .filter((entry) => entry.status !== "done")
+      // Lo ya subido se enseñó en la sesión anterior: al volver a abrir no cuenta, y su
+      // miniatura se borra.
+      .filter((entry) => {
+        if (entry.status !== "done") return true;
+        discardFiles(entry);
+        return false;
+      })
       // Lo que se subía cuando se cerró la app vuelve a la cola con su id: puede haber llegado, y
       // el servidor responde al reintento con lo guardado.
       .map((entry) =>
@@ -210,6 +215,10 @@ export function visibleUploads(entries: UploadEntry[]): UploadEntry[] {
   return entries.filter((entry) => entry.target.kind !== "memory" || !withMedia.has(entry.id));
 }
 
+/** El viaje o el borrador de un destino. */
+const scopeOf = (target: UploadTarget): string =>
+  target.kind === "draftPhoto" ? `plan:${target.planId}` : `viaje:${target.tripId}`;
+
 export const inScope = (entry: UploadEntry, scope: UploadScope): boolean =>
   "tripId" in scope
     ? tripOf(entry.target) === scope.tripId
@@ -278,11 +287,22 @@ export async function enqueueUploads(profileId: string, items: NewUpload[]): Pro
     made.forEach(discard);
     throw error;
   }
+  let dropped: UploadEntry[] = [];
   await edit(profileId, (stored) => {
     const ids = new Set(stored.entries.map((entry) => entry.id));
     const added = entries.filter((entry) => !ids.has(entry.id));
-    return added.length === 0 ? null : { ...stored, entries: [...stored.entries, ...added] };
+    if (added.length === 0) return null;
+    // Una tanda nueva en un viaje o borrador sin nada pendiente empieza su cuenta de cero: sus
+    // hechas se sueltan.
+    const scopes = new Set(added.map((entry) => scopeOf(entry.target)));
+    for (const entry of stored.entries) {
+      if (entry.status !== "done") scopes.delete(scopeOf(entry.target));
+    }
+    dropped = stored.entries.filter((entry) => scopes.has(scopeOf(entry.target)));
+    const kept = stored.entries.filter((entry) => !dropped.includes(entry));
+    return { ...stored, entries: [...kept, ...added] };
   });
+  dropped.forEach(discardFiles);
   enqueued(profileId);
 }
 
@@ -359,7 +379,10 @@ export function setUploadProgress(profileId: string, id: string, progress: numbe
   notify();
 }
 
-/** Marca una entrada como hecha y borra sus copias. */
+/**
+ * Marca una entrada como hecha y borra la copia de lo subido. La miniatura (o portada) se queda
+ * mientras la entrada siga en la cola.
+ */
 export function finishUpload(profileId: string, id: string): Promise<void> {
   let finished: UploadEntry | undefined;
   return edit(profileId, (stored) => {
@@ -370,13 +393,12 @@ export function finishUpload(profileId: string, id: string): Promise<void> {
       status: "done",
       progress: 1,
       fileUri: null,
-      thumbUri: null,
       failures: 0,
     };
     delete done.error;
     return { ...stored, entries: stored.entries.map((entry) => (entry.id === id ? done : entry)) };
   }).then(() => {
-    if (finished !== undefined) discardFiles(finished);
+    if (finished !== undefined) discard(finished.fileUri);
   });
 }
 

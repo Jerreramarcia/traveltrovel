@@ -135,3 +135,10 @@ it("a memory with media is not listed on its own", async () => {
   await renderApp(sheet);
   expect(await screen.findByText("0 de 1 subidas")).toBeTruthy();
 });
+
+it("a finished entry keeps its thumbnail", async () => {
+  await enqueuePhotos(1);
+  await finishUpload(ME, "f1");
+  await renderApp(sheet);
+  expect(await screen.findByTestId("upload-thumb-f1")).toBeTruthy();
+});

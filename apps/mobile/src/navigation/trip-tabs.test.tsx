@@ -71,6 +71,7 @@ const routes = {
     },
   }),
   "viajes/_layout": TripsLayout,
+  "viajes/[tripId]/subidas": () => null,
   "viajes/[tripId]/(pestanas)/_layout": TripTabsLayout,
   "viajes/[tripId]/(pestanas)/index": stub("Pantalla Plan", {
     ficha: (r) => {

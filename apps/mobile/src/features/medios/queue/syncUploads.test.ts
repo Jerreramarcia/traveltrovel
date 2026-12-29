@@ -136,7 +136,7 @@ beforeEach(async () => {
 });
 
 describe("syncUploads", () => {
-  it("sube primero el recuerdo y después sus fotos, todas hechas y sin sus copias", async () => {
+  it("sube primero el recuerdo y después sus fotos, todas hechas y solo con sus miniaturas", async () => {
     // Las fotos se encolan antes que su recuerdo: aun así, el recuerdo va primero.
     await enqueueUploads(ME, [photo(P1, MEMORY), photo(P2, MEMORY)]);
     await enqueueUploads(ME, [memory]);
@@ -166,7 +166,11 @@ describe("syncUploads", () => {
       [P2, "done", undefined],
       [MEMORY, "done", undefined],
     ]);
-    expect(diskFiles().filter((uri) => uri.startsWith(UPLOADS))).toEqual([]);
+    // Las miniaturas se quedan para la hoja de la cola.
+    expect(diskFiles().filter((uri) => uri.startsWith(UPLOADS))).toEqual([
+      `${UPLOADS}/${P1}-thumb.jpg`,
+      `${UPLOADS}/${P2}-thumb.jpg`,
+    ]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: photosKey(TRIP_ID) });
   });
 
