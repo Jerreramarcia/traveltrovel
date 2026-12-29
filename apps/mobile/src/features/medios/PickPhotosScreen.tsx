@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError } from "../../ui";
 import { useGoBack } from "../../navigation/useGoBack";
+import { useIsOnline } from "../sinconexion";
 import { type Trip, TripScreen, uuidv7, WithTrip } from "../viajes";
 import { PhotoSlot, rangeText, weekdayDate } from "./parts";
 import { clearPickedPhotos, peekPickedPhotos, pickFromGallery } from "./pickedPhotos";
@@ -53,6 +54,8 @@ const toItems = (trip: Trip, assets: ReturnType<typeof peekPickedPhotos>): Item[
 function Pick({ trip }: { trip: Trip }) {
   const { t } = useTranslation();
   const profileId = useUploadsProfileId();
+  // Sin red se puede elegir y dejar en la cola: el botón lo dice.
+  const online = useIsOnline();
   const goBack = useGoBack(`/viajes/${trip.id}/fotos`);
   const [items, setItems] = useState<Item[]>(() => toItems(trip, peekPickedPhotos(trip.id)));
   // Ids elegidos, en el orden en que se eligieron. Se proponen las de las fechas del viaje.
@@ -164,7 +167,9 @@ function Pick({ trip }: { trip: Trip }) {
                       ? t("medios.pick.uploading", progress)
                       : error !== null && selected.length > 0
                         ? t("medios.pick.retry")
-                        : t("medios.pick.add", { count: selected.length })
+                        : !online && selected.length > 0
+                          ? t("medios.pick.addOffline")
+                          : t("medios.pick.add", { count: selected.length })
                   }
                   variant="accent"
                   disabled={selected.length === 0 || busy}

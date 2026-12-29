@@ -3,13 +3,16 @@ import { PhotosEntry, useTripStopMedia } from "../../../../src/features/medios";
 import { PrivateScreen } from "../../../../src/features/perfil";
 import { usePlanStopMedia } from "../../../../src/features/planes";
 import { ItineraryScreen, useTrip } from "../../../../src/features/viajes";
+import { TripUploads } from "../../../../src/navigation/tripUploads";
 import { useTripTabId } from "../../../../src/navigation/tripTabId";
 
 export default function Route() {
   const tripId = useTripTabId();
   return (
     <PrivateScreen>
-      <Plan tripId={tripId} />
+      <TripUploads tripId={tripId}>
+        <Plan tripId={tripId} />
+      </TripUploads>
     </PrivateScreen>
   );
 }

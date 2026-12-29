@@ -15,6 +15,8 @@ const MIN_LENGTH = 16;
 const SHARED_LITERALS = new Set([
   // Marcador de posición del correo, igual en `locales/es.json` (loginEmail).
   "nombre@correo.com",
+  // Motivo de una subida fallida, también en `locales/es.json` (medios.uploads.errors).
+  "No se pudo subir",
   // Rutas, cabeceras y códigos del contrato de la API, que usa el cliente real.
   "application/json",
   "TRIP_DAYS_HAVE_STOPS",

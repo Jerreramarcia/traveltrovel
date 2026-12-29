@@ -8,6 +8,8 @@ import { diskFiles, resetDisk, setNetwork } from "../../lib/offlineTesting";
 import type { Photo } from "./api";
 import { peekPickedPhotos } from "./pickedPhotos";
 import { PhotosScreen } from "./PhotosScreen";
+import { enqueuePhotos } from "./queue/testing";
+import { forgetUploadsMemory } from "./queue/uploadQueue";
 import { photoThumbKey } from "./usePhotos";
 import {
   albumFixture,
@@ -42,6 +44,10 @@ beforeEach(async () => {
   jest.mocked(apiBaseUrl).mockReturnValue("http://api.test");
   resetDisk();
   await setNetwork({ online: true });
+  forgetUploadsMemory();
+  await jest
+    .requireMock<{ Storage: { clear(): Promise<void> } }>("expo-sqlite/kv-store")
+    .Storage.clear();
 });
 
 const PROFILE = sessionFixture().user.id;
@@ -117,15 +123,22 @@ describe("PhotosScreen", () => {
     expect(screen.queryByTestId(`photo-thumb-${photoId(3)}`)).toBeNull();
   });
 
-  it("offline, «Añadir fotos» is disabled with its reason", async () => {
+  it("offline, «Añadir fotos» stays on: they are queued", async () => {
     serve(albumFixture());
     await setNetwork({ online: false });
     await renderApp(<PhotosScreen tripId={TRIP_ID} />);
     const add = await screen.findByRole("button", { name: "Añadir fotos" });
-    expect(add.props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getByText("Necesita conexión")).toBeTruthy();
+    expect(add).toBeEnabled();
     await fireEvent.press(add);
-    expect(library).not.toHaveBeenCalled();
+    expect(library).toHaveBeenCalled();
+  });
+
+  it("shows the upload queue banner, which opens the queue", async () => {
+    serve(albumFixture());
+    await enqueuePhotos(2);
+    await renderApp(<PhotosScreen tripId={TRIP_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Subiendo 0 de 2. Ver" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/subidas`);
   });
 
   it("a thumbnail opens the viewer", async () => {

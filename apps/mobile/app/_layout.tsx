@@ -20,7 +20,12 @@ import { WalletCacheReset } from "../src/features/cartera";
 import { InvitationMarkersReset } from "../src/features/grupo";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
 import { GuardadosCacheReset } from "../src/features/guardados";
-import { PhotosCacheReset, setPickedPhotos, UploadsSync } from "../src/features/medios";
+import {
+  PhotosCacheReset,
+  seedUploads,
+  setPickedPhotos,
+  UploadsSync,
+} from "../src/features/medios";
 import { NotificationsCacheReset } from "../src/features/notificaciones";
 import { OnboardingGate } from "../src/features/perfil";
 import { PlansCacheReset } from "../src/features/planes";
@@ -47,6 +52,9 @@ if (process.env.EXPO_PUBLIC_MAQUETA === "1") {
   // «Elegir fotos» con fotos de ejemplo: en web no hay galería.
   const picked = seed.maquetaPickedPhotos();
   if (picked !== null) setPickedPhotos(picked.tripId, picked.assets);
+  // La hoja de subidas con una cola de ejemplo (boceto ColaSubidas).
+  const queue = seed.maquetaUploads();
+  if (queue !== null) seedUploads(queue.profileId, queue.state);
   // `?red=no`: el estado sin conexión (boceto SinConexion) con los datos de la maqueta.
   if (seed.maquetaOptions().sinRed) forceOffline();
 }

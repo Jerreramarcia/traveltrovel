@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import Route from "../../app/viajes/[tripId]/(pestanas)/index";
+import { enqueuePhotos } from "../features/medios/queue/testing";
 import { apiBaseUrl } from "../lib/api";
 import "../lib/i18n";
 import { refocus } from "../lib/focusEffectMock";
@@ -134,4 +135,13 @@ it("asks for the photos again on focus and on pull to refresh", async () => {
   await waitFor(() => {
     expect(asked()).toBe(3);
   });
+});
+
+it("the trip tabs keep the upload queue banner", async () => {
+  await enqueuePhotos(1);
+  installFakeApi({
+    [`GET /v1/viajes/${TRIP_ID}`]: () => reply(200, tripWithStops([stopFixture({ id: A })])),
+  });
+  await renderApp(<Route />);
+  expect(await screen.findByRole("button", { name: "Subiendo 0 de 1. Ver" })).toBeTruthy();
 });

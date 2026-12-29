@@ -34,7 +34,7 @@ appId: com.jerreramarcia.viajes
 # Añadir recuerdo: sin foto ni vídeo no se guarda nada
 - assertVisible: "Hacer foto"
 - assertVisible: "Elegir de la galería"
-- assertVisible: "Elegir un vídeo"
+- assertVisible: "Vídeo (máx. 30 s)"
 - scrollUntilVisible:
     element: "Guardar en el diario"
 - tapOn: "Volver"

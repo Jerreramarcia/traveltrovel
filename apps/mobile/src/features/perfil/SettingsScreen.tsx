@@ -10,10 +10,17 @@ import { useProfile } from "./useProfile";
 
 /**
  * Ajustes. «Cobros y datos fiscales» y «Centro de ayuda» llegan en fases futuras. Con cambios de
- * gastos sin enviar (`unsentChanges`, de la cola de la ruta), cerrar sesión avisa antes: si se
- * confirma, se pierden.
+ * gastos sin enviar (`unsentChanges`) o subidas sin terminar (`unsentUploads`), de las colas de la
+ * ruta, cerrar sesión avisa antes: si se confirma, se pierden.
  */
-export function SettingsScreen({ unsentChanges = 0 }: { unsentChanges?: number }) {
+export function SettingsScreen({
+  unsentChanges = 0,
+  unsentUploads = 0,
+}: {
+  unsentChanges?: number;
+  unsentUploads?: number;
+}) {
+  const unsent = unsentChanges > 0 || unsentUploads > 0;
   const [confirming, setConfirming] = useState(false);
   const { t } = useTranslation();
   const router = useRouter();
@@ -89,16 +96,23 @@ export function SettingsScreen({ unsentChanges = 0 }: { unsentChanges?: number }
           tone="danger"
           label={t("settings.signOut")}
           onPress={() => {
-            if (unsentChanges > 0) setConfirming(true);
+            if (unsent) setConfirming(true);
             else void session.signOut();
           }}
         />
       </ListSection>
-      {confirming && unsentChanges > 0 ? (
+      {confirming && unsent ? (
         <View style={styles.warning}>
-          <NativeText accessibilityRole="alert" style={styles.warningText}>
-            {t("settings.signOutWarning", { count: unsentChanges })}
-          </NativeText>
+          {unsentChanges > 0 ? (
+            <NativeText accessibilityRole="alert" style={styles.warningText}>
+              {t("settings.signOutWarning", { count: unsentChanges })}
+            </NativeText>
+          ) : null}
+          {unsentUploads > 0 ? (
+            <NativeText accessibilityRole="alert" style={styles.warningText}>
+              {t("settings.signOutUploads", { count: unsentUploads })}
+            </NativeText>
+          ) : null}
           <Button
             label={t("settings.signOutAnyway")}
             variant="danger"

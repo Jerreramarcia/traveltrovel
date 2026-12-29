@@ -11,6 +11,8 @@
   },
   "settings": {
     "title": "Settings",
-    "done": "Done"
+    "done": "Done",
+    "signOutUploads_one": "You have {{count}} photo not uploaded yet; signing out will lose it.",
+    "signOutUploads_other": "You have {{count}} photos not uploaded yet; signing out will lose them."
   }
 }

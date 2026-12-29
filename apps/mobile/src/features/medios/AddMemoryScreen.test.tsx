@@ -247,7 +247,7 @@ describe("AddMemoryScreen", () => {
       });
     });
     await open();
-    await fireEvent.press(screen.getByRole("button", { name: "Elegir un vídeo" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Vídeo (máx. 30 s)" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Guardar en el diario" }));
     await waitFor(() => {
       expect(mockRouter.back).toHaveBeenCalled();
@@ -286,7 +286,7 @@ describe("AddMemoryScreen", () => {
     serve();
     jest.mocked(pickVideo).mockResolvedValue({ error: "tooLong" });
     await open();
-    await fireEvent.press(screen.getByRole("button", { name: "Elegir un vídeo" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Vídeo (máx. 30 s)" }));
     expect(await screen.findByText("El vídeo dura más de 30 segundos.")).toBeTruthy();
   });
 
@@ -367,7 +367,25 @@ it("a video proposes no stop and says it can be changed", async () => {
     size: 1,
   });
   await open();
-  await fireEvent.press(screen.getByRole("button", { name: "Elegir un vídeo" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Vídeo (máx. 30 s)" }));
   expect(await screen.findByText(/Día \d, sin parada/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Cambiar" })).toBeTruthy();
+});
+
+it("says «Preparando vídeo…» while the phone re-encodes it", async () => {
+  let done: (value: null) => void = () => undefined;
+  jest.mocked(pickVideo).mockReturnValueOnce(
+    new Promise((resolve) => {
+      done = resolve;
+    }),
+  );
+  serve();
+  await renderApp(<AddMemoryScreen tripId={TRIP_ID} travelerCount={3} />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Vídeo (máx. 30 s)" }));
+  expect(screen.getByRole("button", { name: "Preparando vídeo…" })).toBeDisabled();
+  await act(async () => {
+    done(null);
+    await Promise.resolve();
+  });
+  expect(screen.getByRole("button", { name: "Vídeo (máx. 30 s)" })).toBeEnabled();
 });

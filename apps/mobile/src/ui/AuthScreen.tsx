@@ -53,6 +53,8 @@ type AuthScreenProps = {
   refreshControl?: ReactElement<RefreshControlProps>;
   /** Aviso bajo la fila superior, antes del título (sin conexión). */
   notice?: ReactNode;
+  /** Aviso fijo bajo la fila superior: no se va al desplazar (la cola de subidas). */
+  pinned?: ReactNode;
 };
 
 /** Marco común de las pantallas de acceso: título, subtítulo y contenido que se desplaza. */
@@ -73,6 +75,7 @@ export function AuthScreen({
   gap = spacing.lg,
   refreshControl,
   notice,
+  pinned,
 }: AuthScreenProps) {
   const { t } = useTranslation();
   const centered = badge !== undefined;
@@ -93,6 +96,7 @@ export function AuthScreen({
           />
         </View>
       ) : null}
+      {pinned}
       <ScrollView
         contentContainerStyle={centered && anchor === "center" ? styles.centered : undefined}
         keyboardShouldPersistTaps="handled"

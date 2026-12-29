@@ -3,7 +3,7 @@ import { SESSION_KEY, TERMS_KEY } from "../lib/session";
 // Import explícito del `.web`: la maqueta solo corre en web y `seedSecureStore` solo existe ahí.
 // Es el mismo módulo que Metro resuelve para `./secureStore` en web, así que comparte el almacén.
 import { seedSecureStore } from "../lib/secureStore.web";
-import { addDays, fixtureSession, todayIn, TRIP_IDS } from "./fixtures";
+import { addDays, fixtureSession, KIOTO_STOP_IDS, todayIn, TRIP_IDS, USER_ID } from "./fixtures";
 
 /**
  * Opciones de la URL, solo en web (sin librería DOM en el tsconfig: se lee `location` desde
@@ -105,6 +105,63 @@ export function maquetaPickedPhotos(): {
       height: 3024,
       exif: { DateTimeOriginal: exifDate(day, 9 + index) },
     })),
+  };
+}
+
+/**
+ * La cola de subidas de ejemplo para su hoja (`/subidas`, boceto ColaSubidas): dos falladas, una
+ * subiendo, una en cola y ocho hechas, esperando 45 s por el límite (así no se envía nada). `null`
+ * en cualquier otra ruta.
+ */
+export function maquetaUploads() {
+  const { location } = globalThis as { location?: { pathname: string } };
+  if (Platform.OS !== "web" || location?.pathname.endsWith("/subidas") !== true) return null;
+  const [fushimi, kinkakuji, nishiki, kiyomizu, gion] = KIOTO_STOP_IDS;
+  const entry = (
+    n: number,
+    stopId: string,
+    status: "queued" | "uploading" | "done" | "failed",
+    extra: { progress?: number; error?: string } = {},
+    video = false,
+  ) => {
+    const id = `maqueta-subida-${String(n)}`;
+    const place = { tripId: TRIP_IDS.kioto, dayNumber: 2, stopId, memoryId: null };
+    const size = { width: 4032, height: 3024 };
+    return {
+      id,
+      target: video
+        ? {
+            ...place,
+            ...size,
+            kind: "tripVideo" as const,
+            videoId: id,
+            durationSeconds: 12,
+            posterUri: "",
+          }
+        : { ...place, ...size, kind: "tripPhoto" as const, photoId: id, takenAt: null },
+      fileUri: null,
+      thumbUri: null,
+      status,
+      progress: 0,
+      failures: 0,
+      queuedAt: new Date().toISOString(),
+      ...extra,
+    };
+  };
+  return {
+    profileId: USER_ID,
+    state: {
+      waitUntil: Date.now() + 45_000,
+      entries: [
+        entry(1, fushimi, "failed", { error: "La foto pesa demasiado" }),
+        entry(2, kinkakuji, "failed", { error: "No se pudo subir" }),
+        entry(3, nishiki, "uploading", { progress: 0.64 }),
+        entry(4, kiyomizu, "queued", {}, true),
+        entry(5, fushimi, "done", { progress: 1 }),
+        entry(6, gion, "done", { progress: 1 }),
+        ...[7, 8, 9, 10, 11, 12].map((n) => entry(n, gion, "done", { progress: 1 })),
+      ],
+    },
   };
 }
 

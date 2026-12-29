@@ -38,6 +38,14 @@ export function useTripRefreshControl() {
  * Marco de las pantallas de un viaje con el aspecto de los bocetos: fila superior con el círculo
  * de volver y su etiqueta, título, contenido y barra inferior.
  */
+const TripBannerContext = createContext<ReactNode>(null);
+
+/**
+ * Aviso fijo de las pantallas del viaje que van dentro. Lo pone quien las compone (la ruta), así
+ * `viajes` no necesita saber qué dice (la cola de subidas es de `medios`).
+ */
+export const TripBannerProvider = TripBannerContext.Provider;
+
 export function TripScreen({
   back = true,
   tabs = false,
@@ -65,6 +73,7 @@ export function TripScreen({
   const goBack = useGoBack("/mis-viajes");
   const refreshControl = useTripRefreshControl();
   const clearance = useTabBarClearance();
+  const pinned = useContext(TripBannerContext);
   const { title, label, subtitle, badge, badgeTone, anchor, action, footer, gap, titleSize } =
     frame;
   // El pie ya deja `spacing.lg` abajo: se suma lo que falta hasta librar la cápsula.
@@ -93,6 +102,7 @@ export function TripScreen({
       {...(titleSize === undefined ? {} : { titleSize })}
       {...(refreshControl === undefined ? {} : { refreshControl })}
       notice={<OfflineBanner />}
+      pinned={pinned}
     >
       {children}
       {tabs && footer === undefined ? <View style={{ height: clearance - spacing.xl }} /> : null}

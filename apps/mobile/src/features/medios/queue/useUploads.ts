@@ -8,6 +8,7 @@ import {
   type UploadEntry,
   type UploadScope,
   type UploadsState,
+  visibleUploads,
 } from "./uploadQueue";
 
 /** Cuenta de la sesión (dueña de la cola), o null sin sesión. */
@@ -54,4 +55,10 @@ export function useUploads(scope: UploadScope): UploadsSummary {
       waitUntil,
     };
   }, [entries, waitUntil, tripId, planId]);
+}
+
+/** Lo que la cuenta aún no ha subido, en cola o fallado: cerrar sesión lo perdería. */
+export function useUnsentUploads(): number {
+  const { entries } = useUploadsState(useUploadsProfileId());
+  return visibleUploads(entries).filter((entry) => entry.status !== "done").length;
 }

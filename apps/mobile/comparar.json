@@ -498,6 +498,12 @@
     "sesion": true
   },
   {
+    "id": "ColaSubidas",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/subidas",
+    "boceto": "ColaSubidas.dc.html",
+    "sesion": true
+  },
+  {
     "id": "elegir-fotos",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/elegir",
     "boceto": "ElegirFotos.dc.html",

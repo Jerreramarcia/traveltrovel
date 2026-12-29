@@ -15,6 +15,7 @@ import {
   uuidv7,
   WithTrip,
 } from "../viajes";
+import { VIDEO_MAX_SECONDS } from "./api";
 import { MediaCarousel } from "./MediaCarousel";
 import { discardBlurFile } from "./blur";
 import { PhotoSlot } from "./parts";
@@ -106,7 +107,9 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
   const [saveBusy, setBusy] = useState(false);
   // Esperando la ubicación de la foto recién hecha: aún no se puede guardar lo de antes.
   const [locating, setLocating] = useState(false);
-  const busy = saveBusy || locating;
+  // El móvil recodifica el vídeo elegido: el selector tarda unos segundos en devolverlo.
+  const [preparing, setPreparing] = useState(false);
+  const busy = saveBusy || locating || preparing;
   const [error, setError] = useState<string | null>(null);
   const saving = useRef(false);
   // Si se sale mientras se guarda, al acabar no se navega: sacaría a la persona de donde esté.
@@ -182,6 +185,7 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
 
   const videoFromGallery = async () => {
     setError(null);
+    setPreparing(true);
     try {
       const picked = await pickVideo();
       if (picked === null) return;
@@ -192,6 +196,8 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
       choose({ kind: "video", video: picked });
     } catch {
       setError(t("medios.memory.unreadableVideo"));
+    } finally {
+      if (mounted.current) setPreparing(false);
     }
   };
 
@@ -294,7 +300,11 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
           }}
         />
         <Source
-          label={t("medios.memory.video")}
+          label={
+            preparing
+              ? t("medios.memory.preparingVideo")
+              : t("medios.memory.video", { seconds: VIDEO_MAX_SECONDS })
+          }
           disabled={busy}
           onPress={() => {
             void videoFromGallery();

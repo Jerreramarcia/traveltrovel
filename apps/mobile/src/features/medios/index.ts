@@ -49,13 +49,22 @@ export {
   type NewUpload,
   removeUpload,
   retryUpload,
+  seedUploads,
   subscribeUploads,
   type UploadEntry,
   type UploadScope,
+  type UploadsState,
   type UploadTarget,
 } from "./queue/uploadQueue";
 export { syncUploads } from "./queue/syncUploads";
 export { UploadsSync } from "./queue/UploadsSync";
-export { useUploads, useUploadsProfileId, type UploadsSummary } from "./queue/useUploads";
+export {
+  useUnsentUploads,
+  useUploads,
+  useUploadsProfileId,
+  type UploadsSummary,
+} from "./queue/useUploads";
+export { UploadsBanner } from "./queue/UploadsBanner";
+export { UploadsSheet } from "./queue/UploadsSheet";
 export { enqueuePrepared, preparePickedPhoto, type PreparedUpload } from "./upload";
 export { prepareVideoUpload } from "./stopMedia";

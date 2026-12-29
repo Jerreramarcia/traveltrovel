@@ -1,0 +1,89 @@
+import { act, fireEvent, screen } from "@testing-library/react-native";
+import "../../../lib/i18n";
+import { resetDisk } from "../../../lib/offlineTesting";
+import { renderApp, TRIP_ID } from "../testing";
+import { enqueuePhotos, ME } from "./testing";
+import {
+  failUpload,
+  finishUpload,
+  forgetUploadsMemory,
+  listUploads,
+  setWaitUntil,
+} from "./uploadQueue";
+import { UploadsBanner } from "./UploadsBanner";
+
+jest.mock("../../../lib/api");
+jest.mock("expo-secure-store", () =>
+  jest
+    .requireActual<typeof import("../../../lib/secureStoreMock")>("../../../lib/secureStoreMock")
+    .secureStoreMock(),
+);
+
+type FakeKv = { clear(): Promise<void> };
+const kv = (): FakeKv => jest.requireMock<{ Storage: FakeKv }>("expo-sqlite/kv-store").Storage;
+
+const onOpen = jest.fn();
+const banner = <UploadsBanner tripId={TRIP_ID} onOpen={onOpen} />;
+const fail = (id: string) => failUpload(ME, id, { error: "No se pudo subir" }, "");
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  resetDisk();
+  await kv().clear();
+  forgetUploadsMemory();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+it("paints nothing without pending or failed uploads", async () => {
+  await enqueuePhotos(1);
+  await finishUpload(ME, "f1");
+  await renderApp(banner);
+  await act(async () => {
+    await listUploads(ME);
+  });
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("says how many are done out of the total and opens the queue", async () => {
+  await enqueuePhotos(12);
+  for (const id of ["f1", "f2", "f3"]) await finishUpload(ME, id);
+  await renderApp(banner);
+  await fireEvent.press(await screen.findByRole("button", { name: "Subiendo 3 de 12. Ver" }));
+  expect(onOpen).toHaveBeenCalled();
+  expect(screen.queryByText(/sin subir/)).toBeNull();
+});
+
+it("with two failed uploads offers to retry both", async () => {
+  await enqueuePhotos(3);
+  await fail("f1");
+  await fail("f2");
+  await renderApp(banner);
+  await fireEvent.press(await screen.findByRole("button", { name: "2 sin subir · Reintentar" }));
+  await act(async () => {
+    expect((await listUploads(ME)).map((entry) => entry.status)).toEqual([
+      "queued",
+      "queued",
+      "queued",
+    ]);
+  });
+  expect(screen.queryByText(/sin subir/)).toBeNull();
+});
+
+it("counts down while the queue waits for the upload limit", async () => {
+  jest.useFakeTimers();
+  await enqueuePhotos(1);
+  await setWaitUntil(ME, Date.now() + 45_000);
+  await renderApp(banner);
+  expect(await screen.findByText("Seguimos en 45 s")).toBeTruthy();
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(1000);
+  });
+  expect(screen.getByText("Seguimos en 44 s")).toBeTruthy();
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(44_000);
+  });
+  expect(screen.queryByText(/Seguimos en/)).toBeNull();
+});

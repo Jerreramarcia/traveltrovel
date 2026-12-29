@@ -3,7 +3,7 @@ import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
-import { resetDisk } from "../../lib/offlineTesting";
+import { resetDisk, setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply, sessionFixture } from "../../lib/testing";
 import { peekPickedPhotos, setPickedPhotos } from "./pickedPhotos";
 import { PickPhotosScreen } from "./PickPhotosScreen";
@@ -196,5 +196,17 @@ describe("PickPhotosScreen", () => {
     library.mockResolvedValueOnce({ canceled: false, assets: [assets[0]] } as never);
     await fireEvent.press(await screen.findByRole("button", { name: "Abrir la galería" }));
     expect(await screen.findByRole("button", { name: "Añadir 1 foto" })).toBeTruthy();
+  });
+});
+
+it("offline, the upload button stays on and says they go when the connection is back", async () => {
+  await setNetwork({ online: false });
+  setPickedPhotos(TRIP_ID, assets);
+  await renderApp(<PickPhotosScreen tripId={TRIP_ID} />);
+  const button = await screen.findByRole("button", { name: "Se subirán al volver la conexión" });
+  expect(button).toBeEnabled();
+  await fireEvent.press(button);
+  await waitFor(async () => {
+    expect(await listUploads(ME)).toHaveLength(3);
   });
 });

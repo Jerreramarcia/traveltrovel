@@ -201,6 +201,15 @@ export const memoryOf = (target: UploadTarget): string | null =>
 export const tripOf = (target: UploadTarget): string | null =>
   target.kind === "draftPhoto" ? null : target.tripId;
 
+/**
+ * Lo que se enseña de la cola: un recuerdo con fotos o vídeos en ella no cuenta aparte de ellos;
+ * uno sin medios (solo la nota), sí.
+ */
+export function visibleUploads(entries: UploadEntry[]): UploadEntry[] {
+  const withMedia = new Set(entries.map((entry) => memoryOf(entry.target)));
+  return entries.filter((entry) => entry.target.kind !== "memory" || !withMedia.has(entry.id));
+}
+
 export const inScope = (entry: UploadEntry, scope: UploadScope): boolean =>
   "tripId" in scope
     ? tripOf(entry.target) === scope.tripId
@@ -507,6 +516,12 @@ export function clearUploads(profileId: string): Promise<void> {
       // La carpeta se intenta borrar otra vez en el siguiente cierre de sesión.
     }
   });
+}
+
+/** Solo maqueta: una cola de ejemplo en memoria, sin ficheros ni almacén. */
+export function seedUploads(profileId: string, state: UploadsState): void {
+  memory.set(profileId, state);
+  notify();
 }
 
 /** Solo tests: olvida lo leído, como si la app se cerrara y se volviera a abrir. */

@@ -15,12 +15,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError, QueryErrorCard } from "../../ui";
-import { NeedsNetwork, useIsOnline } from "../sinconexion";
-import { type Trip, TripScreen, WithTrip } from "../viajes";
+import { useIsOnline } from "../sinconexion";
+import { type Trip, TripBannerProvider, TripScreen, WithTrip } from "../viajes";
 import { type Album, buildAlbum } from "./album";
 import type { Photo } from "./api";
 import { monthYear, PhotoThumb, shortDate } from "./parts";
 import { pickFromGallery, setPickedPhotos } from "./pickedPhotos";
+import { UploadsBanner } from "./queue/UploadsBanner";
 import { canEditPhoto, canUploadPhotos } from "./roles";
 import { StopPicker } from "./StopPicker";
 import { photosKey, useMovePhoto, usePhotos } from "./usePhotos";
@@ -37,6 +38,15 @@ const UNPLACED_TILES = 3;
  */
 export function PhotosScreen({ tripId }: { tripId: string }) {
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const banner = (
+    <UploadsBanner
+      tripId={tripId}
+      onOpen={() => {
+        router.push(`/viajes/${tripId}/subidas`);
+      }}
+    />
+  );
   return (
     <WithTrip
       tripId={tripId}
@@ -47,7 +57,11 @@ export function PhotosScreen({ tripId }: { tripId: string }) {
         },
       ]}
     >
-      {(trip) => <Photos trip={trip} />}
+      {(trip) => (
+        <TripBannerProvider value={banner}>
+          <Photos trip={trip} />
+        </TripBannerProvider>
+      )}
     </WithTrip>
   );
 }
@@ -57,8 +71,6 @@ function Photos({ trip }: { trip: Trip }) {
   const router = useRouter();
   const photos = usePhotos(trip.id);
   const canUpload = canUploadPhotos(trip);
-  // Subir fotos necesita red.
-  const online = useIsOnline();
   const album = photos.data === undefined ? null : buildAlbum(photos.data, trip);
   const add = async () => {
     const assets = await pickFromGallery();
@@ -75,19 +87,15 @@ function Photos({ trip }: { trip: Trip }) {
       gap={spacing.md2}
       {...(canUpload
         ? {
+            // Sin red también: lo elegido se queda en la cola de subidas.
             footer: (
-              <View style={styles.footer}>
-                <Button
-                  label={t("medios.album.add")}
-                  icon="image"
-                  disabled={!online}
-                  {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
-                  onPress={() => {
-                    void add();
-                  }}
-                />
-                <NeedsNetwork />
-              </View>
+              <Button
+                label={t("medios.album.add")}
+                icon="image"
+                onPress={() => {
+                  void add();
+                }}
+              />
             ),
           }
         : {})}
@@ -336,7 +344,6 @@ function PlacePanel({ trip, photo, onCancel }: { trip: Trip; photo: Photo; onCan
 const FILL = { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } as const;
 
 const styles = StyleSheet.create({
-  footer: { gap: spacing.xs2 },
   progressCard: {
     padding: spacing.md,
     gap: spacing.xs2,
