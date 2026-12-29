@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { Stack, useRouter } from "expo-router";
@@ -192,6 +192,108 @@ describe("PickMediaScreen", () => {
     expect(library).toHaveBeenCalledWith(
       expect.objectContaining({ mediaTypes: ["images", "videos"] }),
     );
+  });
+
+  it("«+» does not repeat a photo without assetId that comes back with another uri (Android)", async () => {
+    serve();
+    const android = (uri: string, fileName: string, fileSize: number) =>
+      ({
+        ...asset("x", "2030:10:14 10:00:00"),
+        uri,
+        assetId: null,
+        fileName,
+        fileSize,
+      }) as ImagePicker.ImagePickerAsset;
+    setPickedPhotos(TRIP_ID, [android("file:///cache/r1.jpg", "1000.jpg", 111)]);
+    library.mockResolvedValueOnce({
+      canceled: false,
+      assets: [
+        android("file:///cache/r2.jpg", "1000.jpg", 111),
+        android("file:///cache/r3.jpg", "1001.jpg", 222),
+      ],
+    } as never);
+    await open();
+    await press("Elegir más fotos y vídeos");
+    expect(await screen.findByRole("button", { name: "Añadir 2 fotos" })).toBeTruthy();
+  });
+
+  it("while the gallery is still working nothing can be added", async () => {
+    serve();
+    setPickedPhotos(TRIP_ID, assets);
+    let answer: (value: never) => void = () => undefined;
+    library.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await open();
+    await press("Elegir más fotos y vídeos");
+    expect(button("Añadir 5 fotos")).toBeDisabled();
+    expect(button("Elegir más fotos y vídeos")).toBeDisabled();
+    await act(() => {
+      answer({ canceled: true, assets: null } as never);
+    });
+    expect(button("Añadir 5 fotos")).toBeEnabled();
+    expect(button("Elegir más fotos y vídeos")).toBeEnabled();
+  });
+
+  it("says so when the gallery fails", async () => {
+    serve();
+    setPickedPhotos(TRIP_ID, assets);
+    library.mockRejectedValueOnce(new Error("roto"));
+    await open();
+    await press("Elegir más fotos y vídeos");
+    expect(await screen.findByText("No pudimos abrir la galería.")).toBeTruthy();
+    expect(button("Añadir 5 fotos")).toBeEnabled();
+  });
+
+  /** Deja la preparación de la primera foto a medias; devuelve cómo terminarla. */
+  function holdPreparation() {
+    let finish: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const normal = prepare.getMockImplementation() as typeof preparePhoto;
+    prepare.mockImplementationOnce(async (picked) => {
+      await gate;
+      return await normal(picked);
+    });
+    return async () => {
+      await act(() => {
+        finish();
+      });
+    };
+  }
+
+  it("once adding has started, going back is ignored and nothing is discarded", async () => {
+    serve();
+    setPickedPhotos(TRIP_ID, assets);
+    const finish = holdPreparation();
+    await open();
+    await press("Añadir 5 fotos");
+    await press("Volver");
+    expect(screen.queryByText("¿Descartar la selección?")).toBeNull();
+    expect(screen.queryByRole("button", { name: "abrir" })).toBeNull();
+    await finish();
+    expect(await screen.findByRole("button", { name: "abrir" })).toBeTruthy();
+    expect(await listUploads(ME)).toHaveLength(5);
+  });
+
+  it("if the screen goes away while preparing, nothing is queued afterwards", async () => {
+    serve();
+    setPickedPhotos(TRIP_ID, assets);
+    const finish = holdPreparation();
+    await open();
+    await press("Añadir 5 fotos");
+    await screen.unmount();
+    await finish();
+    // `renderRouter` usa relojes falsos: se avanza para que acabe lo que quedara.
+    await act(() => jest.advanceTimersByTimeAsync(1000));
+    // La que estaba a medias se prepara y sus temporales se borran; las demás ni se empiezan.
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(new File("file:///cache/a1-r.jpg").exists).toBe(false);
+    expect(await listUploads(ME)).toHaveLength(0);
+    expect(new File("file:///cache/a1-r.jpg").exists).toBe(false);
   });
 
   it("«Cambiar día o parada» moves the whole group", async () => {

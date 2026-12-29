@@ -1334,7 +1334,8 @@
       "photos_one": "{{count}} foto",
       "photos_other": "{{count}} fotos",
       "videos_one": "{{count}} vídeo",
-      "videos_other": "{{count}} vídeos"
+      "videos_other": "{{count}} vídeos",
+      "galleryError": "No pudimos abrir la galería."
     },
     "queue": {
       "title": "Subidas",
@@ -1499,7 +1500,8 @@
       "gallery": "Elegir fotos y vídeos",
       "galleryBody": "Las colocamos por día y parada",
       "memory": "Escribir un recuerdo",
-      "memoryBody": "Una nota, con fotos si quieres"
+      "memoryBody": "Una nota, con fotos si quieres",
+      "partial": "Añadidas {{added}}; {{failed}} no se pudieron leer"
     }
   },
   "sinconexion": {

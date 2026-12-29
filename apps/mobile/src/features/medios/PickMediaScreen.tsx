@@ -1,6 +1,7 @@
 import { borderWidth, Button, colors, Icon, iconSize, radius, spacing, typography } from "@app/ui";
 import type { TFunction } from "i18next";
 import type { ImagePickerAsset } from "expo-image-picker";
+import { usePreventRemove } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
@@ -45,8 +46,17 @@ type Group = {
   items: ChosenMedia[];
 };
 
-/** Lo que sirve para no repetir lo ya elegido. */
-const keyOf = (asset: ImagePickerAsset) => asset.assetId ?? asset.uri;
+/**
+ * Lo que sirve para no repetir lo ya elegido. El selector de fotos de Android no da `assetId` y
+ * copia cada vez a un fichero nuevo: se compara lo que dice del original.
+ */
+const keyOf = (asset: ImagePickerAsset) =>
+  asset.assetId ??
+  (asset.fileSize === undefined
+    ? asset.uri
+    : [asset.type, asset.fileName, asset.fileSize, asset.width, asset.height, asset.duration].join(
+        "|",
+      ));
 
 const toItems = (trip: Trip, assets: ImagePickerAsset[]): ChosenMedia[] =>
   assets.map((asset) => ({
@@ -70,7 +80,14 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
   const [error, setError] = useState<string | null>(null);
   // El grupo al que se le está cambiando el día o la parada.
   const [moving, setMoving] = useState<Group | null>(null);
-  const { dialog, allowLeave } = useConfirmDiscard(selected.length > 0, "pick");
+  // Con la galería abierta (o recodificando) y mientras se añade no se puede tocar nada más.
+  const [picking, setPicking] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const busy = picking || adding;
+  const { dialog, allowLeave } = useConfirmDiscard(!adding && selected.length > 0, "pick");
+  // Empezado el añadir ya no se descarta: volver no hace nada hasta que acaba.
+  const unblock = usePreventRemove(adding, () => undefined);
 
   // Si se sale mientras se preparan, lo preparado se encola igual, pero la pantalla ya no navega.
   const mounted = useRef(true);
@@ -94,7 +111,17 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
 
   /** Abre la galería y suma lo nuevo, ya elegido, sin perder lo que había. */
   const addMore = async () => {
-    const assets = await pickMediaFromGallery();
+    setPicking(true);
+    setPickError(null);
+    let assets;
+    try {
+      assets = await pickMediaFromGallery();
+    } catch {
+      if (mounted.current) setPickError(t("medios.pick.galleryError"));
+      return;
+    } finally {
+      if (mounted.current) setPicking(false);
+    }
     if (assets === null || !mounted.current) return;
     const known = new Set(items.map((item) => keyOf(item.asset)));
     const next = toItems(
@@ -114,21 +141,30 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
     const queue = grid.filter((item) => selected.includes(item.id));
     if (queue.length === 0 || profileId === null) return;
     setError(null);
+    setPickError(null);
+    setAdding(true);
     let failed;
     try {
-      failed = await addMedia(trip, profileId, queue, (done) => {
-        if (mounted.current) setProgress({ done, total: queue.length });
+      failed = await addMedia(trip, profileId, queue, {
+        onProgress: (done) => {
+          if (mounted.current) setProgress({ done, total: queue.length });
+        },
+        // Si la pantalla se va a medias, no se encola nada.
+        cancelled: () => !mounted.current,
       });
     } catch {
       if (!mounted.current) return;
+      setAdding(false);
       setProgress(null);
       setError(t("medios.pick.failed", { count: queue.length }));
       return;
     }
     if (!mounted.current) return;
     setProgress(null);
+    setAdding(false);
     if (failed.size === 0) {
       clearPickedPhotos();
+      unblock();
       allowLeave();
       goBack();
       return;
@@ -165,6 +201,7 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
               footer: (
                 <View style={styles.footer}>
                   {error === null ? null : <FieldError message={error} />}
+                  {pickError === null ? null : <FieldError message={pickError} />}
                   {travelerCount === null || travelerCount < 2 ? null : (
                     <NativeText style={styles.seenBy}>
                       {t("medios.album.seenBy", { count: travelerCount })}
@@ -172,7 +209,7 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
                   )}
                   <Button
                     label={label}
-                    disabled={chosen.length === 0 || progress !== null}
+                    disabled={chosen.length === 0 || busy}
                     {...(chosen.length === 0 ? { disabledReason: t("medios.pick.chooseOne") } : {})}
                     onPress={() => {
                       void upload();
@@ -185,10 +222,12 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
         {grid.length === 0 ? (
           <View style={styles.empty}>
             <NativeText style={styles.emptyText}>{t("medios.pick.empty")}</NativeText>
+            {pickError === null ? null : <FieldError message={pickError} />}
             <Button
               label={t("medios.pick.openGallery")}
               icon="image"
               variant="dark"
+              disabled={busy}
               onPress={() => {
                 void addMore();
               }}
@@ -203,7 +242,7 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
                 </NativeText>
                 <Pressable
                   accessibilityRole="button"
-                  disabled={progress !== null}
+                  disabled={busy}
                   onPress={() => {
                     setMoving(group);
                   }}
@@ -222,7 +261,7 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
                     item={item}
                     number={grid.indexOf(item) + 1}
                     order={selected.indexOf(item.id) + 1}
-                    disabled={progress !== null}
+                    disabled={busy}
                     onPress={() => {
                       toggle(item.id);
                     }}
@@ -233,7 +272,7 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={t("medios.pick.more")}
-                      disabled={progress !== null}
+                      disabled={busy}
                       onPress={() => {
                         void addMore();
                       }}

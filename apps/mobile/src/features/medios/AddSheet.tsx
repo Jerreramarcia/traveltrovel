@@ -13,6 +13,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { useToast } from "../../lib/toast";
 import { useGoBack } from "../../navigation/useGoBack";
 import { FieldError } from "../../ui";
 import { type Trip, uuidv7, WithTrip } from "../viajes";
@@ -51,6 +52,7 @@ function Sheet({ trip, dayNumber, stopId, travelerCount }: Omit<Props, "tripId">
   const goBack = useGoBack(`/viajes/${trip.id}`);
   const profileId = useUploadsProfileId();
   const takePhoto = useTakePhoto();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +120,16 @@ function Sheet({ trip, dayNumber, stopId, travelerCount }: Omit<Props, "tripId">
       profileId,
       assets.map((asset) => ({ id: uuidv7(), asset, place })),
     );
-    return failed.size === 0 ? null : mediaError(t, [...failed.values()]);
+    if (failed.size === 0) return null;
+    if (failed.size === assets.length) return mediaError(t, [...failed.values()]);
+    // Lo demás ya está en la cola: dejar la hoja abierta invitaría a elegirlo (y subirlo) otra vez.
+    toast.show({
+      message: t("medios.addSheet.partial", {
+        added: assets.length - failed.size,
+        failed: failed.size,
+      }),
+    });
+    return null;
   };
 
   const memory = () => {

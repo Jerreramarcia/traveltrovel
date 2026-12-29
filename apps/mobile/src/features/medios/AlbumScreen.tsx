@@ -22,7 +22,7 @@ import { type Album, buildAlbum } from "./album";
 import { MediaGrid, MediaThumb } from "./MediaGrid";
 import { MoveSheet } from "./MoveSheet";
 import { shortDate } from "./parts";
-import { pickFromGallery, setPickedPhotos } from "./pickedPhotos";
+import { pickMediaFromGallery, setPickedPhotos } from "./pickedPhotos";
 import { UploadsBanner } from "./queue/UploadsBanner";
 import { canEditPhoto, canUploadPhotos } from "./roles";
 import { VideoChip } from "./MediaTile";
@@ -79,7 +79,7 @@ function Screen({ trip, travelerCount }: { trip: Trip; travelerCount: number | n
   const router = useRouter();
   const { media, loaded, error, refetch } = useTripMedia(trip.id);
   const add = async () => {
-    const assets = await pickFromGallery();
+    const assets = await pickMediaFromGallery();
     if (assets === null) return;
     setPickedPhotos(trip.id, assets);
     router.push(`/viajes/${trip.id}/fotos/elegir`);

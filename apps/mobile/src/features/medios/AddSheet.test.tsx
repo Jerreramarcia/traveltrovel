@@ -114,6 +114,20 @@ describe("AddSheet", () => {
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
+  it("from a stop, if some cannot be read it closes and says how many were added", async () => {
+    serve();
+    library.mockResolvedValue({
+      canceled: false,
+      assets: [asset, { ...asset, uri: "file:///b.jpg", assetId: "b" }],
+    } as never);
+    jest.mocked(preparePhoto).mockRejectedValueOnce(new Error("roto"));
+    await renderApp(<AddSheet tripId={TRIP_ID} stopId={STOP_FUSHIMI} travelerCount={4} />);
+    await press(/^Elegir fotos y vídeos/);
+    expect(await screen.findByText("Añadidas 1; 1 no se pudieron leer")).toBeTruthy();
+    expect(mockRouter.back).toHaveBeenCalled();
+    expect(await listUploads(ME)).toHaveLength(1);
+  });
+
   it("without a stop, what is chosen goes to the pick screen", async () => {
     serve();
     library.mockResolvedValue({ canceled: false, assets: [asset] } as never);
@@ -156,10 +170,16 @@ describe("AddButton", () => {
   });
 
   it("is not there for someone who cannot add", async () => {
-    const api = serve("viewer");
-    await renderApp(<AddButton tripId={TRIP_ID} />);
+    serve("viewer");
+    const { client } = await renderApp(<AddButton tripId={TRIP_ID} />);
+    // Con el viaje ya cargado: antes no hay botón para nadie.
     await waitFor(() => {
-      expect(api).toBeTruthy();
+      expect(
+        client
+          .getQueryCache()
+          .findAll()
+          .some((query) => query.state.data !== undefined),
+      ).toBe(true);
     });
     expect(screen.queryByRole("button")).toBeNull();
   });

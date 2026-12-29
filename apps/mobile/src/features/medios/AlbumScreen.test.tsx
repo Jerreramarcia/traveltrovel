@@ -229,7 +229,7 @@ describe("AlbumScreen", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Añadir" }));
     expect(library).toHaveBeenCalledWith(
       expect.objectContaining({
-        mediaTypes: ["images"],
+        mediaTypes: ["images", "videos"],
         allowsMultipleSelection: true,
         exif: true,
       }),

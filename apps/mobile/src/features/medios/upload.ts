@@ -132,17 +132,22 @@ async function prepareVideo(trip: Trip, item: ChosenMedia): Promise<PreparedUplo
 
 /**
  * Prepara fotos y vídeos y los deja en la cola de la cuenta. Devuelve lo que no se pudo preparar,
- * con su motivo, por id; lo demás queda encolado. Lanza si no se pudo encolar.
+ * con su motivo, por id; lo demás queda encolado. Lanza si no se pudo encolar. Si `cancelled` se
+ * cumple antes de encolar, no se encola nada.
  */
 export async function addMedia(
   trip: Trip,
   profileId: string,
   items: ChosenMedia[],
-  onProgress?: (done: number) => void,
+  {
+    onProgress,
+    cancelled = () => false,
+  }: { onProgress?: (done: number) => void; cancelled?: () => boolean } = {},
 ): Promise<Map<string, MediaReason>> {
   const prepared: PreparedUpload[] = [];
   const failed = new Map<string, MediaReason>();
   for (const [index, item] of items.entries()) {
+    if (cancelled()) break;
     onProgress?.(index + 1);
     if (item.asset.type === "video") {
       const result = await prepareVideo(trip, item);
@@ -153,6 +158,10 @@ export async function addMedia(
       if (result.ok) prepared.push(result.prepared);
       else failed.set(item.id, result.code === "FILE_TOO_LARGE" ? "tooLarge" : "unreadable");
     }
+  }
+  if (cancelled()) {
+    for (const uri of prepared.flatMap((item) => item.temporary)) discardBlurFile(uri);
+    return failed;
   }
   await enqueuePrepared(profileId, prepared);
   return failed;
