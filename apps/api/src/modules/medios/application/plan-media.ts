@@ -70,6 +70,11 @@ export type CopyFromPlanInput = {
 };
 
 export type PutBlurredPhotoInput = {
+  /**
+   * Id elegido por el cliente. Repetir con lo mismo (plan, versión, parada, datos y bytes) devuelve
+   * lo guardado sin escribir nada; con otra cosa, 409 `ID_CONFLICT`. Sin él, uno nuevo.
+   */
+  id?: string;
   planId: string;
   version: number;
   stopId: string | null;
@@ -150,6 +155,7 @@ export interface PlanMediaStore {
 }
 
 const tooLarge = () => new DomainError("FILE_TOO_LARGE", "El fichero es demasiado grande", 413);
+const idConflict = () => new DomainError("ID_CONFLICT", "Ese id ya está en uso", 409);
 const hasMetadata = () =>
   new DomainError("PHOTO_HAS_METADATA", "La foto lleva metadatos: hay que quitarlos antes", 422);
 
@@ -218,6 +224,34 @@ export function createPlanMediaStore(deps: Deps): PlanMediaStore {
   /** Borra las claves sin que un fallo tape el error original. */
   const discard = async (keys: string[]) => {
     for (const key of keys) await deps.storage.delete(key).catch(() => undefined);
+  };
+  /** ¿Lo guardado en `key` son justo estos bytes? */
+  const storedEquals = async (key: string, bytes: ArrayBuffer) => {
+    const stored = await deps.storage.get(key);
+    if (!stored) return false;
+    const got = new Uint8Array(await new Response(stored.body).arrayBuffer());
+    const sent = new Uint8Array(bytes);
+    return got.length === sent.length && got.every((byte, i) => byte === sent[i]);
+  };
+  /**
+   * Una foto con un id que ya existe: si es la misma (plan, versión, parada, medidas, de qué sale
+   * y bytes) es un reintento y devuelve lo guardado; si no, 409 `ID_CONFLICT`.
+   */
+  const replayOrConflict = async (existing: PlanMedia, input: PutBlurredPhotoInput) => {
+    const same =
+      existing.kind === "photo" &&
+      existing.planId === input.planId &&
+      existing.version === input.version &&
+      existing.stopId === input.stopId &&
+      existing.width === input.width &&
+      existing.height === input.height &&
+      existing.blurredFrom === (input.blurredFrom ?? null) &&
+      existing.sourceMediaId === (input.sourceMediaId ?? null) &&
+      existing.size === input.files.image.byteLength &&
+      (await storedEquals(existing.storageKey, input.files.image)) &&
+      (await storedEquals(existing.thumbOrPosterKey, input.files.thumb));
+    if (!same) throw idConflict();
+    return existing;
   };
 
   return {
@@ -335,7 +369,11 @@ export function createPlanMediaStore(deps: Deps): PlanMediaStore {
       for (const bytes of [image, thumb]) {
         if (inspectJpegMetadata(new Uint8Array(bytes)) !== "none") throw hasMetadata();
       }
-      const id = deps.newId();
+      // Un reintento con el mismo id: lo guardado si es lo mismo, 409 si no. Antes de escribir:
+      // las claves salen del id y se pisaría lo guardado.
+      const existing = input.id === undefined ? null : await deps.planMedia.find(input.id);
+      if (existing) return replayOrConflict(existing, input);
+      const id = input.id ?? deps.newId();
       const row: PlanMedia = {
         id,
         planId: input.planId,
@@ -364,6 +402,9 @@ export function createPlanMediaStore(deps: Deps): PlanMediaStore {
         });
         await deps.planMedia.insertMany([row]);
       } catch (error) {
+        // Otra petición con el mismo id llegó antes: sus ficheros están en esas claves.
+        const winner = input.id === undefined ? null : await deps.planMedia.find(input.id);
+        if (winner) return replayOrConflict(winner, input);
         await discard([row.storageKey, row.thumbOrPosterKey]);
         throw error;
       }

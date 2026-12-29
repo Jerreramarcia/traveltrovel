@@ -305,7 +305,21 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
   }
 
   putBlurredPhoto(input: Parameters<PlanMediaWriter["putBlurredPhoto"]>[0]) {
-    const id = `00000000-0000-7000-8d05-b${String(++this.counter).padStart(11, "0")}`;
+    // Como `medios`: el mismo id con lo mismo es un reintento; con otra cosa, 409 (sin mirar bytes).
+    const existing = this.rows.find((r) => r.id === input.id);
+    if (existing) {
+      const same =
+        existing.planId === input.planId &&
+        existing.version === input.version &&
+        existing.stopId === input.stopId &&
+        existing.width === input.width &&
+        existing.height === input.height &&
+        existing.blurredFrom === (input.blurredFrom ?? null);
+      if (!same)
+        return Promise.reject(new DomainError("ID_CONFLICT", "Ese id ya está en uso", 409));
+      return Promise.resolve({ id: existing.id });
+    }
+    const id = input.id ?? `00000000-0000-7000-8d05-b${String(++this.counter).padStart(11, "0")}`;
     this.rows.push({
       id,
       planId: input.planId,

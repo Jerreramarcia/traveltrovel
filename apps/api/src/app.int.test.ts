@@ -1962,6 +1962,30 @@ describe("the app on one connection per request (max: 1)", () => {
         )
       ).json() as { mediaId: string }
     ).mediaId;
+    // La subida usa el id del cliente: repetirla igual (la respuesta se perdió) devuelve la misma
+    // foto sin crear otra; el mismo id con otra cosa es 409.
+    expect(copyId).toBe("01900000-0000-7000-8000-00000000fd04");
+    const replay = await call(
+      "POST",
+      `/v1/mis-planes/${otherDraft.planId}/borrador/fotos`,
+      ana.token,
+      blurredForm,
+    );
+    expect(replay.status).toBe(201);
+    expect(JSON.parse(replay.text)).toEqual({ mediaId: copyId });
+    const changed = photoForm("01900000-0000-7000-8000-00000000fd04");
+    changed.delete("dayNumber");
+    changed.set("stopId", otherStops[0]?.id ?? "");
+    changed.set("blurredFrom", original);
+    changed.set("width", "1024");
+    const conflict = await call(
+      "POST",
+      `/v1/mis-planes/${otherDraft.planId}/borrador/fotos`,
+      ana.token,
+      changed,
+    );
+    expect(conflict.status).toBe(409);
+    expect(JSON.parse(conflict.text)).toMatchObject({ error: { code: "ID_CONFLICT" } });
     const exposed = await call("PUT", `/v1/mis-planes/${otherDraft.planId}/borrador`, ana.token, {
       step: otherDraft.step,
       details: otherDraft.details,

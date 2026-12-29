@@ -551,6 +551,11 @@ export async function reloadDraft(
 }
 
 export type DraftPhotoInput = {
+  /**
+   * Id elegido por el cliente: repetir la subida con lo mismo devuelve la foto guardada sin crear
+   * otra; con otra cosa, 409 `ID_CONFLICT`. Sin él, el servidor pone uno.
+   */
+  id?: string | undefined;
   stopId: string;
   width: number;
   height: number;
@@ -575,6 +580,23 @@ export async function uploadDraftPhoto(
   }
   const from = input.blurredFrom;
   const rows = await deps.media.listForPlan(plan.id, draft.version);
+  // Un reintento de una foto que ya está en el borrador: `medios` devuelve la guardada si es la
+  // misma (o 409), sin contarla para el tope ni borrarla como copia anterior de su original.
+  if (input.id !== undefined && rows.some((m) => m.id === input.id)) {
+    const replayed = await deps.media.putBlurredPhoto({
+      id: input.id,
+      planId: plan.id,
+      version: draft.version,
+      stopId: input.stopId,
+      position: 0,
+      width: input.width,
+      height: input.height,
+      people: "blurred",
+      blurredFrom: from ?? null,
+      files: await input.files(),
+    });
+    return { mediaId: replayed.id };
+  }
   // Una foto que el plan ya publicó (y conserva) se difumina sin pasar por el viaje: puede no
   // existir ya. Cualquier otra tiene que ser una foto del viaje que puedo usar.
   const kept =
@@ -603,6 +625,7 @@ export async function uploadDraftPhoto(
     );
   }
   const created = await deps.media.putBlurredPhoto({
+    ...(input.id === undefined ? {} : { id: input.id }),
     planId: plan.id,
     version: draft.version,
     stopId: input.stopId,

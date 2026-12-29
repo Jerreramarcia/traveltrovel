@@ -465,6 +465,29 @@ describe("uploadDraftPhoto", () => {
   });
 });
 
+describe("uploadDraftPhoto con el id del cliente", () => {
+  const files = () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) });
+
+  it("guarda la foto con ese id; repetirla igual no crea otra ni borra nada, y con otra cosa es 409", async () => {
+    const { deps, media } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    const stopId = stopIdsOf(created)[0] as string;
+    const original = nextTestId();
+    media.addTrip(original);
+    const id = nextTestId();
+    const input = { id, stopId, width: 800, height: 600, blurredFrom: original, files };
+    expect(await uploadDraftPhoto(deps, ANA, created.planId, input)).toEqual({ mediaId: id });
+    // El reintento (la respuesta se perdió): la misma, sin crear otra ni tratarla como copia
+    // anterior de la misma original.
+    expect(await uploadDraftPhoto(deps, ANA, created.planId, input)).toEqual({ mediaId: id });
+    expect(media.rows.map((row) => row.id)).toEqual([id]);
+    expect(
+      await failure(uploadDraftPhoto(deps, ANA, created.planId, { ...input, width: 801 })),
+    ).toMatchObject({ status: 409, code: "ID_CONFLICT" });
+    expect(media.rows.map((row) => row.id)).toEqual([id]);
+  });
+});
+
 describe("original con copia difuminada", () => {
   const files = () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) });
 

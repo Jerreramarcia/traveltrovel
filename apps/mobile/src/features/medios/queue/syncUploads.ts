@@ -3,13 +3,15 @@ import { File } from "expo-file-system";
 import type { ApiResult } from "../../../lib/apiResult";
 import { i18n } from "../../../lib/i18n";
 import { sessionStore } from "../../../lib/session";
+import { getNetwork } from "../../sinconexion";
 import { putFile } from "../../../lib/uploadFile";
 import { createVideoRecord, uploadDraftPhoto, uploadPhoto, videoFilePath } from "../api";
 import { createMemory } from "../memories";
 import { videoUploadTimeoutMs } from "../stopMedia";
-import { photosKey, videosKey } from "../usePhotos";
+import { photosKey } from "../usePhotos";
 import {
   claimNextUpload,
+  failUpload,
   finishUpload,
   setUploadProgress,
   setWaitUntil,
@@ -40,11 +42,11 @@ export type SyncUploadsOptions = {
 };
 
 type Outcome =
-  | { type: "done"; serverId?: string }
-  /** Sin red o sin sesión: espera al siguiente aviso sin contar como fallo. */
+  | { type: "done" }
+  /** Sin red (según NetInfo) o sin sesión: espera al siguiente aviso sin contar como fallo. */
   | { type: "offline" }
   | { type: "rateLimited"; retryAfter: number | undefined }
-  /** 408 o 5xx: pudo llegar; cuenta como fallo pasajero. */
+  /** 408, 5xx o una petición que no llega con red: cuenta como fallo pasajero. */
   | { type: "transient" }
   | { type: "failed"; error: string };
 
@@ -63,10 +65,13 @@ function failureText(status: number, code: string | undefined): string {
   return errorText("failed");
 }
 
-function classify(result: ApiResult<unknown>, serverId?: string): Outcome {
-  if (result.ok) return serverId === undefined ? { type: "done" } : { type: "done", serverId };
+function classify(result: ApiResult<unknown>): Outcome {
+  if (result.ok) return { type: "done" };
   const { status, code } = result;
-  if (status === 0 || status === 401) return { type: "offline" };
+  // Sin respuesta con NetInfo diciendo que hay red (plazo, servidor que no contesta): cuenta como
+  // un fallo del servidor, o una subida que nunca llega taparía la cola para siempre.
+  if (status === 0) return getNetwork().online ? { type: "transient" } : { type: "offline" };
+  if (status === 401) return { type: "offline" };
   if (status === 429) return { type: "rateLimited", retryAfter: result.retryAfter };
   if (status === 408 || status >= 500) return { type: "transient" };
   return { type: "failed", error: failureText(status, code) };
@@ -148,7 +153,8 @@ async function send(profileId: string, entry: UploadEntry): Promise<Outcome> {
         image: fileUri,
         thumb: thumbUri,
       });
-      return classify(uploaded, uploaded.ok ? uploaded.data.mediaId : undefined);
+      // El servidor guarda la foto con el id del móvil: repetirla devuelve la misma.
+      return classify(uploaded);
     }
   }
 }
@@ -157,12 +163,11 @@ async function send(profileId: string, entry: UploadEntry): Promise<Outcome> {
 function keysOf(profileId: string, entry: UploadEntry): QueryKey[] {
   const { target } = entry;
   switch (target.kind) {
-    // El diario y lo de cada parada cuelgan de la clave del álbum.
+    // El diario, los vídeos y lo de cada parada cuelgan de la clave del álbum.
     case "memory":
     case "tripPhoto":
-      return [photosKey(target.tripId)];
     case "tripVideo":
-      return [photosKey(target.tripId), videosKey(target.tripId)];
+      return [photosKey(target.tripId)];
     case "draftPhoto":
       return [["planes", profileId, "borrador", target.planId]];
   }
@@ -177,7 +182,7 @@ async function deliver(
   const outcome = await send(profileId, entry);
   switch (outcome.type) {
     case "done":
-      await finishUpload(profileId, entry.id, outcome.serverId);
+      await finishUpload(profileId, entry.id);
       for (const queryKey of keysOf(profileId, entry)) {
         void queryClient?.invalidateQueries({ queryKey });
       }
@@ -196,23 +201,19 @@ async function deliver(
     case "transient": {
       const failures = entry.failures + 1;
       if (failures >= MAX_UPLOAD_FAILURES) {
-        await updateUpload(profileId, entry.id, {
-          status: "failed",
-          progress: 0,
-          failures,
-          error: errorText("server"),
-        });
+        await failUpload(
+          profileId,
+          entry.id,
+          { error: errorText("server"), failures },
+          errorText("memoryFailed"),
+        );
         return "next";
       }
       await updateUpload(profileId, entry.id, { status: "queued", progress: 0, failures });
       return "stop";
     }
     case "failed":
-      await updateUpload(profileId, entry.id, {
-        status: "failed",
-        progress: 0,
-        error: outcome.error,
-      });
+      await failUpload(profileId, entry.id, { error: outcome.error }, errorText("memoryFailed"));
       return "next";
   }
 }
@@ -249,7 +250,8 @@ const runs = new Map<string, Promise<void>>();
 
 /**
  * Envía la cola de subidas de una cuenta: en orden y de una en una, el recuerdo antes que sus
- * medios. Sin red (o sin sesión) para y deja lo que falta; un 408 o 5xx para y lo cuenta, y con
+ * medios. Sin red (o sin sesión) para y deja lo que falta; un 408, un 5xx o una petición que no llega
+ * con red para y lo cuenta, y con
  * `MAX_UPLOAD_FAILURES` seguidos la da por fallida y sigue; un 429 guarda hasta cuándo esperar y
  * avisa con `onRateLimited`; un rechazo definitivo la deja fallada con su motivo y sigue. Lo que
  * termina borra sus copias y recarga sus consultas. Dos llamadas seguidas se encadenan: nunca se

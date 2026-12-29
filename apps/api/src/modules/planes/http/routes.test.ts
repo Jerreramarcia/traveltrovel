@@ -461,6 +461,31 @@ describe("foto difuminada", () => {
     expect(MyPlanSchema.parse(await sent.json()).cover?.id).toBe(mediaId);
   });
 
+  it("usa el id del cliente: repetirla igual devuelve la misma sin crear otra; con otra cosa, 409", async () => {
+    const { call, ana, create, storage, errorOf } = await setup();
+    const draft = await create();
+    const stopId = draft.itinerary[0]?.stops[0]?.id ?? "";
+    const path = `/v1/mis-planes/${draft.planId}/borrador/fotos`;
+    const form = photoForm(stopId);
+    const id = form.get("id") as string;
+    const first = await call("POST", path, ana.token, form);
+    expect(first.status).toBe(201);
+    expect(await first.json()).toEqual({ mediaId: id });
+    const again = await call("POST", path, ana.token, photoForm(stopId));
+    expect(again.status).toBe(201);
+    const retry = photoForm(stopId);
+    retry.set("id", id);
+    const replayed = await call("POST", path, ana.token, retry);
+    expect(replayed.status).toBe(201);
+    expect(await replayed.json()).toEqual({ mediaId: id });
+    expect(storage.keys().filter((k) => k.includes(id))).toHaveLength(2);
+    const other = photoForm(stopId, jpegOf(4096));
+    other.set("id", id);
+    const conflict = await call("POST", path, ana.token, other);
+    expect(conflict.status).toBe(409);
+    expect((await errorOf(conflict)).code).toBe("ID_CONFLICT");
+  });
+
   it("otra persona 404 y sin sesión 401", async () => {
     const { call, tom, create } = await setup();
     const draft = await create();

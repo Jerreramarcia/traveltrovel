@@ -1415,7 +1415,8 @@
         "forbidden": "Ya no puedes añadir fotos a este viaje.",
         "notFound": "El viaje, el recuerdo o el plan ya no está.",
         "server": "No se pudo subir por un problema del servidor.",
-        "failed": "No se pudo subir."
+        "failed": "No se pudo subir.",
+        "memoryFailed": "Su recuerdo no se pudo subir"
       }
     }
   },

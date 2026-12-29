@@ -215,6 +215,8 @@ export interface PlanMediaWriter {
   /** Borra solo esos medios de esa versión (filas y ficheros); los que no existen se ignoran. */
   removeMany(planId: string, version: number, mediaIds: string[]): Promise<void>;
   putBlurredPhoto(input: {
+    /** Id del cliente: repetir con lo mismo devuelve lo guardado; con otra cosa, 409. */
+    id?: string;
     planId: string;
     version: number;
     stopId: string | null;

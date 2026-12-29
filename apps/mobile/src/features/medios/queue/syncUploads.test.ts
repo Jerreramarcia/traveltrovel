@@ -17,6 +17,7 @@ import {
   forgetUploadsMemory,
   listUploads,
   type NewUpload,
+  retryUpload,
   uploadsKey,
   waitingUntil,
 } from "./uploadQueue";
@@ -103,13 +104,30 @@ const video = (): NewUpload => ({
 const idIn = (body: unknown) => /name="id"\r\n\r\n([^\r]+)/.exec(String(body))?.[1];
 const photoIds = (calls: { key: string; body: unknown }[]) =>
   calls.filter((call) => call.key === `POST ${base}/fotos`).map((call) => idIn(call.body));
+type FakeNetInfo = { __setState(state: object): void };
+const netInfo = () => jest.requireMock<FakeNetInfo>("@react-native-community/netinfo");
+/** NetInfo dice que hay red, o que no. */
+const network = (online: boolean) => {
+  netInfo().__setState({
+    isConnected: online,
+    isInternetReachable: online,
+    type: online ? "wifi" : "none",
+  });
+};
+/** La red se corta: NetInfo lo dice y la petición no sale. */
 const noNetwork = () => {
+  network(false);
+  throw new TypeError("Network request failed");
+};
+/** La petición no llega (plazo, servidor que no responde) aunque NetInfo dice que hay red. */
+const neverArrives = () => {
   throw new TypeError("Network request failed");
 };
 const statuses = async () =>
   (await listUploads(ME)).map((entry) => [entry.id, entry.status, entry.error]);
 
 beforeEach(async () => {
+  network(true);
   await kv().clear();
   resetDisk();
   forgetUploadsMemory();
@@ -269,8 +287,9 @@ describe("syncUploads", () => {
       expect.any(Function),
     );
     expect(await statuses()).toEqual([[VIDEO, "done", undefined]]);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: videosKey(TRIP_ID) });
+    // Los vídeos cuelgan de la clave del álbum, como el diario: con ella se recargan también.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: photosKey(TRIP_ID) });
+    expect(videosKey(TRIP_ID).slice(0, 2)).toEqual([...photosKey(TRIP_ID)]);
   });
 
   it("un vídeo que ya llegó entero (el servidor lo devuelve listo) no se vuelve a mandar", async () => {
@@ -283,7 +302,7 @@ describe("syncUploads", () => {
     expect(await statuses()).toEqual([[VIDEO, "done", undefined]]);
   });
 
-  it("una foto del borrador se sube al plan y guarda el id que le da el servidor", async () => {
+  it("una foto del borrador se sube al plan con su id del móvil", async () => {
     await enqueueUploads(ME, [
       {
         target: {
@@ -298,18 +317,75 @@ describe("syncUploads", () => {
         thumb: source("difuminada-thumb.jpg"),
       },
     ]);
-    const serverId = "0190a000-0000-7000-8000-0000000000d2";
     const calls = installFakeApi({
-      [`POST /v1/mis-planes/${PLAN}/borrador/fotos`]: () => reply(201, { mediaId: serverId }),
+      [`POST /v1/mis-planes/${PLAN}/borrador/fotos`]: () => reply(201, { mediaId: DRAFT_PHOTO }),
     });
     const queryClient = new QueryClient();
     const invalidate = jest.spyOn(queryClient, "invalidateQueries");
     await syncUploads(ME, { queryClient });
     expect(idIn(calls[0]?.body)).toBe(DRAFT_PHOTO);
     expect(await listUploads(ME)).toEqual([
-      expect.objectContaining({ id: DRAFT_PHOTO, status: "done", serverId }),
+      expect.objectContaining({ id: DRAFT_PHOTO, status: "done" }),
     ]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["planes", ME, "borrador", PLAN] });
+  });
+
+  it(`con red, una subida que nunca llega cuenta como fallo: a los ${String(MAX_UPLOAD_FAILURES)}, fallada, y la siguiente sube`, async () => {
+    await enqueueUploads(ME, [photo(P1), photo(P2)]);
+    const calls = installFakeApi({
+      [`POST ${base}/fotos`]: () =>
+        idIn(calls.at(-1)?.body) === P1 ? neverArrives() : reply(201, photoFixture()),
+    });
+    for (let run = 1; run < MAX_UPLOAD_FAILURES; run += 1) {
+      await syncUploads(ME);
+      expect((await listUploads(ME))[0]).toMatchObject({ status: "queued", failures: run });
+    }
+    await syncUploads(ME);
+    expect(await statuses()).toEqual([
+      [P1, "failed", "No se pudo subir por un problema del servidor."],
+      [P2, "done", undefined],
+    ]);
+  });
+
+  describe("un recuerdo que no se pudo subir", () => {
+    const rejectMemory = () => reply(403, { error: { code: "FORBIDDEN", message: "" } });
+
+    it("deja fallados sus medios con su motivo, y lo demás sigue", async () => {
+      await enqueueUploads(ME, [memory, photo(P1, MEMORY), photo(P2)]);
+      const calls = installFakeApi({
+        [`POST ${base}/recuerdos`]: rejectMemory,
+        [`POST ${base}/fotos`]: () => reply(201, photoFixture()),
+      });
+      await syncUploads(ME);
+      expect(photoIds(calls)).toEqual([P2]);
+      expect(await statuses()).toEqual([
+        [MEMORY, "failed", "Ya no puedes añadir fotos a este viaje."],
+        [P1, "failed", "Su recuerdo no se pudo subir"],
+        [P2, "done", undefined],
+      ]);
+    });
+
+    it("reintentar el recuerdo (o uno de sus medios) vuelve a poner en cola los dos", async () => {
+      await enqueueUploads(ME, [memory, photo(P1, MEMORY)]);
+      let answer = rejectMemory;
+      const calls = installFakeApi({
+        [`POST ${base}/recuerdos`]: () => answer(),
+        [`POST ${base}/fotos`]: () => reply(201, photoFixture()),
+      });
+      await syncUploads(ME);
+      await retryUpload(ME, P1);
+      expect((await statuses()).map(([, status]) => status)).toEqual(["queued", "queued"]);
+      await syncUploads(ME);
+      await retryUpload(ME, MEMORY);
+      expect((await statuses()).map(([, status]) => status)).toEqual(["queued", "queued"]);
+      answer = () => reply(201, {});
+      await syncUploads(ME);
+      expect(await statuses()).toEqual([
+        [MEMORY, "done", undefined],
+        [P1, "done", undefined],
+      ]);
+      expect(photoIds(calls)).toEqual([P1]);
+    });
   });
 
   it("nunca envía la cola de una cuenta con la sesión de otra", async () => {

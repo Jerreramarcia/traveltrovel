@@ -209,8 +209,8 @@ export type DraftPhotoInput = {
 };
 
 /**
- * Sube una foto nueva al álbum de una parada del borrador (la del viaje no cambia). Devuelve el
- * `mediaId` que le da el servidor: hoy no usa el `id` del cliente.
+ * Sube una foto nueva al álbum de una parada del borrador (la del viaje no cambia) con su `id` del
+ * cliente, que es su `mediaId`: repetirla con lo mismo devuelve la guardada; con otra cosa, 409.
  */
 export const uploadDraftPhoto = async (planId: string, photo: DraftPhotoInput) => {
   const form = new FormData();

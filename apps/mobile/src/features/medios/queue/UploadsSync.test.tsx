@@ -108,14 +108,21 @@ describe("UploadsSync", () => {
     const calls = installFakeApi({
       [`POST ${base}/fotos`]: () => {
         sent += 1;
-        // La red se corta al mandar la cuarta.
-        if (sent === 4) online = false;
+        // La red se corta al mandar la cuarta: NetInfo lo dice.
+        if (sent === 4) {
+          online = false;
+          jest
+            .requireMock<{ __setState(state: object): void }>("@react-native-community/netinfo")
+            .__setState({ isConnected: false, isInternetReachable: false, type: "none" });
+        }
         if (!online) throw new TypeError("Network request failed");
         return reply(201, photoFixture());
       },
     });
     await renderSync();
     const statuses = async () => (await listUploads(ME)).map((entry) => entry.status);
+    // Sin red no cuenta como fallo.
+    expect((await listUploads(ME))[3]?.failures).toBe(0);
     expect(await statuses()).toEqual([
       ...Array<string>(3).fill("done"),
       ...Array<string>(7).fill("queued"),

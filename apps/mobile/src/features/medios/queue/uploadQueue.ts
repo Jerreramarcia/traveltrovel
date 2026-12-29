@@ -61,11 +61,6 @@ export type UploadEntry = {
   /** Fallos pasajeros del servidor seguidos (sin red no cuenta). */
   failures: number;
   queuedAt: string;
-  /**
-   * Id que dio el servidor, si no es el del móvil: la subida de fotos del borrador aún no usa el
-   * `id` del cliente y devuelve su `mediaId`.
-   */
-  serverId?: string;
 };
 
 /** Lo que se encola: el destino y los ficheros del móvil que se copian a la carpeta de la cola. */
@@ -356,7 +351,7 @@ export function setUploadProgress(profileId: string, id: string, progress: numbe
 }
 
 /** Marca una entrada como hecha y borra sus copias. */
-export function finishUpload(profileId: string, id: string, serverId?: string): Promise<void> {
+export function finishUpload(profileId: string, id: string): Promise<void> {
   let finished: UploadEntry | undefined;
   return edit(profileId, (stored) => {
     finished = stored.entries.find((entry) => entry.id === id);
@@ -368,7 +363,6 @@ export function finishUpload(profileId: string, id: string, serverId?: string): 
       fileUri: null,
       thumbUri: null,
       failures: 0,
-      ...(serverId === undefined ? {} : { serverId }),
     };
     delete done.error;
     return { ...stored, entries: stored.entries.map((entry) => (entry.id === id ? done : entry)) };
@@ -377,14 +371,53 @@ export function finishUpload(profileId: string, id: string, serverId?: string): 
   });
 }
 
-/** Devuelve una subida fallida a la cola, sin su error ni sus fallos. */
-export async function retryUpload(profileId: string, id: string): Promise<void> {
-  await edit(profileId, (stored) => {
-    if (!stored.entries.some((entry) => entry.id === id && entry.status === "failed")) return null;
+/**
+ * Da una subida por fallada con su motivo. Si es un recuerdo, sus medios sin subir fallan con él
+ * (`memoryError`): sin el recuerdo no tienen dónde ir, y esperarían para siempre.
+ */
+export function failUpload(
+  profileId: string,
+  id: string,
+  patch: { error: string; failures?: number },
+  memoryError: string,
+): Promise<void> {
+  return edit(profileId, (stored) => {
+    const failed = stored.entries.find((entry) => entry.id === id);
+    if (failed === undefined) return null;
+    const isMemory = failed.target.kind === "memory";
     return {
       ...stored,
       entries: stored.entries.map((entry) => {
-        if (entry.id !== id) return entry;
+        if (entry.id === id) return { ...entry, ...patch, status: "failed", progress: 0 };
+        if (isMemory && memoryOf(entry.target) === id && entry.status === "queued") {
+          return { ...entry, status: "failed", progress: 0, error: memoryError };
+        }
+        return entry;
+      }),
+    };
+  });
+}
+
+/** Devuelve una subida fallida a la cola, sin su error ni sus fallos. */
+export async function retryUpload(profileId: string, id: string): Promise<void> {
+  await edit(profileId, (stored) => {
+    const target = stored.entries.find((entry) => entry.id === id && entry.status === "failed");
+    if (target === undefined) return null;
+    // Un recuerdo y sus medios van juntos: reintentar uno de los dos, si el recuerdo falló,
+    // vuelve a poner en cola el recuerdo y sus medios fallados.
+    const parent = memoryOf(target.target) ?? (target.target.kind === "memory" ? id : null);
+    const memoryFailed =
+      parent !== null &&
+      stored.entries.some((entry) => entry.id === parent && entry.status === "failed");
+    const retried = (entry: UploadEntry) =>
+      entry.id === id ||
+      (memoryFailed &&
+        entry.status === "failed" &&
+        (entry.id === parent || memoryOf(entry.target) === parent));
+    return {
+      ...stored,
+      entries: stored.entries.map((entry) => {
+        if (!retried(entry)) return entry;
         const next: UploadEntry = { ...entry, status: "queued", progress: 0, failures: 0 };
         delete next.error;
         return next;
