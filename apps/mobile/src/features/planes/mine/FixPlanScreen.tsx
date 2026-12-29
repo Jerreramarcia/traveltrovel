@@ -91,14 +91,21 @@ function Fix({ plan, draft, tools }: { plan: MyPlan; draft: Draft; tools: DraftT
     if (patch !== null) {
       saving.current = true;
       setSending(true);
-      const result = await tools.save(patch);
-      saving.current = false;
-      setSending(false);
-      if (!result.ok) {
-        setError(t(saveErrorKey(result.status)));
+      try {
+        const result = await tools.save(patch);
+        if (!result.ok) {
+          setError(t(saveErrorKey(result.status)));
+          return;
+        }
+        setPrices({});
+      } catch {
+        setError(t("planes.publish.errors.save"));
         return;
+      } finally {
+        // Pase lo que pase se puede volver a intentar.
+        saving.current = false;
+        setSending(false);
       }
-      setPrices({});
     }
     router.push(href);
   };

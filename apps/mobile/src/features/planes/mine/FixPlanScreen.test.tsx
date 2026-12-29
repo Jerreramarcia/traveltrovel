@@ -127,6 +127,22 @@ describe("Corregir plan", () => {
     expect(calls.filter((call) => call.key.startsWith("PUT"))).toHaveLength(1);
   });
 
+  it("lets me try again when saving throws", async () => {
+    serve();
+    const { client } = await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("radio", { name: "Desayuno en Nishiki: €€" }));
+    jest.spyOn(client, "setQueryData").mockImplementationOnce(() => {
+      throw new Error("disco lleno");
+    });
+    await press("Cambiar Foto 1");
+    expect(await screen.findByText("No se ha podido guardar. Vuelve a intentarlo.")).toBeTruthy();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await press("Cambiar Foto 1");
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/paradas`);
+    });
+  });
+
   it("has nothing to fix once resent", async () => {
     serve(rejected({ rejection: null, status: "in_review" }));
     await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
