@@ -7,6 +7,7 @@ export { MoveSheet } from "./MoveSheet";
 export { saveToLibrary, type SaveResult } from "./saveToLibrary";
 export { AddButton } from "./AddButton";
 export { AddSheet } from "./AddSheet";
+export { StopMediaSection } from "./StopMediaSection";
 export { PickMediaScreen } from "./PickMediaScreen";
 export { PhotoViewerScreen } from "./PhotoViewerScreen";
 export { setPickedPhotos } from "./pickedPhotos";

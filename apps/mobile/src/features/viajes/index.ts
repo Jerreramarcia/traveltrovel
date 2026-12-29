@@ -7,7 +7,7 @@ export { ItineraryScreen } from "./ItineraryScreen";
 export { MapPickScreen } from "./MapPickScreen";
 export { NewTripScreen } from "./NewTripScreen";
 export { PasteLinkScreen } from "./PasteLinkScreen";
-export { StopCardScreen } from "./StopCardScreen";
+export { StopCardScreen, type StopMediaSlotProps } from "./StopCardScreen";
 export { TimelineScreen } from "./TimelineScreen";
 export { TodayScreen, type TodayOffline } from "./TodayScreen";
 export { TripArchivedScreen } from "./TripArchivedScreen";

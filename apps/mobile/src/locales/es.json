@@ -629,7 +629,10 @@
       "moveError": "No hemos podido mover la parada. Inténtalo de nuevo.",
       "notFoundTitle": "Esta parada no existe",
       "notFoundBody": "Puede que la hayas eliminado.",
-      "back": "Volver"
+      "back": "Volver",
+      "nowDay": "Ahora en el día {{day}}",
+      "moved": "Parada movida al día {{day}}",
+      "undo": "Deshacer"
     },
     "range": {
       "departure": "Ida",
@@ -1502,6 +1505,11 @@
       "memory": "Escribir un recuerdo",
       "memoryBody": "Una nota, con fotos si quieres",
       "partial": "Añadidas {{added}}; {{failed}} no se pudieron leer"
+    },
+    "stop": {
+      "add": "Añadir foto aquí",
+      "emptyAdd": "+ Añadir fotos aquí",
+      "emptyBody": "Aún no hay fotos de esta parada"
     }
   },
   "sinconexion": {

@@ -312,6 +312,18 @@
     "sesion": true
   },
   {
+    "id": "ParadaFotos",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/parada/c1000000-0000-4000-8000-000000000001",
+    "boceto": "ParadaFotos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "ParadaFotosB",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/parada/c1000000-0000-4000-8000-000000000002",
+    "boceto": "ParadaFotosB.dc.html",
+    "sesion": true
+  },
+  {
     "id": "sitio",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/sitio",
     "boceto": "AnadirSitio.dc.html",

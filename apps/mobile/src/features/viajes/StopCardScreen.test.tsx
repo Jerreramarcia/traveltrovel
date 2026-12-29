@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { Text } from "react-native";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply, type RecordedCall } from "../../lib/testing";
@@ -121,38 +122,110 @@ describe("StopCardScreen", () => {
     expect(await screen.findByText("11:00 – 12:15")).toBeTruthy();
   });
 
-  it("offline it cannot be moved to another day and says why", async () => {
+  it("offline, «Mover a otro día» is disabled and says why", async () => {
     const calls = installFakeApi({ [tripRoute]: () => reply(200, trip()) });
     await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
-    const day2 = await screen.findByRole("tab", { name: "Día 2" });
+    await screen.findByRole("button", { name: /^Mover a otro día/ });
     await setNetwork({ online: false });
     await waitFor(() => {
-      expect(screen.getByRole("tab", { name: "Día 2" }).props.accessibilityState).toMatchObject({
-        disabled: true,
-      });
+      expect(
+        screen.getByRole("button", { name: /^Mover a otro día/ }).props.accessibilityState,
+      ).toMatchObject({ disabled: true });
     });
-    expect(screen.getByRole("tab", { name: "Día 2" }).props.accessibilityHint).toBe(
-      "Necesita conexión",
-    );
-    await fireEvent.press(day2);
+    const row = screen.getByRole("button", { name: /^Mover a otro día/ });
+    expect(row.props.accessibilityHint).toBe("Necesita conexión");
+    expect(within(row).getByText("Necesita conexión")).toBeTruthy();
+    await fireEvent.press(row);
+    expect(screen.queryByRole("tab", { name: "Día 2" })).toBeNull();
     expect(calls.some((call) => call.key.endsWith("/mover"))).toBe(false);
   });
 
-  it("moves the stop to another day, at the end of it", async () => {
+  // La parada es la segunda del día 2 y la única con hora de las dos.
+  const before = stopFixture({ id: OTHER, dayNumber: 2, position: 0 });
+  const second = { ...stop, dayNumber: 2, position: 1 };
+  const moved = { ...second, dayNumber: 3, position: 0 };
+  const at = (stops: (typeof stop)[]) => tripWithStops(stops, { dayCount: 3 });
+
+  const moveToDay3 = async () => {
+    await fireEvent.press(await screen.findByRole("button", { name: /^Mover a otro día/ }));
+    await fireEvent.press(screen.getByRole("tab", { name: "Día 3" }));
+  };
+  const moves = (calls: RecordedCall[]) =>
+    calls.filter((c) => c.key === `POST /v1/viajes/${stopRoute}/mover`).map((c) => c.body);
+
+  it("moves to the end of another day, and «Deshacer» returns it to its day and position", async () => {
+    let call = 0;
     const calls = installFakeApi({
-      [tripRoute]: () => reply(200, trip()),
+      [tripRoute]: () => reply(200, at([before, second])),
       [`POST /v1/viajes/${stopRoute}/mover`]: () =>
-        reply(200, tripWithStops([{ ...stop, dayNumber: 2 }, other], { dayCount: 3 })),
+        reply(200, at(call++ === 0 ? [before, moved] : [before, second])),
     });
     await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
-    await fireEvent.press(await screen.findByRole("tab", { name: "Día 2" }));
-    await waitFor(() => {
-      expect(callOf(calls, `POST /v1/viajes/${stopRoute}/mover`)?.body).toEqual({
-        dayNumber: 2,
-        index: 0,
-      });
+    expect(await screen.findByText("Ahora en el día 2")).toBeTruthy();
+    await moveToDay3();
+    expect(await screen.findByText("Parada movida al día 3")).toBeTruthy();
+    expect(screen.getByText("Ahora en el día 3")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Deshacer" }));
+    expect(await screen.findByText("Día 2 · Parada 2 de 2")).toBeTruthy();
+    expect(moves(calls)).toEqual([
+      { dayNumber: 3, index: 0 },
+      { dayNumber: 2, index: 1 },
+    ]);
+    expect(calls.some((c) => c.key === `PATCH /v1/viajes/${stopRoute}`)).toBe(false);
+  });
+
+  it("«Deshacer» also gives back the time the move took away", async () => {
+    let call = 0;
+    const calls = installFakeApi({
+      [tripRoute]: () => reply(200, at([before, second])),
+      [`POST /v1/viajes/${stopRoute}/mover`]: () =>
+        reply(
+          200,
+          at(
+            call++ === 0
+              ? [before, { ...moved, startTime: null }]
+              : [before, { ...second, startTime: null }],
+          ),
+        ),
+      [`PATCH /v1/viajes/${stopRoute}`]: () => reply(200, at([before, second])),
     });
-    expect(await screen.findByText("Día 2 · Parada 1 de 1")).toBeTruthy();
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    await moveToDay3();
+    await fireEvent.press(await screen.findByRole("button", { name: "Deshacer" }));
+    await waitFor(() => {
+      expect(callOf(calls, `PATCH /v1/viajes/${stopRoute}`)?.body).toEqual({ startTime: "15:30" });
+    });
+  });
+
+  it("says so when it cannot be moved", async () => {
+    installFakeApi({
+      [tripRoute]: () => reply(200, at([before, second])),
+      [`POST /v1/viajes/${stopRoute}/mover`]: () => reply(500, {}),
+    });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    await moveToDay3();
+    expect(await screen.findByText(/No hemos podido mover la parada/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+  });
+
+  it("paints the media section it receives, with the heading and the way back", async () => {
+    installFakeApi({ [tripRoute]: () => reply(200, trip()) });
+    await renderApp(
+      <StopCardScreen
+        tripId={TRIP_ID}
+        stopId={STOP}
+        media={({ dayNumber, back, heading }) => (
+          <>
+            {back}
+            <Text>{`fotos del día ${String(dayNumber)}`}</Text>
+            {heading}
+          </>
+        )}
+      />,
+    );
+    expect(await screen.findByText("fotos del día 1")).toBeTruthy();
+    expect(screen.getByText("Ceremonia del té en Gion")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Volver" })).toBeTruthy();
   });
 
   it("asks before deleting and goes back after deleting", async () => {
@@ -203,6 +276,7 @@ describe("StopCardScreen · rol «Solo ver»", () => {
     expect(screen.getByRole("button", { name: "Abrir en Mapas" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Editar|Añadir|Eliminar/ })).toBeNull();
     expect(screen.queryByText("Mover a otro día")).toBeNull();
+    expect(screen.queryByText(/Ahora en el día/)).toBeNull();
     expect(screen.queryByRole("tab", { name: /Día/ })).toBeNull();
   });
 });
