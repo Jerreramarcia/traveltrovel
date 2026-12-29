@@ -177,6 +177,31 @@ export function buildTrip(seed: TripSeed, now: Date = new Date()): Trip {
 }
 
 export function fixtureTrips(now: Date = new Date()): Trip[] {
+  // El viaje de Kioto salió de un plan: su ficha enseña «<plan> · Plan de <autor>».
+  const fromPlan = (trip: Trip): Trip => ({
+    ...trip,
+    plan: {
+      planId: "f6a00000-0000-4000-8000-000000000002",
+      title: "Kioto en 4 días",
+      authorName: "Marta R.",
+    },
+    days: trip.days.map((day) => ({
+      ...day,
+      stops: day.stops.map((stop) => ({
+        ...stop,
+        sourcePlan: {
+          planId: "f6a00000-0000-4000-8000-000000000002",
+          version: 1,
+          stopId: stop.id,
+        },
+      })),
+    })),
+  });
+  const [kioto, ...others] = builtTrips(now);
+  return kioto === undefined ? others : [fromPlan(kioto), ...others];
+}
+
+function builtTrips(now: Date): Trip[] {
   const tokyo = todayIn("Asia/Tokyo", now);
   const kyoto = KYOTO_PLACES;
   const [s1, s2, s3, s4, s5] = KIOTO_STOP_IDS;

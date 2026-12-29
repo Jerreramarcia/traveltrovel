@@ -151,6 +151,19 @@ describe("PlanScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${planId(1)}/guardado`);
   });
 
+  it("«Añadir a un viaje» uses the plan (without an account, asking for one first)", async () => {
+    serve();
+    const view = await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Añadir a un viaje" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/planes/${planId(1)}/usar`);
+    await view.unmount();
+    await renderApp(<PlanScreen planId={planId(1)} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Añadir a un viaje" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(
+      `/necesitas-cuenta?planId=${planId(1)}&accion=usar`,
+    );
+  });
+
   it("a plan its author hid says so", async () => {
     serve(planDetailFixture({ hiddenByAuthor: true }));
     await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });

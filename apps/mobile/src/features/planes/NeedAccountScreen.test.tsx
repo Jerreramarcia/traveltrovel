@@ -99,9 +99,23 @@ describe("NeedAccountScreen", () => {
       expect(takePostLoginTarget()).toBe(`/planes/${planId(1)}/guardado?parada=${planId(7)}`);
     });
 
-    it("what has no screen to go back to (use, publish) or has no plan leaves nothing", async () => {
+    it("using it: to the screen that uses that plan", async () => {
       serve();
-      const view = await renderApp(<NeedAccountScreen planId={planId(1)} action="usar" />);
+      await renderApp(<NeedAccountScreen planId={planId(1)} action="usar" />);
+      await press("Ya tengo cuenta");
+      expect(takePostLoginTarget()).toBe(`/planes/${planId(1)}/usar`);
+    });
+
+    it("adding a stop to my day: the same screen with its stop", async () => {
+      serve();
+      await renderApp(<NeedAccountScreen planId={planId(1)} action="usar" stopId={planId(7)} />);
+      await press("Crear cuenta");
+      expect(takePostLoginTarget()).toBe(`/planes/${planId(1)}/usar?parada=${planId(7)}`);
+    });
+
+    it("what has no screen to go back to (publish) or has no plan leaves nothing", async () => {
+      serve();
+      const view = await renderApp(<NeedAccountScreen planId={planId(1)} action="publicar" />);
       await press("Ya tengo cuenta");
       expect(takePostLoginTarget()).toBeNull();
       await view.unmount();

@@ -19,6 +19,14 @@ export type PlanDay = PlanDetail["itinerary"][number];
 export type PlanStop = PlanDay["stops"][number];
 export type PlanDuration = "1" | "2" | "3" | "4+";
 
+const USE = "/v1/planes/{planId}/usar";
+const USE_OPTIONS = "/v1/planes/{planId}/usar/opciones";
+const TO_MY_DAY = "/v1/planes/{planId}/paradas/{stopId}/a-mi-dia";
+
+export type UseOptions = Json<paths[typeof USE_OPTIONS]["get"]["responses"][200]>;
+export type UseOption = UseOptions["trips"][number];
+export type UsePlanInput = Json<NonNullable<paths[typeof USE]["post"]["requestBody"]>>;
+
 /** Lo que se pregunta a la lista: texto, estilo (categoría), duración y «destacados». */
 export type PlanQuery = {
   q?: string;
@@ -65,3 +73,24 @@ export function planMediaUri(
 ): string {
   return `${apiBaseUrl()}/v1/planes/${encodeURIComponent(planId)}/medios/${encodeURIComponent(mediaId)}/${variant}`;
 }
+
+/** Los viajes donde puedo meter el plan y los días de empezar en los que cabe (con sesión). */
+export const getUseOptions = async (planId: string) =>
+  await guarded(
+    async () => await getApiClient().GET(USE_OPTIONS, { params: { path: { planId } } }),
+  );
+
+/** Mete el plan en un viaje mío, o crea uno que empieza el día de llegada. */
+export const postUsePlan = async (planId: string, body: UsePlanInput) =>
+  await guarded(async () => await getApiClient().POST(USE, { params: { path: { planId } }, body }));
+
+/** Copia una parada del plan al final de un día de un viaje mío. */
+export const addStopToDay = async (
+  planId: string,
+  stopId: string,
+  body: { tripId: string; dayNumber: number },
+) =>
+  await guarded<undefined>(
+    async () =>
+      await getApiClient().POST(TO_MY_DAY, { params: { path: { planId, stopId } }, body }),
+  );

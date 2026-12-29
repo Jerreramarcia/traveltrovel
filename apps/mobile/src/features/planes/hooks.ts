@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
 import { ApiFailure } from "../viajes";
-import { getPlan, listPlans, type PlanList, type PlanQuery } from "./api";
+import { getPlan, getUseOptions, listPlans, type PlanList, type PlanQuery } from "./api";
 
 /**
  * Los planes son públicos, pero con sesión la API añade `saved`: la clave lleva a quién se piden
@@ -48,5 +48,20 @@ export function usePlan(planId: string, enabled = true) {
     queryKey: planKey(owner, planId),
     enabled: ready && enabled,
     queryFn: async () => unwrapPlan(await getPlan(planId)),
+  });
+}
+
+/**
+ * Los viajes donde meter el plan. Se piden cada vez (`staleTime` y `gcTime` a 0): dependen de los
+ * días y paradas que tengan los viajes en ese momento.
+ */
+export function useUseOptions(planId: string) {
+  const { status, session } = useSession();
+  return useQuery({
+    queryKey: ["planes", session?.user.id ?? "guest", "usar", planId] as const,
+    enabled: status === "signedIn",
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async () => unwrapPlan(await getUseOptions(planId)),
   });
 }

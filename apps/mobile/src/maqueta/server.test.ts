@@ -795,4 +795,43 @@ describe("maqueta", () => {
     installMaqueta();
     expect(console.info).toHaveBeenCalledWith(expect.stringContaining(MAQUETA_CENTINELA));
   });
+
+  it("uses a plan in a trip, in a new one, and adds a stop to a day", async () => {
+    const server = createMaquetaServer();
+    const send = async (method: string, path: string, body?: unknown) =>
+      await server(
+        new Request(`http://maqueta.test${path}`, {
+          method,
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    const plan = "f6a00000-0000-4000-8000-000000000001";
+    const options = (await (await send("GET", `/v1/planes/${plan}/usar/opciones`)).json()) as {
+      trips: { tripId: string; name: string; startDays: number[]; destinationMismatch: boolean }[];
+    };
+    const lisboa = options.trips.find((trip) => trip.name === "Lisboa");
+    expect(lisboa).toMatchObject({ startDays: [1, 2, 3], destinationMismatch: false });
+    expect(options.trips.find((trip) => trip.name === "Kioto")?.destinationMismatch).toBe(true);
+
+    const used = await send("POST", `/v1/planes/${plan}/usar`, {
+      trip: { arrivalDate: "2027-05-20" },
+      startDay: 1,
+    });
+    expect(used.status).toBe(201);
+    const { tripId } = (await used.json()) as { tripId: string };
+    const created = (await (await send("GET", `/v1/viajes/${tripId}`)).json()) as {
+      stopCount: number;
+      plan: { planId: string };
+    };
+    expect(created.plan.planId).toBe(plan);
+    expect(created.stopCount).toBeGreaterThan(0);
+
+    const stop = "f6b00000-0001-4000-8000-000000000102";
+    const added = await send("POST", `/v1/planes/${plan}/paradas/${stop}/a-mi-dia`, {
+      tripId,
+      dayNumber: 1,
+    });
+    expect(added.status).toBe(201);
+  });
 });

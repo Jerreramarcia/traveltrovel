@@ -32,7 +32,8 @@ import { registerCartera } from "./cartera";
 import { registerGastos } from "./gastos";
 import { registerGuardados } from "./guardados";
 import { registerMedios } from "./medios";
-import { registerPlanes } from "./planes";
+import { fixturePlans, registerPlanes } from "./planes";
+import { registerUsePlan } from "./usePlan";
 
 // Servidor falso de la maqueta: enruta por "MÉTODO /v1/ruta/:param", guarda el estado en memoria
 // y responde con la forma de los esquemas de `@app/contracts`. No valida cuerpos: solo sirve
@@ -523,6 +524,16 @@ export function createMaquetaServer(
     trips: () => [...trips.values()],
   });
   registerPlanes({ route, reply: json, fail: errorResponse, isSaved: guardados.isSaved });
+  registerUsePlan({
+    route,
+    reply: json,
+    fail: errorResponse,
+    plans: fixturePlans(),
+    trips,
+    save,
+    newId,
+    now,
+  });
 
   // Salir del viaje: desaparece de tu lista con su grupo. La maqueta no mira roles ni sucesor.
   route("POST /v1/viajes/:tripId/salir", ({ params }) =>

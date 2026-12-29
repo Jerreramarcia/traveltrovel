@@ -457,7 +457,8 @@
       "notFoundTitle": "Este viaje no existe",
       "notFoundBody": "Puede que lo hayas eliminado.",
       "reopenError": "No hemos podido reabrir el viaje. Inténtalo de nuevo.",
-      "back": "Volver"
+      "back": "Volver",
+      "planBy": "Plan de {{name}}"
     },
     "archive": {
       "title": "Archivar viaje",
@@ -1505,7 +1506,8 @@
       "notFoundTitle": "Este plan no está disponible",
       "notFoundBody": "Puede que su autor lo haya retirado.",
       "toDiscover": "Ver planes",
-      "openStop": "Abrir {{name}}"
+      "openStop": "Abrir {{name}}",
+      "addToTrip": "Añadir a un viaje"
     },
     "stop": {
       "back": "Volver",
@@ -1589,6 +1591,36 @@
       "openStop": "Abrir {{name}}",
       "header": "{{stops}} · {{counts}}",
       "back": "Volver"
+    },
+    "use": {
+      "label": "Añadir a un viaje",
+      "title": "Úsalo tal cual",
+      "subtitle_one": "«{{title}}» es gratis, así que no se ajusta a tus fechas. Lo añades como un día suelto del viaje.",
+      "subtitle_other": "«{{title}}» es gratis, así que no se ajusta a tus fechas. Lo añades como {{count}} días seguidos del viaje.",
+      "addTo": "Añadir a",
+      "newTrip": "Nuevo viaje a {{city}}",
+      "newTripBody": "Lo creamos con este plan",
+      "arrival": "Llegada",
+      "startOn": "Empieza el",
+      "day": "Día {{day}}",
+      "dayDate": "Día {{day}} · {{date}}",
+      "tooShort": "Este plan dura {{plan}} días y el viaje, {{trip}}: no cabe entero",
+      "otherDestination": "Este plan es de {{city}}: no encaja con ese destino",
+      "note": "Sin ajuste a fechas ni actualizaciones. Los precios son orientativos y no hay enlaces de reserva.",
+      "submit": "Añadir al viaje",
+      "doesNotFit": "El plan ya no cabe desde ese día. Elige otro.",
+      "error": "No hemos podido añadirlo. Inténtalo de nuevo."
+    },
+    "addToDay": {
+      "title": "Añadir a mi día",
+      "close": "Cerrar",
+      "day": "Día",
+      "submit": "Añadir",
+      "noTrips": "Todavía no tienes un viaje donde añadirla.",
+      "createTrip": "Crear un viaje",
+      "loading": "Cargando tus viajes…",
+      "loadError": "No hemos podido cargar tus viajes.",
+      "error": "No hemos podido añadirlo. Inténtalo de nuevo."
     }
   },
   "guardados": {

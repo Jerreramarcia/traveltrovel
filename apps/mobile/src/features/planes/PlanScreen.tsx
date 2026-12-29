@@ -222,6 +222,16 @@ function Plan({ plan }: { plan: PlanDetail }) {
             {hasMedia ? <Include text={t("planes.plan.include.media")} /> : null}
             <Include text={t("planes.plan.include.trip")} />
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("planes.plan.addToTrip")}
+            onPress={() => {
+              accountAction("usar", `/planes/${plan.id}/usar`);
+            }}
+            style={styles.link}
+          >
+            <NativeText style={styles.linkText}>{t("planes.plan.addToTrip")}</NativeText>
+          </Pressable>
 
           <Fact label={t("planes.plan.forWhom")} text={plan.forWhom} />
           <Fact label={t("planes.plan.bestTime")} text={plan.bestTime} />

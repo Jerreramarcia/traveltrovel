@@ -30,6 +30,8 @@ export type FilterChipProps = {
   size?: "compact" | "tall";
   accessibilityLabel?: string;
   testID?: string;
+  /** Una de varias opciones (se anuncia como botón de radio). */
+  radio?: boolean;
 };
 
 /** Ficha redonda de filtro («Todos», «3 días», «Gastronomía»): blanca con borde, o oscura si está marcada. */
@@ -41,14 +43,15 @@ export function FilterChip({
   size = "compact",
   accessibilityLabel,
   testID,
+  radio = false,
 }: FilterChipProps) {
   const tall = size === "tall";
   const slop = tall ? 0 : hitSlopTo44(CHIP_COMPACT);
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={radio ? "radio" : "button"}
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ selected }}
+      accessibilityState={radio ? { selected, checked: selected } : { selected }}
       {...(testID === undefined ? {} : { testID })}
       onPress={onPress}
       {...(slop === 0 ? {} : { hitSlop: { top: slop, bottom: slop } })}

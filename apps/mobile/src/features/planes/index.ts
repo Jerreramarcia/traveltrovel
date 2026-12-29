@@ -17,3 +17,5 @@ export { PlanScreen } from "./PlanScreen";
 export { StopCardScreen as PlanStopCardScreen } from "./StopCardScreen";
 export { PlanViewerScreen } from "./PlanViewerScreen";
 export { PlanWithPhotosScreen } from "./PlanWithPhotosScreen";
+export { UsePlanScreen } from "./UsePlanScreen";
+export { AddToMyDaySheet } from "./AddToMyDaySheet";

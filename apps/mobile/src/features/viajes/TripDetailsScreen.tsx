@@ -92,6 +92,12 @@ function Details({
         badge={tripBadge(t, trip)}
       />
       <Group>
+        {trip.plan === null ? null : (
+          <>
+            <PlanRow trip={trip} plan={trip.plan} />
+            <View style={styles.divider} />
+          </>
+        )}
         <DetailRow
           icon="calendar"
           title={t("viajes.details.datesAndDestination")}
@@ -149,6 +155,27 @@ function Details({
       ) : null}
       {error !== null ? <FieldError message={error} /> : null}
     </TripScreen>
+  );
+}
+
+/** «<plan> · Plan de <autor>»: el plan usado en el viaje, con cuántas paradas quedan de él. */
+function PlanRow({ trip, plan }: { trip: Trip; plan: NonNullable<Trip["plan"]> }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const stops = trip.days
+    .flatMap((day) => day.stops)
+    .filter((stop) => stop.sourcePlan?.planId === plan.planId).length;
+  const by = t("viajes.details.planBy", { name: plan.authorName });
+  return (
+    <DetailRow
+      icon="list"
+      chevron
+      title={plan.title}
+      body={stops === 0 ? by : `${by} · ${t("viajes.details.stops", { count: stops })}`}
+      onPress={() => {
+        router.push(`/planes/${plan.planId}`);
+      }}
+    />
   );
 }
 

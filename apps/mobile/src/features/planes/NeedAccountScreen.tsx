@@ -16,7 +16,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * A donde volver tras entrar o crear la cuenta: la pantalla que guarda el plan (o la parada como
- * lugar). Usar un plan y publicar no vuelven a su acción: la persona los vuelve a pedir. Los ids
+ * lugar) o la que lo usa en un viaje (o añade la parada a un día). Publicar no vuelve a su acción:
+ * la persona la vuelve a pedir. Los ids
  * vienen de la dirección: solo se aceptan con forma de UUID, para no armar rutas con otra cosa.
  */
 function resumeHref(
@@ -26,8 +27,14 @@ function resumeHref(
 ): Href | null {
   if (planId === undefined || !UUID.test(planId)) return null;
   if (action === "guardar") return `/planes/${planId}/guardado`;
-  if (action === "lugar" && stopId !== undefined && UUID.test(stopId)) {
-    return `/planes/${planId}/guardado?parada=${stopId}` as Href;
+  const stop = stopId !== undefined && UUID.test(stopId) ? stopId : undefined;
+  if (action === "lugar" && stop !== undefined) {
+    return `/planes/${planId}/guardado?parada=${stop}` as Href;
+  }
+  if (action === "usar") {
+    return stop === undefined
+      ? `/planes/${planId}/usar`
+      : (`/planes/${planId}/usar?parada=${stop}` as Href);
   }
   return null;
 }
@@ -36,8 +43,8 @@ function resumeHref(
  * «Cuenta para guardar» (boceto NecesitasCuentaGratis): leer los planes es libre, pero guardarlos,
  * usarlos en un viaje o publicar necesita cuenta. `action` es lo que se quería hacer (`guardar`,
  * `usar`, `lugar` o `publicar`; otra cosa cuenta como `guardar`), `planId`, el plan que se miraba y
- * `stopId`, la parada de la que se pedía. Al entrar o crear la cuenta se vuelve a guardar el plan o
- * el lugar que se quería (`setPostLoginTarget`).
+ * `stopId`, la parada de la que se pedía. Al entrar o crear la cuenta se vuelve a lo que se quería
+ * hacer (`setPostLoginTarget`).
  * El «Gratis» del boceto es de otra fase y no se pinta.
  */
 export function NeedAccountScreen({

@@ -3,7 +3,14 @@ import { Text } from "react-native";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../lib/testing";
-import { pullToRefresh, renderApp, TRIP_ID, tripFixture } from "./testing";
+import {
+  pullToRefresh,
+  renderApp,
+  stopFixture,
+  TRIP_ID,
+  tripFixture,
+  tripWithStops,
+} from "./testing";
 import { TripDetailsScreen } from "./TripDetailsScreen";
 
 jest.mock("../../lib/api");
@@ -30,6 +37,36 @@ beforeEach(async () => {
 const trip = `GET /v1/viajes/${TRIP_ID}`;
 
 describe("TripDetailsScreen", () => {
+  it("a trip that used a plan says «<plan> · Plan de <autor>» and opens it", async () => {
+    const plan = {
+      planId: "f6a00000-0000-4000-8000-000000000001",
+      title: "Kioto en 3 días",
+      authorName: "Marta R.",
+    };
+    const from = {
+      planId: plan.planId,
+      version: 1,
+      stopId: "f6b00000-0001-4000-8000-000000000101",
+    };
+    const stops = [
+      stopFixture({ sourcePlan: from }),
+      stopFixture({ id: "0190a000-0000-7000-8000-0000000000a2" }),
+    ];
+    installFakeApi({ [trip]: () => reply(200, { ...tripWithStops(stops), plan }) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Kioto en 3 días")).toBeTruthy();
+    expect(screen.getByText("Plan de Marta R. · 1 parada")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: /Kioto en 3 días/ }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/planes/${plan.planId}`);
+  });
+
+  it("a trip without a plan has no plan row", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture()) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Fechas y destino")).toBeTruthy();
+    expect(screen.queryByText(/^Plan de /)).toBeNull();
+  });
+
   it("shows Editar, Archivar and Eliminar and nothing about travellers", async () => {
     installFakeApi({ [trip]: () => reply(200, tripFixture()) });
     await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
