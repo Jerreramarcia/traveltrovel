@@ -1478,6 +1478,8 @@
       "editTitle": "Editar recuerdo",
       "saveChanges": "Guardar cambios",
       "saveError": "No pudimos guardar el recuerdo. Inténtalo de nuevo.",
+      "moveError": "El recuerdo se ha guardado, pero las fotos no se han movido. Toca «Guardar cambios» para volver a intentarlo.",
+      "oneKind": "Un recuerdo lleva fotos o un vídeo, no los dos",
       "gone": "Este recuerdo ya no está."
     },
     "uploads": {

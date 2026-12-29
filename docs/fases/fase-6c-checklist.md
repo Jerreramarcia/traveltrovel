@@ -27,7 +27,6 @@ Deuda de la 6a (tarea 1):
 
 ## Pendiente
 
-- Al editar la parada de un recuerdo cuyas fotos aún están en la cola, las que faltan suben con la parada de antes (se mueven solo las ya subidas).
 - El aviso del recuerdo vacío usa el diálogo del sistema; cuando exista `Toast` se puede pasar a él.
 - Las filas de `planes.use_requests` caducan a las 24 h pero solo se borran con la cuenta.
 - Una petición a «usar» que muera a medias en el servidor deja su clave ocupada 24 h (409); la app manda otra al cambiar la elección o volver a entrar en la pantalla.

@@ -7,6 +7,7 @@ import {
   enqueueUploads,
   forgetUploadsMemory,
   listUploads,
+  moveMemoryUploads,
   finishUpload,
   type NewUpload,
   removeUpload,
@@ -215,5 +216,27 @@ describe("las hechas", () => {
     expect(thumbs()).toEqual([`${UPLOADS}/${PHOTO_B}-thumb.jpg`]);
     await cancelAll(ME, TRIP_ID);
     expect(copies()).toEqual([]);
+  });
+});
+
+describe("moveMemoryUploads", () => {
+  const memoryId = "0190a000-0000-7000-8000-0000000000e1";
+  const of = (id: string): NewUpload => {
+    const item = photo(id);
+    return { ...item, target: { ...item.target, memoryId } as NewUpload["target"] };
+  };
+  const to = { dayNumber: 1, stopId: null };
+
+  it("cambia el sitio de lo pendiente de ese recuerdo y recuerda con cuál se encoló", async () => {
+    await enqueueUploads(ME, [of(PHOTO_A), of(PHOTO_B), photo(PHOTO_C)]);
+    await finishUpload(ME, PHOTO_B);
+    expect(await moveMemoryUploads(ME, memoryId, to)).toEqual([{ kind: "photo", id: PHOTO_B }]);
+    await moveMemoryUploads(ME, memoryId, { dayNumber: 3, stopId: null });
+    forgetUploadsMemory();
+    const [moved, other] = await listUploads(ME); // la hecha no sobrevive a reabrir
+    expect(moved?.target).toMatchObject({ dayNumber: 3, stopId: null });
+    expect(moved?.from).toEqual({ dayNumber: 2, stopId: STOP_FUSHIMI });
+    expect(other?.target).toMatchObject({ dayNumber: 2, stopId: STOP_FUSHIMI });
+    expect(other?.from).toBeUndefined();
   });
 });

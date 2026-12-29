@@ -1,4 +1,14 @@
-import { Button, colors, Icon, iconSize, radius, spacing, TextField, typography } from "@app/ui";
+import {
+  Button,
+  colors,
+  Icon,
+  iconSize,
+  opacity,
+  radius,
+  spacing,
+  TextField,
+  typography,
+} from "@app/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,8 +26,8 @@ import { useTakePhoto } from "./camera";
 import { PhotoSlot } from "./parts";
 import { clearPickedPhotos, peekPickedPhotos, pickFromGallery } from "./pickedPhotos";
 import { type PickedVideo, pickVideo } from "./pickVideo";
-import type { NewUpload } from "./queue/uploadQueue";
-import { useUploadsProfileId } from "./queue/useUploads";
+import { memoryOf, moveMemoryUploads, type NewUpload } from "./queue/uploadQueue";
+import { useUploads, useUploadsProfileId } from "./queue/useUploads";
 import { prepareVideoUpload } from "./stopMedia";
 import { StopPicker } from "./StopPicker";
 import {
@@ -110,6 +120,7 @@ function Editing({
 type Chosen = { key: string; photo: PickedPhoto };
 type Media = { photos: Chosen[]; video: PickedVideo | null };
 type Placement = { dayNumber: number; stopId: string | null };
+type Target = { id: string; kind: "photo" | "video" };
 
 function errorKey(result: { status: number; code?: string }) {
   if (result.code === "FILE_TOO_LARGE") return "medios.memory.tooLarge" as const;
@@ -145,7 +156,13 @@ function Form({
   const queryClient = useQueryClient();
   const moveMedia = useMoveManyMedia(trip.id);
   const headers = useMediaHeaders();
-  const original = editing?.memory ?? null;
+  // Lo que el servidor tiene del recuerdo: cambia al guardarse, aunque luego falle algo más.
+  const [original, setOriginal] = useState(editing?.memory ?? null);
+  // Fotos y vídeos que no se pudieron llevar a la parada nueva.
+  const [unmoved, setUnmoved] = useState<Target[]>([]);
+  const uploads = useUploads({ tripId: trip.id }).items;
+  // Lo del recuerdo que aún está en la cola (o recién subido): el diario puede no traerlo.
+  const queuedCount = uploads.filter((entry) => memoryOf(entry.target) === original?.id).length;
   // En la maqueta web no hay galería: la ruta raíz deja las fotos elegidas.
   const [media, setMedia] = useState<Media>(() => ({
     photos:
@@ -210,7 +227,14 @@ function Form({
           ...(visibility === original.visibility ? {} : { visibility }),
           ...(moved ? placement : {}),
         };
-  const mediaCount = editing?.media.length ?? media.photos.length + (media.video === null ? 0 : 1);
+  const hasPhotos = media.photos.length > 0;
+  const hasVideo = media.video !== null;
+  // Un recuerdo lleva fotos o un vídeo (regla de la API).
+  const oneKind = hasPhotos || hasVideo ? t("medios.memory.oneKind") : undefined;
+  const mediaCount =
+    editing === undefined
+      ? media.photos.length + (hasVideo ? 1 : 0)
+      : editing.media.length + queuedCount;
   const empty = text === null && mediaCount === 0;
   const dirty = original === null ? !empty : Object.keys(changes).length > 0;
   // Guardando ya se puede salir: lo que falta se hace igual.
@@ -316,27 +340,37 @@ function Form({
   };
 
   /** Guarda los cambios de un recuerdo y, si cambia de sitio, lleva allí sus fotos y vídeos. */
-  const update = async (entry: DiaryEntry, memoryId: string): Promise<string | null> => {
-    const result = await updateMemory(trip.id, memoryId, changes);
-    if (!result.ok) {
-      return t(result.status === 404 ? "medios.memory.gone" : "medios.memory.saveError");
-    }
-    const targets = moved
-      ? entry.media.map((item) => ({
+  const update = async (
+    entry: DiaryEntry,
+    memory: NonNullable<DiaryEntry["memory"]>,
+  ): Promise<string | null> => {
+    let targets = unmoved;
+    if (Object.keys(changes).length > 0) {
+      const result = await updateMemory(trip.id, memory.id, changes);
+      if (!result.ok) {
+        return t(result.status === 404 ? "medios.memory.gone" : "medios.memory.saveError");
+      }
+      setOriginal({ ...memory, ...changes });
+      if (moved) {
+        // Lo que sigue en la cola cambia allí; lo ya subido, en el servidor.
+        const uploaded =
+          profileId === null ? [] : await moveMemoryUploads(profileId, memory.id, placement);
+        const known = entry.media.map((item): Target => ({
           kind: item.kind,
           id: item.kind === "photo" ? item.photo.id : item.video.id,
-        }))
-      : [];
-    if (targets.length > 0 && (await moveMedia(targets, placement)).length > 0) {
-      return t("medios.memory.saveError");
+        }));
+        targets = [...known, ...uploaded.filter((item) => !known.some(({ id }) => id === item.id))];
+      }
+      await queryClient.invalidateQueries({ queryKey: photosKey(trip.id) });
     }
-    await queryClient.invalidateQueries({ queryKey: photosKey(trip.id) });
-    return null;
+    const failed = targets.length === 0 ? [] : await moveMedia(targets, placement);
+    setUnmoved(failed);
+    return failed.length === 0 ? null : t("medios.memory.moveError");
   };
 
   const save = async () => {
     if (saving.current) return;
-    if (original !== null && !dirty) {
+    if (original !== null && !dirty && unmoved.length === 0) {
       goBack();
       return;
     }
@@ -347,7 +381,7 @@ function Form({
     const failure =
       editing === undefined || original === null
         ? await send(profileId)
-        : await update(editing, original.id);
+        : await update(editing, original);
     saving.current = false;
     if (failure === null && !online) toast.show({ message: t("medios.memory.saveOffline") });
     if (!mounted.current) {
@@ -447,14 +481,16 @@ function Form({
             <View style={styles.sources}>
               <Source
                 label={t("medios.memory.camera")}
-                disabled={busy}
+                disabled={busy || hasVideo}
+                hint={hasVideo ? oneKind : undefined}
                 onPress={() => {
                   void fromCamera();
                 }}
               />
               <Source
                 label={t("medios.memory.gallery")}
-                disabled={busy}
+                disabled={busy || hasVideo}
+                hint={hasVideo ? oneKind : undefined}
                 onPress={() => {
                   void fromGallery();
                 }}
@@ -465,12 +501,16 @@ function Form({
                     ? t("medios.memory.preparingVideo")
                     : t("medios.memory.video", { seconds: VIDEO_MAX_SECONDS })
                 }
-                disabled={busy}
+                disabled={busy || hasPhotos}
+                hint={hasPhotos ? oneKind : undefined}
                 onPress={() => {
                   void videoFromGallery();
                 }}
               />
             </View>
+            {oneKind === undefined ? null : (
+              <NativeText style={styles.oneKind}>{oneKind}</NativeText>
+            )}
           </>
         )}
         <View style={styles.card}>
@@ -612,20 +652,24 @@ function Remove({
 function Source({
   label,
   disabled,
+  hint,
   onPress,
 }: {
   label: string;
   disabled: boolean;
+  /** Por qué está apagado. */
+  hint?: string | undefined;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      {...(hint === undefined ? {} : { accessibilityHint: hint })}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={styles.source}
+      style={[styles.source, disabled && styles.sourceOff]}
     >
       <NativeText style={styles.sourceText}>{label}</NativeText>
     </Pressable>
@@ -677,6 +721,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.text,
   },
+  sourceOff: { opacity: opacity.disabled },
+  oneKind: { ...typography.caption, color: colors.textSecondary },
   sourceText: { ...typography.labelSmall, color: colors.text },
   card: {
     gap: spacing.sm,

@@ -93,11 +93,14 @@ function Diary({
     setDeleting(null);
     if (memory === null || busy.current) return;
     busy.current = true;
-    const gone = await deleteMemory(memory.id);
-    // Lo que aún estuviera subiéndose de ese recuerdo ya no tiene dónde ir.
-    if (gone && profileId !== null) await removeUpload(profileId, memory.id);
-    busy.current = false;
-    if (!gone) toast.show({ message: t("medios.memoryMenu.deleteError") });
+    try {
+      const gone = await deleteMemory(memory.id);
+      // Lo que aún estuviera subiéndose de ese recuerdo ya no tiene dónde ir.
+      if (gone && profileId !== null) await removeUpload(profileId, memory.id);
+      if (!gone) toast.show({ message: t("medios.memoryMenu.deleteError") });
+    } finally {
+      busy.current = false;
+    }
   };
 
   const shown = (entries ?? []).filter(
