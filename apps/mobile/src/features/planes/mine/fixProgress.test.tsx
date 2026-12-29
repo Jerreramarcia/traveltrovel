@@ -14,10 +14,12 @@ jest.mock("expo-secure-store", () =>
 
 const PROFILE = "u1";
 
-async function probe(version = 1) {
+const AT = "2026-11-03T12:00:00.000Z";
+
+async function probe(version = 1, at = AT) {
   const seen: { current?: ReturnType<typeof useFixProgress> } = {};
   function Probe() {
-    seen.current = useFixProgress(PLAN, version);
+    seen.current = useFixProgress(PLAN, version, at);
     return null;
   }
   await renderApp(<Probe />, { signedIn: true });
@@ -47,6 +49,26 @@ describe("useFixProgress", () => {
     });
     const next = await probe(2);
     expect(next.current?.done.size).toBe(0);
+  });
+
+  it("starts from scratch on the next rejection of the same version", async () => {
+    const first = await probe();
+    await act(async () => {
+      first.current?.mark("a");
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(first.current?.done.has("a")).toBe(true);
+    });
+    const later = "2026-11-09T12:00:00.000Z";
+    const next = await probe(1, later);
+    await act(async () => {
+      next.current?.mark("b");
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect([...(next.current?.done ?? [])]).toEqual(["b"]);
+    });
   });
 
   it("unticks what I had reviewed", async () => {

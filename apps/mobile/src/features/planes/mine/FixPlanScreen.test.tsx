@@ -7,6 +7,7 @@ import type { Draft, DraftUpdate, MyPlan } from "../publish/api";
 import { draftFixture, PLAN } from "../publish/testing";
 import { renderApp, stopId } from "../testing";
 import { FixPlanScreen } from "./FixPlanScreen";
+import { photoFixHref } from "./state";
 import { rejected, serveMine } from "./testing";
 
 jest.mock("../../../lib/api");
@@ -138,6 +139,67 @@ describe("Corregir plan", () => {
     expect(screen.getByText("0 de 2 puntos hechos")).toBeTruthy();
   });
 
+  it("does not reopen a stop while its save is on the way, so nothing is reverted", async () => {
+    const plan = rejectedFor([
+      { reason: "missing_prices", stopIds: [stopId(1)] },
+      { reason: "personal_data", stopIds: [stopId(1)] },
+    ]);
+    let stored = draftFixture();
+    let answer: () => void = () => undefined;
+    const calls: ReturnType<typeof installFakeApi> = serve(plan, draftFixture(), {
+      [`GET /v1/mis-planes/${PLAN}/borrador`]: () => reply(200, stored),
+      [`PUT /v1/mis-planes/${PLAN}/borrador`]: () =>
+        new Promise<Response>((resolve) => {
+          stored = { ...stored, ...(calls.at(-1)?.body as Partial<Draft>) };
+          answer = () => {
+            resolve(reply(200, stored));
+          };
+        }),
+    });
+    await show();
+    const second = "Datos personales, Día 1 · Desayuno en Nishiki";
+    await press("Falta un precio, Día 1 · Desayuno en Nishiki");
+    await fireEvent.press(screen.getByRole("radio", { name: "€€" }));
+    await press("Guardar parada");
+    expect(screen.getByRole("button", { name: second })).toBeDisabled();
+    await press(second);
+    expect(screen.queryByTestId("stop-editor")).toBeNull();
+    await press("Editar paradas");
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await act(async () => {
+      answer();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: second })).toBeEnabled();
+    });
+    await press(second);
+    expect(screen.getByRole("radio", { name: "€€" })).toBeChecked();
+  });
+
+  it("marks the point and drops the error when «Reintentar» gets the save through", async () => {
+    let fail = true;
+    let stored = draftFixture();
+    const calls: ReturnType<typeof installFakeApi> = serve(prices(), draftFixture(), {
+      [`GET /v1/mis-planes/${PLAN}/borrador`]: () => reply(200, stored),
+      [`PUT /v1/mis-planes/${PLAN}/borrador`]: () => {
+        if (fail) return reply(500, {});
+        stored = { ...stored, ...(calls.at(-1)?.body as Partial<Draft>) };
+        return reply(200, stored);
+      },
+    });
+    await show();
+    await press("Falta un precio, Día 1 · Desayuno en Nishiki");
+    await fireEvent.press(screen.getByRole("radio", { name: "€€" }));
+    await press("Guardar parada");
+    const failed = "No se ha podido guardar. Vuelve a intentarlo.";
+    expect(await screen.findByText(failed)).toBeTruthy();
+    fail = false;
+    await press("Sin guardar · Reintentar");
+    expect(await screen.findByText("1 de 2 puntos hechos")).toBeTruthy();
+    expect(screen.queryByText(failed)).toBeNull();
+  });
+
   it("marks «other» with its checkbox", async () => {
     serve(rejectedFor([{ reason: "other" }]));
     await show();
@@ -170,7 +232,7 @@ describe("Corregir plan", () => {
     );
     await show();
     await press("Foto que no parece tuya, Día 2 · Cena en Pontocho, foto 1");
-    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/parada/${stopId(3)}`);
+    expect(mockRouter.push).toHaveBeenLastCalledWith(photoFixHref(PLAN, stopId(3)));
   });
 
   it("keeps «Enviar a revisión» on with a point not done if the server lacks nothing", async () => {

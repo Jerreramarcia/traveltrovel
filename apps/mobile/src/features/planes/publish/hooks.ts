@@ -29,7 +29,7 @@ export type SaveFailure = Extract<ApiResult<Draft>, { ok: false }> & { sent?: Dr
 export type SaveResult = Extract<ApiResult<Draft>, { ok: true }> | SaveFailure;
 
 /** Con estos el servidor no lo va a aceptar tampoco después: no se guarda la copia. */
-const REJECTED = new Set([400, 403, 404, 409, 422]);
+export const REJECTED = new Set([400, 403, 404, 409, 422]);
 
 // El último borrador que el servidor ha confirmado, por plan: la copia del móvil sale de él.
 const confirmed = new WeakMap<QueryClient, Map<string, string>>();

@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { Draft } from "./api";
 
 export type Problem = {
@@ -31,4 +32,18 @@ export function describeProblem(
     return { kind: "stop", name: stop?.name ?? "", field: field ?? "" };
   }
   return { kind: "field", field: code };
+}
+
+const stopField = (field: string) => field as "name" | "time" | "coordinates" | "priceLevel";
+const planField = (field: string) =>
+  field as "title" | "summary" | "categories" | "tips" | "stops" | "confirmed";
+
+/** Lo que dice el servidor que falta (`summary`, `stop:<id>:time`…), en palabras. */
+export function problemText(t: TFunction, draft: Draft, code: string): string {
+  const problem = describeProblem(draft, code);
+  if (problem.kind === "day") return t("planes.publish.review.emptyDay", { day: problem.day });
+  if (problem.kind === "stop") {
+    return `${problem.name}: ${t(`planes.publish.review.stopField.${stopField(problem.field)}`)}`;
+  }
+  return t(`planes.publish.review.field.${planField(problem.field)}`);
 }

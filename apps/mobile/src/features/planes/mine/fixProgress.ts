@@ -96,17 +96,26 @@ export function fixPoints(
 export const fixKey = (profileId: string, planId: string, version: number) =>
   `fix.${profileId}.${planId}.${String(version)}.v1`;
 
-async function readDone(key: string): Promise<string[]> {
+/** Lo guardado del rechazo de `at`; lo de otro rechazo de la misma versión no cuenta. */
+async function readDone(key: string, at: string): Promise<string[]> {
   try {
-    const value: unknown = JSON.parse((await kvStore.getItem(key)) ?? "[]");
-    return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
+    const value = JSON.parse((await kvStore.getItem(key)) ?? "{}") as {
+      at?: unknown;
+      done?: unknown;
+    };
+    return value.at === at && Array.isArray(value.done)
+      ? value.done.filter((one) => typeof one === "string")
+      : [];
   } catch {
     return [];
   }
 }
 
-/** Lo que ya está hecho de la corrección de una versión rechazada, guardado en el móvil. */
-export function useFixProgress(planId: string, version: number) {
+/**
+ * Lo que ya está hecho de la corrección de una versión rechazada, guardado en el móvil. `at` es el
+ * momento del rechazo: al reenviar no cambia la versión, así que distingue uno del siguiente.
+ */
+export function useFixProgress(planId: string, version: number, at: string) {
   const { session } = useSession();
   const key = fixKey(session?.user.id ?? "guest", planId, version);
   const [done, setDone] = useState<Set<string>>(() => new Set());
@@ -116,17 +125,17 @@ export function useFixProgress(planId: string, version: number) {
   const change = useCallback(
     (update: (points: Set<string>) => void) => {
       queue.current = queue.current.then(async () => {
-        const next = new Set(await readDone(key));
+        const next = new Set(await readDone(key, at));
         update(next);
         setDone(next);
         try {
-          await kvStore.setItem(key, JSON.stringify([...next]));
+          await kvStore.setItem(key, JSON.stringify({ at, done: [...next] }));
         } catch {
           // Sin guardar: se ve hecho mientras la pantalla siga abierta.
         }
       });
     },
-    [key],
+    [key, at],
   );
   useEffect(() => {
     change(() => undefined);

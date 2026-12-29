@@ -1,6 +1,5 @@
 import { Button, colors, radius, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
-import type { TFunction } from "i18next";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
@@ -11,7 +10,7 @@ import { StateScreen } from "../../sistema";
 import { type Draft, type DraftStop, type MyPlan, submitPlan } from "../publish/api";
 import { useDraftAutosave } from "../publish/autosave";
 import { fingerprint } from "../publish/draftCopy";
-import { useRefreshMyPlans, useUnsaved } from "../publish/hooks";
+import { REJECTED, useRefreshMyPlans, useUnsaved } from "../publish/hooks";
 import { type Missing, missingFor } from "../publish/missing";
 import {
   type DraftTools,
@@ -21,11 +20,12 @@ import {
   useSaveErrorText,
   WithDraft,
 } from "../publish/parts";
-import { describeProblem } from "../publish/problems";
+import { problemText } from "../publish/problems";
 import { StopEditor } from "../publish/StopEditor";
 import { withoutEmptyDays } from "../publish/StopsScreen";
 import { type FixPoint, fixPoints, useFixProgress } from "./fixProgress";
 import { FixPointRow } from "./parts";
+import { photoFixHref } from "./state";
 import { WithMyPlan } from "./PlanStatusScreen";
 
 /**
@@ -78,20 +78,6 @@ const partOf = (draft: Draft, target: NonNullable<FixPoint["target"]>): string =
   return fingerprint([draft.itinerary, draft.selection]);
 };
 
-const stopField = (field: string) => field as "name" | "time" | "coordinates" | "priceLevel";
-const planField = (field: string) =>
-  field as "title" | "summary" | "categories" | "tips" | "stops" | "confirmed";
-
-/** Lo que dice el servidor que falta (`summary`, `stop:<id>:time`…), en palabras. */
-function problemText(t: TFunction, draft: Draft, code: string): string {
-  const problem = describeProblem(draft, code);
-  if (problem.kind === "day") return t("planes.publish.review.emptyDay", { day: problem.day });
-  if (problem.kind === "stop") {
-    return `${problem.name}: ${t(`planes.publish.review.stopField.${stopField(problem.field)}`)}`;
-  }
-  return t(`planes.publish.review.field.${planField(problem.field)}`);
-}
-
 function Fix({
   plan,
   rejection,
@@ -111,7 +97,7 @@ function Fix({
   const unsaved = useUnsaved(plan.id);
   const saveErrorText = useSaveErrorText();
   const refreshMyPlans = useRefreshMyPlans();
-  const { done, mark, reviewed, forget } = useFixProgress(plan.id, draft.version);
+  const { done, mark, reviewed, forget } = useFixProgress(plan.id, draft.version, rejection.at);
   const [editing, setEditing] = useState<{ stopId: string; key: string | null } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [sending, setSending] = useState(false);
@@ -121,10 +107,25 @@ function Fix({
   const [problems, setProblems] = useState<string[]>([]);
   // Lo que solo sabe resolver «Revisar y publicar» (fotos que ya no están en el viaje).
   const [atReview, setAtReview] = useState(false);
+  // Mientras viaja el guardado de una parada no se abre nada: se vería como estaba antes y, al
+  // guardar encima, se perdería lo recién puesto.
+  const [saving, setSaving] = useState(false);
+  // Los puntos cuyo guardado no llegó, a la espera de «Reintentar».
+  const unsent = useRef(new Set<string>());
+  const wasUnsaved = useRef(unsaved);
   // Los puntos abiertos en otra pantalla y cómo estaba lo suyo al abrirlos.
   const opened = useRef(
     new Map<string, { target: NonNullable<FixPoint["target"]>; before: string }>(),
   );
+
+  useEffect(() => {
+    const recovered = wasUnsaved.current && !unsaved;
+    wasUnsaved.current = unsaved;
+    if (!recovered) return;
+    setError(null);
+    for (const key of unsent.current) mark(key);
+    unsent.current.clear();
+  }, [unsaved, mark]);
 
   useEffect(() => {
     // Sin guardar aún no está hecho.
@@ -144,20 +145,21 @@ function Fix({
 
   const open = (point: FixPoint) => {
     const { target } = point;
-    if (target === null) return;
+    if (target === null || saving) return;
     setError(null);
     if (target.kind === "stop") {
       setEditing({ stopId: target.stopId, key: point.key });
       return;
     }
     opened.current.set(point.key, { target, before: partOf(draft, target) });
-    if (target.kind === "album") router.push(`/publicar/${plan.id}/parada/${target.stopId}`);
+    if (target.kind === "album") router.push(photoFixHref(plan.id, target.stopId));
     else if (target.kind === "details")
       router.push(`/publicar/${plan.id}/detalles?volver=corregir`);
     else router.push(`/publicar/${plan.id}/paradas`);
   };
 
   const goTo = (target: Missing["target"]) => {
+    if (saving) return;
     if ("stopId" in target) setEditing({ stopId: target.stopId, key: null });
     else if (target.field === "stops") router.push(`/publicar/${plan.id}/paradas`);
     else router.push(`/publicar/${plan.id}/detalles?volver=corregir`);
@@ -169,13 +171,23 @@ function Fix({
     setEditing(null);
     setError(null);
     setProblems([]);
-    const result = await tools.save((current) => ({
-      itinerary: withoutEmptyDays(
-        current.itinerary.map((day) => ({ ...day, stops: change(day.stops) })),
-      ),
-    }));
-    if (!result.ok) setError(saveErrorText(draft, result));
-    else if (key !== null) mark(key);
+    setSaving(true);
+    try {
+      const result = await tools.save((current) => ({
+        itinerary: withoutEmptyDays(
+          current.itinerary.map((day) => ({ ...day, stops: change(day.stops) })),
+        ),
+      }));
+      if (!result.ok) {
+        setError(saveErrorText(draft, result));
+        // Lo que el servidor rechaza no se reintenta.
+        if (key !== null && !REJECTED.has(result.status)) unsent.current.add(key);
+      } else if (key !== null) mark(key);
+    } catch {
+      setError(t("planes.publish.errors.save"));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const send = async () => {
@@ -280,6 +292,7 @@ function Fix({
             title={t(`planes.mine.fix.points.${point.reason}`)}
             subtitle={subtitleOf(point)}
             done={done.has(point.key)}
+            disabled={saving}
             onPress={
               point.target === null
                 ? undefined
@@ -299,6 +312,7 @@ function Fix({
         <Button
           variant="secondary"
           label={t("planes.mine.fix.editStops")}
+          disabled={saving}
           onPress={() => {
             router.push(`/publicar/${plan.id}/paradas`);
           }}

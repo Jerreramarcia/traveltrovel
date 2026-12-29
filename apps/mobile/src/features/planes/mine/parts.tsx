@@ -106,12 +106,14 @@ export function FixPointRow({
   title,
   subtitle,
   done,
+  disabled = false,
   onPress,
   onReviewed,
 }: {
   title: string;
   subtitle: string;
   done: boolean;
+  disabled?: boolean;
   onPress?: (() => void) | undefined;
   onReviewed?: ((value: boolean) => void) | undefined;
 }) {
@@ -122,8 +124,8 @@ export function FixPointRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={done ? `${label}, ${t("planes.mine.fix.doneHint")}` : label}
-        accessibilityState={{ disabled: onPress === undefined }}
-        disabled={onPress === undefined}
+        accessibilityState={{ disabled: disabled || onPress === undefined }}
+        disabled={disabled || onPress === undefined}
         onPress={onPress}
         style={styles.pointRow}
       >
