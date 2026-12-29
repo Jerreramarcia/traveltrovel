@@ -20,6 +20,7 @@ const toPhoto = (row: PhotoRow): Photo => ({
   uploadedBy: row.uploadedBy,
   dayNumber: row.dayNumber,
   stopId: row.stopId,
+  memoryId: row.memoryId,
   takenAt: toTakenAt(row.takenAt),
   storageKey: row.storageKey,
   thumbKey: row.thumbKey,
@@ -56,6 +57,7 @@ export class DrizzlePhotoRepository implements PhotoRepository {
         uploadedBy: p.uploadedBy,
         dayNumber: p.dayNumber,
         stopId: p.stopId,
+        memoryId: p.memoryId,
         takenAt: p.takenAt,
         storageKey: p.storageKey,
         thumbKey: p.thumbKey,
@@ -101,6 +103,13 @@ export class DrizzlePhotoRepository implements PhotoRepository {
     return row?.count ?? 0;
   }
 
+  async totalBytes(): Promise<number> {
+    const [row] = await this.db
+      .select({ total: sql<number>`coalesce(sum(${photos.size}), 0)::float8` })
+      .from(photos);
+    return row?.total ?? 0;
+  }
+
   async listPage(
     tripId: string,
     options: { after: PhotoCursor | null; limit: number },
@@ -116,6 +125,15 @@ export class DrizzlePhotoRepository implements PhotoRepository {
       )
       .orderBy(...ORDER)
       .limit(options.limit);
+    return rows.map(toPhoto);
+  }
+
+  async listAllInTrip(tripId: string): Promise<Photo[]> {
+    const rows = await this.db
+      .select()
+      .from(photos)
+      .where(eq(photos.tripId, tripId))
+      .orderBy(...ORDER);
     return rows.map(toPhoto);
   }
 

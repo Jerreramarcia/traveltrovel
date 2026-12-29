@@ -182,19 +182,43 @@
   {
     "id": "descubrir",
     "ruta": "/descubrir",
-    "boceto": "MisViajesVacio.dc.html",
-    "sesion": true
-  },
-  {
-    "id": "descubrir-cabecera",
-    "ruta": "/descubrir",
     "boceto": "Descubrir.dc.html",
     "sesion": true
   },
   {
     "id": "guardados",
     "ruta": "/guardados",
-    "boceto": "MisViajesVacio.dc.html",
+    "boceto": "Guardados.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "guardados-lugares",
+    "ruta": "/guardados?pestana=lugares",
+    "boceto": "GuardadosLugares.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "guardados-listas",
+    "ruta": "/guardados?pestana=listas",
+    "boceto": "GuardadosListas.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "nueva-lista",
+    "ruta": "/guardados/listas/nueva",
+    "boceto": "NuevaLista.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "usar-plan",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/usar",
+    "boceto": "AdaptarPlanGratis.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "plan-guardado",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/guardado",
+    "boceto": "GratisAnadido.dc.html",
     "sesion": true
   },
   {
@@ -210,7 +234,7 @@
     "sesion": true
   },
   {
-    "id": "viaje-ficha",
+    "id": "ficha-viaje",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/ficha",
     "boceto": "FichaViaje.dc.html",
     "sesion": true
@@ -483,6 +507,174 @@
     "id": "visor-foto",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/f3000000-0000-4000-8000-000000000003",
     "boceto": "VisorFoto.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "descubrir-invitado",
+    "ruta": "/descubrir",
+    "boceto": "Descubrir.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "buscar",
+    "ruta": "/buscar?q=Lisboa&duracion=3&categoria=gastronomia",
+    "boceto": "Buscar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "filtros",
+    "ruta": "/filtros?duracion=3&categoria=gastronomia",
+    "boceto": "Filtros.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "sin-resultados",
+    "ruta": "/buscar?q=Lisbon3",
+    "boceto": "SinResultados.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "necesitas-cuenta-gratis",
+    "ruta": "/necesitas-cuenta?planId=f6a00000-0000-4000-8000-000000000001&accion=guardar",
+    "boceto": "NecesitasCuentaGratis.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "plan-gratis",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001",
+    "boceto": "PlanGratis.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "plan-gratis-invitado",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001",
+    "boceto": "PlanGratisInvitado.dc.html",
+    "sesion": false
+  },
+  {
+    "id": "parada-plan",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/parada/f6b00000-0001-4000-8000-000000000102",
+    "boceto": "Main.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "galeria-plan",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/galeria",
+    "boceto": "GaleriaPlan.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "galeria-lugar",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/galeria?vista=lugar&parada=f6b00000-0001-4000-8000-000000000102",
+    "boceto": "GaleriaLugar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "visor-plan",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/foto/f6c00000-0001-4000-8000-000000000004",
+    "boceto": "VisorFoto.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "publicar-1",
+    "ruta": "/publicar",
+    "boceto": "Publicar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "publicar-2",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/detalles",
+    "boceto": "Publicar2Gratis.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "publicar-3",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/paradas",
+    "boceto": "Publicar3.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "album-parada-creador",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/parada/f6e00000-0003-4000-8000-000000000001",
+    "boceto": "EditarMediaParada.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "elegir-fotos-publicar",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/elegir/f6e00000-0003-4000-8000-000000000001",
+    "boceto": "ElegirFotosPublicar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "foto-con-personas",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/personas/f3000000-0000-4000-8000-000000000001?parada=f6e00000-0003-4000-8000-000000000001",
+    "boceto": "FotoConPersonas.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "difuminar",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/difuminar/f3000000-0000-4000-8000-000000000001?parada=f6e00000-0003-4000-8000-000000000001",
+    "boceto": "FotoConPersonas.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "publicar-4",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/revisar",
+    "boceto": "Publicar4.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "enviado-revision",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/enviado",
+    "boceto": "ExitoRevision.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "planes-publicados",
+    "ruta": "/mis-planes",
+    "boceto": "PlanesPublicados.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "plan-rechazado",
+    "ruta": "/mis-planes/f6e00000-0000-4000-8000-000000000002",
+    "boceto": "PlanRechazado.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "corregir-plan",
+    "ruta": "/mis-planes/f6e00000-0000-4000-8000-000000000002/corregir",
+    "boceto": "CorregirPlan.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "editar-plan",
+    "ruta": "/mis-planes/f6a00000-0000-4000-8000-000000000001",
+    "boceto": "EditarPlan.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "normas",
+    "ruta": "/mis-planes/normas",
+    "boceto": "Normas.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "timeline-con-fotos",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001?vista=fotos",
+    "boceto": "TimelineFotos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "diario-viaje",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario",
+    "boceto": "DiarioViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "anadir-recuerdo",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario/nuevo",
+    "boceto": "AnadirRecuerdo.dc.html",
     "sesion": true
   }
 ]

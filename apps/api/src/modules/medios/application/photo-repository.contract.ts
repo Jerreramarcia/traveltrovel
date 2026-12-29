@@ -25,6 +25,7 @@ function newPhoto(overrides: Partial<Photo> = {}): Photo {
     uploadedBy: nextId(),
     dayNumber: 2,
     stopId: nextId(),
+    memoryId: null,
     takenAt: "2027-03-11T09:15",
     storageKey: `trips/${tripId}/photos/${id}/a`,
     thumbKey: `trips/${tripId}/photos/${id}/a-thumb`,
@@ -50,6 +51,23 @@ export function describePhotoRepositoryContract(
     afterEach(async () => {
       await subject?.cleanup();
       subject = undefined;
+    });
+
+    it("guarda el recuerdo de la foto y listAllInTrip da todas las del viaje en orden", async () => {
+      const repo = await make();
+      const tripId = nextId();
+      const memoryId = nextId();
+      const late = newPhoto({ tripId, takenAt: "2027-03-12T09:00", memoryId });
+      const early = newPhoto({ tripId, takenAt: "2027-03-11T09:00" });
+      const undated = newPhoto({ tripId, takenAt: null });
+      const elsewhere = newPhoto();
+      for (const p of [late, undated, early, elsewhere]) await repo.insert(p);
+      expect((await repo.find(late.id))?.memoryId).toBe(memoryId);
+      expect((await repo.listAllInTrip(tripId)).map((p) => p.id)).toEqual([
+        early.id,
+        late.id,
+        undated.id,
+      ]);
     });
 
     it("guarda y lee una foto, también con los opcionales a null", async () => {
@@ -123,6 +141,14 @@ export function describePhotoRepositoryContract(
         after = { takenAt: last.takenAt, id: last.id };
       }
       expect(seen).toEqual(expected);
+    });
+
+    it("totalBytes suma los tamaños de las fotos (solo se compara la diferencia)", async () => {
+      const repo = await make();
+      const before = await repo.totalBytes();
+      await repo.insert(newPhoto({ size: 1000 }));
+      await repo.insert(newPhoto({ size: 234 }));
+      expect((await repo.totalBytes()) - before).toBe(1234);
     });
 
     it("countInTrip con lock dentro de una transacción", async () => {

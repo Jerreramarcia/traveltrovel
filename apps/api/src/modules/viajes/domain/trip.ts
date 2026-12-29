@@ -21,6 +21,15 @@ export type StopTravel = {
   estimator: string;
 };
 
+/** El plan del que sale una parada (versión y parada del plan): solo lectura. */
+export type StopSourcePlan = { planId: string; version: number; stopId: string };
+
+/**
+ * El plan con el que se creó o se llenó el viaje, tal como era al usarlo (título y autor se
+ * copian: el plan puede cambiar, ocultarse o borrarse después). Solo lectura.
+ */
+export type TripSourcePlan = { planId: string; title: string; authorName: string };
+
 /** Un viaje dura como mucho 90 días (contando el primero y el último). */
 export const MAX_TRIP_DAYS = 90;
 
@@ -38,6 +47,8 @@ export type Trip = {
   /** Divisa en la que se reparten los gastos del viaje; no cambia una vez hay gastos. */
   currency: Currency;
   archivedAt: Date | null;
+  /** El último plan usado en el viaje, si se usó alguno. */
+  sourcePlan: TripSourcePlan | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -56,9 +67,15 @@ export type Stop = {
   estimatedCost: Money | null;
   notes: string | null;
   travelFromPrevious: StopTravel | null;
+  /** De qué parada de un plan se copió, si se copió de uno. */
+  sourcePlan: StopSourcePlan | null;
   createdAt: Date;
   updatedAt: Date;
 };
+
+/** Los días que dura un viaje, contando el primero y el último. */
+export const daysInTrip = (trip: { startDate: string; endDate: string }): number =>
+  daysBetween(trip.startDate, trip.endDate) + 1;
 
 /** `end >= start` y como mucho `MAX_TRIP_DAYS` días. Fechas `YYYY-MM-DD`. */
 export function validateTripDates(start: string, end: string): void {

@@ -18,6 +18,8 @@ const SHARED_LITERALS = new Set([
   // Rutas, cabeceras y códigos del contrato de la API, que usa el cliente real.
   "application/json",
   "TRIP_DAYS_HAVE_STOPS",
+  "PLAN_DOES_NOT_FIT",
+  "PLAN_ALREADY_EXISTS",
   "/v1/viajes/{tripId}",
   "/v1/viajes/{tripId}/paradas",
   "/v1/viajes/{tripId}/paradas/{stopId}",

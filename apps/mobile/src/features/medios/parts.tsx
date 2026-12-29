@@ -1,7 +1,8 @@
 import { coverGradientFor, coverGradientPoints } from "@app/ui";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
-import { Image, type StyleProp, StyleSheet, type ViewStyle } from "react-native";
+import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
 import { useSession } from "../identidad";
 import { useIsWifi, useOfflineFile } from "../sinconexion";
 import { photoUri } from "./api";
@@ -93,7 +94,7 @@ export function PhotoSlot({
           {...(testID === undefined ? {} : { testID })}
           accessibilityIgnoresInvertColors
           source={source}
-          resizeMode={fit}
+          contentFit={fit}
           style={StyleSheet.absoluteFill}
         />
       )}

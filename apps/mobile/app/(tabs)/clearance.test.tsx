@@ -5,12 +5,18 @@ import { Text } from "react-native";
 import "../../src/lib/i18n";
 import { useSession } from "../../src/features/identidad";
 import TabsLayout from "./_layout";
-import Descubrir from "./descubrir";
-import Guardados from "./guardados";
 import MisViajes from "./mis-viajes";
 import Perfil from "./perfil";
 
-jest.mock("../../src/features/identidad", () => ({ useSession: jest.fn() }));
+jest.mock("../../src/features/identidad", () => ({
+  useSession: jest.fn(),
+  useOptionalSession: () => null,
+}));
+jest.mock("../../src/features/planes", () => ({
+  ...jest.requireActual<object>("../../src/features/planes"),
+  DiscoverScreen: () => null,
+  useIsReviewer: () => false,
+}));
 jest.mock("../../src/features/viajes", () => ({ TripsListScreen: () => null }));
 jest.mock("../../src/features/perfil", () => ({
   MyProfileScreen: () => null,
@@ -46,16 +52,8 @@ function inClearance(ui: React.ReactElement) {
 }
 
 describe("hueco de la barra flotante en las pantallas de pestaña", () => {
-  it("Descubrir y Guardados lo dejan libre abajo", async () => {
-    setStatus("signedIn");
-    for (const Screen of [Descubrir, Guardados]) {
-      const view = await inClearance(<Screen />);
-      const root = screen.toJSON() as unknown as { props: { style: unknown } };
-      expect(flat(root.props.style).paddingBottom).toBe(tabBarClearance(34));
-      await view.unmount();
-    }
-  });
-
+  // El de Descubrir y el de Guardados se comprueban con la pantalla real en `features/planes` y
+  // `features/guardados`.
   it("Mis viajes y Perfil sin sesión lo dejan libre abajo", async () => {
     setStatus("signedOut");
     for (const Screen of [MisViajes, Perfil]) {

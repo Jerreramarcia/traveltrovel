@@ -1,5 +1,5 @@
 import { formatMoney } from "@app/shared";
-import { Button, colors, Icon, radius, spacing, typography } from "@app/ui";
+import { Button, colors, Icon, radius, spacing, typography, controlHeight } from "@app/ui";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -316,9 +316,9 @@ const styles = StyleSheet.create({
   },
   title: { ...typography.bodyStrong, flex: 1, color: colors.white },
   round: {
-    width: 44,
-    minHeight: 44,
-    borderRadius: 22,
+    width: controlHeight.min,
+    minHeight: controlHeight.min,
+    borderRadius: controlHeight.min / 2,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,.16)",
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   row: {
-    minHeight: 44,
+    minHeight: controlHeight.min,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

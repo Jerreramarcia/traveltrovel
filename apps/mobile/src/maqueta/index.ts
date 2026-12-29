@@ -17,6 +17,7 @@ export function installMaqueta(): { fetch: typeof fetch } {
   const server = createMaquetaServer(new Date(), {
     sinViajes: options.sinViajes,
     errorServidor: options.error === "servidor",
+    revisor: options.revisor,
   });
   return {
     fetch: async (input, init) => {

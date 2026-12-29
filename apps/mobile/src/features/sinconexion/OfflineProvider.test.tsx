@@ -13,6 +13,7 @@ import {
   CACHE_SCHEMA_VERSION,
   cacheKey,
 } from "./persistence";
+import { purgeStaleAccounts, STALE_ACCOUNT_AFTER } from "./staleAccounts";
 import {
   diskFiles,
   kvStore,
@@ -226,6 +227,21 @@ describe("OfflineProvider: caché por cuenta", () => {
     });
     expect(await screen.findByText("Kioto de Ana")).toBeTruthy();
     removeCleaner();
+  });
+
+  it("al arrancar, borra los datos de otra cuenta que lleva más de 30 días sin entrar", async () => {
+    await seedAna();
+    await fileCache.get(ANA, `trips/${KIOTO}/bookings/b1/f1.pdf`, (target: File) => {
+      target.create();
+      return Promise.resolve();
+    });
+    await purgeStaleAccounts(ANA, Date.now() - STALE_ACCOUNT_AFTER - 1000);
+    await setNetwork({ online: false });
+    await renderWithOffline(<TripsProbe />, { session: luis });
+    await waitFor(() => {
+      expect(diskFiles()).toEqual([]);
+    });
+    expect(await persistedText(ANA)).toBeNull();
   });
 
   it("sin red, mirar un viaje guardado no lo saca de lo guardado (la recarga espera a la red)", async () => {

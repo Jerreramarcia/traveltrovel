@@ -1,0 +1,57 @@
+import type { StatusTone } from "@app/ui";
+import type { TFunction } from "i18next";
+import { shortDate } from "../../viajes";
+import type { MyPlan } from "../publish/api";
+
+/** El día (`3 nov`) de un instante, en la hora del móvil. */
+export function dayOf(instant: string): string {
+  const date = new Date(instant);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const iso = `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  // Sin el día de la semana (`Mar 3 nov`).
+  return shortDate(iso).split(" ").slice(1).join(" ");
+}
+
+/** La etiqueta de estado. Uno publicado con su versión nueva rechazada pide «Revisar». */
+export function badgeOf(t: TFunction, plan: MyPlan): { label: string; tone: StatusTone } {
+  if (plan.status === "published" && plan.rejection !== null) {
+    return { label: t("planes.mine.badgeFix"), tone: "danger" };
+  }
+  const tones = {
+    draft: "muted",
+    in_review: "warning",
+    published: "accent",
+    rejected: "danger",
+    hidden: "muted",
+  } as const;
+  return { label: t(`planes.publish.status.${plan.status}`), tone: tones[plan.status] };
+}
+
+/** La línea de debajo del título en «Mis planes». */
+export function lineOf(t: TFunction, plan: MyPlan): string {
+  if (plan.rejection !== null) {
+    return t("planes.mine.toFix", { count: plan.rejection.reasons.length });
+  }
+  if (plan.status === "hidden") {
+    return plan.hiddenAt === null
+      ? t("planes.mine.hidden")
+      : t("planes.mine.hiddenOn", { date: dayOf(plan.hiddenAt) });
+  }
+  if (plan.hasDraftVersion) {
+    return plan.draftStep === null
+      ? t("planes.mine.versionInReview")
+      : t("planes.mine.versionDraft", { step: plan.draftStep });
+  }
+  if (plan.status === "draft") return t("planes.mine.unfinished", { step: plan.draftStep ?? 1 });
+  if (plan.status === "in_review") return t("planes.mine.waiting");
+  return `${t("planes.plan.days", { count: plan.days })} · ${t("planes.plan.stops", { count: plan.stops })}`;
+}
+
+/**
+ * A dónde se va a cambiar las fotos de un plan: al álbum de la parada, si se sabe cuál es; si no,
+ * al paso de las paradas.
+ */
+export const photoFixHref = (planId: string, stopId?: string) =>
+  stopId === undefined
+    ? (`/publicar/${planId}/paradas` as const)
+    : (`/publicar/${planId}/parada/${stopId}` as const);

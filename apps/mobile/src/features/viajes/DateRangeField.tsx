@@ -59,7 +59,6 @@ export function DateRangeField({
   const [view, setView] = useState<MonthView>(() =>
     monthOf(hasStart ? start : (initialMonth ?? todayIso())),
   );
-  const today = todayIso();
 
   const pick = (iso: string) => {
     // Sin ida, con ida y vuelta ya elegidas o con un día anterior a la ida: empieza de nuevo.
@@ -86,87 +85,13 @@ export function DateRangeField({
           active={hasStart && !hasEnd}
         />
       </View>
-      <View style={styles.calendar}>
-        <View style={styles.monthRow}>
-          <MonthButton
-            icon="chevron-left"
-            label={t("viajes.range.prevMonth")}
-            onPress={() => {
-              setView(shiftMonth(view, -1));
-            }}
-          />
-          <NativeText testID="range-month" style={styles.monthTitle}>
-            {monthTitle(view)}
-          </NativeText>
-          <MonthButton
-            icon="chevron-right"
-            label={t("viajes.range.nextMonth")}
-            onPress={() => {
-              setView(shiftMonth(view, 1));
-            }}
-          />
-        </View>
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={styles.week}
-        >
-          {WEEKDAY_INITIALS.map((initial, index) => (
-            <NativeText key={index} style={styles.weekday}>
-              {initial}
-            </NativeText>
-          ))}
-        </View>
-        {monthWeeks(view).map((week, row) => (
-          <View key={row} style={styles.week}>
-            {week.map((iso, column) => {
-              if (iso === null) return <View key={column} style={styles.cell} />;
-              const isStart = hasStart && iso === start;
-              const isEnd = hasEnd && iso === end;
-              const within = hasEnd && iso > start && iso < end;
-              const state = [
-                isStart ? t("viajes.range.stateStart") : null,
-                isEnd ? t("viajes.range.stateEnd") : null,
-                within ? t("viajes.range.stateWithin") : null,
-              ].filter(Boolean);
-              const marked = isStart || isEnd || within;
-              // Las puntas del tramo y los bordes de la semana van redondeados.
-              const single = isStart && (!hasEnd || start === end);
-              const leftRound = single || isStart || column === 0;
-              const rightRound = single || isEnd || column === 6 || (isStart && !hasEnd);
-              return (
-                <Pressable
-                  key={column}
-                  accessibilityRole="button"
-                  accessibilityLabel={[longDate(iso), ...state].join(", ")}
-                  accessibilityState={{ selected: marked }}
-                  onPress={() => {
-                    pick(iso);
-                  }}
-                  style={[
-                    styles.cell,
-                    within && styles.within,
-                    (isStart || isEnd) && styles.edge,
-                    marked && leftRound && styles.roundLeft,
-                    marked && rightRound && styles.roundRight,
-                    !marked && iso === today && styles.today,
-                  ]}
-                >
-                  <NativeText
-                    style={[
-                      styles.day,
-                      marked && styles.dayMarked,
-                      (isStart || isEnd) && styles.dayEdge,
-                    ]}
-                  >
-                    {String(Number(iso.slice(8)))}
-                  </NativeText>
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
-      </View>
+      <MonthCalendar
+        start={hasStart ? start : ""}
+        end={hasEnd ? end : ""}
+        view={view}
+        setView={setView}
+        onPick={pick}
+      />
       {nights !== null ? (
         <View style={styles.nights}>
           <Icon name="check" size={iconSize.row} color={colors.accentDark} />
@@ -179,6 +104,153 @@ export function DateRangeField({
       ) : null}
       {shown.map((message) => (
         <FieldError key={message} message={message} />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Un solo día (la llegada de un viaje nuevo): la misma rejilla que la de rango, con la fecha
+ * elegida arriba.
+ */
+export function DateField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  /** `YYYY-MM-DD` o vacío. */
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  const chosen = isIsoDate(value);
+  const [view, setView] = useState<MonthView>(() => monthOf(chosen ? value : todayIso()));
+  return (
+    <View style={styles.field}>
+      <View style={styles.summary}>
+        <SummaryCard
+          label={label}
+          value={chosen ? shortDate(value) : t("viajes.form.pickDate")}
+          filled={chosen}
+          active={!chosen}
+        />
+      </View>
+      <MonthCalendar
+        start={chosen ? value : ""}
+        end={chosen ? value : ""}
+        single
+        view={view}
+        setView={setView}
+        onPick={onChange}
+      />
+    </View>
+  );
+}
+
+/** La rejilla de un mes con el tramo `start`–`end` marcado (vacíos si no hay). */
+function MonthCalendar({
+  start,
+  end,
+  single = false,
+  view,
+  setView,
+  onPick,
+}: {
+  start: string;
+  end: string;
+  /** Un solo día: el lector no dice «ida» ni «vuelta». */
+  single?: boolean;
+  view: MonthView;
+  setView: (view: MonthView) => void;
+  onPick: (iso: string) => void;
+}) {
+  const { t } = useTranslation();
+  const hasStart = start !== "";
+  const hasEnd = end !== "";
+  const today = todayIso();
+  return (
+    <View style={styles.calendar}>
+      <View style={styles.monthRow}>
+        <MonthButton
+          icon="chevron-left"
+          label={t("viajes.range.prevMonth")}
+          onPress={() => {
+            setView(shiftMonth(view, -1));
+          }}
+        />
+        <NativeText testID="range-month" style={styles.monthTitle}>
+          {monthTitle(view)}
+        </NativeText>
+        <MonthButton
+          icon="chevron-right"
+          label={t("viajes.range.nextMonth")}
+          onPress={() => {
+            setView(shiftMonth(view, 1));
+          }}
+        />
+      </View>
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.week}
+      >
+        {WEEKDAY_INITIALS.map((initial, index) => (
+          <NativeText key={index} style={styles.weekday}>
+            {initial}
+          </NativeText>
+        ))}
+      </View>
+      {monthWeeks(view).map((week, row) => (
+        <View key={row} style={styles.week}>
+          {week.map((iso, column) => {
+            if (iso === null) return <View key={column} style={styles.cell} />;
+            const isStart = hasStart && iso === start;
+            const isEnd = hasEnd && iso === end;
+            const within = hasEnd && iso > start && iso < end;
+            const state = single
+              ? []
+              : [
+                  isStart ? t("viajes.range.stateStart") : null,
+                  isEnd ? t("viajes.range.stateEnd") : null,
+                  within ? t("viajes.range.stateWithin") : null,
+                ].filter(Boolean);
+            const marked = isStart || isEnd || within;
+            // Las puntas del tramo y los bordes de la semana van redondeados.
+            const lone = isStart && (!hasEnd || start === end);
+            const leftRound = lone || isStart || column === 0;
+            const rightRound = lone || isEnd || column === 6 || (isStart && !hasEnd);
+            return (
+              <Pressable
+                key={column}
+                accessibilityRole="button"
+                accessibilityLabel={[longDate(iso), ...state].join(", ")}
+                accessibilityState={{ selected: marked }}
+                onPress={() => {
+                  onPick(iso);
+                }}
+                style={[
+                  styles.cell,
+                  within && styles.within,
+                  (isStart || isEnd) && styles.edge,
+                  marked && leftRound && styles.roundLeft,
+                  marked && rightRound && styles.roundRight,
+                  !marked && iso === today && styles.today,
+                ]}
+              >
+                <NativeText
+                  style={[
+                    styles.day,
+                    marked && styles.dayMarked,
+                    (isStart || isEnd) && styles.dayEdge,
+                  ]}
+                >
+                  {String(Number(iso.slice(8)))}
+                </NativeText>
+              </Pressable>
+            );
+          })}
+        </View>
       ))}
     </View>
   );

@@ -19,6 +19,8 @@ type Photo = {
   createdAt: string;
 };
 
+export const MAQUETA_VIDEO_ID = "f4000000-0000-4000-8000-000000000001";
+
 type Handler = (context: {
   params: Record<string, string>;
   body: Record<string, unknown>;
@@ -94,6 +96,115 @@ export function registerMedios({
   const find = (tripId: string, photoId: string | undefined) =>
     of(tripId).find((photo) => photo.id === photoId);
 
+  // Un vídeo de 24 s en Gion (boceto EditarMediaParada).
+  const videos =
+    kioto === undefined
+      ? []
+      : [
+          {
+            id: MAQUETA_VIDEO_ID,
+            tripId: kioto.id,
+            memoryId: null,
+            ready: true,
+            dayNumber: 1,
+            stopId: KIOTO_DAY1_STOP_IDS[1],
+            takenAt: null,
+            durationSeconds: 24,
+            width: 1280,
+            height: 720,
+            uploadedBy: { name: "Ana" },
+            mine: false,
+            createdAt: now.toISOString(),
+          },
+        ];
+  // El diario del boceto DiarioViaje: un recuerdo tuyo con nota y tres fotos en Gion, el vídeo de
+  // Ana y, sueltas, las fotos del segundo día.
+  const note = "La sala del fondo, tal como decía Marta.";
+  route("GET /v1/viajes/:tripId/diario", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const gion = KIOTO_DAY1_STOP_IDS[1];
+      const day1 = addDays(trip.startDate, 0);
+      const at = now.toISOString();
+      const mine = of(trip.id)
+        .filter((photo) => photo.stopId === gion)
+        .slice(0, 3)
+        .map((photo) => ({ ...photo, mine: true, takenAt: `${day1}T16:02` }));
+      const clips = videos.filter((video) => video.tripId === trip.id);
+      const entries =
+        mine.length === 0
+          ? []
+          : [
+              {
+                memory: {
+                  id: "f5000000-0000-4000-8000-000000000001",
+                  tripId: trip.id,
+                  note,
+                  dayNumber: 1,
+                  stopId: gion,
+                  visibility: "group",
+                  author: { name: "Juanma" },
+                  mine: true,
+                  createdAt: at,
+                },
+                author: { name: "Juanma" },
+                media: mine.map((photo) => ({ kind: "photo", photo })),
+                dayNumber: 1,
+                stopId: gion,
+                at,
+              },
+              ...clips.map((video) => ({
+                memory: null,
+                author: video.uploadedBy,
+                media: [{ kind: "video", video: { ...video, takenAt: `${day1}T18:40` } }],
+                dayNumber: video.dayNumber,
+                stopId: video.stopId,
+                at,
+              })),
+              ...of(trip.id)
+                .filter((photo) => photo.dayNumber === 2)
+                .map((photo) => ({
+                  memory: null,
+                  author: photo.uploadedBy,
+                  media: [{ kind: "photo", photo }],
+                  dayNumber: photo.dayNumber,
+                  stopId: photo.stopId,
+                  at,
+                })),
+            ];
+      return reply(200, { entries, nextCursor: null });
+    }),
+  );
+  route("POST /v1/viajes/:tripId/recuerdos", ({ params, body }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const id = text(body["id"]) ?? newId();
+      return reply(201, {
+        ...body,
+        id,
+        tripId: trip.id,
+        author: { name: "Juanma" },
+        mine: true,
+        createdAt: now.toISOString(),
+      });
+    }),
+  );
+  route("DELETE /v1/viajes/:tripId/recuerdos/:memoryId", ({ params }) =>
+    tripOr404(params["tripId"], () => reply(204)),
+  );
+  route("GET /v1/viajes/:tripId/medios-por-parada", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const own = videos.filter((video) => video.tripId === trip.id);
+      const ids = new Set(
+        [...of(trip.id), ...own].flatMap((one) => (one.stopId === null ? [] : [one.stopId])),
+      );
+      return reply(200, {
+        stops: [...ids].map((stopId) => ({
+          stopId,
+          photos: of(trip.id).filter((photo) => photo.stopId === stopId),
+          videos: own.filter((video) => video.stopId === stopId),
+        })),
+      });
+    }),
+  );
   route("GET /v1/viajes/:tripId/fotos", ({ params }) =>
     tripOr404(params["tripId"], (trip) => reply(200, { photos: of(trip.id), nextCursor: null })),
   );

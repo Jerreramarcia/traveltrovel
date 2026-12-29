@@ -12,6 +12,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "contracts:generate": "tsx src/scripts/generate-openapi.ts",
+    "seed:planes": "tsx src/scripts/seed-planes.ts",
+    "set-reviewer": "tsx src/scripts/set-reviewer.ts",
     "smoke:geocoder": "tsx src/scripts/smoke-geocoder.ts",
     "cf-typegen": "wrangler types --include-env=false --include-main-module=false"
   },

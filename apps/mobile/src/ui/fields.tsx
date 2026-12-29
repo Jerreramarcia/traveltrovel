@@ -5,6 +5,7 @@ import {
   Icon,
   type IconName,
   layout,
+  opacity,
   radius,
   spacing,
   TextField as UiTextField,
@@ -103,6 +104,8 @@ type CheckboxProps = {
   tall?: boolean;
   /** Tarjeta con borde y la casilla a la izquierda: se tiñe al marcarla (Privacidad). */
   panel?: boolean;
+  /** No se puede cambiar. */
+  disabled?: boolean;
   children?: ReactNode;
 };
 
@@ -116,6 +119,7 @@ export function Checkbox({
   description,
   tall = false,
   panel = false,
+  disabled = false,
   children,
 }: CheckboxProps) {
   const text = card || panel ? styles.cardText : styles.checkboxText;
@@ -125,16 +129,17 @@ export function Checkbox({
         accessibilityRole="checkbox"
         accessibilityLabel={label}
         accessibilityHint={description}
-        accessibilityState={{ checked }}
+        accessibilityState={disabled ? { checked, disabled } : { checked }}
+        {...(disabled ? { disabled } : {})}
         onPress={() => {
           onChange(!checked);
         }}
         style={
           panel
-            ? [styles.panelRow, checked && styles.panelRowChecked]
+            ? [styles.panelRow, checked && styles.panelRowChecked, disabled && styles.disabled]
             : card
-              ? [styles.cardRow, tall && styles.cardRowTall]
-              : styles.checkboxRow
+              ? [styles.cardRow, tall && styles.cardRowTall, disabled && styles.disabled]
+              : [styles.checkboxRow, disabled && styles.disabled]
         }
       >
         {card ? null : <Box checked={checked} large={panel} />}
@@ -296,6 +301,7 @@ const RADIO = 22;
 const RADIO_DOT = 12;
 
 const styles = StyleSheet.create({
+  disabled: { opacity: opacity.disabled },
   field: { gap: spacing.xs },
   inputError: { borderColor: colors.danger },
   error: { ...typography.caption, color: colors.danger },

@@ -31,7 +31,8 @@ import {
   type OutboxEntry,
   readOutbox,
 } from "./offline/outbox";
-import { classify, sendEntry, syncOutbox } from "./offline/syncOutbox";
+import { startSync } from "./offline/resumeSync";
+import { classify, sendEntry } from "./offline/syncOutbox";
 import { useOutbox, useProfileId } from "./offline/useOutbox";
 
 /** Claves de la caché de los gastos de un viaje. */
@@ -256,7 +257,7 @@ function useChange(tripId: string) {
       const waiting = (await readOutbox(profileId)).some((other) => other.status !== "review");
       if (!getNetwork().online || waiting) {
         await enqueue(profileId, entry);
-        if (getNetwork().online) void syncOutbox(profileId, { queryClient });
+        if (getNetwork().online) startSync(profileId, queryClient);
         return { ok: true, queued: true };
       }
       const result = await sendEntry(entry);
@@ -266,6 +267,8 @@ function useChange(tripId: string) {
       if (outcome.type === "wait" && mayHaveLanded(outcome.status)) {
         // Puede haber llegado: si al reenviarla choca su id, se reenvía como edición.
         await enqueue(profileId, { ...entry, attempted: true });
+        // Con red, no se espera a que vuelva: se lanza la sincronización (reenvía el mismo cambio).
+        if (getNetwork().online) startSync(profileId, queryClient);
         return { ok: true, queued: true };
       }
       if (outcome.type === "done") {

@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Dimensions } from "react-native";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
+import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../lib/testing";
 import { PhotoViewerScreen } from "./PhotoViewerScreen";
 import { albumFixture, photoId, renderApp, STOP_GION, TRIP_ID, tripFixture } from "./testing";
@@ -22,8 +23,9 @@ jest.mock("expo-router", () => ({
   },
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await setNetwork({ online: true });
   jest.mocked(apiBaseUrl).mockReturnValue("http://api.test");
 });
 
@@ -38,6 +40,17 @@ function serve(role: "organizer" | "traveler" | "spender" | "viewer" = "organize
 }
 
 describe("PhotoViewerScreen", () => {
+  it("offline, «Borrar» is disabled with its reason", async () => {
+    serve();
+    await setNetwork({ online: false });
+    await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(3)} />);
+    const trash = await screen.findByRole("button", { name: "Borrar" });
+    expect(trash.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(trash.props.accessibilityHint).toBe("Necesita conexión");
+    await fireEvent.press(trash);
+    expect(screen.queryByText("¿Borrar esta foto?")).toBeNull();
+  });
+
   it("shows «3 / 14», the day, the stop and who took it", async () => {
     serve();
     await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(3)} />);

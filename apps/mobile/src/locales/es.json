@@ -4,9 +4,7 @@
     "saved": "Guardados",
     "trips": "Mis viajes",
     "profile": "Perfil",
-    "soonTitle": "Muy pronto",
     "discoverSoon": "Descubrir llegará muy pronto.",
-    "savedSoon": "Guardados llegará muy pronto.",
     "brand": "TravelTrovel"
   },
   "update": {
@@ -37,7 +35,7 @@
       "apple": "Apple",
       "soon": "Muy pronto",
       "google": "Google",
-      "explore": "Explorar sin cuenta",
+      "explore": "Explorar planes sin cuenta",
       "noAccount": "¿No tienes cuenta?",
       "createAccount": "Crear cuenta",
       "noticePrefix": "Al continuar aceptas los ",
@@ -192,7 +190,10 @@
     "noBio": "Aún no has escrito nada sobre ti.",
     "edit": "Editar perfil",
     "settings": "Ajustes",
-    "avatarLabel": "Tu inicial"
+    "avatarLabel": "Tu inicial",
+    "createPlan": "Crear un plan",
+    "myPlans": "Mis planes publicados",
+    "review": "Revisar planes"
   },
   "editProfile": {
     "title": "Editar perfil",
@@ -459,7 +460,8 @@
       "notFoundTitle": "Este viaje no existe",
       "notFoundBody": "Puede que lo hayas eliminado.",
       "reopenError": "No hemos podido reabrir el viaje. Inténtalo de nuevo.",
-      "back": "Volver"
+      "back": "Volver",
+      "planBy": "Plan de {{name}}"
     },
     "archive": {
       "title": "Archivar viaje",
@@ -637,6 +639,19 @@
       "stateWithin": "en el rango",
       "hint": "Toca el día de ida y luego el de vuelta.",
       "sameDay": "Viaje de un día"
+    },
+    "photosView": {
+      "compact": "Compacto",
+      "photosTab": "Con fotos",
+      "dayTitle": "Día {{day}} · {{date}}",
+      "stops_one": "{{count}} parada",
+      "stops_other": "{{count}} paradas",
+      "photos_one": "{{count}} foto",
+      "photos_other": "{{count}} fotos",
+      "videos_one": "{{count}} vídeo",
+      "videos_other": "{{count}} vídeos",
+      "and": " y ",
+      "openStop": "Abrir {{name}}"
     }
   },
   "gastos": {
@@ -1092,7 +1107,9 @@
       "invitation_declined": "{{actor}} ha rechazado tu invitación a {{trip}}",
       "expense_added": "{{actor}} ha añadido un gasto en {{trip}}",
       "payment_reminder": "{{actor}} te recuerda un pago en {{trip}}",
-      "guest_claimed": "{{actor}} ha ocupado una ficha en {{trip}}"
+      "guest_claimed": "{{actor}} ha ocupado una ficha en {{trip}}",
+      "plan_approved": "Tu plan «{{trip}}» se ha publicado",
+      "plan_rejected": "Tu plan «{{trip}}» necesita cambios antes de publicarse"
     },
     "expenseOne": "{{actor}} añadió un gasto: {{text}} · {{amount}}",
     "expenseOneBare": "{{actor}} añadió un gasto",
@@ -1319,7 +1336,69 @@
       "viewPlace": "Ver el lugar",
       "goneTitle": "Esta foto ya no está",
       "goneBody": "Puede que alguien la haya borrado.",
-      "toAlbum": "Ver las fotos"
+      "toAlbum": "Ver las fotos",
+      "videoBy": "Vídeo de {{name}}",
+      "videoByGone": "Vídeo de alguien que ya no está"
+    },
+    "media": {
+      "photo": "Foto",
+      "video": "Vídeo"
+    },
+    "carousel": {
+      "position": "{{index}} / {{total}}"
+    },
+    "video": {
+      "play": "Reproducir vídeo",
+      "error": "No hemos podido reproducir el vídeo."
+    },
+    "diary": {
+      "title": "Diario del viaje",
+      "subtitle": "Las fotos y vídeos del grupo, puestos en su parada y por días.",
+      "all": "Todo",
+      "day": "Día {{day}} · {{date}}",
+      "noDay": "Sin día",
+      "you": "Tú",
+      "gone": "Alguien que ya no está",
+      "private": "Solo tú",
+      "add": "Añadir recuerdo",
+      "empty": "Aún no hay recuerdos.",
+      "error": "No pudimos cargar el diario.",
+      "rowBody": "Las fotos y vídeos del grupo",
+      "photos_one": "{{count}} foto",
+      "photos_other": "{{count}} fotos",
+      "videos_one": "{{count}} vídeo",
+      "videos_other": "{{count}} vídeos",
+      "and": " y ",
+      "ofGroup": "{{counts}} del grupo"
+    },
+    "memory": {
+      "label": "Nuevo recuerdo",
+      "title": "Añadir recuerdo",
+      "camera": "Hacer foto",
+      "gallery": "Elegir de la galería",
+      "video": "Elegir un vídeo",
+      "detected": "Parada detectada",
+      "stop": "Parada",
+      "dayWithoutStop": "Día {{day}}, sin parada",
+      "change": "Cambiar",
+      "note": "Nota (opcional)",
+      "notePlaceholder": "Qué fue lo mejor de este sitio",
+      "share": "Compartir con los {{count}} viajeros",
+      "shareGroup": "Compartir con los viajeros",
+      "save": "Guardar en el diario",
+      "cameraDenied": "No tenemos permiso para usar la cámara. Actívalo en los ajustes del móvil o elige una foto de la galería.",
+      "cameraError": "No pudimos abrir la cámara.",
+      "tooLong": "El vídeo dura más de 30 segundos.",
+      "tooLarge": "Pesa demasiado. Elige otra foto o un vídeo más corto.",
+      "unreadable": "No pudimos leer una de las fotos. Elige otra.",
+      "unreadableVideo": "No pudimos leer el vídeo. Elige otro.",
+      "rateLimited": "Has subido muchas fotos seguidas. Espera un minuto y vuelve a intentarlo.",
+      "forbidden": "No puedes añadir recuerdos a este viaje.",
+      "failed": "No hemos podido guardar el recuerdo. Revisa la conexión y vuelve a intentarlo.",
+      "partial": "Se han guardado {{done}} de {{count}} fotos.",
+      "partialRetry": "Pulsa de nuevo para subir las demás.",
+      "partialTooLarge": "Una de las demás pesa demasiado. Elige otras fotos y vuelve a guardar.",
+      "partialRateLimited": "Has subido muchas fotos seguidas. Espera un minuto y pulsa de nuevo para subir las demás."
     }
   },
   "sinconexion": {
@@ -1335,5 +1414,784 @@
       "expenses": "Los gastos que añadas se sincronizarán al volver."
     },
     "retry": "Reintentar"
+  },
+  "planes": {
+    "categories": {
+      "escapadas": "Escapadas",
+      "gastronomia": "Gastronomía",
+      "naturaleza": "Naturaleza",
+      "cultura": "Cultura",
+      "a-pie": "A pie",
+      "familia": "Con niños"
+    },
+    "card": {
+      "days_one": "{{count}} día",
+      "days_other": "{{count}} días",
+      "travelers_one": "{{count}} viajero",
+      "travelers_other": "{{count}} viajeros",
+      "label": "{{title}}, {{days}}"
+    },
+    "discover": {
+      "search": "¿A dónde vas?",
+      "searchLabel": "Buscar destino",
+      "all": "Todos",
+      "featured": "Planes destacados",
+      "rows": {
+        "escapadas": "Escapadas de fin de semana",
+        "gastronomia": "Gastronomía",
+        "naturaleza": "Naturaleza",
+        "cultura": "Cultura",
+        "a-pie": "A pie",
+        "familia": "Con niños"
+      },
+      "empty": "Aún no hay planes en esta categoría.",
+      "error": "No hemos podido cargar los planes.",
+      "needsNetworkTitle": "Descubrir necesita conexión",
+      "needsNetworkBody": "Conéctate para ver los planes."
+    },
+    "search": {
+      "inputLabel": "Buscar destino",
+      "filters": "Filtros",
+      "count_one": "{{count}} plan",
+      "count_other": "{{count}} planes",
+      "loadMore": "Ver más planes",
+      "error": "No hemos podido buscar planes.",
+      "needsNetworkTitle": "Buscar necesita conexión",
+      "needsNetworkBody": "Conéctate para buscar planes.",
+      "noResultsTitle": "No hay planes para «{{query}}»",
+      "noResultsTitleFilters": "No hay planes con estos filtros",
+      "noResultsBody": "Prueba con otro destino o quita algún filtro. También puedes crear tu propio itinerario.",
+      "clearFilters": "Quitar filtros",
+      "createOwn": "Crear mi propio itinerario",
+      "offlineTipTitle": "¿Sin conexión en el viaje?",
+      "offlineTipBody": "Tus planes y reservas guardados se pueden ver sin internet."
+    },
+    "filters": {
+      "title": "Filtros",
+      "close": "Cerrar filtros",
+      "clearAll": "Borrar todo",
+      "duration": "Duración",
+      "durations": {
+        "1": "1 día",
+        "2": "2 días",
+        "3": "3 días",
+        "4+": "4 o más"
+      },
+      "style": "Estilo de viaje",
+      "show_one": "Ver {{count}} plan",
+      "show_other": "Ver {{count}} planes",
+      "showAny": "Ver los planes"
+    },
+    "guest": {
+      "discover": "Descubrir",
+      "enter": "Entrar"
+    },
+    "needAccount": {
+      "back": "Volver",
+      "actions": {
+        "guardar": {
+          "label": "Guardar",
+          "title": "Crea tu cuenta para guardarlo",
+          "body": "Leer los planes gratis es libre. Para guardarlos o usarlos en un viaje necesitas una cuenta."
+        },
+        "usar": {
+          "label": "Usar en un viaje",
+          "title": "Crea tu cuenta para usarlo en un viaje",
+          "body": "Leer los planes gratis es libre. Para guardarlos o usarlos en un viaje necesitas una cuenta."
+        },
+        "lugar": {
+          "label": "Guardar lugar",
+          "title": "Crea tu cuenta para guardar el lugar",
+          "body": "Leer los planes gratis es libre. Para guardar lugares y planes necesitas una cuenta."
+        },
+        "publicar": {
+          "label": "Publicar",
+          "title": "Crea tu cuenta para publicar",
+          "body": "Leer los planes gratis es libre. Para publicar un plan necesitas una cuenta."
+        }
+      },
+      "planBy": "Plan de {{name}}",
+      "createAccount": "Crear cuenta",
+      "haveAccount": "Ya tengo cuenta"
+    },
+    "plan": {
+      "back": "Volver",
+      "save": "Guardar plan",
+      "saveCta": "Guardar en mis planes",
+      "createToSave": "Crear cuenta para guardarlo",
+      "guestNotice": "Estás explorando sin cuenta. Puedes leer los planes gratis.",
+      "creator": "Creador",
+      "creatorTravelers": "Creador · {{travelers}}",
+      "starter": "Plan de partida",
+      "starterTravelers": "Plan de partida · {{travelers}}",
+      "days_one": "{{count}} día",
+      "days_other": "{{count}} días",
+      "stops_one": "{{count}} parada",
+      "stops_other": "{{count}} paradas",
+      "priceHint": "precio orientativo",
+      "paceHint": "ritmo",
+      "prices": {
+        "gratis": "Gratis",
+        "€": "€",
+        "€€": "€€",
+        "€€€": "€€€"
+      },
+      "paces": {
+        "tranquilo": "Tranquilo",
+        "medio": "Equilibrado",
+        "intenso": "Intenso"
+      },
+      "media": "Fotos y vídeos",
+      "seeAll": "Ver todo",
+      "more": "+{{count}}",
+      "withPhotos": "Ver con fotos",
+      "includes": "Qué incluye",
+      "include": {
+        "itinerary": "Itinerario completo con horarios y mapa",
+        "media": "Fotos y vídeos de quien lo hizo",
+        "trip": "Añádelo a uno de tus viajes"
+      },
+      "forWhom": "Para quién es",
+      "bestTime": "Mejor época",
+      "budget": "Presupuesto",
+      "budgetValue": "≈ {{amount}} € al día",
+      "tips": "Consejos",
+      "itinerary": "Itinerario",
+      "day": "Día {{day}} · {{title}}",
+      "gem": "Rincón",
+      "excursion": "Excursión a {{destination}}",
+      "excursionDetail": "{{minutes}} min {{mode}} por trayecto",
+      "excursionModes": {
+        "tren": "en tren",
+        "bus": "en autobús",
+        "barco": "en barco",
+        "metro": "en metro"
+      },
+      "hidden": "Su autor ha retirado este plan. Sigues viéndolo porque lo guardaste o lo hiciste tú.",
+      "needsNetworkTitle": "El plan necesita conexión",
+      "needsNetworkBody": "Conéctate para ver el plan.",
+      "notFoundTitle": "Este plan no está disponible",
+      "notFoundBody": "Puede que su autor lo haya retirado.",
+      "toDiscover": "Ver planes",
+      "openStop": "Abrir {{name}}",
+      "addToTrip": "Añadir a un viaje"
+    },
+    "stop": {
+      "back": "Volver",
+      "saveStop": "Guardar parada",
+      "position": "Día {{day}} · Parada {{index}} de {{total}}",
+      "mediaPill": "{{counts}}",
+      "tipFrom": "Consejo de {{name}}",
+      "whatToDo": "Qué hacer",
+      "howToGet": "Cómo llegar",
+      "from": "{{mode}} desde {{from}} · {{minutes}} min",
+      "neighborhood": "{{neighborhood}}",
+      "gem": "Rincón",
+      "travelModes": {
+        "a pie": "A pie",
+        "metro": "En metro",
+        "bus": "En autobús",
+        "tranvia": "En tranvía",
+        "tren": "En tren",
+        "taxi": "En taxi",
+        "barco": "En barco",
+        "bici": "En bici"
+      },
+      "addToDay": "Añadir a mi día",
+      "openInMaps": "Abrir en Mapas",
+      "openError": "No hemos podido abrir la app de mapas.",
+      "notFoundTitle": "Esta parada no existe",
+      "notFoundBody": "Puede que el autor la haya quitado del plan."
+    },
+    "gallery": {
+      "title": "Fotos y vídeos",
+      "subtitle": "{{counts}} de {{name}}, ordenados como el itinerario.",
+      "empty": "Este plan aún no tiene fotos ni vídeos.",
+      "back": "Volver",
+      "tabs": {
+        "day": "Por día",
+        "place": "Por lugar",
+        "videos": "Vídeos"
+      },
+      "other": "Otras fotos y vídeos",
+      "photos_one": "{{count}} foto",
+      "photos_other": "{{count}} fotos",
+      "videos_one": "{{count}} vídeo",
+      "videos_other": "{{count}} vídeos",
+      "and": "{{photos}} y {{videos}}",
+      "dot": "{{photos}} · {{videos}}",
+      "placePosition": "Día {{day}} · Parada {{index}} de {{total}}",
+      "placeCounts": "{{counts}} de {{name}}",
+      "viewOnMap": "Ver la parada en el mapa",
+      "openPlace": "Abrir el lugar {{name}}"
+    },
+    "viewer": {
+      "by": "Foto de {{name}}",
+      "byMonth": "Foto de {{name}} · {{month}}",
+      "videoBy": "Vídeo de {{name}}",
+      "videoByMonth": "Vídeo de {{name}} · {{month}}",
+      "position": "{{index}} / {{total}}",
+      "positionDay": "{{index}} / {{total}} · Día {{day}}",
+      "goneTitle": "Esta foto ya no está",
+      "goneBody": "Puede que el autor la haya quitado del plan.",
+      "toGallery": "Ver las fotos"
+    },
+    "withPhotos": {
+      "by": "Plan de {{name}}",
+      "compact": "Compacto",
+      "photos": "Con fotos",
+      "viewLabel": "Vista del itinerario",
+      "day": "Día {{day}}",
+      "travel": "{{minutes}} min {{mode}}",
+      "modes": {
+        "a pie": "a pie",
+        "metro": "en metro",
+        "bus": "en autobús",
+        "tranvia": "en tranvía",
+        "tren": "en tren",
+        "taxi": "en taxi",
+        "barco": "en barco",
+        "bici": "en bici"
+      },
+      "stops_one": "{{count}} parada",
+      "stops_other": "{{count}} paradas",
+      "openStop": "Abrir {{name}}",
+      "header": "{{stops}} · {{counts}}",
+      "back": "Volver"
+    },
+    "use": {
+      "label": "Añadir a un viaje",
+      "title": "Úsalo tal cual",
+      "subtitle_one": "«{{title}}» es gratis, así que no se ajusta a tus fechas. Lo añades como un día suelto del viaje.",
+      "subtitle_other": "«{{title}}» es gratis, así que no se ajusta a tus fechas. Lo añades como {{count}} días seguidos del viaje.",
+      "addTo": "Añadir a",
+      "newTrip": "Nuevo viaje a {{city}}",
+      "newTripBody": "Lo creamos con este plan",
+      "arrival": "Llegada",
+      "startOn": "Empieza el",
+      "day": "Día {{day}}",
+      "dayDate": "Día {{day}} · {{date}}",
+      "tooShort": "Este plan dura {{plan}} días y el viaje, {{trip}}: no cabe entero",
+      "otherDestination": "Este plan es de {{city}}: no encaja con ese destino",
+      "note": "Sin ajuste a fechas ni actualizaciones. Los precios son orientativos y no hay enlaces de reserva.",
+      "submit": "Añadir al viaje",
+      "doesNotFit": "El plan ya no cabe desde ese día. Elige otro.",
+      "error": "No hemos podido añadirlo. Inténtalo de nuevo.",
+      "gone": "Ese viaje o ese plan ya no están disponibles, o ya no puedes cambiarlos. Revisa la lista."
+    },
+    "addToDay": {
+      "title": "Añadir a mi día",
+      "close": "Cerrar",
+      "day": "Día",
+      "submit": "Añadir",
+      "noTrips": "Todavía no tienes un viaje donde añadirla.",
+      "createTrip": "Crear un viaje",
+      "loading": "Cargando tus viajes…",
+      "loadError": "No hemos podido cargar tus viajes.",
+      "error": "No hemos podido añadirlo. Inténtalo de nuevo."
+    },
+    "publish": {
+      "continue": "Continuar",
+      "toMyPlans": "Ver mis planes",
+      "notFoundTitle": "Este borrador no está disponible",
+      "notFoundBody": "Puede que ya se haya enviado o eliminado.",
+      "status": {
+        "draft": "Borrador",
+        "in_review": "En revisión",
+        "published": "Publicado",
+        "rejected": "Rechazado",
+        "hidden": "Oculto"
+      },
+      "errors": {
+        "inReview": "El plan está en revisión y no se puede cambiar.",
+        "offline": "Sin conexión. No se ha guardado.",
+        "save": "No se ha podido guardar. Vuelve a intentarlo.",
+        "notOrganizer": "Ya no organizas el viaje de este plan: no se pueden publicar sus fotos y vídeos nuevos. Las que el plan ya tenía, sí.",
+        "tripGone": "El viaje de este plan ya no existe: no se pueden publicar sus fotos y vídeos nuevos. Las que el plan ya tenía, sí.",
+        "originalBlurred_one": "En {{stops}} hay una foto que ya está difuminada en el plan: publica la difuminada, quítala o márcala como publicada con permiso.",
+        "originalBlurred_other": "En {{stops}} hay fotos que ya están difuminadas en el plan: publica las difuminadas, quítalas o márcalas como publicadas con permiso."
+      },
+      "trip": {
+        "step": "Paso 1 de 4 · Elegir viaje",
+        "title": "Elige el viaje que quieres publicar",
+        "subtitle": "Usamos las paradas y ubicaciones de tu viaje para crear el borrador.",
+        "edit": "Editar el plan",
+        "empty": "Aún no tienes viajes con paradas que puedas publicar. Solo se publica un viaje que organizas.",
+        "takenByOther": "Otra persona ya hizo un plan con este viaje.",
+        "oldTripTitle": "¿Un viaje de hace tiempo o que no está en la app?",
+        "oldTripBody": "Añádelo con fotos, reservas o a mano.",
+        "addTrip": "Añadir viaje",
+        "whatWeUse": "QUÉ USAREMOS",
+        "used": {
+          "media": "Fotos y vídeos",
+          "places": "Ubicaciones y horarios",
+          "expenses": "Gastos del viaje"
+        },
+        "privacy": "Nunca publicamos localizadores ni datos personales de tus reservas."
+      },
+      "details": {
+        "step": "Paso 2 de 4 · Detalles y precio",
+        "title": "Convierte tu viaje en un plan",
+        "subtitle": "Hemos preparado un borrador a partir de las paradas y ubicaciones de tu viaje. Tus fotos no se publican hasta que las elijas.",
+        "ready": "Borrador listo para revisar",
+        "draftStops": "{{stops}} en {{days}}",
+        "realTimes": "horarios reales",
+        "tripExpenses": "gastos del viaje",
+        "name": "Título del plan",
+        "price": "Precio",
+        "freeTitle": "Los planes gratis no generan ingresos.",
+        "freeBody": "Ganas visibilidad, y los viajeros pueden guardarlos sin cuenta de pago. Sin enlaces de reserva ni precios reales, y sin ajuste a fechas.",
+        "showBudget": "Mostrar mi gasto real como presupuesto",
+        "budgetValue": "≈ {{amount}} € por persona y día",
+        "noExpenses": "No hay gastos apuntados en el viaje para calcularlo.",
+        "summary": "Resumen",
+        "summaryHelp": "Entre 20 y 600 caracteres.",
+        "categories": "Categorías",
+        "pace": "Ritmo",
+        "tips": "Consejos generales",
+        "tipsHelp": "Para enviar el plan hacen falta entre {{min}} y {{max}}.",
+        "tip": "Consejo {{number}}",
+        "removeTip": "Quitar consejo {{number}}",
+        "addTip": "Añadir consejo",
+        "missing": {
+          "title": "Escribe un título de al menos 4 caracteres.",
+          "summary": "Escribe un resumen de al menos 20 caracteres.",
+          "categories": "Elige al menos una categoría.",
+          "tips": "Añade al menos 3 consejos generales."
+        }
+      },
+      "stops": {
+        "step": "Paso 3 de 4 · Paradas y consejos",
+        "title": "Revisa tus paradas",
+        "subtitle": "Ordénalas, añade tu consejo y comprueba lo que se publica.",
+        "tipsAdded": "Consejos añadidos",
+        "of": "{{done}} de {{total}}",
+        "day": "Día {{day}}",
+        "tipDone": "Consejo añadido",
+        "tipMissing": "Falta tu consejo",
+        "missing": "Falta {{what}}",
+        "missingTime": "la hora",
+        "missingPrice": "el nivel de precio",
+        "and": "y",
+        "edit": "Editar",
+        "editStop": "Editar {{name}}",
+        "reorder": "Reordenar {{name}}",
+        "reload": "Volver a cargar desde el viaje",
+        "empty": "No quedan paradas. Vuelve a cargarlas desde el viaje.",
+        "editorLabel": "Parada",
+        "time": "Hora",
+        "badTime": "Escribe la hora como 09:30.",
+        "kind": "Tipo",
+        "neighborhood": "Barrio",
+        "priceLevel": "Nivel de precio",
+        "whatToDo": "Qué hacer",
+        "tip": "Tu consejo",
+        "remove": "Quitar parada",
+        "saveStop": "Guardar parada",
+        "noName": "Falta el nombre: quítala o vuelve a cargar desde el viaje",
+        "noLocation": "Falta la ubicación: quítala o vuelve a cargar desde el viaje",
+        "reloadTitle": "¿Volver a cargar desde el viaje?",
+        "reloadBody": "Se rehacen las paradas con las de tu viaje de ahora: perderás el orden, las paradas que quitaste, las horas que cambiaste, los títulos de los días y las excursiones. Se conservan los textos de las paradas que sigan.",
+        "reloadConfirm": "Sí, volver a cargar",
+        "removeTitle": "¿Quitar esta parada?",
+        "removeBody": "Para recuperarla tendrás que volver a cargar desde el viaje.",
+        "removeConfirm": "Sí, quitarla"
+      },
+      "review": {
+        "step": "Paso 4 de 4 · Revisar y publicar",
+        "title": "Así lo verán los viajeros",
+        "subtitle": "Revisa la vista previa y publica cuando estés listo.",
+        "you": "Tú",
+        "summary": "{{stops}} en {{days}} con horarios",
+        "free": "Plan gratis",
+        "withoutTip_one": "{{count}} parada sin consejo: puedes añadirlo después",
+        "withoutTip_other": "{{count}} paradas sin consejo: puedes añadirlos después",
+        "checkbox": "Confirmo que he estado en estos lugares y que las fotos son mías o de mi grupo de viaje, con su permiso.",
+        "submit": "Publicar plan",
+        "keepDraft": "Guardar como borrador",
+        "missingTitle": "Antes de enviarlo falta:",
+        "field": {
+          "title": "El título (mínimo 4 caracteres)",
+          "summary": "El resumen (mínimo 20 caracteres)",
+          "categories": "Al menos una categoría",
+          "tips": "Al menos 3 consejos generales",
+          "stops": "Al menos una parada",
+          "confirmed": "Marcar la casilla"
+        },
+        "stopField": {
+          "name": "el nombre",
+          "time": "la hora",
+          "coordinates": "la ubicación",
+          "priceLevel": "el nivel de precio"
+        },
+        "emptyDay": "El día {{day}} no tiene paradas",
+        "fixDetails": "Completar los detalles",
+        "fixStops": "Completar las paradas",
+        "mediaMissing_one": "Una foto o vídeo que habías elegido ya no está en el viaje.",
+        "mediaMissing_other": "{{count}} fotos o vídeos que habías elegido ya no están en el viaje.",
+        "dropMedia": "Quitarlas y publicar",
+        "rules": "Normas de la comunidad",
+        "dropTripMedia": "Quitar las nuevas y publicar"
+      },
+      "sent": {
+        "label": "Listo",
+        "title": "Plan enviado a revisión",
+        "body": "Revisaremos «{{title}}» y te avisaremos del resultado.",
+        "bodyNoTitle": "Revisaremos tu plan y te avisaremos del resultado.",
+        "toMyPlans": "Ver mis planes"
+      },
+      "mine": {
+        "label": "Mis planes publicados",
+        "create": "Crear un plan nuevo",
+        "empty": "Aún no has creado ningún plan."
+      },
+      "cancel": "Cancelar",
+      "media": {
+        "place": "Día {{day}} · Parada {{number}}",
+        "albumHint": "Toca una foto para cambiarla de sitio. La primera es la portada.",
+        "cover": "Portada",
+        "coverOf": "{{name}}, portada",
+        "photo": "Foto {{number}}",
+        "video": "Vídeo {{number}}",
+        "moveHint": "Toca otra para ponerla en su sitio",
+        "removePhoto": "Quitar la foto {{number}}",
+        "removeVideo": "Quitar el vídeo {{number}}",
+        "add": "Añadir",
+        "addPhotos": "Añadir fotos",
+        "addVideo": "Añadir vídeo",
+        "limits": "Hasta 12 fotos y 1 vídeo de 30 s por parada. Solo se publica lo que eliges: tus demás fotos siguen privadas.",
+        "saveAlbum": "Guardar álbum",
+        "preparingVideo": "Preparando el vídeo…",
+        "uploading": "Subiendo fotos…",
+        "stopChanged": "Esta parada ha cambiado en el viaje. Para añadir desde la galería, vuelve a cargar las paradas en el paso 3.",
+        "videoTooLong": "El vídeo dura más de 30 segundos. Elige uno más corto.",
+        "videoTooLarge": "El vídeo pesa más de 50 MB. Elige uno más corto o grábalo con menos calidad.",
+        "videoUnreadable": "No se ha podido leer el vídeo. Prueba con otro.",
+        "uploadTooLarge": "Pesa demasiado y no se ha subido.",
+        "uploadFailed": "No se ha podido subir. Vuelve a intentarlo.",
+        "rateLimited": "Demasiadas subidas seguidas. Espera un minuto.",
+        "maxPhotos": "Hasta 12 fotos por parada.",
+        "maxVideos": "Solo 1 vídeo por parada.",
+        "chooseTitle": "Elige qué se publica",
+        "chooseSubtitle": "Tus fotos son privadas. Solo se publican las que marques aquí.",
+        "filters": {
+          "all": "Todas",
+          "chosen": "Elegidas · {{total}}",
+          "unchosen": "Sin elegir",
+          "people": "Personas · {{total}}"
+        },
+        "peopleWarning_one": "{{count}} foto elegida tiene personas.",
+        "peopleWarning_other": "{{count}} fotos elegidas tienen personas.",
+        "peopleWarningBody": "Difuminamos las caras o puedes quitarla.",
+        "review": "Revisar",
+        "empty": "No hay fotos del viaje en esta parada. Añádelas desde el álbum de la parada.",
+        "markPhoto": "Marcar personas en la foto {{number}}",
+        "markVideo": "Marcar personas en el vídeo {{number}}",
+        "people": "Personas",
+        "privacy": "Quitamos la ubicación exacta y los datos de cada foto antes de publicarla.",
+        "publish_one": "Publicar {{count}} foto",
+        "publish_other": "Publicar {{count}} fotos",
+        "publishWithVideo_one": "Publicar {{count}} foto y 1 vídeo",
+        "publishWithVideo_other": "Publicar {{count}} fotos y 1 vídeo",
+        "withPeople": "Foto con personas",
+        "videoWithPeople": "Vídeo con personas",
+        "thereAre": "Hay personas en esta foto",
+        "thereAreVideo": "Hay personas en este vídeo",
+        "notAccepted": "Quienes salen no han aceptado que se publique. Elige qué hacemos.",
+        "blur": "Difuminar caras",
+        "blurHint": "Recomendado. La foto se publica con las caras borrosas.",
+        "dropPhoto": "No publicar esta foto",
+        "dropVideo": "No publicar este vídeo",
+        "dropHint": "Se queda solo en tu viaje.",
+        "permissionPhoto": "Publicar tal cual: tengo permiso de las personas que salen",
+        "permissionVideo": "Tengo permiso de las personas que salen",
+        "save": "Guardar",
+        "blurHow": "Toca o arrastra sobre lo que quieras difuminar.",
+        "blurArea": "Foto para difuminar",
+        "brush": {
+          "small": "Pequeño",
+          "medium": "Mediano",
+          "large": "Grande"
+        },
+        "undo": "Deshacer",
+        "preview": "Vista previa",
+        "keepBlurring": "Seguir difuminando",
+        "alreadyBlurred": "Ya difuminada",
+        "videoRetry": "Reintentar el vídeo",
+        "blurFailed": "No se ha podido difuminar la foto. Vuelve a intentarlo.",
+        "stopPhotos": "Fotos y vídeo · {{total}}",
+        "stopPhotosOf": "Fotos y vídeo de {{name}}",
+        "noTrip": "Sin el viaje de este plan solo están las fotos y vídeos que el plan ya tenía: no se pueden añadir nuevos."
+      }
+    },
+    "mine": {
+      "title": "Tus planes",
+      "subtitle": "Aquí ves en qué estado está cada uno.",
+      "badgeFix": "Revisar",
+      "toFix_one": "Hay que corregir {{count}} cosa",
+      "toFix_other": "Hay que corregir {{count}} cosas",
+      "hidden": "Lo despublicaste",
+      "hiddenOn": "Lo despublicaste el {{date}}",
+      "versionInReview": "Versión nueva en revisión",
+      "versionDraft": "Versión nueva sin terminar · paso {{step}} de 4",
+      "unfinished": "Sin terminar · paso {{step}} de 4",
+      "waiting": "Esperando la revisión",
+      "hiddenNote": "Un plan oculto no sale en Descubrir ni en Buscar, pero quien lo guardó sigue viéndolo.",
+      "deleteDraft": "Eliminar el borrador {{title}}",
+      "delete": "Eliminar plan",
+      "deleteTitle": "¿Eliminar este plan?",
+      "deleteBody": "Se borra el plan con sus fotos. Tu viaje no cambia.",
+      "deleteConfirm": "Eliminar",
+      "errorOffline": "Sin conexión. No se ha hecho.",
+      "errorAction": "No se ha podido hacer. Vuelve a intentarlo.",
+      "notFoundTitle": "Este plan no está disponible",
+      "notFoundBody": "Puede que lo hayas eliminado.",
+      "photo": "Foto {{number}}",
+      "rejected": {
+        "label": "Plan rechazado",
+        "today": "Revisado hoy",
+        "on": "Revisado el {{date}}",
+        "heading": "Qué hay que corregir",
+        "note": "Nota de la revisión",
+        "after": "Cuando lo corrijas, lo volvemos a revisar.",
+        "stillPublished": "La versión publicada sigue a la vista.",
+        "rules": "Ver las normas de la comunidad",
+        "fix": "Corregir y reenviar"
+      },
+      "reasons": {
+        "missing_prices": {
+          "title": "Faltan precios",
+          "body": "Los viajeros necesitan saber cuánto cuesta cada cosa.",
+          "counted_one": "en {{count}} parada. Los viajeros necesitan saber cuánto cuesta cada cosa.",
+          "counted_other": "en {{count}} paradas. Los viajeros necesitan saber cuánto cuesta cada cosa."
+        },
+        "photos_not_own": {
+          "title": "Hay fotos que no parecen tuyas.",
+          "counted_one": "Hay {{count}} foto que no parece tuya.",
+          "counted_other": "Hay {{count}} fotos que no parecen tuyas.",
+          "body": "Sube fotos que hayas hecho tú."
+        },
+        "personal_data": {
+          "title": "Hay datos personales.",
+          "body": "Quita nombres, teléfonos o caras de otras personas."
+        },
+        "copied_content": {
+          "title": "Parece contenido copiado.",
+          "body": "Cuéntalo con tus palabras."
+        },
+        "offensive": {
+          "title": "Hay contenido ofensivo.",
+          "body": "Cámbialo antes de reenviarlo."
+        },
+        "other": {
+          "title": "Hay otra cosa que corregir.",
+          "body": "Mira la nota de la revisión."
+        }
+      },
+      "fix": {
+        "label": "Corregir",
+        "title": "Corregir «{{title}}»",
+        "subtitle_one": "Arregla esta cosa y lo volvemos a revisar.",
+        "subtitle_other": "Arregla estas {{count}} cosas y lo volvemos a revisar.",
+        "resend": "Reenviar a revisión",
+        "correct": "Corregir",
+        "correctStop": "Corregir {{name}}",
+        "change": "Cambiar",
+        "changePhoto": "Cambiar {{name}}",
+        "changeHint": "Cámbiala por una tuya",
+        "checkPhotos": "Revisar las fotos",
+        "checkTexts": "Revisar los textos",
+        "nothingTitle": "No hay nada que corregir",
+        "nothingBody": "Este plan ya no está rechazado.",
+        "sections": {
+          "missing_prices": "Precios que faltan",
+          "photos_not_own": "Fotos que no parecen tuyas",
+          "personal_data": "Datos personales",
+          "copied_content": "Contenido copiado",
+          "offensive": "Contenido ofensivo",
+          "other": "Otra cosa"
+        }
+      },
+      "version": {
+        "staysHidden": "El plan seguirá oculto aunque aprobemos la versión nueva.",
+        "waitingHidden": "La versión {{version}} está en revisión. El plan seguirá oculto cuando la aprobemos.",
+        "label": "{{title}} · versión {{version}}",
+        "title": "Revisar plan",
+        "stays": "La versión publicada sigue a la vista hasta que aprobemos la nueva.",
+        "waiting": "La versión {{version}} está en revisión. La publicada sigue a la vista hasta que la aprobemos.",
+        "inReview": "Estamos revisando este plan.",
+        "unfinished": "Este plan aún no está terminado.",
+        "resume": "Seguir con el borrador",
+        "stops": "Paradas",
+        "stop": "{{name}} · día {{day}}",
+        "loading": "Cargando las paradas…",
+        "stopsError": "No se han podido cargar las paradas.",
+        "publish": "Publicar versión {{version}}",
+        "details": "Editar los detalles",
+        "see": "Ver el plan",
+        "hide": "Ocultar",
+        "show": "Mostrar"
+      },
+      "rules": {
+        "label": "Normas",
+        "title": "Normas de la comunidad",
+        "subtitle": "Para que los planes sean de fiar, pedimos esto a todos los creadores.",
+        "ok": "Entendido",
+        "items": {
+          "own": {
+            "strong": "Solo planes que hayas hecho tú.",
+            "rest": " Nada copiado de otras webs ni de otros creadores."
+          },
+          "photos": {
+            "strong": "Fotos propias",
+            "rest": " o con permiso para usarlas."
+          },
+          "prices": {
+            "strong": "Precios y horarios reales",
+            "rest": ", revisados al publicar."
+          },
+          "personal": {
+            "strong": "Sin datos personales",
+            "rest": " de otras personas, ni contenido ofensivo."
+          },
+          "affiliate": {
+            "strong": "Enlaces de afiliados avisados",
+            "rest": " como tales."
+          }
+        },
+        "otherwise": "Si no se cumplen",
+        "consequences": "Podemos pedirte cambios, ocultar el plan o cerrar la cuenta si se repite. Siempre te lo explicamos."
+      }
+    },
+    "review": {
+      "label": "Revisión",
+      "title": "Revisar planes",
+      "subtitle": "Los planes enviados, el más antiguo primero.",
+      "empty": "No hay planes por revisar.",
+      "open": "Revisar «{{title}}»",
+      "newVersion": "Versión nueva",
+      "noAccessTitle": "Esta página no existe",
+      "noAccessBody": "No hay nada que ver aquí.",
+      "toProfile": "Ir a Perfil",
+      "notFoundBody": "Puede que ya se haya revisado.",
+      "toQueue": "Volver a la cola",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "rejectTitle": "Qué hay que corregir",
+      "close": "Cerrar",
+      "photosNotTheirs": "Fotos que no parecen suyas",
+      "stops": "Paradas afectadas",
+      "photos": "Fotos afectadas",
+      "video": "Vídeo {{number}}",
+      "note": "Nota para el autor",
+      "confirmReject": "Rechazar plan",
+      "gone": "Este plan ya no está en revisión.",
+      "notPublished": "Este plan ya no está publicado.",
+      "feature": "Destacar",
+      "unfeature": "Quitar de destacados",
+      "marks": {
+        "permission": "Con permiso",
+        "blurred": "Difuminada"
+      }
+    }
+  },
+  "guardados": {
+    "title": "Guardados",
+    "back": "Volver",
+    "tabs": {
+      "plans": "Planes",
+      "places": "Lugares",
+      "lists": "Listas"
+    },
+    "planCount_one": "{{count}} plan guardado",
+    "planCount_other": "{{count}} planes guardados",
+    "unsavePlan": "Quitar {{title}} de guardados",
+    "unsavePlace": "Quitar {{name}} de guardados",
+    "unsaveError": "No hemos podido quitarlo de guardados. Inténtalo de nuevo.",
+    "listCount": {
+      "items_one": "{{count}} elemento",
+      "items_other": "{{count}} elementos",
+      "empty": "Vacía",
+      "group": "{{detail}} · De grupo"
+    },
+    "newList": "Nueva lista",
+    "empty": {
+      "plansTitle": "Aún no has guardado planes",
+      "plansBody": "Guarda un plan desde Descubrir y lo tendrás aquí, también sin conexión.",
+      "placesTitle": "Aún no has guardado lugares",
+      "placesBody": "Guarda una parada de un plan y la tendrás aquí.",
+      "listsTitle": "Aún no tienes listas",
+      "listsBody": "Ordena tus planes y lugares en listas, solo para ti o para tu grupo de viaje.",
+      "discover": "Ir a Descubrir"
+    },
+    "error": "No hemos podido cargar tus guardados.",
+    "retry": "Reintentar",
+    "added": {
+      "plan": {
+        "title": "Plan guardado",
+        "body": "«{{title}}» ya está en Mis planes. Puedes usarlo sin conexión cuando quieras.",
+        "see": "Ver en Mis planes"
+      },
+      "place": {
+        "title": "Lugar guardado",
+        "body": "«{{name}}» ya está en tus lugares guardados.",
+        "see": "Ver en Guardados"
+      },
+      "keepExploring": "Seguir explorando",
+      "back": "Volver",
+      "saving": "Guardando…",
+      "errorTitle": "No hemos podido guardarlo",
+      "errorBody": "Inténtalo de nuevo en unos segundos.",
+      "retry": "Reintentar",
+      "notFoundTitle": "Este plan ya no está",
+      "notFoundBody": "Puede que su autor lo haya retirado.",
+      "thisPlan": "Este plan"
+    },
+    "newListScreen": {
+      "crumb": "Guardados",
+      "back": "Volver",
+      "title": "Nueva lista",
+      "name": "Nombre",
+      "visibility": "Quién la ve",
+      "private": {
+        "label": "Solo yo",
+        "hint": "Nadie más la verá"
+      },
+      "trip": {
+        "label": "Con mi grupo de viaje",
+        "hint": "Podrán añadir planes y lugares"
+      },
+      "pickTrip": "Elige el viaje",
+      "noTrips": "Aún no tienes viajes para compartir una lista.",
+      "tripsError": "No hemos podido cargar tus viajes.",
+      "create": "Crear lista",
+      "error": "No hemos podido crear la lista. Inténtalo de nuevo.",
+      "tripNotFound": "No puedes compartir una lista con ese viaje."
+    },
+    "list": {
+      "back": "Volver",
+      "group": "Lista de grupo",
+      "private": "Solo yo",
+      "empty": "Esta lista está vacía.",
+      "emptyHint": "Añade planes o lugares que hayas guardado.",
+      "add": "Añadir",
+      "adding": "Añade a «{{name}}»",
+      "nothingToAdd": "No tienes nada más guardado para añadir.",
+      "done": "Hecho",
+      "remove": "Quitar {{name}} de la lista",
+      "delete": "Eliminar lista",
+      "deleteTitle": "¿Eliminar la lista?",
+      "deleteBody": "Se borra la lista, no los planes ni los lugares guardados.",
+      "deleteConfirm": "Eliminar",
+      "cancel": "Cancelar",
+      "deleteForbidden": "Solo quien creó la lista puede eliminarla.",
+      "error": "No hemos podido hacerlo. Inténtalo de nuevo.",
+      "notFoundTitle": "Esta lista ya no está",
+      "notFoundBody": "Puede que se haya eliminado o que ya no la veas.",
+      "toGuardados": "Volver a Guardados",
+      "loadError": "No hemos podido cargar la lista.",
+      "addOne": "Añadir {{name}}"
+    },
+    "unsaveShort": "Quitar de guardados"
   }
 }

@@ -1,3 +1,4 @@
+import { convert, crossRate, daysBetween, DomainError, MINOR_UNITS } from "@app/shared";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
 import {
@@ -13,17 +14,23 @@ import {
   type TravelTimeEstimator,
 } from "./modules/lugares/index.js";
 import {
+  addStopsFromPlan,
+  createTripFromPlan,
+  daysInTrip,
+  loadTrip,
   registerViajesRoutes,
   type TripExpenses,
   type TripRepository,
 } from "./modules/viajes/index.js";
 import {
   createTripMembership,
+  ANONYMOUS_MEMBER_NAME,
   newInvitationToken,
   registerGrupoRoutes,
   type GroupRepository,
 } from "./modules/grupo/index.js";
 import {
+  createTripBudget,
   createTripExpenses,
   registerGastosRoutes,
   type ExchangeRates,
@@ -39,10 +46,34 @@ import {
 } from "./modules/cartera/index.js";
 import {
   createMediosCleanup,
+  createPlanMediaStore,
+  createTripMediaSource,
   registerMediosRoutes,
   type PhotoRepository,
   type PhotoTripMembers,
+  type MemoryRepository,
+  type PlanMediaRepository,
+  type VideoRepository,
 } from "./modules/medios/index.js";
+import {
+  getPublicPlan,
+  registerPlanesRoutes,
+  type PublicPlanDeps,
+  type PlanRepository,
+  type SavedPlans,
+  type SearchIndex,
+  type StopToCopy,
+  type TripBudget,
+  type TripSource,
+  type TripTarget,
+} from "./modules/planes/index.js";
+import {
+  createSavedPlans,
+  registerGuardadosRoutes,
+  type PlanSource,
+  type SavedRepository,
+  type TripMembers as SavedTripMembers,
+} from "./modules/guardados/index.js";
 import {
   registerNotificacionesRoutes,
   type NotificationRepository,
@@ -55,7 +86,8 @@ import { uuidv7 } from "./platform/uuid.js";
 import type { Config } from "./platform/config.js";
 import { notFound, onError } from "./platform/errors.js";
 import type { EventBus } from "./platform/events.js";
-import type { FileStorage } from "./platform/file-storage.js";
+import type { FileStorage, PendingDeletions } from "./platform/file-storage.js";
+import { withDeleteRetry } from "./platform/retrying-file-storage.js";
 import type { RateLimiter } from "./platform/rate-limit.js";
 import { defaultHook } from "./platform/validation.js";
 import type { ErrorReporter, Logger } from "./platform/observability.js";
@@ -83,8 +115,18 @@ export type AppDeps = {
   receiptOcr: ReceiptOcr;
   /** Ficheros de reservas y fotos (R2). */
   fileStorage: FileStorage;
+  /** Claves de R2 cuyo borrado falló, para barrerlas en el siguiente borrado. */
+  pendingDeletions?: PendingDeletions;
   bookingRepository: BookingRepository;
   photoRepository: PhotoRepository;
+  videoRepository: VideoRepository;
+  memoryRepository: MemoryRepository;
+  planMediaRepository: PlanMediaRepository;
+  planRepository: PlanRepository;
+  searchIndex: SearchIndex;
+  savedRepository: SavedRepository;
+  /** Solo lo sustituyen los tests de `planes`; por defecto, lo implementa `guardados`. */
+  savedPlans?: SavedPlans;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
   tripExpenses?: TripExpenses;
   /** Reloj en ms; solo lo sustituyen los tests. */
@@ -175,13 +217,16 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     newId,
     now,
   });
-  const carteraCleanup = createCarteraCleanup({
-    repo: deps.bookingRepository,
-    storage: deps.fileStorage,
+  // Los borrados de ficheros aguantan un fallo pasajero de R2 (3 intentos y, si no, se apuntan).
+  const storage = withDeleteRetry(deps.fileStorage, {
+    ...(deps.pendingDeletions ? { pending: deps.pendingDeletions } : {}),
   });
+  const carteraCleanup = createCarteraCleanup({ repo: deps.bookingRepository, storage });
   const mediosCleanup = createMediosCleanup({
     repo: deps.photoRepository,
-    storage: deps.fileStorage,
+    videos: deps.videoRepository,
+    memories: deps.memoryRepository,
+    storage,
   });
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
@@ -210,10 +255,12 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     deleteTrip: async (tripId) => {
       await deps.tripRepository.delete(tripId);
       // Un viaje que se borra al borrar una cuenta no pasa por `TripDeleted`: sus gastos, su
-      // Cartera y sus fotos (filas y ficheros), aquí.
+      // Cartera, sus fotos y vídeos (filas y ficheros), sus recuerdos y las listas de grupo, aquí.
       await deps.expenseRepository.deleteTripData(tripId);
       await carteraCleanup.deleteTripData(tripId);
       await mediosCleanup.deleteTripData(tripId);
+      // Las listas de grupo de ese viaje pasan a ser «Solo yo» de quien las creó.
+      await deps.savedRepository.convertTripLists(tripId);
     },
     ownedTripIds: (profileId) => deps.tripRepository.listIdsByOwner(profileId),
     rateLimiter: deps.rateLimiter,
@@ -275,7 +322,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   registerCarteraRoutes(app, {
     repo: deps.bookingRepository,
     members: tripMembers,
-    storage: deps.fileStorage,
+    storage,
     cleanup: carteraCleanup,
     events: deps.events,
     dataExport,
@@ -298,13 +345,276 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   // Después de `viajes`: sus rutas cuelgan de su middleware de sesión y perfil.
   registerMediosRoutes(app, {
     repo: deps.photoRepository,
+    videos: deps.videoRepository,
+    memories: deps.memoryRepository,
+    planMedia: deps.planMediaRepository,
     members: photoTripMembers,
-    storage: deps.fileStorage,
+    storage,
     cleanup: mediosCleanup,
     events: deps.events,
     dataExport,
     logger: deps.logger,
+    errorReporter: deps.errorReporter,
     rateLimiter: deps.rateLimiter,
+    newId,
+    now,
+  });
+  // `planes` lee los ficheros de los planes y los nombres de los autores por puertos; nunca importa
+  // `medios` ni `perfil`. La lectura pública no pasa por el middleware de `/v1/viajes/*`.
+  const planMediaDeps = {
+    repo: deps.photoRepository,
+    videos: deps.videoRepository,
+    memories: deps.memoryRepository,
+    planMedia: deps.planMediaRepository,
+    members: photoTripMembers,
+    storage,
+    errorReporter: deps.errorReporter,
+    newId,
+    now,
+  };
+  const planMediaStore = createPlanMediaStore(planMediaDeps);
+  // `planes` lee el itinerario de un viaje mío por este puerto; nunca importa `viajes` ni `grupo`.
+  // Del viaje solo sale lo que el plan copia: nada de notas, reservas, gastos ni nombres del grupo.
+  const tripSource: TripSource = {
+    async readForPlan(profileId, tripId) {
+      const role = await membership.roleOf(tripId, profileId);
+      if (!role) throw new DomainError("NOT_FOUND", "No encontrado", 404);
+      if (role !== "organizer") throw new DomainError("FORBIDDEN", "Sin permiso", 403);
+      const trip = await deps.tripRepository.findById(tripId);
+      if (!trip) throw new DomainError("NOT_FOUND", "No encontrado", 404);
+      const stops = await deps.tripRepository.getStops(tripId);
+      // El coste estimado se da en euros; los tipos solo se piden si alguna parada es de otra moneda.
+      const needsRates = stops.some((s) => s.estimatedCost && s.estimatedCost.currency !== "EUR");
+      const rates = needsRates
+        ? await deps.exchangeRates.eurRatesOn(now().toISOString().slice(0, 10)).catch(() => null)
+        : null;
+      const toEur = (cost: (typeof stops)[number]["estimatedCost"]): number | null => {
+        if (!cost) return null;
+        if (cost.currency === "EUR") return cost.amountMinor / 100;
+        if (!rates) return null;
+        try {
+          const minor = convert(
+            cost.amountMinor,
+            cost.currency,
+            "EUR",
+            crossRate(rates.rates, cost.currency, "EUR"),
+          );
+          return minor / 10 ** MINOR_UNITS.EUR;
+        } catch (error) {
+          // Sin tipo para esa moneda el precio queda sin poner: lo decide el autor.
+          if (error instanceof DomainError && error.code === "RATES_UNAVAILABLE") return null;
+          throw error;
+        }
+      };
+      return {
+        trip: {
+          name: trip.name,
+          destinationName: trip.destination.name,
+          timeZone: trip.timeZone,
+          startDate: trip.startDate,
+          days: daysBetween(trip.startDate, trip.endDate) + 1,
+        },
+        stops: stops.map((s, i) => {
+          // El traslado se guarda en la parada de llegada; el plan lo quiere en la de salida.
+          const next = stops[i + 1];
+          const travel = next && next.dayNumber === s.dayNumber ? next.travelFromPrevious : null;
+          return {
+            id: s.id,
+            dayNumber: s.dayNumber,
+            position: s.position,
+            name: s.place.name,
+            lat: s.place.lat,
+            lng: s.place.lng,
+            startTime: s.startTime,
+            durationMinutes: s.durationMinutes,
+            travelToNext: travel ? { mode: "a pie", minutes: travel.minutes } : null,
+            estimatedCost: toEur(s.estimatedCost),
+          };
+        }),
+        role,
+      };
+    },
+  };
+  const tripBudget: TripBudget = createTripBudget({
+    repo: deps.expenseRepository,
+    participants: tripParticipants,
+    rates: deps.exchangeRates,
+    tripDays: async (tripId) => {
+      const trip = await deps.tripRepository.findById(tripId);
+      return trip ? daysBetween(trip.startDate, trip.endDate) + 1 : null;
+    },
+    now,
+  });
+  // `planes` mete un plan en un viaje por este puerto, con la API pública de `viajes`; nunca lee
+  // sus tablas. Las paradas se copian en una sola transacción de `viajes`.
+  const tripUseDeps = {
+    repo: deps.tripRepository,
+    membership,
+    expenses: deps.tripExpenses ?? createTripExpenses(deps.expenseRepository),
+    events: deps.events,
+    timeZones: deps.timeZones,
+    estimator: deps.travelEstimator,
+    now,
+  };
+  const toNewStops = (day: StopToCopy[]) => ({
+    stops: day.map((s) => ({
+      place: {
+        name: s.name,
+        address: s.address,
+        lat: s.lat,
+        lng: s.lng,
+        source: "search" as const,
+        ref: null,
+      },
+      startTime: s.startTime,
+      durationMinutes: s.durationMinutes,
+      notes: s.notes,
+      sourcePlan: { planId: s.source.planId, version: s.source.version, stopId: s.source.stopId },
+    })),
+  });
+  const editableTripOf = async (trip: {
+    id: string;
+    name: string;
+    startDate: string;
+    endDate: string;
+  }) => ({
+    tripId: trip.id,
+    name: trip.name,
+    days: daysInTrip(trip),
+    stops: (await deps.tripRepository.getStops(trip.id)).map((s) => ({
+      lat: s.place.lat,
+      lng: s.place.lng,
+    })),
+  });
+  const tripTarget: TripTarget = {
+    async editableTrips(profileId) {
+      const roles = await membership.rolesOf(profileId);
+      const editable = [...roles].filter(([, role]) => role === "organizer" || role === "traveler");
+      const trips = await deps.tripRepository.listByIds(editable.map(([id]) => id));
+      return Promise.all(trips.filter((t) => t.archivedAt === null).map(editableTripOf));
+    },
+    async getEditableTrip(profileId, tripId) {
+      const { trip } = await loadTrip(tripUseDeps, profileId, tripId, "editPlan");
+      return editableTripOf(trip);
+    },
+    addStops: (profileId, tripId, startDay, days, tripPlan) =>
+      addStopsFromPlan(tripUseDeps, profileId, tripId, startDay, days.map(toNewStops), tripPlan),
+    async createTrip(profileId, input) {
+      const currency = (await deps.profileRepository.findById(profileId))?.currency ?? "EUR";
+      return createTripFromPlan(tripUseDeps, profileId, {
+        name: input.name,
+        destination: {
+          name: input.destinationName,
+          address: null,
+          lat: input.lat,
+          lng: input.lng,
+          source: "search",
+          ref: null,
+        },
+        timeZone: input.timeZone,
+        currency,
+        startDate: input.startDate,
+        days: input.days.map(toNewStops),
+        plan: input.plan,
+      });
+    },
+  };
+  // `planes` pregunta a `guardados` si alguien guardó un plan, y `guardados` pide a `planes` la ficha
+  // de un plan: los dos por puertos, sin que un módulo importe al otro.
+  const savedPlans: SavedPlans =
+    deps.savedPlans ?? createSavedPlans({ repo: deps.savedRepository });
+  const authorNames = {
+    nameOf: async (profileId: string) =>
+      (await deps.profileRepository.findById(profileId))?.name ?? null,
+  };
+  registerPlanesRoutes(app, {
+    tripUse: tripTarget,
+    tripAuthors: {
+      anonymizePlanAuthor: (planIds) =>
+        deps.tripRepository.anonymizeSourcePlanAuthor(planIds, ANONYMOUS_MEMBER_NAME),
+    },
+    dataExport,
+    logger: deps.logger,
+    plans: deps.planRepository,
+    search: deps.searchIndex,
+    media: planMediaStore,
+    trips: tripSource,
+    budget: tripBudget,
+    tripMedia: createTripMediaSource(planMediaDeps),
+    errorReporter: deps.errorReporter,
+    events: deps.events,
+    newId,
+    now,
+    saved: savedPlans,
+    authors: authorNames,
+    rateLimiter: deps.rateLimiter,
+    auth: deps.auth,
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
+  });
+  const publicPlanDeps: PublicPlanDeps = {
+    plans: deps.planRepository,
+    search: deps.searchIndex,
+    media: planMediaStore,
+    saved: savedPlans,
+    authors: authorNames,
+  };
+  // `guardados` lee la ficha de un plan tal como la ve cada persona; nunca importa `planes`.
+  const planSource: PlanSource = {
+    async get(profileId, planId) {
+      try {
+        const plan = await getPublicPlan(publicPlanDeps, profileId, planId);
+        return {
+          summary: {
+            id: plan.id,
+            title: plan.title,
+            city: plan.city,
+            country: plan.country,
+            days: plan.days,
+            stops: plan.stops,
+            categories: plan.categories,
+            author: plan.author,
+            uses: plan.uses,
+            cover: plan.cover,
+            featured: plan.featured,
+          },
+          stops: plan.itinerary.flatMap((d) =>
+            d.stops.map((s) => ({
+              id: s.id,
+              originStopId: s.originStopId,
+              name: s.name,
+              kind: s.kind,
+              neighborhood: s.neighborhood,
+              lat: s.lat,
+              lng: s.lng,
+            })),
+          ),
+        };
+      } catch (error) {
+        if (error instanceof DomainError && error.status === 404) return null;
+        throw error;
+      }
+    },
+  };
+  // `guardados` pregunta por los miembros de un viaje por este puerto; nunca importa `grupo`.
+  const savedTripMembers: SavedTripMembers = {
+    isMember: async (tripId, profileId) => (await membership.roleOf(tripId, profileId)) !== null,
+    tripIdsOf: (profileId) => membership.tripIdsOf(profileId),
+  };
+  registerGuardadosRoutes(app, {
+    repo: deps.savedRepository,
+    members: savedTripMembers,
+    plans: planSource,
+    events: deps.events,
+    dataExport,
+    logger: deps.logger,
+    auth: deps.auth,
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
     newId,
     now,
   });

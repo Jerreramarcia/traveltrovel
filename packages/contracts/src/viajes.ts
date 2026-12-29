@@ -24,6 +24,10 @@ export const StopSchema = z
     place: PlaceSchema,
     ...StopFieldsSchema.shape,
     travelFromPrevious: z.union([TravelSchema, z.null()]),
+    // Parada copiada de un plan (solo lectura).
+    sourcePlan: z
+      .object({ planId: z.uuid(), version: z.number().int().min(1), stopId: z.uuid() })
+      .nullable(),
   })
   .openapi("Stop");
 export type Stop = z.infer<typeof StopSchema>;
@@ -54,9 +58,11 @@ export const TripDaySchema = z.object({
 });
 export type TripDay = z.infer<typeof TripDaySchema>;
 
-export const TripSchema = TripSummarySchema.extend({ days: z.array(TripDaySchema) }).openapi(
-  "Trip",
-);
+export const TripSchema = TripSummarySchema.extend({
+  days: z.array(TripDaySchema),
+  // Plan usado en el viaje (solo lectura).
+  plan: z.object({ planId: z.uuid(), title: z.string(), authorName: z.string() }).nullable(),
+}).openapi("Trip");
 export type Trip = z.infer<typeof TripSchema>;
 
 // La regla de los 90 días vive en el dominio de la API, no aquí.

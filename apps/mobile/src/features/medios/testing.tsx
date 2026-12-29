@@ -6,6 +6,8 @@ import { sessionFixture } from "../../lib/testing";
 import { SessionProvider } from "../identidad";
 import type { Stop, Trip } from "../viajes";
 import type { Photo } from "./api";
+import type { DiaryEntry } from "./memories";
+import type { TripVideo } from "./stopMedia";
 
 // Datos de los tests de Fotos: el viaje a Kioto del 14 al 17 de octubre de 2030, con Gion y el
 // mercado Nishiki el día 1 y Fushimi Inari el día 2. Requieren `jest.mock("../../lib/api")` y,
@@ -35,6 +37,7 @@ function stop(
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    sourcePlan: null,
   };
 }
 
@@ -59,6 +62,7 @@ export function tripFixture(overrides: Partial<Trip> = {}): Trip {
     stopCount: 3,
     myRole: "organizer",
     currency: "EUR",
+    plan: null,
     days: [
       {
         dayNumber: 1,
@@ -117,6 +121,66 @@ export function albumFixture(): Photo[] {
     at(13, { dayNumber: null, stopId: null, takenAt: "2030-10-20T12:00" }),
     at(14, { dayNumber: null, stopId: null, takenAt: null, uploadedBy: null }),
   ];
+}
+
+export function videoFixture(overrides: Partial<TripVideo> = {}): TripVideo {
+  return {
+    id: photoId(900),
+    tripId: TRIP_ID,
+    memoryId: null,
+    ready: true,
+    dayNumber: 2,
+    stopId: STOP_FUSHIMI,
+    takenAt: "2030-10-15T11:40",
+    durationSeconds: 24,
+    width: 1280,
+    height: 720,
+    uploadedBy: { name: "Ana" },
+    mine: false,
+    createdAt: "2030-10-20T10:00:00.000Z",
+    ...overrides,
+  };
+}
+
+/** Una entrada del diario con su recuerdo. */
+export function entryFixture({
+  id,
+  author = "Ana",
+  mine = false,
+  note = null,
+  dayNumber = 1,
+  stopId = STOP_GION,
+  visibility = "group",
+  media = [],
+}: {
+  id: string;
+  author?: string;
+  mine?: boolean;
+  note?: string | null;
+  dayNumber?: number;
+  stopId?: string | null;
+  visibility?: "group" | "private";
+  media?: DiaryEntry["media"];
+}): DiaryEntry {
+  const at = "2030-10-20T10:00:00.000Z";
+  return {
+    memory: {
+      id,
+      tripId: TRIP_ID,
+      note,
+      dayNumber,
+      stopId,
+      visibility,
+      author: { name: author },
+      mine,
+      createdAt: at,
+    },
+    author: { name: author },
+    media,
+    dayNumber,
+    stopId,
+    at,
+  };
 }
 
 /** Pinta `ui` con la sesión guardada, `SessionProvider` y react-query (sin reintentos). */

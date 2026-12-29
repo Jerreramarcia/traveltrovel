@@ -11,6 +11,7 @@ import {
   radius,
   spacing,
   typography,
+  opacity,
 } from "./tokens";
 
 export type ButtonProps = {
@@ -20,7 +21,8 @@ export type ButtonProps = {
   // `dark` y `light` son los botones de proveedor del acceso (Apple, Google); `compact` son las
   // acciones secundarias de 40 («Reenviar código»), con la zona táctil ampliada a 44. `accent` es
   // el principal verde de algunos bocetos («Añadir a Luis al viaje»).
-  variant?: "primary" | "accent" | "secondary" | "danger" | "text" | "dark" | "light" | "onDark";
+  variant?:
+    "primary" | "accent" | "secondary" | "danger" | "text" | "dark" | "ink" | "light" | "onDark";
   size?: "default" | "compact";
   icon?: IconName;
   // Logotipo de marca a la izquierda de la etiqueta (no es un icono de línea).
@@ -41,6 +43,7 @@ const labelColor = {
   danger: colors.danger,
   text: colors.accent,
   dark: colors.white,
+  ink: colors.white,
   light: colors.text,
   onDark: colors.white,
 } as const;
@@ -115,6 +118,8 @@ export const styles = StyleSheet.create({
   danger: { borderColor: colors.danger, borderWidth: borderWidth.strong },
   text: { minHeight: controlHeight.min },
   dark: { backgroundColor: colors.black },
+  // Botón oscuro del color del texto («Quitar filtros» de Sin resultados).
+  ink: { backgroundColor: colors.text },
   onDark: { borderColor: colors.white, borderWidth: borderWidth.strong },
   light: {
     backgroundColor: colors.white,
@@ -122,7 +127,7 @@ export const styles = StyleSheet.create({
     borderWidth: borderWidth.thin,
   },
   compact: { minHeight: controlHeight.compact, paddingHorizontal: spacing.md2 },
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: opacity.disabled },
   content: {
     flexDirection: "row",
     alignItems: "center",

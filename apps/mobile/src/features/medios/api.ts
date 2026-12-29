@@ -1,6 +1,6 @@
 import type { paths } from "@app/contracts/client";
 import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
-import { guarded } from "../../lib/apiResult";
+import { acceptIfAlreadyDone, guarded } from "../../lib/apiResult";
 import { localFilePart } from "../../lib/localFilePart";
 
 // Llamadas del álbum de fotos de un viaje. Ninguna lanza: devuelven `ApiResult`. Nunca se registra
@@ -15,6 +15,9 @@ const ONE = "/v1/viajes/{tripId}/fotos/{photoId}";
 /** Topes de la API: foto grande hasta 1 MB y miniatura hasta 100 KB. */
 export const PHOTO_MAX_BYTES = 1_048_576;
 export const THUMB_MAX_BYTES = 102_400;
+/** Topes de un vídeo: 50 MB y 30 s (los de `@app/contracts`). */
+export const VIDEO_MAX_BYTES = 52_428_800;
+export const VIDEO_MAX_SECONDS = 30;
 /** Fotos por página: el máximo que admite la API (un viaje tiene como mucho 1.000). */
 const PAGE_LIMIT = 200;
 
@@ -34,6 +37,8 @@ export type PhotoUploadInput = PhotoPlacement & {
   height: number;
   image: string;
   thumb: string;
+  /** Recuerdo del diario al que pertenece. */
+  memoryId?: string;
 };
 type PhotoUploadBody = NonNullable<
   paths[typeof LIST]["post"]["requestBody"]
@@ -62,6 +67,7 @@ export function photoForm(upload: PhotoUploadInput): FormData {
   if (upload.takenAt !== null) form.append("takenAt", upload.takenAt);
   if (upload.dayNumber !== null) form.append("dayNumber", String(upload.dayNumber));
   if (upload.stopId !== null) form.append("stopId", upload.stopId);
+  if (upload.memoryId !== undefined) form.append("memoryId", upload.memoryId);
   form.append("width", String(upload.width));
   form.append("height", String(upload.height));
   // Cada fichero se lee del disco al enviar (`localFilePart`, lo que entiende el `fetch` de Expo).
@@ -80,8 +86,8 @@ export function photoForm(upload: PhotoUploadInput): FormData {
  * Sube una foto (`multipart/form-data`) con su `id` del cliente: repetirla no la duplica.
  * 413 `FILE_TOO_LARGE`, 415 `UNSUPPORTED_FILE_TYPE`, 422 `TOO_MANY_PHOTOS` o `PHOTO_HAS_METADATA`.
  */
-export const uploadPhoto = async (tripId: string, upload: PhotoUploadInput) =>
-  await guarded(
+export const uploadPhoto = async (tripId: string, upload: PhotoUploadInput) => {
+  const uploaded = await guarded(
     async () =>
       // El cliente manda el `FormData` tal cual: el tipo generado describe sus campos. Por el
       // cliente de subidas, con su propio plazo.
@@ -90,6 +96,31 @@ export const uploadPhoto = async (tripId: string, upload: PhotoUploadInput) =>
         body: photoForm(upload) as unknown as PhotoUploadBody,
       }),
   );
+  // 409 `ID_CONFLICT`: si la foto ya está en el álbum, tuya y con las mismas medidas, llegó.
+  return await acceptIfAlreadyDone(uploaded, async () => {
+    const stored = await findPhoto(tripId, upload.id);
+    return stored !== null &&
+      stored.mine &&
+      stored.width === upload.width &&
+      stored.height === upload.height &&
+      stored.takenAt === upload.takenAt
+      ? stored
+      : null;
+  });
+};
+
+/** Busca una foto en el álbum, página a página (un viaje tiene como mucho 1.000). */
+async function findPhoto(tripId: string, photoId: string): Promise<Photo | null> {
+  let cursor: string | null = null;
+  do {
+    const page = await listPhotos(tripId, cursor);
+    if (!page.ok) return null;
+    const found = page.data.photos.find((photo) => photo.id === photoId);
+    if (found !== undefined) return found;
+    cursor = page.data.nextCursor;
+  } while (cursor !== null);
+  return null;
+}
 
 /** Recoloca una foto (día y parada). */
 export const updatePhoto = async (tripId: string, photoId: string, body: PhotoPlacement) =>

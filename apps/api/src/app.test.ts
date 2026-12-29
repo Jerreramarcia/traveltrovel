@@ -30,6 +30,12 @@ function identidadDeps() {
     timeZones: identidad.timeZones,
     bookingRepository: identidad.bookingRepository,
     photoRepository: identidad.photoRepository,
+    videoRepository: identidad.videoRepository,
+    memoryRepository: identidad.memoryRepository,
+    planMediaRepository: identidad.planMediaRepository,
+    planRepository: identidad.planRepository,
+    searchIndex: identidad.searchIndex,
+    savedRepository: identidad.savedRepository,
     fileStorage: identidad.fileStorage,
   };
 }

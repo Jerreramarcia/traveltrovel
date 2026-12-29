@@ -9,6 +9,7 @@ import {
   radius,
   spacing,
   typography,
+  opacity,
 } from "@app/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -253,7 +254,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderInput,
   },
   addText: { ...typography.label, color: colors.textBody },
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: opacity.disabled },
   empty: { gap: spacing.md, alignItems: "stretch", paddingVertical: spacing.lg },
   emptyTitle: { ...typography.headline, color: colors.text },
   emptyBody: { ...typography.secondary, color: colors.textBody },

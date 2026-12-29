@@ -1,0 +1,871 @@
+{
+  "id": "nueva-york-5-dias",
+  "titulo": "Nueva York en 5 días: Manhattan, Brooklyn y Queens",
+  "ciudad": "Nueva York",
+  "pais": "US",
+  "zonaHoraria": "America/New_York",
+  "dias": 5,
+  "resumen": "Lo imprescindible de Manhattan a la hora en que se disfruta: el ferri gratis frente a la Estatua de la Libertad, el puente de Brooklyn a pie, la High Line y el atardecer desde el Rockefeller. Y la ciudad de los neoyorquinos: dim sum en Chinatown, bagels en el Lower East Side, Harlem, Jackson Heights y Astoria, Prospect Park y Williamsburg, con jazz y bares de barrio por la noche.",
+  "paraQuien": "Primera visita a Nueva York para quien quiere caminar mucho, comer en sitios de barrio, salir de noche y conocer también Brooklyn y Queens.",
+  "categorias": ["cultura", "gastronomia", "a-pie"],
+  "ritmo": "intenso",
+  "mejorEpoca": "De finales de abril a junio y de septiembre a principios de noviembre. Diciembre tiene luces y frío; julio y agosto, calor húmedo.",
+  "presupuestoDiaEur": 120,
+  "consejos": [
+    "En el metro y el autobús se paga acercando al torno una tarjeta contactless o el móvil (OMNY): no necesitas comprar billete.",
+    "Reserva con antelación el Tenement Museum, el Top of the Rock a la hora del atardecer, el jazz de Birdland y Smoke, y Peter Luger.",
+    "En restaurantes y bares se deja propina, normalmente entre el 18 y el 20 % de la cuenta.",
+    "Las distancias engañan: entre avenidas hay mucho más trecho que entre calles. Combina caminar con metro, que funciona toda la noche.",
+    "Los neoyorquinos cenan pronto, hacia las siete; muchas cocinas cierran a las diez aunque el bar siga abierto.",
+    "El Oyster Bar de Grand Central abre solo de lunes a viernes y el Jardín Botánico de Brooklyn cierra los lunes: ordena los días según cuándo llegues."
+  ],
+  "comprobadoEl": "2026-12-23",
+  "itinerario": [
+    {
+      "dia": 1,
+      "titulo": "Del ferri de Staten Island al puente de Brooklyn",
+      "paradas": [
+        {
+          "hora": "08:00",
+          "duracionMin": 75,
+          "nombre": "Staten Island Ferry",
+          "tipo": "experiencia",
+          "barrio": "Financial District",
+          "lat": 40.70141,
+          "lng": -74.01313,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "El ferri naranja que usan a diario los vecinos de Staten Island es gratis y pasa cerca de la Estatua de la Libertad. A la ida ponte en la cubierta del lado derecho para verla; a la vuelta, mira cómo se acercan los rascacielos del Bajo Manhattan. Al llegar a Staten Island, bájate y coge el siguiente de regreso.",
+          "consejo": "Sale a todas horas desde la terminal de Whitehall y cada trayecto dura unos 25 minutos.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://www.siferry.com/",
+            "https://en.wikipedia.org/wiki/Staten_Island_Ferry_Whitehall_Terminal",
+            "https://www.openstreetmap.org/way/38868195"
+          ]
+        },
+        {
+          "hora": "09:30",
+          "duracionMin": 75,
+          "nombre": "Memorial del 11-S",
+          "tipo": "monumento",
+          "barrio": "Financial District",
+          "lat": 40.71137,
+          "lng": -74.01327,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Dos enormes estanques ocupan el sitio exacto de las Torres Gemelas, y el agua cae por los cuatro lados hacia un hueco cuyo fondo no se ve. Recorre los nombres grabados en el bronce del borde: los de quienes cumplen años ese día llevan una rosa blanca. Antes de irte, entra en el Oculus, la estación blanca de Calatrava.",
+          "consejo": "Los estanques son gratis y abren desde temprano; el museo subterráneo se paga aparte.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 30
+          },
+          "fuentes": [
+            "https://www.911memorial.org/visit",
+            "https://www.openstreetmap.org/way/129835611"
+          ]
+        },
+        {
+          "hora": "11:30",
+          "duracionMin": 75,
+          "nombre": "Nom Wah Tea Parlor",
+          "tipo": "comida",
+          "barrio": "Chinatown",
+          "lat": 40.71446,
+          "lng": -73.9982,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "La casa de dim sum más antigua de Chinatown, abierta en 1920 en Doyers Street, una calle que gira en codo. Pide har gow, rollitos de huevo y el bollo de cerdo al horno, y alarga la mesa con té. Al salir, pasa por Columbus Park, donde los mayores juegan a las cartas y al ajedrez chino.",
+          "consejo": "A mediodía del fin de semana hay espera; entre semana se entra mejor.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Nom_Wah_Tea_Parlor",
+            "https://www.nomwah.com/locations",
+            "https://www.openstreetmap.org/node/4284811306"
+          ]
+        },
+        {
+          "hora": "13:15",
+          "duracionMin": 60,
+          "nombre": "Puente de Brooklyn",
+          "tipo": "paseo",
+          "barrio": "Lower Manhattan",
+          "lat": 40.7057,
+          "lng": -73.9964,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Crúzalo a pie de Manhattan a Brooklyn, con las torres de piedra delante y, si te giras, los rascacielos a la espalda. Se camina por una pasarela de tablones elevada sobre el tráfico; para junto a las torres para mirar los cables tensados en abanico y el río debajo.",
+          "consejo": "Entra junto a City Hall Park y calcula entre 30 y 40 minutos a paso tranquilo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Brooklyn_Bridge",
+            "https://www.openstreetmap.org/way/375157262"
+          ]
+        },
+        {
+          "hora": "14:30",
+          "duracionMin": 60,
+          "nombre": "DUMBO y Jane's Carousel",
+          "tipo": "barrio",
+          "barrio": "DUMBO",
+          "lat": 40.70443,
+          "lng": -73.99238,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Antiguos almacenes de ladrillo convertidos en estudios y tiendas. Haz la foto del puente de Manhattan encajado entre edificios desde Washington Street y baja al parque del río, donde un tiovivo de 1922 gira dentro de una caja de cristal. Las calles empedradas de Water Street son lo más tranquilo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Dumbo,_Brooklyn",
+            "https://www.openstreetmap.org/way/223183095"
+          ]
+        },
+        {
+          "hora": "16:00",
+          "duracionMin": 120,
+          "nombre": "Brooklyn Heights Promenade",
+          "tipo": "mirador",
+          "barrio": "Brooklyn Heights",
+          "lat": 40.69737,
+          "lng": -73.99739,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Sube desde el río y métete por las calles de Brooklyn Heights: casas de piedra rojiza con escalinata, faroles y árboles. Al final, un paseo elevado sobre el agua con una de las mejores vistas de Manhattan y la Estatua de la Libertad a la izquierda. Quédate a ver cómo cae la tarde sobre los rascacielos.",
+          "consejo": "En invierno anochece antes de las cinco; en verano, pasadas las ocho.",
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Brooklyn_Heights_Promenade",
+            "https://www.openstreetmap.org/way/230757260"
+          ],
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          }
+        },
+        {
+          "hora": "18:30",
+          "duracionMin": 75,
+          "nombre": "Juliana's",
+          "tipo": "comida",
+          "barrio": "DUMBO",
+          "lat": 40.70274,
+          "lng": -73.99343,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Pizzería de horno de carbón a los pies del puente de Brooklyn, de la familia de pizzeros que abrió el local original de esta misma calle. Pide una margarita clásica o la blanca, finas y con el borde tostado, para compartir.",
+          "consejo": "No suele aceptar reservas: llega pronto o cuenta con un rato de cola.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": ["https://julianaspizza.com/", "https://www.openstreetmap.org/way/245118651"]
+        },
+        {
+          "hora": "20:00",
+          "duracionMin": 45,
+          "nombre": "Brooklyn Bridge Park de noche",
+          "tipo": "mirador",
+          "barrio": "DUMBO",
+          "lat": 40.70274,
+          "lng": -73.99541,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Baja al muelle del Pier 1 y siéntate en las gradas de madera frente al agua: tienes el puente de Brooklyn iluminado encima y los rascacielos del Bajo Manhattan encendidos al otro lado del río. Es el sitio donde los vecinos sacan al perro por la noche.",
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Brooklyn_Bridge_Park",
+            "https://www.openstreetmap.org/relation/19396006"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 2,
+      "titulo": "Greenwich Village, la High Line y Midtown",
+      "paradas": [
+        {
+          "hora": "08:30",
+          "duracionMin": 75,
+          "nombre": "Caffe Reggio",
+          "tipo": "cafe",
+          "barrio": "Greenwich Village",
+          "lat": 40.73032,
+          "lng": -74.00036,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Empieza en Washington Square: entra por el arco de mármol y mira a los primeros jugadores de ajedrez de la esquina suroeste. A una manzana, este café de MacDougal Street abierto en 1927, con cuadros oscuros y una enorme cafetera de cobre, presume de haber traído el capuchino a Estados Unidos: pídelo con algo dulce de la vitrina.",
+          "consejo": "Abre hacia las 8 entre semana y a las 9 el domingo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Caffe_Reggio",
+            "https://www.openstreetmap.org/node/3506087030",
+            "https://www.nycgovparks.org/parks/washington-square-park"
+          ]
+        },
+        {
+          "hora": "10:00",
+          "duracionMin": 60,
+          "nombre": "Calles del West Village",
+          "tipo": "barrio",
+          "barrio": "West Village",
+          "lat": 40.73154,
+          "lng": -74.00495,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Aquí la cuadrícula se rompe y las calles se tuercen. Camina por Bleecker, Bedford y Grove, y busca Commerce Street, que hace una curva frente al teatro Cherry Lane. Casas de ladrillo con escaleras de hierro, panaderías y librerías pequeñas: el Nueva York de antes de los rascacielos.",
+          "consejo": "Es un barrio residencial: no te sientes en las escaleras de las casas.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/West_Village",
+            "https://www.openstreetmap.org/way/5669993"
+          ]
+        },
+        {
+          "hora": "11:15",
+          "duracionMin": 90,
+          "nombre": "High Line",
+          "tipo": "paseo",
+          "barrio": "Meatpacking District",
+          "lat": 40.74144,
+          "lng": -74.00789,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Sube por la escalera de Gansevoort Street y recorre de sur a norte esta antigua vía de tren elevada convertida en jardín. Para en las gradas de la calle 17, frente a un ventanal sobre el tráfico de la Décima Avenida, y fíjate en los raíles que asoman entre las plantas silvestres.",
+          "consejo": "Abre temprano por la mañana. Termina en Hudson Yards, junto a la estación del metro 7.",
+          "trasladoSiguiente": {
+            "modo": "metro",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://www.thehighline.org/visit/",
+            "https://www.openstreetmap.org/way/1077054294"
+          ]
+        },
+        {
+          "hora": "13:00",
+          "duracionMin": 90,
+          "nombre": "Oyster Bar de Grand Central",
+          "tipo": "comida",
+          "barrio": "Midtown",
+          "lat": 40.75242,
+          "lng": -73.97734,
+          "precio": "€€€",
+          "rincon": false,
+          "queHacer": "Antes de comer, ponte en una esquina de la galería abovedada que hay frente a la puerta y susurra hacia la pared: quien esté en la esquina opuesta te oirá. Dentro, siéntate en la barra y pide un guiso de ostras o unas cuantas ostras de la costa este. Después sube al vestíbulo principal a ver el techo de constelaciones.",
+          "consejo": "El restaurante abre solo de lunes a viernes; el fin de semana, prueba la galería y come en los locales de la planta baja.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://grandcentralterminal.com/shop/oyster-bar-restaurant/",
+            "https://www.openstreetmap.org/node/6920037989"
+          ]
+        },
+        {
+          "hora": "14:45",
+          "duracionMin": 75,
+          "nombre": "Biblioteca Pública y Bryant Park",
+          "tipo": "museo",
+          "barrio": "Midtown",
+          "lat": 40.75334,
+          "lng": -73.98215,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Entra en el edificio de la Quinta Avenida, guardado por dos leones de piedra, y sube a la sala de lectura Rose: mesas largas, lámparas de bronce y un techo pintado con nubes. Al salir, pasa a Bryant Park, justo detrás, y descansa en sus sillas verdes; en invierno hay pista de hielo y mercadillo.",
+          "consejo": "La entrada es gratis; el horario cambia según el día, así que míralo en la web.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://www.nypl.org/locations/schwarzman",
+            "https://www.openstreetmap.org/way/265302076"
+          ]
+        },
+        {
+          "hora": "16:15",
+          "duracionMin": 90,
+          "nombre": "Top of the Rock",
+          "tipo": "mirador",
+          "barrio": "Midtown",
+          "lat": 40.75889,
+          "lng": -73.97917,
+          "precio": "€€€",
+          "rincon": false,
+          "queHacer": "Desde la terraza del Rockefeller Center tienes el Empire State de frente y Central Park entero a la espalda. Llega un poco antes de la puesta de sol y quédate a ver cómo se encienden las ventanas de la ciudad.",
+          "consejo": "Compra en la web oficial una entrada con hora para el atardecer: es la franja más solicitada.",
+          "fuentes": [
+            "https://www.rockefellercenter.com/tickets/top-of-the-rock-observation-deck/",
+            "https://en.wikipedia.org/wiki/30_Rockefeller_Plaza"
+          ],
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          }
+        },
+        {
+          "hora": "19:00",
+          "duracionMin": 90,
+          "nombre": "Joe Allen",
+          "tipo": "comida",
+          "barrio": "Theater District",
+          "lat": 40.76013,
+          "lng": -73.98906,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Llega dando un rodeo por Times Square ya iluminada y cena en este clásico de la calle 46 abierto en 1965, donde comen actores y público de Broadway. Ladrillo visto, carteles de obras que fracasaron en las paredes y cocina americana sencilla: hamburguesa, chuletas o el pastel de carne.",
+          "consejo": "Reserva. Según su web cierra los lunes.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 5
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Joe_Allen_(restaurant)",
+            "https://joeallenrestaurant.com/hours-location",
+            "https://www.openstreetmap.org/node/3573482103"
+          ]
+        },
+        {
+          "hora": "21:00",
+          "duracionMin": 90,
+          "nombre": "Birdland",
+          "tipo": "experiencia",
+          "barrio": "Theater District",
+          "lat": 40.75889,
+          "lng": -73.98972,
+          "precio": "€€€",
+          "rincon": false,
+          "queHacer": "El club que tomó el nombre de Charlie Parker, «Bird», sigue programando jazz cada noche a dos calles de Broadway. Pide una copa, siéntate cerca del escenario y escucha el segundo pase de la noche.",
+          "consejo": "Hay entrada y consumición mínima; compra con antelación en su web y mira el programa del día.",
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Birdland_(New_York_jazz_club)",
+            "https://www.birdlandjazz.com/"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 3,
+      "titulo": "Central Park, el Met y Harlem",
+      "paradas": [
+        {
+          "hora": "08:45",
+          "duracionMin": 45,
+          "nombre": "Bethesda Terrace y Bow Bridge",
+          "tipo": "parque",
+          "barrio": "Central Park",
+          "lat": 40.77412,
+          "lng": -73.97114,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Entra en Central Park por el Mall, el paseo de olmos, y baja a la terraza: la arcada de abajo tiene un techo de azulejos que merece levantar la vista. Sigue hasta Bow Bridge, el puente de hierro, para ver el lago con los edificios del Upper West Side reflejados.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://www.centralparknyc.org/locations/bethesda-terrace",
+            "https://en.wikipedia.org/wiki/Bethesda_Terrace_and_Fountain"
+          ]
+        },
+        {
+          "hora": "10:00",
+          "duracionMin": 180,
+          "nombre": "Metropolitan Museum of Art",
+          "tipo": "museo",
+          "barrio": "Upper East Side",
+          "lat": 40.7794,
+          "lng": -73.9631,
+          "precio": "€€€",
+          "rincon": false,
+          "queHacer": "No intentes verlo todo. Elige tres cosas: el templo de Dendur, un templo egipcio entero junto a un ventanal sobre el parque; las salas de pintura europea; y el patio de escultura americana. Si en temporada está abierta la azotea, sube a por las vistas.",
+          "consejo": "Para quien no vive en el estado de Nueva York la entrada tiene precio fijo; cómprala online y entra a la apertura.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://www.metmuseum.org/plan-your-visit",
+            "https://en.wikipedia.org/wiki/Metropolitan_Museum_of_Art"
+          ]
+        },
+        {
+          "hora": "13:15",
+          "duracionMin": 60,
+          "nombre": "Lexington Candy Shop",
+          "tipo": "comida",
+          "barrio": "Upper East Side",
+          "lat": 40.77751,
+          "lng": -73.95722,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Cafetería de barrio de 1925 que conserva la barra, los taburetes y los refrescos preparados a la antigua. Siéntate en la barra y pide un sándwich con un batido o un egg cream, la bebida neoyorquina de leche, sirope de chocolate y soda, que no lleva ni huevo ni nata.",
+          "consejo": "Cierra al final de la tarde: mejor para comer que para cenar.",
+          "trasladoSiguiente": {
+            "modo": "bus",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://www.timeout.com/newyork/restaurants/lexington-candy-shop",
+            "https://www.openstreetmap.org/node/2724212862"
+          ]
+        },
+        {
+          "hora": "14:45",
+          "duracionMin": 45,
+          "nombre": "Conservatory Garden",
+          "tipo": "parque",
+          "barrio": "East Harlem",
+          "lat": 40.7938,
+          "lng": -73.9523,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "El único jardín formal de Central Park, al que se entra por una verja de hierro forjado en la Quinta Avenida a la altura de la calle 105. Son tres jardines de estilos distintos, italiano, francés e inglés, con bancos a la sombra y casi sin turistas.",
+          "consejo": "Abre a las 8 y cierra al anochecer.",
+          "trasladoSiguiente": {
+            "modo": "metro",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://www.centralparknyc.org/locations/conservatory-garden",
+            "https://en.wikipedia.org/wiki/Conservatory_Garden"
+          ]
+        },
+        {
+          "hora": "16:00",
+          "duracionMin": 45,
+          "nombre": "Strivers' Row",
+          "tipo": "barrio",
+          "barrio": "Harlem",
+          "lat": 40.81806,
+          "lng": -73.94361,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Dos manzanas de casas de finales del siglo XIX en las calles 138 y 139, entre Adam Clayton Powell y Frederick Douglass. Busca en las verjas los viejos letreros que piden llevar los caballos al paso: los callejones traseros eran para los carruajes. Aquí vivieron músicos y profesionales negros de la época dorada de Harlem.",
+          "consejo": "Son casas habitadas: pasea por la acera y no subas a las escalinatas.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": ["https://en.wikipedia.org/wiki/St._Nicholas_Historic_District"]
+        },
+        {
+          "hora": "17:15",
+          "duracionMin": 75,
+          "nombre": "Calle 125 y el Apollo",
+          "tipo": "barrio",
+          "barrio": "Harlem",
+          "lat": 40.81,
+          "lng": -73.95,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "La calle mayor de Harlem: tiendas, predicadores, músicos en la acera y el rótulo rojo del teatro Apollo, donde una Ella Fitzgerald adolescente ganó su noche de aficionados. Sigue hacia el este y entra en alguna tienda de discos o de ropa del barrio mientras cae la tarde.",
+          "consejo": "El teatro está en obras y su programación se ha trasladado a otra sala del barrio; mira su web si quieres ver un espectáculo.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Apollo_Theater",
+            "https://www.apollotheater.org/summer-2026"
+          ]
+        },
+        {
+          "hora": "19:00",
+          "duracionMin": 90,
+          "nombre": "Sylvia's",
+          "tipo": "comida",
+          "barrio": "Harlem",
+          "lat": 40.80863,
+          "lng": -73.94452,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Restaurante de comida soul abierto en 1962 en Malcolm X Boulevard, la antigua Lenox Avenue. Pide pollo frito o costillas con macarrones gratinados, verduras guisadas y pan de maíz, y deja hueco para el pastel de boniato.",
+          "consejo": "El domingo hay brunch con gospel en directo: llega pronto o reserva, porque se llena.",
+          "fuentes": [
+            "https://sylviasrestaurant.com/",
+            "https://www.openstreetmap.org/node/4231923696"
+          ],
+          "trasladoSiguiente": {
+            "modo": "metro",
+            "minutos": 25
+          }
+        },
+        {
+          "hora": "21:00",
+          "duracionMin": 90,
+          "nombre": "Smoke Jazz Club",
+          "tipo": "experiencia",
+          "barrio": "Upper West Side",
+          "lat": 40.80112,
+          "lng": -73.96821,
+          "precio": "€€€",
+          "rincon": true,
+          "queHacer": "Un club pequeño y oscuro en Broadway con la calle 106, con mesas pegadas al escenario y grandes del jazz actual tocando a un metro de ti. Pide una copa, apaga el móvil y déjate llevar por el último pase.",
+          "consejo": "Suele programar de miércoles a domingo; compra entrada en su web.",
+          "fuentes": ["https://www.smokejazz.com/", "https://www.openstreetmap.org/node/2312065757"]
+        }
+      ]
+    },
+    {
+      "dia": 4,
+      "titulo": "Lower East Side y el Queens de los vecinos",
+      "paradas": [
+        {
+          "hora": "08:45",
+          "duracionMin": 30,
+          "nombre": "Russ & Daughters",
+          "tipo": "tienda",
+          "barrio": "Lower East Side",
+          "lat": 40.72258,
+          "lng": -73.98819,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Tienda de ahumados que abrió una familia de inmigrantes judíos en 1914. Coge número, espera a que te llamen y pide un bagel con queso crema y salmón ahumado para comer en la calle. Mientras, mira la vitrina de pescados y el viejo mostrador.",
+          "consejo": "La tienda de Houston Street abre todos los días por la mañana. Si prefieres sentarte, tienen un café en Orchard Street.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://shop.russanddaughters.com/locations",
+            "https://en.wikipedia.org/wiki/Russ_%26_Daughters",
+            "https://www.openstreetmap.org/node/2486570143"
+          ]
+        },
+        {
+          "hora": "10:00",
+          "duracionMin": 120,
+          "nombre": "Tenement Museum",
+          "tipo": "museo",
+          "barrio": "Lower East Side",
+          "lat": 40.71878,
+          "lng": -73.99003,
+          "precio": "€€€",
+          "rincon": false,
+          "queHacer": "Entras con un guía en un edificio de viviendas real de Orchard Street y recorres los pisos de familias inmigrantes que vivieron allí entre los siglos XIX y XX, reconstruidos con sus muebles y sus historias. Ayuda a entender de dónde salió media Nueva York.",
+          "consejo": "Solo se visita con guía en grupos pequeños: reserva día y hora en la web.",
+          "trasladoSiguiente": {
+            "modo": "metro",
+            "minutos": 35
+          },
+          "fuentes": [
+            "https://www.tenement.org/",
+            "https://en.wikipedia.org/wiki/Tenement_Museum",
+            "https://www.openstreetmap.org/node/368061660"
+          ]
+        },
+        {
+          "hora": "12:45",
+          "duracionMin": 105,
+          "nombre": "Jackson Heights: calle 74 y Roosevelt Avenue",
+          "tipo": "barrio",
+          "barrio": "Jackson Heights",
+          "lat": 40.74664,
+          "lng": -73.89134,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Sales del metro bajo las vías elevadas del 7 y en tres manzanas cambias de continente: saris y joyerías del sur de Asia en la calle 74, momos tibetanos y nepalíes, y puestos de arepas y tacos en Roosevelt Avenue. Come a base de probar y entra en Patel Brothers a curiosear entre especias.",
+          "consejo": "Lleva algo de efectivo: algunos puestos y locales pequeños no aceptan tarjeta.",
+          "trasladoSiguiente": {
+            "modo": "metro",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Jackson_Heights,_Queens",
+            "https://foodandsociety.commons.gc.cuny.edu/jackson-heights-roosevelt-av-74th-st/",
+            "https://www.openstreetmap.org/node/279155458"
+          ]
+        },
+        {
+          "hora": "14:45",
+          "duracionMin": 75,
+          "nombre": "Queens Museum y la Unisphere",
+          "tipo": "museo",
+          "barrio": "Flushing Meadows–Corona Park",
+          "lat": 40.74583,
+          "lng": -73.84667,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "En un pabellón de la Exposición Universal está el Panorama: una maqueta de toda la ciudad con cientos de miles de edificios en miniatura que se recorre desde una pasarela. Busca el puente que cruzaste el primer día. Fuera, la Unisphere, el gran globo de acero de la Expo de 1964.",
+          "consejo": "Abre de miércoles a domingo y la entrada es la voluntad, con precio sugerido. Comprueba en la web que el Panorama esté abierto.",
+          "trasladoSiguiente": {
+            "modo": "metro",
+            "minutos": 30
+          },
+          "fuentes": [
+            "https://queensmuseum.org/visit",
+            "https://en.wikipedia.org/wiki/Queens_Museum",
+            "https://en.wikipedia.org/wiki/Unisphere"
+          ]
+        },
+        {
+          "hora": "16:15",
+          "duracionMin": 60,
+          "nombre": "Gantry Plaza State Park",
+          "tipo": "mirador",
+          "barrio": "Long Island City",
+          "lat": 40.74635,
+          "lng": -73.958,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Antiguas grúas de carga del ferrocarril restauradas junto al East River, al lado del gran letrero rojo de Pepsi-Cola, con la sede de la ONU y el Empire State enfrente. Siéntate en las tumbonas de madera del muelle y espera a que anochezca: la vista de Midtown es de las mejores y casi solo hay vecinos.",
+          "consejo": "Para seguir a Astoria, coge el 7 hasta Queensboro Plaza y allí el N o el W hasta Astoria–Ditmars Blvd.",
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Gantry_Plaza_State_Park",
+            "https://www.openstreetmap.org/way/25428484"
+          ],
+          "trasladoSiguiente": {
+            "modo": "metro",
+            "minutos": 35
+          }
+        },
+        {
+          "hora": "17:55",
+          "duracionMin": 45,
+          "nombre": "Astoria Park",
+          "tipo": "parque",
+          "barrio": "Astoria",
+          "lat": 40.77944,
+          "lng": -73.92194,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Un parque de vecinos a orillas del East River, a los pies de dos puentes enormes: el Hell Gate, de acero en arco, y el Robert F. Kennedy. Pasea por la orilla mientras se encienden las luces de Manhattan, con la isla de Randall enfrente.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Astoria_Park",
+            "https://www.nycgovparks.org/parks/astoria-park"
+          ]
+        },
+        {
+          "hora": "19:00",
+          "duracionMin": 90,
+          "nombre": "Taverna Kyclades",
+          "tipo": "comida",
+          "barrio": "Astoria",
+          "lat": 40.77437,
+          "lng": -73.90796,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Astoria es el barrio griego de Nueva York y esta taberna de Ditmars Boulevard es de las que más llenan. Pide pescado a la plancha, pulpo y una ensalada griega para compartir, con patatas fritas al limón.",
+          "consejo": "No suele aceptar reservas y hay cola a la hora de cenar: llega puntual.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://guide.michelin.com/us/en/new-york-state/new-york/restaurant/taverna-kyclades",
+            "https://www.openstreetmap.org/node/2853133637"
+          ]
+        },
+        {
+          "hora": "20:45",
+          "duracionMin": 75,
+          "nombre": "Bohemian Hall & Beer Garden",
+          "tipo": "bar",
+          "barrio": "Astoria",
+          "lat": 40.77295,
+          "lng": -73.91579,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "La cervecería de la comunidad checa y eslovaca, en pie desde principios del siglo XX, con un gran jardín de mesas corridas bajo los árboles y una sala interior para el invierno. Pide una pilsner checa de barril y unas salchichas, y comparte mesa con quien haya.",
+          "consejo": "El jardín abre sobre todo con buen tiempo; en los meses fríos se bebe dentro. Mira el horario en su web.",
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Bohemian_Hall_and_Beer_Garden",
+            "https://www.bohemianhall.com/",
+            "https://www.openstreetmap.org/way/375930680"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 5,
+      "titulo": "Brooklyn a fondo: Prospect Park y Williamsburg",
+      "paradas": [
+        {
+          "hora": "09:00",
+          "duracionMin": 60,
+          "nombre": "Prospect Park",
+          "tipo": "parque",
+          "barrio": "Park Slope",
+          "lat": 40.6739,
+          "lng": -73.97,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Entra por Grand Army Plaza, bajo el gran arco triunfal, y camina hasta el Long Meadow, una pradera de más de un kilómetro donde los vecinos corren, sacan al perro y juegan a la pelota. Lo diseñaron los mismos paisajistas de Central Park y muchos lo prefieren.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Prospect_Park_(Brooklyn)",
+            "https://en.wikipedia.org/wiki/Grand_Army_Plaza"
+          ]
+        },
+        {
+          "hora": "10:15",
+          "duracionMin": 120,
+          "nombre": "Brooklyn Botanic Garden",
+          "tipo": "parque",
+          "barrio": "Prospect Heights",
+          "lat": 40.67,
+          "lng": -73.9625,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Ve directo al jardín japonés, con su estanque, su puerta roja de santuario y las carpas bajo el puente. Después recorre los invernaderos y, en primavera, el paseo de cerezos en flor. Es el jardín al que vienen los de Brooklyn a leer un rato.",
+          "consejo": "Cierra los lunes. La entrada se paga y conviene comprarla en la web.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 10
+          },
+          "fuentes": [
+            "https://www.bbg.org/visit",
+            "https://en.wikipedia.org/wiki/Brooklyn_Botanic_Garden"
+          ]
+        },
+        {
+          "hora": "12:30",
+          "duracionMin": 60,
+          "nombre": "Tom's Restaurant",
+          "tipo": "comida",
+          "barrio": "Prospect Heights",
+          "lat": 40.67447,
+          "lng": -73.96332,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Diner familiar de 1936, ya en su tercera generación, con taburetes, barra y adornos por todas partes. Pide tortitas, unos huevos con patatas o un sándwich, y un egg cream o un batido para acompañar.",
+          "consejo": "El fin de semana por la mañana se forma cola en la puerta.",
+          "trasladoSiguiente": {
+            "modo": "metro",
+            "minutos": 40
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Tom%27s_Restaurant_(Prospect_Heights)",
+            "https://www.openstreetmap.org/node/1347055580"
+          ]
+        },
+        {
+          "hora": "14:30",
+          "duracionMin": 90,
+          "nombre": "Bedford Avenue",
+          "tipo": "barrio",
+          "barrio": "Williamsburg",
+          "lat": 40.7174,
+          "lng": -73.957,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "La calle mayor de Williamsburg, entre antiguas naves industriales: tiendas de ropa de segunda mano, librerías, tiendas de discos y cafés de tostador propio. Métete por las calles numeradas hacia el río para ver murales y almacenes convertidos en estudios.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 15
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Williamsburg,_Brooklyn",
+            "https://www.openstreetmap.org/node/2013890874"
+          ]
+        },
+        {
+          "hora": "16:15",
+          "duracionMin": 60,
+          "nombre": "Domino Park",
+          "tipo": "mirador",
+          "barrio": "Williamsburg",
+          "lat": 40.71411,
+          "lng": -73.96827,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Parque junto al río en la antigua refinería de azúcar Domino, con pasarelas elevadas que reutilizan grúas y depósitos de la fábrica. Siéntate frente al agua a ver el atardecer con el puente de Williamsburg a un lado y todo Manhattan delante.",
+          "consejo": "En invierno hay pista de patinaje junto al río.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://www.dominopark.com/visit",
+            "https://en.wikipedia.org/wiki/Domino_Park",
+            "https://www.openstreetmap.org/way/608663280"
+          ]
+        },
+        {
+          "hora": "17:30",
+          "duracionMin": 60,
+          "nombre": "Brooklyn Brewery",
+          "tipo": "bar",
+          "barrio": "Williamsburg",
+          "lat": 40.72167,
+          "lng": -73.95778,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "La cervecera que se instaló en Williamsburg en los noventa, cuando el barrio era todavía industrial, tiene sala de catas junto a la fábrica. Pide una tabla de pruebas para comparar sus cervezas, incluida la lager que lleva el nombre de Brooklyn.",
+          "consejo": "Entre semana abre a media tarde; el fin de semana desde mediodía.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 25
+          },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Brooklyn_Brewery",
+            "https://www.timeout.com/newyork/bars/brooklyn-brewery-tasting-room"
+          ]
+        },
+        {
+          "hora": "19:00",
+          "duracionMin": 105,
+          "nombre": "Peter Luger Steak House",
+          "tipo": "comida",
+          "barrio": "Williamsburg",
+          "lat": 40.7099,
+          "lng": -73.9626,
+          "precio": "€€€",
+          "rincon": false,
+          "queHacer": "Asador de 1887 a la sombra del puente de Williamsburg, con mesas de madera y camareros de toda la vida. Pide el chuletón para dos o tres, que llega chisporroteando y cortado, con espinacas a la crema y patatas.",
+          "consejo": "Reserva con semanas de antelación. No aceptan tarjetas de crédito extranjeras: lleva efectivo o débito estadounidense.",
+          "trasladoSiguiente": {
+            "modo": "a pie",
+            "minutos": 20
+          },
+          "fuentes": [
+            "https://peterluger.com/",
+            "https://en.wikipedia.org/wiki/Peter_Luger_Steak_House"
+          ]
+        },
+        {
+          "hora": "21:15",
+          "duracionMin": 75,
+          "nombre": "Pete's Candy Store",
+          "tipo": "bar",
+          "barrio": "Williamsburg",
+          "lat": 40.7181,
+          "lng": -73.95018,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Antigua tienda de golosinas convertida en bar, con una sala del fondo diminuta donde cada noche toca alguien: folk, country, indie. Pide una cerveza en la barra y pásate al fondo a escuchar a la gente del barrio.",
+          "consejo": "La música suele ser gratis o con donativo sugerido; mira el programa en su web.",
+          "fuentes": [
+            "https://petescandystore.com/history",
+            "https://en.wikipedia.org/wiki/Pete%27s_Candy_Store",
+            "https://www.openstreetmap.org/node/6403009246"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -105,6 +105,7 @@ export async function createTrip(
     startDate: input.startDate,
     endDate: input.endDate,
     archivedAt: null,
+    sourcePlan: null,
     createdAt: at,
     updatedAt: at,
   };

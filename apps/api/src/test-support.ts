@@ -20,7 +20,14 @@ import {
   InMemoryReceiptOcr,
 } from "./modules/gastos/index.js";
 import { InMemoryBookingRepository } from "./modules/cartera/index.js";
-import { InMemoryPhotoRepository } from "./modules/medios/index.js";
+import {
+  InMemoryMemoryRepository,
+  InMemoryPhotoRepository,
+  InMemoryPlanMediaRepository,
+  InMemoryVideoRepository,
+} from "./modules/medios/index.js";
+import { InMemoryPlanRepository, InMemorySearchIndex } from "./modules/planes/index.js";
+import { InMemorySavedRepository } from "./modules/guardados/index.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import type { ProfileIdResolver } from "./modules/identidad/index.js";
 import type { Config } from "./platform/config.js";
@@ -73,6 +80,12 @@ export type TestIdentidad = {
   fileStorage: InMemoryFileStorage;
   bookingRepository: InMemoryBookingRepository;
   photoRepository: InMemoryPhotoRepository;
+  videoRepository: InMemoryVideoRepository;
+  memoryRepository: InMemoryMemoryRepository;
+  planMediaRepository: InMemoryPlanMediaRepository;
+  planRepository: InMemoryPlanRepository;
+  searchIndex: InMemorySearchIndex;
+  savedRepository: InMemorySavedRepository;
   clock: { now: number };
 };
 
@@ -112,6 +125,12 @@ export function testIdentidad(): TestIdentidad {
     fileStorage: new InMemoryFileStorage(),
     bookingRepository: new InMemoryBookingRepository(),
     photoRepository: new InMemoryPhotoRepository(),
+    videoRepository: new InMemoryVideoRepository(),
+    memoryRepository: new InMemoryMemoryRepository(),
+    planMediaRepository: new InMemoryPlanMediaRepository(),
+    planRepository: new InMemoryPlanRepository(),
+    searchIndex: new InMemorySearchIndex(),
+    savedRepository: new InMemorySavedRepository(),
     clock,
   };
 }

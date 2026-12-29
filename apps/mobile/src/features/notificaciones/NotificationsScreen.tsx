@@ -11,7 +11,7 @@ import {
   StateView,
   typography,
 } from "@app/ui";
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import type { TFunction } from "i18next";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -124,7 +124,7 @@ export function NotificationsScreen() {
           ) : undefined
         }
         renderItem={({ item }) => {
-          const tripId = targetTrip(item);
+          const target = targetOf(item);
           return (
             <NotificationRow
               notification={item}
@@ -132,10 +132,10 @@ export function NotificationsScreen() {
               time={timeAgo(t, item.createdAt, now)}
               unreadLabel={t("notificaciones.unread")}
               onOpen={
-                tripId === null
+                target === null
                   ? undefined
                   : () => {
-                      router.push(`/viajes/${tripId}${targetScreen(item)}`);
+                      router.push(target);
                     }
               }
             />
@@ -184,6 +184,15 @@ function targetScreen(notification: AppNotification): string {
     default:
       return "";
   }
+}
+
+/** A dónde lleva el aviso, o a ningún sitio. Los de la revisión no traen el plan: a «Mis planes». */
+function targetOf(notification: AppNotification): Href | null {
+  if (notification.type === "plan_approved" || notification.type === "plan_rejected") {
+    return "/mis-planes";
+  }
+  const tripId = targetTrip(notification);
+  return tripId === null ? null : (`/viajes/${tripId}${targetScreen(notification)}` as Href);
 }
 
 /** Texto del aviso según su tipo; sin persona conocida, «Alguien». */
@@ -240,6 +249,8 @@ const LOOK: Record<NotificationType, { icon: IconName; tone: Tone }> = {
   expense_added: { icon: "wallet", tone: "accent" },
   payment_reminder: { icon: "euro", tone: "accent" },
   guest_claimed: { icon: "user-plus", tone: "accent" },
+  plan_approved: { icon: "star", tone: "accent" },
+  plan_rejected: { icon: "pencil", tone: "danger" },
 };
 
 const TONES: Record<Tone, { background: string; icon: string }> = {

@@ -13,6 +13,7 @@ export type {
   MemberJoined,
   MemberLeft,
   GuestClaimed,
+  GuestClaimUndone,
   OrganizerChanged,
   RoleChanged,
 } from "./domain/events.js";

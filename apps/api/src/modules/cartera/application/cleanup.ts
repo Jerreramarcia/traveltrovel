@@ -39,6 +39,16 @@ export type MemberLeftEvent = DomainEvent & {
   actorProfileId: string | null;
 };
 
+/**
+ * Lo que `cartera` necesita de `grupo.GuestClaimUndone`: la cuenta `memberProfileId` recibe una
+ * fila nueva en el viaje, así que lo privado suyo de ese viaje se borra como en `MemberLeft`.
+ */
+export type GuestClaimUndoneEvent = DomainEvent & {
+  type: "grupo.GuestClaimUndone";
+  tripId: string;
+  memberProfileId: string;
+};
+
 async function deleteBookings(deps: CleanupDeps, list: Booking[]): Promise<void> {
   for (const b of list) {
     await deps.repo.deleteBooking(b.id);
@@ -65,4 +75,12 @@ export async function handleMemberLeft(
 ): Promise<void> {
   if (event.actorProfileId === null) return;
   await deleteBookings(deps, await deps.repo.listPrivateOf(event.actorProfileId, event.tripId));
+}
+
+/** Deshacer una ficha ocupada borra las reservas privadas de esa cuenta en el viaje, como al salir. */
+export async function handleGuestClaimUndone(
+  deps: CleanupDeps,
+  event: Pick<GuestClaimUndoneEvent, "tripId" | "memberProfileId">,
+): Promise<void> {
+  await deleteBookings(deps, await deps.repo.listPrivateOf(event.memberProfileId, event.tripId));
 }

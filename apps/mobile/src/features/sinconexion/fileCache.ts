@@ -3,7 +3,7 @@ import { sessionStore } from "../../lib/session";
 
 // Ficheros guardados en el móvil, por cuenta: `files/<profileId>/<clave>` en la carpeta de
 // documentos. Las claves de un viaje empiezan por `trips/<tripId>/` (como en R2), así se borra un
-// viaje entero. Nada aquí lanza: si algo falla, el fichero no está guardado (`null`).
+// viaje entero; las miniaturas de un plan guardado, por `plans/<planId>/`. Nada aquí lanza: si algo falla, el fichero no está guardado (`null`).
 
 /** Baja el fichero a `target`. Lanza si no se pudo. */
 export type Download = (target: File) => Promise<unknown>;
@@ -13,6 +13,7 @@ const safe = (segment: string) => SAFE_SEGMENT.test(segment) && segment !== "." 
 
 const accountDir = (profileId: string) => new Directory(Paths.document, "files", profileId);
 const tripsDir = (profileId: string) => new Directory(accountDir(profileId), "trips");
+const plansDir = (profileId: string) => new Directory(accountDir(profileId), "plans");
 
 function fileFor(profileId: string, key: string): File | null {
   const segments = key.split("/");
@@ -73,6 +74,16 @@ export const fileCache = {
     }
   },
 
+  /** Cuentas con ficheros guardados en este móvil. */
+  accountIds(): string[] {
+    try {
+      const dir = new Directory(Paths.document, "files");
+      return dir.exists ? dir.list().map((entry) => entry.name) : [];
+    } catch {
+      return [];
+    }
+  },
+
   /** Ids de los viajes con ficheros guardados. */
   tripIds(profileId: string): string[] {
     try {
@@ -90,6 +101,27 @@ export const fileCache = {
       if (dir.exists) dir.delete();
     } catch {
       // Si no se puede borrar ahora, se intenta en la próxima limpieza.
+    }
+  },
+
+  /** Borra las miniaturas guardadas de un plan guardado (`plans/<planId>/`). */
+  clearPlan(profileId: string, planId: string): void {
+    if (!safe(planId)) return;
+    try {
+      const dir = new Directory(plansDir(profileId), planId);
+      if (dir.exists) dir.delete();
+    } catch {
+      // Si no se puede borrar ahora, se intenta en la próxima limpieza.
+    }
+  },
+
+  /** Ids de los planes con miniaturas guardadas. */
+  planIds(profileId: string): string[] {
+    try {
+      const dir = plansDir(profileId);
+      return dir.exists ? dir.list().map((entry) => entry.name) : [];
+    } catch {
+      return [];
     }
   },
 

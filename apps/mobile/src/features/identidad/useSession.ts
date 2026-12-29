@@ -16,3 +16,11 @@ export function useSession(): SessionState {
   if (value === null) throw new Error("useSession necesita un <SessionProvider>");
   return value;
 }
+
+/**
+ * La sesión, o `null` fuera de un `<SessionProvider>`: para piezas de la raíz de la app que también
+ * se pintan sin él (las barras de pestañas en las pruebas de navegación).
+ */
+export function useOptionalSession(): SessionState | null {
+  return useContext(SessionContext);
+}

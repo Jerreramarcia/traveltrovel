@@ -89,6 +89,33 @@ const NotificationPageSchema = contract("NotificationPage") as z.ZodType<{
   nextCursor: string | null;
 }>;
 const UnreadCountSchema = contract("UnreadCount") as z.ZodType<{ count: number }>;
+const SavedPlanListSchema = contract("SavedPlanList") as z.ZodType<{ plans: { id: string }[] }>;
+const SavedPlaceListSchema = contract("SavedPlaceList") as z.ZodType<{
+  places: { id: string; name: string }[];
+}>;
+const SavedListsSchema = contract("SavedLists") as z.ZodType<{
+  lists: { id: string; name: string; itemCount: number }[];
+}>;
+const SavedListSchema = contract("SavedList") as z.ZodType<{
+  id: string;
+  items: { id: string }[];
+}>;
+const PlanListSchema = contract("PlanList") as z.ZodType<{
+  plans: {
+    id: string;
+    title: string;
+    days: number;
+    categories: string[];
+    cover: { id: string } | null;
+  }[];
+  nextCursor: string | null;
+}>;
+const PlanSchema = contract("Plan") as z.ZodType<{
+  id: string;
+  itinerary: { stops: { id: string }[] }[];
+  media: ({ id: string; kind: string; stopId: string | null } | null)[];
+  cover: { id: string } | null;
+}>;
 const InvitationSchema = contract("Invitation") as z.ZodType<{
   id: string;
   url: string;
@@ -528,6 +555,159 @@ describe("maqueta", () => {
     expect(ExpensesSummarySchema.parse(list).recent).toHaveLength(3);
   });
 
+  it("planes: los seis de partida, públicos, con la forma del contrato", async () => {
+    const { fetch } = installMaqueta();
+    const all = PlanListSchema.parse(await (await call(fetch, "GET", "/v1/planes")).json());
+    expect(all.plans).toHaveLength(6);
+    expect(all.nextCursor).toBeNull();
+    const first = all.plans[0];
+    const plan = PlanSchema.parse(
+      await (await call(fetch, "GET", `/v1/planes/${first?.id ?? ""}`)).json(),
+    );
+    expect(plan.id).toBe(first?.id);
+    // Todas las paradas con id distinto.
+    const ids = plan.itinerary.flatMap((day) => day.stops.map((stop) => stop.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(
+      (await call(fetch, "GET", "/v1/planes/f6a00000-0000-4000-8000-0000000000ff")).status,
+    ).toBe(404);
+  });
+
+  it("planes: el primero lleva fotos y un vídeo de sus paradas, y es el único", async () => {
+    const { fetch } = installMaqueta();
+    const all = PlanListSchema.parse(await (await call(fetch, "GET", "/v1/planes")).json());
+    const plans = await Promise.all(
+      all.plans.map(async (item) =>
+        PlanSchema.parse(await (await call(fetch, "GET", `/v1/planes/${item.id}`)).json()),
+      ),
+    );
+    const [first, ...others] = plans;
+    expect(others.every((plan) => plan.media.length === 0)).toBe(true);
+    const media = (first?.media ?? []).filter((item) => item !== null);
+    expect(media.filter((item) => item.kind === "photo")).toHaveLength(14);
+    expect(media.filter((item) => item.kind === "video")).toHaveLength(1);
+    const stopIds = new Set(first?.itinerary.flatMap((day) => day.stops.map((stop) => stop.id)));
+    expect(media.every((item) => item.stopId !== null && stopIds.has(item.stopId))).toBe(true);
+    expect(first?.cover?.id).toBe(media[0]?.id);
+    expect(all.plans[0]?.cover?.id).toBe(media[0]?.id);
+  });
+
+  it("planes: búsqueda sin tildes ni mayúsculas, categoría, duración y destacados", async () => {
+    const { fetch } = installMaqueta();
+    const list = async (query: string) =>
+      PlanListSchema.parse(await (await call(fetch, "GET", `/v1/planes?${query}`)).json()).plans;
+    expect((await list("q=LISBOA")).map((plan) => plan.title)).toEqual([
+      expect.stringContaining("Lisboa"),
+    ]);
+    // Por el nombre de una parada.
+    expect((await list("q=jeronimos")).length).toBeGreaterThan(0);
+    expect(await list("q=zzzzqx")).toEqual([]);
+    expect((await list("duracion=3")).every((plan) => plan.days === 3)).toBe(true);
+    expect((await list("duracion=4%2B")).every((plan) => plan.days >= 4)).toBe(true);
+    expect(
+      (await list("categoria=escapadas")).every((plan) => plan.categories.includes("escapadas")),
+    ).toBe(true);
+    expect(await list("destacados=true")).toHaveLength(6);
+    // Con cursor: de dos en dos.
+    const page = PlanListSchema.parse(
+      await (await call(fetch, "GET", "/v1/planes?limit=4")).json(),
+    );
+    expect(page.plans).toHaveLength(4);
+    expect(page.nextCursor).not.toBeNull();
+  });
+
+  it("guardados: 4 planes, 3 lugares y 2 listas de partida, con la forma del contrato", async () => {
+    const { fetch } = installMaqueta();
+    const saved = SavedPlanListSchema.parse(
+      await (await call(fetch, "GET", "/v1/guardados/planes")).json(),
+    );
+    expect(saved.plans).toHaveLength(4);
+    expect(
+      SavedPlaceListSchema.parse(await (await call(fetch, "GET", "/v1/guardados/lugares")).json())
+        .places,
+    ).toHaveLength(3);
+    const lists = SavedListsSchema.parse(
+      await (await call(fetch, "GET", "/v1/guardados/listas")).json(),
+    ).lists;
+    expect(lists.map((list) => list.name)).toEqual(["Para Lisboa", "Comer en Kioto"]);
+    const first = lists[0];
+    expect(
+      SavedListSchema.parse(
+        await (await call(fetch, "GET", `/v1/guardados/listas/${first?.id ?? ""}`)).json(),
+      ).items,
+    ).toHaveLength(first?.itemCount ?? -1);
+  });
+
+  it("guardados: guardar y quitar un plan cambia la lista y la marca de la ficha", async () => {
+    const { fetch } = installMaqueta();
+    const all = PlanListSchema.parse(await (await call(fetch, "GET", "/v1/planes")).json());
+    const sixth = all.plans[5]?.id ?? "";
+    const saved = async () =>
+      SavedPlanListSchema.parse(await (await call(fetch, "GET", "/v1/guardados/planes")).json())
+        .plans;
+    const flag = async () =>
+      ((await (await call(fetch, "GET", `/v1/planes/${sixth}`)).json()) as { saved: boolean })
+        .saved;
+    expect(await flag()).toBe(false);
+    expect((await call(fetch, "PUT", `/v1/guardados/planes/${sixth}`)).status).toBe(204);
+    expect(await saved()).toHaveLength(5);
+    expect(await flag()).toBe(true);
+    expect((await call(fetch, "DELETE", `/v1/guardados/planes/${sixth}`)).status).toBe(204);
+    expect(await saved()).toHaveLength(4);
+    expect(
+      (await call(fetch, "PUT", "/v1/guardados/planes/f6a00000-0000-4000-8000-0000000000ff"))
+        .status,
+    ).toBe(404);
+  });
+
+  it("guardados: crear una lista (de grupo solo con un viaje mío) y añadirle y quitarle elementos", async () => {
+    const { fetch } = installMaqueta();
+    const post = async (body: unknown) => await call(fetch, "POST", "/v1/guardados/listas", body);
+    expect((await post({ name: "X", visibility: "trip", tripId: "no-existe" })).status).toBe(404);
+    const created = SavedListSchema.parse(
+      await (await post({ name: "Con Ana", visibility: "trip", tripId: TRIP_IDS.kioto })).json(),
+    );
+    const plan = (await (await call(fetch, "GET", "/v1/guardados/planes")).json()) as {
+      plans: { id: string }[];
+    };
+    const path = `/v1/guardados/listas/${created.id}`;
+    const item = (await (
+      await call(fetch, "POST", `${path}/elementos`, { planId: plan.plans[0]?.id })
+    ).json()) as { id: string };
+    expect(SavedListSchema.parse(await (await call(fetch, "GET", path)).json()).items).toHaveLength(
+      1,
+    );
+    expect((await call(fetch, "DELETE", `${path}/elementos/${item.id}`)).status).toBe(204);
+    expect(SavedListSchema.parse(await (await call(fetch, "GET", path)).json()).items).toHaveLength(
+      0,
+    );
+    expect((await call(fetch, "DELETE", path)).status).toBe(204);
+    expect((await call(fetch, "GET", path)).status).toBe(404);
+  });
+
+  it("guardados: guardar una parada como lugar es idempotente", async () => {
+    const { fetch } = installMaqueta();
+    const all = PlanListSchema.parse(await (await call(fetch, "GET", "/v1/planes")).json());
+    const plan = (await (
+      await call(fetch, "GET", `/v1/planes/${all.plans[5]?.id ?? ""}`)
+    ).json()) as {
+      id: string;
+      itinerary: { stops: { id: string }[] }[];
+    };
+    const body = { planId: plan.id, stopId: plan.itinerary[0]?.stops[0]?.id };
+    const one = (await (await call(fetch, "POST", "/v1/guardados/lugares", body)).json()) as {
+      id: string;
+    };
+    const two = (await (await call(fetch, "POST", "/v1/guardados/lugares", body)).json()) as {
+      id: string;
+    };
+    expect(two.id).toBe(one.id);
+    expect(
+      SavedPlaceListSchema.parse(await (await call(fetch, "GET", "/v1/guardados/lugares")).json())
+        .places,
+    ).toHaveLength(4);
+  });
+
   it("cartera: las reservas de Kioto y crear, editar, subir y eliminar una", async () => {
     const { fetch } = installMaqueta();
     const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
@@ -614,5 +794,153 @@ describe("maqueta", () => {
   it("el arranque registra la cadena centinela", () => {
     installMaqueta();
     expect(console.info).toHaveBeenCalledWith(expect.stringContaining(MAQUETA_CENTINELA));
+  });
+
+  it("uses a plan in a trip, in a new one, and adds a stop to a day", async () => {
+    const server = createMaquetaServer();
+    const send = async (method: string, path: string, body?: unknown) =>
+      await server(
+        new Request(`http://maqueta.test${path}`, {
+          method,
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    const plan = "f6a00000-0000-4000-8000-000000000001";
+    const options = (await (await send("GET", `/v1/planes/${plan}/usar/opciones`)).json()) as {
+      trips: { tripId: string; name: string; startDays: number[]; destinationMismatch: boolean }[];
+    };
+    const lisboa = options.trips.find((trip) => trip.name === "Lisboa");
+    expect(lisboa).toMatchObject({ startDays: [1, 2, 3], destinationMismatch: false });
+    expect(options.trips.find((trip) => trip.name === "Kioto")?.destinationMismatch).toBe(true);
+
+    const used = await send("POST", `/v1/planes/${plan}/usar`, {
+      trip: { arrivalDate: "2027-05-20" },
+      startDay: 1,
+    });
+    expect(used.status).toBe(201);
+    const { tripId } = (await used.json()) as { tripId: string };
+    const created = (await (await send("GET", `/v1/viajes/${tripId}`)).json()) as {
+      stopCount: number;
+      plan: { planId: string };
+    };
+    expect(created.plan.planId).toBe(plan);
+    expect(created.stopCount).toBeGreaterThan(0);
+
+    const stop = "f6b00000-0001-4000-8000-000000000102";
+    const added = await send("POST", `/v1/planes/${plan}/paradas/${stop}/a-mi-dia`, {
+      tripId,
+      dayNumber: 1,
+    });
+    expect(added.status).toBe(201);
+  });
+
+  it("publicar: mis planes, el borrador de Kioto, guardarlo, presupuesto y enviarlo", async () => {
+    const { fetch } = installMaqueta();
+    const json = async (method: string, path: string, body?: unknown) =>
+      (await (await call(fetch, method, path, body)).json()) as unknown;
+    const DraftSchema = contract("PlanDraft") as z.ZodType<{
+      planId: string;
+      step: number;
+      itinerary: { stops: unknown[] }[];
+    }>;
+    const MyPlansSchema = contract("MyPlanList") as z.ZodType<{
+      plans: { id: string; status: string; sourceTripId: string | null }[];
+    }>;
+    const BudgetSchema = contract("PlanDraftBudget");
+
+    const mine = MyPlansSchema.parse(await json("GET", "/v1/mis-planes"));
+    const seeded = mine.plans.find((plan) => plan.sourceTripId === TRIP_IDS.kioto);
+    expect(seeded?.status).toBe("draft");
+    const path = `/v1/mis-planes/${seeded?.id ?? ""}/borrador`;
+    const draft = DraftSchema.parse(await json("GET", path));
+    expect(draft.itinerary.length).toBeGreaterThan(1);
+    BudgetSchema.parse(await json("GET", `${path}/presupuesto`));
+    const { planId, ...update } = draft;
+    expect(DraftSchema.parse(await json("PUT", path, { ...update, step: 3 })).step).toBe(3);
+    DraftSchema.parse(await json("POST", `${path}/recargar`));
+    const created = DraftSchema.parse(
+      await json("POST", "/v1/mis-planes", { tripId: TRIP_IDS.lisboa }),
+    );
+    expect(created.step).toBe(1);
+    await json("POST", `/v1/mis-planes/${planId}/enviar`, { confirmed: true });
+    const after = MyPlansSchema.parse(await json("GET", "/v1/mis-planes"));
+    expect(after.plans.find((plan) => plan.id === planId)?.status).toBe("in_review");
+  });
+
+  it("mis planes: uno de cada estado, ocultar, mostrar, versión nueva y eliminar", async () => {
+    const { fetch } = installMaqueta();
+    const json = async (method: string, path: string, body?: unknown) =>
+      (await (await call(fetch, method, path, body)).json()) as unknown;
+    const MyPlansSchema = contract("MyPlanList") as z.ZodType<{
+      plans: { id: string; status: string; publishedVersion: number | null; rejection: unknown }[];
+    }>;
+    const list = async () => MyPlansSchema.parse(await json("GET", "/v1/mis-planes")).plans;
+
+    const mine = await list();
+    expect(mine.map((plan) => plan.status).sort()).toEqual([
+      "draft",
+      "hidden",
+      "in_review",
+      "published",
+      "rejected",
+    ]);
+    const published = mine.find((plan) => plan.status === "published")?.id ?? "";
+    expect((await call(fetch, "GET", `/v1/planes/${published}`)).status).toBe(200);
+    await json("POST", `/v1/mis-planes/${published}/ocultar`);
+    expect((await list()).find((plan) => plan.id === published)?.status).toBe("hidden");
+    await json("POST", `/v1/mis-planes/${published}/mostrar`);
+    contract("PlanDraft").parse(await json("POST", `/v1/mis-planes/${published}/nueva-version`));
+
+    const rejected = mine.find((plan) => plan.status === "rejected")?.id ?? "";
+    // Sin validar con el contrato: el esquema generado pierde el `null` del nivel de precio.
+    expect((await call(fetch, "GET", `/v1/mis-planes/${rejected}/borrador`)).status).toBe(200);
+    expect((await call(fetch, "DELETE", `/v1/mis-planes/${rejected}`)).status).toBe(204);
+    expect((await list()).some((plan) => plan.id === rejected)).toBe(false);
+  });
+
+  it("revisión: 404 sin `?revisor=si`; con él, la cola, la ficha marcada y las decisiones", async () => {
+    const plain = createMaquetaServer(new Date());
+    expect((await plain(new Request(`${BASE}/v1/revision/planes`))).status).toBe(404);
+
+    const server = createMaquetaServer(new Date(), { revisor: true });
+    const ask = async (method: string, path: string, body?: unknown) =>
+      await server(
+        new Request(`${BASE}${path}`, {
+          method,
+          ...(body === undefined
+            ? {}
+            : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+        }),
+      );
+    const queue = contract("ReviewQueue") as z.ZodType<{ plans: { id: string }[] }>;
+    const list = async () =>
+      queue.parse(await (await ask("GET", "/v1/revision/planes")).json()).plans;
+    const [first] = await list();
+    const id = first?.id ?? "";
+    const plan = (contract("ReviewPlan") as z.ZodType<{ media: { people: string }[] }>).parse(
+      await (await ask("GET", `/v1/revision/planes/${id}`)).json(),
+    );
+    expect(plan.media.map((media) => media.people)).toEqual(
+      expect.arrayContaining(["permission", "blurred"]),
+    );
+    expect((await ask("POST", `/v1/revision/planes/${id}/aprobar`)).status).toBe(200);
+    expect(await list()).toEqual([]);
+    expect((await ask("GET", `/v1/revision/planes/${id}`)).status).toBe(404);
+    expect((await ask("POST", `/v1/revision/planes/${id}/rechazar`)).status).toBe(409);
+    expect(
+      (await ask("POST", `/v1/revision/planes/${id}/destacar`, { featured: true })).status,
+    ).toBe(200);
+    // También los planes de partida, y su ficha lo dice.
+    const starter = "f6a00000-0000-4000-8000-000000000003";
+    const featuredOf = async () =>
+      ((await (await ask("GET", `/v1/planes/${starter}`)).json()) as { featured: boolean })
+        .featured;
+    for (const featured of [false, true]) {
+      const done = await ask("POST", `/v1/revision/planes/${starter}/destacar`, { featured });
+      expect(done.status).toBe(200);
+      contract("MyPlan").parse(await done.json());
+      expect(await featuredOf()).toBe(featured);
+    }
   });
 });

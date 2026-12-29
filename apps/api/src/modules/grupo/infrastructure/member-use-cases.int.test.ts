@@ -115,6 +115,7 @@ async function tripWith(...people: Array<Partial<Participant>>) {
     startDate: "2026-10-14",
     endDate: "2026-10-17",
     archivedAt: null,
+    sourcePlan: null,
     createdAt: NOW,
     updatedAt: NOW,
   };

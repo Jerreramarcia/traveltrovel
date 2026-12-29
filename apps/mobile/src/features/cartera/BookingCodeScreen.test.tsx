@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react-native";
 import * as Brightness from "expo-brightness";
 import { File } from "expo-file-system";
+import { Platform } from "react-native";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
@@ -93,6 +94,40 @@ describe("BookingCodeScreen", () => {
     await view.unmount();
     await waitFor(() => {
       expect(setBrightness).toHaveBeenLastCalledWith(0.3);
+    });
+  });
+
+  describe("en Android", () => {
+    beforeEach(() => {
+      jest.replaceProperty(Platform, "OS", "android");
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it("sube el brillo al entrar y al salir vuelve al del sistema (el automático incluido)", async () => {
+      serve(bookingFixture({ code: { text: "QR-123", format: "qr" } }));
+      const view = await renderApp(<BookingCodeScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
+      await screen.findByTestId("booking-qr");
+      await waitFor(() => {
+        expect(setBrightness).toHaveBeenCalledWith(1);
+      });
+      expect(Brightness.restoreSystemBrightnessAsync).not.toHaveBeenCalled();
+      await view.unmount();
+      await waitFor(() => {
+        expect(Brightness.restoreSystemBrightnessAsync).toHaveBeenCalledTimes(1);
+      });
+      // No fija el valor de antes: en Android ese valor apagaría el brillo automático.
+      expect(setBrightness).not.toHaveBeenCalledWith(0.3);
+    });
+
+    it("si el móvil no deja cambiar el brillo, el código se ve igual", async () => {
+      getBrightness.mockRejectedValue(new Error("sin permiso"));
+      serve(bookingFixture({ code: { text: "QR-123", format: "qr" } }));
+      const view = await renderApp(<BookingCodeScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
+      expect(await screen.findByTestId("booking-qr")).toBeTruthy();
+      await view.unmount();
+      expect(Brightness.restoreSystemBrightnessAsync).not.toHaveBeenCalled();
     });
   });
 });

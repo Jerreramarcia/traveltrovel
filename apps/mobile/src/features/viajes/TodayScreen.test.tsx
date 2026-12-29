@@ -340,6 +340,19 @@ describe("TodayScreen · acciones", () => {
     expect(openInMaps).toHaveBeenCalledWith(hotel.place);
   });
 
+  it("offline, «Abrir en Mapas» is disabled with its reason", async () => {
+    at("2026-10-14T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await setNetwork({ online: false });
+    await renderApp(<TodayScreen tripId={TRIP_ID} />);
+    const open = await screen.findByRole("button", { name: "Abrir en Mapas" });
+    expect(open.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(open.props.accessibilityHint).toBe("Necesita conexión");
+    await fireEvent.press(open);
+    expect(openInMaps).not.toHaveBeenCalled();
+    await setNetwork({ online: true });
+  });
+
   it("moves on by itself when the clock passes the next stop's time", async () => {
     at("2026-10-14T04:29:00Z"); // 13:29
     installFakeApi({ [route]: () => reply(200, tokyoTrip()) });

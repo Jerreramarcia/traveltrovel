@@ -11,7 +11,8 @@ import { addDays, fixtureSession, todayIn, TRIP_IDS } from "./fixtures";
  * `?terminos=pendientes` (con la marca de términos de Google sin aceptar), `?viajes=no` (sin
  * viajes, para ver el estado vacío), `?error=servidor` (el viaje falla con un 500), `?error=red`
  * (la API no responde: sin conexión), `?ubicacion=denegada` (permiso de ubicación negado) y
- * `?red=no` (el móvil sin red: la app enseña lo guardado con el aviso de sin conexión).
+ * `?red=no` (el móvil sin red: la app enseña lo guardado con el aviso de sin conexión) y
+ * `?revisor=si` (la cuenta es revisora: «Revisar planes» en Perfil).
  */
 export function maquetaOptions(): {
   sesion: boolean;
@@ -20,6 +21,7 @@ export function maquetaOptions(): {
   error: "servidor" | "red" | null;
   ubicacionDenegada: boolean;
   sinRed: boolean;
+  revisor: boolean;
 } {
   const { location } = globalThis as { location?: { search: string } };
   const query = new URLSearchParams(Platform.OS === "web" ? (location?.search ?? "") : "");
@@ -32,6 +34,7 @@ export function maquetaOptions(): {
     ),
     ubicacionDenegada: query.get("ubicacion") === "denegada",
     sinRed: query.get("red") === "no",
+    revisor: query.get("revisor") === "si",
   };
 }
 
@@ -66,8 +69,31 @@ export function maquetaPickedPhotos(): {
   assets: { uri: string; assetId: string; width: number; height: number; exif: object }[];
 } | null {
   const { location } = globalThis as { location?: { pathname: string } };
-  if (Platform.OS !== "web" || location?.pathname.endsWith("/fotos/elegir") !== true) return null;
+  const memory = location?.pathname.endsWith("/diario/nuevo") === true;
+  if (Platform.OS !== "web" || (!memory && location?.pathname.endsWith("/fotos/elegir") !== true))
+    return null;
   const start = addDays(todayIn("Asia/Tokyo"), -1);
+  // «Añadir recuerdo» (boceto AnadirRecuerdo): una foto junto a Gion el primer día a las 16:02.
+  if (memory) {
+    return {
+      tripId: TRIP_IDS.kioto,
+      assets: [
+        {
+          uri: "",
+          assetId: "maqueta-recuerdo",
+          width: 4032,
+          height: 3024,
+          exif: {
+            DateTimeOriginal: `${start.replaceAll("-", ":")} 16:02:00`,
+            GPSLatitude: 35.0038,
+            GPSLatitudeRef: "N",
+            GPSLongitude: 135.7757,
+            GPSLongitudeRef: "E",
+          },
+        },
+      ],
+    };
+  }
   const exifDate = (day: number, hour: number) =>
     `${addDays(start, day - 1).replaceAll("-", ":")} ${String(hour).padStart(2, "0")}:00:00`;
   return {

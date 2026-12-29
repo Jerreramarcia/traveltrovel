@@ -8,6 +8,7 @@ import {
   spacing,
   TripCard,
   typography,
+  opacity,
 } from "@app/ui";
 import { useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
@@ -24,32 +25,43 @@ import { useReopenTrip } from "./useTrips";
 
 /**
  * Ficha del viaje: portada, fechas y destino, los viajeros y las acciones de editar, archivar y
- * eliminar. La sección de viajeros y la fila «Salir del viaje» llegan de la ruta (`viajes` no
- * conoce `grupo`). Lo que tu rol no permite no se enseña.
+ * eliminar. La fila del diario, la sección de viajeros y «Salir del viaje» llegan de la ruta
+ * (`viajes` no conoce `medios` ni `grupo`). Lo que tu rol no permite no se enseña.
  */
 export function TripDetailsScreen({
   tripId,
+  diaryRow,
   travelersSection,
   leaveRow,
 }: {
   tripId: string;
+  diaryRow?: ReactNode;
   travelersSection?: ReactNode;
   /** Va entre Archivar y Eliminar, como en el boceto 44; sola si no organizas. */
   leaveRow?: ReactNode;
 }) {
   return (
     <WithTrip tripId={tripId} refreshable>
-      {(trip) => <Details trip={trip} travelersSection={travelersSection} leaveRow={leaveRow} />}
+      {(trip) => (
+        <Details
+          trip={trip}
+          diaryRow={diaryRow}
+          travelersSection={travelersSection}
+          leaveRow={leaveRow}
+        />
+      )}
     </WithTrip>
   );
 }
 
 function Details({
   trip,
+  diaryRow,
   travelersSection,
   leaveRow,
 }: {
   trip: Trip;
+  diaryRow: ReactNode;
   travelersSection: ReactNode;
   leaveRow: ReactNode;
 }) {
@@ -91,6 +103,13 @@ function Details({
         badge={tripBadge(t, trip)}
       />
       <Group>
+        {/* Un viaje guardado en el móvil antes de la fase 6a no trae `plan`: cuenta como sin plan. */}
+        {!trip.plan ? null : (
+          <>
+            <PlanRow trip={trip} plan={trip.plan} />
+            <View style={styles.divider} />
+          </>
+        )}
         <DetailRow
           icon="calendar"
           title={t("viajes.details.datesAndDestination")}
@@ -98,6 +117,7 @@ function Details({
           {...(editable && online ? { chevron: true, onPress: edit } : {})}
         />
       </Group>
+      {diaryRow}
       {travelersSection}
       {isOrganizer(trip) ? (
         <Group>
@@ -106,6 +126,7 @@ function Details({
               icon="download"
               title={t("viajes.details.reopen")}
               body={t("viajes.details.reopenBody")}
+              disabled={!online}
               onPress={() => {
                 setError(null);
                 void reopen().then((result) => {
@@ -118,6 +139,7 @@ function Details({
               icon="download"
               title={t("viajes.details.archive")}
               body={t("viajes.details.archiveBody")}
+              disabled={!online}
               onPress={() => {
                 router.push(`${base}/archivar`);
               }}
@@ -135,6 +157,7 @@ function Details({
             icon="trash"
             title={t("viajes.details.delete")}
             body={t("viajes.details.deleteBody")}
+            disabled={!online}
             onPress={() => {
               router.push(`${base}/eliminar`);
             }}
@@ -145,6 +168,27 @@ function Details({
       ) : null}
       {error !== null ? <FieldError message={error} /> : null}
     </TripScreen>
+  );
+}
+
+/** «<plan> · Plan de <autor>»: el plan usado en el viaje, con cuántas paradas quedan de él. */
+function PlanRow({ trip, plan }: { trip: Trip; plan: NonNullable<Trip["plan"]> }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const stops = trip.days
+    .flatMap((day) => day.stops)
+    .filter((stop) => stop.sourcePlan?.planId === plan.planId).length;
+  const by = t("viajes.details.planBy", { name: plan.authorName });
+  return (
+    <DetailRow
+      icon="list"
+      chevron
+      title={plan.title}
+      body={stops === 0 ? by : `${by} · ${t("viajes.details.stops", { count: stops })}`}
+      onPress={() => {
+        router.push(`/planes/${plan.planId}`);
+      }}
+    />
   );
 }
 
@@ -160,6 +204,7 @@ export function DetailRow({
   body,
   danger = false,
   chevron = false,
+  disabled = false,
   onPress,
 }: {
   icon: IconName;
@@ -167,16 +212,29 @@ export function DetailRow({
   body: string;
   danger?: boolean;
   chevron?: boolean;
+  /** Sin red la fila se ve apagada y dice por qué («Necesita conexión»). */
+  disabled?: boolean;
   /** Sin `onPress` la fila solo informa («Solo ver» no edita las fechas). */
   onPress?: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Pressable
       {...(onPress === undefined
         ? { accessible: true, accessibilityLabel: `${title}, ${body}` }
-        : { accessibilityRole: "button", accessibilityLabel: `${title}, ${body}`, onPress })}
-      disabled={onPress === undefined}
-      style={[styles.row, (chevron || onPress === undefined) && styles.rowCompact]}
+        : {
+            accessibilityRole: "button",
+            accessibilityLabel: `${title}, ${body}`,
+            accessibilityState: { disabled },
+            ...(disabled ? { accessibilityHint: t("sinconexion.needsNetwork") } : {}),
+            onPress,
+          })}
+      disabled={onPress === undefined || disabled}
+      style={[
+        styles.row,
+        (chevron || onPress === undefined) && styles.rowCompact,
+        disabled && styles.rowDisabled,
+      ]}
     >
       <Icon
         name={icon}
@@ -210,6 +268,7 @@ const styles = StyleSheet.create({
     minHeight: controlHeight.row,
   },
   rowCompact: { minHeight: controlHeight.min },
+  rowDisabled: { opacity: opacity.disabled },
   texts: { flex: 1, minWidth: 0 },
   title: { ...typography.rowTitle, color: colors.text },
   titleDanger: { color: colors.danger },

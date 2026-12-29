@@ -14,6 +14,7 @@ export {
 export {
   isOfflineTrip,
   prefetchOfflineTrips,
+  type OfflineAccountPrefetch,
   type OfflineContext,
   type OfflineSources,
   type OfflineTrip,

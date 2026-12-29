@@ -30,5 +30,21 @@ export type GuestClaimed = GroupEventBase & {
   memberProfileId: string;
 };
 
+/**
+ * Se deshizo la unión de una cuenta con una ficha sin cuenta: la cuenta recibe una fila nueva desde
+ * ahora. Lo suyo privado de ese viaje (reservas privadas) se borra como si hubiera salido, pero no
+ * es `MemberLeft`: sigue en el viaje y nadie tiene que recibir un «salió del viaje».
+ */
+export type GuestClaimUndone = GroupEventBase & {
+  type: "grupo.GuestClaimUndone";
+  memberProfileId: string;
+};
+
 export type GroupEvent =
-  MemberJoined | MemberLeft | OrganizerChanged | RoleChanged | InvitationDeclined | GuestClaimed;
+  | MemberJoined
+  | MemberLeft
+  | OrganizerChanged
+  | RoleChanged
+  | InvitationDeclined
+  | GuestClaimed
+  | GuestClaimUndone;

@@ -14,4 +14,5 @@ export {
 } from "./fields";
 export { AppRefreshControl } from "./AppRefreshControl";
 export { CurrencyPicker, useCurrencyLabel } from "./CurrencyPicker";
+export { ViewToggle, type ViewToggleItem } from "./ViewToggle";
 export { QueryErrorCard } from "./QueryErrorCard";

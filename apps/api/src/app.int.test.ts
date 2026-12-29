@@ -3,6 +3,13 @@
 // que tiene abierta, la única conexión está reservada y la petición se queda colgada: aquí cada
 // petición tiene un tiempo máximo para que eso falle enseguida en vez de esperar para siempre.
 import {
+  DataExportSchema,
+  DraftSchema,
+  MyPlanListSchema,
+  MyPlanSchema,
+  ReviewQueueSchema,
+  PlanListSchema,
+  PlanSchema,
   BalancesSchema,
   BookingListSchema,
   BookingSchema,
@@ -16,10 +23,17 @@ import {
   NotificationPageSchema,
   PhotoListSchema,
   PhotoSchema,
+  VideoSchema,
+  DiaryListSchema,
+  StopMediaListSchema,
   TravelersSchema,
   TripSchema,
+  SavedListSchema,
+  SavedPlaceSchema,
+  SavedPlanListSchema,
 } from "@app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
+import { COPYRIGHT_XYZ, fakeVideo, indexOfText } from "./platform/testing/video-fixtures.js";
 import { createApp } from "./app.js";
 import { InMemoryFileStorage } from "./platform/in-memory-file-storage.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
@@ -31,10 +45,20 @@ import {
 } from "./modules/lugares/index.js";
 import { createProfileIdResolver, DrizzleProfileRepository } from "./modules/perfil/index.js";
 import { DrizzleTripRepository, type Stop } from "./modules/viajes/index.js";
-import { DrizzleGroupRepository } from "./modules/grupo/index.js";
+import { ANONYMOUS_MEMBER_NAME, DrizzleGroupRepository } from "./modules/grupo/index.js";
+import { DrizzlePlanRepository, PostgresSearchIndex, reindexPlan } from "./modules/planes/index.js";
+import { buildDraft, buildPlan, nextVersion } from "./modules/planes/testing/fixtures.js";
+import { DrizzleSavedRepository } from "./modules/guardados/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import { DrizzleBookingRepository } from "./modules/cartera/index.js";
-import { DrizzlePhotoRepository } from "./modules/medios/index.js";
+import {
+  DrizzlePendingDeletions,
+  createPlanMediaStore,
+  DrizzleMemoryRepository,
+  DrizzlePhotoRepository,
+  DrizzlePlanMediaRepository,
+  DrizzleVideoRepository,
+} from "./modules/medios/index.js";
 import {
   DrizzleExpenseRepository,
   InMemoryExchangeRates,
@@ -82,13 +106,27 @@ const receiptOcr = new InMemoryReceiptOcr({
   date: "2026-12-19",
 });
 // Compartido entre peticiones como R2: lo que una sube, otra lo descarga.
-const fileStorage = new InMemoryFileStorage();
+class FlakyFileStorage extends InMemoryFileStorage {
+  /** Con `true`, todo borrado falla, como un R2 caído. */
+  failDeletes = false;
+  override delete(key: string): Promise<void> {
+    return this.failDeletes ? Promise.reject(new Error("R2 caído")) : super.delete(key);
+  }
+}
+const fileStorage = new FlakyFileStorage();
 const createdProfiles: string[] = [];
 const createdTrips: string[] = [];
+const createdPlans: string[] = [];
 let people = 0;
 
 /** Una petición con su propio cliente de base, como hace `main.ts` en cada `fetch`. */
-async function call(method: string, path: string, token?: string, body?: unknown) {
+async function call(
+  method: string,
+  path: string,
+  token?: string,
+  body?: unknown,
+  extraHeaders: Record<string, string> = {},
+) {
   const database = createDb(databaseUrl as string);
   const profileRepository = new DrizzleProfileRepository(database.db);
   const app = createApp({
@@ -117,8 +155,15 @@ async function call(method: string, path: string, token?: string, body?: unknown
     receiptOcr,
     timeZones: new LocalTimeZoneLookup(),
     fileStorage,
+    pendingDeletions: new DrizzlePendingDeletions(database.db),
     bookingRepository: new DrizzleBookingRepository(database.db),
     photoRepository: new DrizzlePhotoRepository(database.db),
+    videoRepository: new DrizzleVideoRepository(database.db),
+    memoryRepository: new DrizzleMemoryRepository(database.db),
+    planMediaRepository: new DrizzlePlanMediaRepository(database.db),
+    planRepository: new DrizzlePlanRepository(database.db),
+    searchIndex: new PostgresSearchIndex(database.db),
+    savedRepository: new DrizzleSavedRepository(database.db),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -130,15 +175,21 @@ async function call(method: string, path: string, token?: string, body?: unknown
     app.request(path, {
       method,
       headers: {
+        ...extraHeaders,
         "cf-connecting-ip": "203.0.113.7",
-        ...(body === undefined || body instanceof FormData
+        ...(body === undefined || body instanceof FormData || body instanceof Uint8Array
           ? {}
           : { "content-type": "application/json" }),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       ...(body === undefined
         ? {}
-        : { body: body instanceof FormData ? body : JSON.stringify(body) }),
+        : {
+            body:
+              body instanceof FormData || body instanceof Uint8Array
+                ? (body as BodyInit)
+                : JSON.stringify(body),
+          }),
     }),
     timeout,
   ]).catch((error: unknown) => {
@@ -230,6 +281,7 @@ async function tripWithStops() {
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    sourcePlan: null,
     createdAt: at,
     updatedAt: at,
   });
@@ -269,9 +321,28 @@ afterAll(async () => {
       await cleanup.db.execute(`delete from gastos.reminders where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from cartera.bookings where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from medios.photos where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from medios.videos where trip_id in (${ids})`);
+      await cleanup.db.execute(`delete from medios.memories where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.invitations where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from grupo.participants where trip_id in (${ids})`);
       await cleanup.db.execute(`delete from viajes.trips where id in (${ids})`);
+    }
+    if (createdPlans.length > 0) {
+      const ids = uuidList(createdPlans);
+      await cleanup.db.execute(`delete from medios.plan_media where plan_id in (${ids})`);
+      for (const table of [
+        "plan_search",
+        "plan_reviews",
+        "plan_uses",
+        "plan_drafts",
+        "plan_stops",
+        "plan_days",
+        "plan_versions",
+        "plans",
+      ]) {
+        const column = table === "plans" ? "id" : "plan_id";
+        await cleanup.db.execute(`delete from planes.${table} where ${column} in (${ids})`);
+      }
     }
     if (createdProfiles.length > 0) {
       const ids = uuidList(createdProfiles);
@@ -281,6 +352,11 @@ afterAll(async () => {
       await cleanup.db.execute(
         `delete from soporte_legal.acceptances where profile_id in (${ids})`,
       );
+      // Los elementos de lista se van en cascada con la lista y con el lugar.
+      await cleanup.db.execute(`delete from guardados.lists where profile_id in (${ids})`);
+      await cleanup.db.execute(`delete from guardados.saved_places where profile_id in (${ids})`);
+      await cleanup.db.execute(`delete from guardados.saved_plans where profile_id in (${ids})`);
+      await cleanup.db.execute(`delete from planes.reviewers where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from perfil.profiles where id in (${ids})`);
     }
   } finally {
@@ -413,7 +489,32 @@ describe("the app on one connection per request (max: 1)", () => {
       claimedFromName: "Pepa",
     });
 
+    // Tom tiene una reserva privada (y Ana una del grupo): al deshacer la unión, la privada se va.
+    const reserva = (title: string, visibility: string) => ({
+      kind: "lodging",
+      title,
+      startDate: "2027-10-14",
+      startTime: null,
+      endDate: null,
+      endTime: null,
+      locator: null,
+      notes: null,
+      price: null,
+      code: null,
+      visibility,
+    });
+    await ok("POST", `${base}/reservas`, tom.token, reserva("Solo mía", "private"));
+    await ok("POST", `${base}/reservas`, ana.token, reserva("Del grupo", "group"));
+    const titlesOf = async () =>
+      (
+        (await ok("GET", `${base}/reservas`, tom.token)).json() as { bookings: { title: string }[] }
+      ).bookings
+        .map((b) => b.title)
+        .sort();
+    expect(await titlesOf()).toEqual(["Del grupo", "Solo mía"]);
+
     await ok("POST", `${base}/viajeros/${guest.participantId}/deshacer-union`, ana.token);
+    expect(await titlesOf()).toEqual(["Del grupo"]);
     const undone = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
     expect(undone.members.find((m) => m.participantId === guest.participantId)).toMatchObject({
       name: "Pepa",
@@ -954,6 +1055,1234 @@ describe("the app on one connection per request (max: 1)", () => {
     }
   });
 
+  it("keeps videos on one connection: no location, ranges, client ids, delete and accounts", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const vera = await person("vera");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("A", 35.01),
+      dayNumber: 2,
+    });
+    const stopId = stopsOf(added.json())[0]?.id ?? "";
+    const poster = new Uint8Array(32).fill(5);
+    poster.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+    const form = (id: string) => {
+      const fd = new FormData();
+      fd.append("id", id);
+      fd.append("dayNumber", "2");
+      fd.append("stopId", stopId);
+      fd.append("durationSeconds", "4");
+      fd.append("width", "1280");
+      fd.append("height", "720");
+      fd.append("poster", new File([poster], "p.jpg", { type: "image/jpeg" }));
+      return fd;
+    };
+    const videosOf = `${base}/videos`;
+    const put = (token: string, id: string, video: Uint8Array<ArrayBuffer>) =>
+      call("PUT", `${videosOf}/${id}/video`, token, video, { "content-type": "video/mp4" });
+    const upload = async (token: string, id: string, video: Uint8Array<ArrayBuffer>) => {
+      const created = await call("POST", videosOf, token, form(id));
+      return created.status === 201 ? await put(token, id, video) : created;
+    };
+    const tripKeys = () => fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`));
+    const located = fakeVideo({ withLocation: true, mdatBytes: 3000 }) as Uint8Array<ArrayBuffer>;
+
+    // Sin ubicación: el vídeo guardado ocupa lo mismo y sin ©xyz ni udta.
+    const id = "01900000-0000-7000-8000-00000000fb01";
+    const created = await call("POST", videosOf, tom.token, form(id));
+    const createdAgain = await call("POST", videosOf, tom.token, form(id));
+    expect([created.status, createdAgain.status]).toEqual([201, 201]);
+    expect(VideoSchema.parse(created.json())).toMatchObject({ id, ready: false });
+    // Pendiente: el vídeo no se sirve y solo lo sube quien lo creó.
+    expect((await call("GET", `${videosOf}/${id}/video`, tom.token)).status).toBe(404);
+    expect((await put(ana.token, id, located)).status).toBe(404);
+    const first = await put(tom.token, id, located);
+    expect(first.status).toBe(200);
+    expect(VideoSchema.parse(first.json())).toMatchObject({
+      id,
+      ready: true,
+      durationSeconds: 4,
+      mine: true,
+    });
+    expect((await put(tom.token, id, located)).status).toBe(409);
+    const whole = await call("GET", `${videosOf}/${id}/video`, ana.token);
+    expect(whole.status).toBe(200);
+    expect(whole.bytes.length).toBe(located.length);
+    expect(indexOfText(whole.bytes, COPYRIGHT_XYZ)).toBe(-1);
+    expect(indexOfText(whole.bytes, "udta")).toBe(-1);
+    expect(indexOfText(whole.bytes, "mdat")).toBe(indexOfText(located, "mdat"));
+    expect(fileStorage.keys().filter((k) => k.includes(id))).toHaveLength(2);
+
+    // Rangos y 416.
+    const part = await call("GET", `${videosOf}/${id}/video`, ana.token, undefined, {
+      Range: "bytes=0-1023",
+    });
+    expect(part.status).toBe(206);
+    expect(part.headers.get("content-range")).toBe(`bytes 0-1023/${String(located.length)}`);
+    expect(part.bytes).toEqual(whole.bytes.slice(0, 1024));
+    const outside = await call("GET", `${videosOf}/${id}/video`, ana.token, undefined, {
+      Range: `bytes=${String(located.length)}-`,
+    });
+    expect(outside.status).toBe(416);
+
+    // Más de 30,5 s, 422 y sin ficheros nuevos; quien no es del viaje, 404.
+    const before = tripKeys().length;
+    const tooLong = fakeVideo({ durationSeconds: 31 }) as Uint8Array<ArrayBuffer>;
+    const long = await upload(tom.token, crypto.randomUUID(), tooLong);
+    expect(long.status).toBe(422);
+    // Solo queda la portada de la pendiente.
+    expect(tripKeys()).toHaveLength(before + 1);
+    const stranger = await upload(vera.token, crypto.randomUUID(), located);
+    expect(stranger.status).toBe(404);
+    expect((await call("GET", `${videosOf}/${id}/portada`, vera.token)).status).toBe(404);
+
+    // El mismo id nuevo subido a la vez con otros bytes: uno gana y lo guardado es lo suyo.
+    const raceId = "01900000-0000-7000-8000-00000000fb02";
+    const a = fakeVideo({ durationSeconds: 3 }) as Uint8Array<ArrayBuffer>;
+    const b = fakeVideo({ durationSeconds: 6 }) as Uint8Array<ArrayBuffer>;
+    expect((await call("POST", videosOf, ana.token, form(raceId))).status).toBe(201);
+    const racing = await Promise.all([a, b].map((bytes) => put(ana.token, raceId, bytes)));
+    expect(racing.map((r) => r.status).sort()).toEqual([200, 409]);
+    const raced = await call("GET", `${videosOf}/${raceId}/video`, ana.token);
+    expect(raced.bytes).toEqual(racing.findIndex((r) => r.status === 200) === 0 ? a : b);
+    expect(fileStorage.keys().filter((k) => k.includes(raceId))).toHaveLength(2);
+    expect(raced.status).toBe(200);
+
+    // Borrar: un traveler no borra el de otra persona; el organizador, sí.
+    expect((await call("DELETE", `${videosOf}/${raceId}`, tom.token)).status).toBe(403);
+    await ok("DELETE", `${videosOf}/${raceId}`, ana.token);
+    expect(fileStorage.keys().filter((k) => k.includes(raceId))).toEqual([]);
+
+    // Tom borra su cuenta: su vídeo se queda sin autor.
+    await ok("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" });
+    const check = createDb(databaseUrl);
+    try {
+      const kept = await check.db.execute(
+        `select uploaded_by from medios.videos where id = '${id}'`,
+      );
+      expect(kept[0]?.uploaded_by).toBeNull();
+      // Ana borra la suya, la última del viaje: el viaje se va con sus vídeos y ficheros.
+      await ok("DELETE", "/v1/perfil/yo", ana.token, { confirmation: "ELIMINAR" });
+      expect(tripKeys()).toEqual([]);
+      const rows = await check.db.execute(
+        `select id from medios.videos where trip_id = '${trip.id}'`,
+      );
+      expect(rows.length).toBe(0);
+    } finally {
+      await check.close();
+    }
+  });
+
+  it("keeps memories, the diary and plan media on one connection", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const vera = await person("vera");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("A", 35.01),
+      dayNumber: 2,
+    });
+    const stopId = stopsOf(added.json())[0]?.id ?? "";
+    const jpeg = (size: number) => {
+      const bytes = new Uint8Array(size).fill(3);
+      bytes.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+      return bytes;
+    };
+    const photoForm = (id: string, memoryId?: string) => {
+      const fd = new FormData();
+      fd.append("id", id);
+      fd.append("dayNumber", "2");
+      fd.append("stopId", stopId);
+      if (memoryId) fd.append("memoryId", memoryId);
+      fd.append("width", "2048");
+      fd.append("height", "1536");
+      fd.append("image", new File([jpeg(2000)], "foto.jpg", { type: "image/jpeg" }));
+      fd.append("thumb", new File([jpeg(300)], "mini.jpg", { type: "image/jpeg" }));
+      return fd;
+    };
+    const tripKeys = () => fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`));
+    const diaryOf = async (token: string) =>
+      DiaryListSchema.parse((await ok("GET", `${base}/diario`, token)).json());
+
+    const m1 = "01900000-0000-7000-8000-00000000fc01";
+    const m2 = "01900000-0000-7000-8000-00000000fc02";
+    const memory = (id: string, visibility: string) => ({
+      id,
+      note: "Atardecer",
+      dayNumber: 2,
+      stopId,
+      visibility,
+    });
+    expect((await call("POST", `${base}/recuerdos`, tom.token, memory(m1, "group"))).status).toBe(
+      201,
+    );
+    // Repetir la creación no duplica.
+    expect((await call("POST", `${base}/recuerdos`, tom.token, memory(m1, "group"))).status).toBe(
+      201,
+    );
+    expect((await call("POST", `${base}/recuerdos`, tom.token, memory(m2, "private"))).status).toBe(
+      201,
+    );
+    const p1 = "01900000-0000-7000-8000-00000000fc11";
+    const p2 = "01900000-0000-7000-8000-00000000fc12";
+    const secret = "01900000-0000-7000-8000-00000000fc13";
+    const loose = "01900000-0000-7000-8000-00000000fc14";
+    for (const [id, memoryId] of [
+      [p1, m1],
+      [p2, m1],
+      [secret, m2],
+    ] as const) {
+      expect((await call("POST", `${base}/fotos`, tom.token, photoForm(id, memoryId))).status).toBe(
+        201,
+      );
+    }
+    expect((await call("POST", `${base}/fotos`, ana.token, photoForm(loose))).status).toBe(201);
+    // Subir a un recuerdo ajeno: 404; a uno que no existe: 404.
+    expect(
+      (
+        await call(
+          "POST",
+          `${base}/fotos`,
+          ana.token,
+          photoForm("01900000-0000-7000-8000-00000000fc15", m1),
+        )
+      ).status,
+    ).toBe(404);
+
+    // Diario: ana ve el recuerdo del grupo con sus dos fotos y la foto suelta, no lo privado.
+    const forAna = await diaryOf(ana.token);
+    expect(forAna.entries).toHaveLength(2);
+    expect(forAna.entries.find((e) => e.memory?.id === m1)?.media).toHaveLength(2);
+    expect(forAna.entries.find((e) => e.memory === null)?.author).toEqual({ name: "ana" });
+    expect((await diaryOf(tom.token)).entries).toHaveLength(3);
+    expect((await call("GET", `${base}/fotos/${secret}/imagen`, ana.token)).status).toBe(404);
+    expect((await call("GET", `${base}/fotos/${secret}/imagen`, tom.token)).status).toBe(200);
+    expect((await call("GET", `${base}/diario`, vera.token)).status).toBe(404);
+    const grouped = StopMediaListSchema.parse(
+      (await ok("GET", `${base}/medios-por-parada`, ana.token)).json(),
+    );
+    expect(grouped.stops.map((s) => [s.stopId, s.photos.length])).toEqual([[stopId, 3]]);
+
+    // Medios de un plan: copyFromTrip con los repos de Postgres, ficheros en R2, nada si falta uno.
+    const planId = crypto.randomUUID();
+    createdPlans.push(planId);
+    const conn = createDb(databaseUrl);
+    try {
+      const store = createPlanMediaStore({
+        repo: new DrizzlePhotoRepository(conn.db),
+        videos: new DrizzleVideoRepository(conn.db),
+        memories: new DrizzleMemoryRepository(conn.db),
+        planMedia: new DrizzlePlanMediaRepository(conn.db),
+        members: {
+          roleOf: () => Promise.resolve("organizer"),
+          namesOf: () => Promise.resolve(new Map()),
+          planOf: () => Promise.resolve(null),
+        },
+        storage: fileStorage,
+        errorReporter: { capture() {} },
+        newId: () => crypto.randomUUID(),
+        now: () => new Date(),
+      });
+      const before = fileStorage.keys();
+      const missing = await store.copyFromTrip(ana.profileId, {
+        planId,
+        version: 1,
+        tripId: trip.id,
+        items: [p1, loose, secret].map((mediaId, position) => ({ mediaId, stopId, position })),
+      });
+      // `secret` es de un recuerdo private de tom: para ana no se puede elegir.
+      expect(missing).toEqual({ media: [], missing: [secret] });
+      expect(fileStorage.keys()).toEqual(before);
+      const copied = await store.copyFromTrip(ana.profileId, {
+        planId,
+        version: 1,
+        tripId: trip.id,
+        items: [p1, loose].map((mediaId, position) => ({ mediaId, stopId, position })),
+      });
+      expect(copied.media.map((m) => m.storageKey)).toEqual(
+        copied.media.map((m) => `plans/${planId}/1/${m.id}`),
+      );
+      expect((await store.listForPlan(planId, 1)).map((m) => m.sourceMediaId)).toEqual([p1, loose]);
+      const served = await store.serve(planId, 1, copied.media[0]?.id ?? "", "preview");
+      expect(served?.kind).toBe("file");
+      await store.deleteVersion(planId, 1);
+      expect(fileStorage.keys().filter((k) => k.startsWith(`plans/${planId}/`))).toEqual([]);
+      expect(await store.listForPlan(planId, 1)).toEqual([]);
+    } finally {
+      await conn.close();
+    }
+
+    // Cambiar a private saca el recuerdo del diario de ana; borrarlo quita filas y ficheros.
+    await ok("PATCH", `${base}/recuerdos/${m1}`, tom.token, { visibility: "private" });
+    expect((await diaryOf(ana.token)).entries).toHaveLength(1);
+    await ok("DELETE", `${base}/recuerdos/${m1}`, tom.token);
+    await ok("DELETE", `${base}/recuerdos/${m2}`, tom.token);
+    expect(tripKeys().filter((k) => k.includes(`/${p1}/`) || k.includes(`/${secret}/`))).toEqual(
+      [],
+    );
+    // Borrar la cuenta de Tom borra sus recuerdos private con sus fotos (filas y ficheros).
+    const m3 = "01900000-0000-7000-8000-00000000fc03";
+    const p3 = "01900000-0000-7000-8000-00000000fc16";
+    await ok("POST", `${base}/recuerdos`, tom.token, memory(m3, "private"));
+    await ok("POST", `${base}/fotos`, tom.token, photoForm(p3, m3));
+    expect(tripKeys().some((k) => k.includes(`/${p3}/`))).toBe(true);
+    await ok("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" });
+    expect(tripKeys().some((k) => k.includes(`/${p3}/`))).toBe(false);
+    const check = createDb(databaseUrl);
+    try {
+      const gone = await check.db.execute(`select id from medios.memories where id = '${m3}'`);
+      expect(gone.length).toBe(0);
+      const gonePhoto = await check.db.execute(`select id from medios.photos where id = '${p3}'`);
+      expect(gonePhoto.length).toBe(0);
+      const rows = await check.db.execute(
+        `select id from medios.memories where trip_id = '${trip.id}'`,
+      );
+      expect(rows.length).toBe(0);
+      const photoRows = await check.db.execute(
+        `select id from medios.photos where trip_id = '${trip.id}'`,
+      );
+      expect(photoRows.map((r) => String(r["id"]))).toEqual([loose]);
+    } finally {
+      await check.close();
+    }
+  });
+
+  it("a failed file delete is retried, left in medios.pending_deletions and swept by the next delete", async () => {
+    const ana = await person("ana");
+    const { trip, base } = await newTrip(ana.token);
+    const upload = async (id: string) => {
+      const bytes = new Uint8Array(64).fill(1);
+      bytes.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+      const fd = new FormData();
+      fd.append("id", id);
+      fd.append("width", "2048");
+      fd.append("height", "1536");
+      fd.append("image", new File([bytes], "foto.jpg", { type: "image/jpeg" }));
+      fd.append("thumb", new File([bytes.slice(0, 16)], "mini.jpg", { type: "image/jpeg" }));
+      return await call("POST", `${base}/fotos`, ana.token, fd);
+    };
+    const tripKeys = () => fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`));
+    const pendingKeys = async () => {
+      const check = createDb(databaseUrl);
+      try {
+        const rows = await check.db.execute(
+          `select key from medios.pending_deletions where key like 'trips/${trip.id}/%'`,
+        );
+        return rows.map((row) => String(row["key"])).sort();
+      } finally {
+        await check.close();
+      }
+    };
+    const one = "01900000-0000-7000-8000-00000000fb01";
+    const two = "01900000-0000-7000-8000-00000000fb02";
+    expect((await upload(one)).status).toBe(201);
+    expect((await upload(two)).status).toBe(201);
+    const stored = tripKeys();
+    expect(stored).toHaveLength(4);
+
+    // R2 caído: el borrado responde bien (la fila ya no está) y las claves quedan apuntadas.
+    fileStorage.failDeletes = true;
+    try {
+      await ok("DELETE", `${base}/fotos/${one}`, ana.token);
+    } finally {
+      fileStorage.failDeletes = false;
+    }
+    expect(tripKeys()).toEqual(stored);
+    expect(await pendingKeys()).toEqual(stored.filter((k) => k.includes(one)).sort());
+
+    // R2 vuelve: el siguiente borrado barre lo apuntado.
+    await ok("DELETE", `${base}/fotos/${two}`, ana.token);
+    expect(tripKeys()).toEqual([]);
+    expect(await pendingKeys()).toEqual([]);
+  });
+
+  it("reads and searches published plans on one connection and keeps unapproved versions private", async () => {
+    const ana = await person("ana");
+    const stranger = await person("otra");
+    const jpeg = new Uint8Array(100).map((_, i) => i);
+    const conn = createDb(databaseUrl);
+    const plan = (spec: Parameters<typeof buildPlan>[0]) => {
+      const built = buildPlan(spec);
+      createdPlans.push(built.plan.id);
+      return built;
+    };
+    const lisboa = plan({
+      title: "Lisboa en 3 días",
+      city: "Lisboa",
+      stopNames: ["Miradouro da Senhora do Monte", "Torre de Belém"],
+      authorKind: "profile",
+      authorProfileId: ana.profileId,
+    });
+    const kioto = plan({ title: "Kioto en 4 días", city: "Kioto", country: "JP", days: 4 });
+    const draft = plan({ title: "Borrador de ana", city: "Roma", status: "draft" });
+    const hidden = plan({
+      title: "Retirado",
+      city: "Oporto",
+      status: "hidden",
+      authorKind: "profile",
+      authorProfileId: ana.profileId,
+    });
+    const v2 = nextVersion(lisboa.versions[0] as (typeof lisboa.versions)[0], {
+      title: "Lisboa versión dos",
+    });
+    const mediaIds = {
+      photo: crypto.randomUUID(),
+      video: crypto.randomUUID(),
+      inV2: crypto.randomUUID(),
+      inDraft: crypto.randomUUID(),
+    };
+    try {
+      const repo = new DrizzlePlanRepository(conn.db);
+      const search = new PostgresSearchIndex(conn.db);
+      await repo.insert({ ...lisboa.plan, currentVersion: 2 }, [...lisboa.versions, v2]);
+      for (const built of [kioto, draft, hidden]) await repo.insert(built.plan, built.versions);
+      for (const id of [lisboa, kioto, draft, hidden].map((b) => b.plan.id)) {
+        await reindexPlan({ plans: repo, search }, id);
+      }
+      const planMedia = new DrizzlePlanMediaRepository(conn.db);
+      const put = async (planId: string, version: number, id: string, kind: "photo" | "video") => {
+        const base = `plans/${planId}/${String(version)}/${id}`;
+        const thumb = kind === "video" ? `${base}-poster` : `${base}-thumb`;
+        await planMedia.insertMany([
+          {
+            id,
+            planId,
+            version,
+            stopId: null,
+            kind,
+            storageKey: base,
+            thumbOrPosterKey: thumb,
+            width: 1600,
+            height: 1200,
+            durationSeconds: kind === "video" ? 9 : null,
+            size: jpeg.byteLength,
+            position: 0,
+            sourceMediaId: null,
+            blurredFrom: null,
+            people: "none",
+            createdAt: new Date(),
+          },
+        ]);
+        const meta = { contentType: kind === "video" ? "video/mp4" : "image/jpeg", size: 100 };
+        await fileStorage.put(base, jpeg.buffer, meta);
+        await fileStorage.put(thumb, jpeg.slice(0, 10).buffer, {
+          contentType: "image/jpeg",
+          size: 10,
+        });
+      };
+      await put(lisboa.plan.id, 1, mediaIds.photo, "photo");
+      await put(lisboa.plan.id, 1, mediaIds.video, "video");
+      await put(lisboa.plan.id, 2, mediaIds.inV2, "photo");
+      await put(draft.plan.id, 1, mediaIds.inDraft, "photo");
+      // Lo que se enseña de una versión es lo que elige su selección (la del borrador que se envió).
+      const select = (planId: string, version: number, ids: string[]) =>
+        repo.saveDraft(
+          buildDraft(planId, {
+            version,
+            selection: ids.map((mediaId, position) => ({
+              stopId: crypto.randomUUID(),
+              source: { kind: "plan" as const, mediaId },
+              position,
+              people: "none" as const,
+            })),
+          }),
+        );
+      await select(lisboa.plan.id, 1, [mediaIds.photo, mediaIds.video]);
+      await select(lisboa.plan.id, 2, [mediaIds.inV2]);
+      await select(draft.plan.id, 1, [mediaIds.inDraft]);
+    } finally {
+      await conn.close();
+    }
+
+    // Sin sesión: la lista y la búsqueda (sin mayúsculas ni tildes) salen de Postgres.
+    const idsOf = async (query: string) =>
+      PlanListSchema.parse((await ok("GET", `/v1/planes${query}`)).json()).plans.map((p) => p.id);
+    const all = await idsOf("");
+    expect(all).toContain(lisboa.plan.id);
+    expect(all).toContain(kioto.plan.id);
+    expect(all).not.toContain(draft.plan.id);
+    expect(all).not.toContain(hidden.plan.id);
+    expect(await idsOf("?q=Lisb%C3%B3A")).toEqual([lisboa.plan.id]);
+    expect(await idsOf("?q=miradouro")).toEqual([lisboa.plan.id]);
+    expect(await idsOf("?q=kyoto")).toEqual([kioto.plan.id]);
+    expect(await idsOf("?q=lisboa&duracion=4%2B")).toEqual([]);
+    expect(await idsOf("?duracion=4%2B")).toContain(kioto.plan.id);
+    expect(await idsOf("?duracion=4%2B")).not.toContain(lisboa.plan.id);
+
+    // La ficha: la versión 1 publicada, con su portada; sin sources.
+    const detail = await ok("GET", `/v1/planes/${lisboa.plan.id}`);
+    expect(detail.text).not.toContain("sources");
+    const view = PlanSchema.parse(detail.json());
+    expect(view).toMatchObject({ title: "Lisboa en 3 días", version: 1, saved: false });
+    expect(view.cover?.id).toBe(mediaIds.photo);
+    expect(view.author).toEqual({ kind: "profile", name: "ana" });
+
+    // Foco 1: borrador, versión sin aprobar y medios sin aprobar dan 404 salvo a su autor (los medios).
+    for (const token of [undefined, stranger.token, ana.token]) {
+      expect((await call("GET", `/v1/planes/${draft.plan.id}`, token)).status).toBe(404);
+      for (const { planId, mediaId } of [
+        { planId: draft.plan.id, mediaId: mediaIds.inDraft },
+        { planId: lisboa.plan.id, mediaId: mediaIds.inV2 },
+      ]) {
+        const res = await call("GET", `/v1/planes/${planId}/medios/${mediaId}/imagen`, token);
+        // La autora ve sus propios ficheros sin aprobar (para corregir el plan), nunca con caché pública.
+        const hers = token === ana.token && planId === lisboa.plan.id;
+        expect(res.status).toBe(hers ? 200 : 404);
+        if (hers) expect(res.headers.get("cache-control")).toMatch(/^private/);
+      }
+    }
+
+    // Los medios publicados: caché pública y vídeo por rangos.
+    const photo = await call("GET", `/v1/planes/${lisboa.plan.id}/medios/${mediaIds.photo}/imagen`);
+    expect(photo.status).toBe(200);
+    expect(photo.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(photo.bytes).toEqual(jpeg);
+    const part = await call(
+      "GET",
+      `/v1/planes/${lisboa.plan.id}/medios/${mediaIds.video}/video`,
+      undefined,
+      undefined,
+      { range: "bytes=5-9" },
+    );
+    expect(part.status).toBe(206);
+    expect(part.headers.get("content-range")).toBe("bytes 5-9/100");
+    expect([...part.bytes]).toEqual([5, 6, 7, 8, 9]);
+
+    // Oculto: 404 a los demás y a ana se le ve con hiddenByAuthor.
+    expect((await call("GET", `/v1/planes/${hidden.plan.id}`)).status).toBe(404);
+    expect((await call("GET", `/v1/planes/${hidden.plan.id}`, stranger.token)).status).toBe(404);
+    const mine = PlanSchema.parse(
+      (await ok("GET", `/v1/planes/${hidden.plan.id}`, ana.token)).json(),
+    );
+    expect(mine.hiddenByAuthor).toBe(true);
+  });
+
+  it("makes a plan draft from a trip, sends it to review and publishes, hides and versions it on one connection", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("Kinkaku-ji", 35.04),
+      dayNumber: 1,
+      startTime: "09:30",
+      durationMinutes: 60,
+      estimatedCost: { amountMinor: 0, currency: "EUR" },
+      notes: "Localizador LOC-7QX",
+    });
+    await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("Fushimi Inari", 34.97),
+      dayNumber: 1,
+      startTime: "13:00",
+      durationMinutes: 90,
+      estimatedCost: { amountMinor: 2500, currency: "EUR" },
+      notes: null,
+    });
+    const tripStop = stopsOf(added.json())[0]?.id ?? "";
+    const jpeg = (size: number) => {
+      const bytes = new Uint8Array(size).fill(3);
+      bytes.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+      return bytes;
+    };
+    const photoForm = (id: string) => {
+      const fd = new FormData();
+      fd.append("id", id);
+      fd.append("dayNumber", "1");
+      fd.append("stopId", tripStop);
+      fd.append("width", "2048");
+      fd.append("height", "1536");
+      fd.append("image", new File([jpeg(2000)], "foto.jpg", { type: "image/jpeg" }));
+      fd.append("thumb", new File([jpeg(300)], "mini.jpg", { type: "image/jpeg" }));
+      return fd;
+    };
+    const keep = "01900000-0000-7000-8000-00000000fd01";
+    const lost = "01900000-0000-7000-8000-00000000fd02";
+    await ok("POST", `${base}/fotos`, tom.token, photoForm(keep));
+    await ok("POST", `${base}/fotos`, tom.token, photoForm(lost));
+
+    // Un viaje que no organizo da 403; el mío, un borrador sin nada del grupo.
+    expect((await call("POST", "/v1/mis-planes", tom.token, { tripId: trip.id })).status).toBe(403);
+    const created = await ok("POST", "/v1/mis-planes", ana.token, { tripId: trip.id });
+    const draft = DraftSchema.parse(created.json());
+    createdPlans.push(draft.planId);
+    for (const secret of ["LOC-7QX", "tom", trip.id]) expect(created.text).not.toContain(secret);
+    // Su autora sabe de qué parada del viaje sale cada una.
+    expect(draft.itinerary[0]?.stops[0]?.sourceStopId).toBe(tripStop);
+    const again = await call("POST", "/v1/mis-planes", ana.token, { tripId: trip.id });
+    expect(again.status).toBe(409);
+    expect(JSON.parse(again.text)).toMatchObject({
+      error: { code: "PLAN_ALREADY_EXISTS", details: { planId: draft.planId } },
+    });
+
+    const planStop = draft.itinerary[0]?.stops[0]?.id ?? "";
+    const edit = (selection: unknown[]) => {
+      return {
+        step: draft.step,
+        peopleConfirmed: draft.peopleConfirmed,
+        itinerary: draft.itinerary,
+        details: {
+          ...draft.details,
+          summary: "Dos días entre templos, bosques de bambú y tiendas de té.",
+          categories: ["cultura"],
+          tips: ["Madruga.", "Lleva efectivo.", "Descálzate en los templos."],
+        },
+        selection,
+      };
+    };
+    const pick = (mediaId: string, position: number) => ({
+      stopId: planStop,
+      source: { kind: "trip", mediaId },
+      position,
+      people: "none",
+    });
+    await ok(
+      "PUT",
+      `/v1/mis-planes/${draft.planId}/borrador`,
+      ana.token,
+      edit([pick(keep, 0), pick(lost, 1)]),
+    );
+
+    // Foco 4: una foto del viaje borrada antes de enviar da 409 y no deja nada copiado.
+    await ok("DELETE", `${base}/fotos/${lost}`, tom.token);
+    const missing = await call("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, {
+      confirmed: true,
+    });
+    expect(missing.status).toBe(409);
+    expect(JSON.parse(missing.text)).toMatchObject({
+      error: { code: "PLAN_MEDIA_MISSING", details: { mediaIds: [lost] } },
+    });
+    const planKeys = () =>
+      fileStorage.keys().filter((k) => k.startsWith(`plans/${draft.planId}/1/`));
+    expect(planKeys()).toEqual([]);
+
+    // Sin la foto borrada, se envía; la foto se copia al plan y la del viaje sigue ahí.
+    await ok("PUT", `/v1/mis-planes/${draft.planId}/borrador`, ana.token, edit([pick(keep, 0)]));
+    const unchecked = await call("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, {
+      confirmed: false,
+    });
+    expect(unchecked.status).toBe(422);
+    const sent = MyPlanSchema.parse(
+      (
+        await ok("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, { confirmed: true })
+      ).json(),
+    );
+    expect(sent).toMatchObject({ status: "in_review", stops: 2 });
+    expect(sent.cover?.stopId).toBe(planStop);
+    expect(planKeys()).toHaveLength(2);
+    expect(
+      fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/photos/${keep}`)),
+    ).not.toEqual([]);
+    expect((await call("GET", `/v1/planes/${draft.planId}`)).status).toBe(404);
+
+    // Revisión: un perfil sin permiso da 404; el revisor rechaza (con aviso) y aprueba (con aviso).
+    const rev = await person("rev");
+    expect((await call("GET", "/v1/revision/planes", ana.token)).status).toBe(404);
+    const conn = createDb(databaseUrl);
+    try {
+      await new DrizzlePlanRepository(conn.db).addReviewer(rev.profileId);
+    } finally {
+      await conn.close();
+    }
+    const queue = ReviewQueueSchema.parse(
+      (await ok("GET", "/v1/revision/planes", rev.token)).json(),
+    );
+    expect(queue.plans.map((p) => p.id)).toContain(draft.planId);
+    expect(
+      (
+        await call("POST", `/v1/revision/planes/${draft.planId}/rechazar`, rev.token, {
+          reasons: [],
+          note: null,
+        })
+      ).status,
+    ).toBe(400);
+    const rejected = MyPlanSchema.parse(
+      (
+        await ok("POST", `/v1/revision/planes/${draft.planId}/rechazar`, rev.token, {
+          reasons: [{ reason: "missing_prices", stopIds: [planStop] }],
+          note: "Faltan precios",
+        })
+      ).json(),
+    );
+    expect(rejected.status).toBe("rejected");
+    const mine = MyPlanListSchema.parse((await ok("GET", "/v1/mis-planes", ana.token)).json());
+    expect(mine.plans.find((p) => p.id === draft.planId)?.rejection?.note).toBe("Faltan precios");
+    // Lo que pide la app para publicar: el viaje de origen y el presupuesto (con los gastos reales).
+    expect(mine.plans.find((p) => p.id === draft.planId)?.sourceTripId).toBe(trip.id);
+    const budget = await ok(
+      "GET",
+      `/v1/mis-planes/${draft.planId}/borrador/presupuesto`,
+      ana.token,
+    );
+    expect(budget.json()).toEqual({ perPersonPerDayEur: null });
+    // Con un gasto del viaje: 400 € entre las dos personas y los días que dura.
+    const travelers = TravelersSchema.parse(
+      (await ok("GET", `${base}/viajeros`, ana.token)).json(),
+    );
+    const participants = travelers.members.map((m) => m.participantId);
+    await ok("POST", `${base}/gastos`, ana.token, {
+      description: "Hotel",
+      category: "lodging",
+      amount: { amountMinor: 40_000, currency: "EUR" },
+      spentAt: "2027-10-14T19:00:00.000Z",
+      paidBy: travelers.members.find((m) => m.name === "ana")?.participantId,
+      stopId: null,
+      split: { mode: "equal", participants },
+    });
+    const spent = await ok("GET", `/v1/mis-planes/${draft.planId}/borrador/presupuesto`, ana.token);
+    expect(participants).toHaveLength(2);
+    expect(spent.json()).toEqual({ perPersonPerDayEur: Math.round(400 / 2 / trip.dayCount) });
+    await ok("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, { confirmed: true });
+    expect(
+      (await ok("POST", `/v1/revision/planes/${draft.planId}/aprobar`, rev.token)).status,
+    ).toBe(200);
+    const notices = (await ok("GET", "/v1/notificaciones", ana.token)).json() as {
+      items: { type: string }[];
+    };
+    expect(notices.items.map((n) => n.type)).toEqual(
+      expect.arrayContaining(["plan_rejected", "plan_approved"]),
+    );
+    expect(planKeys()).toHaveLength(2);
+
+    // Criterio 11: borrar la foto del viaje que hace de portada no rompe el plan publicado, ni
+    // borrar el viaje entero: la imagen y la miniatura de la portada siguen saliendo (200).
+    const cover = PlanSchema.parse((await ok("GET", `/v1/planes/${draft.planId}`)).json()).cover;
+    expect(cover?.kind).toBe("photo");
+    const coverServed = async () => {
+      for (const variant of ["imagen", "miniatura"]) {
+        const res = await call(
+          "GET",
+          `/v1/planes/${draft.planId}/medios/${cover?.id ?? ""}/${variant}`,
+        );
+        expect(res.status).toBe(200);
+        expect(res.bytes.byteLength).toBeGreaterThan(0);
+      }
+    };
+    await coverServed();
+    await ok("DELETE", `${base}/fotos/${keep}`, tom.token);
+    expect(
+      fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/photos/${keep}`)),
+    ).toEqual([]);
+    await coverServed();
+    await ok("DELETE", base, ana.token);
+    expect((await call("GET", base, ana.token)).status).toBe(404);
+    await coverServed();
+    expect(PlanSchema.parse((await ok("GET", `/v1/planes/${draft.planId}`)).json()).cover?.id).toBe(
+      cover?.id,
+    );
+    const listed = async () =>
+      PlanListSchema.parse((await ok("GET", "/v1/planes?q=kioto")).json()).plans.map((p) => p.id);
+    expect(await listed()).toContain(draft.planId);
+    const second = DraftSchema.parse(
+      (await ok("POST", `/v1/mis-planes/${draft.planId}/nueva-version`, ana.token)).json(),
+    );
+    expect(second.version).toBe(2);
+    // Sin el viaje ni su foto: la versión nueva lleva la foto publicada como foto del plan.
+    expect(second.selection).toHaveLength(1);
+    expect(second.selection[0]?.source.kind).toBe("plan");
+    expect(planKeys()).toHaveLength(2);
+    expect(fileStorage.keys().filter((k) => k.startsWith(`plans/${draft.planId}/2/`))).toHaveLength(
+      2,
+    );
+    expect(PlanSchema.parse((await ok("GET", `/v1/planes/${draft.planId}`)).json()).version).toBe(
+      1,
+    );
+    expect((await ok("GET", `/v1/planes/${draft.planId}`)).text).not.toContain("sourceStopId");
+    expect(
+      (await call("POST", `/v1/mis-planes/${draft.planId}/nueva-version`, ana.token)).status,
+    ).toBe(409);
+    await ok("POST", `/v1/mis-planes/${draft.planId}/ocultar`, ana.token);
+    expect(await listed()).not.toContain(draft.planId);
+    expect((await call("GET", `/v1/planes/${draft.planId}`)).status).toBe(404);
+    await ok("POST", `/v1/mis-planes/${draft.planId}/mostrar`, ana.token);
+    expect(await listed()).toContain(draft.planId);
+
+    // La versión 2 se envía y se aprueba sin el viaje (borrado): la foto sigue y la 1 se borra.
+    expect(
+      MyPlanSchema.parse(
+        (
+          await ok("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, { confirmed: true })
+        ).json(),
+      ).hasDraftVersion,
+    ).toBe(true);
+    await ok("POST", `/v1/revision/planes/${draft.planId}/aprobar`, rev.token);
+    const v2 = PlanSchema.parse((await ok("GET", `/v1/planes/${draft.planId}`)).json());
+    expect(v2.version).toBe(2);
+    expect(v2.media).toHaveLength(1);
+    expect(planKeys()).toEqual([]);
+    for (const variant of ["imagen", "miniatura"]) {
+      expect(
+        (await call("GET", `/v1/planes/${draft.planId}/medios/${v2.cover?.id ?? ""}/${variant}`))
+          .status,
+      ).toBe(200);
+    }
+
+    // Un plan que nunca se publicó se borra con sus fotos.
+    const other = await newTrip(ana.token);
+    await ok("POST", `${other.base}/paradas`, ana.token, {
+      place: PLACE("Gion", 35.0),
+      dayNumber: 1,
+    });
+    const otherDraft = DraftSchema.parse(
+      (await ok("POST", "/v1/mis-planes", ana.token, { tripId: other.trip.id })).json(),
+    );
+    createdPlans.push(otherDraft.planId);
+
+    // Con una copia difuminada, la original no se guarda como «sin personas»; la ficha pública no
+    // dice de qué foto sale.
+    const original = "01900000-0000-7000-8000-00000000fd03";
+    const originalForm = photoForm(original);
+    const otherStops = otherDraft.itinerary[0]?.stops ?? [];
+    originalForm.set("stopId", otherStops[0]?.sourceStopId ?? "");
+    await ok("POST", `${other.base}/fotos`, ana.token, originalForm);
+    const blurredForm = photoForm("01900000-0000-7000-8000-00000000fd04");
+    blurredForm.delete("dayNumber");
+    blurredForm.set("stopId", otherStops[0]?.id ?? "");
+    blurredForm.set("blurredFrom", original);
+    const copyId = (
+      (
+        await ok(
+          "POST",
+          `/v1/mis-planes/${otherDraft.planId}/borrador/fotos`,
+          ana.token,
+          blurredForm,
+        )
+      ).json() as { mediaId: string }
+    ).mediaId;
+    const exposed = await call("PUT", `/v1/mis-planes/${otherDraft.planId}/borrador`, ana.token, {
+      step: otherDraft.step,
+      details: otherDraft.details,
+      itinerary: otherDraft.itinerary,
+      peopleConfirmed: otherDraft.peopleConfirmed,
+      selection: [
+        {
+          stopId: otherStops[0]?.id,
+          source: { kind: "trip", mediaId: original },
+          position: 0,
+          people: "none",
+        },
+      ],
+    });
+    expect(exposed.status).toBe(422);
+    expect(JSON.parse(exposed.text)).toMatchObject({ error: { code: "PLAN_ORIGINAL_BLURRED" } });
+    const reread = DraftSchema.parse(
+      (await ok("GET", `/v1/mis-planes/${otherDraft.planId}/borrador`, ana.token)).json(),
+    );
+    expect(reread.blurredCopies).toEqual([{ mediaId: copyId, blurredFrom: original }]);
+    expect((await ok("GET", `/v1/planes/${draft.planId}`, ana.token)).text).not.toContain(
+      "blurredFrom",
+    );
+
+    expect((await call("DELETE", `/v1/mis-planes/${otherDraft.planId}`, ana.token)).status).toBe(
+      204,
+    );
+    expect(
+      (await call("GET", `/v1/mis-planes/${otherDraft.planId}/borrador`, ana.token)).status,
+    ).toBe(404);
+  });
+
+  it("a new version keeps the published photos (also blurred) without the trip, and trips and places made from v1 keep their stop", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const bea = await person("bea");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("Kiyomizu-dera", 34.99),
+      dayNumber: 1,
+      startTime: "08:30",
+      durationMinutes: 90,
+      estimatedCost: { amountMinor: 400, currency: "EUR" },
+      notes: null,
+    });
+    const tripStop = stopsOf(added.json())[0]?.id ?? "";
+    const jpeg = (size: number, fill: number) => {
+      const bytes = new Uint8Array(size).fill(fill);
+      bytes.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+      return bytes;
+    };
+    const photoForm = (id: string, stopId: string, fill: number) => {
+      const fd = new FormData();
+      fd.append("id", id);
+      fd.append("stopId", stopId);
+      fd.append("width", "2048");
+      fd.append("height", "1536");
+      fd.append("image", new File([jpeg(2000, fill)], "foto.jpg", { type: "image/jpeg" }));
+      fd.append("thumb", new File([jpeg(300, fill)], "mini.jpg", { type: "image/jpeg" }));
+      return fd;
+    };
+    // Una foto del grupo (de Tom) y una con caras (de Ana) que se publica difuminada.
+    const group = crypto.randomUUID();
+    const faces = crypto.randomUUID();
+    const groupForm = photoForm(group, tripStop, 4);
+    groupForm.append("dayNumber", "1");
+    await ok("POST", `${base}/fotos`, tom.token, groupForm);
+    const facesForm = photoForm(faces, tripStop, 5);
+    facesForm.append("dayNumber", "1");
+    await ok("POST", `${base}/fotos`, ana.token, facesForm);
+
+    const created = DraftSchema.parse(
+      (await ok("POST", "/v1/mis-planes", ana.token, { tripId: trip.id })).json(),
+    );
+    createdPlans.push(created.planId);
+    const planId = created.planId;
+    const v1Stop = created.itinerary[0]?.stops[0]?.id ?? "";
+    const blurredForm = photoForm(crypto.randomUUID(), v1Stop, 6);
+    blurredForm.set("blurredFrom", faces);
+    const blurred = (
+      (
+        await ok("POST", `/v1/mis-planes/${planId}/borrador/fotos`, ana.token, blurredForm)
+      ).json() as {
+        mediaId: string;
+      }
+    ).mediaId;
+    const details = {
+      ...created.details,
+      summary: "Un día entre templos de madera y callejones de piedra.",
+      categories: ["cultura"],
+      tips: ["Madruga.", "Lleva efectivo.", "Descálzate en los templos."],
+    };
+    await ok("PUT", `/v1/mis-planes/${planId}/borrador`, ana.token, {
+      step: 4,
+      peopleConfirmed: true,
+      itinerary: created.itinerary.map((d) => ({
+        ...d,
+        stops: d.stops.map((st) => ({ ...st, tip: "Entra por la puerta norte." })),
+      })),
+      details,
+      selection: [
+        { stopId: v1Stop, source: { kind: "trip", mediaId: group }, position: 0, people: "none" },
+        {
+          stopId: v1Stop,
+          source: { kind: "plan", mediaId: blurred },
+          position: 1,
+          people: "blurred",
+        },
+      ],
+    });
+    await ok("POST", `/v1/mis-planes/${planId}/enviar`, ana.token, { confirmed: true });
+    const rev = await person("rev");
+    const conn = createDb(databaseUrl);
+    try {
+      await new DrizzlePlanRepository(conn.db).addReviewer(rev.profileId);
+    } finally {
+      await conn.close();
+    }
+    await ok("POST", `/v1/revision/planes/${planId}/aprobar`, rev.token);
+    const v1 = PlanSchema.parse((await ok("GET", `/v1/planes/${planId}`)).json());
+    expect(v1.media).toHaveLength(2);
+    expect(v1.itinerary[0]?.stops[0]?.originStopId).toBe(v1Stop);
+
+    // Bea mete la versión 1 en un viaje suyo y guarda la parada como lugar.
+    const used = (
+      (
+        await ok("POST", `/v1/planes/${planId}/usar`, bea.token, {
+          trip: { arrivalDate: "2027-11-02" },
+          startDay: 1,
+        })
+      ).json() as { tripId: string }
+    ).tripId;
+    createdTrips.push(used);
+    const beaTrip = TripSchema.parse((await ok("GET", `/v1/viajes/${used}`, bea.token)).json());
+    const copied = beaTrip.days[0]?.stops[0];
+    expect(copied?.sourcePlan).toMatchObject({ planId, version: 1, stopId: v1Stop });
+    const place = SavedPlaceSchema.parse(
+      (await ok("POST", "/v1/guardados/lugares", bea.token, { planId, stopId: v1Stop })).json(),
+    );
+
+    // Se borra el viaje de origen (con sus fotos): la versión nueva no depende de él.
+    await ok("DELETE", base, ana.token);
+    const second = DraftSchema.parse(
+      (await ok("POST", `/v1/mis-planes/${planId}/nueva-version`, ana.token)).json(),
+    );
+    const v2Stop = second.itinerary[0]?.stops[0]?.id ?? "";
+    expect(v2Stop).not.toBe(v1Stop);
+    expect(second.selection.map((it) => [it.source.kind, it.people])).toEqual([
+      ["plan", "none"],
+      ["plan", "blurred"],
+    ]);
+    const blurredV2 = second.selection[1]?.source.mediaId ?? "";
+    expect(second.blurredCopies).toContainEqual({ mediaId: blurredV2, blurredFrom: faces });
+    expect(second.tripCopies).toEqual([
+      expect.objectContaining({
+        mediaId: second.selection[0]?.source.mediaId,
+        sourceMediaId: group,
+      }),
+    ]);
+    // La original de la difuminada, «sin personas»: sigue sin poder publicarse.
+    const update = {
+      step: 4,
+      peopleConfirmed: true,
+      itinerary: second.itinerary,
+      details: second.details,
+    };
+    const exposed = await call("PUT", `/v1/mis-planes/${planId}/borrador`, ana.token, {
+      ...update,
+      selection: [
+        ...second.selection,
+        { stopId: v2Stop, source: { kind: "trip", mediaId: faces }, position: 2, people: "none" },
+      ],
+    });
+    expect(exposed.status).toBe(422);
+    expect(JSON.parse(exposed.text)).toMatchObject({
+      error: { code: "PLAN_ORIGINAL_BLURRED", details: { mediaIds: [faces] } },
+    });
+    // Se envía sin el viaje, se aprueba y la difuminada sale difuminada (sus bytes).
+    await ok("PUT", `/v1/mis-planes/${planId}/borrador`, ana.token, {
+      ...update,
+      selection: second.selection,
+    });
+    await ok("POST", `/v1/mis-planes/${planId}/enviar`, ana.token, { confirmed: true });
+    await ok("POST", `/v1/revision/planes/${planId}/aprobar`, rev.token);
+    const v2 = PlanSchema.parse((await ok("GET", `/v1/planes/${planId}`)).json());
+    expect(v2.version).toBe(2);
+    expect(v2.media.map((m) => m.stopId)).toEqual([v2Stop, v2Stop]);
+    const blurredFile = await call("GET", `/v1/planes/${planId}/medios/${blurredV2}/imagen`);
+    expect(blurredFile.status).toBe(200);
+    expect(blurredFile.bytes[100]).toBe(6);
+    expect(fileStorage.keys().filter((k) => k.startsWith(`plans/${planId}/1/`))).toEqual([]);
+
+    // El viaje de Bea (hecho con la 1) encuentra su parada en la 2 por el linaje: fotos y consejo.
+    const lineage = v2.itinerary[0]?.stops.find(
+      (st) => st.originStopId === copied?.sourcePlan?.stopId,
+    );
+    expect(lineage?.id).toBe(v2Stop);
+    expect(lineage?.tip).toBe("Entra por la puerta norte.");
+    expect(v2.media.filter((m) => m.stopId === lineage?.id)).toHaveLength(2);
+    // Y su lugar guardado no se duplica al guardar la parada de la versión 2.
+    const again = SavedPlaceSchema.parse(
+      (await ok("POST", "/v1/guardados/lugares", bea.token, { planId, stopId: v2Stop })).json(),
+    );
+    expect(again.id).toBe(place.id);
+  });
+
+  it("uses a plan in a trip on one connection: fit, roles, a new trip, uses, add-to-day and account deletion", async () => {
+    const ana = await person("ana");
+    const zoe = await person("zoe");
+    const sam = await person("sam");
+    const viewer = await person("viewer");
+    const spender = await person("spender");
+    const conn = createDb(databaseUrl);
+    const built = buildPlan({
+      title: "Kioto en 4 días",
+      city: "Kioto",
+      country: "JP",
+      days: 4,
+      authorKind: "profile",
+      authorProfileId: zoe.profileId,
+    });
+    createdPlans.push(built.plan.id);
+    try {
+      const repo = new DrizzlePlanRepository(conn.db);
+      await repo.insert(built.plan, built.versions);
+      await reindexPlan({ plans: repo, search: new PostgresSearchIndex(conn.db) }, built.plan.id);
+      const key = `plans/${built.plan.id}/1/${crypto.randomUUID()}`;
+      await new DrizzlePlanMediaRepository(conn.db).insertMany([
+        {
+          id: crypto.randomUUID(),
+          planId: built.plan.id,
+          version: 1,
+          stopId: null,
+          kind: "photo",
+          storageKey: key,
+          thumbOrPosterKey: `${key}-thumb`,
+          width: 10,
+          height: 10,
+          durationSeconds: null,
+          size: 3,
+          position: 0,
+          sourceMediaId: null,
+          blurredFrom: null,
+          people: "none",
+          createdAt: new Date(),
+        },
+      ]);
+      for (const k of [key, `${key}-thumb`]) {
+        await fileStorage.put(k, new Uint8Array(3).buffer, { contentType: "image/jpeg", size: 3 });
+      }
+    } finally {
+      await conn.close();
+    }
+    const planId = built.plan.id;
+    const planKeys = () => fileStorage.keys().filter((k) => k.startsWith(`plans/${planId}/`));
+    expect(planKeys()).toHaveLength(2);
+    const version = built.versions[0];
+    const usar = (body: unknown, token = ana.token) =>
+      call("POST", `/v1/planes/${planId}/usar`, token, body);
+
+    // Un viaje de 4 días (14 a 17) y otro de 3: el plan de 4 días solo cabe en el primero.
+    const four = await newTrip(ana.token);
+    const three = await ok("POST", "/v1/viajes", ana.token, {
+      ...TRIP,
+      endDate: "2027-10-16",
+    });
+    const threeTrip = TripSchema.parse(three.json());
+    createdTrips.push(threeTrip.id);
+    const refused = await usar({ trip: { tripId: threeTrip.id }, startDay: 1 });
+    expect(refused.status).toBe(422);
+    expect(JSON.parse(refused.text)).toMatchObject({ error: { code: "PLAN_DOES_NOT_FIT" } });
+    expect(
+      TripSchema.parse((await ok("GET", `/v1/viajes/${threeTrip.id}`, ana.token)).json()).stopCount,
+    ).toBe(0);
+    const late = await usar({ trip: { tripId: four.trip.id }, startDay: 2 });
+    expect(late.status).toBe(422);
+
+    // Los roles del viaje: un viewer y un spender no pueden meter el plan (403); quien no está, 404.
+    for (const [who, role] of [
+      [viewer, "viewer"],
+      [spender, "spender"],
+    ] as const) {
+      const link = (
+        await ok("PUT", `${four.base}/invitaciones/enlace`, ana.token, { role })
+      ).json() as { url: string };
+      await ok(
+        "POST",
+        `/v1/invitaciones/${link.url.slice(link.url.lastIndexOf("/") + 1)}/aceptar`,
+        who.token,
+      );
+      expect((await usar({ trip: { tripId: four.trip.id }, startDay: 1 }, who.token)).status).toBe(
+        403,
+      );
+    }
+    expect((await usar({ trip: { tripId: four.trip.id }, startDay: 1 }, sam.token)).status).toBe(
+      404,
+    );
+
+    // Un viajero sí puede; las paradas llevan sourcePlan y el viaje, su plan.
+    await join(four.base, ana.token, sam.token);
+    const used = await usar({ trip: { tripId: four.trip.id }, startDay: 1 }, sam.token);
+    expect(used.status).toBe(201);
+    const after = TripSchema.parse((await ok("GET", four.base, ana.token)).json());
+    expect(after.days.map((d) => d.stops.length)).toEqual([3, 1, 1, 1]);
+    const first = after.days[0]?.stops[0];
+    expect(first?.sourcePlan).toMatchObject({
+      planId,
+      version: 1,
+      stopId: version?.itinerary[0]?.stops[0]?.id,
+    });
+    expect(first?.notes).toContain(version?.itinerary[0]?.stops[0]?.whatToDo);
+    expect(after.plan).toEqual({ planId, title: "Kioto en 4 días", authorName: "zoe" });
+    const uses = async () =>
+      PlanSchema.parse((await ok("GET", `/v1/planes/${planId}`)).json()).uses;
+    expect(await uses()).toBe(1);
+
+    // «Nuevo viaje» con fecha de llegada, y otra vez en el mismo viaje: un uso por viaje.
+    const fresh = JSON.parse(
+      (await usar({ trip: { arrivalDate: "2027-11-01" }, startDay: 1 })).text,
+    ) as {
+      tripId: string;
+    };
+    createdTrips.push(fresh.tripId);
+    expect(await uses()).toBe(2);
+    const newTripView = TripSchema.parse(
+      (await ok("GET", `/v1/viajes/${fresh.tripId}`, ana.token)).json(),
+    );
+    expect(newTripView).toMatchObject({ endDate: "2027-11-04", stopCount: 6, myRole: "organizer" });
+    await ok("POST", `/v1/planes/${planId}/usar`, ana.token, {
+      trip: { tripId: fresh.tripId },
+      startDay: 1,
+    });
+    expect(await uses()).toBe(2);
+
+    // Una parada suelta a mi día; no cuenta como uso.
+    const stop = version?.itinerary[1]?.stops[0];
+    expect(
+      (
+        await call("POST", `/v1/planes/${planId}/paradas/${stop?.id ?? ""}/a-mi-dia`, ana.token, {
+          tripId: threeTrip.id,
+          dayNumber: 2,
+        })
+      ).status,
+    ).toBe(201);
+    expect(await uses()).toBe(2);
+
+    // Al borrar la cuenta de la autora se va el plan y las paradas copiadas se quedan.
+    expect((await call("GET", `/v1/planes/${planId}`)).status).toBe(200);
+    await ok("DELETE", "/v1/perfil/yo", zoe.token, { confirmation: "ELIMINAR" });
+    expect((await call("GET", `/v1/planes/${planId}`)).status).toBe(404);
+    const kept = TripSchema.parse((await ok("GET", four.base, ana.token)).json());
+    expect(kept.days[0]?.stops[0]?.sourcePlan?.planId).toBe(planId);
+    // Foco: sus ficheros y filas de medios se van, y su nombre ya no está en el viaje de otra persona.
+    expect(planKeys()).toEqual([]);
+    const after2 = createDb(databaseUrl);
+    try {
+      const rows = await after2.db.execute(
+        `select count(*)::int as n from medios.plan_media where plan_id = '${planId}'`,
+      );
+      expect((rows as unknown as { n: number }[])[0]?.n).toBe(0);
+    } finally {
+      await after2.close();
+    }
+    expect(kept.plan).toEqual({
+      planId,
+      title: "Kioto en 4 días",
+      authorName: ANONYMOUS_MEMBER_NAME,
+    });
+  });
+
+  it("keeps one copy of the photos when a plan is submitted twice at the same time", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("Kinkaku-ji", 35.04),
+      dayNumber: 1,
+      startTime: "09:30",
+      durationMinutes: 60,
+      estimatedCost: { amountMinor: 0, currency: "EUR" },
+      notes: null,
+    });
+    const stop = stopsOf(added.json())[0]?.id ?? "";
+    const fd = new FormData();
+    const photoId = "01900000-0000-7000-8000-00000000fd11";
+    fd.append("id", photoId);
+    fd.append("dayNumber", "1");
+    fd.append("stopId", stop);
+    fd.append("width", "2048");
+    fd.append("height", "1536");
+    const bytes = new Uint8Array(2000).fill(3);
+    bytes.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+    fd.append("image", new File([bytes], "foto.jpg", { type: "image/jpeg" }));
+    fd.append("thumb", new File([bytes.slice(0, 300)], "mini.jpg", { type: "image/jpeg" }));
+    await ok("POST", `${base}/fotos`, tom.token, fd);
+    const draft = DraftSchema.parse(
+      (await ok("POST", "/v1/mis-planes", ana.token, { tripId: trip.id })).json(),
+    );
+    createdPlans.push(draft.planId);
+    const planStop = draft.itinerary[0]?.stops[0]?.id ?? "";
+    await ok("PUT", `/v1/mis-planes/${draft.planId}/borrador`, ana.token, {
+      step: 4,
+      peopleConfirmed: false,
+      itinerary: draft.itinerary,
+      details: {
+        ...draft.details,
+        summary: "Un día entre templos, bosques de bambú y tiendas de té.",
+        categories: ["cultura"],
+        tips: ["Madruga.", "Lleva efectivo.", "Descálzate en los templos."],
+      },
+      selection: [
+        {
+          stopId: planStop,
+          source: { kind: "trip", mediaId: photoId },
+          position: 0,
+          people: "none",
+        },
+      ],
+    });
+    const send = () =>
+      call("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, { confirmed: true });
+    const results = await Promise.all([send(), send()]);
+    const statuses = results.map((r) => r.status).sort();
+    // Uno gana; el otro, 409 (ya en revisión) o, si llegó tarde, también 409.
+    expect(statuses).toEqual([200, 409]);
+    // Ni se pierde la copia del ganador ni se duplica.
+    const keys = fileStorage.keys().filter((k) => k.startsWith(`plans/${draft.planId}/1/`));
+    expect(keys).toHaveLength(2);
+  });
+
   it("reads a ticket on one connection, counts it and gives it back on a provider failure", async () => {
     const ana = await person("ana");
     const { base } = await newTrip(ana.token);
@@ -973,5 +2302,158 @@ describe("the app on one connection per request (max: 1)", () => {
       receiptOcr.recover();
     }
     await ok("POST", `${base}/tickets`, ana.token, image);
+  });
+
+  it("saves plans and places and shares trip lists on one connection (max: 1)", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const built = buildPlan({ title: "Guardable", city: "Lisboa" });
+    createdPlans.push(built.plan.id);
+    const conn = createDb(databaseUrl);
+    try {
+      await new DrizzlePlanRepository(conn.db).insert(built.plan, built.versions);
+    } finally {
+      await conn.close();
+    }
+    const stop = (built.versions[0] as (typeof built.versions)[0]).itinerary[0]?.stops[0];
+    if (!stop) throw new Error("el plan de prueba no tiene paradas");
+
+    await ok("PUT", `/v1/guardados/planes/${built.plan.id}`, ana.token);
+    await ok("PUT", `/v1/guardados/planes/${built.plan.id}`, ana.token);
+    expect(
+      SavedPlanListSchema.parse(
+        (await ok("GET", "/v1/guardados/planes", ana.token)).json(),
+      ).plans.map((p) => p.id),
+    ).toEqual([built.plan.id]);
+    expect(
+      PlanSchema.parse((await ok("GET", `/v1/planes/${built.plan.id}`, ana.token)).json()).saved,
+    ).toBe(true);
+    expect(
+      PlanSchema.parse((await ok("GET", `/v1/planes/${built.plan.id}`, tom.token)).json()).saved,
+    ).toBe(false);
+
+    const place = SavedPlaceSchema.parse(
+      (
+        await ok("POST", "/v1/guardados/lugares", ana.token, {
+          planId: built.plan.id,
+          stopId: stop.id,
+        })
+      ).json(),
+    );
+    expect(place).toMatchObject({ name: stop.name, planTitle: "Guardable" });
+
+    const { trip, base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const list = SavedListSchema.parse(
+      (
+        await ok("POST", "/v1/guardados/listas", ana.token, {
+          name: "Grupo",
+          visibility: "trip",
+          tripId: trip.id,
+        })
+      ).json(),
+    );
+    await ok("POST", `/v1/guardados/listas/${list.id}/elementos`, ana.token, { placeId: place.id });
+    await ok("POST", `/v1/guardados/listas/${list.id}/elementos`, tom.token, {
+      planId: built.plan.id,
+    });
+    expect(
+      SavedListSchema.parse((await ok("GET", `/v1/guardados/listas/${list.id}`, tom.token)).json())
+        .items,
+    ).toHaveLength(2);
+    expect(
+      SavedListSchema.parse((await ok("GET", `/v1/guardados/listas/${list.id}`, tom.token)).json())
+        .mine,
+    ).toBe(false);
+    expect(list.mine).toBe(true);
+
+    // «Descargar mis datos» lleva lo guardado: los planes, los lugares y las listas.
+    const exported = DataExportSchema.parse(
+      (await ok("GET", "/v1/perfil/yo/datos", ana.token)).json(),
+    );
+    expect(exported.guardados).toMatchObject({
+      plans: [built.plan.id],
+      places: [{ id: place.id, name: stop.name, planId: built.plan.id }],
+      lists: [
+        {
+          name: "Grupo",
+          visibility: "trip",
+          items: [
+            { planId: null, placeId: place.id },
+            { planId: built.plan.id, placeId: null },
+          ],
+        },
+      ],
+    });
+
+    await ok("POST", `${base}/salir`, tom.token, {});
+    expect((await call("GET", `/v1/guardados/listas/${list.id}`, tom.token)).status).toBe(404);
+
+    await ok("DELETE", base, ana.token);
+    const kept = SavedListSchema.parse(
+      (await ok("GET", `/v1/guardados/listas/${list.id}`, ana.token)).json(),
+    );
+    expect(kept).toMatchObject({ visibility: "private", tripId: null });
+
+    await ok("DELETE", `/v1/guardados/lugares/${place.id}`, ana.token);
+    expect(
+      SavedListSchema.parse((await ok("GET", `/v1/guardados/listas/${list.id}`, ana.token)).json())
+        .items,
+    ).toHaveLength(1);
+  });
+
+  it("deletes a trip's videos, memories and group lists when its only owner deletes the account", async () => {
+    const ana = await person("ana");
+    const { trip, base } = await newTrip(ana.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("A", 35.01),
+      dayNumber: 2,
+    });
+    const stopId = stopsOf(added.json())[0]?.id ?? "";
+    const poster = new Uint8Array(32).fill(5);
+    poster.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+    const videoId = "01900000-0000-7000-8000-00000000fd01";
+    await ok("POST", `${base}/recuerdos`, ana.token, {
+      id: "01900000-0000-7000-8000-00000000fd02",
+      note: "Atardecer",
+      dayNumber: 2,
+      stopId,
+      visibility: "group",
+    });
+    const fd = new FormData();
+    fd.append("memoryId", "01900000-0000-7000-8000-00000000fd02");
+    fd.append("id", videoId);
+    fd.append("dayNumber", "2");
+    fd.append("stopId", stopId);
+    fd.append("durationSeconds", "4");
+    fd.append("width", "1280");
+    fd.append("height", "720");
+    fd.append("poster", new File([poster], "p.jpg", { type: "image/jpeg" }));
+    await ok("POST", `${base}/videos`, ana.token, fd);
+    const sent = await call(
+      "PUT",
+      `${base}/videos/${videoId}/video`,
+      ana.token,
+      fakeVideo({ durationSeconds: 3 }),
+      { "content-type": "video/mp4" },
+    );
+    expect(sent.status).toBe(200);
+    expect(fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/videos/`))).not.toEqual(
+      [],
+    );
+    const deleted = await call("DELETE", "/v1/perfil/yo", ana.token, { confirmation: "ELIMINAR" });
+    expect(deleted.status).toBe(204);
+    expect(fileStorage.keys().filter((k) => k.startsWith(`trips/${trip.id}/`))).toEqual([]);
+    const check = createDb(databaseUrl);
+    try {
+      for (const table of ["videos", "memories", "photos"]) {
+        const rows = await check.db.execute(
+          `select id from medios.${table} where trip_id = '${trip.id}'`,
+        );
+        expect(rows.length).toBe(0);
+      }
+    } finally {
+      await check.close();
+    }
   });
 });

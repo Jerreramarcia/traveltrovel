@@ -1,0 +1,55 @@
+name: revisores
+
+# Da o quita la cuenta revisora de planes. Es la única forma de hacerlo: la app no tiene ninguna
+# ruta para ello. Se lanza a mano desde la pestaña Actions; contra producción pide la aprobación
+# que tenga configurada el entorno `production` de GitHub.
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: Base de datos donde se cambia
+        type: choice
+        options: [staging, production]
+        required: true
+      correo:
+        description: Correo de la cuenta
+        type: string
+        required: true
+      activar:
+        description: true para dar la cuenta revisora, false para quitarla
+        type: choice
+        options: ["true", "false"]
+        default: "true"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  revisor:
+    name: revisor (${{ inputs.entorno }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.entorno }}
+    concurrency:
+      group: revisores-${{ inputs.entorno }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # La versión de pnpm sale de `packageManager` en el package.json raíz.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cambiar la cuenta revisora
+        # El correo y el valor llegan por variables de entorno, nunca dentro del texto del comando.
+        run: pnpm --filter @app/api set-reviewer "$CORREO" "$ACTIVAR"
+        env:
+          # URL directa (sin pooler) de Neon, la misma que usan las migraciones del despliegue.
+          DATABASE_URL: ${{ inputs.entorno == 'production' && secrets.DATABASE_URL_PRODUCTION || secrets.DATABASE_URL_STAGING }}
+          CORREO: ${{ inputs.correo }}
+          ACTIVAR: ${{ inputs.activar }}

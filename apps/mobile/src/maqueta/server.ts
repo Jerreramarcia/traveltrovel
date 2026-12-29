@@ -30,7 +30,11 @@ import {
 } from "./fixtures";
 import { registerCartera } from "./cartera";
 import { registerGastos } from "./gastos";
+import { registerGuardados } from "./guardados";
 import { registerMedios } from "./medios";
+import { fixturePlans, registerPlanes } from "./planes";
+import { registerPublicar } from "./publicar";
+import { registerUsePlan } from "./usePlan";
 
 // Servidor falso de la maqueta: enruta por "MÉTODO /v1/ruta/:param", guarda el estado en memoria
 // y responde con la forma de los esquemas de `@app/contracts`. No valida cuerpos: solo sirve
@@ -108,7 +112,7 @@ function daysBetween(start: string, end: string): number {
 
 export function createMaquetaServer(
   now: Date = new Date(),
-  options: { sinViajes?: boolean; errorServidor?: boolean } = {},
+  options: { sinViajes?: boolean; errorServidor?: boolean; revisor?: boolean } = {},
 ): MaquetaServer {
   const trips = new Map<string, Trip>(
     (options.sinViajes === true ? [] : fixtureTrips(now)).map((trip) => [trip.id, trip]),
@@ -315,6 +319,7 @@ export function createMaquetaServer(
         estimatedCost: input.estimatedCost ?? null,
         notes: input.notes ?? null,
         travelFromPrevious: null,
+        sourcePlan: null,
       };
       const days = trip.days.map((d) => (d === day ? { ...d, stops: [...d.stops, stop] } : d));
       return json(201, save({ ...trip, days }));
@@ -507,6 +512,43 @@ export function createMaquetaServer(
     trips: () => [...trips.values()],
     reply: json,
     fail: errorResponse,
+    newId,
+    now,
+  });
+
+  // Planes públicos: sin sesión, igual que la API.
+  const guardados = registerGuardados({
+    route,
+    reply: json,
+    fail: errorResponse,
+    newId,
+    trips: () => [...trips.values()],
+  });
+  // Lo que la revisión destaca o quita, para que la ficha pública lo diga.
+  const featured = new Map<string, boolean>();
+  registerPlanes({
+    route,
+    reply: json,
+    fail: errorResponse,
+    isSaved: guardados.isSaved,
+    featuredOf: (planId) => featured.get(planId),
+  });
+  registerPublicar({
+    route,
+    reply: json,
+    fail: errorResponse,
+    newId,
+    trips: () => [...trips.values()],
+    reviewer: options.revisor === true,
+    setFeatured: (planId, value) => featured.set(planId, value),
+  });
+  registerUsePlan({
+    route,
+    reply: json,
+    fail: errorResponse,
+    plans: fixturePlans(),
+    trips,
+    save,
     newId,
     now,
   });

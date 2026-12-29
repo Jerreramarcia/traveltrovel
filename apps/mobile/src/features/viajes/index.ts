@@ -20,6 +20,9 @@ export {
 export { TripFormScreen } from "./TripFormScreen";
 export { TripsListScreen } from "./TripsListScreen";
 export { TripsEmptyState } from "./TripsEmptyState";
+export type { MediaByStop, StopMediaSlot } from "./PhotoStops";
+export { initialDay } from "./ItineraryParts";
+export { requestDeviceLocation } from "./requestDeviceLocation";
 export {
   ApiFailure,
   useAddStop,
@@ -41,8 +44,11 @@ export {
 } from "./useTrips";
 export type { Place, Stop, Trip, TripSummary } from "./api";
 export { canEditExpenses, canEditPlan, isOrganizer } from "./roles";
-export { formatDateRange } from "./tripDates";
+export { formatDateRange, weekdayShortDate } from "./tripDates";
+export { shortDate } from "./calendar";
+export { DateField } from "./DateRangeField";
 export { uuidv7 } from "./uuid";
 export { TripScreen, WithTrip } from "./ui";
 export { createQueryClient } from "./queryClient";
 export { TripsCacheReset } from "./TripsCacheReset";
+export { openInMaps } from "./openInMaps";

@@ -163,6 +163,17 @@ describe("BookingDetailScreen", () => {
     expect(File.downloadFileAsync).not.toHaveBeenCalled();
   });
 
+  it("sin red, «Editar» sale desactivado con su motivo", async () => {
+    serve(bookingFixture());
+    await setNetwork({ online: false });
+    await renderApp(<BookingDetailScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
+    const edit = await screen.findByRole("button", { name: "Editar" });
+    expect(edit.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(edit.props.accessibilityHint).toBe("Necesita conexión");
+    await fireEvent.press(edit);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
   it("una reserva del grupo de otra persona no tiene «Editar» para quien solo gasta", async () => {
     serve(bookingFixture({ mine: false, createdBy: { name: "Ana" } }), "spender");
     await renderApp(<BookingDetailScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);

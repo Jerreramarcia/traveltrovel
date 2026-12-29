@@ -1,7 +1,14 @@
 import { DomainError } from "@app/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { detectFileType, readUpload, uploadBodyLimit } from "./upload.js";
+import { fakeVideo } from "./testing/video-fixtures.js";
+import {
+  detectFileType,
+  rawBodyLimit,
+  readRawUpload,
+  readUpload,
+  uploadBodyLimit,
+} from "./upload.js";
 import { onError } from "./errors.js";
 
 const JPEG_PLAIN = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02, 0x11];
@@ -10,6 +17,12 @@ const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31];
 const GIF = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61];
 
 describe("detectFileType", () => {
+  it("reconoce MP4 y MOV por ftyp, no por otras cajas", () => {
+    expect(detectFileType(fakeVideo({ brand: "mp42" }))).toBe("video/mp4");
+    expect(detectFileType(fakeVideo({ kind: "mov" }))).toBe("video/quicktime");
+    expect(detectFileType(fakeVideo({ brand: "zzzz" }))).toBeNull();
+  });
+
   it("reconoce las tres firmas", () => {
     expect(detectFileType(new Uint8Array(JPEG_PLAIN))).toBe("image/jpeg");
     expect(detectFileType(new Uint8Array(PNG))).toBe("image/png");
@@ -152,4 +165,34 @@ describe("uploadBodyLimit", () => {
 it("DomainError lleva status 413/415", () => {
   expect(new DomainError("X", "m", 413).status).toBe(413);
   expect(new DomainError("X", "m", 415).status).toBe(415);
+});
+
+describe("readRawUpload", () => {
+  const run = async (body: Uint8Array<ArrayBuffer>, maxBytes = 1000) => {
+    const app = new Hono();
+    app.onError((err, c) =>
+      err instanceof DomainError ? c.json({ code: err.code }, err.status) : c.json({}, 500),
+    );
+    app.put("/", rawBodyLimit(maxBytes), async (c) => {
+      const got = await readRawUpload(c, { maxBytes, types: ["video/mp4", "video/quicktime"] });
+      return c.json({ type: got.contentType, size: got.bytes.byteLength });
+    });
+    const res = await app.request("/", { method: "PUT", body });
+    return { status: res.status, body: await res.json<Record<string, unknown>>() };
+  };
+  it("lee el cuerpo y da el tipo por ftyp", async () => {
+    const mov = fakeVideo({ kind: "mov" }) as Uint8Array<ArrayBuffer>;
+    expect(await run(mov)).toEqual({
+      status: 200,
+      body: { type: "video/quicktime", size: mov.length },
+    });
+  });
+  it("más del tope, 413; otro tipo, 415", async () => {
+    const big = fakeVideo({ mdatBytes: 2000 }) as Uint8Array<ArrayBuffer>;
+    expect(await run(big)).toEqual({ status: 413, body: { code: "FILE_TOO_LARGE" } });
+    expect(await run(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]))).toEqual({
+      status: 415,
+      body: { code: "UNSUPPORTED_FILE_TYPE" },
+    });
+  });
 });

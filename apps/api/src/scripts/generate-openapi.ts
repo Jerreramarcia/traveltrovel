@@ -13,13 +13,20 @@ import {
 import { InMemoryTripRepository } from "../modules/viajes/index.js";
 import { InMemoryGroupRepository } from "../modules/grupo/index.js";
 import { InMemoryBookingRepository } from "../modules/cartera/index.js";
-import { InMemoryPhotoRepository } from "../modules/medios/index.js";
+import {
+  InMemoryMemoryRepository,
+  InMemoryPhotoRepository,
+  InMemoryPlanMediaRepository,
+  InMemoryVideoRepository,
+} from "../modules/medios/index.js";
+import { InMemoryPlanRepository, InMemorySearchIndex } from "../modules/planes/index.js";
 import { InMemoryNotificationRepository } from "../modules/notificaciones/index.js";
 import {
   InMemoryExchangeRates,
   InMemoryExpenseRepository,
   InMemoryReceiptOcr,
 } from "../modules/gastos/index.js";
+import { InMemorySavedRepository } from "../modules/guardados/index.js";
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
@@ -80,6 +87,12 @@ const app = createApp({
   fileStorage: new InMemoryFileStorage(),
   bookingRepository: new InMemoryBookingRepository(),
   photoRepository: new InMemoryPhotoRepository(),
+  videoRepository: new InMemoryVideoRepository(),
+  memoryRepository: new InMemoryMemoryRepository(),
+  planMediaRepository: new InMemoryPlanMediaRepository(),
+  planRepository: new InMemoryPlanRepository(),
+  searchIndex: new InMemorySearchIndex(),
+  savedRepository: new InMemorySavedRepository(),
 });
 
 const document = app.getOpenAPI31Document({

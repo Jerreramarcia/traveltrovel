@@ -4,12 +4,14 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { useSession } from "../../src/features/identidad";
 import { MyProfileScreen } from "../../src/features/perfil";
+import { useIsReviewer } from "../../src/features/planes";
 
 export default function ProfileScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { status } = useSession();
   const clearance = useTabBarClearance();
+  const reviewer = useIsReviewer();
   return (
     <View style={styles.screen}>
       {status === "signedOut" ? (
@@ -24,7 +26,17 @@ export default function ProfileScreen() {
           />
         </View>
       ) : null}
-      {status === "signedIn" ? <MyProfileScreen /> : null}
+      {status === "signedIn" ? (
+        <MyProfileScreen
+          {...(reviewer
+            ? {
+                onReview: () => {
+                  router.push("/revision");
+                },
+              }
+            : {})}
+        />
+      ) : null}
     </View>
   );
 }

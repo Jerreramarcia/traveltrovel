@@ -291,8 +291,9 @@ apps/mobile/
 | 3 | Grupo | `grupo`, notificaciones dentro de la app, enlaces de invitación con web mínima (diseño: `docs/superpowers/specs/2026-12-22-fase-3-grupo-design.md`) | 21, 39, 44, 70, 72, 77, 85–87, 145 | invitas a alguien, con o sin cuenta, y ves sus cambios al recargar |
 | 4 | Gastos | `gastos`; rol Solo gastos y unir fichas sin cuenta en `grupo`; barra del viaje | 4, 22–23, 45–46, 79, 116, 128, 144 | saldos correctos con varias divisas, liquidación y escaneo de ticket (si pasa la prueba) |
 | 5 | Cartera, fotos y sin conexión | `cartera`, `medios`, modo sin conexión | 7, 19, 65, 115, 135, 141 | un viaje entero funciona sin red y se sincroniza al volver |
-| — | **Hito: beta cerrada** [propuesta] | nombre definitivo, identificador de la app y dominio; Apple Developer y Google Play Console (primer gasto); TestFlight y prueba interna de Google Play; política de privacidad publicada; notificaciones push con build propia, dominio con enlaces universales y tiempo real si hace falta (aplazados de la fase 3 por coste cero); resumen de saldos por enlace para las personas sin cuenta, con su dominio (§7.9, aplazado de la fase 4) | — | personas reales usan la app en viajes reales y hay una lista priorizada de lo que aprendimos |
-| 6 | Planes gratis | `planes`, `comunidad`, `guardados` | 5–6, 8–11, 29, 33–38, 41, 43, 59–63, 80, 95, 99–105, 118, 121–122, 133–134, 136–140 | publicar, revisar, descubrir, buscar, guardar, usar un plan en un viaje, reseñar y moderar |
+| — | **Hito: beta cerrada** [aplazada, sin fecha] | nombre definitivo, identificador de la app y dominio; Apple Developer y Google Play Console (primer gasto); TestFlight y prueba interna de Google Play; política de privacidad publicada; notificaciones push con build propia, dominio con enlaces universales y tiempo real si hace falta (aplazados de la fase 3 por coste cero); resumen de saldos por enlace para las personas sin cuenta, con su dominio (§7.9, aplazado de la fase 4) | — | personas reales usan la app en viajes reales y hay una lista priorizada de lo que aprendimos |
+| 6a | Planes gratis con fotos y vídeos (diseño: `docs/superpowers/specs/2026-12-24-fase-6a-marketplace-design.md`). Hecha en código; pendiente de la prueba en el móvil y del despliegue | `planes`, `guardados`, ampliación de `medios`: fotos y vídeos de planes y viajes, itinerario con fotos y diario | los de su diseño | publicar, revisar, descubrir, buscar, guardar y usar un plan en un viaje |
+| 6b | Comunidad. Pendiente | `comunidad`: reseñas y valoraciones, perfil público, denuncias y moderación de lo denunciado, «Plan probado», listas públicas | el resto de los de la fase 6: 5–6, 8–11, 29, 33–38, 41, 43, 59–63, 80, 95, 99–105, 118, 121–122, 133–134, 136–140 | reseñar y moderar |
 | 7 | Planificar | `planificar`, importar reservas | 12–15, 18, 120 | destinos y fechas, afiliados de vuelos y alojamiento, importar desde correo o PDF |
 | 8 | Creadores y cobros | `creadores` | 30, 55–58, 74–75 | un creador da de alta su cuenta de cobros (Stripe Connect), ve su panel y retira dinero |
 | 9 | Venta de planes | `compras` | 31–32, 42, 50–51, 82, 94, 97, 131–132 | comprar un plan, con cuenta o sin ella, recibo y reembolso con garantía de 7 días |
@@ -301,7 +302,8 @@ apps/mobile/
 Cambios respecto al orden anterior del handoff:
 - Creadores y cobros va antes que la venta. Con Stripe Connect no se puede vender un plan si su creador no tiene cuenta de cobros.
 - El boceto 118 (vídeo del plan) pasa de la fase 5 a la fase 6. Google Fotos, iCloud y el correo de reservas quedan fuera de la fase 5 (fase 7 o beta).
-- Se añade la beta cerrada tras la fase 5. Se puede quitar si el usuario no la quiere.
+- Se añade la beta cerrada tras la fase 5. Se puede quitar si el usuario no la quiere. El usuario la ha aplazado, sin fecha.
+- La fase 6 se parte en 6a y 6b.
 - Las cuentas de pago y el dominio quedan en el hito de beta por la decisión de coste cero. Hasta entonces, el iPhone se prueba con Expo Go. Los correos y los universal links solo funcionan de verdad cuando haya dominio.
 
 Las pantallas de estado genéricas (53–54, 98) y los permisos (64, 90) se construyen en la primera fase que las necesite. En la fase 10 solo se repasan.
@@ -314,7 +316,7 @@ Se decide en el diseño corto de cada fase, sin volver a este documento salvo qu
 - Fase 3: decidido en su diseño. Tiempo real y push aplazados a la beta por coste cero; web mínima en workers.dev.
 - Fase 4: tipos de cambio con Frankfurter (BCE); escaneo con Workers AI detrás de `ReceiptOcr`, condicionado a la prueba con 20 tickets.
 - Fase 5: decidido. Proveedor de ficheros R2 por la API; modelo de sincronización y conflictos como §2.5 del diseño de la fase 5 (`docs/superpowers/specs/2026-12-23-fase-5-cartera-fotos-sin-conexion-design.md`).
-- Fase 6: herramienta interna de moderación; si basta la búsqueda de Postgres.
+- Fase 6: decidido. La revisión es una pantalla de la app para cuentas revisoras; la búsqueda es Postgres detrás de `SearchIndex`.
 - Fase 7: afiliados de vuelos y alojamiento; cómo se reciben los correos de reservas.
 - Fases 8–9: modelo de comisión, facturación e impuestos de las ventas.
 - Cualquier detalle no cubierto aquí, siguiendo las reglas de las secciones 4, 7 y 8.

@@ -57,15 +57,15 @@ describe("LoginScreen", () => {
     ).toBe(true);
     await fireEvent.press(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/recuperar");
-    await fireEvent.press(screen.getByRole("button", { name: "Explorar sin cuenta" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Explorar planes sin cuenta" }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/descubrir");
   });
 
-  it("«Explorar sin cuenta» vuelve al destino guardado (la invitación) si lo hay", async () => {
+  it("«Explorar planes sin cuenta» vuelve al destino guardado (la invitación) si lo hay", async () => {
     installFakeApi({});
     setPostLoginTarget("/invitacion/Ab3_dE-fGh1JkLmNoPqRsT");
     await render(<LoginScreen />);
-    await fireEvent.press(screen.getByRole("button", { name: "Explorar sin cuenta" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Explorar planes sin cuenta" }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/invitacion/Ab3_dE-fGh1JkLmNoPqRsT");
   });
 

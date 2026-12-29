@@ -49,3 +49,12 @@ export function tripPhase(
     daysToStart: status === "upcoming" ? daysBetween(today, trip.startDate) : null,
   };
 }
+
+const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+
+/** `mié 14 oct`. */
+export function weekdayShortDate(date: string): string {
+  const { day, month } = parts(date);
+  const weekday = WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? "";
+  return `${weekday} ${day} ${month}`;
+}

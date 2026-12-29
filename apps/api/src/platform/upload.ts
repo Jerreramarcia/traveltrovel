@@ -1,8 +1,10 @@
 import { DomainError } from "@app/shared";
 import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { detectVideoType } from "./video.js";
 
-export type UploadType = "image/jpeg" | "image/png" | "application/pdf";
+export type UploadType =
+  "image/jpeg" | "image/png" | "application/pdf" | "video/mp4" | "video/quicktime";
 
 /** Margen del multipart (cabeceras de las partes y otros campos) sobre el tope del fichero. */
 const MULTIPART_OVERHEAD = 16 * 1024;
@@ -32,7 +34,7 @@ export function detectFileType(bytes: Uint8Array): UploadType | null {
   ) {
     return "application/pdf";
   }
-  return null;
+  return detectVideoType(bytes);
 }
 
 /**
@@ -54,15 +56,15 @@ export function uploadBodyLimit(maxBytes: number): MiddlewareHandler {
  * `bodyMaxBytes` (por defecto `maxBytes`): el tope de todos los ficheros del formulario juntos,
  * cuando lleva más de uno; el mismo que se pasa a `uploadBodyLimit`.
  */
-export async function readUpload(
+export async function readUpload<T extends UploadType>(
   c: Context,
   options: {
     field: string;
     maxBytes: number;
-    types: readonly UploadType[];
+    types: readonly T[];
     bodyMaxBytes?: number;
   },
-): Promise<{ bytes: ArrayBuffer; contentType: UploadType }> {
+): Promise<{ bytes: ArrayBuffer; contentType: T }> {
   const declared = Number(c.req.header("content-length"));
   const bodyMax = options.bodyMaxBytes ?? options.maxBytes;
   if (Number.isFinite(declared) && declared > bodyMax + MULTIPART_OVERHEAD) {
@@ -83,8 +85,37 @@ export async function readUpload(
   const bytes = await part.arrayBuffer();
   if (bytes.byteLength > options.maxBytes) throw tooLarge();
   const contentType = detectFileType(new Uint8Array(bytes));
-  if (!contentType || !options.types.includes(contentType)) {
+  if (!contentType || !(options.types as readonly UploadType[]).includes(contentType)) {
     throw new DomainError("UNSUPPORTED_FILE_TYPE", "Tipo de fichero no admitido", 415);
   }
-  return { bytes, contentType };
+  return { bytes, contentType: contentType as T };
+}
+
+/** `bodyLimit` para un cuerpo que es el fichero tal cual (sin multipart): el tope exacto. */
+export function rawBodyLimit(maxBytes: number): MiddlewareHandler {
+  return bodyLimit({
+    maxSize: maxBytes,
+    onError: () => {
+      throw tooLarge();
+    },
+  });
+}
+
+/**
+ * Lee el cuerpo entero de la petición como un fichero (una sola copia en memoria): tope de tamaño
+ * (cabecera y bytes reales) y tipo por magic bytes. Lanza 413 o 415.
+ */
+export async function readRawUpload<T extends UploadType>(
+  c: Context,
+  options: { maxBytes: number; types: readonly T[] },
+): Promise<{ bytes: ArrayBuffer; contentType: T }> {
+  const declared = Number(c.req.header("content-length"));
+  if (Number.isFinite(declared) && declared > options.maxBytes) throw tooLarge();
+  const bytes = await c.req.arrayBuffer();
+  if (bytes.byteLength > options.maxBytes) throw tooLarge();
+  const contentType = detectFileType(new Uint8Array(bytes));
+  if (!contentType || !(options.types as readonly UploadType[]).includes(contentType)) {
+    throw new DomainError("UNSUPPORTED_FILE_TYPE", "Tipo de fichero no admitido", 415);
+  }
+  return { bytes, contentType: contentType as T };
 }

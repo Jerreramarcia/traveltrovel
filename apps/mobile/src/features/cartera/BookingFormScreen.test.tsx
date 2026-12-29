@@ -244,4 +244,59 @@ describe("BookingFormScreen", () => {
     const put = calls.find((call) => call.key === `PUT ${base}/reservas/${FLIGHT_ID}`);
     expect(put?.body).toMatchObject({ visibility: "group" });
   });
+
+  describe("eliminar en dos pasos", () => {
+    const serveEditing = () =>
+      installFakeApi({
+        [`GET ${base}`]: () => reply(200, tripFixture()),
+        [`GET ${base}/reservas/${FLIGHT_ID}`]: () => reply(200, bookingFixture()),
+        [`DELETE ${base}/reservas/${FLIGHT_ID}`]: () => reply(204),
+      });
+    const deletes = (calls: ReturnType<typeof serveEditing>) =>
+      calls.filter((call) => call.key === `DELETE ${base}/reservas/${FLIGHT_ID}`);
+
+    it("el primer toque solo avisa de que no se puede deshacer: no borra nada", async () => {
+      const calls = serveEditing();
+      await renderApp(<BookingFormScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Eliminar reserva" }));
+      expect(
+        screen.getByText("No se puede deshacer: se borran también sus ficheros."),
+      ).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Eliminar reserva" })).toBeNull();
+      expect(deletes(calls)).toHaveLength(0);
+      expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    });
+
+    it("el segundo toque borra y vuelve a la Cartera", async () => {
+      const calls = serveEditing();
+      await renderApp(<BookingFormScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Eliminar reserva" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Sí, eliminar la reserva" }));
+      await waitFor(() => {
+        expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/cartera`);
+      });
+      expect(deletes(calls)).toHaveLength(1);
+    });
+
+    it("si el servidor falla, se queda en la pantalla con el error", async () => {
+      installFakeApi({
+        [`GET ${base}`]: () => reply(200, tripFixture()),
+        [`GET ${base}/reservas/${FLIGHT_ID}`]: () => reply(200, bookingFixture()),
+        [`DELETE ${base}/reservas/${FLIGHT_ID}`]: () =>
+          reply(500, { error: { code: "INTERNAL", message: "" } }),
+      });
+      await renderApp(<BookingFormScreen tripId={TRIP_ID} bookingId={FLIGHT_ID} />);
+      await fireEvent.press(await screen.findByRole("button", { name: "Eliminar reserva" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Sí, eliminar la reserva" }));
+      expect(await screen.findByText("No pudimos eliminar la reserva.")).toBeTruthy();
+      expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    });
+
+    it("una reserva nueva no ofrece eliminar", async () => {
+      serve();
+      await renderApp(<BookingFormScreen tripId={TRIP_ID} />);
+      await screen.findByLabelText("Título");
+      expect(screen.queryByRole("button", { name: "Eliminar reserva" })).toBeNull();
+    });
+  });
 });

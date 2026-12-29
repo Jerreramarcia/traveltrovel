@@ -15,17 +15,22 @@ function fakeBucket(pageSize: number): R2BucketLike & { deleteCalls: string[][] 
   const deleteCalls: string[][] = [];
   return {
     deleteCalls,
-    put(key, value, options) {
-      objects.set(key, { body: value, contentType: options.httpMetadata.contentType });
-      return Promise.resolve(null);
+    async put(key, value, options) {
+      const body = value instanceof ArrayBuffer ? value : await new Response(value).arrayBuffer();
+      objects.set(key, { body, contentType: options.httpMetadata.contentType });
+      return null;
     },
-    get(key) {
+    get(key, options) {
       const o = objects.get(key);
       if (!o) return Promise.resolve(null);
+      const r = options?.range;
+      const offset = r?.offset ?? 0;
+      const length = Math.min(r?.length ?? o.body.byteLength - offset, o.body.byteLength - offset);
       return Promise.resolve({
-        body: new Response(o.body).body as ReadableStream,
+        body: new Response(o.body.slice(offset, offset + length)).body as ReadableStream,
         size: o.body.byteLength,
         httpMetadata: { contentType: o.contentType },
+        ...(r ? { range: { offset, length } } : {}),
       });
     },
     delete(keys) {
@@ -71,6 +76,33 @@ describe.each(implementations)("%s", (_name, make) => {
     expect(got?.contentType).toBe("image/png");
     expect(got?.size).toBe(3);
     expect(await read((got as NonNullable<typeof got>).body)).toEqual([1, 2, 3]);
+  });
+
+  it("get con rango devuelve ese trozo, el tamaño total y el rango servido", async () => {
+    const s = make();
+    await s.put("k", bytes(0, 1, 2, 3, 4, 5, 6, 7), { contentType: "video/mp4", size: 8 });
+    const got = await s.get("k", { offset: 2, length: 3 });
+    expect(got?.size).toBe(8);
+    expect(got?.range).toEqual({ offset: 2, length: 3 });
+    expect(await read((got as NonNullable<typeof got>).body)).toEqual([2, 3, 4]);
+    const tail = await s.get("k", { offset: 6 });
+    expect(tail?.range).toEqual({ offset: 6, length: 2 });
+    expect(await read((tail as NonNullable<typeof tail>).body)).toEqual([6, 7]);
+    expect((await s.get("k"))?.range).toBeUndefined();
+  });
+
+  it("copy deja el mismo contenido y tipo en la clave nueva", async () => {
+    const s = make();
+    await s.put("a", bytes(9, 8, 7), { contentType: "video/mp4", size: 3 });
+    await s.copy("a", "b");
+    const got = await s.get("b");
+    expect(got?.contentType).toBe("video/mp4");
+    expect(await read((got as NonNullable<typeof got>).body)).toEqual([9, 8, 7]);
+    expect(await s.get("a")).not.toBeNull();
+  });
+
+  it("copy de una clave que no existe falla", async () => {
+    await expect(make().copy("nada", "b")).rejects.toThrow();
   });
 
   it("get de una clave que no existe da null", async () => {

@@ -2,6 +2,8 @@ import {
   Button,
   CircleIconButton,
   colors,
+  ListRow,
+  ListSection,
   radius,
   spacing,
   typography,
@@ -15,18 +17,19 @@ import { WithProfile } from "./ui";
 
 /**
  * Pestaña Perfil con sesión. El panel del creador, los planes comprados y las listas de planes,
- * viajes y guardados llegan en otras fases.
+ * viajes y guardados llegan en otras fases. `onReview` llega solo a las cuentas revisoras, desde la
+ * ruta: `perfil` no importa `planes`.
  */
-export function MyProfileScreen() {
+export function MyProfileScreen({ onReview }: { onReview?: () => void }) {
   const { t } = useTranslation();
   return (
     <WithProfile title={t("profile.title")} back={false}>
-      {(profile) => <Content profile={profile} />}
+      {(profile) => <Content profile={profile} onReview={onReview} />}
     </WithProfile>
   );
 }
 
-function Content({ profile }: { profile: Profile }) {
+function Content({ profile, onReview }: { profile: Profile; onReview: (() => void) | undefined }) {
   const { t } = useTranslation();
   const router = useRouter();
   const clearance = useTabBarClearance();
@@ -76,6 +79,34 @@ function Content({ profile }: { profile: Profile }) {
           router.push("/ajustes/editar-perfil");
         }}
       />
+      <View style={styles.plans}>
+        <ListSection>
+          <ListRow
+            label={t("profile.createPlan")}
+            icon="plus"
+            trailing="chevron"
+            onPress={() => {
+              router.push("/publicar");
+            }}
+          />
+          <ListRow
+            label={t("profile.myPlans")}
+            icon="list"
+            trailing="chevron"
+            onPress={() => {
+              router.push("/mis-planes");
+            }}
+          />
+          {onReview === undefined ? null : (
+            <ListRow
+              label={t("profile.review")}
+              icon="check"
+              trailing="chevron"
+              onPress={onReview}
+            />
+          )}
+        </ListSection>
+      </View>
     </ScrollView>
   );
 }
@@ -85,6 +116,7 @@ const AVATAR = 72;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  plans: { marginTop: spacing.md },
   top: { alignItems: "flex-end", marginBottom: spacing.xs },
   header: {
     flexDirection: "row",

@@ -122,7 +122,10 @@ export function coverGradientFor(id: string): readonly [string, string] {
 }
 
 // `compact` son las acciones pequeñas de cabecera (40): su zona táctil se amplía con `hitSlop`.
-export const controlHeight = { compact: 40, min: 44, default: 48, row: 46 } as const;
+export const controlHeight = { compact: 40, min: 44, default: 48, row: 46, tall: 52 } as const;
+
+// Opacidad de lo que está desactivado (botones, filas y acciones sin red o sin permiso).
+export const opacity = { disabled: 0.5 } as const;
 
 // Tamaños de icono de los bocetos: acciones (16), texto (18), filas y botones (20), atrás (22),
 // pestañas solo con icono (28) y estado (34).

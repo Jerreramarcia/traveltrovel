@@ -91,4 +91,82 @@ describe("prefetchOfflineTrips", () => {
     });
     expect(perTrip).toHaveBeenCalledTimes(1);
   });
+
+  it("baja también lo de la cuenta (los planes guardados), con la cuenta y el wifi, aunque no lleguen los viajes", async () => {
+    const forAccount = jest.fn<Promise<void>, [QueryClient, object]>(() => Promise.resolve());
+    const failing = jest.fn(() => Promise.reject(new Error("sin permiso")));
+    await prefetchOfflineTrips(new QueryClient(), {
+      wifi: true,
+      profileId: "ana",
+      sources: {
+        trips: () => Promise.reject(new Error("sin red")),
+        perTrip: [],
+        account: [failing, forAccount],
+      },
+    });
+    expect(failing).toHaveBeenCalledTimes(1);
+    expect(forAccount).toHaveBeenCalledWith(expect.anything(), {
+      profileId: "ana",
+      wifi: true,
+      isActive: expect.any(Function) as unknown,
+    });
+  });
+
+  it("baja lo de los viajes antes que lo de la cuenta, que no los retrasa", async () => {
+    const order: string[] = [];
+    await prefetchOfflineTrips(new QueryClient(), {
+      wifi: true,
+      profileId: "ana",
+      now: NOW,
+      sources: {
+        trips: () => Promise.resolve([trip("kioto")]),
+        perTrip: [
+          () => {
+            order.push("viaje");
+            return Promise.resolve();
+          },
+        ],
+        account: [
+          () => {
+            order.push("cuenta");
+            return Promise.resolve();
+          },
+        ],
+      },
+    });
+    expect(order).toEqual(["viaje", "cuenta"]);
+  });
+
+  it("no baja lo de la cuenta si la cuenta cambió mientras bajaban los viajes", async () => {
+    let active = true;
+    const forAccount = jest.fn(() => Promise.resolve());
+    await prefetchOfflineTrips(new QueryClient(), {
+      wifi: true,
+      profileId: "ana",
+      now: NOW,
+      isActive: () => active,
+      sources: {
+        trips: () => Promise.resolve([trip("kioto")]),
+        perTrip: [
+          () => {
+            active = false;
+            return Promise.resolve();
+          },
+        ],
+        account: [forAccount],
+      },
+    });
+    expect(forAccount).not.toHaveBeenCalled();
+  });
+
+  it("no baja lo de la cuenta si ya no está activa", async () => {
+    const forAccount = jest.fn(() => Promise.resolve());
+    await prefetchOfflineTrips(new QueryClient(), {
+      wifi: true,
+      profileId: "ana",
+      isActive: () => false,
+      sources: { trips: () => Promise.resolve([]), perTrip: [], account: [forAccount] },
+    });
+    expect(forAccount).not.toHaveBeenCalled();
+  });
 });

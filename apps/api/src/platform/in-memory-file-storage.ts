@@ -9,14 +9,25 @@ export class InMemoryFileStorage implements FileStorage {
     return Promise.resolve();
   }
 
-  get(key: string) {
+  get(key: string, range?: { offset: number; length?: number }) {
     const file = this.files.get(key);
     if (!file) return Promise.resolve(null);
+    const size = file.body.byteLength;
+    const offset = range?.offset ?? 0;
+    const length = Math.max(0, Math.min(range?.length ?? size - offset, size - offset));
     return Promise.resolve({
-      body: new Response(file.body.slice(0)).body as ReadableStream,
+      body: new Response(file.body.slice(offset, offset + length)).body as ReadableStream,
       contentType: file.contentType,
-      size: file.body.byteLength,
+      size,
+      ...(range ? { range: { offset, length } } : {}),
     });
+  }
+
+  copy(fromKey: string, toKey: string): Promise<void> {
+    const file = this.files.get(fromKey);
+    if (!file) return Promise.reject(new Error("No existe el fichero que se copia"));
+    this.files.set(toKey, { body: file.body.slice(0), contentType: file.contentType });
+    return Promise.resolve();
   }
 
   delete(key: string): Promise<void> {

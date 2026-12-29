@@ -147,6 +147,7 @@ describe("uploadPhoto", () => {
         uploadedBy: tom,
         dayNumber: null,
         stopId: null,
+        memoryId: null,
         takenAt: null,
         storageKey: `k${String(i)}`,
         thumbKey: `k${String(i)}-thumb`,

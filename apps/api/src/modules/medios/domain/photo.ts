@@ -12,6 +12,8 @@ export type Photo = {
   uploadedBy: string | null;
   dayNumber: number | null;
   stopId: string | null;
+  /** Recuerdo del diario al que pertenece, o `null` si es una foto suelta del álbum. */
+  memoryId: string | null;
   /** `YYYY-MM-DDTHH:mm`, hora local de la cámara sin zona, o `null`. */
   takenAt: string | null;
   storageKey: string;

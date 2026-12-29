@@ -85,12 +85,14 @@ const stopOf = (stop: Stop) => ({
   estimatedCost: stop.estimatedCost,
   notes: stop.notes,
   travelFromPrevious: stop.travelFromPrevious,
+  sourcePlan: stop.sourcePlan,
 });
 
 function tripOf({ trip, status, role, stops }: TripDetails): TripResponse {
   const summary = summaryOf({ trip, status, role, stopCount: stops.length });
   return {
     ...summary,
+    plan: trip.sourcePlan,
     days: Array.from({ length: summary.dayCount }, (_, index) => {
       const dayNumber = index + 1;
       return {

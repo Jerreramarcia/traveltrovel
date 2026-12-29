@@ -47,14 +47,18 @@ const config: ExpoConfig = {
     "expo-router",
     "expo-font",
     "expo-web-browser",
+    // Fotos de los planes y del álbum (con caché que se vacía al cerrar sesión) y vídeo de los planes.
+    "expo-image",
+    "expo-video",
     // Permisos de la cámara (escanear tickets) y de las fotos (tickets, ficheros de las reservas y
     // el álbum del viaje).
     [
       "expo-image-picker",
       {
-        cameraPermission: "Usamos la cámara para escanear los tickets de tus gastos.",
+        cameraPermission:
+          "Usamos la cámara para escanear los tickets de tus gastos y hacer las fotos de los recuerdos de tus viajes.",
         photosPermission:
-          "Usamos tus fotos para leer los tickets de tus gastos, añadir billetes y códigos a tus reservas y subir las fotos de tus viajes al álbum del grupo.",
+          "Usamos tus fotos y vídeos para leer los tickets de tus gastos, añadir billetes y códigos a tus reservas, subir las fotos y vídeos de tus viajes al álbum del grupo y publicar los planes que compartas.",
         microphonePermission: false,
       },
     ],

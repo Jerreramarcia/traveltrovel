@@ -8,6 +8,8 @@ export type IconProps = {
   size?: number;
   color?: string;
   strokeWidth?: number;
+  /** Relleno de las formas (el triángulo de «reproducir» va relleno); sin él, solo trazo. */
+  fill?: string;
 };
 
 function renderShape(shape: IconShape, key: number) {
@@ -41,14 +43,20 @@ function renderShape(shape: IconShape, key: number) {
 
 // Decorativo: se oculta a la accesibilidad desde un View (en web, `importantForAccessibility` en el
 // Svg llegaría al DOM como atributo desconocido). La etiqueta vive en el control que lo contiene.
-export function Icon({ name, size = 24, color = colors.text, strokeWidth = 1.8 }: IconProps) {
+export function Icon({
+  name,
+  size = 24,
+  color = colors.text,
+  strokeWidth = 1.8,
+  fill = "none",
+}: IconProps) {
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg
         width={size}
         height={size}
         viewBox="0 0 24 24"
-        fill="none"
+        fill={fill}
         stroke={color}
         strokeWidth={strokeWidth}
         strokeLinecap="round"

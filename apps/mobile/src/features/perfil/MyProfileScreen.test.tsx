@@ -38,6 +38,25 @@ describe("MyProfileScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/ajustes/editar-perfil");
   });
 
+  it("leads to creating a plan and to my published plans", async () => {
+    await renderApp(<MyProfileScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Crear un plan" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/publicar");
+    await fireEvent.press(screen.getByRole("button", { name: "Mis planes publicados" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/mis-planes");
+  });
+
+  it("«Revisar planes» solo sale si la ruta da a dónde ir", async () => {
+    const first = await renderApp(<MyProfileScreen />);
+    await screen.findByText("Juanma");
+    expect(screen.queryByRole("button", { name: "Revisar planes" })).toBeNull();
+    await first.unmount();
+    const onReview = jest.fn();
+    await renderApp(<MyProfileScreen onReview={onReview} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Revisar planes" }));
+    expect(onReview).toHaveBeenCalled();
+  });
+
   it("deja libre abajo el hueco de la barra flotante", async () => {
     await renderApp(
       <TabBarClearanceProvider value={tabBarClearance(34)}>

@@ -10,7 +10,9 @@ export type NotificationType =
   | "invitation_declined"
   | "expense_added"
   | "payment_reminder"
-  | "guest_claimed";
+  | "guest_claimed"
+  | "plan_approved"
+  | "plan_rejected";
 
 /** Datos extra de los avisos de gastos y de unir fichas. `amount` es una suma: sin tope de entrada. */
 export type NotificationDetail = {

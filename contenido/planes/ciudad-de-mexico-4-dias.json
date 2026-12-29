@@ -1,0 +1,548 @@
+{
+  "id": "ciudad-de-mexico-4-dias",
+  "titulo": "Ciudad de México: pirámides, mercados y cantinas",
+  "ciudad": "Ciudad de México",
+  "pais": "MX",
+  "zonaHoraria": "America/Mexico_City",
+  "dias": 4,
+  "resumen": "El Templo Mayor y Antropología a primera hora, y después lo que los chilangos hacen sin pensarlo: comer en el mercado, jugar al dominó en una cantina, tomarse el café de pie en una esquina de Coyoacán y cenar tacos en un taller mecánico. El último día, autobús directo a las pirámides de Teotihuacán.",
+  "paraQuien": "Para quien quiere los grandes museos y, además, comer y beber donde comen y beben los vecinos.",
+  "categorias": ["cultura", "gastronomia", "a-pie", "escapadas"],
+  "ritmo": "medio",
+  "mejorEpoca": "De noviembre a abril: temporada seca, días templados y noches frescas. De junio a septiembre llueve casi cada tarde.",
+  "presupuestoDiaEur": 45,
+  "consejos": [
+    "Los lunes cierran casi todos los museos: empieza el plan un martes o cambia el orden de los días.",
+    "La ciudad está a unos 2.240 metros de altitud: el primer día bebe mucha agua, camina sin prisa y modera el alcohol.",
+    "El metro es rápido y muy barato de día; de noche, muévete en taxi de sitio o con una aplicación de VTC.",
+    "Lleva efectivo en billetes pequeños para mercados, taquerías y las canciones de los mariachis.",
+    "Bebe agua embotellada y come en los puestos con más clientela local, que es señal de producto que rota.",
+    "Las entradas del Museo Frida Kahlo solo se venden en su web oficial y se agotan con días de antelación."
+  ],
+  "comprobadoEl": "2026-12-23",
+  "itinerario": [
+    {
+      "dia": 1,
+      "titulo": "El Centro Histórico a pie, del Zócalo a Bellas Artes",
+      "paradas": [
+        {
+          "hora": "08:30",
+          "duracionMin": 40,
+          "nombre": "Zócalo y Catedral Metropolitana",
+          "tipo": "monumento",
+          "barrio": "Centro Histórico",
+          "lat": 19.43438,
+          "lng": -99.13307,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Cruza el Zócalo cuando aún lo atraviesan oficinistas con su café y entra en la catedral a ver los retablos dorados. En la nave cuelga una plomada que marca cuánto se ha inclinado el edificio al hundirse en el antiguo lago; fíjate también en lo torcido del suelo.",
+          "consejo": "Por la mañana hay misa: entra en silencio y sin gorra.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 5 },
+          "fuentes": [
+            "https://es.wikipedia.org/wiki/Catedral_Metropolitana_de_la_Ciudad_de_México",
+            "https://www.openstreetmap.org/way/862852010"
+          ]
+        },
+        {
+          "hora": "09:15",
+          "duracionMin": 120,
+          "nombre": "Templo Mayor",
+          "tipo": "museo",
+          "barrio": "Centro Histórico",
+          "lat": 19.43506,
+          "lng": -99.13143,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Recorre las ruinas del templo doble de los mexicas, con sus etapas superpuestas como capas de cebolla, y entra luego al museo. El disco de piedra de Coyolxauhqui y el monolito de Tlaltecuhtli te explican de golpe lo que había bajo los pies de la ciudad.",
+          "consejo": "Abre de martes a domingo, de 9 a 17; cierra los lunes. A primera hora apenas hay grupos.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 15 },
+          "fuentes": [
+            "https://lugares.inah.gob.mx/en/node/4236",
+            "https://es.wikipedia.org/wiki/Templo_Mayor",
+            "https://www.openstreetmap.org/way/1423783282"
+          ]
+        },
+        {
+          "hora": "11:45",
+          "duracionMin": 60,
+          "nombre": "Calle Regina",
+          "tipo": "barrio",
+          "barrio": "Centro Histórico",
+          "lat": 19.42745,
+          "lng": -99.13352,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Corredor peatonal a unas calles al sur del Zócalo, con vecinos de toda la vida, cantinitas, puestos de jugos y murales en las fachadas. Pide un agua fresca, siéntate en una terraza y mira el ir y venir del barrio, que aquí vive y no solo pasa.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 15 },
+          "fuentes": [
+            "https://es.wikipedia.org/wiki/Calle_Regina",
+            "https://www.openstreetmap.org/way/123885361"
+          ]
+        },
+        {
+          "hora": "13:15",
+          "duracionMin": 75,
+          "nombre": "Mercado de San Juan",
+          "tipo": "mercado",
+          "barrio": "Centro (San Juan)",
+          "lat": 19.42995,
+          "lng": -99.14451,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "El mercado al que vienen a comprar los cocineros: quesos, embutidos, frutas que no has visto nunca y, en algunos puestos, insectos comestibles. Pide en un puesto de quesos que te preparen una tabla con lo que te recomienden y atrévete a probar los chapulines tostados.",
+          "consejo": "Por la mañana y a mediodía tiene más ambiente; por la tarde muchos puestos van recogiendo.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 15 },
+          "fuentes": [
+            "https://es.wikipedia.org/wiki/Mercado_de_San_Juan_(Ciudad_de_México)",
+            "https://www.openstreetmap.org/way/1422386687"
+          ]
+        },
+        {
+          "hora": "15:30",
+          "duracionMin": 40,
+          "nombre": "Palacio Postal",
+          "tipo": "monumento",
+          "barrio": "Centro Histórico",
+          "lat": 19.43566,
+          "lng": -99.14028,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Sigue funcionando como oficina de correos, y por dentro es un palacio de principios del siglo XX: escalera de mármol, barandillas de hierro fundidas en Italia y luz cenital. Compra un sello y manda una postal desde el mostrador; es la mejor excusa para entrar.",
+          "consejo": "La entrada es libre. Justo enfrente está el Palacio de Bellas Artes, con murales de Rivera y Siqueiros si te sobra tiempo.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 5 },
+          "fuentes": [
+            "https://escapadas.mexicodesconocido.com.mx/atractivos/museo-palacio-postal/",
+            "https://www.openstreetmap.org/way/157051114"
+          ]
+        },
+        {
+          "hora": "17:00",
+          "duracionMin": 60,
+          "nombre": "Mirador del café Finca Don Porfirio",
+          "tipo": "mirador",
+          "barrio": "Centro Histórico",
+          "lat": 19.43418,
+          "lng": -99.14159,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "En la octava planta de unos grandes almacenes de la avenida Juárez: pide un café de olla en la barra y sal a la terraza. La cúpula de Bellas Artes queda casi a tu altura y, al caer el sol, la Alameda se va encendiendo abajo.",
+          "consejo": "En horas punta hay cola y a veces limitan el tiempo en la terraza; sube un poco antes del atardecer.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 10 },
+          "fuentes": [
+            "https://www.posta.com.mx/cdmx/el-mirador-perfecto-para-admirar-bellas-artes-mientras-disfrutas-de-un-buen-cafe-en-cdmx/vl2084901",
+            "https://www.openstreetmap.org/node/4537303401"
+          ]
+        },
+        {
+          "hora": "19:00",
+          "duracionMin": 90,
+          "nombre": "Bar La Ópera",
+          "tipo": "bar",
+          "barrio": "Centro Histórico",
+          "lat": 19.43473,
+          "lng": -99.13933,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Cantina centenaria con reservados de madera tallada, espejos biselados y techo decorado. Busca en el techo el agujero de bala que la leyenda atribuye a Pancho Villa y pide un tequila con sangrita y algo de la carta para picar.",
+          "consejo": "Los domingos cierra pronto, hacia las 18:00.",
+          "fuentes": [
+            "https://mexicocity.cdmx.gob.mx/venues/la-opera/",
+            "https://www.elfinanciero.com.mx/food-and-drink/2025/08/23/la-historia-de-la-opera-bar-cantina-donde-hay-un-balazo-de-pancho-villa/",
+            "https://www.openstreetmap.org/node/2418219439"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 2,
+      "titulo": "Antropología, la Condesa y la Roma con hambre",
+      "paradas": [
+        {
+          "hora": "09:00",
+          "duracionMin": 180,
+          "nombre": "Museo Nacional de Antropología",
+          "tipo": "museo",
+          "barrio": "Bosque de Chapultepec",
+          "lat": 19.42615,
+          "lng": -99.18665,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Entra a la apertura y ve directa a la sala Mexica para ver la Piedra del Sol sin nadie delante; luego la sala Maya, con la reproducción de la tumba de Pakal. En el patio, la gran columna en forma de paraguas deja caer una cortina de agua: siéntate cerca un rato.",
+          "consejo": "Cierra los lunes. Es enorme: elige tres o cuatro salas y no intentes verlo todo.",
+          "trasladoSiguiente": { "modo": "taxi", "minutos": 20 },
+          "fuentes": [
+            "https://es.wikipedia.org/wiki/Museo_Nacional_de_Antropología_(México)",
+            "https://www.openstreetmap.org/way/433756023"
+          ]
+        },
+        {
+          "hora": "12:45",
+          "duracionMin": 75,
+          "nombre": "Mercado Medellín",
+          "tipo": "mercado",
+          "barrio": "Roma Sur",
+          "lat": 19.41043,
+          "lng": -99.16329,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "El mercado donde hace la compra la Roma, con pasillos de flores, frutas y productos de Colombia, Venezuela y Cuba. Come en una de las fondas del interior: marisco a la plancha o un menú con sopa, guisado y agua fresca. Al salir, llévate café o cacao de los puestos del fondo.",
+          "consejo": "Abre a diario y cierra hacia las 18:00.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 20 },
+          "fuentes": [
+            "https://www.chilango.com/que-hacer/mercado-de-medellin-en-cdmx-lo-que-debes-saber-de-la-pequena-habana/",
+            "https://es.wikipedia.org/wiki/Mercado_Medellín",
+            "https://www.openstreetmap.org/way/371523099"
+          ]
+        },
+        {
+          "hora": "14:30",
+          "duracionMin": 75,
+          "nombre": "Parque México y avenida Ámsterdam",
+          "tipo": "parque",
+          "barrio": "Condesa",
+          "lat": 19.41236,
+          "lng": -99.16922,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Da la vuelta por Ámsterdam, la avenida ovalada que sigue el trazado de un antiguo hipódromo, con su paseo arbolado en medio y edificios art déco. Entra luego al parque: paseadores con seis perros a la vez, el foro al aire libre y bancos donde la Condesa se toma la tarde.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 15 },
+          "fuentes": [
+            "https://es.wikipedia.org/wiki/Parque_México",
+            "https://www.openstreetmap.org/way/4758891"
+          ]
+        },
+        {
+          "hora": "16:15",
+          "duracionMin": 45,
+          "nombre": "Librería Rosario Castellanos",
+          "tipo": "tienda",
+          "barrio": "Condesa",
+          "lat": 19.40733,
+          "lng": -99.17742,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Librería del Fondo de Cultura Económica dentro del antiguo cine Lido, con un techo luminoso que es casi una escultura. Hojea poesía y novela mexicanas en ediciones baratas, y fíjate en la fachada de la esquina, que conserva el aire del cine de los años cuarenta.",
+          "trasladoSiguiente": { "modo": "taxi", "minutos": 15 },
+          "fuentes": [
+            "https://mexicocity.cdmx.gob.mx/venues/centro-cultural-bella-epoca/?lang=es",
+            "https://www.openstreetmap.org/node/2111537558"
+          ]
+        },
+        {
+          "hora": "18:00",
+          "duracionMin": 120,
+          "nombre": "Salón Covadonga",
+          "tipo": "bar",
+          "barrio": "Roma Norte",
+          "lat": 19.42303,
+          "lng": -99.16054,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Cantina-salón de las de antes, de mesas largas y luz blanca, con el repiqueteo de las fichas de dominó de fondo. Pide una cerveza o un tequila con la botana de la casa y, si te animas, pide un dominó y siéntate a jugar.",
+          "consejo": "Jueves y viernes por la tarde es cuando más jugadores de dominó hay.",
+          "trasladoSiguiente": { "modo": "taxi", "minutos": 15 },
+          "fuentes": [
+            "https://www.timeoutmexico.mx/ciudad-de-mexico/bares-y-cantinas/salon-covadonga",
+            "https://www.openstreetmap.org/node/6773314586"
+          ]
+        },
+        {
+          "hora": "21:00",
+          "duracionMin": 45,
+          "nombre": "El Vilsito",
+          "tipo": "comida",
+          "barrio": "Narvarte",
+          "lat": 19.38931,
+          "lng": -99.15276,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "De día es un taller mecánico; de noche aparcan las herramientas y sale el trompo de pastor. Pide tacos al pastor con su trocito de piña y una gringa, con queso fundido en tortilla de harina, y come de pie entre vecinos y taxistas.",
+          "consejo": "Abre por la tarde y cierra de madrugada; ve y vuelve en taxi o VTC.",
+          "fuentes": [
+            "https://guide.michelin.com/mx/es/ciudad-de-mexico/benito-juarez_1994163/restaurante/el-vilsito",
+            "https://www.openstreetmap.org/node/5010308177"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 3,
+      "titulo": "Coyoacán, el sur de los vecinos",
+      "paradas": [
+        {
+          "hora": "08:00",
+          "duracionMin": 60,
+          "nombre": "Viveros de Coyoacán",
+          "tipo": "parque",
+          "barrio": "Coyoacán",
+          "lat": 19.35504,
+          "lng": -99.16859,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Un vivero de árboles convertido en parque, al que los vecinos vienen a correr antes de trabajar. Camina entre las hileras de árboles jóvenes y deja que se acerquen las ardillas; es la mejor forma de entrar en el barrio como uno más.",
+          "consejo": "Abre a diario de 6:00 a 18:00.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 15 },
+          "fuentes": [
+            "https://mexicocity.cdmx.gob.mx/venues/viveros-de-coyoacan/",
+            "https://es.wikipedia.org/wiki/Viveros_de_Coyoacán"
+          ]
+        },
+        {
+          "hora": "09:15",
+          "duracionMin": 30,
+          "nombre": "Café El Jarocho",
+          "tipo": "cafe",
+          "barrio": "Coyoacán",
+          "lat": 19.35121,
+          "lng": -99.16183,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "El café de esquina del barrio desde 1953, sin mesas dentro: la gente se lo toma de pie en la acera o en los bancos de enfrente. Pide un café con leche o un mocha con una dona y mira la cola, que mezcla jubilados, estudiantes y ciclistas.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 10 },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/Caf%C3%A9_El_Jarocho",
+            "https://www.openstreetmap.org/node/381148591"
+          ]
+        },
+        {
+          "hora": "10:00",
+          "duracionMin": 90,
+          "nombre": "Museo Frida Kahlo (Casa Azul)",
+          "tipo": "museo",
+          "barrio": "Del Carmen (Coyoacán)",
+          "lat": 19.35514,
+          "lng": -99.16236,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "La casa donde nació y murió Frida Kahlo: la cocina de azulejos amarillos, el estudio con su caballete y su silla de ruedas, sus vestidos de tehuana y el jardín con la pirámide de piezas prehispánicas que montó Diego Rivera.",
+          "consejo": "Entradas solo en la web oficial, con fecha y hora fijas; se agotan con días de antelación. Cierra los lunes.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 20 },
+          "fuentes": [
+            "https://www.museofridakahlo.org.mx/visit/?lang=en",
+            "https://boletos.museofridakahlo.org.mx/en",
+            "https://www.openstreetmap.org/way/176482295"
+          ]
+        },
+        {
+          "hora": "11:50",
+          "duracionMin": 50,
+          "nombre": "Plaza de Santa Catarina y calle Francisco Sosa",
+          "tipo": "barrio",
+          "barrio": "Santa Catarina (Coyoacán)",
+          "lat": 19.34974,
+          "lng": -99.17044,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Una plaza pequeña con una capilla amarilla y árboles viejos, donde los vecinos se sientan a leer o a charlar. Vuelve hacia el centro por Francisco Sosa, calle empedrada de casonas antiguas con portones que dejan ver patios llenos de plantas.",
+          "consejo": "Son casas habitadas: mira los patios desde la calle, sin entrar.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 20 },
+          "fuentes": [
+            "https://www.openstreetmap.org/way/148255797",
+            "https://www.openstreetmap.org/node/5035854093"
+          ]
+        },
+        {
+          "hora": "13:15",
+          "duracionMin": 75,
+          "nombre": "Mercado de Coyoacán",
+          "tipo": "mercado",
+          "barrio": "Coyoacán",
+          "lat": 19.35279,
+          "lng": -99.1615,
+          "precio": "€",
+          "rincon": true,
+          "queHacer": "Mercado de barrio con piñatas colgando del techo y puestos de tostadas que llevan generaciones peleándose la clientela. Pide una tostada de tinga y otra de pata o de ceviche, échale crema y salsa, y termina con un agua de horchata o de jamaica.",
+          "consejo": "Los domingos a mediodía se llena; entre semana se come sin esperas.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 20 },
+          "fuentes": [
+            "https://mexicocity.cdmx.gob.mx/venues/coyoacan-market/",
+            "https://www.chilango.com/comida/tostadas-la-chaparrita-del-mercado-de-coyoacan/",
+            "https://www.openstreetmap.org/way/96972452"
+          ]
+        },
+        {
+          "hora": "15:00",
+          "duracionMin": 75,
+          "nombre": "Museo Casa de León Trotsky",
+          "tipo": "museo",
+          "barrio": "Del Carmen (Coyoacán)",
+          "lat": 19.35769,
+          "lng": -99.15955,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "La casa fortificada donde vivió y fue asesinado Trotsky: torretas de vigilancia, puertas blindadas y los agujeros de bala de un atentado anterior todavía en las paredes del dormitorio. En el jardín, entre cactus, está su tumba.",
+          "consejo": "Abre de martes a domingo, de 10 a 17; cierra los lunes.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 20 },
+          "fuentes": [
+            "https://es.wikipedia.org/wiki/Museo_Casa_de_León_Trotsky",
+            "https://escapadas.mexicodesconocido.com.mx/atractivos/museo-casa-leon-trotsky/",
+            "https://www.openstreetmap.org/way/619169949"
+          ]
+        },
+        {
+          "hora": "18:00",
+          "duracionMin": 120,
+          "nombre": "La Coyoacana",
+          "tipo": "bar",
+          "barrio": "La Concepción (Coyoacán)",
+          "lat": 19.34912,
+          "lng": -99.16135,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Cantina de barrio que empezó como pulquería en 1936 y sigue siendo punto de reunión de familias y amigos de Coyoacán. Pide unas botanas mexicanas para compartir y un mezcal, y alarga la sobremesa como hacen en las mesas de al lado.",
+          "fuentes": [
+            "https://www.timeoutmexico.mx/ciudad-de-mexico/antros-bares/la-coyoacana",
+            "https://www.publimetro.com.mx/plus/2026/10/29/la-coyoacana-una-cantina-para-celebrar-el-dia-de-muertos-con-sabores-muy-mexicanos/",
+            "https://www.openstreetmap.org/node/5851418040"
+          ]
+        }
+      ]
+    },
+    {
+      "dia": 4,
+      "titulo": "Excursión a Teotihuacán y noche en Garibaldi",
+      "excursion": {
+        "destino": "Teotihuacán",
+        "modo": "bus",
+        "minutosIda": 60,
+        "porQue": "La gran ciudad de las pirámides está a una hora en autobús directo desde la Terminal del Norte, sin tour: la Calzada de los Muertos, el Templo de la Serpiente Emplumada y murales de hace más de mil años."
+      },
+      "paradas": [
+        {
+          "hora": "07:30",
+          "duracionMin": 20,
+          "nombre": "Terminal Central de Autobuses del Norte",
+          "tipo": "experiencia",
+          "barrio": "Magdalena de las Salinas",
+          "lat": 19.47933,
+          "lng": -99.13927,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Llega en metro (estación Autobuses del Norte, línea 5) y camina por dentro de la terminal hasta el extremo norte, hacia la puerta 8, donde venden los billetes con el letrero «Pirámides». Los autobuses de Autobuses Teotihuacán salen cada poco y tardan alrededor de una hora; pide que te dejen en la zona arqueológica.",
+          "consejo": "Lleva identificación: en los accesos a la zona arqueológica hay arcos detectores de metales.",
+          "trasladoSiguiente": { "modo": "bus", "minutos": 60 },
+          "fuentes": [
+            "https://www.autobusesteotihuacan.com.mx/",
+            "https://es.wikipedia.org/wiki/Terminal_Central_de_Autobuses_del_Norte",
+            "https://www.rome2rio.com/s/Terminal-Central-de-Autobuses-del-Norte/Teotihuac%C3%A1n-Pyramids"
+          ]
+        },
+        {
+          "hora": "09:00",
+          "duracionMin": 60,
+          "nombre": "La Ciudadela y Templo de la Serpiente Emplumada",
+          "tipo": "monumento",
+          "barrio": "Zona arqueológica de Teotihuacán",
+          "lat": 19.6818,
+          "lng": -98.8461,
+          "precio": "€",
+          "rincon": false,
+          "queHacer": "Empieza por el extremo sur, en una plaza enorme rodeada de plataformas. Al fondo, la fachada del templo muestra cabezas de serpiente emplumada que asoman de la piedra, alternadas con tocados de rostro geométrico: es de lo más fino que dejó la ciudad.",
+          "consejo": "La zona abre de 8:00 a 17:00. La Pirámide del Sol no se puede subir; consulta la web del INAH antes de ir por si cambian las normas de acceso.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 25 },
+          "fuentes": [
+            "https://lugares.inah.gob.mx/en/fut-cultura/6731",
+            "https://inah.gob.mx/boletines/con-operativo-la-zona-arqueologica-de-teotihuacan-se-prepara-para-recibir-la-primavera-2026",
+            "https://www.nmas.com.mx/estado-de-mexico/donde-estan-piramides-teotihuacan-mapa-como-llegar-zona-arqueologica-costo-entrada/",
+            "https://www.openstreetmap.org/way/157051104"
+          ]
+        },
+        {
+          "hora": "10:30",
+          "duracionMin": 60,
+          "nombre": "Calzada de los Muertos y Pirámide del Sol",
+          "tipo": "monumento",
+          "barrio": "Zona arqueológica de Teotihuacán",
+          "lat": 19.69237,
+          "lng": -98.84361,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Camina hacia el norte por la Calzada de los Muertos y para al pie de la Pirámide del Sol, una de las mayores de América. Rodéala por la base para ver cómo cambia de escala desde cada lado, y busca la sombra de los muros: a mediodía el sol cae a plomo.",
+          "consejo": "Va incluido en la entrada a la zona. Lleva agua, gorra y protector solar: casi no hay sombra.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 15 },
+          "fuentes": [
+            "https://es.wikipedia.org/wiki/Pirámide_del_Sol",
+            "https://inah.gob.mx/boletines/con-operativo-la-zona-arqueologica-de-teotihuacan-se-prepara-para-recibir-la-primavera-2026",
+            "https://edomex.quadratin.com.mx/rechazan-regreso-de-show-y-ascenso-a-piramides-para-el-mundial-2026/",
+            "https://www.adn40.mx/mexico/2026-07-31/el-pueblo-magico-del-edomex-a-media-hora-de-ecatepec-por-la-carretera-que-lleva-su-nombre-ahi-estan-las-piramides-y-esto-cuesta-entrar-en-agosto-2026/"
+          ]
+        },
+        {
+          "hora": "11:45",
+          "duracionMin": 40,
+          "nombre": "Plaza de la Luna",
+          "tipo": "mirador",
+          "barrio": "Zona arqueológica de Teotihuacán",
+          "lat": 19.69965,
+          "lng": -98.84398,
+          "precio": "gratis",
+          "rincon": false,
+          "queHacer": "Al final de la calzada, la plaza de la Luna es el sitio para darse la vuelta y mirar: la avenida entera hacia el sur, la Pirámide del Sol a un lado y, detrás de la Luna, el cerro Gordo, como si la montaña formara parte del diseño.",
+          "consejo": "La Pirámide del Sol no se puede subir. El ascenso al primer cuerpo de la Pirámide de la Luna ha abierto y cerrado según las indicaciones del INAH: no cuentes con subir, y la plaza se visita en cualquier caso.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 10 },
+          "fuentes": [
+            "https://www.openstreetmap.org/way/148480246",
+            "https://inah.gob.mx/boletines/la-zona-arqueologica-de-teotihuacan-permite-nuevamente-el-ascenso-a-la-piramide-de-la-luna",
+            "https://edomex.quadratin.com.mx/rechazan-regreso-de-show-y-ascenso-a-piramides-para-el-mundial-2026/",
+            "https://www.nmas.com.mx/estado-de-mexico/donde-estan-piramides-teotihuacan-mapa-como-llegar-zona-arqueologica-costo-entrada/"
+          ]
+        },
+        {
+          "hora": "12:30",
+          "duracionMin": 50,
+          "nombre": "Museo de Murales Teotihuacanos Beatriz de la Fuente",
+          "tipo": "museo",
+          "barrio": "Zona arqueológica de Teotihuacán (puerta 3)",
+          "lat": 19.70114,
+          "lng": -98.84631,
+          "precio": "gratis",
+          "rincon": true,
+          "queHacer": "Un museo pequeño junto a la puerta 3 que casi todo el mundo se salta, con pinturas murales rescatadas de los palacios de la ciudad: jaguares, aves y sacerdotes en rojos y verdes que han aguantado más de mil años. Sombra, silencio y lo mejor del arte teotihuacano de cerca.",
+          "consejo": "Va incluido en la entrada a la zona; según el INAH abre de 9:00 a 16:00.",
+          "trasladoSiguiente": { "modo": "a pie", "minutos": 30 },
+          "fuentes": [
+            "https://lugares.inah.gob.mx/en/museos-inah/419-museo-de-murales-teotihuacanos-beatriz-de-la-fuente.html",
+            "https://www.openstreetmap.org/relation/19445784"
+          ]
+        },
+        {
+          "hora": "14:00",
+          "duracionMin": 90,
+          "nombre": "La Gruta",
+          "tipo": "comida",
+          "barrio": "San Sebastián Xolalpa (Teotihuacán)",
+          "lat": 19.68891,
+          "lng": -98.83971,
+          "precio": "€€",
+          "rincon": false,
+          "queHacer": "Restaurante dentro de una cueva natural a un paso de la zona arqueológica. Pide una sopa de tortilla y un plato de mole, o escamoles si es primavera, y una cerveza fría: el fresco de la roca se agradece después de la caminata.",
+          "consejo": "Para volver, coge el autobús a la Terminal del Norte hacia las 15:45 en la parada de la carretera junto a las puertas de la zona; cuenta una hora de trayecto.",
+          "trasladoSiguiente": { "modo": "bus", "minutos": 90 },
+          "fuentes": [
+            "https://en.wikipedia.org/wiki/La_Gruta",
+            "https://www.posta.com.mx/cdmx/conoce-este-restaurante-bajo-tierra-en-teotihuacan-una-joya-gastronomica-a-1-hora-de-cdmx/vl2031391",
+            "https://www.openstreetmap.org/node/2976547625"
+          ]
+        },
+        {
+          "hora": "19:00",
+          "duracionMin": 90,
+          "nombre": "Salón Tenampa",
+          "tipo": "bar",
+          "barrio": "Garibaldi (Centro)",
+          "lat": 19.44103,
+          "lng": -99.13896,
+          "precio": "€€",
+          "rincon": true,
+          "queHacer": "Cantina de 1925 en la plaza Garibaldi, la de los mariachis: paredes con murales de cantantes de ranchera y grupos que tocan de mesa en mesa. Pide un tequila y paga una canción; se cobra por pieza, así que pregunta el precio antes de que empiecen.",
+          "consejo": "Llega y vete en taxi o VTC: la plaza tiene ambiente y vigilancia, pero los alrededores no son para pasear de noche.",
+          "fuentes": [
+            "https://mexicocity.cdmx.gob.mx/venues/salon-tenampa/",
+            "https://www.publimetro.com.mx/plus/2026/12/09/una-historica-cantina-de-garibaldi-festeja-sus-101-anos-con-mariachi-y-cocina-mexicana/",
+            "https://www.openstreetmap.org/node/4596187689"
+          ]
+        }
+      ]
+    }
+  ]
+}

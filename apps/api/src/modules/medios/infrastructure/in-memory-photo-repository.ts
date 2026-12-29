@@ -44,6 +44,10 @@ export class InMemoryPhotoRepository implements PhotoRepository {
     return Promise.resolve([...this.photos.values()].filter((p) => p.tripId === tripId).length);
   }
 
+  totalBytes(): Promise<number> {
+    return Promise.resolve([...this.photos.values()].reduce((sum, p) => sum + p.size, 0));
+  }
+
   listPage(tripId: string, options: { after: PhotoCursor | null; limit: number }) {
     const { after, limit } = options;
     return Promise.resolve(
@@ -51,6 +55,15 @@ export class InMemoryPhotoRepository implements PhotoRepository {
         .filter((p) => p.tripId === tripId && (after === null || byTakenAt(p, after) > 0))
         .sort(byTakenAt)
         .slice(0, limit)
+        .map((p) => ({ ...p })),
+    );
+  }
+
+  listAllInTrip(tripId: string): Promise<Photo[]> {
+    return Promise.resolve(
+      [...this.photos.values()]
+        .filter((p) => p.tripId === tripId)
+        .sort(byTakenAt)
         .map((p) => ({ ...p })),
     );
   }

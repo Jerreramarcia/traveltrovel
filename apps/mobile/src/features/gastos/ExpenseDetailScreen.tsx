@@ -1,5 +1,5 @@
 import { CURRENCY_SYMBOLS, type Currency, formatMoney } from "@app/shared";
-import { Button, colors, radius, spacing, typography } from "@app/ui";
+import { Button, colors, radius, spacing, typography, controlHeight } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     gap: spacing.md,
-    minHeight: 44,
+    minHeight: controlHeight.min,
   },
   rowLabel: { ...typography.secondary, color: colors.textSecondary },
   rowValue: { ...typography.rowTitle, color: colors.text, flexShrink: 1, textAlign: "right" },

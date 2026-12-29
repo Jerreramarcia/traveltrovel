@@ -37,6 +37,7 @@ const TRIP: Trip = {
   startDate: "2026-10-14",
   endDate: "2026-10-17",
   archivedAt: null,
+  sourcePlan: null,
   createdAt: new Date(START),
   updatedAt: new Date(START),
 };
@@ -48,7 +49,12 @@ async function subject() {
   await trips.insert(TRIP);
   const events = createEventBus();
   const published: GroupEvent[] = [];
-  for (const type of ["grupo.MemberJoined", "grupo.GuestClaimed", "grupo.RoleChanged"] as const) {
+  for (const type of [
+    "grupo.MemberJoined",
+    "grupo.GuestClaimed",
+    "grupo.GuestClaimUndone",
+    "grupo.RoleChanged",
+  ] as const) {
     events.subscribe<GroupEvent>(type, (e) => {
       published.push(e);
       return Promise.resolve();
@@ -257,6 +263,23 @@ describe("undoGuestClaim", () => {
       leftAt: null,
     });
     expect(account?.id).not.toBe(guest.id);
+  });
+
+  it("publishes GuestClaimUndone for the account, so its private data of the trip goes (not MemberLeft)", async () => {
+    const { deps, published, guest } = await claimed();
+    published.length = 0;
+    await undoGuestClaim(deps, ANA, TRIP_ID, guest.id);
+    expect(published).toMatchObject([
+      { type: "grupo.GuestClaimUndone", tripId: TRIP_ID, memberProfileId: LUIS },
+    ]);
+  });
+
+  it("publishes nothing when the undo is refused", async () => {
+    const { deps, published, guest } = await claimed();
+    await undoGuestClaim(deps, ANA, TRIP_ID, guest.id);
+    published.length = 0;
+    await expectError(undoGuestClaim(deps, ANA, TRIP_ID, guest.id), 404, "NOT_FOUND");
+    expect(published).toEqual([]);
   });
 
   it("only the organizer can undo (403) and a non-member gets 404", async () => {

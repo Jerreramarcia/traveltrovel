@@ -1,6 +1,6 @@
 import type { ImagePickerAsset } from "expo-image-picker";
 import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
-import { installFakeApi, reply } from "../../lib/testing";
+import { apiError, installFakeApi, reply } from "../../lib/testing";
 import { uploadPhoto } from "./api";
 import { photoFixture, PHOTO_A, STOP_FUSHIMI, TRIP_ID, tripFixture } from "./testing";
 import { pickedPhoto, uploadPickedPhoto } from "./upload";
@@ -115,6 +115,20 @@ describe("uploadPhoto", () => {
   });
 });
 
+describe("uploadPhoto de un recuerdo", () => {
+  it("sends the memory id", async () => {
+    installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
+    const picked = pickedPhoto({ uri: "file:///a.jpg", width: 10, height: 10 });
+    await uploadPickedPhoto(tripFixture(), picked, PHOTO_A, {
+      memoryId: "m-1",
+      dayNumber: 2,
+      stopId: null,
+    });
+    expect(parts()).toMatchObject({ memoryId: "m-1", dayNumber: "2" });
+    expect(parts()["stopId"]).toBeUndefined();
+  });
+});
+
 describe("uploadPickedPhoto", () => {
   // Foto del 15 de octubre de 2030 hecha a unos metros de Fushimi Inari (día 2).
   const asset = {
@@ -162,5 +176,36 @@ describe("uploadPickedPhoto", () => {
     const result = await uploadPickedPhoto(tripFixture(), pickedPhoto(asset), PHOTO_A);
     expect(result.ok).toBe(false);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("409 ID_CONFLICT al reintentar una foto", () => {
+  const upload = {
+    id: PHOTO_A,
+    takenAt: "2030-10-14T10:00",
+    dayNumber: 1,
+    stopId: STOP_FUSHIMI,
+    width: 2048,
+    height: 1536,
+    image: "file:///image.jpg",
+    thumb: "file:///thumb.jpg",
+  };
+  const list = (photos: unknown[]) => () => reply(200, { photos, nextCursor: null });
+
+  it("si la foto ya está en el servidor con lo mismo, se da por hecha", async () => {
+    const stored = photoFixture({ mine: true });
+    installFakeApi({
+      [`POST ${base}/fotos`]: () => apiError(409, "ID_CONFLICT"),
+      [`GET ${base}/fotos`]: list([photoFixture({ id: "otra" }), stored]),
+    });
+    expect(await uploadPhoto(TRIP_ID, upload)).toEqual({ ok: true, data: stored });
+  });
+
+  it("si las medidas no coinciden o no es tuya, sigue siendo el error", async () => {
+    installFakeApi({
+      [`POST ${base}/fotos`]: () => apiError(409, "ID_CONFLICT"),
+      [`GET ${base}/fotos`]: list([photoFixture({ mine: true, width: 100 })]),
+    });
+    expect(await uploadPhoto(TRIP_ID, upload)).toMatchObject({ ok: false, status: 409 });
   });
 });

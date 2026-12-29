@@ -35,6 +35,7 @@ function newTrip(overrides: Partial<Trip> = {}): Trip {
     startDate: "2026-10-14",
     endDate: "2026-10-17",
     archivedAt: null,
+    sourcePlan: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -65,6 +66,7 @@ function newStop(
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    sourcePlan: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -94,6 +96,38 @@ export function describeTripRepositoryContract(
       const trip = newTrip();
       await repo.insert(trip);
       expect(await repo.findById(trip.id)).toEqual(trip);
+    });
+
+    it("keeps the plan a trip and its stops come from, and updates it", async () => {
+      const { repo } = await create();
+      const plan = { planId: nextId(), title: "Lisboa a mi aire", authorName: "Ana" };
+      const trip = newTrip({ sourcePlan: plan });
+      await repo.insert(trip);
+      const stop = newStop(trip.id, 1, 0, {
+        sourcePlan: { planId: plan.planId, version: 2, stopId: nextId() },
+      });
+      await repo.replaceDayStops(trip.id, [1], [stop]);
+      expect((await repo.findById(trip.id))?.sourcePlan).toEqual(plan);
+      expect(await repo.getStops(trip.id)).toEqual([stop]);
+      await repo.update({ ...trip, sourcePlan: null });
+      expect((await repo.findById(trip.id))?.sourcePlan).toBeNull();
+    });
+
+    it("anonymizes the author of the plans given and no other", async () => {
+      const { repo } = await create();
+      const gone = nextId();
+      const a = newTrip({ sourcePlan: { planId: gone, title: "T", authorName: "Ana" } });
+      const b = newTrip({ sourcePlan: { planId: nextId(), title: "U", authorName: "Bea" } });
+      await repo.insert(a);
+      await repo.insert(b);
+      await repo.anonymizeSourcePlanAuthor([gone], "Anónimo");
+      expect((await repo.findById(a.id))?.sourcePlan).toEqual({
+        planId: gone,
+        title: "T",
+        authorName: "Anónimo",
+      });
+      expect((await repo.findById(b.id))?.sourcePlan?.authorName).toBe("Bea");
+      await repo.anonymizeSourcePlanAuthor([], "Nadie");
     });
 
     it("returns null for a trip that does not exist", async () => {

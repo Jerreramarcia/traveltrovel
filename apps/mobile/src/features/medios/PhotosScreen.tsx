@@ -4,6 +4,7 @@ import {
   colors,
   controlHeight,
   hitSlopTo44,
+  opacity,
   radius,
   spacing,
   typography,
@@ -21,6 +22,7 @@ import type { Photo } from "./api";
 import { monthYear, PhotoThumb, shortDate } from "./parts";
 import { pickFromGallery, setPickedPhotos } from "./pickedPhotos";
 import { canEditPhoto, canUploadPhotos } from "./roles";
+import { StopPicker } from "./StopPicker";
 import { photosKey, useMovePhoto, usePhotos } from "./usePhotos";
 
 /** Miniaturas por día; la última dice cuántas más hay. */
@@ -119,6 +121,8 @@ function AlbumView({ trip, album }: { trip: Trip; album: Album }) {
   const { t } = useTranslation();
   const router = useRouter();
   const [placing, setPlacing] = useState(false);
+  // Colocar una foto necesita red.
+  const online = useIsOnline();
   const numberOf = (photo: Photo) => album.order.indexOf(photo) + 1;
   const open = (photo: Photo) => {
     router.push(`/viajes/${trip.id}/fotos/${photo.id}`);
@@ -201,11 +205,14 @@ function AlbumView({ trip, album }: { trip: Trip; album: Album }) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("medios.album.place")}
+                {...(online ? {} : { accessibilityHint: t("sinconexion.needsNetwork") })}
+                accessibilityState={{ disabled: !online }}
+                disabled={!online}
                 onPress={() => {
                   setPlacing(true);
                 }}
                 hitSlop={hitSlopTo44(controlHeight.compact)}
-                style={styles.placeButton}
+                style={[styles.placeButton, !online && styles.placeDisabled]}
               >
                 <NativeText style={styles.placeText}>{t("medios.album.place")}</NativeText>
               </Pressable>
@@ -278,7 +285,6 @@ function PlacePanel({ trip, photo, onCancel }: { trip: Trip; photo: Photo; onCan
   const [stopId, setStopId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const stops = trip.days.find((d) => d.dayNumber === day)?.stops ?? [];
   const save = async () => {
     if (day === null) return;
     setBusy(true);
@@ -303,55 +309,15 @@ function PlacePanel({ trip, photo, onCancel }: { trip: Trip; photo: Photo; onCan
           <NativeText style={styles.count}>{t("medios.place.hint")}</NativeText>
         </View>
       </View>
-      <NativeText style={styles.fieldLabel}>{t("medios.place.day")}</NativeText>
-      <View
-        accessibilityRole="radiogroup"
-        accessibilityLabel={t("medios.place.day")}
-        style={styles.chips}
-      >
-        {trip.days.map((option) => (
-          <Chip
-            key={option.dayNumber}
-            label={t("medios.place.dayOption", {
-              day: option.dayNumber,
-              date: shortDate(option.date),
-            })}
-            selected={day === option.dayNumber}
-            onPress={() => {
-              setDay(option.dayNumber);
-              setStopId(null);
-            }}
-          />
-        ))}
-      </View>
-      {day === null ? null : (
-        <>
-          <NativeText style={styles.fieldLabel}>{t("medios.place.stop")}</NativeText>
-          <View
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t("medios.place.stop")}
-            style={styles.chips}
-          >
-            <Chip
-              label={t("medios.place.noStop")}
-              selected={stopId === null}
-              onPress={() => {
-                setStopId(null);
-              }}
-            />
-            {stops.map((stop) => (
-              <Chip
-                key={stop.id}
-                label={stop.place.name}
-                selected={stopId === stop.id}
-                onPress={() => {
-                  setStopId(stop.id);
-                }}
-              />
-            ))}
-          </View>
-        </>
-      )}
+      <StopPicker
+        trip={trip}
+        day={day}
+        stopId={stopId}
+        onChange={(nextDay, nextStop) => {
+          setDay(nextDay);
+          setStopId(nextStop);
+        }}
+      />
       {failed ? <FieldError message={t("medios.place.error")} /> : null}
       <Button
         label={t("medios.place.save")}
@@ -363,30 +329,6 @@ function PlacePanel({ trip, photo, onCancel }: { trip: Trip; photo: Photo; onCan
       />
       <Button label={t("medios.place.cancel")} variant="text" onPress={onCancel} />
     </View>
-  );
-}
-
-function Chip({
-  label,
-  selected,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: selected, selected }}
-      onPress={onPress}
-      style={[styles.chip, selected && styles.chipSelected]}
-    >
-      <NativeText style={[styles.chipText, selected && styles.chipTextSelected]}>
-        {label}
-      </NativeText>
-    </Pressable>
   );
 }
 
@@ -448,6 +390,7 @@ const styles = StyleSheet.create({
   unplacedTitle: { ...typography.label, color: colors.danger },
   unplacedRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   unplacedTiles: { flex: 1 },
+  placeDisabled: { opacity: opacity.disabled },
   placeButton: {
     minHeight: controlHeight.compact,
     justifyContent: "center",
@@ -467,20 +410,6 @@ const styles = StyleSheet.create({
   panelHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   panelThumb: { width: 60, minHeight: 60, borderRadius: spacing.sm2 },
   panelText: { flex: 1, gap: spacing.xxs },
-  fieldLabel: { ...typography.captionStrong, color: colors.textBody },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  chip: {
-    minHeight: controlHeight.min,
-    justifyContent: "center",
-    paddingHorizontal: spacing.md2,
-    borderRadius: radius.pill,
-    borderWidth: borderWidth.thin,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
-  },
-  chipSelected: { backgroundColor: colors.text, borderColor: colors.text },
-  chipText: { ...typography.labelSmall, color: colors.text },
-  chipTextSelected: { color: colors.white },
   empty: { gap: spacing.md, paddingVertical: spacing.lg },
   emptyTitle: { ...typography.headline, color: colors.text },
   emptyBody: { ...typography.secondary, color: colors.textBody },

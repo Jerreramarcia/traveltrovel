@@ -19,3 +19,4 @@ export { InMemoryExchangeRates } from "./infrastructure/in-memory-exchange-rates
 export { FrankfurterExchangeRates } from "./infrastructure/frankfurter-exchange-rates.js";
 export { InMemoryReceiptOcr } from "./infrastructure/in-memory-receipt-ocr.js";
 export { WorkersAiReceiptOcr, type AiBinding } from "./infrastructure/workers-ai-receipt-ocr.js";
+export { createTripBudget, type TripBudget } from "./application/trip-budget.js";

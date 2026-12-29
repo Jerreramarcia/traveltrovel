@@ -40,6 +40,7 @@ const TRIP: Trip = {
   startDate: "2026-10-14",
   endDate: "2026-10-17",
   archivedAt: null,
+  sourcePlan: null,
   createdAt: new Date(START),
   updatedAt: new Date(START),
 };

@@ -9,6 +9,7 @@ import {
   type ScreenHeaderProps,
   spacing,
   typography,
+  opacity,
 } from "@app/ui";
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -140,7 +141,7 @@ type TextActionProps = {
   onPress: () => void;
   /** Tamaño de la letra: 15 (por defecto), 14 o 13. */
   size?: "body" | "label" | "small";
-  /** Fila de 44 de alto con el texto centrado («Explorar sin cuenta»). */
+  /** Fila de 44 de alto con el texto centrado («Explorar planes sin cuenta»). */
   block?: boolean;
   tone?: "accent" | "muted";
   disabled?: boolean;
@@ -205,7 +206,7 @@ export function InlinePrompt({ text, action }: { text: string; action: TextActio
 }
 
 const styles = StyleSheet.create({
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: opacity.disabled },
   prompt: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
   promptText: { ...typography.secondary, color: colors.textBody },
   flex: { flex: 1, backgroundColor: colors.background },

@@ -9,12 +9,14 @@ import {
   spacing,
   typography,
 } from "@app/ui";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Image, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { FieldError } from "../../ui";
 import { useSession } from "../identidad";
+import { useIsOnline } from "../sinconexion";
 import { type Trip, TripScreen } from "../viajes";
 import type { Booking, BookingFile } from "./api";
 import { detailWhen } from "./bookingDates";
@@ -41,6 +43,8 @@ function Detail({ trip, booking }: { trip: Trip; booking: Booking }) {
   const router = useRouter();
   const base = `/viajes/${trip.id}/reserva/${booking.id}`;
   const files = [...booking.files].sort((a, b) => a.position - b.position);
+  // Editar la reserva necesita red: sin ella, «Editar» se ve apagado y dice por qué.
+  const online = useIsOnline();
   return (
     <TripScreen
       label={t("cartera.detail.label")}
@@ -50,6 +54,8 @@ function Detail({ trip, booking }: { trip: Trip; booking: Booking }) {
             action: {
               icon: "pencil" as const,
               label: t("cartera.detail.edit"),
+              disabled: !online,
+              ...(online ? {} : { hint: t("sinconexion.needsNetwork") }),
               onPress: () => {
                 router.push(`${base}/editar`);
               },
@@ -155,7 +161,7 @@ function FileView({ trip, booking, file }: { trip: Trip; booking: Booking; file:
         source={
           shown.kind === "local" ? { uri: shown.uri } : { uri: shown.uri, headers: shown.headers }
         }
-        resizeMode="contain"
+        contentFit="contain"
         style={styles.image}
       />
     );

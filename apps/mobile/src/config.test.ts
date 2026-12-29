@@ -1,4 +1,13 @@
-import { parseAppConfig } from "./config";
+import { APP_NAME as SHARED_APP_NAME } from "@app/shared";
+import { APP_NAME, parseAppConfig } from "./config";
+
+// `app.config.ts` carga `config.ts` fuera del empaquetador y no puede importar `@app/shared`:
+// el nombre vive en los dos sitios y este test los mantiene iguales.
+describe("APP_NAME", () => {
+  it("coincide con el de @app/shared que usa la API", () => {
+    expect(APP_NAME).toBe(SHARED_APP_NAME);
+  });
+});
 
 describe("parseAppConfig", () => {
   it("reads a valid environment", () => {

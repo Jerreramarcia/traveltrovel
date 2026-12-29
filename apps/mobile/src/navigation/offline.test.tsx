@@ -9,6 +9,8 @@ import { bookingFixture, IMAGE_FILE_ID } from "../features/cartera/testing";
 import { balancesFixture, summaryFixture as expensesFixture } from "../features/gastos/testing";
 import { travelersFixture } from "../features/grupo/testing";
 import { photoFixture } from "../features/medios/testing";
+import { planDetailFixture, planId, planFixture, mediaId } from "../features/planes/testing";
+import { listSummaryFixture, placeFixture } from "../features/guardados/testing";
 import {
   diskFiles,
   kvStore,
@@ -27,6 +29,8 @@ import {
 import { TodayBookingsOfTrip, WalletScreen } from "../features/cartera";
 import { BalancesScreen, ExpensesScreen } from "../features/gastos";
 import { prefetchOfflineTrips } from "../features/sinconexion";
+import { SavedScreen } from "../features/guardados";
+import { PlanScreen } from "../features/planes";
 import { ItineraryScreen, TodayScreen } from "../features/viajes";
 import { offlineSources } from "./offlineSources";
 import { todayOffline } from "./offlineToday";
@@ -272,5 +276,169 @@ describe("un viaje guardado, con la red cortada", () => {
     await waitFor(() => {
       expect(screen.queryByText(BANNER)).toBeNull();
     });
+  });
+});
+
+// Los planes guardados: su ficha y sus miniaturas bajan con la descarga por adelantado y, con la app
+// cerrada y vuelta a abrir sin red, el plan guardado se abre entero.
+describe("planes guardados", () => {
+  const PLAN = planDetailFixture({ saved: true });
+  const savedList = [planFixture(1, { title: PLAN.title, cover: PLAN.cover })];
+  const plansUrl = (variant: string, id: string) =>
+    `http://api.test/v1/planes/${planId(1)}/medios/${id}/${variant}`;
+
+  function serveSaved(saved = savedList) {
+    return installFakeApi({
+      "GET /v1/viajes": () => reply(200, { trips: [] }),
+      "GET /v1/guardados/planes": () => reply(200, { plans: saved }),
+      "GET /v1/guardados/lugares": () => reply(200, { places: [placeFixture(1)] }),
+      "GET /v1/guardados/listas": () =>
+        reply(200, { lists: [listSummaryFixture(1, { name: "Para Lisboa" })] }),
+      [`GET /v1/planes/${planId(1)}`]: () => reply(200, PLAN),
+    });
+  }
+
+  it("baja la ficha de cada plan guardado y, solo con wifi, sus miniaturas", async () => {
+    const { sessionStore } = jest.requireActual<typeof import("../lib/session")>("../lib/session");
+    await sessionStore.save(session);
+    serveSaved();
+    await prefetchOfflineTrips(new QueryClient(), {
+      wifi: false,
+      profileId: PROFILE,
+      sources: offlineSources,
+    });
+    expect(downloads()).toEqual([]);
+
+    const calls = serveSaved();
+    await prefetchOfflineTrips(new QueryClient(), {
+      wifi: true,
+      profileId: PROFILE,
+      sources: offlineSources,
+    });
+    expect(calls.map((call) => call.key)).toContain(`GET /v1/planes/${planId(1)}`);
+    // Fotos: su miniatura; el vídeo (el sexto medio): su portada.
+    expect(downloads()).toEqual(
+      expect.arrayContaining([
+        plansUrl("miniatura", mediaId(1)),
+        plansUrl("miniatura", mediaId(5)),
+        plansUrl("portada", mediaId(6)),
+      ]),
+    );
+    expect(
+      diskFiles().every((path) => path.includes(`/files/${PROFILE}/plans/${planId(1)}/`)),
+    ).toBe(true);
+  });
+
+  it("sin red y con la app vuelta a abrir, el plan guardado se abre entero", async () => {
+    const { sessionStore } = jest.requireActual<typeof import("../lib/session")>("../lib/session");
+    await sessionStore.save(session);
+    serveSaved();
+    await seedPersistedCache(PROFILE, async (client) => {
+      await prefetchOfflineTrips(client, {
+        wifi: true,
+        profileId: PROFILE,
+        sources: offlineSources,
+      });
+    });
+    serveOffline();
+    await setNetwork({ online: false });
+    await renderWithOffline(<PlanScreen planId={planId(1)} />, { session });
+    expect(await screen.findByText("Lisboa a pie, 1 día")).toBeTruthy();
+    expect(screen.getByText("Café en Baixa")).toBeTruthy();
+    expect(screen.getByText("Miradouro da Graça")).toBeTruthy();
+    expect(screen.getByText("Consejos")).toBeTruthy();
+    expect(screen.getByText("Lleva calzado cómodo.")).toBeTruthy();
+  });
+
+  it("Guardados enseña los planes, lugares y listas guardados sin red", async () => {
+    const { sessionStore } = jest.requireActual<typeof import("../lib/session")>("../lib/session");
+    await sessionStore.save(session);
+    serveSaved();
+    await seedPersistedCache(PROFILE, async (client) => {
+      await prefetchOfflineTrips(client, {
+        wifi: true,
+        profileId: PROFILE,
+        sources: offlineSources,
+      });
+    });
+    serveOffline();
+    await setNetwork({ online: false });
+    await renderWithOffline(<SavedScreen />, { session });
+    expect(await screen.findByText("1 plan guardado")).toBeTruthy();
+    expect(screen.getByText("Lisboa a pie, 1 día")).toBeTruthy();
+  });
+
+  it("baja como mucho los 20 planes guardados más recientes", async () => {
+    const { sessionStore } = jest.requireActual<typeof import("../lib/session")>("../lib/session");
+    await sessionStore.save(session);
+    const many = Array.from({ length: 25 }, (_, index) => planFixture(index + 1));
+    const calls = installFakeApi({
+      "GET /v1/viajes": () => reply(200, { trips: [] }),
+      "GET /v1/guardados/planes": () => reply(200, { plans: many }),
+      "GET /v1/guardados/lugares": () => reply(200, { places: [] }),
+      "GET /v1/guardados/listas": () => reply(200, { lists: [] }),
+      ...Object.fromEntries(
+        many.map((plan) => [
+          `GET /v1/planes/${plan.id}`,
+          () => reply(200, { ...PLAN, id: plan.id, media: [] }),
+        ]),
+      ),
+    });
+    await prefetchOfflineTrips(new QueryClient(), {
+      wifi: true,
+      profileId: PROFILE,
+      sources: offlineSources,
+    });
+    const fetched = calls.filter((call) => /^GET \/v1\/planes\/[^/]+$/.test(call.key));
+    expect(fetched.map((call) => call.key)).toEqual(
+      many.slice(0, 20).map((plan) => `GET /v1/planes/${plan.id}`),
+    );
+  });
+
+  it("deja de bajar y de escribir en la caché si la cuenta deja de estar activa", async () => {
+    const { sessionStore } = jest.requireActual<typeof import("../lib/session")>("../lib/session");
+    await sessionStore.save(session);
+    serveSaved();
+    const client = new QueryClient();
+    await prefetchOfflineTrips(client, {
+      wifi: true,
+      profileId: PROFILE,
+      sources: offlineSources,
+      isActive: () => false,
+    });
+    expect(
+      client
+        .getQueryCache()
+        .findAll()
+        .filter((query) => query.queryKey[0] === "guardados" || query.queryKey[0] === "planes"),
+    ).toEqual([]);
+    expect(diskFiles()).toEqual([]);
+
+    // Se corta a media descarga de miniaturas: ya no se baja ninguna más.
+    let checks = 0;
+    await prefetchOfflineTrips(client, {
+      wifi: true,
+      profileId: PROFILE,
+      sources: offlineSources,
+      isActive: () => ++checks <= 8,
+    });
+    expect(diskFiles().length).toBeGreaterThan(0);
+    expect(diskFiles().length).toBeLessThan(6);
+  });
+
+  it("un plan que ya no está guardado pierde sus miniaturas y deja de contar como guardado", async () => {
+    const { sessionStore } = jest.requireActual<typeof import("../lib/session")>("../lib/session");
+    await sessionStore.save(session);
+    serveSaved();
+    const client = new QueryClient();
+    await prefetchOfflineTrips(client, { wifi: true, profileId: PROFILE, sources: offlineSources });
+    expect(diskFiles().length).toBeGreaterThan(0);
+    // Se quitó desde otro móvil.
+    serveSaved([]);
+    await prefetchOfflineTrips(client, { wifi: true, profileId: PROFILE, sources: offlineSources });
+    expect(diskFiles()).toEqual([]);
+    expect(
+      client.getQueryData<{ saved: boolean }>(["planes", PROFILE, "plan", planId(1)])?.saved,
+    ).toBe(false);
   });
 });

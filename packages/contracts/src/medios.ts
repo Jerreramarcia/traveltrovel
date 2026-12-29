@@ -5,6 +5,10 @@ import { ErrorResponseSchema } from "./errors.js";
 export const PHOTO_MAX_BYTES = 1_048_576;
 export const THUMB_MAX_BYTES = 102_400;
 export const TRIP_MAX_PHOTOS = 1000;
+export const VIDEO_MAX_BYTES = 52_428_800;
+export const VIDEO_MAX_SECONDS = 30;
+export const PLAN_STOP_MAX_PHOTOS = 12;
+export const MEMORY_NOTE_MAX = 500;
 export const PHOTO_LIST_DEFAULT_LIMIT = 100;
 export const PHOTO_LIST_MAX_LIMIT = 200;
 /** Lado mayor que se acepta (el tope de un JPEG): más daría un número que no cabe en la base. */
@@ -47,6 +51,7 @@ export const PhotoUploadSchema = z
     takenAt: TakenAtSchema.optional(),
     dayNumber: z.coerce.number().int().min(1).optional(),
     stopId: z.uuid().optional(),
+    memoryId: z.uuid().optional(),
     width: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
     height: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
     image: imageFile,
@@ -178,6 +183,303 @@ export const deletePhotoRoute = createRoute({
     400: invalid,
     401: unauthenticated,
     403: forbidden,
+    404: notFound,
+  },
+});
+
+// --- Fase 6a: vídeos, recuerdos y diario ---------------------------------------------------------
+
+const binary = z.string().openapi({ format: "binary" });
+const mp4 = { "video/mp4": { schema: binary } };
+const videoBody = { "video/mp4": { schema: binary }, "video/quicktime": { schema: binary } };
+const VideoParamsSchema = z.object({ tripId: z.uuid(), videoId: z.uuid() });
+const MemoryParamsSchema = z.object({ tripId: z.uuid(), memoryId: z.uuid() });
+const videoCacheNote =
+  "Admite Range (206 con Content-Range, Accept-Ranges: bytes), nosniff; Cache-Control: private, max-age=31536000, immutable";
+
+export const VideoSchema = z
+  .object({
+    id: z.uuid(),
+    tripId: z.uuid(),
+    memoryId: z.uuid().nullable(),
+    /** `false` hasta que el vídeo llega por `PUT .../video`; mientras, solo lo ve quien lo subió. */
+    ready: z.boolean(),
+    dayNumber: z.number().int().min(1).nullable(),
+    stopId: z.uuid().nullable(),
+    takenAt: TakenAtSchema.nullable(),
+    durationSeconds: z
+      .number()
+      .min(0)
+      .max(VIDEO_MAX_SECONDS + 0.5),
+    width: z.number().int().min(1),
+    height: z.number().int().min(1),
+    uploadedBy: z.object({ name: z.string() }).nullable(),
+    mine: z.boolean(),
+    createdAt: z.iso.datetime(),
+  })
+  .openapi("Video");
+export type Video = z.infer<typeof VideoSchema>;
+
+export const VideoUploadSchema = z
+  .object({
+    id: z.uuid(),
+    memoryId: z.uuid().optional(),
+    dayNumber: z.coerce.number().int().min(1).optional(),
+    stopId: z.uuid().optional(),
+    takenAt: TakenAtSchema.optional(),
+    durationSeconds: z.coerce
+      .number()
+      .min(0)
+      .max(VIDEO_MAX_SECONDS + 0.5),
+    width: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
+    height: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
+    poster: imageFile,
+  })
+  .openapi("VideoUpload");
+
+export const MEMORY_VISIBILITIES = ["group", "private"] as const;
+
+export const MemorySchema = z
+  .object({
+    id: z.uuid(),
+    tripId: z.uuid(),
+    note: z.string().max(MEMORY_NOTE_MAX).nullable(),
+    dayNumber: z.number().int().min(1),
+    stopId: z.uuid().nullable(),
+    visibility: z.enum(MEMORY_VISIBILITIES),
+    author: z.object({ name: z.string() }).nullable(),
+    mine: z.boolean(),
+    createdAt: z.iso.datetime(),
+  })
+  .openapi("Memory");
+export type Memory = z.infer<typeof MemorySchema>;
+
+export const MemoryCreateSchema = z
+  .object({
+    id: z.uuid(),
+    note: z.string().trim().max(MEMORY_NOTE_MAX).nullable(),
+    dayNumber: z.number().int().min(1),
+    stopId: z.uuid().nullable(),
+    visibility: z.enum(MEMORY_VISIBILITIES),
+  })
+  .openapi("MemoryCreate");
+export type MemoryCreate = z.infer<typeof MemoryCreateSchema>;
+
+export const MemoryPatchSchema = MemoryCreateSchema.omit({ id: true })
+  .partial()
+  .openapi("MemoryPatch");
+export type MemoryPatch = z.infer<typeof MemoryPatchSchema>;
+
+export const DiaryMediaSchema = z.union([
+  z.object({ kind: z.literal("photo"), photo: PhotoSchema }),
+  z.object({ kind: z.literal("video"), video: VideoSchema }),
+]);
+
+export const DiaryEntrySchema = z
+  .object({
+    // `union` y no `.nullable()`: así el cliente generado no lo cruza con `Record<string, never>`.
+    memory: z.union([MemorySchema, z.null()]),
+    author: z.object({ name: z.string() }).nullable(),
+    media: z.array(DiaryMediaSchema),
+    dayNumber: z.number().int().min(1).nullable(),
+    stopId: z.uuid().nullable(),
+    at: z.iso.datetime(),
+  })
+  .openapi("DiaryEntry");
+export type DiaryEntry = z.infer<typeof DiaryEntrySchema>;
+
+export const DiaryListSchema = z
+  .object({ entries: z.array(DiaryEntrySchema), nextCursor: z.string().nullable() })
+  .openapi("DiaryList");
+
+export const DiaryQuerySchema = z.object({
+  dayNumber: z.coerce.number().int().min(1).optional(),
+  cursor: z.string().min(1).optional(),
+});
+
+export const StopMediaListSchema = z
+  .object({
+    stops: z.array(
+      z.object({
+        stopId: z.uuid(),
+        photos: z.array(PhotoSchema),
+        videos: z.array(VideoSchema),
+      }),
+    ),
+  })
+  .openapi("StopMediaList");
+
+export const uploadVideoRoute = createRoute({
+  method: "post",
+  path: "/v1/viajes/{tripId}/videos",
+  security: bearer,
+  request: {
+    params: TripParamsSchema,
+    body: { content: { "multipart/form-data": { schema: VideoUploadSchema } }, required: true },
+  },
+  responses: {
+    201: {
+      content: json(VideoSchema),
+      description:
+        "Paso 1 de 2: metadatos y portada; el vídeo queda pendiente (ready: false) hasta el PUT. Repetir con el mismo id y lo mismo devuelve lo guardado",
+    },
+    400: invalid,
+    401: unauthenticated,
+    403: forbidden,
+    404: notFound,
+    409: { content: errorContent, description: "ID_CONFLICT" },
+    413: { content: errorContent, description: "FILE_TOO_LARGE: portada de más de 100 KB" },
+    415: { content: errorContent, description: "UNSUPPORTED_FILE_TYPE: la portada es JPEG" },
+    422: { content: errorContent, description: "PHOTO_HAS_METADATA en la portada" },
+  },
+});
+
+export const putVideoRoute = createRoute({
+  method: "put",
+  path: "/v1/viajes/{tripId}/videos/{videoId}/video",
+  security: bearer,
+  request: {
+    params: VideoParamsSchema,
+    body: { content: videoBody, required: true },
+  },
+  responses: {
+    200: { content: json(VideoSchema), description: "Paso 2 de 2: vídeo guardado (ready: true)" },
+    400: invalid,
+    401: unauthenticated,
+    403: forbidden,
+    404: {
+      content: errorContent,
+      description: "No existe, no eres miembro o no lo subiste tú (pendiente)",
+    },
+    409: { content: errorContent, description: "ID_CONFLICT: el vídeo ya está subido" },
+    413: { content: errorContent, description: "FILE_TOO_LARGE: más de 50 MB" },
+    415: {
+      content: errorContent,
+      description: "UNSUPPORTED_FILE_TYPE: solo MP4 o MOV (ftyp real)",
+    },
+    422: { content: errorContent, description: "VIDEO_TOO_LONG: más de 30,5 s según mvhd" },
+  },
+});
+
+export const getVideoRoute = createRoute({
+  method: "get",
+  path: "/v1/viajes/{tripId}/videos/{videoId}/video",
+  security: bearer,
+  request: { params: VideoParamsSchema },
+  responses: {
+    200: { content: mp4, description: `El vídeo. ${videoCacheNote}` },
+    206: { content: mp4, description: "Rango del vídeo" },
+    400: invalid,
+    401: unauthenticated,
+    404: notFound,
+    416: {
+      content: errorContent,
+      description: "Rango no satisfacible (Content-Range: bytes */<total>)",
+    },
+  },
+});
+
+export const getVideoPosterRoute = createRoute({
+  method: "get",
+  path: "/v1/viajes/{tripId}/videos/{videoId}/portada",
+  security: bearer,
+  request: { params: VideoParamsSchema },
+  responses: {
+    200: { content: jpeg, description: `La portada. ${cacheNote}` },
+    400: invalid,
+    401: unauthenticated,
+    404: notFound,
+  },
+});
+
+export const deleteVideoRoute = createRoute({
+  method: "delete",
+  path: "/v1/viajes/{tripId}/videos/{videoId}",
+  security: bearer,
+  request: { params: VideoParamsSchema },
+  responses: {
+    204: { description: "Vídeo eliminado" },
+    400: invalid,
+    401: unauthenticated,
+    403: forbidden,
+    404: notFound,
+  },
+});
+
+export const createMemoryRoute = createRoute({
+  method: "post",
+  path: "/v1/viajes/{tripId}/recuerdos",
+  security: bearer,
+  request: {
+    params: TripParamsSchema,
+    body: { content: json(MemoryCreateSchema), required: true },
+  },
+  responses: {
+    201: { content: json(MemorySchema), description: "Recuerdo creado (o ya creado con ese id)" },
+    400: invalid,
+    401: unauthenticated,
+    403: forbidden,
+    404: notFound,
+    409: { content: errorContent, description: "ID_CONFLICT" },
+  },
+});
+
+export const updateMemoryRoute = createRoute({
+  method: "patch",
+  path: "/v1/viajes/{tripId}/recuerdos/{memoryId}",
+  security: bearer,
+  request: {
+    params: MemoryParamsSchema,
+    body: { content: json(MemoryPatchSchema), required: true },
+  },
+  responses: {
+    200: { content: json(MemorySchema), description: "Recuerdo actualizado" },
+    400: invalid,
+    401: unauthenticated,
+    403: forbidden,
+    404: notFound,
+  },
+});
+
+export const deleteMemoryRoute = createRoute({
+  method: "delete",
+  path: "/v1/viajes/{tripId}/recuerdos/{memoryId}",
+  security: bearer,
+  request: { params: MemoryParamsSchema },
+  responses: {
+    204: { description: "Recuerdo eliminado con sus fotos y vídeo" },
+    400: invalid,
+    401: unauthenticated,
+    403: forbidden,
+    404: notFound,
+  },
+});
+
+export const getDiaryRoute = createRoute({
+  method: "get",
+  path: "/v1/viajes/{tripId}/diario",
+  security: bearer,
+  request: { params: TripParamsSchema, query: DiaryQuerySchema },
+  responses: {
+    200: {
+      content: json(DiaryListSchema),
+      description: "Entradas del diario; los recuerdos private solo salen a su autor",
+    },
+    400: invalid,
+    401: unauthenticated,
+    404: notFound,
+  },
+});
+
+export const listStopMediaRoute = createRoute({
+  method: "get",
+  path: "/v1/viajes/{tripId}/medios-por-parada",
+  security: bearer,
+  request: { params: TripParamsSchema },
+  responses: {
+    200: { content: json(StopMediaListSchema), description: "Fotos y vídeos por parada" },
+    400: invalid,
+    401: unauthenticated,
     404: notFound,
   },
 });

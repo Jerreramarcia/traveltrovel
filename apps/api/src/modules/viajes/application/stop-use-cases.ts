@@ -50,7 +50,7 @@ function requireDayWithin(trip: Trip, dayNumber: number): void {
 const dayOf = (stops: Stop[], dayNumber: number) => stops.filter((s) => s.dayNumber === dayNumber);
 
 /** Ordena, numera, calcula traslados y guarda esos días (sustituyendo los que había). */
-async function saveDays(
+export async function saveDays(
   repo: TripRepository,
   estimator: TravelTimeEstimator,
   tripId: string,
@@ -108,6 +108,7 @@ export async function addStop(
         estimatedCost: input.estimatedCost ?? null,
         notes: input.notes ?? null,
         travelFromPrevious: null,
+        sourcePlan: null,
         createdAt: at,
         updatedAt: at,
       };

@@ -20,7 +20,7 @@ import { openInMaps } from "./openInMaps";
 import { leaveInMinutes, pickNowAndNext } from "./today";
 import { tripPhase } from "./tripDates";
 import { useDeviceLocation } from "./useDeviceLocation";
-import { useIsOnline } from "../sinconexion";
+import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import { TripScreen, WithTrip } from "./ui";
 import { useTravel } from "./useTrips";
 
@@ -131,6 +131,8 @@ function Today({
 }
 
 function TodayDay({ stops, time }: { stops: Stop[]; time: string }) {
+  // Abrir el mapa necesita red: sin ella el botón se ve apagado y dice por qué.
+  const online = useIsOnline();
   const { t } = useTranslation();
   const location = useDeviceLocation();
   const [panelDismissed, setPanelDismissed] = useState(false);
@@ -228,10 +230,13 @@ function TodayDay({ stops, time }: { stops: Stop[]; time: string }) {
           ) : null}
           <Button
             label={t("viajes.today.openMaps")}
+            disabled={!online}
+            {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
             onPress={() => {
               void openInMaps(next.place);
             }}
           />
+          <NeedsNetwork />
         </View>
       )}
     </>
