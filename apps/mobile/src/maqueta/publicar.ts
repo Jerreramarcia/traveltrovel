@@ -21,6 +21,10 @@ export type PublicarDeps = {
 };
 
 export const MAQUETA_DRAFT_ID = "f6e00000-0000-4000-8000-000000000001";
+export const MAQUETA_REJECTED_ID = "f6e00000-0000-4000-8000-000000000002";
+const IN_REVIEW_ID = "f6e00000-0000-4000-8000-000000000003";
+const HIDDEN_ID = "f6e00000-0000-4000-8000-000000000004";
+const photoId = (n: number) => `f6e00000-0002-4000-8000-${String(n).padStart(12, "0")}`;
 
 type Plan = ReturnType<typeof fixturePlans>[number];
 type Itinerary = Plan["itinerary"];
@@ -48,7 +52,13 @@ type Draft = {
   selection: unknown[];
   peopleConfirmed: boolean;
 };
-type Record_ = { draft: Draft; tripId: string; status: "draft" | "in_review" };
+type Record_ = {
+  draft: Draft;
+  tripId: string | null;
+  status: "draft" | "in_review" | "published" | "rejected" | "hidden";
+  publishedVersion?: number;
+  rejection?: unknown;
+};
 
 export function registerPublicar({ route, reply, fail, newId, trips }: PublicarDeps) {
   const base = fixturePlans()[1] as Plan;
@@ -70,7 +80,46 @@ export function registerPublicar({ route, reply, fail, newId, trips }: PublicarD
     selection: [],
     peopleConfirmed: false,
   });
+  // El rechazado: tres paradas sin precio y dos fotos que no parecen suyas.
+  const rejected = makeDraft(MAQUETA_REJECTED_ID, 4, "Granada en un finde");
+  const unpriced = rejected.itinerary.flatMap((day) => day.stops).slice(0, 3);
+  for (const stop of unpriced) Object.assign(stop, { priceLevel: null });
+
+  // El publicado es un plan de partida, para que su ficha exista.
+  const live = fixturePlans()[0] as Plan;
   const records = new Map<string, Record_>([
+    [
+      live.id,
+      {
+        draft: {
+          ...makeDraft(live.id, 4, live.title),
+          itinerary: draftItinerary(live.itinerary, newId),
+        },
+        tripId: null,
+        status: "published",
+        publishedVersion: 1,
+      },
+    ],
+    [
+      IN_REVIEW_ID,
+      { draft: makeDraft(IN_REVIEW_ID, 4, "Lisboa en 4 días"), tripId: null, status: "in_review" },
+    ],
+    [
+      MAQUETA_REJECTED_ID,
+      {
+        draft: rejected,
+        tripId: null,
+        status: "rejected",
+        rejection: {
+          reasons: [
+            { reason: "missing_prices", stopIds: unpriced.map((stop) => stop.id) },
+            { reason: "photos_not_own", mediaIds: [photoId(3), photoId(7)] },
+          ],
+          note: null,
+          at: new Date().toISOString(),
+        },
+      },
+    ],
     [
       MAQUETA_DRAFT_ID,
       {
@@ -79,9 +128,18 @@ export function registerPublicar({ route, reply, fail, newId, trips }: PublicarD
         status: "draft",
       },
     ],
+    [
+      HIDDEN_ID,
+      {
+        draft: makeDraft(HIDDEN_ID, 4, "Roma clásica"),
+        tripId: null,
+        status: "hidden",
+        publishedVersion: 1,
+      },
+    ],
   ]);
 
-  const myPlan = ({ draft, tripId, status }: Record_) => ({
+  const myPlan = ({ draft, tripId, status, publishedVersion, rejection }: Record_) => ({
     id: draft.planId,
     title: String(draft.details["title"]),
     city: base.city,
@@ -94,11 +152,15 @@ export function registerPublicar({ route, reply, fail, newId, trips }: PublicarD
     cover: null,
     featured: false,
     status,
-    draftStep: status === "draft" ? draft.step : null,
-    rejection: null,
-    publishedVersion: null,
-    hasDraftVersion: false,
+    draftStep:
+      status === "draft" || status === "rejected" || draft.version > (publishedVersion ?? Infinity)
+        ? draft.step
+        : null,
+    rejection: rejection ?? null,
+    publishedVersion: publishedVersion ?? null,
+    hasDraftVersion: publishedVersion !== undefined && draft.version > publishedVersion,
     sourceTripId: tripId,
+    hiddenAt: status === "hidden" ? "2026-11-03T12:00:00.000Z" : null,
   });
 
   const withPlan = (planId: string | undefined, then: (found: Record_) => Response) => {
@@ -106,6 +168,29 @@ export function registerPublicar({ route, reply, fail, newId, trips }: PublicarD
     return found === undefined ? fail(404, "NOT_FOUND") : then(found);
   };
 
+  const setStatus = (planId: string | undefined, status: Record_["status"]) =>
+    withPlan(planId, (found) => {
+      found.status = status;
+      return reply(200, myPlan(found));
+    });
+  route("POST /v1/mis-planes/:planId/ocultar", ({ params }) =>
+    setStatus(params["planId"], "hidden"),
+  );
+  route("POST /v1/mis-planes/:planId/mostrar", ({ params }) =>
+    setStatus(params["planId"], "published"),
+  );
+  route("POST /v1/mis-planes/:planId/nueva-version", ({ params }) =>
+    withPlan(params["planId"], (found) => {
+      found.draft = { ...found.draft, version: (found.publishedVersion ?? 1) + 1, step: 2 };
+      return reply(201, found.draft);
+    }),
+  );
+  route("DELETE /v1/mis-planes/:planId", ({ params }) =>
+    withPlan(params["planId"], () => {
+      records.delete(params["planId"] ?? "");
+      return reply(204);
+    }),
+  );
   route("GET /v1/mis-planes", () => reply(200, { plans: [...records.values()].map(myPlan) }));
   route("POST /v1/mis-planes", ({ body }) => {
     const tripId = String(body["tripId"]);

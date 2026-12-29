@@ -604,5 +604,35 @@
     "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/enviado",
     "boceto": "ExitoRevision.dc.html",
     "sesion": true
+  },
+  {
+    "id": "planes-publicados",
+    "ruta": "/mis-planes",
+    "boceto": "PlanesPublicados.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "plan-rechazado",
+    "ruta": "/mis-planes/f6e00000-0000-4000-8000-000000000002",
+    "boceto": "PlanRechazado.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "corregir-plan",
+    "ruta": "/mis-planes/f6e00000-0000-4000-8000-000000000002/corregir",
+    "boceto": "CorregirPlan.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "editar-plan",
+    "ruta": "/mis-planes/f6a00000-0000-4000-8000-000000000001",
+    "boceto": "EditarPlan.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "normas",
+    "ruta": "/mis-planes/normas",
+    "boceto": "Normas.dc.html",
+    "sesion": true
   }
 ]

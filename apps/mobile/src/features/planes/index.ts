@@ -24,4 +24,7 @@ export { DetailsScreen } from "./publish/DetailsScreen";
 export { StopsScreen } from "./publish/StopsScreen";
 export { ReviewScreen } from "./publish/ReviewScreen";
 export { SentScreen } from "./publish/SentScreen";
-export { MyPlansScreen } from "./publish/MyPlansScreen";
+export { MyPlansScreen } from "./mine/MyPlansScreen";
+export { PlanStatusScreen } from "./mine/PlanStatusScreen";
+export { FixPlanScreen } from "./mine/FixPlanScreen";
+export { RulesScreen } from "./mine/RulesScreen";

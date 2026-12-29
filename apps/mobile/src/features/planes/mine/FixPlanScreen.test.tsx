@@ -1,0 +1,97 @@
+import { fireEvent, screen } from "@testing-library/react-native";
+import "../../../lib/i18n";
+import { setNetwork } from "../../../lib/offlineTesting";
+import { installFakeApi, reply } from "../../../lib/testing";
+import type { DraftUpdate } from "../publish/api";
+import { draftFixture, PLAN } from "../publish/testing";
+import { renderApp, stopId } from "../testing";
+import { FixPlanScreen } from "./FixPlanScreen";
+import { rejected, serveMine } from "./testing";
+
+jest.mock("../../../lib/api");
+jest.mock("expo-secure-store", () =>
+  jest
+    .requireActual<typeof import("../../../lib/secureStoreMock")>("../../../lib/secureStoreMock")
+    .secureStoreMock(),
+);
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  dismissTo: jest.fn(),
+  dismissAll: jest.fn(),
+  canGoBack: () => true,
+  canDismiss: () => true,
+};
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  await setNetwork({ online: true });
+});
+
+const press = async (name: string | RegExp) => {
+  await fireEvent.press(await screen.findByRole("button", { name }));
+};
+
+const serve = (plan = rejected()) =>
+  installFakeApi({
+    ...serveMine(plan),
+    [`GET /v1/mis-planes/${PLAN}/borrador`]: () => reply(200, draftFixture()),
+    [`PUT /v1/mis-planes/${PLAN}/borrador`]: () => reply(200, draftFixture()),
+  });
+
+describe("Corregir plan", () => {
+  it("puts the missing price, saves it and resends through step 4", async () => {
+    const calls = serve();
+    await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
+    expect(await screen.findByText("Corregir «Granada en un finde»")).toBeTruthy();
+    expect(screen.getByText("Arregla estas 2 cosas y lo volvemos a revisar.")).toBeTruthy();
+    expect(screen.getByText("Precios que faltan")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("radio", { name: "Desayuno en Nishiki: €€" }));
+    await press("Reenviar a revisión");
+    const put = calls.find((call) => call.key.startsWith("PUT"))?.body as DraftUpdate;
+    expect(put.itinerary[0]?.stops[0]).toMatchObject({ id: stopId(1), priceLevel: "€€" });
+    expect(put.itinerary[0]?.stops[1]?.priceLevel).toBe("€");
+    // La casilla está en el paso 4: aquí no se envía nada.
+    expect(calls.some((call) => call.key.endsWith("/enviar"))).toBe(false);
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/revisar`);
+  });
+
+  it("changes a photo at the stops step", async () => {
+    serve();
+    await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
+    expect(await screen.findByText("Fotos que no parecen tuyas")).toBeTruthy();
+    expect(screen.getByText("Cámbiala por una tuya")).toBeTruthy();
+    await press("Cambiar Foto 1");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/paradas`);
+  });
+
+  it("sends the other reasons to the step that fixes them", async () => {
+    serve(
+      rejected({
+        rejection: {
+          reasons: [
+            { reason: "personal_data", stopIds: [stopId(3)] },
+            { reason: "copied_content" },
+          ],
+          note: null,
+          at: "2026-11-03T12:00:00.000Z",
+        },
+      }),
+    );
+    await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
+    await press("Corregir Cena en Pontocho");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/paradas`);
+    await press("Revisar los textos");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/detalles`);
+  });
+
+  it("has nothing to fix once resent", async () => {
+    serve(rejected({ rejection: null, status: "in_review" }));
+    await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
+    expect(await screen.findByText("No hay nada que corregir")).toBeTruthy();
+    await press("Ver mis planes");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/mis-planes");
+  });
+});

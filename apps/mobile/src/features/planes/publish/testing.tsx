@@ -35,6 +35,7 @@ export const myPlan = (overrides: Partial<MyPlan> = {}): MyPlan => ({
   publishedVersion: null,
   hasDraftVersion: false,
   sourceTripId: TRIP_KYOTO,
+  hiddenAt: null,
   ...overrides,
 });
 

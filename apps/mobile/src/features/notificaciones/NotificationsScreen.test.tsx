@@ -424,11 +424,12 @@ describe("NotificationsScreen · avisos de gastos y fichas", () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${KIOTO_ID}/viajeros`);
   });
 
-  it("plan_approved and plan_rejected name the plan and open nothing", async () => {
+  it("plan_approved and plan_rejected name the plan and open my plans", async () => {
     serveOne(notificationFixture({ type: "plan_approved", tripId: null, tripName: "Lisboa" }));
     await renderApp(<NotificationsScreen />);
     expect(await screen.findByText("Tu plan «Lisboa» se ha publicado")).toBeTruthy();
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: /se ha publicado/ }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/mis-planes");
   });
 
   it("a rejected plan says it needs changes", async () => {

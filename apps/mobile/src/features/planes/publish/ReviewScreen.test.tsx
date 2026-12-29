@@ -123,6 +123,13 @@ describe("Publicar 4: revisar y publicar", () => {
     expect(calls.some((c) => c.key === SEND)).toBe(false);
   });
 
+  it("links the community rules", async () => {
+    serve();
+    await show();
+    await press("Normas de la comunidad");
+    expect(mockRouter.push).toHaveBeenCalledWith("/mis-planes/normas");
+  });
+
   it("says what is missing and takes you to the step that fixes it", async () => {
     serve(() =>
       reply(422, {

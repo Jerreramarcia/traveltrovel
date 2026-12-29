@@ -12,6 +12,9 @@ const RELOAD = "/v1/mis-planes/{planId}/borrador/recargar";
 const BUDGET = "/v1/mis-planes/{planId}/borrador/presupuesto";
 const SUBMIT = "/v1/mis-planes/{planId}/enviar";
 const NEW_VERSION = "/v1/mis-planes/{planId}/nueva-version";
+const HIDE = "/v1/mis-planes/{planId}/ocultar";
+const SHOW = "/v1/mis-planes/{planId}/mostrar";
+const ONE_MINE = "/v1/mis-planes/{planId}";
 
 export type MyPlan = Json<paths[typeof MINE]["get"]["responses"][200]>["plans"][number];
 
@@ -62,3 +65,13 @@ export const submitPlan = async (planId: string) =>
 
 export const startNewVersion = async (planId: string) =>
   await guarded<Draft>(async () => await getApiClient().POST(NEW_VERSION, of(planId)));
+
+export const hidePlan = async (planId: string) =>
+  await guarded(async () => await getApiClient().POST(HIDE, of(planId)));
+
+export const showPlan = async (planId: string) =>
+  await guarded(async () => await getApiClient().POST(SHOW, of(planId)));
+
+/** Solo un plan que nunca se publicó. */
+export const deletePlan = async (planId: string) =>
+  await guarded<undefined>(async () => await getApiClient().DELETE(ONE_MINE, of(planId)));

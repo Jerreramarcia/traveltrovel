@@ -180,6 +180,14 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
         checked={confirmed}
         onChange={setConfirmed}
       />
+      <TextAction
+        block
+        size="label"
+        label={t("planes.publish.review.rules")}
+        onPress={() => {
+          router.push("/mis-planes/normas");
+        }}
+      />
       {problems.length === 0 ? null : (
         <View style={styles.problems} accessibilityLiveRegion="polite">
           <NativeText style={styles.problemsTitle}>

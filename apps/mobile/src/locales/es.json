@@ -1762,7 +1762,8 @@
         "fixStops": "Completar las paradas",
         "mediaMissing_one": "Una foto o vídeo que habías elegido ya no está en el viaje.",
         "mediaMissing_other": "{{count}} fotos o vídeos que habías elegido ya no están en el viaje.",
-        "dropMedia": "Quitarlas y publicar"
+        "dropMedia": "Quitarlas y publicar",
+        "rules": "Normas de la comunidad"
       },
       "sent": {
         "label": "Listo",
@@ -1773,10 +1774,147 @@
       },
       "mine": {
         "label": "Mis planes publicados",
-        "create": "Crear un plan",
+        "create": "Crear un plan nuevo",
         "empty": "Aún no has creado ningún plan."
       },
       "cancel": "Cancelar"
+    },
+    "mine": {
+      "title": "Tus planes",
+      "subtitle": "Aquí ves en qué estado está cada uno.",
+      "badgeFix": "Revisar",
+      "toFix_one": "Hay que corregir {{count}} cosa",
+      "toFix_other": "Hay que corregir {{count}} cosas",
+      "hidden": "Lo despublicaste",
+      "hiddenOn": "Lo despublicaste el {{date}}",
+      "versionInReview": "Versión nueva en revisión",
+      "versionDraft": "Versión nueva sin terminar · paso {{step}} de 4",
+      "unfinished": "Sin terminar · paso {{step}} de 4",
+      "waiting": "Esperando la revisión",
+      "hiddenNote": "Un plan oculto no sale en Descubrir ni en Buscar, pero quien lo guardó sigue viéndolo.",
+      "deleteDraft": "Eliminar el borrador {{title}}",
+      "delete": "Eliminar plan",
+      "deleteTitle": "¿Eliminar este plan?",
+      "deleteBody": "Se borra el plan con sus fotos. Tu viaje no cambia.",
+      "deleteConfirm": "Eliminar",
+      "errorOffline": "Sin conexión. No se ha hecho.",
+      "errorAction": "No se ha podido hacer. Vuelve a intentarlo.",
+      "notFoundTitle": "Este plan no está disponible",
+      "notFoundBody": "Puede que lo hayas eliminado.",
+      "photo": "Foto {{number}}",
+      "rejected": {
+        "label": "Plan rechazado",
+        "today": "Revisado hoy",
+        "on": "Revisado el {{date}}",
+        "heading": "Qué hay que corregir",
+        "note": "Nota de la revisión",
+        "after": "Cuando lo corrijas, lo volvemos a revisar.",
+        "stillPublished": "La versión publicada sigue a la vista.",
+        "rules": "Ver las normas de la comunidad",
+        "fix": "Corregir y reenviar"
+      },
+      "reasons": {
+        "missing_prices": {
+          "title": "Faltan precios",
+          "body": "Los viajeros necesitan saber cuánto cuesta cada cosa.",
+          "counted_one": "en {{count}} parada. Los viajeros necesitan saber cuánto cuesta cada cosa.",
+          "counted_other": "en {{count}} paradas. Los viajeros necesitan saber cuánto cuesta cada cosa."
+        },
+        "photos_not_own": {
+          "title": "Hay fotos que no parecen tuyas.",
+          "counted_one": "Hay {{count}} foto que no parece tuya.",
+          "counted_other": "Hay {{count}} fotos que no parecen tuyas.",
+          "body": "Sube fotos que hayas hecho tú."
+        },
+        "personal_data": {
+          "title": "Hay datos personales.",
+          "body": "Quita nombres, teléfonos o caras de otras personas."
+        },
+        "copied_content": {
+          "title": "Parece contenido copiado.",
+          "body": "Cuéntalo con tus palabras."
+        },
+        "offensive": {
+          "title": "Hay contenido ofensivo.",
+          "body": "Cámbialo antes de reenviarlo."
+        },
+        "other": {
+          "title": "Hay otra cosa que corregir.",
+          "body": "Mira la nota de la revisión."
+        }
+      },
+      "fix": {
+        "label": "Corregir",
+        "title": "Corregir «{{title}}»",
+        "subtitle_one": "Arregla esta cosa y lo volvemos a revisar.",
+        "subtitle_other": "Arregla estas {{count}} cosas y lo volvemos a revisar.",
+        "resend": "Reenviar a revisión",
+        "correct": "Corregir",
+        "correctStop": "Corregir {{name}}",
+        "change": "Cambiar",
+        "changePhoto": "Cambiar {{name}}",
+        "changeHint": "Cámbiala por una tuya",
+        "checkPhotos": "Revisar las fotos",
+        "checkTexts": "Revisar los textos",
+        "nothingTitle": "No hay nada que corregir",
+        "nothingBody": "Este plan ya no está rechazado.",
+        "sections": {
+          "missing_prices": "Precios que faltan",
+          "photos_not_own": "Fotos que no parecen tuyas",
+          "personal_data": "Datos personales",
+          "copied_content": "Contenido copiado",
+          "offensive": "Contenido ofensivo",
+          "other": "Otra cosa"
+        }
+      },
+      "version": {
+        "label": "{{title}} · versión {{version}}",
+        "title": "Revisar plan",
+        "stays": "La versión publicada sigue a la vista hasta que aprobemos la nueva.",
+        "waiting": "La versión {{version}} está en revisión. La publicada sigue a la vista hasta que la aprobemos.",
+        "inReview": "Estamos revisando este plan.",
+        "unfinished": "Este plan aún no está terminado.",
+        "resume": "Seguir con el borrador",
+        "stops": "Paradas",
+        "stop": "{{name}} · día {{day}}",
+        "loading": "Cargando las paradas…",
+        "stopsError": "No se han podido cargar las paradas.",
+        "publish": "Publicar versión {{version}}",
+        "details": "Editar los detalles",
+        "see": "Ver el plan",
+        "hide": "Ocultar",
+        "show": "Mostrar"
+      },
+      "rules": {
+        "label": "Normas",
+        "title": "Normas de la comunidad",
+        "subtitle": "Para que los planes sean de fiar, pedimos esto a todos los creadores.",
+        "ok": "Entendido",
+        "items": {
+          "own": {
+            "strong": "Solo planes que hayas hecho tú.",
+            "rest": " Nada copiado de otras webs ni de otros creadores."
+          },
+          "photos": {
+            "strong": "Fotos propias",
+            "rest": " o con permiso para usarlas."
+          },
+          "prices": {
+            "strong": "Precios y horarios reales",
+            "rest": ", revisados al publicar."
+          },
+          "personal": {
+            "strong": "Sin datos personales",
+            "rest": " de otras personas, ni contenido ofensivo."
+          },
+          "affiliate": {
+            "strong": "Enlaces de afiliados avisados",
+            "rest": " como tales."
+          }
+        },
+        "otherwise": "Si no se cumplen",
+        "consequences": "Podemos pedirte cambios, ocultar el plan o cerrar la cuenta si se repite. Siempre te lo explicamos."
+      }
     }
   },
   "guardados": {

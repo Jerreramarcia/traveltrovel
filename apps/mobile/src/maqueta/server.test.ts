@@ -867,4 +867,35 @@ describe("maqueta", () => {
     const after = MyPlansSchema.parse(await json("GET", "/v1/mis-planes"));
     expect(after.plans.find((plan) => plan.id === planId)?.status).toBe("in_review");
   });
+
+  it("mis planes: uno de cada estado, ocultar, mostrar, versión nueva y eliminar", async () => {
+    const { fetch } = installMaqueta();
+    const json = async (method: string, path: string, body?: unknown) =>
+      (await (await call(fetch, method, path, body)).json()) as unknown;
+    const MyPlansSchema = contract("MyPlanList") as z.ZodType<{
+      plans: { id: string; status: string; publishedVersion: number | null; rejection: unknown }[];
+    }>;
+    const list = async () => MyPlansSchema.parse(await json("GET", "/v1/mis-planes")).plans;
+
+    const mine = await list();
+    expect(mine.map((plan) => plan.status).sort()).toEqual([
+      "draft",
+      "hidden",
+      "in_review",
+      "published",
+      "rejected",
+    ]);
+    const published = mine.find((plan) => plan.status === "published")?.id ?? "";
+    expect((await call(fetch, "GET", `/v1/planes/${published}`)).status).toBe(200);
+    await json("POST", `/v1/mis-planes/${published}/ocultar`);
+    expect((await list()).find((plan) => plan.id === published)?.status).toBe("hidden");
+    await json("POST", `/v1/mis-planes/${published}/mostrar`);
+    contract("PlanDraft").parse(await json("POST", `/v1/mis-planes/${published}/nueva-version`));
+
+    const rejected = mine.find((plan) => plan.status === "rejected")?.id ?? "";
+    // Sin validar con el contrato: el esquema generado pierde el `null` del nivel de precio.
+    expect((await call(fetch, "GET", `/v1/mis-planes/${rejected}/borrador`)).status).toBe(200);
+    expect((await call(fetch, "DELETE", `/v1/mis-planes/${rejected}`)).status).toBe(204);
+    expect((await list()).some((plan) => plan.id === rejected)).toBe(false);
+  });
 });
