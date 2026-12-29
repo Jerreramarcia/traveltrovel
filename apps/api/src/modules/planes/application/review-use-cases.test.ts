@@ -1,7 +1,22 @@
 import { DomainError } from "@app/shared";
 import { describe, expect, it } from "vitest";
-import { ANA, REVIEWER, resubmit, setupReview, submitted, TOM } from "../testing/review-setup.js";
-import { getDraft, listMyPlans, startNewVersion } from "./draft-use-cases.js";
+import {
+  ANA,
+  REVIEWER,
+  resubmit,
+  setupReview,
+  submitted,
+  TOM,
+  TRIP,
+} from "../testing/review-setup.js";
+import {
+  createDraft,
+  getDraft,
+  listMyPlans,
+  saveDraft,
+  startNewVersion,
+  uploadDraftPhoto,
+} from "./draft-use-cases.js";
 import { approve, getForReview, listReviewQueue, reject, setFeatured } from "./review-use-cases.js";
 
 async function failure(promise: Promise<unknown>) {
@@ -58,7 +73,6 @@ describe("revisión: acceso", () => {
       },
       { [REVIEWER]: "organizer" },
     );
-    const { createDraft } = await import("./draft-use-cases.js");
     const draft = await createDraft(deps, REVIEWER, "00000000-0000-7000-8d05-0000000000f2");
     await resubmit(deps, REVIEWER, draft.planId);
     const done = await approve(deps, REVIEWER, draft.planId);
@@ -109,6 +123,47 @@ describe("cola y ficha de revisión", () => {
     ];
     const review = await getForReview(deps, REVIEWER, planId);
     expect(review.media.map((m) => [m.id, m.people])).toEqual(rows.map((r) => [r.id, r.people]));
+  });
+
+  it("las copias que se hacen al enviar llevan «con permiso» y la difuminada, «difuminada»", async () => {
+    const { deps, media } = setupReview();
+    const created = await createDraft(deps, ANA, TRIP);
+    const stopId = created.itinerary[0]?.stops[0]?.id ?? "";
+    const tripPhoto = "00000000-0000-7000-8d05-0000000000c1";
+    media.addTrip(tripPhoto);
+    const blurred = await uploadDraftPhoto(deps, ANA, created.planId, {
+      stopId,
+      width: 800,
+      height: 600,
+      files: () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) }),
+    });
+    await saveDraft(deps, ANA, created.planId, {
+      step: 3,
+      peopleConfirmed: true,
+      details: created.details,
+      itinerary: created.itinerary,
+      selection: [
+        {
+          stopId,
+          source: { kind: "trip", mediaId: tripPhoto },
+          position: 0,
+          people: "permission",
+        },
+        {
+          stopId,
+          source: { kind: "plan", mediaId: blurred.mediaId },
+          position: 1,
+          people: "blurred",
+        },
+      ],
+    });
+    await resubmit(deps, ANA, created.planId);
+    expect(media.copyCalls).toBe(1);
+    const review = await getForReview(deps, REVIEWER, created.planId);
+    expect(review.media.map((m) => m.people)).toEqual(["permission", "blurred"]);
+    // La copiada es un medio nuevo del plan, no la foto del viaje.
+    expect(review.media[0]?.id).not.toBe(tripPhoto);
+    expect(review.media[1]?.id).toBe(blurred.mediaId);
   });
 
   it("la cola filtra por la versión: un plan publicado con la versión 2 en revisión aparece", async () => {

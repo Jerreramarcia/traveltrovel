@@ -20,6 +20,8 @@ export type PlanesDeps = {
   route: (key: string, handler: Handler) => void;
   /** Si el plan está en los guardados de la maqueta (`saved` de la ficha). */
   isSaved?: (planId: string) => boolean;
+  /** Si la revisión lo ha destacado o quitado; `undefined`, como venía. */
+  featuredOf?: (planId: string) => boolean | undefined;
   reply: (status: number, body?: unknown) => Response;
   fail: (status: number, code: string) => Response;
 };
@@ -260,7 +262,7 @@ const DURATION_MATCH: Record<string, (days: number) => boolean> = {
   "4+": (days) => days >= 4,
 };
 
-export function registerPlanes({ route, reply, fail, isSaved }: PlanesDeps) {
+export function registerPlanes({ route, reply, fail, isSaved, featuredOf }: PlanesDeps) {
   const plans = fixturePlans();
 
   route("GET /v1/planes", ({ query }) => {
@@ -297,6 +299,10 @@ export function registerPlanes({ route, reply, fail, isSaved }: PlanesDeps) {
     const plan = plans.find((candidate) => candidate.id === params["planId"]);
     return plan === undefined
       ? fail(404, "NOT_FOUND")
-      : reply(200, { ...plan, saved: isSaved?.(plan.id) ?? false });
+      : reply(200, {
+          ...plan,
+          featured: featuredOf?.(plan.id) ?? plan.featured,
+          saved: isSaved?.(plan.id) ?? false,
+        });
   });
 }

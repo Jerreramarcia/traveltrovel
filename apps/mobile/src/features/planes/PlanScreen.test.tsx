@@ -52,6 +52,19 @@ describe("PlanScreen", () => {
     );
   });
 
+  it("si al destacar el plan ya no está publicado, lo dice así", async () => {
+    installFakeApi({
+      [`GET /v1/planes/${planId(1)}`]: () => reply(200, planDetailFixture()),
+      "GET /v1/revision/planes": () => reply(200, { plans: [] }),
+      [`POST /v1/revision/planes/${planId(1)}/destacar`]: () =>
+        reply(409, { error: { code: "ID_CONFLICT", message: "" } }),
+    });
+    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Quitar de destacados" }));
+    expect(await screen.findByText("Este plan ya no está publicado.")).toBeTruthy();
+    expect(screen.queryByText("Este plan ya no está en revisión.")).toBeNull();
+  });
+
   it("a quien no revisa no le ofrece destacar", async () => {
     const calls = serve();
     await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });

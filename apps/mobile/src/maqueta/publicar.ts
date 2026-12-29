@@ -20,6 +20,7 @@ export type PublicarDeps = {
   trips: () => Trip[];
   /** La cuenta es revisora (`?revisor=si`); sin ella, la revisión responde 404. */
   reviewer: boolean;
+  setFeatured: (planId: string, featured: boolean) => void;
 };
 
 export const MAQUETA_DRAFT_ID = "f6e00000-0000-4000-8000-000000000001";
@@ -62,7 +63,8 @@ type Record_ = {
   rejection?: unknown;
 };
 
-export function registerPublicar({ route, reply, fail, newId, trips, reviewer }: PublicarDeps) {
+export function registerPublicar(deps: PublicarDeps) {
+  const { route, reply, fail, newId, trips, reviewer, setFeatured } = deps;
   const base = fixturePlans()[1] as Plan;
   const makeDraft = (planId: string, step: number, title: string): Draft => ({
     planId,
@@ -163,6 +165,28 @@ export function registerPublicar({ route, reply, fail, newId, trips, reviewer }:
     hasDraftVersion: publishedVersion !== undefined && draft.version > publishedVersion,
     sourceTripId: tripId,
     hiddenAt: status === "hidden" ? "2026-11-03T12:00:00.000Z" : null,
+  });
+
+  // Un plan de partida con la forma de `MyPlan`.
+  const starterPlan = (plan: Plan, featured: boolean) => ({
+    id: plan.id,
+    title: plan.title,
+    city: plan.city,
+    country: plan.country,
+    days: plan.days,
+    stops: plan.stops,
+    categories: plan.categories,
+    author: plan.author,
+    uses: plan.uses,
+    cover: plan.cover,
+    featured,
+    status: "published",
+    draftStep: null,
+    rejection: null,
+    publishedVersion: plan.version,
+    hasDraftVersion: false,
+    sourceTripId: null,
+    hiddenAt: null,
   });
 
   const withPlan = (planId: string | undefined, then: (found: Record_) => Response) => {
@@ -321,10 +345,19 @@ export function registerPublicar({ route, reply, fail, newId, trips, reviewer }:
         }),
       ),
     );
-    // Destacar no cambia nada más que se vea aquí: la ficha pública sale de los planes de partida.
+    // Vale para los de «Mis planes» y para los de partida, cuya ficha lo refleja.
     route(
       "POST /v1/revision/planes/:planId/destacar",
-      asReviewer(({ params }) => withPlan(params["planId"], (found) => reply(200, myPlan(found)))),
+      asReviewer(({ params, body }) => {
+        const planId = params["planId"] ?? "";
+        const featured = body["featured"] === true;
+        const record = records.get(planId);
+        const starter = fixturePlans().find((plan) => plan.id === planId);
+        if (record === undefined && starter === undefined) return fail(404, "NOT_FOUND");
+        setFeatured(planId, featured);
+        if (record !== undefined) return reply(200, { ...myPlan(record), featured });
+        return reply(200, starterPlan(starter as Plan, featured));
+      }),
     );
   }
 }

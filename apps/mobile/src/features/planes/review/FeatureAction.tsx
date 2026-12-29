@@ -26,7 +26,7 @@ function Feature({ planId, featured }: { planId: string; featured: boolean }) {
         }}
       />
       <NeedsNetwork />
-      <ReviewError status={actions.failed} />
+      <ReviewError status={actions.failed} stale="planes.review.notPublished" />
     </>
   );
 }

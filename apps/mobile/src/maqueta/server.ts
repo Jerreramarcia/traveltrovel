@@ -524,7 +524,15 @@ export function createMaquetaServer(
     newId,
     trips: () => [...trips.values()],
   });
-  registerPlanes({ route, reply: json, fail: errorResponse, isSaved: guardados.isSaved });
+  // Lo que la revisión destaca o quita, para que la ficha pública lo diga.
+  const featured = new Map<string, boolean>();
+  registerPlanes({
+    route,
+    reply: json,
+    fail: errorResponse,
+    isSaved: guardados.isSaved,
+    featuredOf: (planId) => featured.get(planId),
+  });
   registerPublicar({
     route,
     reply: json,
@@ -532,6 +540,7 @@ export function createMaquetaServer(
     newId,
     trips: () => [...trips.values()],
     reviewer: options.revisor === true,
+    setFeatured: (planId, value) => featured.set(planId, value),
   });
   registerUsePlan({
     route,

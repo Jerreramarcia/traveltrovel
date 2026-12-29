@@ -931,5 +931,16 @@ describe("maqueta", () => {
     expect(
       (await ask("POST", `/v1/revision/planes/${id}/destacar`, { featured: true })).status,
     ).toBe(200);
+    // También los planes de partida, y su ficha lo dice.
+    const starter = "f6a00000-0000-4000-8000-000000000003";
+    const featuredOf = async () =>
+      ((await (await ask("GET", `/v1/planes/${starter}`)).json()) as { featured: boolean })
+        .featured;
+    for (const featured of [false, true]) {
+      const done = await ask("POST", `/v1/revision/planes/${starter}/destacar`, { featured });
+      expect(done.status).toBe(200);
+      contract("MyPlan").parse(await done.json());
+      expect(await featuredOf()).toBe(featured);
+    }
   });
 });

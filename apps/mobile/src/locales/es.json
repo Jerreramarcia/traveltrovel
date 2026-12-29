@@ -1942,6 +1942,7 @@
       "note": "Nota para el autor",
       "confirmReject": "Rechazar plan",
       "gone": "Este plan ya no está en revisión.",
+      "notPublished": "Este plan ya no está publicado.",
       "feature": "Destacar",
       "unfeature": "Quitar de destacados",
       "marks": {
