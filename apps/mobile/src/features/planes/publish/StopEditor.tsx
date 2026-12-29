@@ -2,6 +2,8 @@ import { Button, colors, spacing, typography } from "@app/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, StyleSheet, Text as NativeText, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useConfirmDiscard } from "../../../navigation/useConfirmDiscard";
 import { AuthScreen, Checkbox, TextAction, TextField } from "../../../ui";
 import { FilterChip } from "../parts";
 import { Confirm } from "./Confirm";
@@ -9,10 +11,11 @@ import type { DraftStop } from "./api";
 
 const PRICES = ["gratis", "€", "€€", "€€€"] as const;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MAX_NOTE = 200;
 
 /**
  * Lo que se publica de una parada. La hora se puede poner aquí porque sin ella el plan no se
- * envía. No cambia el viaje: solo el borrador.
+ * envía. No cambia el viaje: solo el borrador. Cerrar con cambios pregunta antes de descartarlos.
  */
 export function StopEditor({
   stop,
@@ -29,11 +32,23 @@ export function StopEditor({
   const [edited, setEdited] = useState(stop);
   const [time, setTime] = useState(stop.time ?? "");
   const [tip, setTip] = useState(stop.tip ?? "");
+  const [note, setNote] = useState(stop.travelToNext?.note ?? "");
   const [badTime, setBadTime] = useState(false);
   const [removing, setRemoving] = useState(false);
   const set = (patch: Partial<DraftStop>) => {
     setEdited((current) => ({ ...current, ...patch }));
   };
+
+  const dirty =
+    JSON.stringify(edited) !== JSON.stringify(stop) ||
+    time !== (stop.time ?? "") ||
+    tip !== (stop.tip ?? "") ||
+    note !== (stop.travelToNext?.note ?? "");
+  const { dialog, guard } = useConfirmDiscard(dirty, "stop");
+  const close = () => {
+    guard(onClose);
+  };
+  const longNote = note.trim().length > MAX_NOTE;
 
   const save = () => {
     const value = time.trim();
@@ -45,18 +60,25 @@ export function StopEditor({
       ...edited,
       time: value === "" ? null : value,
       tip: tip.trim() === "" ? null : tip,
+      travelToNext: edited.travelToNext && {
+        ...edited.travelToNext,
+        note: note.trim() === "" ? null : note.trim(),
+      },
     });
   };
 
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={styles.screen}>
+    <Modal visible animationType="slide" onRequestClose={close}>
+      {/* El `Modal` queda fuera del margen seguro de la app: lleva el suyo. */}
+      <SafeAreaView testID="stop-editor" style={styles.screen} edges={["top", "bottom"]}>
         <AuthScreen
           label={t("planes.publish.stops.editorLabel")}
           title={stop.name}
-          onBack={onClose}
+          onBack={close}
           gap={spacing.md}
-          footer={<Button label={t("planes.publish.stops.saveStop")} onPress={save} />}
+          footer={
+            <Button label={t("planes.publish.stops.saveStop")} disabled={longNote} onPress={save} />
+          }
         >
           <TextField
             label={t("planes.publish.stops.time")}
@@ -117,6 +139,20 @@ export function StopEditor({
             multiline
             onChangeText={setTip}
           />
+          {edited.travelToNext === null ? null : (
+            <TextField
+              label={t("planes.publish.stops.travelNote")}
+              value={note}
+              multiline
+              placeholder={t("planes.publish.stops.travelNoteExample")}
+              hint={t("planes.publish.stops.travelBy", {
+                minutes: edited.travelToNext.minutes,
+                mode: t(`planes.stop.travelModes.${edited.travelToNext.mode}`),
+              })}
+              onChangeText={setNote}
+              error={longNote ? t("planes.publish.stops.travelNoteTooLong") : undefined}
+            />
+          )}
           <Checkbox
             card
             label={t("planes.plan.gem")}
@@ -145,7 +181,8 @@ export function StopEditor({
             />
           )}
         </AuthScreen>
-      </View>
+        {dialog}
+      </SafeAreaView>
     </Modal>
   );
 }

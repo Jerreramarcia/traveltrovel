@@ -46,6 +46,17 @@ const check = async (name: string) => {
 };
 
 describe("ReviewPlanScreen", () => {
+  it("enseña la nota de «Cómo llegar a la siguiente», que también se publica", async () => {
+    const plan = reviewFixture();
+    const travel = plan.itinerary[0]?.stops[0]?.travelToNext;
+    if (travel) travel.note = "Tranvía 28 desde Martim Moniz.";
+    serve({ [ONE]: () => reply(200, plan) });
+    await paint();
+    expect(
+      await screen.findByText("Cómo llegar a la siguiente: Tranvía 28 desde Martim Moniz."),
+    ).toBeTruthy();
+  });
+
   it("enseña el plan como lo verá el viajero, con las fotos marcadas", async () => {
     serve();
     await paint();

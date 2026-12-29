@@ -19,7 +19,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../../navigation/useGoBack";
-import { AuthScreen, CheckBoxMark, FieldError } from "../../../ui";
+import { AuthScreen, FieldError } from "../../../ui";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { StateScreen } from "../../sistema";
 import { formatDateRange, isOrganizer, type TripSummary, useTrips } from "../../viajes";
@@ -27,6 +27,13 @@ import { createPlan, type MyPlan, startNewVersion } from "./api";
 import { useMyPlans, useStoreDraft } from "./hooks";
 import { StepProgress } from "./parts";
 import { stepHref } from "./steps";
+
+// Lo que el plan toma del viaje: información, no casillas.
+const USED = [
+  ["media", "image"],
+  ["places", "map-pin"],
+  ["expenses", "wallet"],
+] as const;
 
 /** En revisión (o su versión siguiente): no hay nada que editar hasta que se resuelva. */
 const isLocked = (plan: MyPlan) =>
@@ -178,9 +185,9 @@ function Choose({ trips, plans }: { trips: TripSummary[]; plans: MyPlan[] }) {
         {t("planes.publish.trip.whatWeUse")}
       </NativeText>
       <View style={styles.used}>
-        {(["media", "places", "expenses"] as const).map((key) => (
+        {USED.map(([key, icon]) => (
           <View key={key} style={styles.usedRow}>
-            <CheckBoxMark checked large />
+            <Icon name={icon} size={iconSize.row} color={colors.accent} />
             <NativeText style={styles.usedText}>{t(`planes.publish.trip.used.${key}`)}</NativeText>
           </View>
         ))}
@@ -298,9 +305,7 @@ const styles = StyleSheet.create({
     minHeight: controlHeight.tall,
     paddingHorizontal: spacing.md2,
     borderRadius: radius.sm,
-    borderWidth: borderWidth.thin,
-    borderColor: colors.accent,
-    backgroundColor: colors.accentTint,
+    backgroundColor: colors.white,
   },
   usedText: { ...typography.secondary, color: colors.text },
   privacy: { ...typography.captionSmall, color: colors.textSecondary },

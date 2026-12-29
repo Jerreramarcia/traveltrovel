@@ -15,21 +15,33 @@ import {
 } from "@app/ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import DraggableFlatList from "react-native-draggable-flatlist";
 import { useGoBack } from "../../../navigation/useGoBack";
-import { FieldError } from "../../../ui";
+import { FieldError, TextAction } from "../../../ui";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { FilterChip } from "../parts";
 import { Confirm } from "./Confirm";
 import type { Draft, DraftDay, DraftStop } from "./api";
-import { useSaveOnLeave } from "./hooks";
-import { type DraftTools, saveErrorKey, StepProgress, WithDraft } from "./parts";
+import { useDraftAutosave } from "./autosave";
+import { type Missing, missingFor } from "./missing";
+import {
+  type DraftTools,
+  MissingBar,
+  saveErrorKey,
+  SaveStatus,
+  StepProgress,
+  WithDraft,
+} from "./parts";
 import { StopEditor } from "./StopEditor";
 
 const AUTO_TITLE = /^Día \d+$/;
+const MAX_JUMPS = 3;
+const JUMP_WAIT = 100;
+const PRICES = ["gratis", "€", "€€", "€€€"] as const;
+type Price = (typeof PRICES)[number];
 
 /** Un día que se queda sin paradas sobra (no se pueden añadir): se quita y se renumera. */
 const withoutEmptyDays = (days: DraftDay[]): DraftDay[] =>
@@ -42,8 +54,8 @@ const withoutEmptyDays = (days: DraftDay[]): DraftDay[] =>
     }));
 
 /**
- * «Publicar 3» (boceto Publicar3): las paradas por día, para ordenarlas, quitarlas y escribir lo
- * que se publica de cada una. No se añaden paradas: salen del viaje («Volver a cargar desde el
+ * «Publicar 3» (boceto PublicarFalta): las paradas por día, para ordenarlas, quitarlas, ponerles
+ * precio y escribir lo que se publica de cada una. No se añaden paradas: salen del viaje («Volver a cargar desde el
  * viaje»). Cada parada lleva a su álbum de fotos y vídeo.
  */
 export function StopsScreen({ planId }: { planId: string }) {
@@ -64,13 +76,21 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useSaveOnLeave(
-    () =>
-      JSON.stringify(itinerary) === JSON.stringify(tools.cached()?.itinerary)
-        ? null
-        : { itinerary },
-    tools.save,
-  );
+  // La parada donde se acaba de elegir precio: ahí se ofrece ponerlo en todas.
+  const [priced, setPriced] = useState<string | null>(null);
+  // La parada a la que lleva «Te falta».
+  const [goingTo, setGoingTo] = useState<string | null>(null);
+  const list =
+    useRef<
+      ComponentProps<typeof DraggableFlatList<DraftStop>>["ref"] extends
+        React.Ref<infer List> | undefined
+        ? List
+        : never
+    >(null);
+
+  const current = { ...draft, itinerary };
+  const autosave = useDraftAutosave(draft.planId, current);
+  const lacking = missingFor(3, current);
 
   const day = itinerary.find((one) => one.day === dayNumber) ?? itinerary[0];
   const all = itinerary.flatMap((one) => one.stops);
@@ -92,6 +112,59 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
     );
   };
 
+  const withPrice = day?.stops.find((stop) => stop.priceLevel !== null);
+  const applyFrom = day?.stops.find((stop) => stop.id === priced) ?? withPrice;
+
+  const priceAll = (price: Price) => {
+    setStops((stops) => stops.map((stop) => ({ ...stop, priceLevel: price })));
+  };
+
+  const goTo = (target: Missing["target"]) => {
+    if (!("stopId" in target)) return;
+    const found = itinerary.find((one) => one.stops.some((stop) => stop.id === target.stopId));
+    if (found === undefined) return;
+    setDayNumber(found.day);
+    setGoingTo(target.stopId);
+    // La hora solo se pone en el editor.
+    if (found.stops.find((stop) => stop.id === target.stopId)?.time === null) {
+      setEditing(target.stopId);
+    }
+  };
+
+  // Reintentos del salto a una fila que la lista aún no ha medido.
+  const retries = useRef(0);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (retry.current !== null) clearTimeout(retry.current);
+    },
+    [],
+  );
+  // Se acerca a ojo, para que la lista pinte y mida hasta allí, y vuelve a saltar.
+  const onScrollFailed = ({
+    index,
+    averageItemLength,
+  }: {
+    index: number;
+    averageItemLength: number;
+  }) => {
+    list.current?.scrollToOffset({ offset: averageItemLength * index, animated: true });
+    if (retries.current >= MAX_JUMPS) return;
+    retries.current += 1;
+    if (retry.current !== null) clearTimeout(retry.current);
+    retry.current = setTimeout(() => {
+      list.current?.scrollToIndex({ index, animated: true });
+    }, JUMP_WAIT);
+  };
+
+  useEffect(() => {
+    const index = day?.stops.findIndex((stop) => stop.id === goingTo) ?? -1;
+    if (index < 0) return;
+    retries.current = 0;
+    list.current?.scrollToIndex({ index, animated: true });
+    setGoingTo(null);
+  }, [day, goingTo]);
+
   const next = async () => {
     setSending(true);
     setError(null);
@@ -106,6 +179,8 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
     setConfirmingReload(false);
     setSending(true);
     setError(null);
+    // Lo que venga del viaje manda: que no lo pise un autoguardado pendiente.
+    autosave.hold();
     let result = await tools.save({ step: 3, itinerary });
     if (result.ok) result = await tools.reload();
     setSending(false);
@@ -127,22 +202,13 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
   };
 
   /** Lo que le falta a una parada para poder enviarse, una línea por aviso. */
-  const problemsOf = (stop: DraftStop): string[] => {
-    const missing = [
-      stop.time === null ? t("planes.publish.stops.missingTime") : null,
-      stop.priceLevel === null ? t("planes.publish.stops.missingPrice") : null,
-    ].filter((part) => part !== null);
-    // La hora y el precio se ponen al editarla; el nombre y el lugar salen del viaje.
-    return [
-      missing.length === 0
-        ? null
-        : t("planes.publish.stops.missing", {
-            what: missing.join(` ${t("planes.publish.stops.and")} `),
-          }),
+  const problemsOf = (stop: DraftStop): string[] =>
+    [
       stop.name === "" ? t("planes.publish.stops.noName") : null,
       stop.lat === null || stop.lng === null ? t("planes.publish.stops.noLocation") : null,
+      stop.time === null ? t("planes.publish.stops.missingTimeLine") : null,
+      stop.priceLevel === null ? t("planes.publish.stops.choosePrice") : null,
     ].filter((line) => line !== null);
-  };
 
   return (
     <View style={styles.screen}>
@@ -154,6 +220,7 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
           onBack={goBack}
         />
         <StepProgress step={3} />
+        <SaveStatus autosave={autosave} />
         <NativeText accessibilityRole="header" style={styles.title}>
           {t("planes.publish.stops.title")}
         </NativeText>
@@ -193,6 +260,8 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
         </View>
       </View>
       <DraggableFlatList
+        ref={list}
+        onScrollToIndexFailed={onScrollFailed}
         containerStyle={styles.list}
         contentContainerStyle={styles.listContent}
         data={day?.stops ?? []}
@@ -201,47 +270,102 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
           move(from, to);
         }}
         renderItem={({ item, drag, getIndex }) => {
+          const problems = problemsOf(item);
           return (
-            <View style={styles.row}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("planes.publish.stops.reorder", { name: item.name })}
-                onPressIn={drag}
-                accessibilityActions={[
-                  { name: "moveUp", label: t("viajes.itinerary.moveUp") },
-                  { name: "moveDown", label: t("viajes.itinerary.moveDown") },
-                ]}
-                onAccessibilityAction={(event) => {
-                  const index = getIndex() ?? 0;
-                  if (event.nativeEvent.actionName === "moveUp") move(index, index - 1);
-                  if (event.nativeEvent.actionName === "moveDown") move(index, index + 1);
-                }}
-                hitSlop={{ left: hitSlopTo44(HANDLE), right: hitSlopTo44(HANDLE) }}
-                style={styles.handle}
-              >
-                <Icon name="grip" size={iconSize.text} color={colors.textSecondary} />
-              </Pressable>
-              <LinearGradient
-                colors={coverGradientFor(item.id)}
-                start={coverGradientPoints.start}
-                end={coverGradientPoints.end}
-                style={styles.thumb}
-              />
-              <View style={styles.texts}>
-                {item.time === null ? null : (
-                  <NativeText style={styles.time}>{item.time}</NativeText>
-                )}
-                <NativeText style={styles.name}>{item.name}</NativeText>
-                <NativeText style={item.tip === null ? styles.noTip : styles.tip}>
-                  {item.tip === null
-                    ? t("planes.publish.stops.tipMissing")
-                    : t("planes.publish.stops.tipDone")}
+            <View style={[styles.card, problems.length > 0 && styles.cardWarning]}>
+              <View style={styles.row}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("planes.publish.stops.reorder", { name: item.name })}
+                  onPressIn={drag}
+                  accessibilityActions={[
+                    { name: "moveUp", label: t("viajes.itinerary.moveUp") },
+                    { name: "moveDown", label: t("viajes.itinerary.moveDown") },
+                  ]}
+                  onAccessibilityAction={(event) => {
+                    const index = getIndex() ?? 0;
+                    if (event.nativeEvent.actionName === "moveUp") move(index, index - 1);
+                    if (event.nativeEvent.actionName === "moveDown") move(index, index + 1);
+                  }}
+                  hitSlop={{ left: hitSlopTo44(HANDLE), right: hitSlopTo44(HANDLE) }}
+                  style={styles.handle}
+                >
+                  <Icon name="grip" size={iconSize.text} color={colors.textSecondary} />
+                </Pressable>
+                <LinearGradient
+                  colors={coverGradientFor(item.id)}
+                  start={coverGradientPoints.start}
+                  end={coverGradientPoints.end}
+                  style={styles.thumb}
+                />
+                <View style={styles.texts}>
+                  {item.time === null ? null : (
+                    <NativeText style={styles.time}>{item.time}</NativeText>
+                  )}
+                  <NativeText style={styles.name}>{item.name}</NativeText>
+                  {item.tip === null ? (
+                    <NativeText style={styles.noTip}>
+                      {t("planes.publish.stops.tipMissing")}
+                    </NativeText>
+                  ) : (
+                    <View style={styles.tipDone}>
+                      <Icon name="check" size={iconSize.action} color={colors.accent} />
+                      <NativeText style={styles.tip}>
+                        {t("planes.publish.stops.tipDone")}
+                      </NativeText>
+                    </View>
+                  )}
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("planes.publish.stops.editStop", { name: item.name })}
+                  onPress={() => {
+                    setEditing(item.id);
+                  }}
+                  hitSlop={hitSlopTo44(controlHeight.compact)}
+                  style={styles.edit}
+                >
+                  <NativeText style={styles.editLabel}>{t("planes.publish.stops.edit")}</NativeText>
+                </Pressable>
+              </View>
+              {problems.map((line) => (
+                <NativeText key={line} style={styles.warning}>
+                  {line}
                 </NativeText>
-                {problemsOf(item).map((line) => (
-                  <NativeText key={line} style={styles.noTip}>
-                    {line}
-                  </NativeText>
-                ))}
+              ))}
+              <View
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t("planes.publish.stops.priceOf", { name: item.name })}
+                style={styles.prices}
+              >
+                {PRICES.map((price) => {
+                  const selected = item.priceLevel === price;
+                  return (
+                    <Pressable
+                      key={price}
+                      accessibilityRole="radio"
+                      accessibilityLabel={t(`planes.plan.prices.${price}`)}
+                      accessibilityState={{ selected, checked: selected }}
+                      onPress={() => {
+                        setPriced(item.id);
+                        setStops((stops) =>
+                          stops.map((stop) =>
+                            stop.id === item.id ? { ...stop, priceLevel: price } : stop,
+                          ),
+                        );
+                      }}
+                      style={[styles.price, selected && styles.priceSelected]}
+                    >
+                      <NativeText
+                        style={[styles.priceLabel, selected && styles.priceLabelSelected]}
+                      >
+                        {t(`planes.plan.prices.${price}`)}
+                      </NativeText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View style={styles.links}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t("planes.publish.media.stopPhotosOf", { name: item.name })}
@@ -257,18 +381,19 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
                     })}
                   </NativeText>
                 </Pressable>
+                {item.id !== applyFrom?.id || !item.priceLevel ? null : (
+                  <TextAction
+                    block
+                    size="small"
+                    label={t("planes.publish.stops.applyAll", {
+                      price: t(`planes.plan.prices.${item.priceLevel}`),
+                    })}
+                    onPress={() => {
+                      if (item.priceLevel) priceAll(item.priceLevel);
+                    }}
+                  />
+                )}
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("planes.publish.stops.editStop", { name: item.name })}
-                onPress={() => {
-                  setEditing(item.id);
-                }}
-                hitSlop={hitSlopTo44(controlHeight.compact)}
-                style={styles.edit}
-              >
-                <NativeText style={styles.editLabel}>{t("planes.publish.stops.edit")}</NativeText>
-              </Pressable>
             </View>
           );
         }}
@@ -309,9 +434,10 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
       />
       <View style={styles.footer}>
         {error === null ? null : <FieldError message={error} />}
+        <MissingBar missing={lacking} onGo={goTo} />
         <Button
           label={t("planes.publish.continue")}
-          disabled={!online || sending}
+          disabled={!online || sending || lacking.length > 0}
           onPress={() => void next()}
         />
         <NeedsNetwork />
@@ -362,15 +488,33 @@ const styles = StyleSheet.create({
   days: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   list: { flex: 1 },
   listContent: { paddingHorizontal: spacing.lg3, paddingVertical: spacing.md },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
+  card: {
     gap: spacing.sm,
     backgroundColor: colors.white,
     borderRadius: radius.sm,
+    borderWidth: borderWidth.strong,
+    borderColor: colors.white,
     padding: spacing.sm,
-    marginBottom: spacing.xs2,
+    marginBottom: spacing.sm,
   },
+  cardWarning: { borderColor: colors.warning },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  warning: { ...typography.captionTinyStrong, color: colors.warning },
+  prices: { flexDirection: "row", gap: spacing.xs2 },
+  price: {
+    flex: 1,
+    minHeight: controlHeight.min,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    borderWidth: borderWidth.thin,
+    borderColor: colors.borderInput,
+  },
+  priceSelected: { backgroundColor: colors.text, borderColor: colors.text },
+  priceLabel: { ...typography.labelSmall, color: colors.text },
+  priceLabelSelected: { color: colors.white },
+  links: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  tipDone: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   handle: {
     width: HANDLE,
     minHeight: controlHeight.min,
@@ -382,7 +526,7 @@ const styles = StyleSheet.create({
   time: { ...typography.captionTinyStrong, color: colors.accent },
   name: { ...typography.rowTitle, color: colors.text },
   tip: { ...typography.captionTinyStrong, color: colors.accent },
-  noTip: { ...typography.captionTinyStrong, color: colors.danger },
+  noTip: { ...typography.captionTinyStrong, color: colors.textSecondary },
   photos: {
     minHeight: controlHeight.min,
     flexDirection: "row",

@@ -11,7 +11,7 @@ import {
   typography,
   opacity,
 } from "@app/ui";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
@@ -19,6 +19,7 @@ import {
   Pressable,
   type RefreshControlProps,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text as NativeText,
   View,
@@ -57,6 +58,8 @@ type AuthScreenProps = {
   notice?: ReactNode;
   /** Aviso fijo bajo la fila superior: no se va al desplazar (la cola de subidas). */
   pinned?: ReactNode;
+  /** El contenido que se desplaza, para llevar a un campo («Te falta»). */
+  scrollRef?: Ref<ScrollViewInstance>;
 };
 
 /** Marco común de las pantallas de acceso: título, subtítulo y contenido que se desplaza. */
@@ -79,6 +82,7 @@ export function AuthScreen({
   refreshControl,
   notice,
   pinned,
+  scrollRef,
 }: AuthScreenProps) {
   const { t } = useTranslation();
   const centered = badge !== undefined;
@@ -123,6 +127,7 @@ export function AuthScreen({
       ) : null}
       {pinned}
       <ScrollView
+        {...(scrollRef === undefined ? {} : { ref: scrollRef })}
         contentContainerStyle={centered && anchor === "center" ? styles.centered : undefined}
         keyboardShouldPersistTaps="handled"
         {...(refreshControl === undefined ? {} : { refreshControl })}

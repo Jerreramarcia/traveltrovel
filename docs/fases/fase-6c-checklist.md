@@ -31,3 +31,5 @@ Deuda de la 6a (tarea 1):
 - Las filas de `planes.use_requests` caducan a las 24 h pero solo se borran con la cuenta.
 - Una petición a «usar» que muera a medias en el servidor deja su clave ocupada 24 h (409); la app manda otra al cambiar la elección o volver a entrar en la pantalla.
 - Un vídeo de la galería no trae fecha: en «Elegir fotos» cae en «Otras fechas» (sin día) salvo que se cambie con «Cambiar día o parada». Leerla pediría permiso de lectura de la fototeca (`expo-media-library`).
+- `e2e/publicar.yaml` (6a) ya no pasa tal cual: «Continuar» de Detalles y de Paradas queda apagado mientras falte algo, y un borrador nuevo no trae resumen ni consejos.
+- «Cómo llegar a la siguiente» solo se puede escribir en las paradas que ya tienen tramo (medio y minutos).

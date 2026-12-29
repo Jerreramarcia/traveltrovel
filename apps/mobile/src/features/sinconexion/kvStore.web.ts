@@ -6,6 +6,7 @@ const data = new Map<string, string>();
 export type { KeyValueStore } from "./kvStore";
 
 export const kvStore: KeyValueStore = {
+  getAllKeys: () => Promise.resolve([...data.keys()]),
   getItem: (key) => Promise.resolve(data.get(key) ?? null),
   setItem: (key, value) => {
     data.set(key, value);

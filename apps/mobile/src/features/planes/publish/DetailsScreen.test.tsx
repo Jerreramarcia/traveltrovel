@@ -19,7 +19,10 @@ const mockRouter = {
   canGoBack: () => true,
   canDismiss: () => true,
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  usePreventRemove: () => jest.fn(),
+}));
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -42,6 +45,13 @@ function serve(budget: number | null = 62, draft = draftFixture()) {
   });
 }
 
+const COMPLETE = {
+  ...draftFixture().details,
+  summary: "Tres días andando por Kioto, sin prisa.",
+  categories: ["gastronomia" as const],
+  tips: ["Uno.", "Dos.", "Tres."],
+};
+
 const show = (missing?: string) =>
   renderApp(<DetailsScreen planId={PLAN} missing={missing} />, { signedIn: true });
 
@@ -60,7 +70,7 @@ describe("Publicar 2: detalles", () => {
   });
 
   it("«Mostrar mi gasto real como presupuesto» shows the figure and saves it", async () => {
-    const calls = serve();
+    const calls = serve(62, draftFixture({ details: COMPLETE }));
     await show();
     const budget = await screen.findByRole("checkbox", {
       name: "Mostrar mi gasto real como presupuesto",
@@ -99,8 +109,9 @@ describe("Publicar 2: detalles", () => {
     await fireEvent.changeText(screen.getByLabelText("Mejor época"), "Otoño");
     await press("Cultura");
     await fireEvent.press(screen.getByRole("radio", { name: "Tranquilo" }));
-    await press("Añadir consejo");
     await fireEvent.changeText(screen.getByLabelText("Consejo 1"), "Lleva efectivo.");
+    await fireEvent.changeText(screen.getByLabelText("Consejo 2"), "Madruga.");
+    await fireEvent.changeText(screen.getByLabelText("Consejo 3"), "Compra el pase.");
     await press("Añadir consejo");
     await press("Continuar");
     await waitFor(() => {
@@ -114,14 +125,14 @@ describe("Publicar 2: detalles", () => {
         bestTime: "Otoño",
         categories: ["cultura"],
         pace: "tranquilo",
-        tips: ["Lleva efectivo."],
+        tips: ["Lleva efectivo.", "Madruga.", "Compra el pase."],
       },
     });
   });
 
   it("if saving fails it stays and says so", async () => {
     installFakeApi({
-      [`GET ${BASE}`]: () => reply(200, draftFixture()),
+      [`GET ${BASE}`]: () => reply(200, draftFixture({ details: COMPLETE })),
       [`GET ${BASE}/presupuesto`]: () => reply(200, { perPersonPerDayEur: null }),
       [`PUT ${BASE}`]: () => apiError(409, "ID_CONFLICT"),
     });
@@ -138,6 +149,35 @@ describe("Publicar 2: detalles", () => {
       await screen.findByText("Escribe un resumen de al menos 20 caracteres."),
     ).toBeOnTheScreen();
     expect(screen.getByText("Añade al menos 3 consejos generales.")).toBeOnTheScreen();
+  });
+
+  it("paso «Detalles», con los 3 consejos ya pintados y «Gratis» como texto", async () => {
+    serve();
+    await show();
+    expect(await screen.findByText("Paso 2 de 4 · Detalles")).toBeOnTheScreen();
+    for (const n of [1, 2, 3]) {
+      expect(screen.getByLabelText(`Consejo ${String(n)}`)).toBeOnTheScreen();
+    }
+    expect(screen.queryByLabelText("Consejo 4")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gratis" })).toBeNull();
+  });
+
+  it("«Te falta» dice lo que falta, lleva a su campo y desaparece al corregir", async () => {
+    serve(62, draftFixture({ details: { ...COMPLETE, summary: "Corto", categories: [] } }));
+    await show();
+    expect(await screen.findByTestId("missing-bar")).toHaveTextContent(
+      "Te falta: resumen, categoría",
+    );
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    expect(screen.queryByText("Elige al menos una categoría.")).toBeNull();
+    await press("categoría");
+    expect(screen.getByText("Elige al menos una categoría.")).toBeOnTheScreen();
+    await press("Cultura");
+    expect(screen.queryByText("Elige al menos una categoría.")).toBeNull();
+    expect(screen.getByTestId("missing-bar")).toHaveTextContent("Te falta: resumen");
+    await fireEvent.changeText(screen.getByLabelText("Resumen"), "Tres días andando por Kioto.");
+    expect(screen.queryByTestId("missing-bar")).toBeNull();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
   });
 
   it("an unknown plan says so", async () => {

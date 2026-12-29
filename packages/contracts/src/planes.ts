@@ -55,7 +55,11 @@ export const TravelToNextSchema = z
     mode: z.enum(TRAVEL_MODES),
     minutes: z.number().int().min(1).max(120),
     // «Cómo llegar a la siguiente», escrito por el autor. Al guardar puede faltar.
-    note: Text(200).nullable().default(null),
+    // Vacía es lo mismo que sin nota.
+    note: Text(200)
+      .nullable()
+      .default(null)
+      .transform((note) => note || null),
   })
   .openapi("PlanTravelToNext");
 

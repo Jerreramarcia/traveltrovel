@@ -1,4 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { State } from "react-native-gesture-handler";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import * as ImagePicker from "expo-image-picker";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
@@ -16,9 +18,15 @@ import { draftFixture, myPlan, PLAN, TRIP_KYOTO } from "./testing";
 jest.mock("../../../lib/api");
 jest.mock("../../../lib/uploadFile");
 // Dónde está el lienzo en la página: en jest no se puede medir.
+// Con `hold`, la medida se queda pendiente, como en el móvil, hasta que el test la suelta.
+const mockMeasure: { hold: boolean; waiting: (() => void)[] } = { hold: false, waiting: [] };
 jest.mock("./measureOrigin", () => ({
   measureOrigin: (_view: unknown, done: (x: number, y: number) => void) => {
-    done(20, 120);
+    const measured = () => {
+      done(20, 120);
+    };
+    if (mockMeasure.hold) mockMeasure.waiting.push(measured);
+    else measured();
   },
 }));
 // El disco falso no guarda imágenes de verdad: quitar metadatos se prueba en `preparePhoto`.
@@ -40,7 +48,18 @@ const mockRouter = {
   canGoBack: () => true,
   canDismiss: () => true,
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter, useFocusEffect: jest.fn() }));
+// Lo que haría el navegador: con cambios sin guardar, «volver» no sale y avisa a quien lo frena.
+const mockPrevent: { leave: ((event: { repeat: () => void }) => void) | null } = { leave: null };
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: jest.fn(),
+  usePreventRemove: (on: boolean, leave: (event: { repeat: () => void }) => void) => {
+    mockPrevent.leave = on ? leave : null;
+    return () => {
+      mockPrevent.leave = null;
+    };
+  },
+}));
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -416,12 +435,24 @@ describe("Original ya difuminada", () => {
     await screen.findByRole("checkbox", { name: "Foto 1" });
     await paint();
     expect(await screen.findByText("Ya difuminada")).toBeOnTheScreen();
+    // Si el guardado falla, la difuminada sigue elegida (se mandará): se quita antes de volver a
+    // marcarla, y sin guardar no se pasa a la pantalla de personas.
+    const failing = `PUT ${BASE}` in extra;
+    if (failing) await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 1" }));
     await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 1" }));
-    await waitFor(() => {
-      expect(mockRouter.push).toHaveBeenCalledWith(
-        `/publicar/${PLAN}/personas/${PHOTO(1)}?parada=${STOP}`,
-      );
-    });
+    if (failing) {
+      // El error lo dicen las dos pantallas montadas.
+      expect(
+        await screen.findAllByText("No se ha podido guardar. Vuelve a intentarlo."),
+      ).not.toHaveLength(0);
+      expect(mockRouter.push).not.toHaveBeenCalled();
+    } else {
+      await waitFor(() => {
+        expect(mockRouter.push).toHaveBeenCalledWith(
+          `/publicar/${PLAN}/personas/${PHOTO(1)}?parada=${STOP}`,
+        );
+      });
+    }
     expect(saved(calls)?.map((i) => i.source.mediaId) ?? []).not.toContain(PHOTO(1));
   });
 
@@ -516,22 +547,88 @@ describe("Difuminar", () => {
   };
   const circles = () => screen.queryAllByTestId("blur-outline").length;
 
-  it("adds circles by touching and dragging, undoes a whole gesture and previews", async () => {
+  const release = () => fireEvent(screen.getByTestId("blur-area"), "responderRelease");
+
+  it("paints the outline of a stroke only until the finger lifts, undoes it and previews", async () => {
     serve([chosen(1, 0)]);
     await show(blur());
     const area = await ready();
     expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
     await fireEvent(area, "responderGrant", touch(100, 100));
     expect(circles()).toBe(1);
+    await release();
+    expect(circles()).toBe(0);
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled();
     await fireEvent(area, "responderGrant", touch(200, 100));
     await fireEvent(area, "responderMove", touch(228, 100));
-    expect(circles()).toBeGreaterThan(2);
-    await press("Deshacer");
-    expect(circles()).toBe(1);
+    expect(circles()).toBeGreaterThan(1);
     await press("Vista previa");
     expect(circles()).toBe(0);
     await press("Seguir difuminando");
-    expect(circles()).toBe(1);
+    await release();
+    await press("Deshacer");
+    await press("Deshacer");
+    expect(screen.getByRole("button", { name: "Deshacer" })).toBeDisabled();
+  });
+
+  it("«Ampliar» enlarges the photo, keeps the brush size on screen and paints on the right spot", async () => {
+    skia.addCircle.mockClear();
+    serve([chosen(1, 0)], { [`POST ${BASE}/fotos`]: () => reply(201, { mediaId: BLURRED }) });
+    await show(blur());
+    const area = await ready();
+    expect(area).toHaveStyle({ width: 400, height: 300 });
+    await press("Ampliar");
+    expect(screen.getByTestId("blur-area")).toHaveStyle({ width: 800, height: 600 });
+    await fireEvent(screen.getByTestId("blur-area"), "responderGrant", touch(200, 200));
+    expect(screen.getByTestId("blur-outline")).toHaveStyle({ width: 56, height: 56 });
+    await release();
+    await press("Guardar");
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalled();
+    });
+    const painted = (skia.addCircle.mock.calls as number[][]).filter(
+      (c) => Math.abs((c[2] ?? 0) - 71.68) < 0.01,
+    );
+    expect(painted[0]?.map((v) => Math.round(v * 100) / 100)).toEqual([512, 512, 71.68]);
+  });
+
+  it("zooms with a pinch, and «Reducir» goes back", async () => {
+    serve([chosen(1, 0)]);
+    await show(blur());
+    await ready();
+    await act(() => {
+      fireGestureHandler(getByGestureTestId("blur-pinch"), [
+        { state: State.BEGAN, scale: 1 },
+        { state: State.ACTIVE, scale: 1 },
+        { scale: 3 },
+        { state: State.END },
+      ]);
+    });
+    expect(screen.getByTestId("blur-area")).toHaveStyle({ width: 1200, height: 900 });
+    await press("Reducir");
+    expect(screen.getByTestId("blur-area")).toHaveStyle({ width: 400, height: 300 });
+  });
+
+  it("«Guardar» shows that it is loading", async () => {
+    serve([chosen(1, 0)], { [`POST ${BASE}/fotos`]: () => new Promise<Response>(() => {}) });
+    await show(blur());
+    await fireEvent(await ready(), "responderGrant", touch(100, 100));
+    await press("Guardar");
+    expect(await screen.findByTestId("button-loading")).toBeOnTheScreen();
+  });
+
+  it("going back with strokes asks before discarding them", async () => {
+    serve([chosen(1, 0)]);
+    mockRouter.back.mockImplementation(() => {
+      mockPrevent.leave?.({ repeat: jest.fn() });
+    });
+    await show(blur());
+    await fireEvent(await ready(), "responderGrant", touch(100, 100));
+    await release();
+    await press("Volver");
+    expect(screen.getByText("¿Descartar el difuminado?")).toBeOnTheScreen();
+    await press("Seguir editando");
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled();
   });
 
   it("turns touches and drags on the screen into circles in the photo's pixels", async () => {
@@ -550,6 +647,41 @@ describe("Difuminar", () => {
     const circles = (skia.addCircle.mock.calls as number[][]).filter((c) => (c[2] ?? 0) > 100);
     expect(circles[0]?.map((v) => Math.round(v * 100) / 100)).toEqual([512, 512, 143.36]);
     expect(circles.at(-1)?.map((v) => Math.round(v * 100) / 100)).toEqual([655.36, 512, 143.36]);
+  });
+
+  it("a second finger drops only the stroke being started, even before it is measured", async () => {
+    skia.addCircle.mockClear();
+    serve([chosen(1, 0)], { [`POST ${BASE}/fotos`]: () => reply(201, { mediaId: BLURRED }) });
+    await show(blur());
+    const area = await ready();
+    await fireEvent(area, "responderGrant", touch(100, 100));
+    await release();
+    mockMeasure.hold = true;
+    await fireEvent(area, "responderGrant", touch(200, 200));
+    await fireEvent(area, "responderMove", {
+      nativeEvent: { ...touch(210, 200).nativeEvent, touches: [{}, {}] },
+    });
+    await fireEvent(area, "responderTerminate");
+    mockMeasure.hold = false;
+    await act(() => {
+      for (const measured of mockMeasure.waiting.splice(0)) measured();
+    });
+    await press("Guardar");
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalled();
+    });
+    const painted = (skia.addCircle.mock.calls as number[][]).filter((c) => (c[2] ?? 0) > 100);
+    expect(new Set(painted.map((c) => Math.round(c[0] ?? 0)))).toEqual(new Set([512]));
+  });
+
+  it("says why «Guardar» is off until something is painted", async () => {
+    serve([chosen(1, 0)]);
+    await show(blur());
+    const area = await ready();
+    const why = "Toca o arrastra sobre la foto para poder guardar.";
+    expect(screen.getByText(why)).toBeOnTheScreen();
+    await fireEvent(area, "responderGrant", touch(100, 100));
+    expect(screen.queryByText(why)).toBeNull();
   });
 
   it("uses the chosen brush size", async () => {
@@ -695,4 +827,28 @@ describe("Una versión nueva: lo que el plan ya publicó", () => {
     ).toBeOnTheScreen();
     expect(screen.queryByText(/No se ha podido guardar/)).toBeNull();
   });
+});
+
+describe("guardado que falla al elegir fotos", () => {
+  it.each([
+    ["el álbum de la parada", StopAlbumScreen],
+    ["«Elige qué se publica»", ChooseMediaScreen],
+  ])(
+    "%s dice «Sin guardar · Reintentar»",
+    async (_name, Screen) => {
+      serve([chosen(1, 0), chosen(2, 1)], {
+        [`PUT ${BASE}`]: () => reply(500, { error: { code: "INTERNAL", message: "" } }),
+      });
+      await show(<Screen planId={PLAN} stopId={STOP} />);
+      await fireEvent.press(
+        Screen === StopAlbumScreen
+          ? await screen.findByRole("button", { name: "Quitar la foto 2" })
+          : await screen.findByRole("checkbox", { name: "Foto 2" }),
+      );
+      expect(
+        await screen.findByRole("button", { name: "Sin guardar · Reintentar" }, { timeout: 4000 }),
+      ).toBeOnTheScreen();
+    },
+    10000,
+  );
 });

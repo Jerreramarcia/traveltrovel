@@ -12,6 +12,14 @@ import {
   putDraft,
   reloadDraft,
 } from "./api";
+import {
+  fingerprint,
+  pendingOf,
+  putDraftCopy,
+  readDraftCopy,
+  removeDraftCopy,
+  updateOf,
+} from "./draftCopy";
 
 const myPlansKey = (owner: string) => ["planes", owner, "mios"] as const;
 const draftKey = (owner: string, planId: string) => ["planes", owner, "borrador", planId] as const;
@@ -19,6 +27,44 @@ const draftKey = (owner: string, planId: string) => ["planes", owner, "borrador"
 /** Un guardado que no ha ido bien, con lo que se mandó (`sent`, si se llegó a mandar). */
 export type SaveFailure = Extract<ApiResult<Draft>, { ok: false }> & { sent?: DraftUpdate };
 export type SaveResult = Extract<ApiResult<Draft>, { ok: true }> | SaveFailure;
+
+/** Con estos el servidor no lo va a aceptar tampoco después: no se guarda la copia. */
+const REJECTED = new Set([400, 403, 404, 409, 422]);
+
+// El último borrador que el servidor ha confirmado, por plan: la copia del móvil sale de él.
+const confirmed = new WeakMap<QueryClient, Map<string, string>>();
+
+function confirm(client: QueryClient, draft: Draft) {
+  const byPlan = confirmed.get(client) ?? new Map<string, string>();
+  confirmed.set(client, byPlan);
+  byPlan.set(draft.planId, fingerprint(updateOf(draft)));
+}
+
+/** La copia y el borrador de la caché, juntos: lo que hay sin guardar (`pending`). */
+async function readPending(client: QueryClient, owner: string, inCache: Draft) {
+  const copy = await readDraftCopy(owner, inCache.planId);
+  const cache = fingerprint(updateOf(inCache));
+  const server = confirmed.get(client)?.get(inCache.planId) ?? cache;
+  const valid = copy !== null && (copy.base === server || fingerprint(copy.next) === cache);
+  return { base: valid ? copy.base : server, pending: valid ? copy.next : null };
+}
+
+/** Lo que se mandaría: la caché, con lo pendiente y lo que cambia. */
+function compose(inCache: Draft, pending: DraftUpdate | null, patch: DraftPatch): DraftUpdate {
+  const current: Draft = { ...inCache, ...pending };
+  const next: DraftUpdate = {
+    ...updateOf(current),
+    ...(typeof patch === "function" ? patch(current) : patch),
+  };
+  // Las fotos de una parada que se ha quitado no tienen dónde ir.
+  const stops = new Set(next.itinerary.flatMap((day) => day.stops.map((stop) => stop.id)));
+  next.selection = next.selection.filter((item) => stops.has(item.stopId));
+  return next;
+}
+
+/** El último guardado del borrador no llegó. */
+const unsavedKey = (owner: string, planId: string) =>
+  ["planes", owner, "sinGuardar", planId] as const;
 
 /** Lo que cambia, o cómo sacarlo del borrador que haya cuando le toque. */
 type DraftPatch = Partial<DraftUpdate> | ((current: Draft) => Partial<DraftUpdate>);
@@ -79,6 +125,7 @@ export function useStoreDraft() {
   const queryClient = useQueryClient();
   return useCallback(
     (draft: Draft) => {
+      confirm(queryClient, draft);
       queryClient.setQueryData(draftKey(owner, draft.planId), draft);
       void queryClient.invalidateQueries({ queryKey: myPlansKey(owner) });
     },
@@ -86,56 +133,146 @@ export function useStoreDraft() {
   );
 }
 
+export function useUnsaved(planId: string): boolean {
+  const { owner } = useOwner();
+  return useQuery({
+    queryKey: unsavedKey(owner, planId),
+    queryFn: () => false,
+    enabled: false,
+    initialData: false,
+  }).data;
+}
+
 /**
- * El borrador de un plan. `save` manda al servidor el borrador que hay en la caché con lo que
+ * Cómo se guarda un borrador. `save` manda al servidor el borrador que hay en la caché con lo que
  * cambia (`patch`): así cada paso solo dice lo suyo y no pisa lo de los demás. Espera su turno, y
- * el borrador se monta entonces, con lo que dejó el anterior. `reload` va en la misma cola.
+ * el borrador se monta entonces, con lo que dejó el anterior. Antes de mandarlo deja una copia en
+ * el móvil; lo que no llegó va con el siguiente. `reload` va en la misma cola.
  */
-export function useDraft(planId: string) {
-  const { ready, owner } = useOwner();
+export function useDraftSave(planId: string) {
+  const { owner } = useOwner();
   const queryClient = useQueryClient();
   const store = useStoreDraft();
-  const query = useQuery({
-    queryKey: draftKey(owner, planId),
-    enabled: ready,
-    queryFn: async () => unwrapPlan(await getDraft(planId)),
-  });
   const cached = useCallback(
     () => queryClient.getQueryData<Draft>(draftKey(owner, planId)),
     [queryClient, owner, planId],
   );
-  const save = useCallback(
-    (patch: DraftPatch): Promise<SaveResult> =>
-      inTurn(queryClient, planId, async () => {
-        const current = cached();
-        if (current === undefined) return { ok: false, status: 0 };
-        const next: DraftUpdate = {
-          step: current.step,
-          details: current.details,
-          itinerary: current.itinerary,
-          selection: current.selection,
-          peopleConfirmed: current.peopleConfirmed,
-          ...(typeof patch === "function" ? patch(current) : patch),
-        };
-        // Las fotos de una parada que se ha quitado no tienen dónde ir.
-        const stops = new Set(next.itinerary.flatMap((day) => day.stops.map((stop) => stop.id)));
-        next.selection = next.selection.filter((item) => stops.has(item.stopId));
-        const result = await putDraft(planId, next);
-        if (!result.ok) return { ...result, sent: next };
-        store(result.data);
-        return result;
+  // Las escrituras de la copia, de una en una, aparte de la cola de los `PUT`.
+  const inCopy = useCallback(
+    <T>(task: () => Promise<T>) => inTurn(queryClient, `copia:${planId}`, task),
+    [queryClient, planId],
+  );
+  /** Deja en el móvil lo que hay en pantalla, sin mandarlo. */
+  const keep = useCallback(
+    (patch: DraftPatch) =>
+      inCopy(async () => {
+        const inCache = cached();
+        if (inCache === undefined) return;
+        const { base, pending } = await readPending(queryClient, owner, inCache);
+        const next = compose(inCache, pending, patch);
+        if (fingerprint(next) === base) await removeDraftCopy(owner, planId);
+        else await putDraftCopy(owner, planId, { base, next });
       }),
-    [cached, planId, queryClient, store],
+    [cached, inCopy, owner, planId, queryClient],
+  );
+  const unsaved = useCallback(
+    () => queryClient.getQueryData<boolean>(unsavedKey(owner, planId)) === true,
+    [queryClient, owner, planId],
+  );
+  const save = useCallback(
+    (patch: DraftPatch, { onlyIfChanged = false } = {}): Promise<SaveResult> =>
+      inTurn(queryClient, planId, async () => {
+        const sent = await inCopy(async () => {
+          const inCache = cached();
+          if (inCache === undefined) return null;
+          const { base, pending } = await readPending(queryClient, owner, inCache);
+          const next = compose(inCache, pending, patch);
+          // El autoguardado no manda lo que el servidor ya tiene.
+          if (onlyIfChanged && !unsaved() && fingerprint(next) === base) {
+            await removeDraftCopy(owner, planId);
+            return { inCache, next: null };
+          }
+          await putDraftCopy(owner, planId, { base, next });
+          return { inCache, next };
+        });
+        if (sent === null) return { ok: false, status: 0 };
+        const { next } = sent;
+        if (next === null) return { ok: true, status: 200, data: sent.inCache };
+        const result = await putDraft(planId, next);
+        queryClient.setQueryData(unsavedKey(owner, planId), !result.ok);
+        return inCopy(async (): Promise<SaveResult> => {
+          // Lo escrito mientras viajaba el `PUT`.
+          const copy = await readDraftCopy(owner, planId);
+          const newer =
+            copy !== null && fingerprint(copy.next) !== fingerprint(next) ? copy.next : null;
+          if (result.ok) {
+            store(result.data);
+            if (newer === null) await removeDraftCopy(owner, planId);
+            else {
+              const base = fingerprint(updateOf(result.data));
+              await putDraftCopy(owner, planId, { base, next: newer });
+            }
+            return result;
+          }
+          if (REJECTED.has(result.status)) await removeDraftCopy(owner, planId);
+          else {
+            // Lo que no ha llegado se ve al volver a entrar en un paso, y va con lo siguiente.
+            queryClient.setQueryData<Draft>(
+              draftKey(owner, planId),
+              (draft) => draft && { ...draft, ...(newer ?? next) },
+            );
+          }
+          return { ...result, sent: next };
+        });
+      }),
+    [cached, inCopy, owner, planId, queryClient, store, unsaved],
   );
   const reload = useCallback(
     () =>
       inTurn(queryClient, planId, async () => {
         const result = await reloadDraft(planId);
-        if (result.ok) store(result.data);
+        if (result.ok) {
+          await removeDraftCopy(owner, planId);
+          store(result.data);
+        }
         return result;
       }),
-    [planId, queryClient, store],
+    [owner, planId, queryClient, store],
   );
+  return { save, keep, reload, cached, unsaved };
+}
+
+/**
+ * El borrador de un plan y cómo guardarlo. Si en el móvil quedó una copia más nueva que la del
+ * servidor, se abre la copia y se manda.
+ */
+export function useDraft(planId: string) {
+  const { ready, owner } = useOwner();
+  const queryClient = useQueryClient();
+  const tools = useDraftSave(planId);
+  const query = useQuery({
+    queryKey: draftKey(owner, planId),
+    enabled: ready,
+    queryFn: () =>
+      inTurn(queryClient, planId, async (): Promise<Draft> => {
+        const server = unwrapPlan(await getDraft(planId));
+        confirm(queryClient, server);
+        const pending = pendingOf(await readDraftCopy(owner, planId), server);
+        if (pending === null || fingerprint(pending) === fingerprint(updateOf(server))) {
+          await removeDraftCopy(owner, planId);
+          return server;
+        }
+        const result = await putDraft(planId, pending);
+        queryClient.setQueryData(unsavedKey(owner, planId), !result.ok);
+        if (result.ok || REJECTED.has(result.status)) {
+          await removeDraftCopy(owner, planId);
+          if (!result.ok) return server;
+          confirm(queryClient, result.data);
+          return result.data;
+        }
+        return { ...server, ...pending };
+      }),
+  });
   /** Apunta en la caché una copia difuminada recién subida, sin esperar a guardar el borrador. */
   const noteBlurredCopy = useCallback(
     (copy: NonNullable<Draft["blurredCopies"]>[number]) => {
@@ -146,7 +283,7 @@ export function useDraft(planId: string) {
     },
     [queryClient, owner, planId],
   );
-  return { query, save, reload, cached, noteBlurredCopy };
+  return { query, ...tools, noteBlurredCopy };
 }
 
 /**

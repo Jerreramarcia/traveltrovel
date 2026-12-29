@@ -8,12 +8,13 @@ export type DiscardKind = "stop" | "blur" | "memory" | "memoryEdit" | "pick";
 /**
  * Pregunta antes de salir de una pantalla con cambios sin guardar. Engancha la retirada de la ruta,
  * así que vale igual para la flecha, el «atrás» de Android y el gesto de iOS. La pantalla pinta
- * `dialog` y, al guardar, llama a `allowLeave()` justo antes de navegar.
+ * `dialog` y, al guardar, llama a `allowLeave()` justo antes de navegar. Lo que no es una ruta (un
+ * editor en un `Modal`) cierra con `guard(close)`: pregunta antes si hay cambios.
  */
 export function useConfirmDiscard(
   dirty: boolean,
   kind: DiscardKind,
-): { dialog: ReactNode; allowLeave: () => void } {
+): { dialog: ReactNode; allowLeave: () => void; guard: (close: () => void) => void } {
   const { t } = useTranslation();
   // La salida que se ha frenado, a la espera de respuesta.
   const [leave, setLeave] = useState<{ repeat: () => void } | null>(null);
@@ -47,5 +48,10 @@ export function useConfirmDiscard(
     />
   );
 
-  return { dialog, allowLeave };
+  const guard = (close: () => void) => {
+    if (dirty && !released) setLeave({ repeat: close });
+    else close();
+  };
+
+  return { dialog, allowLeave, guard };
 }
