@@ -90,10 +90,7 @@ describe("AlbumScreen", () => {
     expect(screen.getByRole("button", { name: "Vídeo 6" })).toBeTruthy();
     expect(screen.getByText("0:24")).toBeTruthy();
     expect(screen.getByText("Las verán los 4 viajeros")).toBeTruthy();
-    // La rejilla del día es de otra tarea: el título no navega.
-    expect(screen.queryByRole("button", { name: /Ver las/ })).toBeNull();
     expect(screen.queryByText("Solo tú")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Seleccionar" })).toBeNull();
   });
 
   it("a private photo or video carries «Solo tú»", async () => {
@@ -106,26 +103,44 @@ describe("AlbumScreen", () => {
     expect(screen.getAllByText("Solo tú")).toHaveLength(2);
   });
 
-  it("a video opens full screen over the album", async () => {
+  it("a video opens in the viewer, like a photo", async () => {
     serve([], "organizer", [videoFixture()]);
     await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
     await fireEvent.press(await screen.findByRole("button", { name: "Vídeo 1" }));
-    expect(screen.getByText("Vídeo de Ana")).toBeTruthy();
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/fotos/${photoId(900)}`);
   });
 
-  it("«Colocar» also moves a video without a day", async () => {
-    const calls = serve([], "organizer", [videoFixture({ dayNumber: null, stopId: null })]);
+  it("the day title, with «Ver las N», opens the grid of the day", async () => {
+    serve(albumFixture());
     await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
-    await fireEvent.press(await screen.findByRole("button", { name: "Colocar" }));
-    expect(screen.getByText("Colocar vídeo")).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: "Día 2 · 15 oct, Ver las 6" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/fotos/dia/2`);
+  });
+
+  it("«Sin día»: select two and «Colocar 2 en…» moves both", async () => {
+    const calls = serve([], "organizer", [videoFixture({ dayNumber: null, stopId: null })]);
+    const photos = serve(albumFixture(), "organizer", [
+      videoFixture({ dayNumber: null, stopId: null, takenAt: null }),
+    ]);
+    expect(calls).toEqual([]);
+    await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Seleccionar" }));
+    expect(screen.getByRole("button", { name: "Colocar 0 en…" })).toBeDisabled();
+    // Foto 12 es la primera sin día por fecha; el vídeo va sin fecha, al final.
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Foto 12" }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Vídeo 15" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Colocar 2 en…" }));
     await fireEvent.press(screen.getByRole("radio", { name: "Día 3 · 16 oct" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Mover aquí" }));
     await waitFor(() => {
       expect(
-        calls.find((call) => call.key === `PATCH ${base}/videos/${photoId(900)}`)?.body,
-      ).toEqual({ dayNumber: 3, stopId: null });
+        photos.filter((call) => call.key.startsWith("PATCH")).map((call) => call.body),
+      ).toEqual([
+        { dayNumber: 3, stopId: null },
+        { dayNumber: 3, stopId: null },
+      ]);
     });
+    expect(await screen.findByRole("button", { name: "Seleccionar" })).toBeTruthy();
   });
 
   it("the thumbnails come from the API with the session header", async () => {
@@ -188,47 +203,22 @@ describe("AlbumScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/fotos/${photoId(2)}`);
   });
 
-  it("«Colocar» offers every day of the trip and then the stops of that day", async () => {
-    const calls = serve(albumFixture());
-    await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
-    await fireEvent.press(await screen.findByRole("button", { name: "Colocar" }));
-    const radios = () =>
-      screen.getAllByRole("radio").map((radio) => radio.props.accessibilityLabel as string);
-    expect(radios()).toEqual([
-      "Día 1 · 14 oct",
-      "Día 2 · 15 oct",
-      "Día 3 · 16 oct",
-      "Día 4 · 17 oct",
-    ]);
-    await fireEvent.press(screen.getByRole("radio", { name: "Día 2 · 15 oct" }));
-    // Después de los días, «Sin parada» y las paradas del día elegido.
-    expect(radios().slice(4)).toEqual(["Sin parada", "Fushimi Inari"]);
-    await fireEvent.press(screen.getByRole("radio", { name: "Fushimi Inari" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => {
-      expect(calls.find((call) => call.key === `PATCH ${base}/fotos/${photoId(13)}`)?.body).toEqual(
-        { dayNumber: 2, stopId: STOP_FUSHIMI },
-      );
-    });
-  });
-
-  it("offline, «Colocar» is disabled with its reason", async () => {
+  it("offline, «Colocar N en…» is disabled with its reason", async () => {
     serve(albumFixture());
     await setNetwork({ online: false });
     await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
-    const place = await screen.findByRole("button", { name: "Colocar" });
-    expect(place.props.accessibilityState).toMatchObject({ disabled: true });
-    expect(place.props.accessibilityHint).toBe("Necesita conexión");
-    await fireEvent.press(place);
-    expect(screen.queryByText("Colocar foto")).toBeNull();
+    await fireEvent.press(await screen.findByRole("button", { name: "Seleccionar" }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 12" }));
+    expect(screen.getByRole("button", { name: "Colocar 1 en…" })).toBeDisabled();
+    expect(screen.getByText("Necesita conexión")).toBeTruthy();
   });
 
-  it("«Colocar» only shows when you can move one of the photos «Sin día»", async () => {
+  it("«Seleccionar» only shows when you can move one of the photos «Sin día»", async () => {
     // Un viajero solo recoloca las suyas, y ninguna de las tres sin ubicación lo es.
     serve(albumFixture(), "traveler");
     await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
     expect(await screen.findByText("Sin día · 3")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Colocar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Seleccionar" })).toBeNull();
   });
 
   it("«Añadir» opens the gallery and takes the chosen photos to «Elegir fotos»", async () => {
@@ -265,7 +255,7 @@ describe("AlbumScreen", () => {
     await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
     expect(await screen.findByText("Día 1 · 14 oct")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Añadir" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Colocar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Seleccionar" })).toBeNull();
   });
 
   it("«Solo gastos» can add photos", async () => {
@@ -304,6 +294,7 @@ describe("AlbumScreen", () => {
     });
     await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
     expect(await screen.findByText("No pudimos cargar las fotos.")).toBeTruthy();
+    expect(screen.queryByText("Aún no hay fotos")).toBeNull();
   });
 
   it("asks for every page of the album", async () => {

@@ -1,11 +1,23 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { Asset, getPermissionsAsync } from "expo-media-library";
 import { Dimensions } from "react-native";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../lib/testing";
 import { PhotoViewerScreen } from "./PhotoViewerScreen";
-import { albumFixture, photoId, renderApp, STOP_GION, TRIP_ID, tripFixture } from "./testing";
+import {
+  albumFixture,
+  photoFixture,
+  photoId,
+  renderApp,
+  STOP_FUSHIMI,
+  STOP_GION,
+  TRIP_ID,
+  tripFixture,
+  videoFixture,
+} from "./testing";
 
 jest.mock("../../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -31,13 +43,47 @@ beforeEach(async () => {
 
 const base = `/v1/viajes/${TRIP_ID}`;
 
-function serve(role: "organizer" | "traveler" | "spender" | "viewer" = "organizer") {
-  return installFakeApi({
+/** El álbum en memoria: mover y borrar cambian lo que devuelven las listas. */
+function serve(
+  role: "organizer" | "traveler" | "spender" | "viewer" = "organizer",
+  photos = albumFixture(),
+  videos: ReturnType<typeof videoFixture>[] = [],
+) {
+  const routes: Parameters<typeof installFakeApi>[0] = {
     [`GET ${base}`]: () => reply(200, tripFixture({ myRole: role })),
-    [`GET ${base}/fotos`]: () => reply(200, { photos: albumFixture(), nextCursor: null }),
-    [`DELETE ${base}/fotos/${photoId(3)}`]: () => reply(204),
-  });
+    [`GET ${base}/fotos`]: () => reply(200, { photos, nextCursor: null }),
+    [`GET ${base}/videos`]: () => reply(200, { videos, nextCursor: null }),
+  };
+  const lists = [
+    ["fotos", photos],
+    ["videos", videos],
+  ] as const;
+  for (const [path, list] of lists) {
+    for (const one of [...list]) {
+      const at = () => list.findIndex((other) => other.id === one.id);
+      routes[`DELETE ${base}/${path}/${one.id}`] = () => {
+        list.splice(at(), 1);
+        return reply(204);
+      };
+      routes[`PATCH ${base}/${path}/${one.id}`] = () => {
+        const moved = { ...one, dayNumber: 3, stopId: null };
+        (list as (typeof one)[]).splice(at(), 1, moved);
+        return reply(200, moved);
+      };
+    }
+  }
+  return installFakeApi(routes);
 }
+
+/** Cuatro fotos en Gion, a horas seguidas. */
+const four = () =>
+  [1, 2, 3, 4].map((n) =>
+    photoFixture({ id: photoId(n), takenAt: `2030-10-14T1${String(n)}:00`, mine: true }),
+  );
+
+const press = async (name: string) => {
+  await fireEvent.press(await screen.findByRole("button", { name }));
+};
 
 describe("PhotoViewerScreen", () => {
   it("offline, «Borrar» is disabled with its reason", async () => {
@@ -56,7 +102,7 @@ describe("PhotoViewerScreen", () => {
     await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(3)} />);
     expect(await screen.findByText("3 / 14 · Día 1")).toBeTruthy();
     expect(screen.getByText("Gion")).toBeTruthy();
-    expect(screen.getByText("Foto de Marta")).toBeTruthy();
+    expect(screen.getByText("Foto de Marta · 14 oct, 10:00")).toBeTruthy();
     expect(screen.getByTestId(`photo-image-${photoId(3)}`).props.source).toEqual({
       uri: `http://api.test${base}/fotos/${photoId(3)}/imagen`,
       headers: { Authorization: "Bearer access-1" },
@@ -94,13 +140,10 @@ describe("PhotoViewerScreen", () => {
   it("the organizer can delete anyone's photo", async () => {
     const calls = serve();
     await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(3)} />);
-    await fireEvent.press(await screen.findByRole("button", { name: "Borrar" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Borrar foto" }));
+    await press("Borrar");
+    await press("Borrar foto");
     await waitFor(() => {
       expect(calls.some((call) => call.key === `DELETE ${base}/fotos/${photoId(3)}`)).toBe(true);
-    });
-    await waitFor(() => {
-      expect(mockRouter.back).toHaveBeenCalled();
     });
   });
 
@@ -109,6 +152,8 @@ describe("PhotoViewerScreen", () => {
     await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(3)} />);
     expect(await screen.findByText("3 / 14 · Día 1")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Borrar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mover" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Guardar en el móvil" })).toBeTruthy();
     const pager = screen.getByTestId("photo-pager");
     await fireEvent(pager, "momentumScrollEnd", {
       nativeEvent: { contentOffset: { x: 0, y: 0 } },
@@ -122,5 +167,115 @@ describe("PhotoViewerScreen", () => {
     await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(3)} />);
     expect(await screen.findByText("3 / 14 · Día 1")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Borrar" })).toBeNull();
+  });
+
+  it("moving your photo to day 3, stop-less, sends PATCH and shows it on day 3", async () => {
+    const calls = serve("traveler", four());
+    await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(2)} />);
+    expect(await screen.findByText("2 / 4 · Día 1")).toBeTruthy();
+    await press("Mover");
+    expect(screen.getByText("Detectado por la fecha de la foto: día 1")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("radio", { name: "Día 3 · 16 oct" }));
+    await press("Mover aquí");
+    // La misma foto, ahora la última.
+    expect(await screen.findByText("4 / 4 · Día 3")).toBeTruthy();
+    expect(calls.find((call) => call.key === `PATCH ${base}/fotos/${photoId(2)}`)?.body).toEqual({
+      dayNumber: 3,
+      stopId: null,
+    });
+    expect(screen.queryByText("Mover a…")).toBeNull();
+  });
+
+  it("the sheet lists the stops of the day and «Sin parada»", async () => {
+    const calls = serve("organizer", four());
+    await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(2)} />);
+    await press("Mover");
+    expect(screen.getByRole("radio", { name: "Gion" })).toBeChecked();
+    await fireEvent.press(screen.getByRole("radio", { name: "Día 2 · 15 oct" }));
+    expect(screen.getByRole("radio", { name: "Sin parada" })).toBeChecked();
+    await fireEvent.press(screen.getByRole("radio", { name: "Fushimi Inari" }));
+    await press("Mover aquí");
+    await waitFor(() => {
+      expect(calls.find((call) => call.key.startsWith("PATCH"))?.body).toEqual({
+        dayNumber: 2,
+        stopId: STOP_FUSHIMI,
+      });
+    });
+  });
+
+  it("a video is one more of the album and moves with updateVideo", async () => {
+    const calls = serve("organizer", four(), [videoFixture({ dayNumber: 1, takenAt: null })]);
+    await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(900)} />);
+    expect(await screen.findByText("5 / 5 · Día 1")).toBeTruthy();
+    expect(screen.getByText("Vídeo de Ana")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ampliar" })).toBeNull();
+    await press("Mover");
+    await fireEvent.press(screen.getByRole("radio", { name: "Día 3 · 16 oct" }));
+    await press("Mover aquí");
+    await waitFor(() => {
+      expect(calls.some((call) => call.key === `PATCH ${base}/videos/${photoId(900)}`)).toBe(true);
+    });
+  });
+
+  it("deleting the 2nd of 4 leaves the viewer on the one that was 3rd", async () => {
+    serve("organizer", four());
+    await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(2)} />);
+    await press("Borrar");
+    await press("Borrar foto");
+    expect(await screen.findByText("2 / 3 · Día 1")).toBeTruthy();
+    expect(screen.getByText("Foto de Marta · 14 oct, 13:00")).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it("deleting the last one closes the viewer", async () => {
+    serve("organizer", four());
+    await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(4)} />);
+    await press("Borrar");
+    await press("Borrar foto");
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+  });
+
+  it("«Guardar en el móvil» downloads it and saves it", async () => {
+    serve("viewer", four());
+    await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(2)} />);
+    await press("Guardar en el móvil");
+    expect(await screen.findByText("Guardado en tu galería")).toBeTruthy();
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    expect(Asset.create).toHaveBeenCalledWith(`file:///cache/${photoId(2)}.jpg`);
+  });
+
+  it("«Guardar en el móvil» without permission says why and does not fail", async () => {
+    jest
+      .mocked(getPermissionsAsync)
+      .mockResolvedValueOnce({ granted: false, canAskAgain: false } as never);
+    serve("organizer", four());
+    await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(2)} />);
+    await press("Guardar en el móvil");
+    expect(await screen.findByText(/falta el permiso/)).toBeTruthy();
+    expect(screen.getByText("2 / 4 · Día 1")).toBeTruthy();
+  });
+
+  it("double tap zooms in and stops the swipe; «Reducir» undoes it", async () => {
+    serve("organizer", four());
+    await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(2)} />);
+    const pager = await screen.findByTestId("photo-pager");
+    expect(pager.props.scrollEnabled).toBe(true);
+    await act(() => {
+      fireGestureHandler(getByGestureTestId(`zoom-double-tap-${photoId(2)}`));
+    });
+    expect(screen.getByRole("button", { name: "Reducir" })).toBeTruthy();
+    expect(screen.getByTestId("photo-pager").props.scrollEnabled).toBe(false);
+    await press("Reducir");
+    expect(screen.getByTestId("photo-pager").props.scrollEnabled).toBe(true);
+  });
+
+  it("the button «Ampliar» does the same as the double tap", async () => {
+    serve("organizer", four());
+    await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(2)} />);
+    await press("Ampliar");
+    expect(screen.getByRole("button", { name: "Reducir" })).toBeTruthy();
+    expect(screen.getByTestId("photo-pager").props.scrollEnabled).toBe(false);
   });
 });

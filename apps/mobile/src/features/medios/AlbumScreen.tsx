@@ -6,7 +6,6 @@ import {
   hitSlopTo44,
   Icon,
   iconSize,
-  opacity,
   radius,
   spacing,
   typography,
@@ -16,28 +15,27 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError, QueryErrorCard } from "../../ui";
+import { QueryErrorCard } from "../../ui";
 import { useIsOnline } from "../sinconexion";
 import { formatDateRange, type Trip, TripBannerProvider, TripScreen, WithTrip } from "../viajes";
 import { type Album, buildAlbum } from "./album";
-import { PhotoSlot, PhotoThumb, shortDate } from "./parts";
+import { MediaGrid, MediaThumb } from "./MediaGrid";
+import { MoveSheet } from "./MoveSheet";
+import { shortDate } from "./parts";
 import { pickFromGallery, setPickedPhotos } from "./pickedPhotos";
 import { UploadsBanner } from "./queue/UploadsBanner";
 import { canEditPhoto, canUploadPhotos } from "./roles";
 import { VideoChip } from "./MediaTile";
-import { StopPicker } from "./StopPicker";
-import { videoPosterUri } from "./stopMedia";
-import { useByline, useMediaHeaders, useMediaViewer, videoItem } from "./tripMedia";
 import { photosKey } from "./usePhotos";
-import { type TripMedia, useMoveMedia, useTripMedia } from "./useTripMedia";
+import { type TripMedia, useTripMedia } from "./useTripMedia";
 
 /** Miniaturas por día; el título dice cuántas hay. */
 const DAY_TILES = 4;
 const UNPLACED_TILES = 3;
 
 /**
- * «Fotos del viaje» (boceto FotosViaje): las fotos y vídeos juntos, un grupo por día y «Sin día»
- * con «Colocar». Lo de un recuerdo «Solo tú» lleva su candado. «Solo ver» no añade. Cuántos
+ * «Fotos del viaje» (boceto FotosViaje): las fotos y vídeos juntos, un grupo por día (que abre su
+ * rejilla) y «Sin día» con «Seleccionar» para colocar varios a la vez. Lo de un recuerdo «Solo tú» lleva su candado. «Solo ver» no añade. Cuántos
  * viajeros las ven llega de la ruta: `medios` no conoce `grupo`.
  */
 export function AlbumScreen({
@@ -80,7 +78,6 @@ function Screen({ trip, travelerCount }: { trip: Trip; travelerCount: number | n
   const { t } = useTranslation();
   const router = useRouter();
   const { media, loaded, error, refetch } = useTripMedia(trip.id);
-  const viewer = useMediaViewer(trip.id);
   const add = async () => {
     const assets = await pickFromGallery();
     if (assets === null) return;
@@ -125,8 +122,8 @@ function Screen({ trip, travelerCount }: { trip: Trip; travelerCount: number | n
           />
         )}
         {media.length > 0 ? (
-          <AlbumView trip={trip} album={buildAlbum(media, trip)} onPlayVideo={viewer.open} />
-        ) : !loaded ? null : (
+          <AlbumView trip={trip} album={buildAlbum(media, trip)} />
+        ) : !loaded || error !== null ? null : (
           <View style={styles.empty}>
             <NativeText accessibilityRole="header" style={styles.emptyTitle}>
               {t("medios.album.emptyTitle")}
@@ -139,155 +136,129 @@ function Screen({ trip, travelerCount }: { trip: Trip; travelerCount: number | n
           </View>
         )}
       </TripScreen>
-      {viewer.element}
     </>
   );
 }
 
-function AlbumView({
-  trip,
-  album,
-  onPlayVideo,
-}: {
-  trip: Trip;
-  album: Album<TripMedia>;
-  onPlayVideo: ReturnType<typeof useMediaViewer>["open"];
-}) {
+function AlbumView({ trip, album }: { trip: Trip; album: Album<TripMedia> }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const headers = useMediaHeaders();
-  const byline = useByline();
-  const [placing, setPlacing] = useState(false);
+  // Lo marcado en «Sin día»; `null`, sin seleccionar.
+  const [selection, setSelection] = useState<ReadonlySet<string> | null>(null);
+  const [moving, setMoving] = useState(false);
   // Colocar necesita red.
   const online = useIsOnline();
   const numberOf = (one: TripMedia) => album.order.indexOf(one) + 1;
-  // La foto, en el visor del álbum; el vídeo, a pantalla completa aquí mismo.
+  // Fotos y vídeos, en el mismo visor.
   const open = (one: TripMedia) => {
-    if (one.kind === "photo") {
-      router.push(`/viajes/${trip.id}/fotos/${one.id}`);
-      return;
-    }
-    const stop = trip.days
-      .flatMap((day) => day.stops)
-      .find((candidate) => candidate.id === one.stopId);
-    onPlayVideo({
-      items: [
-        {
-          ...videoItem(
-            { ...one, tripId: trip.id, durationSeconds: one.durationSeconds ?? 0 },
-            headers,
-          ),
-          byline: byline("video", one.uploadedBy),
-        },
-      ],
-      start: 0,
-      title: stop?.place.name ?? "",
-      stopId: stop?.id ?? null,
-    });
+    router.push(`/viajes/${trip.id}/fotos/${one.id}`);
   };
   const placeable = album.unplaced.filter((one) => canEditPhoto(trip, one));
+  const chosen = placeable.filter((one) => selection?.has(one.id) === true);
+  const toggle = (one: TripMedia) => {
+    const next = new Set(selection);
+    if (!next.delete(one.id)) next.add(one.id);
+    setSelection(next);
+  };
   return (
     <>
-      {album.days.map((day) => (
-        <View key={day.dayNumber}>
-          {/* La rejilla del día todavía no existe: el título no se pulsa. */}
-          <View style={styles.dayHead}>
-            <NativeText accessibilityRole="header" style={styles.dayTitle}>
-              {t("medios.album.day", { day: day.dayNumber, date: shortDate(day.date) })}
-            </NativeText>
-            <View style={styles.seeAll}>
-              <NativeText style={styles.seeAllText}>
-                {t("medios.album.seeAll", { count: day.media.length })}
-              </NativeText>
-              <Icon name="chevron-right" size={iconSize.action} color={colors.accent} />
-            </View>
+      {album.days.map((day) => {
+        const title = t("medios.album.day", { day: day.dayNumber, date: shortDate(day.date) });
+        const seeAll = t("medios.album.seeAll", { count: day.media.length });
+        return (
+          <View key={day.dayNumber}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${title}, ${seeAll}`}
+              onPress={() => {
+                router.push(`/viajes/${trip.id}/fotos/dia/${String(day.dayNumber)}`);
+              }}
+              style={styles.dayHead}
+            >
+              <NativeText style={styles.dayTitle}>{title}</NativeText>
+              <View style={styles.seeAll}>
+                <NativeText style={styles.seeAllText}>{seeAll}</NativeText>
+                <Icon name="chevron-right" size={iconSize.action} color={colors.accent} />
+              </View>
+            </Pressable>
+            <Tiles
+              trip={trip}
+              media={day.media}
+              max={DAY_TILES}
+              numberOf={numberOf}
+              onOpen={open}
+              tileStyle={styles.dayTile}
+            />
           </View>
-          <Tiles
-            trip={trip}
-            media={day.media}
-            max={DAY_TILES}
-            numberOf={numberOf}
-            onOpen={open}
-            tileStyle={styles.dayTile}
-          />
-        </View>
-      ))}
-      {album.unplaced.length === 0 ? null : placing && placeable.length > 0 ? (
-        <PlacePanel
-          // Al colocar una, el panel sigue con la siguiente desde cero.
-          key={(placeable[0] as TripMedia).id}
-          trip={trip}
-          media={placeable[0] as TripMedia}
-          onCancel={() => {
-            setPlacing(false);
-          }}
-        />
-      ) : (
+        );
+      })}
+      {album.unplaced.length === 0 ? null : (
         <View style={styles.unplaced}>
-          <NativeText accessibilityRole="header" style={styles.unplacedTitle}>
-            {t("medios.album.unplaced", { count: album.unplaced.length })}
-          </NativeText>
-          <View style={styles.unplacedRow}>
-            <View style={styles.unplacedTiles}>
-              <Tiles
-                trip={trip}
-                media={album.unplaced}
-                max={UNPLACED_TILES}
-                more={album.unplaced.length - UNPLACED_TILES}
-                numberOf={numberOf}
-                onOpen={open}
-                tileStyle={styles.unplacedTile}
-              />
-            </View>
+          <View style={styles.unplacedHead}>
+            <NativeText accessibilityRole="header" style={styles.unplacedTitle}>
+              {t("medios.album.unplaced", { count: album.unplaced.length })}
+            </NativeText>
             {placeable.length === 0 ? null : (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t("medios.album.place")}
-                {...(online ? {} : { accessibilityHint: t("sinconexion.needsNetwork") })}
-                accessibilityState={{ disabled: !online }}
-                disabled={!online}
+                accessibilityLabel={t(
+                  selection === null ? "medios.album.select" : "medios.album.cancelSelect",
+                )}
                 onPress={() => {
-                  setPlacing(true);
+                  setSelection(selection === null ? new Set() : null);
                 }}
                 hitSlop={hitSlopTo44(controlHeight.min)}
-                style={[styles.placeButton, !online && styles.placeDisabled]}
+                style={styles.placeButton}
               >
-                <NativeText style={styles.placeText}>{t("medios.album.place")}</NativeText>
+                <NativeText style={styles.placeText}>
+                  {t(selection === null ? "medios.album.select" : "medios.album.cancelSelect")}
+                </NativeText>
               </Pressable>
             )}
           </View>
+          {selection === null || placeable.length === 0 ? (
+            <Tiles
+              trip={trip}
+              media={album.unplaced}
+              max={UNPLACED_TILES}
+              more={album.unplaced.length - UNPLACED_TILES}
+              numberOf={numberOf}
+              onOpen={open}
+              tileStyle={styles.unplacedTile}
+            />
+          ) : (
+            <>
+              <MediaGrid
+                trip={trip}
+                media={album.unplaced}
+                numberOf={numberOf}
+                onPress={toggle}
+                selected={selection}
+                selectable={(one) => canEditPhoto(trip, one)}
+              />
+              <Button
+                label={t("medios.album.placeCount", { count: chosen.length })}
+                disabled={!online || chosen.length === 0}
+                {...(online ? {} : { disabledReason: t("sinconexion.needsNetwork") })}
+                onPress={() => {
+                  setMoving(true);
+                }}
+              />
+            </>
+          )}
         </View>
       )}
+      {moving ? (
+        <MoveSheet
+          tripId={trip.id}
+          media={chosen}
+          onDone={(moved) => {
+            setMoving(false);
+            if (moved) setSelection(null);
+          }}
+        />
+      ) : null}
     </>
-  );
-}
-
-/** La miniatura de una foto o la portada de un vídeo. */
-function MediaThumb({
-  trip,
-  media,
-  style,
-  children,
-}: {
-  trip: Trip;
-  media: TripMedia;
-  style: object;
-  children?: React.ReactNode;
-}) {
-  const headers = useMediaHeaders();
-  return media.kind === "photo" ? (
-    <PhotoThumb tripId={trip.id} photoId={media.id} style={style}>
-      {children}
-    </PhotoThumb>
-  ) : (
-    <PhotoSlot
-      id={media.id}
-      source={{ uri: videoPosterUri(trip.id, media.id), headers }}
-      testID={`video-thumb-${media.id}`}
-      style={style}
-    >
-      {children}
-    </PhotoSlot>
   );
 }
 
@@ -359,72 +330,6 @@ function Tiles({
   );
 }
 
-/**
- * «Colocar» una foto o un vídeo sin día: cualquier día del viaje y, si quieres, una de sus paradas. Al
- * guardarla pasa a su día y el panel sigue con la siguiente.
- */
-function PlacePanel({
-  trip,
-  media,
-  onCancel,
-}: {
-  trip: Trip;
-  media: TripMedia;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation();
-  const move = useMoveMedia(trip.id);
-  const [day, setDay] = useState<number | null>(null);
-  const [stopId, setStopId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const save = async () => {
-    if (day === null) return;
-    setBusy(true);
-    setFailed(false);
-    const result = await move(media, { dayNumber: day, stopId });
-    setBusy(false);
-    if (result.ok) {
-      setDay(null);
-      setStopId(null);
-    } else {
-      setFailed(true);
-    }
-  };
-  return (
-    <View style={styles.panel}>
-      <View style={styles.panelHead}>
-        <MediaThumb trip={trip} media={media} style={styles.panelThumb} />
-        <View style={styles.panelText}>
-          <NativeText accessibilityRole="header" style={styles.unplacedTitle}>
-            {t(media.kind === "video" ? "medios.place.titleVideo" : "medios.place.title")}
-          </NativeText>
-          <NativeText style={styles.count}>{t("medios.place.hint")}</NativeText>
-        </View>
-      </View>
-      <StopPicker
-        trip={trip}
-        day={day}
-        stopId={stopId}
-        onChange={(nextDay, nextStop) => {
-          setDay(nextDay);
-          setStopId(nextStop);
-        }}
-      />
-      {failed ? <FieldError message={t("medios.place.error")} /> : null}
-      <Button
-        label={t("medios.place.save")}
-        disabled={day === null}
-        loading={busy}
-        onPress={() => {
-          void save();
-        }}
-      />
-      <Button label={t("medios.place.cancel")} variant="text" onPress={onCancel} />
-    </View>
-  );
-}
-
 /** Cubre su contenedor (como `StyleSheet.absoluteFill`). */
 const FILL = { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } as const;
 const PRIVATE_ICON = 11;
@@ -482,10 +387,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warningLight,
   },
   unplacedTitle: { ...typography.label, color: colors.warning },
-  count: { ...typography.captionSmall, color: colors.textSecondary },
-  unplacedRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  unplacedTiles: { flex: 1 },
-  placeDisabled: { opacity: opacity.disabled },
+  unplacedHead: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
   placeButton: {
     minHeight: controlHeight.min,
     justifyContent: "center",
@@ -496,18 +403,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   placeText: { ...typography.labelSmall, color: colors.warning },
-  panel: {
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.sm,
-    borderWidth: borderWidth.strong,
-    borderColor: colors.warning,
-    backgroundColor: colors.white,
-  },
-  panelHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  panelThumb: { width: 60, minHeight: 60, borderRadius: spacing.sm2 },
-  panelText: { flex: 1, gap: spacing.xxs },
   empty: { gap: spacing.md, paddingVertical: spacing.lg },
   emptyTitle: { ...typography.headline, color: colors.text },
   emptyBody: { ...typography.secondary, color: colors.textBody },

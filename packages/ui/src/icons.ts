@@ -174,6 +174,15 @@ export const icons = {
     { type: "path", d: "M4 18l5-5 4 4 3-3 4 4" },
   ],
   close: [{ type: "path", d: "M6 6l12 12M18 6L6 18" }],
+  // «Ampliar» del visor y «Mover» de las fotos y vídeos (bocetos VisorAcciones y FotosDia).
+  "zoom-in": [
+    { type: "circle", cx: 11, cy: 11, r: 6.5 },
+    { type: "path", d: "M16 16l4.5 4.5M11 8.5v5M8.5 11h5" },
+  ],
+  "folder-move": [
+    { type: "path", d: "M3 7h6l2 2h10v10H3z" },
+    { type: "path", d: "M9 14h6M13 11.5l2.5 2.5-2.5 2.5" },
+  ],
   // Triángulo de reproducir (vídeos de los planes); se pinta relleno con `fill`.
   play: [{ type: "path", d: "M8 5l11 7-11 7z" }],
   // «Sin conexión» de Sin resultados (boceto): una nube tachada.

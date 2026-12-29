@@ -498,6 +498,24 @@
     "sesion": true
   },
   {
+    "id": "FotosDia",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/dia/2?seleccionar=1",
+    "boceto": "FotosDia.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "VisorAcciones",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/f3000000-0000-4000-8000-000000000003",
+    "boceto": "VisorAcciones.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "VisorAccionesB",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/f3000000-0000-4000-8000-000000000003?mover=1",
+    "boceto": "VisorAccionesB.dc.html",
+    "sesion": true
+  },
+  {
     "id": "ColaSubidas",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/subidas",
     "boceto": "ColaSubidas.dc.html",

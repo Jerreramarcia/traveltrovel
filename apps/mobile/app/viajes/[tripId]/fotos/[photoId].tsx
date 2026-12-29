@@ -3,10 +3,14 @@ import { PhotoViewerScreen } from "../../../../src/features/medios";
 import { PrivateScreen } from "../../../../src/features/perfil";
 
 export default function Route() {
-  const { tripId, photoId } = useLocalSearchParams<{ tripId: string; photoId: string }>();
+  const { tripId, photoId, mover } = useLocalSearchParams<{
+    tripId: string;
+    photoId: string;
+    mover?: string;
+  }>();
   return (
     <PrivateScreen>
-      <PhotoViewerScreen tripId={tripId} photoId={photoId} />
+      <PhotoViewerScreen tripId={tripId} photoId={photoId} moving={mover === "1"} />
     </PrivateScreen>
   );
 }

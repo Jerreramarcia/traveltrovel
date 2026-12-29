@@ -4,6 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { useToast } from "../../lib/toast";
 import { useGoBack } from "../../navigation/useGoBack";
 import { Checkbox, FieldError } from "../../ui";
 import { NeedsNetwork, useIsOnline } from "../sinconexion";
@@ -24,6 +25,7 @@ import { type PickedVideo, pickVideo } from "./pickVideo";
 import type { NewUpload } from "./queue/uploadQueue";
 import { useUploadsProfileId } from "./queue/useUploads";
 import { prepareVideoUpload } from "./stopMedia";
+import { saveToLibrary } from "./saveToLibrary";
 import { StopPicker } from "./StopPicker";
 import {
   enqueuePrepared,
@@ -100,6 +102,7 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
     const assets = peekPickedPhotos(trip.id);
     return assets.length === 0 ? null : { kind: "photos", photos: assets.map(pickedPhoto) };
   });
+  const toast = useToast();
   const [chosen, setChosen] = useState<Placement | null>(null);
   const [changing, setChanging] = useState(false);
   const [note, setNote] = useState("");
@@ -152,6 +155,17 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
     if (assets !== null) choose({ kind: "photos", photos: assets.map(pickedPhoto) });
   };
 
+  // La foto hecha aquí se queda también en el carrete; si no se puede, el recuerdo sigue.
+  const keepInLibrary = async (uri: string) => {
+    try {
+      if ((await saveToLibrary(uri)) === "denied") {
+        toast.show({ message: t("medios.viewer.saveDenied") });
+      }
+    } catch {
+      toast.show({ message: t("medios.viewer.saveError") });
+    }
+  };
+
   const fromCamera = async () => {
     setError(null);
     let asset: ImagePicker.ImagePickerAsset | undefined;
@@ -168,6 +182,7 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
       return;
     }
     if (asset === undefined) return;
+    void keepInLibrary(asset.uri);
     const photo = pickedPhoto(asset);
     // Recién hecha: si la cámara no dice cuándo ni dónde, es ahora y aquí.
     if (photo.takenAt === null) {

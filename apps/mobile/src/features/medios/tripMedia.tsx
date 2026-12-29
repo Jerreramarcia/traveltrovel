@@ -25,7 +25,7 @@ export function useMediaHeaders(): Headers {
 }
 
 /** Una foto del viaje para el carrusel y el visor. */
-export function photoItem(photo: Photo, headers: Headers): ViewerMedia {
+export function photoItem(photo: Pick<Photo, "id" | "tripId">, headers: Headers): ViewerMedia {
   const source = { uri: photoUri(photo.tripId, photo.id, "image"), headers };
   return { id: photo.id, kind: "photo", source, image: source };
 }

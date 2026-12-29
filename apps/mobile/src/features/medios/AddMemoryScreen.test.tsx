@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
+import { Asset, getPermissionsAsync } from "expo-media-library";
 import * as Location from "expo-location";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
@@ -200,6 +201,24 @@ describe("AddMemoryScreen", () => {
     });
     expect((await queued()).map((target) => target.kind)).toEqual(["memory", "tripPhoto"]);
     expect(prepare.mock.calls[0]?.[1].asset.uri).toBe("file:///a.jpg");
+    // La foto de la cámara se queda también en el carrete.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    expect(Asset.create).toHaveBeenCalledWith("file:///a.jpg");
+  });
+
+  it("without gallery permission the camera photo is still used, and it says so", async () => {
+    serve();
+    permission.mockResolvedValue({ granted: true } as never);
+    camera.mockResolvedValue({ canceled: false, assets: [asset] });
+    jest
+      .mocked(getPermissionsAsync)
+      .mockResolvedValueOnce({ granted: false, canAskAgain: false } as never);
+    await open();
+    await fireEvent.press(screen.getByRole("button", { name: "Hacer foto" }));
+    expect(await screen.findByText(/falta el permiso/)).toBeTruthy();
+    await waitFor(() => {
+      expect(save()).toBeEnabled();
+    });
   });
 
   it("says so when the camera permission is denied", async () => {

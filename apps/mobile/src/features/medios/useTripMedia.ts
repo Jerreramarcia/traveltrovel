@@ -13,7 +13,8 @@ import {
 } from "./api";
 import { photosKey, usePhotos, videosKey, videosPage } from "./usePhotos";
 
-// La colección única de fotos y vídeos de un viaje: el álbum, el visor y el diario hablan de ella.
+// La colección única de fotos y vídeos de un viaje: la pintan el álbum, la rejilla del día y el
+// visor; el diario solo usa su forma, `TripMedia`.
 
 /** Una foto o un vídeo del viaje. */
 export type TripMedia = {
@@ -144,6 +145,25 @@ export function useDeleteMedia(tripId: string) {
       const gone = result.ok || result.status === 404;
       if (gone) void queryClient.invalidateQueries({ queryKey: photosKey(tripId) });
       return gone;
+    },
+    [queryClient, tripId],
+  );
+}
+
+/** Mueve varios, de uno en uno, y recarga el álbum una vez. Devuelve los que no se pudieron. */
+export function useMoveManyMedia(tripId: string) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (targets: readonly Target[], placement: PhotoPlacement) => {
+      const failed: Target[] = [];
+      for (const target of targets) {
+        const update = target.kind === "photo" ? updatePhoto : updateVideo;
+        if (!(await update(tripId, target.id, placement)).ok) failed.push(target);
+      }
+      if (failed.length < targets.length) {
+        await queryClient.invalidateQueries({ queryKey: photosKey(tripId) });
+      }
+      return failed;
     },
     [queryClient, tripId],
   );

@@ -1271,23 +1271,25 @@
       "video": "Vídeo {{n}}",
       "private": "Solo tú",
       "unplaced": "Sin día · {{count}}",
-      "place": "Colocar",
       "emptyTitle": "Aún no hay fotos",
       "emptyBody": "Añade las fotos del viaje: las colocamos por día y lugar para todo el grupo.",
       "emptyBodyViewer": "Cuando el grupo añada fotos, las verás aquí por día y lugar.",
-      "error": "No pudimos cargar las fotos."
+      "error": "No pudimos cargar las fotos.",
+      "select": "Seleccionar",
+      "cancelSelect": "Cancelar",
+      "placeCount": "Colocar {{count}} en…",
+      "backLabel": "Fotos del viaje"
     },
     "place": {
-      "title": "Colocar foto",
-      "hint": "Elige el día y, si quieres, una de sus paradas.",
       "day": "Día",
       "stop": "Parada",
       "noStop": "Sin parada",
       "dayOption": "Día {{day}} · {{date}}",
-      "save": "Guardar",
-      "cancel": "Cancelar",
-      "error": "No pudimos colocarlo. Inténtalo de nuevo.",
-      "titleVideo": "Colocar vídeo"
+      "moveTitle": "Mover a…",
+      "moveHere": "Mover aquí",
+      "close": "Cerrar",
+      "detected": "Detectado por la fecha de la foto: día {{day}}",
+      "error": "No pudimos moverlo. Inténtalo de nuevo."
     },
     "pick": {
       "title": "Elegir fotos",
@@ -1366,7 +1368,18 @@
       "goneBody": "Puede que alguien la haya borrado.",
       "toAlbum": "Ver las fotos",
       "videoBy": "Vídeo de {{name}}",
-      "videoByGone": "Vídeo de alguien que ya no está"
+      "videoByGone": "Vídeo de alguien que ya no está",
+      "move": "Mover",
+      "save": "Guardar en el móvil",
+      "zoomIn": "Ampliar",
+      "zoomOut": "Reducir",
+      "pinchHint": "Pellizca para ampliar",
+      "deleteTitleVideo": "¿Borrar este vídeo?",
+      "deleteConfirmVideo": "Borrar vídeo",
+      "deleteErrorVideo": "No pudimos borrar el vídeo. Inténtalo de nuevo.",
+      "saved": "Guardado en tu galería",
+      "saveDenied": "No se guardó en tu galería: falta el permiso. Actívalo en los ajustes del móvil.",
+      "saveError": "No se pudo guardar en la galería del móvil."
     },
     "media": {
       "photo": "Foto",
@@ -1447,6 +1460,21 @@
         "failed": "No se pudo subir.",
         "memoryFailed": "Su recuerdo no se pudo subir"
       }
+    },
+    "grid": {
+      "count_one": "{{count}} elemento",
+      "count_other": "{{count}} elementos",
+      "selected_one": "{{count}} seleccionada de {{total}}",
+      "selected_other": "{{count}} seleccionadas de {{total}}",
+      "move": "Mover {{count}}",
+      "delete": "Borrar {{count}}",
+      "deleteTitle_one": "¿Borrar {{count}} elemento?",
+      "deleteTitle_other": "¿Borrar {{count}} elementos?",
+      "deleteBody": "Se quitan del álbum para todo el grupo.",
+      "deleteConfirm": "Borrar",
+      "cancel": "Cancelar",
+      "deleteError": "No se pudieron borrar todos. Inténtalo de nuevo.",
+      "empty": "Este día no tiene fotos."
     }
   },
   "sinconexion": {

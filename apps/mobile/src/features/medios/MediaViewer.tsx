@@ -11,9 +11,11 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import type { ImageSource, MediaItem } from "./MediaTile";
 import { PhotoSlot } from "./parts";
 import { VideoPlayer } from "./VideoPlayer";
+import { Zoomable } from "./Zoomable";
 
 /** Fondo del visor (boceto VisorFoto). */
 const VIEWER_BACKGROUND = "#0B1714";
@@ -50,15 +52,23 @@ export type MediaViewerProps = {
   onIndexChange?: (index: number) => void;
   /** Sustituye la fila de abajo («Ver el lugar»), por ejemplo por la confirmación de borrar. */
   footer?: ReactNode;
+  /** El medio visible, si lo lleva quien lo pinta: se le sigue aunque cambie de sitio. */
+  currentId?: string;
+  /**
+   * Las acciones del medio (boceto VisorAcciones): ocupan la fila de abajo, sin puntos, y
+   * «Ver el lugar» pasa a ser el nombre de la parada.
+   */
+  actions?: ReactNode;
   /** Identificadores de las pruebas del visor y de cada foto (`${photoTestID}-${id}`). */
   pagerTestID?: string;
   photoTestID?: string;
 };
 
 /**
- * Visor a pantalla completa de fotos y vídeos (boceto VisorFoto): se desliza de uno a otro, con la
- * posición, la parada, el autor y «Ver el lugar». Sirve a los medios de un plan; los vídeos se
- * reproducen en su sitio. «Denunciar foto» y «Compartir» del boceto son de otra fase.
+ * Visor a pantalla completa de fotos y vídeos (bocetos VisorFoto y VisorAcciones): se desliza de uno
+ * a otro, con la posición, la parada, el autor y «Ver el lugar». Sirve al álbum y a los medios de un
+ * plan; los vídeos se reproducen en su sitio y las fotos se amplían (pellizco, doble toque o
+ * «Ampliar»). «Denunciar foto» y «Compartir» del boceto son de otra fase.
  */
 export function MediaViewer({
   media,
@@ -71,29 +81,40 @@ export function MediaViewer({
   topAction,
   onIndexChange,
   footer,
+  currentId,
+  actions,
   pagerTestID = "media-pager",
   photoTestID = "viewer-photo",
 }: MediaViewerProps) {
   const { t } = useTranslation();
   const [width, setWidth] = useState(useWindowDimensions().width);
-  const [index, setIndex] = useState(start);
+  const [internal, setInternal] = useState(start);
+  const found = currentId === undefined ? -1 : media.findIndex((item) => item.id === currentId);
+  const index = found === -1 ? internal : found;
+  // El medio ampliado; al pasar a otro, deja de estarlo.
+  const [zoomedId, setZoomedId] = useState<string | null>(null);
   // Alto del visor: cada medio ocupa todo el alto (en web la celda no lo hereda sola).
   const [height, setHeight] = useState(0);
   const list = useRef<FlatList<ViewerMedia>>(null);
   const last = Math.max(0, media.length - 1);
   const shown = Math.min(index, last);
   const heading = title(shown);
+  const current = media[shown];
+  const photo = current?.kind === "photo";
+  const zoomed = photo && zoomedId === current.id;
 
   // El ancho real llega con `onLayout` y puede no ser el de la ventana: se vuelve al medio que se
   // abrió (o al que se ve) con el ancho medido, sin animación.
   useEffect(() => {
     list.current?.scrollToOffset({ offset: width * shown, animated: false });
-    // Solo al cambiar el ancho: al deslizar, el propio scroll ya está en su sitio.
-  }, [width]);
+    // Al cambiar el ancho, o si el medio visible cambia de sitio (se movió o se borró otro); al
+    // deslizar, el propio scroll ya está en su sitio.
+  }, [width, shown]);
 
   const onScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.max(0, Math.min(last, Math.round(event.nativeEvent.contentOffset.x / width)));
-    setIndex(next);
+    setInternal(next);
+    if (next !== shown) setZoomedId(null);
     onIndexChange?.(next);
   };
 
@@ -101,7 +122,8 @@ export function MediaViewer({
   const dots = Array.from({ length: Math.min(DOTS, media.length) }, (_, i) => firstDot + i);
 
   return (
-    <View style={styles.screen}>
+    // En un `Modal` de Android los gestos necesitan su propia raíz.
+    <GestureHandlerRootView style={styles.screen}>
       <View style={styles.top}>
         <Pressable
           accessibilityRole="button"
@@ -112,6 +134,18 @@ export function MediaViewer({
           <Icon name="close" size={iconSize.back} color={colors.white} />
         </Pressable>
         <NativeText style={styles.position}>{position(shown)}</NativeText>
+        {photo ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(zoomed ? "medios.viewer.zoomOut" : "medios.viewer.zoomIn")}
+            onPress={() => {
+              setZoomedId(zoomed ? null : current.id);
+            }}
+            style={styles.round}
+          >
+            <Icon name="zoom-in" size={iconSize.back} color={colors.white} />
+          </Pressable>
+        ) : null}
         {topAction}
       </View>
       <FlatList
@@ -121,6 +155,7 @@ export function MediaViewer({
         keyExtractor={(item) => item.id}
         horizontal
         pagingEnabled
+        scrollEnabled={!zoomed}
         showsHorizontalScrollIndicator={false}
         initialScrollIndex={start}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
@@ -145,31 +180,58 @@ export function MediaViewer({
                 style={styles.slide}
               />
             ) : (
-              <PhotoSlot
+              <Zoomable
                 id={item.id}
-                source={item.image}
-                testID={`${photoTestID}-${item.id}`}
-                fit="contain"
-                style={styles.slide}
-              />
+                zoomed={zoomedId === item.id}
+                onZoomedChange={(next) => {
+                  setZoomedId(next ? item.id : null);
+                }}
+              >
+                <PhotoSlot
+                  id={item.id}
+                  source={item.image}
+                  testID={`${photoTestID}-${item.id}`}
+                  fit="contain"
+                  style={styles.slide}
+                />
+              </Zoomable>
             )}
           </View>
         )}
       />
       <View style={styles.info}>
-        {heading === undefined ? null : (
+        {heading === undefined ? null : actions !== undefined && onViewPlace !== undefined ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("medios.viewer.viewPlace")}
+            onPress={() => {
+              onViewPlace(shown);
+            }}
+            style={styles.titleLink}
+          >
+            <NativeText style={styles.title}>{heading}</NativeText>
+            <Icon name="chevron-right" size={iconSize.text} color={colors.white} />
+          </Pressable>
+        ) : (
           <NativeText accessibilityRole="header" style={styles.title}>
             {heading}
           </NativeText>
         )}
-        <NativeText style={styles.author}>{byline(shown)}</NativeText>
-        <View style={styles.dots}>
-          {dots.map((dot) => (
-            <View key={dot} style={[styles.dot, dot === shown && styles.dotActive]} />
-          ))}
+        <View style={styles.authorRow}>
+          <NativeText style={styles.author}>{byline(shown)}</NativeText>
+          {actions !== undefined && photo ? (
+            <NativeText style={styles.hint}>{t("medios.viewer.pinchHint")}</NativeText>
+          ) : null}
         </View>
+        {actions !== undefined ? null : (
+          <View style={styles.dots}>
+            {dots.map((dot) => (
+              <View key={dot} style={[styles.dot, dot === shown && styles.dotActive]} />
+            ))}
+          </View>
+        )}
       </View>
-      {footer ?? (
+      {footer ?? actions ?? (
         <View style={styles.bottom}>
           {onViewPlace === undefined || heading === undefined ? null : (
             <Pressable
@@ -186,7 +248,7 @@ export function MediaViewer({
           )}
         </View>
       )}
-    </View>
+    </GestureHandlerRootView>
   );
 }
 
@@ -213,7 +275,20 @@ const styles = StyleSheet.create({
   slide: { flex: 1 },
   info: { gap: spacing.xs, paddingHorizontal: spacing.lg3, paddingTop: spacing.lg3 },
   title: { ...typography.headline, color: colors.white },
-  author: { ...typography.bodySmall, color: colors.onDarkMuted, marginBottom: spacing.sm },
+  titleLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs2,
+    minHeight: controlHeight.min,
+  },
+  authorRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  author: { ...typography.bodySmall, color: colors.onDarkMuted, flexShrink: 1 },
+  hint: { ...typography.captionSmall, color: colors.onDarkMuted },
   dots: { flexDirection: "row", justifyContent: "center", gap: spacing.xs2 },
   dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: DOT_SIZE / 2, backgroundColor: DOT_DIM },
   dotActive: { width: DOT_ACTIVE_WIDTH, backgroundColor: colors.white },
