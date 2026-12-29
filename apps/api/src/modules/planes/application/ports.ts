@@ -101,6 +101,8 @@ export type StopToCopy = {
   startTime: string;
   durationMinutes: number;
   notes: string;
+  /** «Cómo llegar a la siguiente», si el autor lo escribió. */
+  travelNote: string | null;
   /** De dónde sale: el plan, su versión y la parada. */
   source: { planId: string; version: number; stopId: string };
 };

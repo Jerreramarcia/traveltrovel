@@ -100,7 +100,8 @@ export type TripStopInput = {
   lng: number;
   startTime: string | null;
   durationMinutes: number | null;
-  travelToNext: TravelToNext | null;
+  /** La nota no es del viaje: la escribe el autor en el plan. */
+  travelToNext: Omit<TravelToNext, "note"> | null;
   /** En euros. */
   estimatedCost: number | null;
 };
@@ -108,10 +109,13 @@ export type TripStopInput = {
 const clampDuration = (minutes: number | null): number | null =>
   minutes === null ? null : Math.min(300, Math.max(10, Math.round(minutes)));
 
-const clampTravel = (travel: TravelToNext | null): TravelToNext | null =>
+const clampTravel = (
+  travel: TripStopInput["travelToNext"],
+  note: string | null,
+): TravelToNext | null =>
   travel === null
     ? null
-    : { mode: travel.mode, minutes: Math.min(120, Math.max(1, Math.round(travel.minutes))) };
+    : { mode: travel.mode, minutes: Math.min(120, Math.max(1, Math.round(travel.minutes))), note };
 
 /**
  * Los días del plan a partir de las paradas del viaje: solo los días con paradas, seguidos desde el
@@ -151,7 +155,7 @@ export function itineraryFromTrip(
           isHiddenGem: kept?.isHiddenGem ?? false,
           whatToDo: kept?.whatToDo ?? "",
           tip: kept?.tip ?? null,
-          travelToNext: clampTravel(s.travelToNext),
+          travelToNext: clampTravel(s.travelToNext, kept?.travelToNext?.note ?? null),
           sources: kept?.sources ?? [],
           originStopId: kept?.originStopId ?? null,
         };

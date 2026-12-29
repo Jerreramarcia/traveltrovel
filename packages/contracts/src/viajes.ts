@@ -24,6 +24,8 @@ export const StopSchema = z
     place: PlaceSchema,
     ...StopFieldsSchema.shape,
     travelFromPrevious: z.union([TravelSchema, z.null()]),
+    // «Cómo llegar a la siguiente»: solo de salida, lo escribe usar un plan.
+    travelNote: z.string().max(200).nullable(),
     // Parada copiada de un plan (solo lectura).
     sourcePlan: z
       .object({ planId: z.uuid(), version: z.number().int().min(1), stopId: z.uuid() })

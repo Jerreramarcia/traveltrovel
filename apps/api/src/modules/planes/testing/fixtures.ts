@@ -26,7 +26,7 @@ export function newStop(overrides: Partial<PlanStop> = {}): PlanStop {
     isHiddenGem: false,
     whatToDo: "Empieza por el claustro, dos pisos de piedra labrada.",
     tip: "Cierra los lunes.",
-    travelToNext: { mode: "a pie", minutes: 5 },
+    travelToNext: { mode: "a pie", minutes: 5, note: "Por la ribera" },
     sources: ["https://pt.wikipedia.org/wiki/Mosteiro_dos_Jer%C3%B3nimos"],
     ...overrides,
   };

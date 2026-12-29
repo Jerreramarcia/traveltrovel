@@ -116,6 +116,8 @@ export const planStops = planes.table(
     tip: text("tip"),
     // `{ mode, minutes }` o `null`.
     travelToNext: jsonb("travel_to_next"),
+    // «Cómo llegar a la siguiente», del autor.
+    travelNote: text("travel_note"),
     // Se guardan para comprobar el plan; nunca salen en las respuestas públicas.
     sources: jsonb("sources").$type<string[]>().notNull(),
     // Linaje: el id que tuvo la parada al crearse, el mismo en todas las versiones del plan. Las

@@ -256,3 +256,27 @@ describe("fase 6a: origen en el plan", () => {
     ).toBe(false);
   });
 });
+
+describe("fase 6c: `travelNote`", () => {
+  const full = {
+    id: "8f14e45f-ceea-4e67-a1b4-0d7b7f0c3a11",
+    dayNumber: 1,
+    position: 0,
+    place,
+    startTime: null,
+    durationMinutes: null,
+    estimatedCost: null,
+    notes: null,
+    travelFromPrevious: null,
+    sourcePlan: null,
+  };
+  it("StopSchema lo exige", () => {
+    expect(StopSchema.safeParse(full).success).toBe(false);
+    expect(StopSchema.safeParse({ ...full, travelNote: null }).success).toBe(true);
+    expect(StopSchema.safeParse({ ...full, travelNote: "x".repeat(201) }).success).toBe(false);
+  });
+  it("las entradas de parada no lo aceptan", () => {
+    expect(StopCreateSchema.parse({ ...stop, travelNote: "x" })).not.toHaveProperty("travelNote");
+    expect(StopPatchSchema.parse({ travelNote: "x" })).not.toHaveProperty("travelNote");
+  });
+});

@@ -37,6 +37,7 @@ function stop(
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    travelNote: null,
     sourcePlan: null,
   };
 }
@@ -97,6 +98,7 @@ export function photoFixture(overrides: Partial<Photo> = {}): Photo {
     height: 1536,
     uploadedBy: { name: "Marta" },
     mine: false,
+    private: false,
     createdAt: "2030-10-20T10:00:00.000Z",
     ...overrides,
   };
@@ -137,6 +139,7 @@ export function videoFixture(overrides: Partial<TripVideo> = {}): TripVideo {
     height: 720,
     uploadedBy: { name: "Ana" },
     mine: false,
+    private: false,
     createdAt: "2030-10-20T10:00:00.000Z",
     ...overrides,
   };

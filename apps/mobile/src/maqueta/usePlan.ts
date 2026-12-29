@@ -65,6 +65,7 @@ export function registerUsePlan(deps: UsePlanDeps) {
                   estimatedCost: null,
                   notes: stop.whatToDo,
                   travelFromPrevious: null,
+                  travelNote: stop.travelToNext?.note ?? null,
                   sourcePlan: { planId: plan.id, version: plan.version, stopId: stop.id },
                 })),
               ],

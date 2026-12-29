@@ -50,6 +50,7 @@ const copyOf = (planId: string, version: number, stop: PlanStop): StopToCopy => 
   startTime: stop.time,
   durationMinutes: stop.durationMinutes,
   notes: notesOf(stop),
+  travelNote: stop.travelToNext?.note || null,
   // El linaje, no el id de esta versión: así el viaje sigue encontrando las fotos y el consejo de
   // la parada cuando se aprueba una versión nueva del plan.
   source: { planId, version, stopId: lineageOf(stop) },

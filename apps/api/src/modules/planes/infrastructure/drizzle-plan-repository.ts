@@ -65,7 +65,10 @@ const toStop = (row: StopRow): PlanStop => ({
   isHiddenGem: row.isHiddenGem,
   whatToDo: row.whatToDo,
   tip: row.tip,
-  travelToNext: row.travelToNext as TravelToNext | null,
+  travelToNext:
+    row.travelToNext === null
+      ? null
+      : { ...(row.travelToNext as Omit<TravelToNext, "note">), note: row.travelNote },
   sources: row.sources,
   originStopId: row.originStopId ?? row.id,
 });
@@ -107,13 +110,23 @@ const draftRow = (d: Draft) => ({
   updatedAt: d.updatedAt,
 });
 
+/** Los borradores guardados antes de la fase 6c no llevan `note` en sus tramos. */
+const draftDays = (days: DraftDay[]): DraftDay[] =>
+  days.map((day) => ({
+    ...day,
+    stops: day.stops.map((s) => ({
+      ...s,
+      travelToNext: s.travelToNext && { ...s.travelToNext, note: s.travelToNext.note ?? null },
+    })),
+  }));
+
 const toDraft = (row: DraftRow): Draft => ({
   planId: row.planId,
   version: row.version,
   step: row.step,
   peopleConfirmed: row.peopleConfirmed,
   details: row.details as DraftDetails,
-  itinerary: row.itinerary as DraftDay[],
+  itinerary: draftDays(row.itinerary as DraftDay[]),
   selection: row.selection as DraftSelection[],
   city: row.city,
   country: row.country,
@@ -142,6 +155,12 @@ export class DrizzlePlanRepository implements PlanRepository {
     const stops = itinerary.flatMap((d) =>
       d.stops.map((s, position) => ({
         ...s,
+        // La nota va en su columna; el JSON guarda solo el modo y los minutos.
+        travelToNext: s.travelToNext && {
+          mode: s.travelToNext.mode,
+          minutes: s.travelToNext.minutes,
+        },
+        travelNote: s.travelToNext?.note ?? null,
         originStopId: lineageOf(s),
         planId: v.planId,
         version: v.version,

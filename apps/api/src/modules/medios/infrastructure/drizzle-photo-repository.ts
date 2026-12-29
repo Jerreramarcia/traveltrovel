@@ -1,18 +1,15 @@
-import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { PhotoCursor, PhotoRepository } from "../application/photo-repository.js";
 import type { Photo, PhotoPlacement } from "../domain/photo.js";
 import { photos } from "./schema.js";
+import { afterCursor, takenAtOrder, toTakenAt } from "./taken-at.js";
 
 type PhotoRow = typeof photos.$inferSelect;
 
 /** La base o una transacción de ella: comparten la API. */
 type Database =
   PostgresJsDatabase | Parameters<Parameters<PostgresJsDatabase["transaction"]>[0]>[0];
-
-/** Postgres devuelve `2027-03-11 09:15:00`; la API habla en `2027-03-11T09:15`. */
-const toTakenAt = (value: string | null) =>
-  value === null ? null : `${value.slice(0, 10)}T${value.slice(11, 16)}`;
 
 const toPhoto = (row: PhotoRow): Photo => ({
   id: row.id,
@@ -29,20 +26,6 @@ const toPhoto = (row: PhotoRow): Photo => ({
   size: row.size,
   createdAt: row.createdAt,
 });
-
-/** Por `takenAt` ascendente con las sin fecha al final, y luego `id`. */
-const ORDER = [sql`${photos.takenAt} asc nulls last`, asc(photos.id)];
-
-/** Lo que va detrás de `after` en ese orden. */
-function afterCursor(after: PhotoCursor) {
-  if (after.takenAt === null) return and(isNull(photos.takenAt), gt(photos.id, after.id));
-  const at = sql`${after.takenAt}::timestamp`;
-  return or(
-    sql`${photos.takenAt} > ${at}`,
-    and(sql`${photos.takenAt} = ${at}`, gt(photos.id, after.id)),
-    isNull(photos.takenAt),
-  );
-}
 
 export class DrizzlePhotoRepository implements PhotoRepository {
   constructor(private readonly db: Database) {}
@@ -120,10 +103,10 @@ export class DrizzlePhotoRepository implements PhotoRepository {
       .where(
         and(
           eq(photos.tripId, tripId),
-          options.after === null ? undefined : afterCursor(options.after),
+          options.after === null ? undefined : afterCursor(photos, options.after),
         ),
       )
-      .orderBy(...ORDER)
+      .orderBy(...takenAtOrder(photos))
       .limit(options.limit);
     return rows.map(toPhoto);
   }
@@ -133,7 +116,7 @@ export class DrizzlePhotoRepository implements PhotoRepository {
       .select()
       .from(photos)
       .where(eq(photos.tripId, tripId))
-      .orderBy(...ORDER);
+      .orderBy(...takenAtOrder(photos));
     return rows.map(toPhoto);
   }
 
@@ -142,7 +125,7 @@ export class DrizzlePhotoRepository implements PhotoRepository {
       .select()
       .from(photos)
       .where(eq(photos.uploadedBy, profileId))
-      .orderBy(...ORDER);
+      .orderBy(...takenAtOrder(photos));
     return rows.map(toPhoto);
   }
 

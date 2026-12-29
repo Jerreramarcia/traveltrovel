@@ -14,9 +14,11 @@ import {
   getVideoRoute,
   putVideoRoute,
   listPhotosRoute,
+  listVideosRoute,
   PHOTO_MAX_BYTES,
   THUMB_MAX_BYTES,
   updatePhotoRoute,
+  updateVideoRoute,
   uploadPhotoRoute,
   uploadVideoRoute,
   VIDEO_MAX_BYTES,
@@ -70,6 +72,8 @@ import {
   getVideoFile,
   createVideo,
   uploadVideoFile,
+  listVideos,
+  updateVideo,
   type VideoView,
 } from "../application/video-use-cases.js";
 
@@ -342,6 +346,23 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
     "X-Content-Type-Options": "nosniff",
     "Content-Disposition": "inline",
   });
+  app.openapi(listVideosRoute, async (c) => {
+    const { tripId } = c.req.valid("param");
+    const query = c.req.valid("query");
+    const page = await listVideos(useCaseDeps, currentProfile(c).id, tripId, {
+      limit: query.limit,
+      ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+    });
+    return c.json({ videos: page.videos.map(videoOf), nextCursor: page.nextCursor }, 200);
+  });
+
+  app.openapi(updateVideoRoute, async (c) => {
+    const { tripId, videoId } = c.req.valid("param");
+    const profileId = currentProfile(c).id;
+    const video = await updateVideo(useCaseDeps, profileId, tripId, videoId, c.req.valid("json"));
+    return c.json(videoOf(video), 200);
+  });
+
   app.openapi(getVideoRoute, async (c) => {
     const { tripId, videoId } = c.req.valid("param");
     const file = await getVideoFile(

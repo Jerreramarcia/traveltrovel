@@ -53,6 +53,14 @@ export function describePlanRepositoryContract(
       const day1 = first.itinerary[0];
       if (!day1) throw new Error("sin día");
       const stops = day1.stops;
+      stops[0] = {
+        ...(stops[0] as (typeof stops)[0]),
+        travelToNext: { mode: "a pie", minutes: 5, note: "Sube por la calle de los faroles." },
+      };
+      stops[2] = {
+        ...(stops[2] as (typeof stops)[0]),
+        travelToNext: { mode: "a pie", minutes: 5, note: null },
+      };
       stops[1] = { ...(stops[1] as (typeof stops)[0]), tip: null, travelToNext: null };
       await repo.insert(plan, versions);
       const read = await repo.getVersion(plan.id, 1);
@@ -60,6 +68,10 @@ export function describePlanRepositoryContract(
       expect(read?.itinerary[0]?.stops.map((s) => s.name)).toEqual(["B", "A", "C"]);
       expect(read?.itinerary[0]?.stops[1]?.tip).toBeNull();
       expect(read?.itinerary[0]?.stops[1]?.travelToNext).toBeNull();
+      expect(read?.itinerary[0]?.stops[0]?.travelToNext?.note).toBe(
+        "Sube por la calle de los faroles.",
+      );
+      expect(read?.itinerary[0]?.stops[2]?.travelToNext?.note).toBeNull();
       expect(read?.itinerary[0]?.excursion).toEqual({
         destination: "Sintra",
         mode: "tren",

@@ -66,6 +66,7 @@ function newStop(
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    travelNote: null,
     sourcePlan: null,
     createdAt: NOW,
     updatedAt: NOW,

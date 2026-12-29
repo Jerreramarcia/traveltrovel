@@ -89,6 +89,7 @@ const toStop = (row: StopRow): Stop => ({
       ? null
       : { amountMinor: row.estimatedCostMinor, currency: row.estimatedCostCurrency as Currency },
   notes: row.notes,
+  travelNote: row.travelNote,
   travelFromPrevious:
     row.travelDistanceM === null ||
     row.travelMinutes === null ||
@@ -129,6 +130,7 @@ const fromStop = (stop: Stop): typeof stops.$inferInsert => ({
   estimatedCostMinor: stop.estimatedCost?.amountMinor ?? null,
   estimatedCostCurrency: stop.estimatedCost?.currency ?? null,
   notes: stop.notes,
+  travelNote: stop.travelNote,
   travelDistanceM: stop.travelFromPrevious?.distanceMeters ?? null,
   travelMinutes: stop.travelFromPrevious?.minutes ?? null,
   travelMode: stop.travelFromPrevious?.mode ?? null,

@@ -104,6 +104,7 @@ export function setup(nowIso = "2026-09-01T10:00:00Z", tripExpenses?: TripExpens
       estimatedCost: null,
       notes: null,
       travelFromPrevious: null,
+      travelNote: null,
       sourcePlan: null,
       createdAt: new Date(identidad.clock.now),
       updatedAt: new Date(identidad.clock.now),

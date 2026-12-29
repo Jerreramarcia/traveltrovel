@@ -19,6 +19,8 @@ import {
   THUMB_MAX_BYTES,
   TRIP_MAX_PHOTOS,
   listPhotosRoute,
+  listVideosRoute,
+  updateVideoRoute,
   uploadPhotoRoute,
 } from "./index.js";
 
@@ -94,5 +96,36 @@ describe("medios de la fase 6a", () => {
   it("diary documents its route", () => {
     expect(Object.keys(getDiaryRoute.responses)).toEqual(expect.arrayContaining(["200", "404"]));
     expect(Object.keys(listStopMediaRoute.responses)).toContain("200");
+  });
+});
+
+describe("fase 6c: vídeos del viaje y `private`", () => {
+  it("PhotoSchema y VideoSchema exigen `private`", () => {
+    const base = {
+      id: "8f14e45f-ceea-4e67-a1b4-0d7b7f0c3a11",
+      tripId: "8f14e45f-ceea-4e67-a1b4-0d7b7f0c3a11",
+      dayNumber: null,
+      stopId: null,
+      takenAt: null,
+      width: 10,
+      height: 10,
+      uploadedBy: null,
+      mine: true,
+      createdAt: "2026-12-29T10:00:00.000Z",
+    };
+    const video = { ...base, memoryId: null, ready: true, durationSeconds: 3 };
+    for (const [schema, value] of [
+      [PhotoSchema, base],
+      [VideoSchema, video],
+    ] as const) {
+      expect(schema.safeParse(value).success).toBe(false);
+      expect(schema.safeParse({ ...value, private: false }).success).toBe(true);
+    }
+  });
+  it("lista y mueve vídeos", () => {
+    expect(listVideosRoute.path).toBe("/v1/viajes/{tripId}/videos");
+    expect(listVideosRoute.method).toBe("get");
+    expect(updateVideoRoute.path).toBe("/v1/viajes/{tripId}/videos/{videoId}");
+    expect(updateVideoRoute.method).toBe("patch");
   });
 });

@@ -78,6 +78,7 @@ export function stopFixture(overrides: Partial<Stop> = {}): Stop {
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    travelNote: null,
     sourcePlan: null,
     ...overrides,
   };

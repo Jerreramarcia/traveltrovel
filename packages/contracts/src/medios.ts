@@ -29,6 +29,8 @@ export const PhotoSchema = z
     height: z.number().int().min(1),
     uploadedBy: z.object({ name: z.string() }).nullable(),
     mine: z.boolean(),
+    /** De un recuerdo «Solo tú»: únicamente lo ve su autor. */
+    private: z.boolean(),
     createdAt: z.iso.datetime(),
   })
   .openapi("Photo");
@@ -215,10 +217,17 @@ export const VideoSchema = z
     height: z.number().int().min(1),
     uploadedBy: z.object({ name: z.string() }).nullable(),
     mine: z.boolean(),
+    /** De un recuerdo «Solo tú»: únicamente lo ve su autor. */
+    private: z.boolean(),
     createdAt: z.iso.datetime(),
   })
   .openapi("Video");
 export type Video = z.infer<typeof VideoSchema>;
+
+export const VideoListSchema = z
+  .object({ videos: z.array(VideoSchema), nextCursor: z.string().nullable() })
+  .openapi("VideoList");
+export type VideoList = z.infer<typeof VideoListSchema>;
 
 export const VideoUploadSchema = z
   .object({
@@ -399,6 +408,40 @@ export const deleteVideoRoute = createRoute({
   request: { params: VideoParamsSchema },
   responses: {
     204: { description: "Vídeo eliminado" },
+    400: invalid,
+    401: unauthenticated,
+    403: forbidden,
+    404: notFound,
+  },
+});
+
+export const listVideosRoute = createRoute({
+  method: "get",
+  path: "/v1/viajes/{tripId}/videos",
+  security: bearer,
+  // La misma paginación que las fotos.
+  request: { params: TripParamsSchema, query: PhotoListQuerySchema },
+  responses: {
+    200: {
+      content: json(VideoListSchema),
+      description: "Vídeos listos por takenAt (nulos al final) y luego id, con cursor",
+    },
+    400: invalid,
+    401: unauthenticated,
+    404: notFound,
+  },
+});
+
+export const updateVideoRoute = createRoute({
+  method: "patch",
+  path: "/v1/viajes/{tripId}/videos/{videoId}",
+  security: bearer,
+  request: {
+    params: VideoParamsSchema,
+    body: { content: json(PhotoUpdateSchema), required: true },
+  },
+  responses: {
+    200: { content: json(VideoSchema), description: "Vídeo recolocado" },
     400: invalid,
     401: unauthenticated,
     403: forbidden,

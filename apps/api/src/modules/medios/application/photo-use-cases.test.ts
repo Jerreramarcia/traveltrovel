@@ -51,6 +51,7 @@ describe("uploadPhoto", () => {
       height: 1536,
       uploadedBy: { name: "Tom" },
       mine: true,
+      private: false,
       createdAt: deps.now(),
     });
     const keys = storage.keys();

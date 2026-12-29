@@ -142,6 +142,9 @@ describe("usar un plan", () => {
     expect(day2[1]?.notes).toContain(first?.whatToDo);
     expect(day2[1]?.notes).toContain(first?.tip);
     expect(day2[1]?.notes).toContain("5 min");
+    // La nota del tramo llega a la parada creada; donde no hay, null.
+    expect(day2[1]?.travelNote).toBe(first?.travelToNext?.note);
+    expect(day2[0]?.travelNote).toBeNull();
     expect(after.plan).toEqual({
       planId: plan.id,
       title: "Lisboa clásica",

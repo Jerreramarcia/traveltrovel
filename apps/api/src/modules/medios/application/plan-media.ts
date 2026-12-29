@@ -9,7 +9,7 @@ import {
   type PlanPeople,
 } from "../domain/plan-media.js";
 import { parseByteRange } from "../domain/video.js";
-import { hiddenMemoryIds } from "./memory-access.js";
+import { privateMemories } from "./memory-access.js";
 import type { MediosDeps } from "./photo-use-cases.js";
 import { warnIfStorageHigh } from "./storage-warning.js";
 import { memberRole } from "./trip-members.js";
@@ -171,10 +171,10 @@ export function createTripMediaSource(deps: Deps): TripMediaSource {
     async getForPlan(profileId, tripId, mediaIds) {
       await memberRole(deps.members, profileId, tripId);
       const wanted = new Set(mediaIds);
-      const [photos, videos, hidden] = await Promise.all([
+      const [photos, videos, { hidden }] = await Promise.all([
         deps.repo.listAllInTrip(tripId),
         deps.videos.listByTrip(tripId),
-        hiddenMemoryIds(deps, tripId, profileId),
+        privateMemories(deps, tripId, profileId),
       ]);
       const visible = (memoryId: string | null) => memoryId === null || !hidden.has(memoryId);
       const out: TripMediaForPlan[] = [];

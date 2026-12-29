@@ -147,13 +147,13 @@ export function planDetailFixture(overrides: Partial<Detail> = {}): Detail {
         stops: [
           stop(1, "09:00", "Café en Baixa", "€€", {
             tip: "Pide el pastel de nata recién hecho.",
-            travelToNext: { mode: "a pie", minutes: 14 },
+            travelToNext: { mode: "a pie", minutes: 14, note: null },
           }),
           stop(2, "10:30", "Miradouro da Graça", "gratis", {
             isHiddenGem: true,
             kind: "mirador",
             neighborhood: "Graça",
-            travelToNext: { mode: "tranvia", minutes: 20 },
+            travelToNext: { mode: "tranvia", minutes: 20, note: null },
           }),
           stop(3, "13:00", "Comida en Alfama", "€€", { neighborhood: "Alfama" }),
           stop(4, "16:30", "Tranvía 28 y Belém", "€€", { neighborhood: "Belém" }),

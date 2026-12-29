@@ -76,6 +76,8 @@ export const stops = viajes.table(
     estimatedCostMinor: bigint("estimated_cost_minor", { mode: "number" }),
     estimatedCostCurrency: text("estimated_cost_currency"),
     notes: text("notes"),
+    // «Cómo llegar a la siguiente», copiado del plan.
+    travelNote: text("travel_note"),
     travelDistanceM: integer("travel_distance_m"),
     travelMinutes: integer("travel_minutes"),
     travelMode: text("travel_mode"),

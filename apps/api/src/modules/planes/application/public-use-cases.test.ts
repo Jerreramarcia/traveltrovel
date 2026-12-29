@@ -37,7 +37,7 @@ describe("getPublicPlan", () => {
       name: "Mosteiro dos Jerónimos",
       priceLevel: "€€",
       isHiddenGem: false,
-      travelToNext: { mode: "a pie", minutes: 5 },
+      travelToNext: { mode: "a pie", minutes: 5, note: "Por la ribera" },
     });
     // Ni en las paradas ni en ningún otro sitio: nada de `sources`.
     expect(JSON.stringify(view)).not.toContain("sources");

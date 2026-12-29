@@ -16,6 +16,7 @@ type Photo = {
   height: number;
   uploadedBy: { name: string } | null;
   mine: boolean;
+  private: boolean;
   createdAt: string;
 };
 
@@ -56,6 +57,7 @@ function fixturePhotos(trip: Trip, now: Date): Photo[] {
         height: n % 3 === 0 ? 2048 : 1536,
         uploadedBy: author,
         mine: author.name === "Juanma",
+        private: false,
         createdAt: now.toISOString(),
       });
     }
@@ -97,7 +99,13 @@ export function registerMedios({
     of(tripId).find((photo) => photo.id === photoId);
 
   // Un vídeo de 24 s en Gion (boceto EditarMediaParada).
-  const videos =
+  type Video = Omit<Photo, "takenAt"> & {
+    memoryId: string | null;
+    ready: boolean;
+    takenAt: string | null;
+    durationSeconds: number;
+  };
+  const videos: Video[] =
     kioto === undefined
       ? []
       : [
@@ -114,9 +122,12 @@ export function registerMedios({
             height: 720,
             uploadedBy: { name: "Ana" },
             mine: false,
+            private: false,
             createdAt: now.toISOString(),
           },
         ];
+  // Los recuerdos «Solo tú» creados en esta sesión: sus fotos salen marcadas.
+  const privateMemories = new Set<string>();
   // El diario del boceto DiarioViaje: un recuerdo tuyo con nota y tres fotos en Gion, el vídeo de
   // Ana y, sueltas, las fotos del segundo día.
   const note = "La sala del fondo, tal como decía Marta.";
@@ -177,6 +188,7 @@ export function registerMedios({
   route("POST /v1/viajes/:tripId/recuerdos", ({ params, body }) =>
     tripOr404(params["tripId"], (trip) => {
       const id = text(body["id"]) ?? newId();
+      if (body["visibility"] === "private") privateMemories.add(id);
       return reply(201, {
         ...body,
         id,
@@ -205,6 +217,23 @@ export function registerMedios({
       });
     }),
   );
+  route("GET /v1/viajes/:tripId/videos", ({ params }) =>
+    tripOr404(params["tripId"], (trip) =>
+      reply(200, {
+        videos: videos.filter((video) => video.tripId === trip.id),
+        nextCursor: null,
+      }),
+    ),
+  );
+  route("PATCH /v1/viajes/:tripId/videos/:videoId", ({ params, body }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const video = videos.find((v) => v.tripId === trip.id && v.id === params["videoId"]);
+      if (video === undefined) return fail(404, "NOT_FOUND");
+      video.dayNumber = typeof body["dayNumber"] === "number" ? body["dayNumber"] : null;
+      video.stopId = text(body["stopId"]);
+      return reply(200, video);
+    }),
+  );
   route("GET /v1/viajes/:tripId/fotos", ({ params }) =>
     tripOr404(params["tripId"], (trip) => reply(200, { photos: of(trip.id), nextCursor: null })),
   );
@@ -225,6 +254,7 @@ export function registerMedios({
         height: Number(text(body["height"]) ?? "1536"),
         uploadedBy: { name: "Juanma" },
         mine: true,
+        private: privateMemories.has(text(body["memoryId"]) ?? ""),
         createdAt: now.toISOString(),
       };
       photos.set(trip.id, [...of(trip.id), created]);

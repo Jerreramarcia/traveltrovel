@@ -469,6 +469,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       startTime: s.startTime,
       durationMinutes: s.durationMinutes,
       notes: s.notes,
+      travelNote: s.travelNote,
       sourcePlan: { planId: s.source.planId, version: s.source.version, stopId: s.source.stopId },
     })),
   });

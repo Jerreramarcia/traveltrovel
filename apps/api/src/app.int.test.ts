@@ -24,6 +24,7 @@ import {
   PhotoListSchema,
   PhotoSchema,
   VideoSchema,
+  VideoListSchema,
   DiaryListSchema,
   StopMediaListSchema,
   TravelersSchema,
@@ -281,6 +282,7 @@ async function tripWithStops() {
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    travelNote: null,
     sourcePlan: null,
     createdAt: at,
     updatedAt: at,
@@ -1151,6 +1153,28 @@ describe("the app on one connection per request (max: 1)", () => {
     expect(fileStorage.keys().filter((k) => k.includes(raceId))).toHaveLength(2);
     expect(raced.status).toBe(200);
 
+    // Lista y mover: fase 6c.
+    const listed = async (token: string) =>
+      VideoListSchema.parse((await ok("GET", `${videosOf}?limit=200`, token)).json()).videos;
+    expect((await listed(tom.token)).map((v) => v.id).sort()).toEqual([id, raceId].sort());
+    const firstPage = VideoListSchema.parse(
+      (await ok("GET", `${videosOf}?limit=1`, tom.token)).json(),
+    );
+    const secondPage = VideoListSchema.parse(
+      (
+        await ok("GET", `${videosOf}?limit=1&cursor=${firstPage.nextCursor ?? ""}`, tom.token)
+      ).json(),
+    );
+    expect([...firstPage.videos, ...secondPage.videos].map((v) => v.id).sort()).toEqual(
+      [id, raceId].sort(),
+    );
+    expect(secondPage.nextCursor).toBeNull();
+    const nowhere = { dayNumber: null, stopId: null };
+    expect((await call("PATCH", `${videosOf}/${raceId}`, tom.token, nowhere)).status).toBe(403);
+    const moved = await ok("PATCH", `${videosOf}/${id}`, tom.token, nowhere);
+    expect(VideoSchema.parse(moved.json())).toMatchObject({ id, ...nowhere, private: false });
+    expect((await listed(ana.token)).find((v) => v.id === id)).toMatchObject(nowhere);
+
     // Borrar: un traveler no borra el de otra persona; el organizador, sí.
     expect((await call("DELETE", `${videosOf}/${raceId}`, tom.token)).status).toBe(403);
     await ok("DELETE", `${videosOf}/${raceId}`, ana.token);
@@ -1349,6 +1373,65 @@ describe("the app on one connection per request (max: 1)", () => {
     } finally {
       await check.close();
     }
+  });
+
+  it("marks own private media and hides it from others, photos and videos", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const { base } = await newTrip(ana.token);
+    await join(base, ana.token, tom.token);
+    const memoryId = "01900000-0000-7000-8000-00000000fc01";
+    await ok("POST", `${base}/recuerdos`, tom.token, {
+      id: memoryId,
+      note: "Solo mío",
+      dayNumber: 1,
+      stopId: null,
+      visibility: "private",
+    });
+    const jpeg = new Uint8Array(32).fill(7);
+    jpeg.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+    const file = () => new File([jpeg], "a.jpg", { type: "image/jpeg" });
+    const photo = new FormData();
+    photo.append("id", "01900000-0000-7000-8000-00000000fc02");
+    photo.append("memoryId", memoryId);
+    photo.append("width", "10");
+    photo.append("height", "10");
+    photo.append("image", file());
+    photo.append("thumb", file());
+    const created = await ok("POST", `${base}/fotos`, tom.token, photo);
+    expect(PhotoSchema.parse(created.json()).private).toBe(true);
+    const memory2 = "01900000-0000-7000-8000-00000000fc03";
+    await ok("POST", `${base}/recuerdos`, tom.token, {
+      id: memory2,
+      note: null,
+      dayNumber: 1,
+      stopId: null,
+      visibility: "private",
+    });
+    const video = new FormData();
+    const videoId = "01900000-0000-7000-8000-00000000fc04";
+    video.append("id", videoId);
+    video.append("memoryId", memory2);
+    video.append("durationSeconds", "4");
+    video.append("width", "10");
+    video.append("height", "10");
+    video.append("poster", file());
+    await ok("POST", `${base}/videos`, tom.token, video);
+    await ok(
+      "PUT",
+      `${base}/videos/${videoId}/video`,
+      tom.token,
+      fakeVideo({ durationSeconds: 2 }),
+    );
+
+    const photos = async (token: string) =>
+      PhotoListSchema.parse((await ok("GET", `${base}/fotos`, token)).json()).photos;
+    const videos = async (token: string) =>
+      VideoListSchema.parse((await ok("GET", `${base}/videos`, token)).json()).videos;
+    expect((await photos(tom.token)).map((p) => p.private)).toEqual([true]);
+    expect((await videos(tom.token)).map((v) => v.private)).toEqual([true]);
+    expect(await photos(ana.token)).toEqual([]);
+    expect(await videos(ana.token)).toEqual([]);
   });
 
   it("a failed file delete is retried, left in medios.pending_deletions and swept by the next delete", async () => {
@@ -1623,7 +1706,14 @@ describe("the app on one connection per request (max: 1)", () => {
       return {
         step: draft.step,
         peopleConfirmed: draft.peopleConfirmed,
-        itinerary: draft.itinerary,
+        itinerary: draft.itinerary.map((day) => ({
+          ...day,
+          stops: day.stops.map((s) =>
+            s.travelToNext === null
+              ? s
+              : { ...s, travelToNext: { ...s.travelToNext, note: "  Autobús 205  " } },
+          ),
+        })),
         details: {
           ...draft.details,
           summary: "Dos días entre templos, bosques de bambú y tiendas de té.",
@@ -1752,6 +1842,20 @@ describe("the app on one connection per request (max: 1)", () => {
       expect.arrayContaining(["plan_rejected", "plan_approved"]),
     );
     expect(planKeys()).toHaveLength(2);
+
+    // Fase 6c: la nota del tramo va del borrador a la ficha y, al usar el plan, a la parada.
+    const published = PlanSchema.parse((await ok("GET", `/v1/planes/${draft.planId}`)).json());
+    expect(published.itinerary[0]?.stops[0]?.travelToNext?.note).toBe("Autobús 205");
+    const used = (
+      await ok("POST", `/v1/planes/${draft.planId}/usar`, ana.token, {
+        trip: { arrivalDate: "2027-12-10" },
+        startDay: 1,
+      })
+    ).json() as { tripId: string };
+    createdTrips.push(used.tripId);
+    const usedStops = stopsOf((await ok("GET", `/v1/viajes/${used.tripId}`, ana.token)).json());
+    expect(usedStops.map((s) => s.travelNote)).toEqual(["Autobús 205", null]);
+    expect(usedStops[0]?.notes).toContain("Después:");
 
     // Criterio 11: borrar la foto del viaje que hace de portada no rompe el plan publicado, ni
     // borrar el viaje entero: la imagen y la miniatura de la portada siguen saliendo (200).

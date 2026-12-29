@@ -51,7 +51,12 @@ export const PlanStatusSchema = z.enum(PLAN_STATUSES).openapi("PlanStatus");
 export const RejectionReasonSchema = z.enum(REJECTION_REASONS).openapi("RejectionReason");
 
 export const TravelToNextSchema = z
-  .object({ mode: z.enum(TRAVEL_MODES), minutes: z.number().int().min(1).max(120) })
+  .object({
+    mode: z.enum(TRAVEL_MODES),
+    minutes: z.number().int().min(1).max(120),
+    // «Cómo llegar a la siguiente», escrito por el autor. Al guardar puede faltar.
+    note: Text(200).nullable().default(null),
+  })
   .openapi("PlanTravelToNext");
 
 export const PlanExcursionSchema = z
