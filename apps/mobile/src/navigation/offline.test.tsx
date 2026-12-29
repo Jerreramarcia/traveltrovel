@@ -4,6 +4,7 @@ import { File } from "expo-file-system";
 import type { ReactElement } from "react";
 import { apiBaseUrl } from "../lib/api";
 import "../lib/i18n";
+import { ToastProvider } from "../lib/toast";
 import { installFakeApi, pullToRefresh, reply, sessionFixture } from "../lib/testing";
 import { bookingFixture, IMAGE_FILE_ID } from "../features/cartera/testing";
 import { balancesFixture, summaryFixture as expensesFixture } from "../features/gastos/testing";
@@ -344,7 +345,12 @@ describe("planes guardados", () => {
     });
     serveOffline();
     await setNetwork({ online: false });
-    await renderWithOffline(<PlanScreen planId={planId(1)} />, { session });
+    await renderWithOffline(
+      <ToastProvider>
+        <PlanScreen planId={planId(1)} onSetSaved={jest.fn()} />
+      </ToastProvider>,
+      { session },
+    );
     expect(await screen.findByText("Lisboa a pie, 1 día")).toBeTruthy();
     expect(screen.getByText("Café en Baixa")).toBeTruthy();
     expect(screen.getByText("Miradouro da Graça")).toBeTruthy();

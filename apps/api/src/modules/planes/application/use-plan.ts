@@ -27,11 +27,14 @@ const NOTES_MAX = 1000;
 const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
 const doesNotFit = () => new DomainError("PLAN_DOES_NOT_FIT", "El plan no cabe desde ese día", 422);
 
-/** Las notas de la parada copiada: «qué hacer», el consejo del autor y cómo seguir a la siguiente. */
-function notesOf(stop: PlanStop): string {
+/**
+ * Las notas de la parada copiada: «qué hacer», el consejo del autor y cómo seguir a la siguiente.
+ * Esto último solo tiene sentido con el plan entero: una parada suelta (`alone`) no lo lleva.
+ */
+function notesOf(stop: PlanStop, alone: boolean): string {
   const parts = [stop.whatToDo.trim()];
   if (stop.tip) parts.push(`Consejo: ${stop.tip.trim()}`);
-  if (stop.travelToNext) {
+  if (stop.travelToNext && !alone) {
     parts.push(
       `Después: ${String(stop.travelToNext.minutes)} min (${stop.travelToNext.mode}) hasta la siguiente parada.`,
     );
@@ -42,15 +45,20 @@ function notesOf(stop: PlanStop): string {
     .slice(0, NOTES_MAX);
 }
 
-const copyOf = (planId: string, version: number, stop: PlanStop): StopToCopy => ({
+const copyOf = (
+  planId: string,
+  version: number,
+  stop: PlanStop,
+  { alone = false }: { alone?: boolean } = {},
+): StopToCopy => ({
   name: stop.name,
   address: stop.neighborhood.length > 0 ? stop.neighborhood : null,
   lat: stop.lat,
   lng: stop.lng,
   startTime: stop.time,
   durationMinutes: stop.durationMinutes,
-  notes: notesOf(stop),
-  travelNote: stop.travelToNext?.note || null,
+  notes: notesOf(stop, alone),
+  travelNote: alone ? null : stop.travelToNext?.note || null,
   // El linaje, no el id de esta versión: así el viaje sigue encontrando las fotos y el consejo de
   // la parada cuando se aprueba una versión nueva del plan.
   source: { planId, version, stopId: lineageOf(stop) },
@@ -200,6 +208,7 @@ export async function addStopToMyDay(
     throw new DomainError("INVALID_REQUEST", "El día no existe en este viaje", 400);
   }
   await deps.tripUse.addStops(profileId, target.tripId, target.dayNumber, [
-    [copyOf(planId, version.version, stop)],
+    // Lo del tramo es de la secuencia del plan: una parada suelta en otro día no lo lleva.
+    [copyOf(planId, version.version, stop, { alone: true })],
   ]);
 }

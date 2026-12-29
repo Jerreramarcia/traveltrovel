@@ -38,7 +38,13 @@ export function registerUsePlan(deps: UsePlanDeps) {
   const startDays = (planDays: number, tripDays: number) =>
     Array.from({ length: Math.max(0, tripDays - planDays + 1) }, (_, index) => index + 1);
 
-  const append = (trip: Trip, plan: Plan, dayNumber: number, stops: PlanStop[]): Trip =>
+  const append = (
+    trip: Trip,
+    plan: Plan,
+    dayNumber: number,
+    stops: PlanStop[],
+    { alone = false }: { alone?: boolean } = {},
+  ): Trip =>
     save({
       ...trip,
       days: trip.days.map((day) =>
@@ -65,7 +71,8 @@ export function registerUsePlan(deps: UsePlanDeps) {
                   estimatedCost: null,
                   notes: stop.whatToDo,
                   travelFromPrevious: null,
-                  travelNote: stop.travelToNext?.note ?? null,
+                  // Una parada suelta no se lleva la nota del tramo (como la API).
+                  travelNote: alone ? null : (stop.travelToNext?.note ?? null),
                   sourcePlan: { planId: plan.id, version: plan.version, stopId: stop.id },
                 })),
               ],
@@ -140,7 +147,7 @@ export function registerUsePlan(deps: UsePlanDeps) {
     if (plan === undefined || stop === undefined || trip === undefined) {
       return fail(404, "NOT_FOUND");
     }
-    append(trip, plan, Number(body["dayNumber"]), [stop]);
+    append(trip, plan, Number(body["dayNumber"]), [stop], { alone: true });
     return reply(201);
   });
 }

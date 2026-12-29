@@ -317,6 +317,18 @@ describe("«Añadir a mi día»", () => {
       sourcePlan: { planId: plan.id, stopId: stop?.id },
     });
     expect(after.plan).toBeNull();
+    // La nota del tramo es de la secuencia del plan: la parada suelta llega sin ella.
+    const first = version?.itinerary[0]?.stops[0];
+    expect(first?.travelToNext?.note).toBeTruthy();
+    const alone = `/v1/planes/${plan.id}/paradas/${first?.id ?? ""}/a-mi-dia`;
+    expect((await call("POST", alone, ana.token, { tripId: t.id, dayNumber: 1 })).status).toBe(201);
+    const noted = TripSchema.parse(
+      await (await call("GET", `/v1/viajes/${t.id}`, ana.token)).json(),
+    );
+    expect(noted.days[0]?.stops[0]?.travelNote).toBeNull();
+    // Ni la línea de cómo seguir a la siguiente, que también es de la secuencia.
+    expect(noted.days[0]?.stops[0]?.notes).not.toContain("Después:");
+    expect(noted.days[0]?.stops[0]?.notes).toContain(first?.whatToDo);
     expect(PlanSchema.parse(await (await call("GET", `/v1/planes/${plan.id}`)).json()).uses).toBe(
       0,
     );
@@ -407,6 +419,14 @@ describe("usar un plan con Idempotency-Key", () => {
     const { use, tripCount } = await ready();
     const both = await Promise.all([use(KEY), use(KEY)]);
     expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await tripCount()).toBe(1);
+  });
+
+  it("si no se puede apuntar la respuesta, responde 201 igual y el reintento recibe 409 sin duplicar", async () => {
+    const { use, identidad, tripCount } = await ready();
+    identidad.planRepository.saveUseResponse = () => Promise.reject(new Error("base caída"));
+    expect((await use(KEY)).status).toBe(201);
+    expect((await use(KEY)).status).toBe(409);
     expect(await tripCount()).toBe(1);
   });
 

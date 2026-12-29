@@ -111,7 +111,7 @@ describe("SavedScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${planId(1)}`);
   });
 
-  it("the red heart takes a plan out of the saved ones", async () => {
+  it("the filled bookmark takes a plan out of the saved ones", async () => {
     const calls = serve();
     await renderApp(<SavedScreen />, { signedIn: true });
     await fireEvent.press(

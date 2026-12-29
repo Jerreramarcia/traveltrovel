@@ -1856,6 +1856,16 @@ describe("the app on one connection per request (max: 1)", () => {
     const usedStops = stopsOf((await ok("GET", `/v1/viajes/${used.tripId}`, ana.token)).json());
     expect(usedStops.map((s) => s.travelNote)).toEqual(["Autobús 205", null]);
     expect(usedStops[0]?.notes).toContain("Después:");
+    // Una parada suelta llevada a mi día no se lleva la nota del tramo.
+    await ok(
+      "POST",
+      `/v1/planes/${draft.planId}/paradas/${published.itinerary[0]?.stops[0]?.id ?? ""}/a-mi-dia`,
+      ana.token,
+      { tripId: used.tripId, dayNumber: 1 },
+    );
+    const withAlone = stopsOf((await ok("GET", `/v1/viajes/${used.tripId}`, ana.token)).json());
+    expect(withAlone.map((s) => s.travelNote)).toEqual(["Autobús 205", null, null]);
+    expect(withAlone.at(-1)?.notes).not.toContain("Después:");
 
     // Criterio 11: borrar la foto del viaje que hace de portada no rompe el plan publicado, ni
     // borrar el viaje entero: la imagen y la miniatura de la portada siguen saliendo (200).

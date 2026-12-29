@@ -19,6 +19,8 @@ export type CircleIconButtonProps = {
   // Tamaño del glifo; por defecto el de «volver» (22).
   glyphSize?: number;
   testID?: string;
+  // Relleno del glifo (el marcador de un plan ya guardado).
+  fill?: string;
 };
 
 export function CircleIconButton({
@@ -31,6 +33,7 @@ export function CircleIconButton({
   noHitSlop = false,
   glyphSize = iconSize.back,
   testID,
+  fill,
 }: CircleIconButtonProps) {
   const slop = noHitSlop ? 0 : hitSlopTo44(size);
   return (
@@ -49,7 +52,12 @@ export function CircleIconButton({
         disabled && styles.disabled,
       ]}
     >
-      <Icon name={icon} size={glyphSize} color={colors.text} />
+      <Icon
+        name={icon}
+        size={glyphSize}
+        color={colors.text}
+        {...(fill === undefined ? {} : { fill })}
+      />
     </Pressable>
   );
 }

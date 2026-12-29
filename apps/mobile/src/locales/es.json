@@ -1665,8 +1665,6 @@
     "plan": {
       "back": "Volver",
       "save": "Guardar plan",
-      "saveCta": "Guardar en mis planes",
-      "createToSave": "Crear cuenta para guardarlo",
       "guestNotice": "Estás explorando sin cuenta. Puedes leer los planes gratis.",
       "creator": "Creador",
       "creatorTravelers": "Creador · {{travelers}}",
@@ -1722,7 +1720,14 @@
       "notFoundBody": "Puede que su autor lo haya retirado.",
       "toDiscover": "Ver planes",
       "openStop": "Abrir {{name}}",
-      "addToTrip": "Añadir a un viaje"
+      "use": "Usar este plan",
+      "saveShort": "Guardar",
+      "savedShort": "Guardado",
+      "unsave": "Quitar de guardados",
+      "savedToast": "Plan guardado",
+      "addToList": "Añadir a lista",
+      "saveError": "No hemos podido guardarlo. Inténtalo de nuevo.",
+      "unsaveError": "No hemos podido quitarlo de guardados. Inténtalo de nuevo."
     },
     "stop": {
       "back": "Volver",
@@ -1749,7 +1754,9 @@
       "openInMaps": "Abrir en Mapas",
       "openError": "No hemos podido abrir la app de mapas.",
       "notFoundTitle": "Esta parada no existe",
-      "notFoundBody": "Puede que el autor la haya quitado del plan."
+      "notFoundBody": "Puede que el autor la haya quitado del plan.",
+      "savedToast": "Parada guardada",
+      "saveError": "No hemos podido guardarla. Inténtalo de nuevo."
     },
     "gallery": {
       "title": "Fotos y vídeos",
@@ -1808,21 +1815,33 @@
       "back": "Volver"
     },
     "use": {
-      "label": "Añadir a un viaje",
-      "title": "Úsalo tal cual",
-      "subtitle_one": "«{{title}}» es gratis, así que no se ajusta a tus fechas. Lo añades como un día suelto del viaje.",
-      "subtitle_other": "«{{title}}» es gratis, así que no se ajusta a tus fechas. Lo añades como {{count}} días seguidos del viaje.",
-      "addTo": "Añadir a",
-      "newTrip": "Nuevo viaje a {{city}}",
-      "newTripBody": "Lo creamos con este plan",
+      "label": "Usar este plan",
+      "title": "¿Cuándo empiezas?",
+      "subtitle_one": "Creamos tu viaje con el día del plan. Luego puedes cambiar lo que quieras.",
+      "subtitle_other": "Creamos tu viaje con los {{count}} días del plan. Luego puedes cambiar lo que quieras.",
+      "newTrip": "Viaje nuevo a {{city}}",
+      "newTripDates": "Del {{range}}",
+      "newTripDay": "El {{range}}",
       "arrival": "Llegada",
+      "change": "Cambiar",
+      "existing": "O añádelo a un viaje que ya tienes",
+      "fitsFrom": "Cabe desde el día {{day}}",
+      "fitsFromDate": "Cabe desde el día {{day}} · {{date}}",
       "startOn": "Empieza el",
       "day": "Día {{day}}",
       "dayDate": "Día {{day}} · {{date}}",
-      "tooShort": "Este plan dura {{plan}} días y el viaje, {{trip}}: no cabe entero",
+      "tooShort_one": "Tiene {{count}} día; el plan, {{plan}}",
+      "tooShort_other": "Tiene {{count}} días; el plan, {{plan}}",
       "otherDestination": "Este plan es de {{city}}: no encaja con ese destino",
-      "note": "Sin ajuste a fechas ni actualizaciones. Los precios son orientativos y no hay enlaces de reserva.",
+      "note": "Los precios son orientativos y no hay enlaces de reserva. Si el autor cambia el plan, tu viaje no cambia.",
+      "create": "Crear viaje con este plan",
       "submit": "Añadir al viaje",
+      "done": "Ya está en tu viaje.",
+      "seeTrip": "Ver el viaje",
+      "restored": "La última vez no supimos si se añadió. Si lo repites, no se duplicará.",
+      "startOver": "Empezar de nuevo",
+      "maybeDone": "Puede que este plan ya esté en «Mis viajes». Míralo antes de repetirlo.",
+      "openTrips": "Abrir Mis viajes",
       "doesNotFit": "El plan ya no cabe desde ese día. Elige otro.",
       "error": "No hemos podido añadirlo. Inténtalo de nuevo.",
       "gone": "Ese viaje o ese plan ya no están disponibles, o ya no puedes cambiarlos. Revisa la lista."
@@ -1836,7 +1855,9 @@
       "createTrip": "Crear un viaje",
       "loading": "Cargando tus viajes…",
       "loadError": "No hemos podido cargar tus viajes.",
-      "error": "No hemos podido añadirlo. Inténtalo de nuevo."
+      "error": "No hemos podido añadirlo. Inténtalo de nuevo.",
+      "added": "Añadida al día {{day}}",
+      "view": "Ver"
     },
     "publish": {
       "continue": "Continuar",
