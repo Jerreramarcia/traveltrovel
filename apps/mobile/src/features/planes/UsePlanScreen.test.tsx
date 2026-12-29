@@ -1,7 +1,7 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
-import { apiError, installFakeApi, reply } from "../../lib/testing";
+import { apiError, installFakeApi, reply, sessionFixture } from "../../lib/testing";
 import { planDetailFixture, planId, renderApp } from "./testing";
 import { UsePlanScreen } from "./UsePlanScreen";
 
@@ -19,7 +19,14 @@ const mockRouter = {
   canDismiss: () => true,
   dismissAll: jest.fn(),
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -28,6 +35,9 @@ beforeEach(async () => {
 
 const TRIP_A = "b1000000-0000-4000-8000-00000000000a";
 const TRIP_B = "b1000000-0000-4000-8000-00000000000b";
+
+const GONE =
+  "Ese viaje o ese plan ya no están disponibles, o ya no puedes cambiarlos. Revisa la lista.";
 
 const option = (tripId: string, name: string, overrides: object = {}) => ({
   tripId,
@@ -55,7 +65,7 @@ const summary = (id: string, name: string) => ({
 
 function serve(
   trips: object[],
-  post: () => Response = () => reply(201, { tripId: TRIP_A }),
+  post: () => Response | Promise<Response> = () => reply(201, { tripId: TRIP_A }),
   plan: Parameters<typeof planDetailFixture>[0] = {},
 ) {
   return installFakeApi({
@@ -157,5 +167,61 @@ describe("UsePlanScreen", () => {
       expect(add().props.accessibilityState).toMatchObject({ disabled: true });
     });
     expect(screen.getByText("Necesita conexión")).toBeTruthy();
+  });
+
+  it("while it is being sent it cannot be sent again, and the plan queries are refreshed", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const calls = serve(
+      [option(TRIP_A, "Lisboa")],
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    );
+    const { client } = await show();
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    await fireEvent.press(add());
+    expect(add().props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(add());
+    expect(calls.filter((c) => c.key === `POST /v1/planes/${planId(1)}/usar`)).toHaveLength(1);
+    await act(async () => {
+      answer(reply(201, { tripId: TRIP_A }));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_A}`);
+    });
+    expect(invalidate).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: ["planes", sessionFixture().user.id] }),
+    );
+  });
+
+  it("if the person leaves while it is being sent it does not navigate, but refreshes", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    serve([option(TRIP_A, "Lisboa")], () => new Promise<Response>((resolve) => (answer = resolve)));
+    const { client, unmount } = await show();
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    await fireEvent.press(add());
+    await unmount();
+    await act(async () => {
+      answer(reply(201, { tripId: TRIP_A }));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["viajes"] });
+    });
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(mockRouter.dismissAll).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [403, "FORBIDDEN"],
+    [404, "NOT_FOUND"],
+  ])("a %i asks the options again and says why", async (status, code) => {
+    const calls = serve([option(TRIP_A, "Lisboa")], () => apiError(status, code));
+    await show();
+    await fireEvent.press(add());
+    expect(await screen.findByText(GONE)).toBeTruthy();
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key.endsWith("/usar/opciones")).length).toBeGreaterThan(1);
+    });
+    expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 });

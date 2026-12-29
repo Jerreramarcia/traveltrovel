@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
 import { AuthScreen, FieldError } from "../../ui";
+import { useSession } from "../identidad";
 import { NeedsNetwork, OfflineBanner, useIsOnline } from "../sinconexion";
 import { StateScreen } from "../sistema";
 import { addDays } from "@app/shared";
@@ -11,7 +12,7 @@ import { DateField, shortDate } from "../viajes";
 import { postUsePlan, type PlanDetail, type UseOption } from "./api";
 import { useUseOptions } from "./hooks";
 import { FilterChip, PlanThumb } from "./parts";
-import { TripOption, tripTitle, useSendToTrip, useTripDates } from "./TripChoice";
+import { isGone, TripOption, tripTitle, useSendToTrip, useTripDates } from "./TripChoice";
 import { WithPlan } from "./WithPlan";
 
 const NEW = "new";
@@ -52,6 +53,7 @@ function Choose({
   const goBack = useGoBack(`/planes/${plan.id}`);
   const online = useIsOnline();
   const datesOf = useTripDates();
+  const { session } = useSession();
   const [picked, setPicked] = useState<string | null>(null);
   const [pickedDay, setPickedDay] = useState<number | null>(null);
   const [arrival, setArrival] = useState("");
@@ -76,13 +78,23 @@ function Choose({
         trip: trip === undefined ? { arrivalDate: arrival } : { tripId: trip.tripId },
         startDay,
       }),
-    (code) => {
+    ({ status, code }) => {
       if (code === "PLAN_DOES_NOT_FIT") {
         setError(t("planes.use.doesNotFit"));
+        refresh();
+      } else if (isGone(status)) {
+        setError(t("planes.use.gone"));
         refresh();
       } else {
         setError(t("planes.use.error"));
       }
+    },
+    // El plan cuenta un uso más: sus fichas y listas se piden de nuevo (las opciones, no).
+    (queryClient) => {
+      void queryClient.invalidateQueries({
+        queryKey: ["planes", session?.user.id],
+        predicate: (query) => query.queryKey[2] !== "usar",
+      });
     },
   );
   const ready = online && !sending && (trip !== undefined || arrival !== "");

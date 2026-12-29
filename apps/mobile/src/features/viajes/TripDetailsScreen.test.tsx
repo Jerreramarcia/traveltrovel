@@ -60,6 +60,15 @@ describe("TripDetailsScreen", () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/planes/${plan.planId}`);
   });
 
+  it("a trip saved on the phone before plans existed (no `plan` field) still opens", async () => {
+    const old: Partial<ReturnType<typeof tripFixture>> = tripFixture();
+    delete old.plan;
+    installFakeApi({ [trip]: () => reply(200, old) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Fechas y destino")).toBeTruthy();
+    expect(screen.queryByText(/^Plan de /)).toBeNull();
+  });
+
   it("a trip without a plan has no plan row", async () => {
     installFakeApi({ [trip]: () => reply(200, tripFixture()) });
     await renderApp(<TripDetailsScreen tripId={TRIP_ID} />);

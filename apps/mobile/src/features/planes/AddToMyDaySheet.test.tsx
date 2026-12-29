@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
 import { apiError, installFakeApi, reply } from "../../lib/testing";
@@ -19,7 +19,14 @@ const mockRouter = {
   canDismiss: () => true,
   dismissAll: jest.fn(),
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../../lib/focusEffectMock")>("../../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
+}));
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -29,7 +36,7 @@ beforeEach(async () => {
 const TRIP = "b1000000-0000-4000-8000-00000000000a";
 const path = `POST /v1/planes/${planId(1)}/paradas/${stopId(2)}/a-mi-dia`;
 
-function serve(trips: object[], post: () => Response = () => reply(201)) {
+function serve(trips: object[], post: () => Response | Promise<Response> = () => reply(201)) {
   return installFakeApi({
     [`GET /v1/planes/${planId(1)}`]: () => reply(200, planDetailFixture()),
     [`GET /v1/planes/${planId(1)}/usar/opciones`]: () => reply(200, { trips }),
@@ -71,6 +78,8 @@ const trip = {
   destinationMismatch: false,
 };
 
+const backdrop = () => screen.getByTestId("sheet-backdrop", { includeHiddenElements: true });
+
 const show = async () => {
   await renderApp(<AddToMyDaySheet planId={planId(1)} stopId={stopId(2)} />, { signedIn: true });
   await screen.findByRole("header", { name: "Añadir a mi día" });
@@ -104,5 +113,52 @@ describe("AddToMyDaySheet", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Añadir" }));
     expect(await screen.findByText("No hemos podido añadirlo. Inténtalo de nuevo.")).toBeTruthy();
     expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it("while it is being sent it cannot be sent again nor dismissed by the backdrop", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const calls = serve([trip], () => new Promise<Response>((resolve) => (answer = resolve)));
+    await show();
+    await screen.findByRole("radio", { name: /^Lisboa/ });
+    const add = () => screen.getByRole("button", { name: "Añadir" });
+    await fireEvent.press(add());
+    expect(add().props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(add());
+    await fireEvent.press(backdrop());
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(calls.filter((c) => c.key === path)).toHaveLength(1);
+    await act(async () => {
+      answer(reply(201));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP}`);
+    });
+  });
+
+  it("tapping the backdrop dismisses it and the sheet is modal for screen readers", async () => {
+    serve([trip]);
+    await show();
+    expect(screen.getByTestId("sheet").props.accessibilityViewIsModal).toBe(true);
+    await fireEvent.press(backdrop());
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+
+  it.each([
+    [403, "FORBIDDEN"],
+    [404, "NOT_FOUND"],
+  ])("a %i asks the options again and says why", async (status, code) => {
+    const calls = serve([trip], () => apiError(status, code));
+    await show();
+    await screen.findByRole("radio", { name: /^Lisboa/ });
+    await fireEvent.press(screen.getByRole("button", { name: "Añadir" }));
+    expect(
+      await screen.findByText(
+        "Ese viaje o ese plan ya no están disponibles, o ya no puedes cambiarlos. Revisa la lista.",
+      ),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key.endsWith("/usar/opciones")).length).toBeGreaterThan(1);
+    });
   });
 });

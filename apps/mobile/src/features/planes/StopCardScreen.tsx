@@ -14,8 +14,8 @@ import {
   typography,
 } from "@app/ui";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { type Href, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
@@ -26,6 +26,7 @@ import { openInMaps } from "../viajes";
 import type { PlanDetail, PlanStop } from "./api";
 import { countMedia, formatMinutes, formatSpan, mediaItem, orderedMedia } from "./planMedia";
 import { Avatar, useAccountAction, useCountsText } from "./planParts";
+import { useIsGuest } from "./useIsGuest";
 import { WithPlan } from "./WithPlan";
 
 const SHEET_OVERLAP = spacing.xl;
@@ -37,12 +38,38 @@ const ICON_CIRCLE = controlHeight.compact;
  * Se puede añadir al día de un viaje y abrir en Mapas. «Reservar», el aviso de afiliación y
  * «Plan probado» del boceto son de otra fase y no se pintan.
  */
-export function StopCardScreen({ planId, stopId }: { planId: string; stopId: string }) {
-  return <WithPlan planId={planId}>{(plan) => <Card plan={plan} stopId={stopId} />}</WithPlan>;
+export function StopCardScreen({
+  planId,
+  stopId,
+  addToDay = false,
+}: {
+  planId: string;
+  stopId: string;
+  /** Se vuelve de entrar para añadirla a un día: abre la hoja sobre la tarjeta. */
+  addToDay?: boolean;
+}) {
+  return (
+    <WithPlan planId={planId}>
+      {(plan) => <Card plan={plan} stopId={stopId} addToDay={addToDay} />}
+    </WithPlan>
+  );
 }
 
-function Card({ plan, stopId }: { plan: PlanDetail; stopId: string }) {
+/** Abre «Añadir a mi día» una sola vez y quita la marca de la dirección; sin sesión, nada. */
+function useOpenAddToDay(planId: string, stopId: string, requested: boolean) {
+  const router = useRouter();
+  const guest = useIsGuest();
+  const open = requested && !guest;
+  useEffect(() => {
+    if (!open) return;
+    router.setParams({ anadir: undefined });
+    router.push(`/planes/${planId}/a-mi-dia?parada=${stopId}` as Href);
+  }, [open, planId, stopId, router]);
+}
+
+function Card({ plan, stopId, addToDay }: { plan: PlanDetail; stopId: string; addToDay: boolean }) {
   const { t } = useTranslation();
+  useOpenAddToDay(plan.id, stopId, addToDay);
   const goBack = useGoBack(`/planes/${plan.id}`);
   const day = plan.itinerary.find((candidate) => candidate.stops.some((s) => s.id === stopId));
   const stop = day?.stops.find((s) => s.id === stopId);
@@ -222,7 +249,7 @@ function Details({
             label={t("planes.stop.addToDay")}
             variant="secondary"
             onPress={() => {
-              accountAction("usar", `/planes/${plan.id}/usar?parada=${stop.id}`, stop.id);
+              accountAction("usar", `/planes/${plan.id}/a-mi-dia?parada=${stop.id}`, stop.id);
             }}
           />
         </View>

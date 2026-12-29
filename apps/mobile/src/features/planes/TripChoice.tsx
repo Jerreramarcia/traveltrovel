@@ -1,7 +1,7 @@
 import { borderWidth, colors, opacity, radius, spacing, typography } from "@app/ui";
-import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { formatDateRange, tripsQueryKey, useTrips } from "../viajes";
 import type { ApiResult } from "../../lib/apiResult";
@@ -64,26 +64,42 @@ export function TripOption({
   );
 }
 
+/** El viaje o el plan ya no están, o dejaron de poder cambiarse: hay que volver a preguntar. */
+export const isGone = (status: number) => status === 403 || status === 404;
+
 /**
  * Envía a un viaje y, si va bien, da por viejos los viajes guardados (el itinerario cambia) y va al
- * plan del viaje. Mientras envía no deja repetir.
+ * plan del viaje. Mientras envía no deja repetir. Si entretanto la persona salió de la pantalla, no
+ * se la lleva a ningún sitio (lo viejo se da por viejo igual).
  */
 export function useSendToTrip<T>(
   send: () => Promise<ApiResult<T>>,
-  onFail: (code: string) => void,
+  onFail: (failure: { status: number; code?: string }) => void,
+  alsoInvalidate?: (queryClient: QueryClient) => void,
 ) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const [sending, setSending] = useState(false);
+  const present = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      present.current = true;
+      return () => {
+        present.current = false;
+      };
+    }, []),
+  );
   const run = async (tripIdOf: (data: T) => string) => {
     setSending(true);
     const result = await send();
     if (!result.ok) {
       setSending(false);
-      onFail(result.code ?? "");
+      onFail(result);
       return;
     }
     void queryClient.invalidateQueries({ queryKey: tripsQueryKey });
+    alsoInvalidate?.(queryClient);
+    if (!present.current) return;
     if (router.canDismiss()) router.dismissAll();
     router.replace(`/viajes/${tripIdOf(result.data)}`);
   };

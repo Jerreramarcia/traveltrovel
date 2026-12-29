@@ -92,7 +92,8 @@ function Details({
         badge={tripBadge(t, trip)}
       />
       <Group>
-        {trip.plan === null ? null : (
+        {/* Un viaje guardado en el móvil antes de la fase 6a no trae `plan`: cuenta como sin plan. */}
+        {!trip.plan ? null : (
           <>
             <PlanRow trip={trip} plan={trip.plan} />
             <View style={styles.divider} />

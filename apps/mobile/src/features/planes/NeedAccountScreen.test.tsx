@@ -106,11 +106,11 @@ describe("NeedAccountScreen", () => {
       expect(takePostLoginTarget()).toBe(`/planes/${planId(1)}/usar`);
     });
 
-    it("adding a stop to my day: the same screen with its stop", async () => {
+    it("adding a stop to my day: its card, which then opens the sheet", async () => {
       serve();
       await renderApp(<NeedAccountScreen planId={planId(1)} action="usar" stopId={planId(7)} />);
       await press("Crear cuenta");
-      expect(takePostLoginTarget()).toBe(`/planes/${planId(1)}/usar?parada=${planId(7)}`);
+      expect(takePostLoginTarget()).toBe(`/planes/${planId(1)}/parada/${planId(7)}?anadir=1`);
     });
 
     it("what has no screen to go back to (publish) or has no plan leaves nothing", async () => {

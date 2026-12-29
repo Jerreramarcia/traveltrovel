@@ -8,5 +8,13 @@ import { Stack } from "expo-router";
  * viajes volvía a Perfil).
  */
 export function RootNavigator() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      {/* Hoja sobre la tarjeta de la parada: la presentación se declara aquí, antes de montarla. */}
+      <Stack.Screen
+        name="planes/[planId]/a-mi-dia"
+        options={{ presentation: "transparentModal", animation: "fade" }}
+      />
+    </Stack>
+  );
 }

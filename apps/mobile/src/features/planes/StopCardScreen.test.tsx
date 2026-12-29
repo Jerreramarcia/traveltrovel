@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
 import { resetDisk, setNetwork } from "../../lib/offlineTesting";
@@ -15,6 +15,7 @@ jest.mock("expo-secure-store", () =>
 );
 jest.mock("../viajes/openInMaps", () => ({ openInMaps: jest.fn(() => Promise.resolve()) }));
 const mockRouter = {
+  setParams: jest.fn(),
   push: jest.fn(),
   replace: jest.fn(),
   back: jest.fn(),
@@ -119,7 +120,9 @@ describe("StopCardScreen (de un plan)", () => {
     serve();
     await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(1)} />, { signedIn: true });
     await fireEvent.press(await screen.findByRole("button", { name: "Añadir a mi día" }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${planId(1)}/usar?parada=${stopId(1)}`);
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      `/planes/${planId(1)}/a-mi-dia?parada=${stopId(1)}`,
+    );
     await fireEvent.press(screen.getByRole("button", { name: "Guardar parada" }));
     expect(mockRouter.push).toHaveBeenLastCalledWith(
       `/planes/${planId(1)}/guardado?parada=${stopId(1)}`,
@@ -130,5 +133,26 @@ describe("StopCardScreen (de un plan)", () => {
     serve();
     await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(9)} />, { signedIn: true });
     expect(await screen.findByText("Esta parada no existe")).toBeTruthy();
+  });
+
+  it("back from signing in to add it to a day, it opens the sheet over the card once", async () => {
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(1)} addToDay />, {
+      signedIn: true,
+    });
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith(
+        `/planes/${planId(1)}/a-mi-dia?parada=${stopId(1)}`,
+      );
+    });
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(mockRouter.setParams).toHaveBeenCalledWith({ anadir: undefined });
+  });
+
+  it("without a session that mark opens nothing", async () => {
+    serve();
+    await renderApp(<StopCardScreen planId={planId(1)} stopId={stopId(1)} addToDay />);
+    await screen.findByRole("button", { name: "Añadir a mi día" });
+    expect(mockRouter.push).not.toHaveBeenCalled();
   });
 });

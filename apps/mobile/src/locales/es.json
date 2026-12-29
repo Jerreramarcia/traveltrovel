@@ -1609,7 +1609,8 @@
       "note": "Sin ajuste a fechas ni actualizaciones. Los precios son orientativos y no hay enlaces de reserva.",
       "submit": "Añadir al viaje",
       "doesNotFit": "El plan ya no cabe desde ese día. Elige otro.",
-      "error": "No hemos podido añadirlo. Inténtalo de nuevo."
+      "error": "No hemos podido añadirlo. Inténtalo de nuevo.",
+      "gone": "Ese viaje o ese plan ya no están disponibles, o ya no puedes cambiarlos. Revisa la lista."
     },
     "addToDay": {
       "title": "Añadir a mi día",

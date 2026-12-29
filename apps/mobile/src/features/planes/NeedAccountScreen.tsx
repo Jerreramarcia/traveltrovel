@@ -16,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * A donde volver tras entrar o crear la cuenta: la pantalla que guarda el plan (o la parada como
- * lugar) o la que lo usa en un viaje (o añade la parada a un día). Publicar no vuelve a su acción:
+ * lugar) la que lo usa en un viaje o la tarjeta de la parada (que abre «Añadir a mi día»). Publicar no vuelve a su acción:
  * la persona la vuelve a pedir. Los ids
  * vienen de la dirección: solo se aceptan con forma de UUID, para no armar rutas con otra cosa.
  */
@@ -32,9 +32,10 @@ function resumeHref(
     return `/planes/${planId}/guardado?parada=${stop}` as Href;
   }
   if (action === "usar") {
+    // Añadir a mi día es una hoja sobre la tarjeta: se vuelve a la tarjeta, que la abre.
     return stop === undefined
       ? `/planes/${planId}/usar`
-      : (`/planes/${planId}/usar?parada=${stop}` as Href);
+      : (`/planes/${planId}/parada/${stop}?anadir=1` as Href);
   }
   return null;
 }
