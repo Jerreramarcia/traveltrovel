@@ -1,0 +1,1 @@
+ALTER TABLE "medios"."plan_media" ADD COLUMN "blurred_from" uuid;

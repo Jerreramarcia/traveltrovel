@@ -64,6 +64,7 @@ export type PutBlurredPhotoInput = {
   height: number;
   /** Foto del viaje de la que sale (la difuminada), si la hay. */
   sourceMediaId?: string | null;
+  blurredFrom?: string | null;
   people?: PlanPeople;
   /** Foto y miniatura de una foto nueva (la difuminada). */
   files: { image: ArrayBuffer; thumb: ArrayBuffer };
@@ -228,6 +229,7 @@ export function createPlanMediaStore(deps: Deps): PlanMediaStore {
           size: from.size,
           position: item.position,
           sourceMediaId: from.id,
+          blurredFrom: null,
           people: item.people ?? "none",
           createdAt: now,
         };
@@ -285,6 +287,7 @@ export function createPlanMediaStore(deps: Deps): PlanMediaStore {
         size: image.byteLength,
         position: input.position,
         sourceMediaId: input.sourceMediaId ?? null,
+        blurredFrom: input.blurredFrom ?? null,
         people: input.people ?? "blurred",
         createdAt: deps.now(),
       };

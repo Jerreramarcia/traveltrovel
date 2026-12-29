@@ -1460,6 +1460,7 @@ describe("the app on one connection per request (max: 1)", () => {
             size: jpeg.byteLength,
             position: 0,
             sourceMediaId: null,
+            blurredFrom: null,
             people: "none",
             createdAt: new Date(),
           },
@@ -1758,6 +1759,52 @@ describe("the app on one connection per request (max: 1)", () => {
       (await ok("POST", "/v1/mis-planes", ana.token, { tripId: other.trip.id })).json(),
     );
     createdPlans.push(otherDraft.planId);
+
+    // Con una copia difuminada, la original no se guarda como «sin personas»; la ficha pública no
+    // dice de qué foto sale.
+    const original = "01900000-0000-7000-8000-00000000fd03";
+    const originalForm = photoForm(original);
+    const otherStops = otherDraft.itinerary[0]?.stops ?? [];
+    originalForm.set("stopId", otherStops[0]?.sourceStopId ?? "");
+    await ok("POST", `${other.base}/fotos`, ana.token, originalForm);
+    const blurredForm = photoForm("01900000-0000-7000-8000-00000000fd04");
+    blurredForm.delete("dayNumber");
+    blurredForm.set("stopId", otherStops[0]?.id ?? "");
+    blurredForm.set("blurredFrom", original);
+    const copyId = (
+      (
+        await ok(
+          "POST",
+          `/v1/mis-planes/${otherDraft.planId}/borrador/fotos`,
+          ana.token,
+          blurredForm,
+        )
+      ).json() as { mediaId: string }
+    ).mediaId;
+    const exposed = await call("PUT", `/v1/mis-planes/${otherDraft.planId}/borrador`, ana.token, {
+      step: otherDraft.step,
+      details: otherDraft.details,
+      itinerary: otherDraft.itinerary,
+      peopleConfirmed: otherDraft.peopleConfirmed,
+      selection: [
+        {
+          stopId: otherStops[0]?.id,
+          source: { kind: "trip", mediaId: original },
+          position: 0,
+          people: "none",
+        },
+      ],
+    });
+    expect(exposed.status).toBe(422);
+    expect(JSON.parse(exposed.text)).toMatchObject({ error: { code: "PLAN_ORIGINAL_BLURRED" } });
+    const reread = DraftSchema.parse(
+      (await ok("GET", `/v1/mis-planes/${otherDraft.planId}/borrador`, ana.token)).json(),
+    );
+    expect(reread.blurredCopies).toEqual([{ mediaId: copyId, blurredFrom: original }]);
+    expect((await ok("GET", `/v1/planes/${draft.planId}`, ana.token)).text).not.toContain(
+      "blurredFrom",
+    );
+
     expect((await call("DELETE", `/v1/mis-planes/${otherDraft.planId}`, ana.token)).status).toBe(
       204,
     );
@@ -1802,6 +1849,7 @@ describe("the app on one connection per request (max: 1)", () => {
           size: 3,
           position: 0,
           sourceMediaId: null,
+          blurredFrom: null,
           people: "none",
           createdAt: new Date(),
         },

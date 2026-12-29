@@ -101,6 +101,7 @@ function setup() {
       size: bytes.byteLength,
       position: 0,
       sourceMediaId: null,
+      blurredFrom: null,
       people: "none",
       createdAt: new Date("2026-12-20T10:00:00Z"),
       ...overrides,

@@ -118,6 +118,7 @@ describe("cola y ficha de revisión", () => {
         height: 100,
         durationSeconds: null,
         sourceMediaId: null,
+        blurredFrom: null,
         position,
       })),
     ];
@@ -237,6 +238,7 @@ describe("aprobar", () => {
       durationSeconds: null,
       position: 0,
       sourceMediaId: "00000000-0000-7000-8d05-d0000000ffff",
+      blurredFrom: null,
       people: "none",
     });
     await approve(deps, REVIEWER, planId);

@@ -150,6 +150,8 @@ export interface TripMediaPicker {
 
 export type PlanMediaRow = PlanMediaItem & {
   sourceMediaId: string | null;
+  /** Foto del viaje de la que sale una copia difuminada. */
+  blurredFrom: string | null;
   people: "none" | "blurred" | "permission";
 };
 
@@ -189,6 +191,7 @@ export interface PlanMediaWriter {
     width: number;
     height: number;
     sourceMediaId?: string | null;
+    blurredFrom?: string | null;
     people?: "none" | "blurred" | "permission";
     files: { image: ArrayBuffer; thumb: ArrayBuffer };
   }): Promise<{ id: string }>;

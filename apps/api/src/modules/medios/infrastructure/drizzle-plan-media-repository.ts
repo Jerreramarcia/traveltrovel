@@ -20,6 +20,7 @@ const toPlanMedia = (row: Row): PlanMedia => ({
   size: row.size,
   position: row.position,
   sourceMediaId: row.sourceMediaId,
+  blurredFrom: row.blurredFrom,
   people: row.people as PlanPeople,
   createdAt: row.createdAt,
 });

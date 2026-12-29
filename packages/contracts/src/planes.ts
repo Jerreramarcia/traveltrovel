@@ -290,13 +290,17 @@ export const DraftSchema = z
     itinerary: z.array(DraftDaySchema),
     selection: z.array(DraftSelectionSchema),
     peopleConfirmed: z.boolean(),
+    // De qué foto del viaje sale cada copia difuminada. Solo en las respuestas del borrador.
+    blurredCopies: z.array(z.object({ mediaId: z.uuid(), blurredFrom: z.uuid() })).optional(),
   })
   .openapi("PlanDraft");
 export type Draft = z.infer<typeof DraftSchema>;
 
-export const DraftUpdateSchema = DraftSchema.omit({ planId: true, version: true }).openapi(
-  "PlanDraftUpdate",
-);
+export const DraftUpdateSchema = DraftSchema.omit({
+  planId: true,
+  version: true,
+  blurredCopies: true,
+}).openapi("PlanDraftUpdate");
 export type DraftUpdate = z.infer<typeof DraftUpdateSchema>;
 
 export const CreatePlanInputSchema = z.object({ tripId: z.uuid() }).openapi("CreatePlanInput");
@@ -308,6 +312,8 @@ export const DraftPhotoUploadSchema = z
     stopId: z.uuid(),
     width: z.coerce.number().int().min(1).max(65_535),
     height: z.coerce.number().int().min(1).max(65_535),
+    // La foto del viaje de la que sale la difuminada.
+    blurredFrom: z.uuid().optional(),
     image: photoFile,
     thumb: photoFile,
   })
@@ -512,6 +518,7 @@ export const putDraftRoute = createRoute({
     401: unauthenticated,
     404: notFound,
     409: { content: errorContent, description: "El plan está en revisión" },
+    422: { content: errorContent, description: "PLAN_ORIGINAL_BLURRED" },
   },
 });
 

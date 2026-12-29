@@ -94,7 +94,11 @@ export async function uploadStopPhoto(
 /** La portada de un vídeo: su primer fotograma, en JPEG sin metadatos y dentro del tope. */
 async function posterOf(uri: string): Promise<string> {
   const frame = await VideoThumbnails.getThumbnailAsync(uri, { time: 0 });
-  return (await encode(frame, POSTER_SIDE, THUMB_MAX_BYTES)).uri;
+  try {
+    return (await encode(frame, POSTER_SIDE, THUMB_MAX_BYTES)).uri;
+  } finally {
+    discardBlurFile(frame.uri);
+  }
 }
 
 // El id y la portada de cada vídeo elegido que aún no ha subido entero: al reintentar se manda lo

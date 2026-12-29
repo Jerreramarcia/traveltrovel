@@ -197,6 +197,7 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
             durationSeconds,
             position,
             sourceMediaId,
+            blurredFrom,
             people,
           }) => ({
             id,
@@ -207,6 +208,7 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
             durationSeconds,
             position,
             sourceMediaId,
+            blurredFrom,
             people,
           }),
         ),
@@ -251,6 +253,7 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
         durationSeconds: null,
         position: item.position,
         sourceMediaId: item.mediaId,
+        blurredFrom: null,
         people: item.people ?? "none",
       });
     }
@@ -278,6 +281,7 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
       durationSeconds: null,
       position: input.position,
       sourceMediaId: input.sourceMediaId ?? null,
+      blurredFrom: input.blurredFrom ?? null,
       people: input.people ?? "blurred",
     });
     return Promise.resolve({ id });

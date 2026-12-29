@@ -4,7 +4,6 @@ import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../../lib/testing";
 import { putFile } from "../../../lib/uploadFile";
-import { kvStore } from "../../sinconexion";
 import type { Trip } from "../../viajes";
 import { renderApp, stopId } from "../testing";
 import type { Draft } from "./api";
@@ -54,6 +53,8 @@ const TRIP_STOP = "a1000000-0000-4000-8000-000000000001";
 const PHOTO = (n: number) => `f3000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const VIDEO = "f4000000-0000-4000-8000-000000000001";
 const BLURRED = "f5000000-0000-4000-8000-000000000001";
+const BLURRED_AGAIN = "f5000000-0000-4000-8000-000000000002";
+const COPY = { mediaId: BLURRED, blurredFrom: PHOTO(1) };
 const BASE = `/v1/mis-planes/${PLAN}/borrador`;
 const BY_STOP = `GET /v1/viajes/${TRIP_KYOTO}/medios-por-parada`;
 
@@ -103,13 +104,22 @@ const chosenVideo = (position: number): Item => ({
   people: "none",
 });
 
+// Las copias que se suben: el servidor de verdad las da después en el borrador.
+let uploadedCopies: NonNullable<Draft["blurredCopies"]> = [];
+
 /** El servidor falso: guarda lo que se le manda, como el de verdad. */
-function serve(selection: Item[] = [], extra: Parameters<typeof installFakeApi>[0] = {}) {
-  let draft = draftFixture({ step: 3, selection });
+function serve(
+  selection: Item[] = [],
+  extra: Parameters<typeof installFakeApi>[0] = {},
+  blurredCopies: NonNullable<Draft["blurredCopies"]> = [],
+) {
+  let draft = draftFixture({ step: 3, selection, blurredCopies });
+  uploadedCopies = [];
   const calls = installFakeApi({
     [`GET ${BASE}`]: () => reply(200, draft),
     [`PUT ${BASE}`]: () => {
       draft = { ...draft, ...(calls.at(-1)?.body as Partial<Draft>) };
+      draft = { ...draft, blurredCopies: [...blurredCopies, ...uploadedCopies] };
       return reply(200, draft);
     },
     "GET /v1/mis-planes": () => reply(200, { plans: [myPlan()] }),
@@ -347,15 +357,8 @@ describe("Original ya difuminada", () => {
     people: "blurred",
   };
 
-  beforeEach(async () => {
-    await kvStore.setItem(`plan-blurred:${PLAN}`, JSON.stringify({ [PHOTO(1)]: BLURRED }));
-  });
-  afterEach(async () => {
-    await kvStore.removeItem(`plan-blurred:${PLAN}`);
-  });
-
   it("says so and asks about its people again instead of ticking it", async () => {
-    const calls = serve([blurred]);
+    const calls = serve([blurred], {}, [COPY]);
     await show(choose());
     expect(await screen.findByText("Ya difuminada")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 1" }));
@@ -368,13 +371,80 @@ describe("Original ya difuminada", () => {
   });
 
   it("replaces the blurred copy when the original is published with permission", async () => {
-    const calls = serve([blurred]);
+    const calls = serve([blurred], {}, [COPY]);
     await show(<PeopleScreen planId={PLAN} stopId={STOP} mediaId={PHOTO(1)} />);
     await fireEvent.press(await screen.findByRole("radio", { name: /Publicar tal cual/ }));
     await press("Guardar");
     await waitFor(() => {
       expect(saved(calls)).toEqual([chosen(1, 0, "permission")]);
     });
+  });
+
+  const copyOf = (mediaId: string): Item => ({ ...blurred, source: { kind: "plan", mediaId } });
+  const paint = async () => {
+    const frame = await screen.findByTestId("blur-frame");
+    await fireEvent(frame, "layout", { nativeEvent: { layout: { width: 400, height: 600 } } });
+    await fireEvent(screen.getByTestId("blur-area"), "responderGrant", {
+      nativeEvent: { pageX: 120, pageY: 220 },
+    });
+    await press("Guardar");
+  };
+  const uploadTo = (mediaId: string) => ({
+    [`POST ${BASE}/fotos`]: () => {
+      uploadedCopies.push({ mediaId, blurredFrom: PHOTO(1) });
+      return reply(201, { mediaId });
+    },
+  });
+  const uploadBody = (calls: ReturnType<typeof installFakeApi>) =>
+    String(calls.find((c) => c.key === `POST ${BASE}/fotos`)?.body);
+
+  it.each([
+    ["the draft is saved", {}],
+    [
+      "saving the draft fails",
+      { [`PUT ${BASE}`]: () => reply(500, { error: { code: "INTERNAL", message: "" } }) },
+    ],
+  ])("is known right after blurring with the grid still open, when %s", async (_name, extra) => {
+    const calls = serve([], { ...uploadTo(BLURRED), ...extra });
+    await show(
+      <>
+        {choose()}
+        <BlurScreen planId={PLAN} stopId={STOP} mediaId={PHOTO(1)} />
+      </>,
+    );
+    await screen.findByRole("checkbox", { name: "Foto 1" });
+    await paint();
+    expect(await screen.findByText("Ya difuminada")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 1" }));
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith(
+        `/publicar/${PLAN}/personas/${PHOTO(1)}?parada=${STOP}`,
+      );
+    });
+    expect(saved(calls)?.map((i) => i.source.mediaId) ?? []).not.toContain(PHOTO(1));
+  });
+
+  it.each([
+    ["the original", PHOTO(1)],
+    ["the copy", BLURRED],
+  ])("blurring again from %s replaces the chosen copy", async (_name, from) => {
+    const calls = serve([copyOf(BLURRED), chosen(2, 1)], uploadTo(BLURRED_AGAIN), [COPY]);
+    await show(<BlurScreen planId={PLAN} stopId={STOP} mediaId={from} />);
+    await paint();
+    await waitFor(() => {
+      expect(saved(calls)).toEqual([copyOf(BLURRED_AGAIN), chosen(2, 1)]);
+    });
+    expect(uploadBody(calls)).toContain(PHOTO(1));
+  });
+
+  it("keeps a marked photo that left this stop in the grid", async () => {
+    serve([chosen(7, 0)]);
+    await show(choose());
+    await press("Marcar personas en la foto 5");
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalled();
+    });
+    expect(await screen.findByRole("checkbox", { name: "Foto 5" })).not.toBeChecked();
   });
 });
 
@@ -510,9 +580,6 @@ describe("Difuminar", () => {
     });
     expect(calls.map((c) => c.key)).toContain(`POST ${BASE}/fotos`);
     expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/publicar/${PLAN}/elegir/${STOP}`);
-    expect(await kvStore.getItem(`plan-blurred:${PLAN}`)).toBe(
-      JSON.stringify({ [PHOTO(1)]: BLURRED }),
-    );
     // Lo que `preparePhoto` dejó en el móvil se borra.
     expect(deleted()).toContain("file:///reducida.jpg");
   });

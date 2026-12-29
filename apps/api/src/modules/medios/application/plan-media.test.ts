@@ -101,6 +101,7 @@ describe("PlanMediaStore.copyFromTrip", () => {
       kind: "photo",
       position: 0,
       sourceMediaId: photo.id,
+      blurredFrom: null,
       people: "none",
       width: 2048,
       durationSeconds: null,
@@ -213,6 +214,7 @@ describe("PlanMediaStore: fotos difuminadas, lectura, servir y borrar", () => {
       width: 1000,
       height: 800,
       sourceMediaId: null,
+      blurredFrom: null,
       files: files(),
     });
     expect(item).toMatchObject({
@@ -221,6 +223,7 @@ describe("PlanMediaStore: fotos difuminadas, lectura, servir y borrar", () => {
       position: 3,
       people: "blurred",
       sourceMediaId: null,
+      blurredFrom: null,
       size: 4096,
     });
     expect(item.storageKey).toBe(`plans/${PLAN}/2/${item.id}`);

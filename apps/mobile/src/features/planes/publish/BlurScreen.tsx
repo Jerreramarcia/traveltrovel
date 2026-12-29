@@ -35,7 +35,7 @@ import { planMediaUri } from "../api";
 import { FilterChip } from "../parts";
 import { itemsOf, withStopItems } from "./album";
 import { uploadDraftPhoto } from "./api";
-import { readBlurredCopies, recordBlurredCopy } from "./blurredCopies";
+import { originalOf, samePhoto } from "./blurredCopies";
 import { measureOrigin } from "./measureOrigin";
 import { saveErrorKey } from "./parts";
 import { type StopContext, WithStopMedia } from "./StopMedia";
@@ -172,15 +172,21 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
     if (uploaded.current?.strokes === strokes) return uploaded.current.mediaId;
     const blurred = await renderBlurred(source.uri, scaleCircles(circles, 1 / fit));
     const size = blurSize(source.width, source.height);
-    // El mismo recorrido que las fotos de la fase 5: sin metadatos, con su tope y su miniatura.
-    const prepared = await preparePhoto({
-      uri: blurred,
-      width: size.width,
-      height: size.height,
-    });
+    let prepared;
+    try {
+      // El mismo recorrido que las fotos de la fase 5: sin metadatos, con su tope y su miniatura.
+      prepared = await preparePhoto({ uri: blurred, width: size.width, height: size.height });
+    } catch (failure) {
+      discardBlurFile(blurred);
+      throw failure;
+    }
+    // La foto del viaje de la que sale, también al volver a difuminar desde una copia.
+    const from = originalOf(draft, mediaId);
+    const blurredFrom = fromPlan && from === mediaId ? undefined : from;
     const result = await uploadDraftPhoto(draft.planId, {
       id: uuidv7(),
       stopId: stop.id,
+      ...(blurredFrom === undefined ? {} : { blurredFrom }),
       width: prepared.image.width,
       height: prepared.image.height,
       image: prepared.image.uri,
@@ -198,6 +204,10 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
       );
       return null;
     }
+    // Ya se sabe, aunque después no se guarde el borrador.
+    if (blurredFrom !== undefined) {
+      tools.noteBlurredCopy({ mediaId: result.data.mediaId, blurredFrom });
+    }
     uploaded.current = { strokes, mediaId: result.data.mediaId };
     return result.data.mediaId;
   };
@@ -208,23 +218,20 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
     try {
       const newId = await upload();
       if (newId === null) return;
-      // Antes de guardar el borrador: aunque falle, la original ya no se elige sin preguntar.
-      await recordBlurredCopy(draft.planId, mediaId, newId);
-      const copies = await readBlurredCopies(draft.planId);
       const result = await tools.save((latest) => {
         const items = itemsOf(latest.selection, stop.id);
-        // Sustituye a lo que hubiera de esta foto: ella misma o una copia anterior.
-        const replaced = [mediaId, copies[mediaId]];
-        const at = items.findIndex((item) => replaced.includes(item.source.mediaId));
+        // Sustituye a todo lo que hubiera de esta foto: ella misma y sus copias anteriores.
+        const same = (item: (typeof items)[number]) =>
+          samePhoto(latest, item.source.mediaId, mediaId);
+        const at = items.findIndex(same);
         const item = {
           stopId: stop.id,
           source: { kind: "plan" as const, mediaId: newId },
           position: 0,
           people: "blurred" as const,
         };
-        const next = [...items];
-        if (at >= 0) next[at] = item;
-        else next.push(item);
+        const next = items.filter((one) => !same(one));
+        next.splice(at >= 0 ? at : next.length, 0, item);
         return { selection: withStopItems(latest.selection, stop.id, next) };
       });
       if (result.ok) router.dismissTo(chooseHref);

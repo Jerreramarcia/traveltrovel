@@ -90,6 +90,7 @@ describe("borrar la cuenta de quien publicó planes", () => {
         size: 3,
         position: 0,
         sourceMediaId: null,
+        blurredFrom: null,
         people: "none",
         createdAt: new Date("2026-12-20T10:00:00Z"),
       },

@@ -22,6 +22,8 @@ export type PlanMedia = {
   position: number;
   /** Medio del viaje de donde salió; `null` en las fotos difuminadas nuevas. */
   sourceMediaId: string | null;
+  /** Foto del viaje de la que sale una copia difuminada; no es una copia de ella. */
+  blurredFrom: string | null;
   people: PlanPeople;
   createdAt: Date;
 };

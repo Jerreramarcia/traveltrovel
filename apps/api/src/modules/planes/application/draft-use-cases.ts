@@ -76,9 +76,52 @@ async function assertNotInReview(deps: DraftDeps, plan: Plan): Promise<void> {
   if (version?.state === "in_review") throw conflict("El plan está en revisión");
 }
 
-// Solo para su autor: lleva la parada del viaje de la que sale cada una (la app busca sus fotos) y
-// nada que no sea del borrador.
-export const draftView = (d: Draft): DraftView => ({
+type BlurredCopy = { mediaId: string; blurredFrom: string };
+
+/**
+ * Las copias difuminadas de fotos del viaje que tiene el plan: las de la versión en curso y las de
+ * la publicada (una versión nueva empieza sin ellas, y la original no puede volver sin más).
+ */
+async function blurredCopiesOf(
+  deps: DraftDeps,
+  plan: Plan,
+  version: number,
+): Promise<BlurredCopy[]> {
+  const versions = new Set([version, plan.publishedVersion ?? version]);
+  const rows = (
+    await Promise.all([...versions].map((v) => deps.media.listForPlan(plan.id, v)))
+  ).flat();
+  return rows.flatMap((m) =>
+    m.blurredFrom === null ? [] : [{ mediaId: m.id, blurredFrom: m.blurredFrom }],
+  );
+}
+
+/** Con una copia difuminada de una foto, la original solo va «con permiso». */
+async function assertOriginalsNotExposed(
+  deps: DraftDeps,
+  plan: Plan,
+  version: number,
+  selection: DraftSelection[],
+): Promise<void> {
+  const blurred = new Set((await blurredCopiesOf(deps, plan, version)).map((c) => c.blurredFrom));
+  const exposed = selection.filter(
+    (s) => s.source.kind === "trip" && blurred.has(s.source.mediaId) && s.people !== "permission",
+  );
+  if (exposed.length === 0) return;
+  throw new DomainError(
+    "PLAN_ORIGINAL_BLURRED",
+    "De una foto difuminada solo se publica la original con permiso",
+    422,
+    { mediaIds: [...new Set(exposed.map((s) => s.source.mediaId))] },
+  );
+}
+
+const viewOf = async (deps: DraftDeps, plan: Plan, draft: Draft): Promise<DraftView> =>
+  draftView(draft, await blurredCopiesOf(deps, plan, draft.version));
+
+// Solo para su autor: lleva la parada del viaje de la que sale cada una (la app busca sus fotos),
+// de qué original sale cada copia difuminada y nada que no sea del borrador.
+const draftView = (d: Draft, blurredCopies: BlurredCopy[]): DraftView => ({
   planId: d.planId,
   version: d.version,
   step: d.step,
@@ -108,6 +151,7 @@ export const draftView = (d: Draft): DraftView => ({
   })),
   selection: d.selection,
   peopleConfirmed: d.peopleConfirmed,
+  blurredCopies,
 });
 
 const mediaOf = (m: PlanMediaRow): PlanMedia => ({
@@ -256,7 +300,7 @@ export async function createDraft(
     if (winner) throw exists(winner);
     throw error;
   }
-  return draftView(draft);
+  return viewOf(deps, plan, draft);
 }
 
 export async function getDraft(
@@ -265,7 +309,7 @@ export async function getDraft(
   planId: string,
 ): Promise<DraftView> {
   const plan = await ownedPlan(deps, profileId, planId);
-  return draftView(await currentDraft(deps, plan));
+  return viewOf(deps, plan, await currentDraft(deps, plan));
 }
 
 /** Gasto real por persona y día del viaje del plan, para «Mostrar mi gasto real como presupuesto». */
@@ -337,6 +381,7 @@ async function checkSelection(
   }
 
   assertCaps(selection, kinds);
+  await assertOriginalsNotExposed(deps, plan, version, selection);
 }
 
 /** Fotos y vídeos por parada, con el tipo ya resuelto (un vídeo pendiente al guardar puede ya estar listo). */
@@ -396,7 +441,7 @@ export async function saveDraft(
     updatedAt: deps.now(),
   };
   await deps.plans.saveDraft(saved);
-  return draftView(saved);
+  return viewOf(deps, plan, saved);
 }
 
 /** Rehace el itinerario con el viaje de ahora; los textos de las paradas que siguen se conservan. */
@@ -424,13 +469,15 @@ export async function reloadDraft(
     updatedAt: deps.now(),
   };
   await deps.plans.saveDraft(saved);
-  return draftView(saved);
+  return viewOf(deps, plan, saved);
 }
 
 export type DraftPhotoInput = {
   stopId: string;
   width: number;
   height: number;
+  /** La foto del viaje de la que sale, si es su copia difuminada. */
+  blurredFrom?: string | undefined;
   /** Los ficheros se leen al final, ya comprobado todo lo demás. */
   files(): Promise<{ image: ArrayBuffer; thumb: ArrayBuffer }>;
 };
@@ -448,8 +495,21 @@ export async function uploadDraftPhoto(
   if (!stopsOf(draft.itinerary).some((s) => s.id === input.stopId)) {
     throw invalid("La parada no está en el borrador");
   }
-  const own = (await deps.media.listForPlan(plan.id, draft.version)).filter(
-    (m) => m.stopId === input.stopId && m.kind === "photo" && m.sourceMediaId === null,
+  const from = input.blurredFrom;
+  if (from !== undefined) {
+    if (plan.sourceTripId === null) throw notFound();
+    const [original] = await deps.tripMedia.getForPlan(profileId, plan.sourceTripId, [from]);
+    if (!original?.visibleToProfile || original.kind !== "photo") throw notFound();
+  }
+  const rows = await deps.media.listForPlan(plan.id, draft.version);
+  // Las copias anteriores de la misma original se sustituyen: no cuentan para el tope.
+  const earlier = from === undefined ? [] : rows.filter((m) => m.blurredFrom === from);
+  const own = rows.filter(
+    (m) =>
+      m.stopId === input.stopId &&
+      m.kind === "photo" &&
+      m.sourceMediaId === null &&
+      !earlier.includes(m),
   );
   if (own.length >= MAX_PHOTOS_PER_STOP) {
     throw new DomainError(
@@ -466,8 +526,16 @@ export async function uploadDraftPhoto(
     width: input.width,
     height: input.height,
     people: "blurred",
+    blurredFrom: from ?? null,
     files: await input.files(),
   });
+  // De las anteriores solo queda la que esté elegida, hasta que se guarde la selección con la nueva.
+  const chosen = new Set(draft.selection.map((s) => s.source.mediaId));
+  await deps.media.removeMany(
+    plan.id,
+    draft.version,
+    earlier.filter((m) => !chosen.has(m.id)).map((m) => m.id),
+  );
   return { mediaId: created.id };
 }
 
@@ -528,6 +596,7 @@ export async function submitDraft(
   }
   if (lostOwn.length + lostTrip.length > 0) throw gone([...lostOwn, ...lostTrip]);
   assertCaps(draft.selection, kinds);
+  await assertOriginalsNotExposed(deps, plan, draft.version, draft.selection);
 
   // Se copia lo nuevo sin tocar lo que hubiera: lo anterior solo se retira cuando el envío ya está
   // confirmado, y si falla se borra únicamente lo que ha creado ESTA petición.
@@ -650,7 +719,7 @@ export async function startNewVersion(
     await tx.update({ ...plan, currentVersion: draft.version, updatedAt: now });
     await tx.saveDraft(draft);
   });
-  return draftView(draft);
+  return viewOf(deps, { ...plan, currentVersion: draft.version }, draft);
 }
 
 /** Quita el plan de Descubrir y Buscar; quien lo guardó lo sigue viendo. */

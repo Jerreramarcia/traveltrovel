@@ -122,6 +122,8 @@ export const planMedia = medios.table(
     position: integer("position").notNull(),
     // Medio del viaje de donde se copió (`null` en las fotos difuminadas nuevas).
     sourceMediaId: uuid("source_media_id"),
+    // Foto del viaje de la que sale una copia difuminada.
+    blurredFrom: uuid("blurred_from"),
     // `none`, `blurred` o `permission`.
     people: text("people").notNull().default("none"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

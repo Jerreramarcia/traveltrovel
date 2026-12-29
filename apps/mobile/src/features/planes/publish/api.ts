@@ -88,6 +88,7 @@ export const uploadDraftPhoto = async (
   photo: {
     id: string;
     stopId: string;
+    blurredFrom?: string;
     width: number;
     height: number;
     image: string;
@@ -97,6 +98,7 @@ export const uploadDraftPhoto = async (
   const form = new FormData();
   form.append("id", photo.id);
   form.append("stopId", photo.stopId);
+  if (photo.blurredFrom !== undefined) form.append("blurredFrom", photo.blurredFrom);
   form.append("width", String(photo.width));
   form.append("height", String(photo.height));
   form.append(

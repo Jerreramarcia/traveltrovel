@@ -30,6 +30,7 @@ function newItem(overrides: Partial<PlanMedia> = {}): PlanMedia {
     size: 800_000,
     position: 0,
     sourceMediaId: nextId(),
+    blurredFrom: null,
     people: "none",
     createdAt: NOW,
     ...overrides,
@@ -60,6 +61,7 @@ export function describePlanMediaRepositoryContract(
         durationSeconds: 12.5,
         stopId: null,
         sourceMediaId: null,
+        blurredFrom: nextId(),
         people: "permission",
       });
       await repo.insertMany([photo, video]);

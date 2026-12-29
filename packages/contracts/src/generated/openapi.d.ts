@@ -6557,6 +6557,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
+                /** @description PLAN_ORIGINAL_BLURRED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
             };
         };
         post?: never;
@@ -9858,6 +9867,12 @@ export interface components {
             itinerary: components["schemas"]["PlanDraftDay"][];
             selection: components["schemas"]["DraftSelection"][];
             peopleConfirmed: boolean;
+            blurredCopies?: {
+                /** Format: uuid */
+                mediaId: string;
+                /** Format: uuid */
+                blurredFrom: string;
+            }[];
         };
         PlanDraftDetails: {
             title: string;
@@ -9937,6 +9952,8 @@ export interface components {
             stopId: string;
             width: number;
             height: number;
+            /** Format: uuid */
+            blurredFrom?: string;
             /** Format: binary */
             image: string;
             /** Format: binary */

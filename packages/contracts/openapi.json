@@ -5869,6 +5869,26 @@
           },
           "peopleConfirmed": {
             "type": "boolean"
+          },
+          "blurredCopies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mediaId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "blurredFrom": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "mediaId",
+                "blurredFrom"
+              ]
+            }
           }
         },
         "required": [
@@ -6261,6 +6281,10 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 65535
+          },
+          "blurredFrom": {
+            "type": "string",
+            "format": "uuid"
           },
           "image": {
             "type": "string",
@@ -14192,6 +14216,16 @@
           },
           "409": {
             "description": "El plan está en revisión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PLAN_ORIGINAL_BLURRED",
             "content": {
               "application/json": {
                 "schema": {

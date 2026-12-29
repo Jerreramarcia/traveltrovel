@@ -107,6 +107,7 @@ export function registerPlanesDraftRoutes(app: OpenAPIHono, deps: PlanesDraftRou
         stopId: form.stopId,
         width: form.width,
         height: form.height,
+        blurredFrom: form.blurredFrom,
         files: async () => ({
           image: (await read("image", PHOTO_MAX_BYTES)).bytes,
           thumb: (await read("thumb", THUMB_MAX_BYTES)).bytes,

@@ -18,7 +18,7 @@ import { AuthScreen, FieldError } from "../../../ui";
 import { MediaTile } from "../../medios";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { FilterChip } from "../parts";
-import { useBlurredCopies } from "./blurredCopies";
+import { copiesOf } from "./blurredCopies";
 import { type Item, STOP_MAX_PHOTOS, STOP_MAX_VIDEOS, tripItem } from "./album";
 import { saveErrorKey } from "./parts";
 import { type StopContext, WithStopMedia } from "./StopMedia";
@@ -46,7 +46,8 @@ function Choose({ context }: { context: StopContext }) {
   const goBack = useGoBack(albumHref);
   const online = useIsOnline();
   const { items, setItems, persist } = useStopSelection(draft, tools, stop.id);
-  const copies = useBlurredCopies(draft.planId);
+  // Marcadas sin decidir que ya no están en la parada: siguen a la vista para volver a por ellas.
+  const [unpicked, setUnpicked] = useState<Item["source"][]>([]);
   const [filter, setFilter] = useState<Filter>("all");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,10 +55,14 @@ function Choose({ context }: { context: StopContext }) {
   // Las del viaje en la parada y, después, lo elegido que no está entre ellas (difuminadas, o
   // fotos que se cambiaron de parada en el viaje).
   const known = new Set(candidates.map((one) => one.id));
+  const extra = items.filter((item) => !known.has(item.source.mediaId)).map((item) => item.source);
   const all: Item["source"][] = [
     ...candidates.map((one) => ({ kind: "trip" as const, mediaId: one.id })),
-    ...items.filter((item) => !known.has(item.source.mediaId)).map((item) => item.source),
+    ...extra,
+    ...unpicked.filter((one) => extra.every((other) => other.mediaId !== one.mediaId)),
   ];
+  const isBlurred = (source: Item["source"]) =>
+    source.kind === "trip" && copiesOf(draft, source.mediaId).length > 0;
   const itemOf = (source: Item["source"]) =>
     items.find((item) => item.source.mediaId === source.mediaId);
   const withPeople = items.filter((item) => item.people !== "none");
@@ -95,7 +100,7 @@ function Choose({ context }: { context: StopContext }) {
       return;
     }
     // La original de una difuminada no se elige sin más: se vuelve a preguntar por sus personas.
-    if (copies?.[source.mediaId] !== undefined) {
+    if (isBlurred(source)) {
       people(source);
       return;
     }
@@ -117,9 +122,12 @@ function Choose({ context }: { context: StopContext }) {
    */
   const people = (source: Item["source"]) => {
     const item = itemOf(source);
-    // Cambiar la copia por su original no ocupa sitio.
-    if (item === undefined && copies?.[source.mediaId] === undefined && full(source)) return;
+    // Cambiar una copia elegida por su original no ocupa sitio.
+    const copies = copiesOf(draft, source.mediaId);
+    const replaces = items.some((one) => copies.includes(one.source.mediaId));
+    if (item === undefined && !replaces && full(source)) return;
     const next = item?.people === "none" ? without(source) : items;
+    if (next !== items && !known.has(source.mediaId)) setUnpicked([...unpicked, source]);
     setItems(next);
     void then(next, () => {
       router.push(`/publicar/${draft.planId}/personas/${source.mediaId}?parada=${stop.id}`);
@@ -210,7 +218,7 @@ function Choose({ context }: { context: StopContext }) {
             number,
           });
           const marked = item !== undefined && item.people !== "none";
-          const blurred = item === undefined && copies?.[source.mediaId] !== undefined;
+          const blurred = item === undefined && isBlurred(source);
           return (
             <View key={source.mediaId} style={styles.cell}>
               <View>
@@ -218,7 +226,7 @@ function Choose({ context }: { context: StopContext }) {
                   accessibilityRole="checkbox"
                   accessibilityLabel={name}
                   accessibilityState={{ checked: item !== undefined }}
-                  disabled={sending || copies === null}
+                  disabled={sending}
                   onPress={() => {
                     toggle(source);
                   }}
@@ -241,7 +249,7 @@ function Choose({ context }: { context: StopContext }) {
                     { number },
                   )}
                   accessibilityState={{ selected: marked }}
-                  disabled={!online || sending || copies === null}
+                  disabled={!online || sending}
                   hitSlop={hitSlopTo44(BADGE)}
                   onPress={() => {
                     people(source);

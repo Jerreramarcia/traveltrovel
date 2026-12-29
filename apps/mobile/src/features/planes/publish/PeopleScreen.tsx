@@ -8,7 +8,7 @@ import { AuthScreen, FieldError } from "../../../ui";
 import { MediaTile } from "../../medios";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { itemsOf, tripItem, withStopItems } from "./album";
-import { useBlurredCopies } from "./blurredCopies";
+import { samePhoto } from "./blurredCopies";
 import { saveErrorKey } from "./parts";
 import { type StopContext, WithStopMedia } from "./StopMedia";
 
@@ -40,7 +40,6 @@ function People({ context, mediaId }: { context: StopContext; mediaId: string })
   const router = useRouter();
   const goBack = useGoBack(`/publicar/${draft.planId}/elegir/${stop.id}`);
   const online = useIsOnline();
-  const copies = useBlurredCopies(draft.planId);
   const current = itemsOf(draft.selection, stop.id).find((i) => i.source.mediaId === mediaId);
   const source = current?.source ?? tripItem(stop.id, mediaId).source;
   const view = media(source);
@@ -91,10 +90,12 @@ function People({ context, mediaId }: { context: StopContext; mediaId: string })
     setError(null);
     setSending(true);
     const result = await tools.save((latest) => {
-      // Publicar o quitar la original se lleva también su copia difuminada.
-      const copy = copies?.[mediaId];
+      // Publicar o quitar la original se lleva también sus copias difuminadas.
       const items = itemsOf(latest.selection, stop.id);
-      const next = items.filter((item) => copy === undefined || item.source.mediaId !== copy);
+      const next = items.filter(
+        (item) =>
+          item.source.mediaId === mediaId || !samePhoto(latest, item.source.mediaId, mediaId),
+      );
       const at = next.findIndex((item) => item.source.mediaId === mediaId);
       if (choice === "remove") {
         if (at >= 0) next.splice(at, 1);
@@ -122,9 +123,7 @@ function People({ context, mediaId }: { context: StopContext; mediaId: string })
           {error === null ? null : <FieldError message={error} />}
           <Button
             label={t("planes.publish.media.save")}
-            disabled={
-              choice === null || copies === null || sending || (!online && choice !== "blur")
-            }
+            disabled={choice === null || sending || (!online && choice !== "blur")}
             onPress={() => void save()}
           />
           <NeedsNetwork />

@@ -131,7 +131,17 @@ export function useDraft(planId: string) {
       }),
     [planId, queryClient, store],
   );
-  return { query, save, reload, cached };
+  /** Apunta en la caché una copia difuminada recién subida, sin esperar a guardar el borrador. */
+  const noteBlurredCopy = useCallback(
+    (copy: NonNullable<Draft["blurredCopies"]>[number]) => {
+      queryClient.setQueryData<Draft>(
+        draftKey(owner, planId),
+        (draft) => draft && { ...draft, blurredCopies: [...(draft.blurredCopies ?? []), copy] },
+      );
+    },
+    [queryClient, owner, planId],
+  );
+  return { query, save, reload, cached, noteBlurredCopy };
 }
 
 /**

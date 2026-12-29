@@ -449,6 +449,100 @@ describe("uploadDraftPhoto", () => {
   });
 });
 
+describe("original con copia difuminada", () => {
+  const files = () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) });
+
+  async function blurredSetup() {
+    const env = setupDraft();
+    const created = await createDraft(env.deps, ANA, TRIP);
+    const stopId = stopIdsOf(created)[0] as string;
+    const original = nextTestId();
+    env.media.addTrip(original);
+    const blur = (from = original) =>
+      uploadDraftPhoto(env.deps, ANA, created.planId, {
+        stopId,
+        width: 8,
+        height: 6,
+        blurredFrom: from,
+        files,
+      });
+    const pick = (people: "none" | "permission", position = 0) => ({
+      stopId,
+      source: { kind: "trip" as const, mediaId: original },
+      position,
+      people,
+    });
+    const copy = (mediaId: string) => ({
+      stopId,
+      source: { kind: "plan" as const, mediaId },
+      position: 0,
+      people: "blurred" as const,
+    });
+    const save = async (selection: DraftUpdate["selection"]) =>
+      saveDraft(env.deps, ANA, created.planId, {
+        ...updateOf(await getDraft(env.deps, ANA, created.planId)),
+        selection,
+      });
+    return { ...env, created, stopId, original, blur, pick, copy, save };
+  }
+
+  it("el borrador dice de qué original sale cada copia", async () => {
+    const { deps, created, original, blur } = await blurredSetup();
+    expect(created.blurredCopies).toEqual([]);
+    const { mediaId } = await blur();
+    const draft = await getDraft(deps, ANA, created.planId);
+    expect(draft.blurredCopies).toEqual([{ mediaId, blurredFrom: original }]);
+  });
+
+  it("blurredFrom tiene que ser una foto del viaje que puedo usar", async () => {
+    const { media, blur } = await blurredSetup();
+    const video = nextTestId();
+    media.addTrip(video, "video");
+    const hidden = nextTestId();
+    media.addTrip(hidden, "photo", false);
+    for (const id of [nextTestId(), video, hidden]) {
+      expect(await failure(blur(id))).toMatchObject({ status: 404 });
+    }
+  });
+
+  it("con una copia, la original solo se puede elegir con permiso", async () => {
+    const { original, blur, pick, copy, save } = await blurredSetup();
+    const { mediaId } = await blur();
+    const refused = { status: 422, code: "PLAN_ORIGINAL_BLURRED" };
+    expect(await failure(save([pick("none")]))).toEqual({
+      ...refused,
+      details: { mediaIds: [original] },
+    });
+    expect(await failure(save([copy(mediaId), pick("none", 1)]))).toMatchObject(refused);
+    await expect(save([copy(mediaId)])).resolves.toBeDefined();
+    await expect(save([pick("permission")])).resolves.toBeDefined();
+  });
+
+  it("enviar tampoco publica la original", async () => {
+    const { deps, plans, created, blur, pick } = await blurredSetup();
+    await complete(deps, created.planId, (u) => {
+      u.selection = [pick("none")];
+    });
+    await blur();
+    expect(
+      await failure(submitDraft(deps, ANA, created.planId, { confirmed: true })),
+    ).toMatchObject({ status: 422, code: "PLAN_ORIGINAL_BLURRED" });
+    expect(await plans.getVersion(created.planId, 1)).toBeNull();
+  });
+
+  it("volver a difuminar retira las copias sin elegir y no gasta el tope de la parada", async () => {
+    const { media, blur, copy, save } = await blurredSetup();
+    const first = (await blur()).mediaId;
+    await save([copy(first)]);
+    const second = (await blur()).mediaId;
+    const third = (await blur()).mediaId;
+    expect(media.rows.map((r) => r.id)).toEqual([first, third]);
+    expect(second).not.toBe(third);
+    // Más difuminados de la misma que el tope de fotos de la parada.
+    for (let i = 0; i < 14; i++) await expect(blur()).resolves.toHaveProperty("mediaId");
+  });
+});
+
 describe("submitDraft", () => {
   it("sin la casilla o sin categoría da 422 PLAN_NOT_SUBMITTABLE con missing; sin fotos se envía", async () => {
     const { deps, plans } = setupDraft();
@@ -679,6 +773,7 @@ describe("envío: carreras, copias y topes", () => {
         durationSeconds: null,
         position: 0,
         sourceMediaId: id,
+        blurredFrom: null,
         people: "none",
       });
       const version = (await plans.getDraft(created.planId, 1)) as NonNullable<
@@ -765,6 +860,7 @@ describe("envío: carreras, copias y topes", () => {
         durationSeconds: null,
         position: i,
         sourceMediaId: nextTestId(),
+        blurredFrom: null,
         people: "none",
       });
     }
@@ -815,6 +911,7 @@ describe("envío: carreras, copias y topes", () => {
       durationSeconds: null,
       position: 0,
       sourceMediaId: nextTestId(),
+      blurredFrom: null,
       people: "none",
     });
     const stored = (await plans.getDraft(created.planId, 1)) as NonNullable<
@@ -909,6 +1006,7 @@ describe("planes publicados", () => {
         durationSeconds: null,
         position: 0,
         sourceMediaId: nextTestId(),
+        blurredFrom: null,
         people: "none",
       },
       {
@@ -922,6 +1020,7 @@ describe("planes publicados", () => {
         durationSeconds: null,
         position: 1,
         sourceMediaId: null,
+        blurredFrom: null,
         people: "blurred",
       },
     );
