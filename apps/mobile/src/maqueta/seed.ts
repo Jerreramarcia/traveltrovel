@@ -59,14 +59,22 @@ function limitWidth(): void {
 }
 
 /**
- * Fotos de ejemplo para «Elegir fotos» (`/fotos/elegir`): nueve de los dos primeros días de Kioto,
- * como si vinieran de la galería (en web no hay galería que abrir). Sin imagen: la app pinta el
+ * Fotos de ejemplo para «Elegir fotos» (`/fotos/elegir`): nueve de los dos primeros días de Kioto
+ * (una es un vídeo) y tres de otras fechas, como si vinieran de la galería (en web no hay galería que abrir). Sin imagen: la app pinta el
  * degradado del hueco. `null` en cualquier otra ruta. La ruta raíz las deja elegidas.
  */
 export function maquetaPickedPhotos(): {
   tripId: string;
   // Forma de `ImagePickerAsset` (sin importar el paquete: su nombre no puede salir en el bundle).
-  assets: { uri: string; assetId: string; width: number; height: number; exif: object }[];
+  assets: {
+    uri: string;
+    assetId: string;
+    width: number;
+    height: number;
+    type?: "video";
+    duration?: number;
+    exif: object;
+  }[];
 } | null {
   const { location } = globalThis as { location?: { pathname: string } };
   const memory = location?.pathname.endsWith("/diario/nuevo") === true;
@@ -98,11 +106,12 @@ export function maquetaPickedPhotos(): {
     `${addDays(start, day - 1).replaceAll("-", ":")} ${String(hour).padStart(2, "0")}:00:00`;
   return {
     tripId: TRIP_IDS.kioto,
-    assets: [1, 1, 1, 1, 1, 1, 2, 2, 2].map((day, index) => ({
+    assets: [1, 1, 1, 1, 1, 2, 2, 2, 2, 9, 9, 9].map((day, index) => ({
       uri: "",
       assetId: `maqueta-${String(index)}`,
       width: 4032,
       height: 3024,
+      ...(index === 2 ? { type: "video" as const, duration: 18_000 } : {}),
       exif: { DateTimeOriginal: exifDate(day, 9 + index) },
     })),
   };

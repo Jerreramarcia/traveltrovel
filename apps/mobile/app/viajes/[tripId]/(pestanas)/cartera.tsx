@@ -1,4 +1,5 @@
 import { WalletScreen } from "../../../../src/features/cartera";
+import { AddButton } from "../../../../src/features/medios";
 import { PrivateScreen } from "../../../../src/features/perfil";
 import { TripUploads } from "../../../../src/navigation/tripUploads";
 import { useTripTabId } from "../../../../src/navigation/tripTabId";
@@ -8,7 +9,7 @@ export default function Route() {
   return (
     <PrivateScreen>
       <TripUploads tripId={tripId}>
-        <WalletScreen tripId={tripId} />
+        <WalletScreen addButton={<AddButton tripId={tripId} />} tripId={tripId} />
       </TripUploads>
     </PrivateScreen>
   );

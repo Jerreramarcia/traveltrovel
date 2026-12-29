@@ -30,3 +30,4 @@ Deuda de la 6a (tarea 1):
 - El aviso del recuerdo vacío usa el diálogo del sistema; cuando exista `Toast` se puede pasar a él.
 - Las filas de `planes.use_requests` caducan a las 24 h pero solo se borran con la cuenta.
 - Una petición a «usar» que muera a medias en el servidor deja su clave ocupada 24 h (409); la app manda otra al cambiar la elección o volver a entrar en la pantalla.
+- Un vídeo de la galería no trae fecha: en «Elegir fotos» cae en «Otras fechas» (sin día) salvo que se cambie con «Cambiar día o parada». Leerla pediría permiso de lectura de la fototeca (`expo-media-library`).

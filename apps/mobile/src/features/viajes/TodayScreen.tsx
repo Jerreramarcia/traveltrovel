@@ -63,14 +63,17 @@ export function TodayScreen({
   tripId,
   extra,
   offline,
+  addButton,
 }: {
   tripId: string;
   extra?: ReactNode;
   offline?: TodayOffline;
+  /** La cámara de «Añadir», junto al título (la pone la ruta). */
+  addButton?: ReactNode;
 }) {
   return (
     <WithTrip tripId={tripId} refreshable tabs>
-      {(trip) => <Today trip={trip} extra={extra} offline={offline} />}
+      {(trip) => <Today trip={trip} extra={extra} offline={offline} addButton={addButton} />}
     </WithTrip>
   );
 }
@@ -79,10 +82,12 @@ function Today({
   trip,
   extra,
   offline,
+  addButton,
 }: {
   trip: Trip;
   extra?: ReactNode;
   offline?: TodayOffline | undefined;
+  addButton: ReactNode;
 }) {
   const { t } = useTranslation();
   const now = useNow();
@@ -90,7 +95,13 @@ function Today({
   const { day } = tripPhase(trip, now);
   if (day === null) {
     return (
-      <TripScreen tabs label={trip.name} title={t("viajes.today.title")} titleSize="largeTitle">
+      <TripScreen
+        titleAccessory={addButton}
+        tabs
+        label={trip.name}
+        title={t("viajes.today.title")}
+        titleSize="largeTitle"
+      >
         <Text>{t("viajes.today.notOngoingTitle")}</Text>
         <Text variant="secondary">
           {t("viajes.today.notOngoingBody", { place: trip.destination.name })}
@@ -102,6 +113,7 @@ function Today({
   if (!online && offline !== undefined) {
     return (
       <TripScreen
+        titleAccessory={addButton}
         tabs
         label={t("viajes.today.title")}
         title={t("viajes.today.offlineTitle", { place: trip.destination.name })}
@@ -119,6 +131,7 @@ function Today({
   }
   return (
     <TripScreen
+      titleAccessory={addButton}
       tabs
       label={t("viajes.today.subtitle", { trip: trip.name, day })}
       title={t("viajes.today.title")}

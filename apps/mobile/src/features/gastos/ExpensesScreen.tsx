@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatMoney, type Money } from "@app/shared";
 import {
   Button,
@@ -28,7 +29,14 @@ import { expensesSummaryKey, useExpensesSummary } from "./useExpenses";
  * «Gastos» (boceto 4): lo gastado, lo de hoy, cómo estás tú, el reparto por categoría y los
  * últimos gastos. El presupuesto y «el plan estimaba» del boceto son de otra fase y no se pintan.
  */
-export function ExpensesScreen({ tripId }: { tripId: string }) {
+export function ExpensesScreen({
+  tripId,
+  addButton,
+}: {
+  tripId: string;
+  /** La cámara de «Añadir», junto al título (la pone la ruta). */
+  addButton?: ReactNode;
+}) {
   const queryClient = useQueryClient();
   return (
     <WithTrip
@@ -41,12 +49,12 @@ export function ExpensesScreen({ tripId }: { tripId: string }) {
         },
       ]}
     >
-      {(trip) => <Expenses trip={trip} />}
+      {(trip) => <Expenses trip={trip} addButton={addButton} />}
     </WithTrip>
   );
 }
 
-function Expenses({ trip }: { trip: Trip }) {
+function Expenses({ trip, addButton }: { trip: Trip; addButton: ReactNode }) {
   const summary = useExpensesSummary(trip.id);
   const { t } = useTranslation();
   const router = useRouter();
@@ -64,6 +72,7 @@ function Expenses({ trip }: { trip: Trip }) {
   return (
     <View style={styles.flex}>
       <TripScreen
+        titleAccessory={addButton}
         tabs
         label={count === undefined ? trip.name : t("gastos.tripLabel", { trip: trip.name, count })}
         title={t("gastos.title")}

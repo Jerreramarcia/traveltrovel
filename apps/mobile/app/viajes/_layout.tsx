@@ -8,6 +8,11 @@ export default function TripsLayout() {
         name="[tripId]/subidas"
         options={{ presentation: "formSheet", sheetAllowedDetents: [0.92] }}
       />
+      {/* «Añadir»: hoja baja sobre la pestaña desde la que se abre. */}
+      <Stack.Screen
+        name="[tripId]/anadir"
+        options={{ presentation: "formSheet", sheetAllowedDetents: "fitToContents" }}
+      />
     </Stack>
   );
 }

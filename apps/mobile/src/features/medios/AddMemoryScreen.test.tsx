@@ -7,7 +7,8 @@ import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
 import { resetDisk, setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply, sessionFixture } from "../../lib/testing";
-import { AddMemoryScreen, LOCATION_TIMEOUT_MS } from "./AddMemoryScreen";
+import { AddMemoryScreen } from "./AddMemoryScreen";
+import { LOCATION_TIMEOUT_MS } from "./camera";
 import { pickVideo } from "./pickVideo";
 import { forgetUploadsMemory, listUploads, type UploadTarget } from "./queue/uploadQueue";
 import { prepareVideoUpload } from "./stopMedia";
@@ -57,7 +58,7 @@ async function preparedPhoto(
   _trip: unknown,
   photo: PickedPhoto,
   id: string,
-  memory?: { memoryId: string; dayNumber: number; stopId: string | null },
+  memory?: { memoryId?: string; dayNumber: number | null; stopId: string | null },
 ) {
   const name = photo.asset.uri.replace("file:///", "");
   const image = tempFile(`r-${name}`);

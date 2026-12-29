@@ -1,31 +1,21 @@
-import { nowInZone } from "@app/shared";
 import { Button, colors, Icon, iconSize, radius, spacing, TextField, typography } from "@app/ui";
-import * as ImagePicker from "expo-image-picker";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { useToast } from "../../lib/toast";
 import { useGoBack } from "../../navigation/useGoBack";
 import { Checkbox, FieldError } from "../../ui";
 import { NeedsNetwork, useIsOnline } from "../sinconexion";
-import {
-  initialDay,
-  requestDeviceLocation,
-  type Trip,
-  TripScreen,
-  uuidv7,
-  WithTrip,
-} from "../viajes";
+import { initialDay, type Trip, TripScreen, uuidv7, WithTrip } from "../viajes";
 import { VIDEO_MAX_SECONDS } from "./api";
 import { MediaCarousel } from "./MediaCarousel";
 import { discardBlurFile } from "./blur";
+import { useTakePhoto } from "./camera";
 import { PhotoSlot } from "./parts";
 import { clearPickedPhotos, peekPickedPhotos, pickFromGallery } from "./pickedPhotos";
 import { type PickedVideo, pickVideo } from "./pickVideo";
 import type { NewUpload } from "./queue/uploadQueue";
 import { useUploadsProfileId } from "./queue/useUploads";
 import { prepareVideoUpload } from "./stopMedia";
-import { saveToLibrary } from "./saveToLibrary";
 import { StopPicker } from "./StopPicker";
 import {
   enqueuePrepared,
@@ -39,24 +29,6 @@ import { VideoPlayer } from "./VideoPlayer";
 
 const PREVIEW_HEIGHT = 200;
 const NOTE_MAX = 500;
-/** Lo que se espera la ubicación tras hacer una foto; pasado, se sigue sin ella. */
-export const LOCATION_TIMEOUT_MS = 8000;
-
-/** La posición del móvil, o `null` si no llega a tiempo, no hay permiso o falla. */
-async function locationOrNone() {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => {
-      resolve(null);
-    }, LOCATION_TIMEOUT_MS);
-  });
-  try {
-    return await Promise.race([requestDeviceLocation().catch(() => null), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /**
  * «Añadir recuerdo» (boceto AnadirRecuerdo): una o varias fotos, hechas con la cámara o elegidas
  * de la galería, o un vídeo, con una nota; la parada se propone sola por la fecha y la ubicación y
@@ -65,14 +37,17 @@ async function locationOrNone() {
 export function AddMemoryScreen({
   tripId,
   travelerCount,
+  initialPlace,
 }: {
   tripId: string;
+  /** La parada desde la que se abre, si se sabe. */
+  initialPlace?: Placement | undefined;
   /** Cuántos viajeros lo verán si se comparte; `null` mientras no se sabe. */
   travelerCount: number | null;
 }) {
   return (
     <WithTrip tripId={tripId}>
-      {(trip) => <Form trip={trip} travelerCount={travelerCount} />}
+      {(trip) => <Form trip={trip} travelerCount={travelerCount} initialPlace={initialPlace} />}
     </WithTrip>
   );
 }
@@ -80,8 +55,6 @@ export function AddMemoryScreen({
 type Media =
   { kind: "photos"; photos: PickedPhoto[] } | { kind: "video"; video: PickedVideo } | null;
 type Placement = { dayNumber: number; stopId: string | null };
-
-const PICKER: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], exif: true, quality: 1 };
 
 function errorKey(result: { status: number; code?: string }) {
   if (result.code === "FILE_TOO_LARGE") return "medios.memory.tooLarge" as const;
@@ -92,7 +65,15 @@ function errorKey(result: { status: number; code?: string }) {
   return "medios.memory.failed" as const;
 }
 
-function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | null }) {
+function Form({
+  trip,
+  travelerCount,
+  initialPlace,
+}: {
+  trip: Trip;
+  travelerCount: number | null;
+  initialPlace: Placement | undefined;
+}) {
   const { t } = useTranslation();
   const profileId = useUploadsProfileId();
   const goBack = useGoBack(`/viajes/${trip.id}/diario`);
@@ -102,8 +83,8 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
     const assets = peekPickedPhotos(trip.id);
     return assets.length === 0 ? null : { kind: "photos", photos: assets.map(pickedPhoto) };
   });
-  const toast = useToast();
-  const [chosen, setChosen] = useState<Placement | null>(null);
+  const takePhoto = useTakePhoto();
+  const [chosen, setChosen] = useState<Placement | null>(initialPlace ?? null);
   const [changing, setChanging] = useState(false);
   const [note, setNote] = useState("");
   const [shared, setShared] = useState(true);
@@ -146,7 +127,7 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
   /** Cambia las fotos o el vídeo: la parada se vuelve a proponer. */
   const choose = (next: Media) => {
     setMedia(next);
-    setChosen(null);
+    setChosen(initialPlace ?? null);
     setError(null);
   };
 
@@ -155,47 +136,22 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
     if (assets !== null) choose({ kind: "photos", photos: assets.map(pickedPhoto) });
   };
 
-  // La foto hecha aquí se queda también en el carrete; si no se puede, el recuerdo sigue.
-  const keepInLibrary = async (uri: string) => {
-    try {
-      if ((await saveToLibrary(uri)) === "denied") {
-        toast.show({ message: t("medios.viewer.saveDenied") });
-      }
-    } catch {
-      toast.show({ message: t("medios.viewer.saveError") });
-    }
-  };
-
   const fromCamera = async () => {
     setError(null);
-    let asset: ImagePicker.ImagePickerAsset | undefined;
-    try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        setError(t("medios.memory.cameraDenied"));
-        return;
-      }
-      const result = await ImagePicker.launchCameraAsync(PICKER);
-      asset = result.canceled ? undefined : result.assets[0];
-    } catch {
-      setError(t("medios.memory.cameraError"));
+    const result = await takePhoto(trip, {
+      locate: true,
+      onLocating: () => {
+        setLocating(true);
+      },
+    });
+    if (!mounted.current) return;
+    setLocating(false);
+    if (result === null) return;
+    if ("error" in result) {
+      setError(t(`medios.memory.${result.error}`));
       return;
     }
-    if (asset === undefined) return;
-    void keepInLibrary(asset.uri);
-    const photo = pickedPhoto(asset);
-    // Recién hecha: si la cámara no dice cuándo ni dónde, es ahora y aquí.
-    if (photo.takenAt === null) {
-      const now = nowInZone(trip.timeZone, new Date());
-      photo.takenAt = `${now.date}T${now.time}`;
-    }
-    if (photo.coords === null) {
-      setLocating(true);
-      photo.coords = await locationOrNone();
-      if (!mounted.current) return;
-      setLocating(false);
-    }
-    choose({ kind: "photos", photos: [photo] });
+    choose({ kind: "photos", photos: [result.photo] });
   };
 
   const videoFromGallery = async () => {

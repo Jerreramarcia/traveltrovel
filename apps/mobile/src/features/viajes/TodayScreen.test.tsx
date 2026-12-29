@@ -460,3 +460,12 @@ describe("TodayScreen · extra", () => {
     expect(screen.queryByText("Reservas del día")).toBeNull();
   });
 });
+
+describe("TodayScreen · «Añadir»", () => {
+  it("shows in its header the button that the route hands in", async () => {
+    at("2026-10-14T04:22:00Z");
+    installFakeApi({ [route]: () => reply(200, tokyoTrip()) });
+    await renderApp(<TodayScreen tripId={TRIP_ID} addButton={<Text>anadir-aqui</Text>} />);
+    expect(await screen.findByText("anadir-aqui")).toBeTruthy();
+  });
+});

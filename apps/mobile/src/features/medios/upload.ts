@@ -3,8 +3,10 @@ import type { Trip } from "../viajes";
 import { discardBlurFile } from "./blur";
 import { type Coords, coordsFromExif, takenAtFromExif } from "./exif";
 import { placePhoto } from "./placePhoto";
+import { readVideo } from "./pickVideo";
 import { preparePhoto } from "./preparePhoto";
 import { enqueueUploads, type NewUpload } from "./queue/uploadQueue";
+import { prepareVideoUpload } from "./stopMedia";
 
 /** Una foto elegida en la galería, con lo que la app lee de su EXIF. Solo vive en memoria. */
 export type PickedPhoto = {
@@ -33,6 +35,9 @@ const stopsOf = (trip: Trip) =>
 /** El recuerdo al que va una foto, con el día y la parada que eligió su autor. */
 export type MemoryPlacement = { memoryId: string; dayNumber: number; stopId: string | null };
 
+/** Día y parada de un medio suelto; sin día, `null`. */
+export type MediaPlacement = { dayNumber: number | null; stopId: string | null };
+
 /** El día y la parada que le tocan a una foto por su fecha y su ubicación. */
 export const placePicked = (trip: Trip, photo: Pick<PickedPhoto, "takenAt" | "coords">) =>
   placePhoto(photo, trip, stopsOf(trip));
@@ -57,9 +62,9 @@ export async function preparePickedPhoto(
   trip: Trip,
   photo: PickedPhoto,
   id: string,
-  memory?: MemoryPlacement,
+  chosen?: MemoryPlacement | MediaPlacement,
 ): Promise<{ ok: true; prepared: PreparedUpload } | PrepareFailure> {
-  const placement = memory ?? placePicked(trip, photo);
+  const placement = chosen ?? placePicked(trip, photo);
   let prepared;
   try {
     prepared = await preparePhoto(photo.asset);
@@ -79,7 +84,7 @@ export async function preparePickedPhoto(
           takenAt: photo.takenAt,
           dayNumber: placement.dayNumber,
           stopId: placement.stopId,
-          memoryId: memory?.memoryId ?? null,
+          memoryId: chosen !== undefined && "memoryId" in chosen ? chosen.memoryId : null,
           width: prepared.image.width,
           height: prepared.image.height,
         },
@@ -105,4 +110,50 @@ export async function enqueuePrepared(
   } finally {
     for (const uri of prepared.flatMap((item) => item.temporary)) discardBlurFile(uri);
   }
+}
+
+/** Algo elegido para añadir: su id de subida y dónde va. */
+export type ChosenMedia = { id: string; asset: ImagePickerAsset; place: MediaPlacement };
+
+/** Por qué algo elegido no se pudo preparar. */
+export type MediaReason =
+  "tooLarge" | "unreadable" | "tooLong" | "videoTooLarge" | "videoUnreadable";
+
+async function prepareVideo(trip: Trip, item: ChosenMedia): Promise<PreparedUpload | MediaReason> {
+  try {
+    const video = await readVideo(item.asset);
+    if ("error" in video) return video.error === "tooLong" ? "tooLong" : "videoTooLarge";
+    const result = await prepareVideoUpload(trip.id, video, item.id, item.place);
+    return result.ok ? result.prepared : "videoUnreadable";
+  } catch {
+    return "videoUnreadable";
+  }
+}
+
+/**
+ * Prepara fotos y vídeos y los deja en la cola de la cuenta. Devuelve lo que no se pudo preparar,
+ * con su motivo, por id; lo demás queda encolado. Lanza si no se pudo encolar.
+ */
+export async function addMedia(
+  trip: Trip,
+  profileId: string,
+  items: ChosenMedia[],
+  onProgress?: (done: number) => void,
+): Promise<Map<string, MediaReason>> {
+  const prepared: PreparedUpload[] = [];
+  const failed = new Map<string, MediaReason>();
+  for (const [index, item] of items.entries()) {
+    onProgress?.(index + 1);
+    if (item.asset.type === "video") {
+      const result = await prepareVideo(trip, item);
+      if (typeof result === "string") failed.set(item.id, result);
+      else prepared.push(result);
+    } else {
+      const result = await preparePickedPhoto(trip, pickedPhoto(item.asset), item.id, item.place);
+      if (result.ok) prepared.push(result.prepared);
+      else failed.set(item.id, result.code === "FILE_TOO_LARGE" ? "tooLarge" : "unreadable");
+    }
+  }
+  await enqueuePrepared(profileId, prepared);
+  return failed;
 }

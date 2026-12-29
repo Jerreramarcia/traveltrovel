@@ -522,9 +522,15 @@
     "sesion": true
   },
   {
-    "id": "elegir-fotos",
+    "id": "HojaAnadir",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/anadir",
+    "boceto": "HojaAnadir.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "ElegirFotos2",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/elegir",
-    "boceto": "ElegirFotos.dc.html",
+    "boceto": "ElegirFotos2.dc.html",
     "sesion": true
   },
   {

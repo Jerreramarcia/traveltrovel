@@ -45,6 +45,8 @@ type AuthScreenProps = {
   anchor?: "center" | "top";
   /** Acción de la fila superior, a la derecha (Editar). */
   action?: ScreenHeaderProps["action"];
+  /** A la derecha del título (la cámara de «Añadir»). */
+  titleAccessory?: ReactNode;
   /** Tamaño del título: 26 (por defecto), 28 o 30. */
   titleSize?: "title" | "largeTitle" | "display" | "headline";
   /** Separación entre los elementos del contenido. */
@@ -71,6 +73,7 @@ export function AuthScreen({
   badgeTone = "accent",
   anchor = "center",
   action,
+  titleAccessory,
   titleSize = "title",
   gap = spacing.lg,
   refreshControl,
@@ -80,6 +83,28 @@ export function AuthScreen({
   const { t } = useTranslation();
   const centered = badge !== undefined;
   const hasHeader = label !== undefined || onBack !== undefined;
+  const heading =
+    title === undefined ? null : (
+      <View style={[styles.header, centered && styles.headerCentered]}>
+        <NativeText
+          accessibilityRole="header"
+          style={[styles.title, typography[titleSize], centered && styles.textCentered]}
+        >
+          {title}
+        </NativeText>
+        {subtitle !== undefined ? (
+          <NativeText
+            style={[
+              centered ? styles.subtitleCentered : styles.subtitle,
+              subtitleTone === "muted" && styles.subtitleMuted,
+              centered && styles.textCentered,
+            ]}
+          >
+            {subtitle}
+          </NativeText>
+        ) : null}
+      </View>
+    );
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -111,27 +136,14 @@ export function AuthScreen({
               <IconBadge icon={badge} tone={badgeTone} />
             </View>
           ) : null}
-          {title !== undefined ? (
-            <View style={[styles.header, centered && styles.headerCentered]}>
-              <NativeText
-                accessibilityRole="header"
-                style={[styles.title, typography[titleSize], centered && styles.textCentered]}
-              >
-                {title}
-              </NativeText>
-              {subtitle !== undefined ? (
-                <NativeText
-                  style={[
-                    centered ? styles.subtitleCentered : styles.subtitle,
-                    subtitleTone === "muted" && styles.subtitleMuted,
-                    centered && styles.textCentered,
-                  ]}
-                >
-                  {subtitle}
-                </NativeText>
-              ) : null}
+          {title === undefined ? null : titleAccessory === undefined ? (
+            heading
+          ) : (
+            <View style={styles.titleRow}>
+              <View style={styles.titleText}>{heading}</View>
+              {titleAccessory}
             </View>
-          ) : null}
+          )}
           {children !== undefined ? <View style={{ gap }}>{children}</View> : null}
         </View>
       </ScrollView>
@@ -210,6 +222,8 @@ export function InlinePrompt({ text, action }: { text: string; action: TextActio
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  titleText: { flex: 1 },
   disabled: { opacity: opacity.disabled },
   prompt: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
   promptText: { ...typography.secondary, color: colors.textBody },

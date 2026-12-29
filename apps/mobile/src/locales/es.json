@@ -1293,7 +1293,6 @@
     },
     "pick": {
       "title": "Elegir fotos",
-      "hint": "Te enseñamos las fotos del {{range}}",
       "day": "Día {{day}} · {{date}}",
       "other": "Otras fechas",
       "photo": "Foto {{n}}",
@@ -1320,7 +1319,22 @@
       "hasMetadata_one": "{{count}} foto aún lleva datos de ubicación y no se subió. Quítala y elige otra.",
       "hasMetadata_other": "{{count}} fotos aún llevan datos de ubicación y no se subieron. Quítalas y elige otras.",
       "serverError_one": "No se pudo subir {{count}} foto por un problema del servidor. Inténtalo de nuevo más tarde.",
-      "serverError_other": "No se pudieron subir {{count}} fotos por un problema del servidor. Inténtalo de nuevo más tarde."
+      "serverError_other": "No se pudieron subir {{count}} fotos por un problema del servidor. Inténtalo de nuevo más tarde.",
+      "video": "Vídeo {{n}}",
+      "videoSelected": "Vídeo {{n}}, elegido",
+      "noDay": "Se añadirán sin día",
+      "change": "Cambiar día o parada",
+      "apply": "Poner aquí",
+      "more": "Elegir más fotos y vídeos",
+      "addAny": "Añadir fotos",
+      "chooseOne": "Elige al menos una",
+      "addVideos_one": "Añadir {{count}} vídeo",
+      "addVideos_other": "Añadir {{count}} vídeos",
+      "addBoth": "Añadir {{photos}} y {{videos}}",
+      "photos_one": "{{count}} foto",
+      "photos_other": "{{count}} fotos",
+      "videos_one": "{{count}} vídeo",
+      "videos_other": "{{count}} vídeos"
     },
     "queue": {
       "title": "Subidas",
@@ -1475,6 +1489,17 @@
       "cancel": "Cancelar",
       "deleteError": "No se pudieron borrar todos. Inténtalo de nuevo.",
       "empty": "Este día no tiene fotos."
+    },
+    "addSheet": {
+      "title": "Añadir",
+      "button": "Añadir fotos o un recuerdo",
+      "close": "Cerrar",
+      "camera": "Hacer foto",
+      "cameraBody": "Se guarda también en tu carrete",
+      "gallery": "Elegir fotos y vídeos",
+      "galleryBody": "Las colocamos por día y parada",
+      "memory": "Escribir un recuerdo",
+      "memoryBody": "Una nota, con fotos si quieres"
     }
   },
   "sinconexion": {

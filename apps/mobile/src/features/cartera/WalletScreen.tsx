@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   borderWidth,
   Button,
@@ -28,7 +29,14 @@ import { bookingsKey, useBookings } from "./useBookings";
  * «Ver» o «Ver QR». El correo para reenviar reservas y «Copiar» del boceto son de otra fase y no
  * se pintan. Cualquiera del viaje puede añadir reservas (las suyas, al menos «Solo para mí»).
  */
-export function WalletScreen({ tripId }: { tripId: string }) {
+export function WalletScreen({
+  tripId,
+  addButton,
+}: {
+  tripId: string;
+  /** La cámara de «Añadir», junto al título (la pone la ruta). */
+  addButton?: ReactNode;
+}) {
   const queryClient = useQueryClient();
   return (
     <WithTrip
@@ -41,7 +49,7 @@ export function WalletScreen({ tripId }: { tripId: string }) {
         },
       ]}
     >
-      {(trip) => <Wallet trip={trip} />}
+      {(trip) => <Wallet trip={trip} addButton={addButton} />}
     </WithTrip>
   );
 }
@@ -62,7 +70,7 @@ function groupByDay(bookings: Booking[]): { date: string; bookings: Booking[] }[
   return groups;
 }
 
-function Wallet({ trip }: { trip: Trip }) {
+function Wallet({ trip, addButton }: { trip: Trip; addButton: ReactNode }) {
   const { t } = useTranslation();
   const router = useRouter();
   const bookings = useBookings(trip.id);
@@ -75,6 +83,7 @@ function Wallet({ trip }: { trip: Trip }) {
   const data = bookings.data;
   return (
     <TripScreen
+      titleAccessory={addButton}
       tabs
       label={t("cartera.tripLabel", { trip: trip.name, count: trip.dayCount })}
       title={t("cartera.title")}

@@ -159,7 +159,7 @@ export async function prepareVideoUpload(
   tripId: string,
   video: PickedVideo,
   id: string,
-  placement: VideoPlacement,
+  placement: { dayNumber: number | null; stopId: string | null; memoryId?: string },
 ): Promise<
   | { ok: true; prepared: { upload: NewUpload; temporary: string[] } }
   | { ok: false; status: 422; code: "PHOTO_UNREADABLE" }
