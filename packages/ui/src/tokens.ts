@@ -28,6 +28,8 @@ export const typography = {
   title: { fontFamily: fonts.heading, fontSize: 26, lineHeight: 29 },
   heading: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 26 },
   headline: { fontFamily: fonts.heading, fontSize: 19, lineHeight: 21 },
+  // Título de un diálogo (boceto Descartar).
+  dialogTitle: { fontFamily: fonts.heading, fontSize: 21, lineHeight: 23 },
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
   bodyText: { fontFamily: fonts.body, fontSize: 14.5, lineHeight: 21 },
   bodyMedium: { fontFamily: fonts.bodyMedium, fontSize: 14.5, lineHeight: 20 },

@@ -5,6 +5,8 @@ import { colors, radius, spacing, typography } from "./tokens";
 export type DiscardDialogProps = {
   visible: boolean;
   title: string;
+  // Qué se pierde al descartar.
+  message: string;
   onKeep: () => void;
   onDiscard: () => void;
   // @app/ui no traduce: la app pasa sus textos; sin ellos, los del boceto.
@@ -16,6 +18,7 @@ export type DiscardDialogProps = {
 export function DiscardDialog({
   visible,
   title,
+  message,
   onKeep,
   onDiscard,
   keepLabel = "Seguir editando",
@@ -29,8 +32,9 @@ export function DiscardDialog({
           <NativeText accessibilityRole="header" style={styles.title}>
             {title}
           </NativeText>
-          <Button label={keepLabel} variant="secondary" onPress={onKeep} />
-          <Button label={discardLabel} variant="danger" onPress={onDiscard} />
+          <NativeText style={styles.message}>{message}</NativeText>
+          <Button label={keepLabel} onPress={onKeep} />
+          <Button label={discardLabel} variant="dangerText" onPress={onDiscard} />
         </View>
       </View>
     </Modal>
@@ -41,16 +45,17 @@ export const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "center",
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.xl + spacing.xs,
     backgroundColor: colors.overlay,
   },
   card: {
-    gap: spacing.sm,
+    gap: spacing.xs,
     borderRadius: radius.lg,
     backgroundColor: colors.white,
     paddingHorizontal: spacing.lg3,
     paddingTop: spacing.lg4,
     paddingBottom: spacing.md,
   },
-  title: { ...typography.headline, color: colors.text, marginBottom: spacing.sm2 },
+  title: { ...typography.dialogTitle, color: colors.text, marginBottom: spacing.xs },
+  message: { ...typography.bodyText, color: colors.textBody, marginBottom: spacing.md2 },
 });

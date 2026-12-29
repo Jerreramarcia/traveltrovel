@@ -2200,9 +2200,21 @@
   "descartar": {
     "keep": "Seguir editando",
     "discard": "Descartar",
-    "stop": "¿Descartar los cambios de la parada?",
-    "blur": "¿Descartar el difuminado?",
-    "memory": "¿Descartar el recuerdo?",
-    "pick": "¿Descartar la selección?"
+    "stop": {
+      "title": "¿Descartar los cambios de la parada?",
+      "body": "Perderás los cambios de esta parada."
+    },
+    "blur": {
+      "title": "¿Descartar el difuminado?",
+      "body": "Perderás los trazos que has hecho."
+    },
+    "memory": {
+      "title": "¿Descartar el recuerdo?",
+      "body": "Perderás la nota y las fotos elegidas."
+    },
+    "pick": {
+      "title": "¿Descartar la selección?",
+      "body": "Perderás las fotos elegidas."
+    }
   }
 }

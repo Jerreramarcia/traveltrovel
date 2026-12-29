@@ -32,7 +32,8 @@ export function useConfirmDiscard(
   const dialog = (
     <DiscardDialog
       visible={leave !== null}
-      title={t(`descartar.${kind}`)}
+      title={t(`descartar.${kind}.title`)}
+      message={t(`descartar.${kind}.body`)}
       keepLabel={t("descartar.keep")}
       discardLabel={t("descartar.discard")}
       onKeep={() => {

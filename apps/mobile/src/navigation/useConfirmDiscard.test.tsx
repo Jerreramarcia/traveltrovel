@@ -83,14 +83,15 @@ describe("useConfirmDiscard", () => {
   });
 
   it.each([
-    ["stop", "¿Descartar los cambios de la parada?"],
-    ["blur", "¿Descartar el difuminado?"],
-    ["memory", "¿Descartar el recuerdo?"],
-    ["pick", "¿Descartar la selección?"],
-  ] as const)("con cambios, volver saca el diálogo de %s", async (kind, title) => {
+    ["stop", "¿Descartar los cambios de la parada?", "Perderás los cambios de esta parada."],
+    ["blur", "¿Descartar el difuminado?", "Perderás los trazos que has hecho."],
+    ["memory", "¿Descartar el recuerdo?", "Perderás la nota y las fotos elegidas."],
+    ["pick", "¿Descartar la selección?", "Perderás las fotos elegidas."],
+  ] as const)("con cambios, volver saca el diálogo de %s", async (kind, title, body) => {
     await open(true, kind);
     await press("volver");
     expect(await screen.findByText(title)).toBeTruthy();
+    expect(screen.getByText(body)).toBeTruthy();
     expect(screen).toHavePathname("/editor");
   });
 
