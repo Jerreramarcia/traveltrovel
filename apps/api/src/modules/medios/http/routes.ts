@@ -81,7 +81,7 @@ import {
  * Límites de `medios`, por perfil. Deben escalar (`scaledLimit`) a un binding de
  * `RATE_LIMIT_BINDINGS`: 30 por 60 s ya existe.
  * - `photoUploadPerProfile`: subir fotos y vídeos (la app sube de una en una y espera si se pasa).
- * - `photoEditPerProfile`: recolocar y borrar fotos (comparten el cupo).
+ * - `photoEditPerProfile`: recolocar y borrar fotos y vídeos (comparten el cupo).
  */
 export const MEDIOS_RATE_POLICIES = {
   photoUploadPerProfile: { limit: 30, windowSeconds: 60 },
@@ -359,6 +359,7 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
   app.openapi(updateVideoRoute, async (c) => {
     const { tripId, videoId } = c.req.valid("param");
     const profileId = currentProfile(c).id;
+    await allowEdit(profileId);
     const video = await updateVideo(useCaseDeps, profileId, tripId, videoId, c.req.valid("json"));
     return c.json(videoOf(video), 200);
   });
