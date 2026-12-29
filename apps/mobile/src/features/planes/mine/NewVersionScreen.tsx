@@ -49,8 +49,10 @@ export function NewVersionScreen({ plan }: { plan: MyPlan }) {
             : "planes.mine.version.unfinished",
         )
       : waiting
-        ? t("planes.mine.version.waiting", { version: next })
-        : t("planes.mine.version.stays");
+        ? t(hidden ? "planes.mine.version.waitingHidden" : "planes.mine.version.waiting", {
+            version: next,
+          })
+        : t(hidden ? "planes.mine.version.staysHidden" : "planes.mine.version.stays");
 
   return (
     <AuthScreen

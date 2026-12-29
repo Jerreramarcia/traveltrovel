@@ -1,6 +1,6 @@
 import { borderWidth, Button, colors, controlHeight, radius, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../../navigation/useGoBack";
@@ -64,6 +64,8 @@ function Fix({ plan, draft, tools }: { plan: MyPlan; draft: Draft; tools: DraftT
   const online = useIsOnline();
   const [prices, setPrices] = useState<Record<string, Price>>({});
   const [sending, setSending] = useState(false);
+  // Además del estado: dos toques seguidos llegan antes de que se vuelva a pintar.
+  const saving = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   // Los precios puestos aquí y aún sin guardar, sobre lo último que haya del borrador.
@@ -83,11 +85,14 @@ function Fix({ plan, draft, tools }: { plan: MyPlan; draft: Draft; tools: DraftT
 
   // Antes de ir a otro paso: que allí se vea lo puesto y no lo pise lo de aquí.
   const go = async (href: `/publicar/${string}`) => {
+    if (saving.current) return;
     setError(null);
     const patch = pending();
     if (patch !== null) {
+      saving.current = true;
       setSending(true);
       const result = await tools.save(patch);
+      saving.current = false;
       setSending(false);
       if (!result.ok) {
         setError(t(saveErrorKey(result.status)));
@@ -183,7 +188,7 @@ function Fix({ plan, draft, tools }: { plan: MyPlan; draft: Draft; tools: DraftT
                   />
                 );
               })}
-              {(item.stopIds ?? []).length + (item.mediaIds ?? []).length > 0 ? null : (
+              {stopsOf(item.stopIds).length + (item.mediaIds ?? []).length > 0 ? null : (
                 <Row
                   title={t(`planes.mine.reasons.${item.reason}.body`)}
                   action={

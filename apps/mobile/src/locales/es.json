@@ -1868,6 +1868,8 @@
         }
       },
       "version": {
+        "staysHidden": "El plan seguirá oculto aunque aprobemos la versión nueva.",
+        "waitingHidden": "La versión {{version}} está en revisión. El plan seguirá oculto cuando la aprobemos.",
         "label": "{{title}} · versión {{version}}",
         "title": "Revisar plan",
         "stays": "La versión publicada sigue a la vista hasta que aprobemos la nueva.",

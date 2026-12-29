@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../../lib/testing";
@@ -85,6 +85,46 @@ describe("Corregir plan", () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/paradas`);
     await press("Revisar los textos");
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/detalles`);
+  });
+
+  it("keeps a way to fix a reason whose stops were removed", async () => {
+    serve(
+      rejected({
+        rejection: {
+          reasons: [{ reason: "personal_data", stopIds: [stopId(99)] }],
+          note: null,
+          at: "2026-11-03T12:00:00.000Z",
+        },
+      }),
+    );
+    await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
+    await press("Revisar los textos");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/detalles`);
+  });
+
+  it("does not open a second step while saving", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const calls = installFakeApi({
+      ...serveMine(rejected()),
+      [`GET /v1/mis-planes/${PLAN}/borrador`]: () => reply(200, draftFixture()),
+      [`PUT /v1/mis-planes/${PLAN}/borrador`]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("radio", { name: "Desayuno en Nishiki: €€" }));
+    await press("Cambiar Foto 1");
+    await press("Cambiar Foto 1");
+    await act(async () => {
+      answer(reply(200, draftFixture()));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalled();
+    });
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(calls.filter((call) => call.key.startsWith("PUT"))).toHaveLength(1);
   });
 
   it("has nothing to fix once resent", async () => {

@@ -101,6 +101,16 @@ describe("Revisar plan", () => {
     expect(calls.filter((call) => call.key === "GET /v1/mis-planes")).toHaveLength(2);
   });
 
+  it.each([
+    [false, "El plan seguirá oculto aunque aprobemos la versión nueva."],
+    [true, "La versión 2 está en revisión. El plan seguirá oculto cuando la aprobemos."],
+  ])("a hidden plan is not said to stay in sight (in review: %s)", async (inReview, notice) => {
+    serve(published({ id: PLAN, status: "hidden", hasDraftVersion: inReview }));
+    await show();
+    expect(screen.getByText(notice)).toBeTruthy();
+    expect(screen.queryByText(/sigue a la vista/)).toBeNull();
+  });
+
   it("shows a hidden plan again", async () => {
     const calls = serve(published({ id: PLAN, status: "hidden" }));
     await show();

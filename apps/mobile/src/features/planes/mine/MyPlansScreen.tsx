@@ -23,13 +23,14 @@ export function MyPlansScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const goBack = useGoBack("/perfil");
+  const online = useIsOnline();
   const query = useMyPlans();
   if (query.data === undefined) {
+    const retry = { label: t("state.retry"), onPress: () => void query.refetch() };
+    // Sin red la petición queda en pausa: no hay nada que esperar.
+    if (!online) return <StateScreen kind="offline" primary={retry} />;
     return query.isError ? (
-      <StateScreen
-        kind="error"
-        primary={{ label: t("state.retry"), onPress: () => void query.refetch() }}
-      />
+      <StateScreen kind="error" primary={retry} />
     ) : (
       <StateScreen kind="loading" />
     );

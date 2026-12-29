@@ -117,6 +117,13 @@ describe("Mis planes publicados", () => {
     expect(calls.filter((call) => call.key === "GET /v1/mis-planes")).toHaveLength(2);
   });
 
+  it("offline with nothing saved says so instead of loading for ever", async () => {
+    installFakeApi(serveMine());
+    await setNetwork({ online: false });
+    await renderApp(<MyPlansScreen />, { signedIn: true });
+    expect(await screen.findByText("Sin conexión")).toBeTruthy();
+  });
+
   it("says so when there are none yet", async () => {
     installFakeApi(serveMine());
     await renderApp(<MyPlansScreen />, { signedIn: true });
