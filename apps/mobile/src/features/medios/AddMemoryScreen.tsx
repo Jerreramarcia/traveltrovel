@@ -1,13 +1,16 @@
 import { Button, colors, Icon, iconSize, radius, spacing, TextField, typography } from "@app/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { useToast } from "../../lib/toast";
+import { useConfirmDiscard } from "../../navigation/useConfirmDiscard";
 import { useGoBack } from "../../navigation/useGoBack";
-import { Checkbox, FieldError } from "../../ui";
+import { Checkbox, FieldError, QueryErrorCard } from "../../ui";
 import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import { initialDay, type Trip, TripScreen, uuidv7, WithTrip } from "../viajes";
 import { VIDEO_MAX_SECONDS } from "./api";
-import { MediaCarousel } from "./MediaCarousel";
+import { type DiaryEntry, type MemoryPatch, updateMemory, useDiary } from "./memories";
 import { discardBlurFile } from "./blur";
 import { useTakePhoto } from "./camera";
 import { PhotoSlot } from "./parts";
@@ -25,21 +28,29 @@ import {
   type PreparedUpload,
   preparePickedPhoto,
 } from "./upload";
+import { useMediaHeaders, photoItem, videoItem } from "./tripMedia";
+import { useMoveManyMedia } from "./useTripMedia";
+import { photosKey } from "./usePhotos";
 import { VideoPlayer } from "./VideoPlayer";
 
 const PREVIEW_HEIGHT = 200;
 const NOTE_MAX = 500;
 /**
- * «Añadir recuerdo» (boceto AnadirRecuerdo): una o varias fotos, hechas con la cámara o elegidas
- * de la galería, o un vídeo, con una nota; la parada se propone sola por la fecha y la ubicación y
- * se puede cambiar; se comparte con el grupo o se queda solo para quien lo escribe. Necesita red.
+ * «Añadir recuerdo» (boceto RecuerdoMenuB): una nota y, si se quiere, fotos (hechas con la cámara o
+ * elegidas de la galería, que se van sumando) y un vídeo; la parada se propone sola por la fecha y
+ * la ubicación y se puede cambiar; se comparte con el grupo o se queda solo para quien lo escribe.
+ * Todo va a la cola de subidas, así que vale sin red. Con `memoryId` edita ese recuerdo (nota,
+ * parada y quién lo ve); eso sí necesita red.
  */
 export function AddMemoryScreen({
   tripId,
   travelerCount,
   initialPlace,
+  memoryId,
 }: {
   tripId: string;
+  /** El recuerdo que se edita; sin él, uno nuevo. */
+  memoryId?: string | undefined;
   /** La parada desde la que se abre, si se sabe. */
   initialPlace?: Placement | undefined;
   /** Cuántos viajeros lo verán si se comparte; `null` mientras no se sabe. */
@@ -47,13 +58,57 @@ export function AddMemoryScreen({
 }) {
   return (
     <WithTrip tripId={tripId}>
-      {(trip) => <Form trip={trip} travelerCount={travelerCount} initialPlace={initialPlace} />}
+      {(trip) =>
+        memoryId === undefined ? (
+          <Form trip={trip} travelerCount={travelerCount} initialPlace={initialPlace} />
+        ) : (
+          <Editing trip={trip} travelerCount={travelerCount} memoryId={memoryId} />
+        )
+      }
     </WithTrip>
   );
 }
 
-type Media =
-  { kind: "photos"; photos: PickedPhoto[] } | { kind: "video"; video: PickedVideo } | null;
+/** Busca en el diario el recuerdo propio que se va a editar; no hay lectura de uno suelto. */
+function Editing({
+  trip,
+  travelerCount,
+  memoryId,
+}: {
+  trip: Trip;
+  travelerCount: number | null;
+  memoryId: string;
+}) {
+  const { t } = useTranslation();
+  const { data, hasNextPage, isError, refetch } = useDiary(trip.id);
+  const found = data?.find((entry) => entry.memory?.id === memoryId && entry.memory.mine);
+  // Se queda con lo leído al entrar: una recarga no pisa lo que se está escribiendo.
+  const [entry, setEntry] = useState<DiaryEntry | null>(null);
+  if (entry === null && found !== undefined) setEntry(found);
+  if (entry !== null) {
+    return (
+      <Form trip={trip} travelerCount={travelerCount} initialPlace={undefined} editing={entry} />
+    );
+  }
+  return (
+    <TripScreen label={t("medios.memory.editTitle")} title={t("medios.memory.editTitle")}>
+      {isError ? (
+        <QueryErrorCard
+          message={t("medios.diary.error")}
+          onRetry={() => {
+            void refetch();
+          }}
+        />
+      ) : data !== undefined && !hasNextPage ? (
+        <NativeText style={styles.gone}>{t("medios.memory.gone")}</NativeText>
+      ) : null}
+    </TripScreen>
+  );
+}
+
+/** Lo elegido para un recuerdo nuevo; la clave identifica cada foto al quitarla. */
+type Chosen = { key: string; photo: PickedPhoto };
+type Media = { photos: Chosen[]; video: PickedVideo | null };
 type Placement = { dayNumber: number; stopId: string | null };
 
 function errorKey(result: { status: number; code?: string }) {
@@ -65,29 +120,45 @@ function errorKey(result: { status: number; code?: string }) {
   return "medios.memory.failed" as const;
 }
 
+const chosenPhoto = (photo: PickedPhoto): Chosen => ({ key: uuidv7(), photo });
+
+/** La identidad de algo de la galería, para no repetirlo; sin ella, cuenta como distinto. */
+const galleryKey = ({ asset }: PickedPhoto) =>
+  asset.assetId ?? (asset.uri === "" ? null : asset.uri);
+
 function Form({
   trip,
   travelerCount,
   initialPlace,
+  editing,
 }: {
   trip: Trip;
   travelerCount: number | null;
   initialPlace: Placement | undefined;
+  editing?: DiaryEntry;
 }) {
   const { t } = useTranslation();
   const profileId = useUploadsProfileId();
   const goBack = useGoBack(`/viajes/${trip.id}/diario`);
   const online = useIsOnline();
-  // En la maqueta web no hay galería: la ruta raíz deja una foto elegida.
-  const [media, setMedia] = useState<Media>(() => {
-    const assets = peekPickedPhotos(trip.id);
-    return assets.length === 0 ? null : { kind: "photos", photos: assets.map(pickedPhoto) };
-  });
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const moveMedia = useMoveManyMedia(trip.id);
+  const headers = useMediaHeaders();
+  const original = editing?.memory ?? null;
+  // En la maqueta web no hay galería: la ruta raíz deja las fotos elegidas.
+  const [media, setMedia] = useState<Media>(() => ({
+    photos:
+      editing === undefined
+        ? peekPickedPhotos(trip.id).map((asset) => chosenPhoto(pickedPhoto(asset)))
+        : [],
+    video: null,
+  }));
   const takePhoto = useTakePhoto();
   const [chosen, setChosen] = useState<Placement | null>(initialPlace ?? null);
   const [changing, setChanging] = useState(false);
-  const [note, setNote] = useState("");
-  const [shared, setShared] = useState(true);
+  const [note, setNote] = useState(original?.note ?? "");
+  const [shared, setShared] = useState(original === null || original.visibility === "group");
   const [saveBusy, setBusy] = useState(false);
   // Esperando la ubicación de la foto recién hecha: aún no se puede guardar lo de antes.
   const [locating, setLocating] = useState(false);
@@ -107,13 +178,14 @@ function Form({
     };
   }, []);
 
-  const first = media?.kind === "photos" ? (media.photos[0] ?? null) : null;
+  const first = media.photos[0]?.photo ?? null;
   const auto = first === null ? null : placePicked(trip, first);
   const detected = auto?.stopId != null && chosen === null;
-  const placement: Placement = chosen ?? {
-    dayNumber: auto?.dayNumber ?? initialDay(trip),
-    stopId: auto?.stopId ?? null,
-  };
+  const placement: Placement =
+    chosen ??
+    (original === null
+      ? { dayNumber: auto?.dayNumber ?? initialDay(trip), stopId: auto?.stopId ?? null }
+      : { dayNumber: original.dayNumber, stopId: original.stopId });
   const stop = trip.days
     .flatMap((day) => day.stops)
     .find((candidate) => candidate.id === placement.stopId);
@@ -124,16 +196,41 @@ function Form({
     .filter((part) => part !== undefined)
     .join(" · ");
 
-  /** Cambia las fotos o el vídeo: la parada se vuelve a proponer. */
-  const choose = (next: Media) => {
-    setMedia(next);
-    setChosen(initialPlace ?? null);
-    setError(null);
-  };
+  const text = note.trim() === "" ? null : note.trim();
+  const visibility = shared ? "group" : "private";
+  const moved =
+    original !== null &&
+    (placement.dayNumber !== original.dayNumber || placement.stopId !== original.stopId);
+  /** Solo lo que cambia de un recuerdo que se edita. */
+  const changes: MemoryPatch =
+    original === null
+      ? {}
+      : {
+          ...(text === original.note ? {} : { note: text }),
+          ...(visibility === original.visibility ? {} : { visibility }),
+          ...(moved ? placement : {}),
+        };
+  const mediaCount = editing?.media.length ?? media.photos.length + (media.video === null ? 0 : 1);
+  const empty = text === null && mediaCount === 0;
+  const dirty = original === null ? !empty : Object.keys(changes).length > 0;
+  // Guardando ya se puede salir: lo que falta se hace igual.
+  const { dialog, allowLeave } = useConfirmDiscard(
+    dirty && !saveBusy,
+    original === null ? "memory" : "memoryEdit",
+  );
 
   const fromGallery = async () => {
     const assets = await pickFromGallery();
-    if (assets !== null) choose({ kind: "photos", photos: assets.map(pickedPhoto) });
+    if (assets === null) return;
+    setError(null);
+    setMedia((current) => {
+      const known = new Set(current.photos.map(({ photo }) => galleryKey(photo)));
+      const added = assets.map(pickedPhoto).filter((photo) => {
+        const key = galleryKey(photo);
+        return key === null || !known.has(key);
+      });
+      return { ...current, photos: [...current.photos, ...added.map(chosenPhoto)] };
+    });
   };
 
   const fromCamera = async () => {
@@ -151,7 +248,8 @@ function Form({
       setError(t(`medios.memory.${result.error}`));
       return;
     }
-    choose({ kind: "photos", photos: [result.photo] });
+    const added = chosenPhoto(result.photo);
+    setMedia((current) => ({ ...current, photos: [...current.photos, added] }));
   };
 
   const videoFromGallery = async () => {
@@ -164,7 +262,7 @@ function Form({
         setError(t(`medios.memory.${picked.error}`));
         return;
       }
-      choose({ kind: "video", video: picked });
+      setMedia((current) => ({ ...current, video: picked }));
     } catch {
       setError(t("medios.memory.unreadableVideo"));
     } finally {
@@ -177,29 +275,29 @@ function Form({
    * se salga de la pantalla o se corte la red, sin duplicar nada (todo lleva su id del móvil).
    * Devuelve el texto del error o `null`.
    */
-  const send = async (content: NonNullable<Media>, owner: string): Promise<string | null> => {
-    const text = note.trim();
+  const send = async (owner: string): Promise<string | null> => {
     const memoryId = uuidv7();
     const memory: NewUpload = {
       target: {
         kind: "memory",
         tripId: trip.id,
         memoryId,
-        input: {
-          note: text === "" ? null : text,
-          ...placement,
-          visibility: shared ? "group" : "private",
-        },
+        input: { note: text, ...placement, visibility },
       },
       file: null,
       thumb: null,
     };
     const target = { memoryId, ...placement };
     const prepared: PreparedUpload[] = [];
-    const items =
-      content.kind === "video"
-        ? [() => prepareVideoUpload(trip.id, content.video, uuidv7(), target)]
-        : content.photos.map((photo) => () => preparePickedPhoto(trip, photo, uuidv7(), target));
+    const video = media.video;
+    const items = [
+      ...media.photos.map(
+        ({ photo }) =>
+          () =>
+            preparePickedPhoto(trip, photo, uuidv7(), target),
+      ),
+      ...(video === null ? [] : [() => prepareVideoUpload(trip.id, video, uuidv7(), target)]),
+    ];
     for (const prepare of items) {
       const result = await prepare();
       if (!result.ok) {
@@ -217,153 +315,297 @@ function Form({
     return null;
   };
 
+  /** Guarda los cambios de un recuerdo y, si cambia de sitio, lleva allí sus fotos y vídeos. */
+  const update = async (entry: DiaryEntry, memoryId: string): Promise<string | null> => {
+    const result = await updateMemory(trip.id, memoryId, changes);
+    if (!result.ok) {
+      return t(result.status === 404 ? "medios.memory.gone" : "medios.memory.saveError");
+    }
+    const targets = moved
+      ? entry.media.map((item) => ({
+          kind: item.kind,
+          id: item.kind === "photo" ? item.photo.id : item.video.id,
+        }))
+      : [];
+    if (targets.length > 0 && (await moveMedia(targets, placement)).length > 0) {
+      return t("medios.memory.saveError");
+    }
+    await queryClient.invalidateQueries({ queryKey: photosKey(trip.id) });
+    return null;
+  };
+
   const save = async () => {
-    if (media === null || saving.current || profileId === null) return;
+    if (saving.current) return;
+    if (original !== null && !dirty) {
+      goBack();
+      return;
+    }
+    if (profileId === null) return;
     saving.current = true;
     setBusy(true);
     setError(null);
-    const failure = await send(media, profileId);
+    const failure =
+      editing === undefined || original === null
+        ? await send(profileId)
+        : await update(editing, original.id);
     saving.current = false;
-    if (!mounted.current) return;
-    setBusy(false);
+    if (failure === null && !online) toast.show({ message: t("medios.memory.saveOffline") });
+    if (!mounted.current) {
+      // Ya no hay pantalla donde decirlo.
+      if (failure !== null) toast.show({ message: failure });
+      return;
+    }
     if (failure !== null) {
+      setBusy(false);
       setError(failure);
       return;
     }
+    allowLeave();
     goBack();
   };
 
+  const saveLabel =
+    original !== null
+      ? t("medios.memory.saveChanges")
+      : online
+        ? t("medios.memory.save")
+        : t("medios.memory.saveOffline");
+  const title = t(original === null ? "medios.memory.title" : "medios.memory.editTitle");
+
   return (
-    <TripScreen
-      label={t("medios.memory.label")}
-      title={t("medios.memory.title")}
-      gap={spacing.md}
-      footer={
-        <View style={styles.footer}>
-          {error === null ? null : <FieldError message={error} />}
-          <Button
-            label={t("medios.memory.save")}
-            disabled={media === null || busy || !online}
-            loading={saveBusy}
-            {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
-            onPress={() => {
-              void save();
-            }}
-          />
-          <NeedsNetwork />
-        </View>
-      }
-    >
-      <Preview media={media} />
-      <View style={styles.sources}>
-        <Source
-          label={t("medios.memory.camera")}
-          disabled={busy}
-          onPress={() => {
-            void fromCamera();
-          }}
-        />
-        <Source
-          label={t("medios.memory.gallery")}
-          disabled={busy}
-          onPress={() => {
-            void fromGallery();
-          }}
-        />
-        <Source
-          label={
-            preparing
-              ? t("medios.memory.preparingVideo")
-              : t("medios.memory.video", { seconds: VIDEO_MAX_SECONDS })
-          }
-          disabled={busy}
-          onPress={() => {
-            void videoFromGallery();
-          }}
-        />
-      </View>
-      <View style={styles.card}>
-        <View style={styles.place}>
-          <Icon name="map-pin" size={iconSize.back} color={colors.accent} />
-          <View style={styles.placeTexts}>
-            <NativeText style={styles.placeLabel}>
-              {detected ? t("medios.memory.detected") : t("medios.memory.stop")}
-            </NativeText>
-            <NativeText style={styles.placeName}>{where}</NativeText>
+    <>
+      <TripScreen
+        label={original === null ? t("medios.memory.label") : title}
+        title={title}
+        gap={spacing.md}
+        footer={
+          <View style={styles.footer}>
+            {error === null ? null : <FieldError message={error} />}
+            <Button
+              label={saveLabel}
+              disabled={(empty && !busy) || (original !== null && !online)}
+              loading={busy}
+              {...(empty ? { disabledReason: t("medios.memory.addSomething") } : {})}
+              onPress={() => {
+                void save();
+              }}
+            />
+            {original === null ? null : <NeedsNetwork />}
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("medios.memory.change")}
-            accessibilityState={{ expanded: changing }}
-            disabled={busy}
-            onPress={() => {
-              setChanging((open) => !open);
-            }}
-            style={styles.change}
-          >
-            <NativeText style={styles.changeText}>{t("medios.memory.change")}</NativeText>
-          </Pressable>
-        </View>
-        {changing ? (
-          <StopPicker
-            trip={trip}
-            day={placement.dayNumber}
-            stopId={placement.stopId}
-            onChange={(dayNumber, stopId) => {
-              setChosen({ dayNumber, stopId });
-            }}
-          />
-        ) : null}
-      </View>
-      <TextField
-        label={t("medios.memory.note")}
-        placeholder={t("medios.memory.notePlaceholder")}
-        value={note}
-        onChangeText={setNote}
-        multiline
-        maxLength={NOTE_MAX}
-        editable={!busy}
-        flush
-      />
-      <Checkbox
-        label={
-          travelerCount === null || travelerCount < 2
-            ? t("medios.memory.shareGroup")
-            : t("medios.memory.share", { count: travelerCount })
         }
-        checked={shared}
-        disabled={busy}
-        onChange={setShared}
-      />
-    </TripScreen>
+      >
+        {editing !== undefined ? (
+          <Thumbs
+            items={editing.media.map((item) => {
+              const shown =
+                item.kind === "photo"
+                  ? photoItem(item.photo, headers)
+                  : videoItem(item.video, headers);
+              return {
+                key: shown.id,
+                source: item.kind === "photo" ? shown.source : (shown.video?.poster ?? null),
+              };
+            })}
+          />
+        ) : (
+          <>
+            {media.photos.length === 0 ? null : (
+              <Thumbs
+                items={media.photos.map(({ key, photo }) => ({
+                  key,
+                  source: photo.asset.uri === "" ? null : { uri: photo.asset.uri },
+                }))}
+                disabled={busy}
+                onRemove={(key) => {
+                  setMedia((current) => ({
+                    ...current,
+                    photos: current.photos.filter((item) => item.key !== key),
+                  }));
+                }}
+                onAdd={() => {
+                  void fromGallery();
+                }}
+              />
+            )}
+            {media.video === null ? null : (
+              <View>
+                <VideoPlayer
+                  id="recuerdo"
+                  uri={media.video.uri}
+                  poster={null}
+                  style={styles.video}
+                />
+                <Remove
+                  label={t("medios.memory.removeVideo")}
+                  disabled={busy}
+                  onPress={() => {
+                    setMedia((current) => ({ ...current, video: null }));
+                  }}
+                />
+              </View>
+            )}
+            <View style={styles.sources}>
+              <Source
+                label={t("medios.memory.camera")}
+                disabled={busy}
+                onPress={() => {
+                  void fromCamera();
+                }}
+              />
+              <Source
+                label={t("medios.memory.gallery")}
+                disabled={busy}
+                onPress={() => {
+                  void fromGallery();
+                }}
+              />
+              <Source
+                label={
+                  preparing
+                    ? t("medios.memory.preparingVideo")
+                    : t("medios.memory.video", { seconds: VIDEO_MAX_SECONDS })
+                }
+                disabled={busy}
+                onPress={() => {
+                  void videoFromGallery();
+                }}
+              />
+            </View>
+          </>
+        )}
+        <View style={styles.card}>
+          <View style={styles.place}>
+            <Icon name="map-pin" size={iconSize.back} color={colors.accent} />
+            <View style={styles.placeTexts}>
+              <NativeText style={styles.placeLabel}>
+                {detected ? t("medios.memory.detected") : t("medios.memory.stop")}
+              </NativeText>
+              <NativeText style={styles.placeName}>{where}</NativeText>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("medios.memory.change")}
+              accessibilityState={{ expanded: changing }}
+              disabled={busy}
+              onPress={() => {
+                setChanging((open) => !open);
+              }}
+              style={styles.change}
+            >
+              <NativeText style={styles.changeText}>{t("medios.memory.change")}</NativeText>
+            </Pressable>
+          </View>
+          {changing ? (
+            <StopPicker
+              trip={trip}
+              day={placement.dayNumber}
+              stopId={placement.stopId}
+              onChange={(dayNumber, stopId) => {
+                setChosen({ dayNumber, stopId });
+              }}
+            />
+          ) : null}
+        </View>
+        <TextField
+          label={t("medios.memory.note")}
+          placeholder={t("medios.memory.notePlaceholder")}
+          value={note}
+          onChangeText={setNote}
+          multiline
+          maxLength={NOTE_MAX}
+          editable={!busy}
+          flush
+        />
+        <Checkbox
+          label={
+            travelerCount === null || travelerCount < 2
+              ? t("medios.memory.shareGroup")
+              : t("medios.memory.share", { count: travelerCount })
+          }
+          checked={shared}
+          disabled={busy}
+          onChange={setShared}
+        />
+      </TripScreen>
+      {dialog}
+    </>
   );
 }
 
-function Preview({ media }: { media: Media }) {
-  if (media === null) {
-    return <PhotoSlot id="recuerdo" source={null} style={styles.preview} />;
-  }
-  if (media.kind === "video") {
-    return (
-      <VideoPlayer
-        id="recuerdo"
-        uri={media.video.uri}
-        poster={null}
-        style={[styles.preview, styles.previewVideo]}
-      />
-    );
-  }
+/**
+ * Las miniaturas de lo del recuerdo, de cuatro en fila (boceto RecuerdoMenuB). Con `onRemove` cada
+ * una tiene su «x», y con `onAdd` la última casilla añade más.
+ */
+function Thumbs({
+  items,
+  disabled = false,
+  onRemove,
+  onAdd,
+}: {
+  items: { key: string; source: { uri: string; headers?: Record<string, string> } | null }[];
+  disabled?: boolean;
+  onRemove?: (key: string) => void;
+  onAdd?: () => void;
+}) {
+  const { t } = useTranslation();
   return (
-    <MediaCarousel
-      media={media.photos.map((photo, index) => ({
-        id: `${String(index)}-${photo.asset.uri}`,
-        kind: "photo" as const,
-        source: photo.asset.uri === "" ? null : { uri: photo.asset.uri },
-      }))}
-      height={PREVIEW_HEIGHT}
-      style={styles.preview}
-      onOpen={() => undefined}
-    />
+    <View style={styles.thumbs}>
+      {items.map((item, index) => (
+        <View key={item.key} style={styles.cell}>
+          <PhotoSlot id={item.key} source={item.source} style={styles.thumb} />
+          {onRemove === undefined ? null : (
+            <Remove
+              label={t("medios.memory.removePhoto", { index: index + 1 })}
+              disabled={disabled}
+              onPress={() => {
+                onRemove(item.key);
+              }}
+            />
+          )}
+        </View>
+      ))}
+      {onAdd === undefined ? null : (
+        <View style={styles.cell}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("medios.memory.add")}
+            accessibilityState={{ disabled }}
+            disabled={disabled}
+            onPress={onAdd}
+            style={[styles.thumb, styles.addTile]}
+          >
+            <Icon name="plus" size={iconSize.back} color={colors.accent} />
+            <NativeText style={styles.addText}>{t("medios.memory.add")}</NativeText>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** La «x» sobre la esquina de una foto o del vídeo. */
+function Remove({
+  label,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={styles.remove}
+    >
+      <View style={styles.removeDot}>
+        <Icon name="close" size={iconSize.action} color={colors.white} strokeWidth={2.4} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -392,13 +634,45 @@ function Source({
 
 const styles = StyleSheet.create({
   footer: { gap: spacing.xs2 },
-  preview: { minHeight: PREVIEW_HEIGHT, borderRadius: radius.md },
-  previewVideo: { height: PREVIEW_HEIGHT },
+  thumbs: { flexDirection: "row", flexWrap: "wrap", margin: -spacing.xs },
+  cell: { width: "25%", padding: spacing.xs },
+  thumb: { width: "100%", aspectRatio: 1, borderRadius: radius.sm },
+  addTile: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xxs,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: colors.borderInput,
+    backgroundColor: colors.white,
+  },
+  addText: { ...typography.captionStrong, color: colors.accent },
+  remove: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    width: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  removeDot: {
+    width: 26,
+    minHeight: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.overlay,
+  },
+  video: { height: PREVIEW_HEIGHT, borderRadius: radius.md },
+  gone: { ...typography.secondary, color: colors.textBody },
   sources: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   source: {
+    flexGrow: 1,
     minHeight: 44,
+    alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: spacing.md2,
+    paddingHorizontal: spacing.sm2,
     borderRadius: radius.chip + spacing.xxs,
     borderWidth: 1.5,
     borderColor: colors.text,

@@ -696,9 +696,15 @@
     "sesion": true
   },
   {
-    "id": "anadir-recuerdo",
+    "id": "RecuerdoMenu",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario?menu=f5000000-0000-4000-8000-000000000001",
+    "boceto": "RecuerdoMenu.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "RecuerdoMenuB",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario/nuevo",
-    "boceto": "AnadirRecuerdo.dc.html",
+    "boceto": "RecuerdoMenuB.dc.html",
     "sesion": true
   }
 ]

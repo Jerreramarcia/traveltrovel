@@ -1,9 +1,8 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../lib/testing";
-import { DiaryRow } from "./DiaryRow";
 import { DiaryScreen } from "./DiaryScreen";
 import {
   entryFixture,
@@ -126,25 +125,6 @@ describe("DiaryScreen", () => {
   });
 });
 
-describe("DiaryRow", () => {
-  it("counts the group photos and videos, without private memories, and opens the diary", async () => {
-    const secret = entryFixture({
-      id: "m3",
-      mine: true,
-      visibility: "private",
-      media: [{ kind: "photo", photo: photoFixture({ id: photoId(9) }) }],
-    });
-    serve("organizer", [{ entries: [memory, video, secret], nextCursor: null }]);
-    await renderApp(<DiaryRow tripId={TRIP_ID} />);
-    await fireEvent.press(
-      await screen.findByRole("button", {
-        name: "Diario del viaje, 2 fotos y 1 vídeo del grupo",
-      }),
-    );
-    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/diario`);
-  });
-});
-
 describe("diary with a later page that fails", () => {
   function serveBroken() {
     let broken = true;
@@ -176,14 +156,81 @@ describe("diary with a later page that fails", () => {
     expect(await screen.findByText("Ana · 11:40")).toBeTruthy();
     expect(screen.queryByText(stale)).toBeNull();
   });
+});
 
-  it("the row does not show a partial count", async () => {
-    serveBroken();
-    await renderApp(<DiaryRow tripId={TRIP_ID} />);
-    expect(
-      await screen.findByRole("button", {
-        name: "Diario del viaje, No pudimos cargar el diario.",
-      }),
-    ).toBeTruthy();
+describe("memory menu", () => {
+  const more = () => screen.getByRole("button", { name: "Más acciones del recuerdo" });
+  const note = "La sala del fondo, tal como decía Marta.";
+
+  function serveDelete() {
+    let entries = [memory, video];
+    return installFakeApi({
+      [`GET ${base}`]: () => reply(200, tripFixture()),
+      [`GET ${base}/diario`]: () => reply(200, { entries, nextCursor: null }),
+      [`DELETE ${base}/recuerdos/m1`]: () => {
+        entries = [video];
+        return reply(204);
+      },
+    });
+  }
+
+  it("is only on your own memories", async () => {
+    serve();
+    await renderApp(<DiaryScreen tripId={TRIP_ID} />);
+    await screen.findByText("Ana · 11:40");
+    expect(screen.getAllByRole("button", { name: "Más acciones del recuerdo" })).toHaveLength(1);
+  });
+
+  it("«Editar» opens the memory", async () => {
+    serve();
+    await renderApp(<DiaryScreen tripId={TRIP_ID} />);
+    await screen.findByText(note);
+    await fireEvent.press(more());
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Editar" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/diario/m1`);
+  });
+
+  it("«Borrar» asks first and then removes the card", async () => {
+    const calls = serveDelete();
+    await renderApp(<DiaryScreen tripId={TRIP_ID} />);
+    await screen.findByText(note);
+    await fireEvent.press(more());
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Borrar" }));
+    expect(screen.getByText("¿Borrar este recuerdo?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByText("¿Borrar este recuerdo?")).toBeNull();
+    expect(calls.some((call) => call.key.startsWith("DELETE"))).toBe(false);
+    await fireEvent.press(more());
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Borrar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Borrar recuerdo" }));
+    await waitFor(() => {
+      expect(screen.queryByText(note)).toBeNull();
+    });
+    expect(calls.filter((call) => call.key === `DELETE ${base}/recuerdos/m1`)).toHaveLength(1);
+    expect(screen.getByText("Ana · 11:40")).toBeTruthy();
+  });
+
+  it("if it cannot be deleted the card stays and it says so", async () => {
+    installFakeApi({
+      [`GET ${base}`]: () => reply(200, tripFixture()),
+      [`GET ${base}/diario`]: () => reply(200, { entries: [memory], nextCursor: null }),
+      [`DELETE ${base}/recuerdos/m1`]: () =>
+        reply(500, { error: { code: "INTERNAL_ERROR", message: "" } }),
+    });
+    await renderApp(<DiaryScreen tripId={TRIP_ID} />);
+    await screen.findByText(note);
+    await fireEvent.press(more());
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Borrar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Borrar recuerdo" }));
+    expect(await screen.findByText(/No pudimos borrar el recuerdo/)).toBeTruthy();
+    expect(screen.getByText(note)).toBeTruthy();
+  });
+
+  it("without network «Añadir recuerdo» still opens", async () => {
+    serve();
+    await renderApp(<DiaryScreen tripId={TRIP_ID} />);
+    await screen.findByText(note);
+    await setNetwork({ online: false });
+    expect(screen.getByRole("button", { name: "Añadir recuerdo" })).toBeEnabled();
   });
 });

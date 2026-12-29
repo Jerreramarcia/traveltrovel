@@ -32,9 +32,9 @@ appId: com.jerreramarcia.viajes
 - assertVisible: "Diario del viaje"
 - assertVisible: "Las fotos y vídeos del grupo, puestos en su parada y por días."
 - tapOn: "Añadir recuerdo"
-# Añadir recuerdo: sin foto ni vídeo no se guarda nada
+# Añadir recuerdo: sin nota, foto ni vídeo no se guarda nada
 - assertVisible: "Hacer foto"
-- assertVisible: "Elegir de la galería"
+- assertVisible: "Elegir fotos"
 - assertVisible: "Vídeo (máx. 30 s)"
 - scrollUntilVisible:
     element: "Guardar en el diario"

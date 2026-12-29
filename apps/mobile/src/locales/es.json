@@ -1437,20 +1437,13 @@
       "private": "Solo tú",
       "add": "Añadir recuerdo",
       "empty": "Aún no hay recuerdos.",
-      "error": "No pudimos cargar el diario.",
-      "rowBody": "Las fotos y vídeos del grupo",
-      "photos_one": "{{count}} foto",
-      "photos_other": "{{count}} fotos",
-      "videos_one": "{{count}} vídeo",
-      "videos_other": "{{count}} vídeos",
-      "and": " y ",
-      "ofGroup": "{{counts}} del grupo"
+      "error": "No pudimos cargar el diario."
     },
     "memory": {
       "label": "Nuevo recuerdo",
       "title": "Añadir recuerdo",
       "camera": "Hacer foto",
-      "gallery": "Elegir de la galería",
+      "gallery": "Elegir fotos",
       "video": "Vídeo (máx. {{seconds}} s)",
       "preparingVideo": "Preparando vídeo…",
       "discardFailed": "No se pudo borrar el recuerdo vacío",
@@ -1476,7 +1469,16 @@
       "partial": "Se han guardado {{done}} de {{count}} fotos.",
       "partialRetry": "Pulsa de nuevo para subir las demás.",
       "partialTooLarge": "Una de las demás pesa demasiado. Elige otras fotos y vuelve a guardar.",
-      "partialRateLimited": "Has subido muchas fotos seguidas. Espera un minuto y pulsa de nuevo para subir las demás."
+      "partialRateLimited": "Has subido muchas fotos seguidas. Espera un minuto y pulsa de nuevo para subir las demás.",
+      "add": "Añadir",
+      "removePhoto": "Quitar foto {{index}}",
+      "removeVideo": "Quitar vídeo",
+      "addSomething": "Escribe una nota o añade una foto",
+      "saveOffline": "Se subirá al volver la conexión",
+      "editTitle": "Editar recuerdo",
+      "saveChanges": "Guardar cambios",
+      "saveError": "No pudimos guardar el recuerdo. Inténtalo de nuevo.",
+      "gone": "Este recuerdo ya no está."
     },
     "uploads": {
       "errors": {
@@ -1531,6 +1533,18 @@
         "failed": "Sin subir"
       },
       "failedLabel": "{{kind}} sin subir. Ver subidas"
+    },
+    "memoryMenu": {
+      "more": "Más acciones del recuerdo",
+      "edit": "Editar",
+      "delete": "Borrar",
+      "close": "Cerrar",
+      "deleteTitle": "¿Borrar este recuerdo?",
+      "deleteBody": "Se borran la nota, las fotos y los vídeos para todo el grupo.",
+      "deleteBodyPrivate": "Se borran la nota, las fotos y los vídeos.",
+      "cancel": "Cancelar",
+      "confirm": "Borrar recuerdo",
+      "deleteError": "No pudimos borrar el recuerdo. Inténtalo de nuevo."
     }
   },
   "sinconexion": {
@@ -2344,6 +2358,10 @@
     "pick": {
       "title": "¿Descartar la selección?",
       "body": "Perderás las fotos elegidas."
+    },
+    "memoryEdit": {
+      "title": "¿Descartar los cambios del recuerdo?",
+      "body": "Perderás los cambios que has hecho."
     }
   }
 }

@@ -179,6 +179,12 @@ export const icons = {
     { type: "path", d: "M9 9h5M9 13h5" },
   ],
   close: [{ type: "path", d: "M6 6l12 12M18 6L6 18" }],
+  // Los tres puntos del menú de un recuerdo (boceto RecuerdoMenu).
+  more: [
+    { type: "circle", cx: 5, cy: 12, r: 1 },
+    { type: "circle", cx: 12, cy: 12, r: 1 },
+    { type: "circle", cx: 19, cy: 12, r: 1 },
+  ],
   // «Ampliar» del visor y «Mover» de las fotos y vídeos (bocetos VisorAcciones y FotosDia).
   "zoom-in": [
     { type: "circle", cx: 11, cy: 11, r: 6.5 },
