@@ -1862,7 +1862,7 @@
         "privacy": "Nunca publicamos localizadores ni datos personales de tus reservas."
       },
       "details": {
-        "step": "Paso 2 de 4 · Detalles y precio",
+        "step": "Paso 2 de 4 · Detalles",
         "title": "Convierte tu viaje en un plan",
         "subtitle": "Hemos preparado un borrador a partir de las paradas y ubicaciones de tu viaje. Tus fotos no se publican hasta que las elijas.",
         "ready": "Borrador listo para revisar",
@@ -1895,16 +1895,12 @@
       "stops": {
         "step": "Paso 3 de 4 · Paradas y consejos",
         "title": "Revisa tus paradas",
-        "subtitle": "Ordénalas, añade tu consejo y comprueba lo que se publica.",
+        "subtitle": "Pon el precio de cada parada. El consejo es opcional.",
         "tipsAdded": "Consejos añadidos",
         "of": "{{done}} de {{total}}",
         "day": "Día {{day}}",
         "tipDone": "Consejo añadido",
-        "tipMissing": "Falta tu consejo",
-        "missing": "Falta {{what}}",
-        "missingTime": "la hora",
-        "missingPrice": "el nivel de precio",
-        "and": "y",
+        "tipMissing": "Falta tu consejo (opcional)",
         "edit": "Editar",
         "editStop": "Editar {{name}}",
         "reorder": "Reordenar {{name}}",
@@ -1927,7 +1923,15 @@
         "reloadConfirm": "Sí, volver a cargar",
         "removeTitle": "¿Quitar esta parada?",
         "removeBody": "Para recuperarla tendrás que volver a cargar desde el viaje.",
-        "removeConfirm": "Sí, quitarla"
+        "removeConfirm": "Sí, quitarla",
+        "priceOf": "Precio de {{name}}",
+        "choosePrice": "Elige un precio",
+        "missingTimeLine": "Falta la hora",
+        "applyAll": "Aplicar {{price}} a todas",
+        "travelNote": "Cómo llegar a la siguiente",
+        "travelNoteExample": "JR Nara desde la estación de Kioto, 2 paradas, 150 ¥",
+        "travelNoteTooLong": "Como mucho 200 caracteres.",
+        "travelBy": "{{minutes}} min · {{mode}}"
       },
       "review": {
         "step": "Paso 4 de 4 · Revisar y publicar",
@@ -2053,7 +2057,30 @@
         "blurFailed": "No se ha podido difuminar la foto. Vuelve a intentarlo.",
         "stopPhotos": "Fotos y vídeo · {{total}}",
         "stopPhotosOf": "Fotos y vídeo de {{name}}",
-        "noTrip": "Sin el viaje de este plan solo están las fotos y vídeos que el plan ya tenía: no se pueden añadir nuevos."
+        "noTrip": "Sin el viaje de este plan solo están las fotos y vídeos que el plan ya tenía: no se pueden añadir nuevos.",
+        "zoomIn": "Ampliar",
+        "zoomOut": "Reducir",
+        "move": "Mover"
+      },
+      "unsaved": "Sin guardar · Reintentar",
+      "youLack": "Te falta: ",
+      "see": "Ver",
+      "missing": {
+        "title": "título",
+        "summary": "resumen",
+        "categories": "categoría",
+        "tips": "consejos",
+        "stops": "paradas",
+        "name_one": "nombre en {{count}} parada",
+        "name_other": "nombre en {{count}} paradas",
+        "location_one": "ubicación en {{count}} parada",
+        "location_other": "ubicación en {{count}} paradas",
+        "time_one": "hora en {{count}} parada",
+        "time_other": "hora en {{count}} paradas",
+        "price_one": "precio en {{count}} parada",
+        "price_other": "precio en {{count}} paradas",
+        "uploading_one": "{{count}} foto subiendo",
+        "uploading_other": "{{count}} fotos subiendo"
       }
     },
     "mine": {
@@ -2224,7 +2251,8 @@
       "marks": {
         "permission": "Con permiso",
         "blurred": "Difuminada"
-      }
+      },
+      "travelNote": "Cómo llegar a la siguiente: {{note}}"
     }
   },
   "guardados": {

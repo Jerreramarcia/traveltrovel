@@ -618,9 +618,9 @@
     "sesion": true
   },
   {
-    "id": "publicar-3",
-    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/paradas",
-    "boceto": "Publicar3.dc.html",
+    "id": "PublicarFalta",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000002/paradas",
+    "boceto": "PublicarFalta.dc.html",
     "sesion": true
   },
   {

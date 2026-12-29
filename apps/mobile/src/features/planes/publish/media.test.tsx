@@ -1,4 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { State } from "react-native-gesture-handler";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import * as ImagePicker from "expo-image-picker";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
@@ -40,7 +42,18 @@ const mockRouter = {
   canGoBack: () => true,
   canDismiss: () => true,
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter, useFocusEffect: jest.fn() }));
+// Lo que haría el navegador: con cambios sin guardar, «volver» no sale y avisa a quien lo frena.
+const mockPrevent: { leave: ((event: { repeat: () => void }) => void) | null } = { leave: null };
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: jest.fn(),
+  usePreventRemove: (on: boolean, leave: (event: { repeat: () => void }) => void) => {
+    mockPrevent.leave = on ? leave : null;
+    return () => {
+      mockPrevent.leave = null;
+    };
+  },
+}));
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -516,22 +529,88 @@ describe("Difuminar", () => {
   };
   const circles = () => screen.queryAllByTestId("blur-outline").length;
 
-  it("adds circles by touching and dragging, undoes a whole gesture and previews", async () => {
+  const release = () => fireEvent(screen.getByTestId("blur-area"), "responderRelease");
+
+  it("paints the outline of a stroke only until the finger lifts, undoes it and previews", async () => {
     serve([chosen(1, 0)]);
     await show(blur());
     const area = await ready();
     expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
     await fireEvent(area, "responderGrant", touch(100, 100));
     expect(circles()).toBe(1);
+    await release();
+    expect(circles()).toBe(0);
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled();
     await fireEvent(area, "responderGrant", touch(200, 100));
     await fireEvent(area, "responderMove", touch(228, 100));
-    expect(circles()).toBeGreaterThan(2);
-    await press("Deshacer");
-    expect(circles()).toBe(1);
+    expect(circles()).toBeGreaterThan(1);
     await press("Vista previa");
     expect(circles()).toBe(0);
     await press("Seguir difuminando");
-    expect(circles()).toBe(1);
+    await release();
+    await press("Deshacer");
+    await press("Deshacer");
+    expect(screen.getByRole("button", { name: "Deshacer" })).toBeDisabled();
+  });
+
+  it("«Ampliar» enlarges the photo, keeps the brush size on screen and paints on the right spot", async () => {
+    skia.addCircle.mockClear();
+    serve([chosen(1, 0)], { [`POST ${BASE}/fotos`]: () => reply(201, { mediaId: BLURRED }) });
+    await show(blur());
+    const area = await ready();
+    expect(area).toHaveStyle({ width: 400, height: 300 });
+    await press("Ampliar");
+    expect(screen.getByTestId("blur-area")).toHaveStyle({ width: 800, height: 600 });
+    await fireEvent(screen.getByTestId("blur-area"), "responderGrant", touch(200, 200));
+    expect(screen.getByTestId("blur-outline")).toHaveStyle({ width: 56, height: 56 });
+    await release();
+    await press("Guardar");
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalled();
+    });
+    const painted = (skia.addCircle.mock.calls as number[][]).filter(
+      (c) => Math.abs((c[2] ?? 0) - 71.68) < 0.01,
+    );
+    expect(painted[0]?.map((v) => Math.round(v * 100) / 100)).toEqual([512, 512, 71.68]);
+  });
+
+  it("zooms with a pinch, and «Reducir» goes back", async () => {
+    serve([chosen(1, 0)]);
+    await show(blur());
+    await ready();
+    await act(() => {
+      fireGestureHandler(getByGestureTestId("blur-pinch"), [
+        { state: State.BEGAN, scale: 1 },
+        { state: State.ACTIVE, scale: 1 },
+        { scale: 3 },
+        { state: State.END },
+      ]);
+    });
+    expect(screen.getByTestId("blur-area")).toHaveStyle({ width: 1200, height: 900 });
+    await press("Reducir");
+    expect(screen.getByTestId("blur-area")).toHaveStyle({ width: 400, height: 300 });
+  });
+
+  it("«Guardar» shows that it is loading", async () => {
+    serve([chosen(1, 0)], { [`POST ${BASE}/fotos`]: () => new Promise<Response>(() => {}) });
+    await show(blur());
+    await fireEvent(await ready(), "responderGrant", touch(100, 100));
+    await press("Guardar");
+    expect(await screen.findByTestId("button-loading")).toBeOnTheScreen();
+  });
+
+  it("going back with strokes asks before discarding them", async () => {
+    serve([chosen(1, 0)]);
+    mockRouter.back.mockImplementation(() => {
+      mockPrevent.leave?.({ repeat: jest.fn() });
+    });
+    await show(blur());
+    await fireEvent(await ready(), "responderGrant", touch(100, 100));
+    await release();
+    await press("Volver");
+    expect(screen.getByText("¿Descartar el difuminado?")).toBeOnTheScreen();
+    await press("Seguir editando");
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled();
   });
 
   it("turns touches and drags on the screen into circles in the photo's pixels", async () => {

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../../lib/testing";
@@ -19,7 +19,10 @@ const mockRouter = {
   canGoBack: () => true,
   canDismiss: () => true,
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  usePreventRemove: () => jest.fn(),
+}));
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -70,7 +73,7 @@ describe("Publicar 3: paradas y consejos", () => {
     expect(screen.getByText("Santuario Yasaka")).toBeOnTheScreen();
     expect(screen.getByText("1 de 3")).toBeOnTheScreen();
     expect(screen.getByText("Consejo añadido")).toBeOnTheScreen();
-    expect(screen.getByText("Falta tu consejo")).toBeOnTheScreen();
+    expect(screen.getByText("Falta tu consejo (opcional)")).toBeOnTheScreen();
     expect(screen.queryByText("Cena en Pontocho")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Día 2" }));
     expect(screen.getByText("Cena en Pontocho")).toBeOnTheScreen();
@@ -94,7 +97,9 @@ describe("Publicar 3: paradas y consejos", () => {
     await fireEvent.changeText(screen.getByLabelText("Hora"), "11:00");
     await fireEvent.changeText(screen.getByLabelText("Tipo"), "santuario");
     await fireEvent.changeText(screen.getByLabelText("Barrio"), "Gion");
-    await fireEvent.press(screen.getByRole("radio", { name: "Gratis" }));
+    await fireEvent.press(
+      within(screen.getByTestId("stop-editor")).getByRole("radio", { name: "Gratis" }),
+    );
     await fireEvent.changeText(screen.getByLabelText("Qué hacer"), "Pasea al atardecer.");
     await fireEvent.changeText(screen.getByLabelText("Tu consejo"), "Entra por detrás.");
     await fireEvent.press(screen.getByRole("checkbox", { name: "Rincón" }));
@@ -224,7 +229,134 @@ describe("Publicar 3: paradas y consejos", () => {
     }
     serve(draft);
     await show();
-    expect(await screen.findByText("Falta la hora y el nivel de precio")).toBeOnTheScreen();
+    expect(await screen.findByText("Falta la hora")).toBeOnTheScreen();
+    expect(screen.getByText("Elige un precio")).toBeOnTheScreen();
+  });
+});
+
+describe("Publicar 3: precio, faltas y cómo llegar", () => {
+  const price = (stop: string, name: string) =>
+    within(screen.getByLabelText(`Precio de ${stop}`)).getByRole("radio", { name });
+  const withTravel = () => {
+    const draft = draftFixture({ step: 3 });
+    const first = draft.itinerary[0]?.stops[0];
+    if (first) first.travelToNext = { mode: "a pie", minutes: 5, note: null };
+    return draft;
+  };
+
+  it("el precio se elige en la tarjeta y «Aplicar a todas» lo pone en todas", async () => {
+    const calls = serve();
+    await show();
+    await screen.findByText("Santuario Yasaka");
+    await fireEvent.press(price("Santuario Yasaka", "€€"));
+    await press("Aplicar €€ a todas");
+    await next();
+    const stops = saved(calls).itinerary.flatMap((day) => day.stops);
+    expect(stops.map((stop) => stop["priceLevel"])).toEqual(["€€", "€€", "€€"]);
+  });
+
+  it("«Aplicar a todas» con «€» pone «€» en todas", async () => {
+    const draft = draftFixture({ step: 3 });
+    for (const stop of draft.itinerary.flatMap((day) => day.stops)) stop.priceLevel = null;
+    const calls = serve(draft);
+    await show();
+    await screen.findByText("Santuario Yasaka");
+    await fireEvent.press(price("Desayuno en Nishiki", "€"));
+    await press("Aplicar € a todas");
+    await next();
+    const stops = saved(calls).itinerary.flatMap((day) => day.stops);
+    expect(stops.map((stop) => stop["priceLevel"])).toEqual(["€", "€", "€"]);
+  });
+
+  it("«Te falta» dice en cuántas paradas y lleva a ellas", async () => {
+    const draft = draftFixture({ step: 3 });
+    const last = draft.itinerary[1]?.stops[0];
+    if (last) last.priceLevel = null;
+    serve(draft);
+    await show();
+    expect(await screen.findByTestId("missing-bar")).toHaveTextContent(
+      "Te falta: precio en 1 parada · Ver",
+    );
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    expect(screen.queryByText("Cena en Pontocho")).toBeNull();
+    await press("precio en 1 parada");
+    expect(screen.getByText("Cena en Pontocho")).toBeOnTheScreen();
+    await fireEvent.press(price("Cena en Pontocho", "€"));
+    expect(screen.queryByTestId("missing-bar")).toBeNull();
+  });
+
+  it("si falta la hora, «Te falta» abre el editor de esa parada", async () => {
+    const draft = draftFixture({ step: 3 });
+    const last = draft.itinerary[1]?.stops[0];
+    if (last) last.time = null;
+    serve(draft);
+    await show();
+    await press("hora en 1 parada");
+    expect(screen.getByTestId("stop-editor")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Hora")).toBeOnTheScreen();
+  });
+
+  it("el editor guarda «Cómo llegar a la siguiente» en el tramo", async () => {
+    const calls = serve(withTravel());
+    await show();
+    await press("Editar Desayuno en Nishiki");
+    const note = screen.getByLabelText("Cómo llegar a la siguiente");
+    expect(note.props["placeholder"]).toBe("JR Nara desde la estación de Kioto, 2 paradas, 150 ¥");
+    await fireEvent.changeText(note, "Bus 5 hasta Gion.");
+    await press("Guardar parada");
+    await next();
+    expect(saved(calls).itinerary[0]?.stops[0]?.["travelToNext"]).toEqual({
+      mode: "a pie",
+      minutes: 5,
+      note: "Bus 5 hasta Gion.",
+    });
+  });
+
+  it("con 201 caracteres no deja guardar la parada", async () => {
+    serve(withTravel());
+    await show();
+    await press("Editar Desayuno en Nishiki");
+    const note = screen.getByLabelText("Cómo llegar a la siguiente");
+    await fireEvent.changeText(note, "x".repeat(200));
+    expect(screen.getByRole("button", { name: "Guardar parada" })).toBeEnabled();
+    await fireEvent.changeText(note, "x".repeat(201));
+    expect(screen.getByRole("button", { name: "Guardar parada" })).toBeDisabled();
+    expect(screen.getByText("Como mucho 200 caracteres.")).toBeOnTheScreen();
+  });
+
+  it("sin tramo (la última parada) no hay campo de cómo llegar", async () => {
+    serve();
+    await show();
+    await press("Editar Santuario Yasaka");
+    expect(screen.queryByLabelText("Cómo llegar a la siguiente")).toBeNull();
+  });
+
+  it("volver del editor con cambios pregunta antes de descartarlos", async () => {
+    serve();
+    await show();
+    await press("Editar Santuario Yasaka");
+    await fireEvent.changeText(screen.getByLabelText("Tu consejo"), "Ve pronto.");
+    await fireEvent.press(
+      within(screen.getByTestId("stop-editor")).getByRole("button", { name: "Volver" }),
+    );
+    expect(screen.getByText("¿Descartar los cambios de la parada?")).toBeOnTheScreen();
+    await press("Seguir editando");
+    expect(screen.getByLabelText("Tu consejo").props["value"]).toBe("Ve pronto.");
+    await fireEvent.press(
+      within(screen.getByTestId("stop-editor")).getByRole("button", { name: "Volver" }),
+    );
+    await press("Descartar");
+    expect(screen.queryByTestId("stop-editor")).toBeNull();
+  });
+
+  it("volver del editor sin cambios no pregunta", async () => {
+    serve();
+    await show();
+    await press("Editar Santuario Yasaka");
+    await fireEvent.press(
+      within(screen.getByTestId("stop-editor")).getByRole("button", { name: "Volver" }),
+    );
+    expect(screen.queryByTestId("stop-editor")).toBeNull();
   });
 });
 

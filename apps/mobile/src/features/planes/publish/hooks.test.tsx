@@ -24,7 +24,10 @@ const mockRouter = {
   canGoBack: () => true,
   canDismiss: () => true,
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  usePreventRemove: () => jest.fn(),
+}));
 
 const BASE = `/v1/mis-planes/${PLAN}/borrador`;
 
@@ -55,7 +58,17 @@ function Wizard() {
 
 describe("guardado del borrador", () => {
   it("waits for the save in flight and does not send back what it replaced", async () => {
-    const draft = draftFixture({ step: 3 });
+    const base = draftFixture({ step: 3 });
+    // Con los detalles completos: «Continuar» no deja pasar si falta algo.
+    const draft = {
+      ...base,
+      details: {
+        ...base.details,
+        summary: "Tres días andando por Kioto, sin prisa.",
+        categories: ["cultura" as const],
+        tips: ["Uno.", "Dos.", "Tres."],
+      },
+    };
     const sent: { itinerary: { stops: { id: string }[] }[]; step: number }[] = [];
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {

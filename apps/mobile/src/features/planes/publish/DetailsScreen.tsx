@@ -9,21 +9,43 @@ import {
   typography,
 } from "@app/ui";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text as NativeText, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text as NativeText,
+  View,
+} from "react-native";
 import { useGoBack } from "../../../navigation/useGoBack";
 import { AuthScreen, Checkbox, FieldError, TextAction, TextField } from "../../../ui";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { CATEGORIES } from "../categories";
 import { FilterChip } from "../parts";
 import type { Draft, DraftDetails } from "./api";
-import { useDraftBudget, useSaveOnLeave } from "./hooks";
-import { type DraftTools, saveErrorKey, StepProgress, WithDraft } from "./parts";
+import { useDraftAutosave } from "./autosave";
+import { useDraftBudget } from "./hooks";
+import { missingFor } from "./missing";
+import {
+  type DraftTools,
+  MissingBar,
+  saveErrorKey,
+  SaveStatus,
+  StepProgress,
+  WithDraft,
+} from "./parts";
 
 const MAX_TIPS = 8;
 const MIN_TIPS = 3;
 const PACES = ["tranquilo", "medio", "intenso"] as const;
+type Field = "title" | "summary" | "categories" | "tips";
+
+/** Con los 3 campos de consejo ya pintados. */
+const padded = (details: DraftDetails): DraftDetails => ({
+  ...details,
+  tips: [...details.tips, ...Array<string>(Math.max(0, MIN_TIPS - details.tips.length)).fill("")],
+});
 
 /** Lo que se guarda: sin los consejos vacíos. */
 const cleaned = (details: DraftDetails): DraftDetails => ({
@@ -32,8 +54,8 @@ const cleaned = (details: DraftDetails): DraftDetails => ({
 });
 
 /**
- * «Publicar 2» (boceto Publicar2Gratis, con el aviso de Publicar2): los textos del plan. El precio
- * es «Gratis»; los de pago y «Plan probado» son de otras fases. `missing` son los campos que al
+ * «Publicar 2», «Detalles» (boceto Publicar2Gratis, con el aviso de Publicar2): los textos del
+ * plan. El precio es «Gratis»; los de pago y «Plan probado» son de otras fases. `missing` son los campos que al
  * enviar faltaban (`summary,tips`…).
  */
 export function DetailsScreen({
@@ -64,23 +86,34 @@ function Details({
   const goBack = useGoBack("/publicar");
   const online = useIsOnline();
   const budget = useDraftBudget(draft.planId);
-  const [details, setDetails] = useState(draft.details);
+  const [details, setDetails] = useState(() => padded(draft.details));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Los campos con su error a la vista: los que faltaron al enviar y los que se han ido a ver.
+  const [flagged, setFlagged] = useState(() => new Set((missing ?? "").split(",")));
+  const scroll = useRef<ScrollViewInstance>(null);
+  const tops = useRef<Partial<Record<Field, number>>>({});
 
-  useSaveOnLeave(() => {
-    const next = cleaned(details);
-    return JSON.stringify(next) === JSON.stringify(tools.cached()?.details)
-      ? null
-      : { details: next };
-  }, tools.save);
+  const current = { ...draft, details: cleaned(details) };
+  const autosave = useDraftAutosave(draft.planId, current);
+  const lacking = missingFor(2, current);
 
   const set = (patch: Partial<DraftDetails>) => {
-    setDetails((current) => ({ ...current, ...patch }));
+    setDetails((before) => ({ ...before, ...patch }));
   };
-  const flagged = new Set((missing ?? "").split(","));
-  const errorFor = (field: "title" | "summary" | "categories" | "tips") =>
-    flagged.has(field) ? t(`planes.publish.details.missing.${field}`) : undefined;
+  const errorFor = (field: Field) =>
+    flagged.has(field) && lacking.some((one) => one.key === field)
+      ? t(`planes.publish.details.missing.${field}`)
+      : undefined;
+  const placeOf = (field: Field) => ({
+    onLayout: (event: LayoutChangeEvent) => {
+      tops.current[field] = event.nativeEvent.layout.y;
+    },
+  });
+  const goTo = (field: Field) => {
+    setFlagged((before) => new Set([...before, field]));
+    scroll.current?.scrollTo({ y: tops.current[field] ?? 0, animated: true });
+  };
 
   const next = async () => {
     setSending(true);
@@ -110,13 +143,25 @@ function Details({
       subtitle={t("planes.publish.details.subtitle")}
       onBack={goBack}
       gap={spacing.md}
-      notice={<StepProgress step={2} />}
+      scrollRef={scroll}
+      notice={
+        <>
+          <StepProgress step={2} />
+          <SaveStatus autosave={autosave} />
+        </>
+      }
       footer={
         <>
           {error === null ? null : <FieldError message={error} />}
+          <MissingBar
+            missing={lacking}
+            onGo={(target) => {
+              if ("field" in target) goTo(target.field as Field);
+            }}
+          />
           <Button
             label={t("planes.publish.continue")}
-            disabled={!online || sending}
+            disabled={!online || sending || lacking.length > 0}
             onPress={() => void next()}
           />
           <NeedsNetwork />
@@ -132,20 +177,20 @@ function Details({
         </View>
         <NativeText style={styles.cardBody}>{summaryLine}</NativeText>
       </View>
-      <TextField
-        label={t("planes.publish.details.name")}
-        value={details.title}
-        maxLength={90}
-        onChangeText={(title) => {
-          set({ title });
-        }}
-        error={errorFor("title")}
-      />
+      <View {...placeOf("title")}>
+        <TextField
+          label={t("planes.publish.details.name")}
+          value={details.title}
+          maxLength={90}
+          onChangeText={(title) => {
+            set({ title });
+          }}
+          error={errorFor("title")}
+        />
+      </View>
       <View style={styles.group}>
         <NativeText style={styles.label}>{t("planes.publish.details.price")}</NativeText>
-        <View style={styles.price}>
-          <NativeText style={styles.priceText}>{t("planes.plan.prices.gratis")}</NativeText>
-        </View>
+        <NativeText style={styles.priceText}>{t("planes.plan.prices.gratis")}</NativeText>
         <NativeText style={styles.note}>
           <NativeText style={styles.noteStrong}>{t("planes.publish.details.freeTitle")}</NativeText>{" "}
           {t("planes.publish.details.freeBody")}
@@ -170,17 +215,19 @@ function Details({
           </NativeText>
         )}
       </View>
-      <TextField
-        label={t("planes.publish.details.summary")}
-        value={details.summary}
-        maxLength={600}
-        multiline
-        hint={t("planes.publish.details.summaryHelp")}
-        onChangeText={(summary) => {
-          set({ summary });
-        }}
-        error={errorFor("summary")}
-      />
+      <View {...placeOf("summary")}>
+        <TextField
+          label={t("planes.publish.details.summary")}
+          value={details.summary}
+          maxLength={600}
+          multiline
+          hint={t("planes.publish.details.summaryHelp")}
+          onChangeText={(summary) => {
+            set({ summary });
+          }}
+          error={errorFor("summary")}
+        />
+      </View>
       <TextField
         label={t("planes.plan.forWhom")}
         value={details.forWhom}
@@ -190,7 +237,7 @@ function Details({
           set({ forWhom });
         }}
       />
-      <View style={styles.group}>
+      <View style={styles.group} {...placeOf("categories")}>
         <NativeText style={styles.label}>{t("planes.publish.details.categories")}</NativeText>
         <View style={styles.chips}>
           {CATEGORIES.map((category) => {
@@ -211,9 +258,9 @@ function Details({
             );
           })}
         </View>
-        {flagged.has("categories") ? (
+        {errorFor("categories") === undefined ? null : (
           <FieldError message={t("planes.publish.details.missing.categories")} />
-        ) : null}
+        )}
       </View>
       <View style={styles.group}>
         <NativeText style={styles.label}>{t("planes.publish.details.pace")}</NativeText>
@@ -239,7 +286,7 @@ function Details({
           set({ bestTime });
         }}
       />
-      <View style={styles.group}>
+      <View style={styles.group} {...placeOf("tips")}>
         <NativeText style={styles.label}>{t("planes.publish.details.tips")}</NativeText>
         <NativeText style={styles.help}>
           {t("planes.publish.details.tipsHelp", { min: MIN_TIPS, max: MAX_TIPS })}
@@ -276,9 +323,9 @@ function Details({
             }}
           />
         ) : null}
-        {flagged.has("tips") ? (
+        {errorFor("tips") === undefined ? null : (
           <FieldError message={t("planes.publish.details.missing.tips")} />
-        ) : null}
+        )}
       </View>
     </AuthScreen>
   );
@@ -306,15 +353,7 @@ const styles = StyleSheet.create({
   cardBody: { ...typography.bodySmall, color: colors.textBody },
   group: { gap: spacing.xs2 },
   label: { ...typography.labelSmall, color: colors.text },
-  price: {
-    alignSelf: "flex-start",
-    minHeight: spacing.xl + spacing.lg,
-    justifyContent: "center",
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.chip + spacing.sm,
-    backgroundColor: colors.text,
-  },
-  priceText: { ...typography.label, color: colors.white },
+  priceText: { ...typography.secondary, color: colors.text },
   note: {
     ...typography.caption,
     color: colors.text,

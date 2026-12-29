@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { type Item, itemsOf, withStopItems } from "./album";
 import type { Draft } from "./api";
-import { type SaveFailure, useSaveOnLeave } from "./hooks";
+import { useDraftAutosave } from "./autosave";
+import type { SaveFailure } from "./hooks";
 import type { DraftTools } from "./parts";
 
 const renumber = (items: Item[]) => items.map((item, position) => ({ ...item, position }));
 
 /**
- * Lo elegido de una parada mientras se edita: se guarda al pulsar el botón, antes de ir a otra
- * pantalla y al salir. Si el borrador cambia por otro lado (la pantalla de personas), manda él.
+ * Lo elegido de una parada mientras se edita: se guarda solo, al pulsar el botón, antes de ir a
+ * otra pantalla y al salir. Si el borrador cambia por otro lado (la pantalla de personas), manda él.
  */
 export function useStopSelection(draft: Draft, tools: DraftTools, stopId: string) {
   const savedOf = (from: Draft) => renumber(itemsOf(from.selection, stopId));
@@ -24,7 +25,7 @@ export function useStopSelection(draft: Draft, tools: DraftTools, stopId: string
   const changed = (next: Item[]) =>
     JSON.stringify(renumber(next)) !== JSON.stringify(savedOf(tools.cached() ?? draft));
 
-  useSaveOnLeave(() => (changed(items) ? patch(items)(tools.cached() ?? draft) : null), tools.save);
+  useDraftAutosave(draft.planId, changed(items) ? { ...draft, ...patch(items)(draft) } : draft);
 
   return {
     items,

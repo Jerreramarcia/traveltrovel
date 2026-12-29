@@ -118,4 +118,9 @@ describe("fase 6c: nota del tramo", () => {
     expect(TravelToNextSchema.safeParse({ ...travel, note: "x".repeat(200) }).success).toBe(true);
     expect(TravelToNextSchema.safeParse({ ...travel, note: "x".repeat(201) }).success).toBe(false);
   });
+  it("una nota vacía se guarda como null", () => {
+    const travel = { mode: "a pie", minutes: 5 };
+    expect(TravelToNextSchema.parse({ ...travel, note: "" }).note).toBeNull();
+    expect(TravelToNextSchema.parse({ ...travel, note: "   " }).note).toBeNull();
+  });
 });
