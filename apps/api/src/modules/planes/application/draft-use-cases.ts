@@ -76,7 +76,8 @@ async function assertNotInReview(deps: DraftDeps, plan: Plan): Promise<void> {
   if (version?.state === "in_review") throw conflict("El plan está en revisión");
 }
 
-// La respuesta no lleva la parada del viaje de la que sale cada una ni nada que no sea del borrador.
+// Solo para su autor: lleva la parada del viaje de la que sale cada una (la app busca sus fotos) y
+// nada que no sea del borrador.
 export const draftView = (d: Draft): DraftView => ({
   planId: d.planId,
   version: d.version,
@@ -102,6 +103,7 @@ export const draftView = (d: Draft): DraftView => ({
       travelToNext:
         s.travelToNext as DraftView["itinerary"][number]["stops"][number]["travelToNext"],
       sources: s.sources,
+      sourceStopId: s.sourceStopId,
     })),
   })),
   selection: d.selection,

@@ -1,9 +1,10 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
-import { Platform } from "react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../../lib/testing";
+import { putFile } from "../../../lib/uploadFile";
+import { kvStore } from "../../sinconexion";
 import type { Trip } from "../../viajes";
 import { renderApp, stopId } from "../testing";
 import type { Draft } from "./api";
@@ -14,6 +15,13 @@ import { StopAlbumScreen } from "./StopAlbumScreen";
 import { draftFixture, myPlan, PLAN, TRIP_KYOTO } from "./testing";
 
 jest.mock("../../../lib/api");
+jest.mock("../../../lib/uploadFile");
+// Dónde está el lienzo en la página: en jest no se puede medir.
+jest.mock("./measureOrigin", () => ({
+  measureOrigin: (_view: unknown, done: (x: number, y: number) => void) => {
+    done(20, 120);
+  },
+}));
 // El disco falso no guarda imágenes de verdad: quitar metadatos se prueba en `preparePhoto`.
 jest.mock("@app/shared", () => ({
   ...jest.requireActual<typeof import("@app/shared")>("@app/shared"),
@@ -40,6 +48,7 @@ beforeEach(async () => {
   await setNetwork({ online: true });
 });
 
+const ORIGIN = { x: 20, y: 120 };
 const STOP = stopId(1);
 const TRIP_STOP = "a1000000-0000-4000-8000-000000000001";
 const PHOTO = (n: number) => `f3000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -118,11 +127,30 @@ const saved = (calls: ReturnType<typeof installFakeApi>) =>
   (calls.filter((c) => c.key === `PUT ${BASE}`).at(-1)?.body as { selection: Item[] } | undefined)
     ?.selection;
 
+const { File } = jest.requireMock<{ File: { prototype: { delete: () => void } } }>(
+  "expo-file-system",
+);
+let removed: string[] = [];
+beforeEach(() => {
+  removed = [];
+  jest.spyOn(File.prototype, "delete").mockImplementation(function (this: { uri: string }) {
+    removed.push(this.uri);
+  });
+  jest
+    .spyOn(File.prototype as unknown as { exists: boolean }, "exists", "get")
+    .mockReturnValue(true);
+});
+const deleted = () => removed;
+
 const press = async (name: string | RegExp) => {
   await fireEvent.press(await screen.findByRole("button", { name }));
 };
 
 const show = (ui: React.ReactElement) => renderApp(ui, { signedIn: true });
+
+const skia = jest.requireMock<{ __mock: { addCircle: jest.Mock } }>(
+  "@shopify/react-native-skia",
+).__mock;
 
 describe("Álbum de la parada", () => {
   const album = () => <StopAlbumScreen planId={PLAN} stopId={STOP} />;
@@ -178,8 +206,7 @@ describe("Álbum de la parada", () => {
     ).toBeOnTheScreen();
   });
 
-  it("refuses a video over 50 MB on Android with its text", async () => {
-    jest.replaceProperty(Platform, "OS", "android");
+  it("refuses a video over 50 MB with its text", async () => {
     const { __setSize } = jest.requireMock<{ __setSize: (uri: string, size: number) => void }>(
       "expo-file-system",
     );
@@ -196,6 +223,28 @@ describe("Álbum de la parada", () => {
         "El vídeo pesa más de 50 MB. Elige uno más corto o grábalo con menos calidad.",
       ),
     ).toBeOnTheScreen();
+  });
+
+  it("offers to retry a video that did not get through, without picking it again", async () => {
+    serve([], { [`POST /v1/viajes/${TRIP_KYOTO}/videos`]: () => reply(201, {}) });
+    jest
+      .mocked(putFile)
+      .mockResolvedValueOnce({ ok: false, status: 0 })
+      .mockResolvedValueOnce({ ok: false, status: 0 });
+    jest
+      .mocked(ImagePicker.launchImageLibraryAsync)
+      .mockClear()
+      .mockResolvedValueOnce({
+        canceled: false,
+        assets: [{ uri: "file:///corto.mp4", width: 1280, height: 720, duration: 5000 }],
+      });
+    await show(album());
+    await press("Añadir vídeo");
+    await press("Reintentar el vídeo");
+    await waitFor(() => {
+      expect(putFile).toHaveBeenCalledTimes(2);
+    });
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -228,8 +277,8 @@ describe("Elegir qué se publica", () => {
     expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/publicar/${PLAN}/parada/${STOP}`);
   });
 
-  it("opens the people screen when a photo is marked, after saving the choice", async () => {
-    const calls = serve([chosen(1, 0)]);
+  it("opens the people screen when a photo is marked", async () => {
+    serve([chosen(1, 0)]);
     await show(choose());
     await press("Marcar personas en la foto 1");
     await waitFor(() => {
@@ -237,7 +286,95 @@ describe("Elegir qué se publica", () => {
         `/publicar/${PLAN}/personas/${PHOTO(1)}?parada=${STOP}`,
       );
     });
-    expect(saved(calls) ?? [chosen(1, 0)]).toEqual([chosen(1, 0)]);
+  });
+
+  const marked = async (calls: ReturnType<typeof installFakeApi>, n: number) => {
+    await press(`Marcar personas en la foto ${String(n)}`);
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith(
+        `/publicar/${PLAN}/personas/${PHOTO(n)}?parada=${STOP}`,
+      );
+    });
+    return saved(calls);
+  };
+  const published = (calls: ReturnType<typeof installFakeApi>) =>
+    calls
+      .filter((c) => c.key === `PUT ${BASE}`)
+      .flatMap((c) => (c.body as { selection: Item[] }).selection.map((i) => i.source.mediaId));
+
+  it("does not choose a photo just because it is marked, also after going back", async () => {
+    const calls = serve([chosen(1, 0)]);
+    const view = await show(choose());
+    await marked(calls, 2);
+    await view.unmount();
+    expect(published(calls)).not.toContain(PHOTO(2));
+  });
+
+  it("takes an already chosen photo out until what to do with its people is saved", async () => {
+    const calls = serve([chosen(1, 0), chosen(2, 1)]);
+    await show(choose());
+    expect(await marked(calls, 2)).toEqual([chosen(1, 0)]);
+    expect(await screen.findByRole("checkbox", { name: "Foto 2" })).not.toBeChecked();
+  });
+
+  it("never sends the original when blurring a marked photo fails", async () => {
+    const calls = serve([chosen(1, 0)], {
+      [`POST ${BASE}/fotos`]: () => reply(500, { error: { code: "INTERNAL", message: "" } }),
+    });
+    const view = await show(choose());
+    await marked(calls, 2);
+    await view.unmount();
+    await show(<BlurScreen planId={PLAN} stopId={STOP} mediaId={PHOTO(2)} />);
+    const frame = await screen.findByTestId("blur-frame");
+    await fireEvent(frame, "layout", { nativeEvent: { layout: { width: 400, height: 600 } } });
+    await fireEvent(screen.getByTestId("blur-area"), "responderGrant", {
+      nativeEvent: { pageX: 120, pageY: 220 },
+    });
+    await press("Guardar");
+    expect(
+      await screen.findByText("No se ha podido guardar. Vuelve a intentarlo."),
+    ).toBeOnTheScreen();
+    expect(published(calls)).not.toContain(PHOTO(2));
+  });
+});
+
+describe("Original ya difuminada", () => {
+  const choose = () => <ChooseMediaScreen planId={PLAN} stopId={STOP} />;
+  const blurred: Item = {
+    stopId: STOP,
+    source: { kind: "plan", mediaId: BLURRED },
+    position: 0,
+    people: "blurred",
+  };
+
+  beforeEach(async () => {
+    await kvStore.setItem(`plan-blurred:${PLAN}`, JSON.stringify({ [PHOTO(1)]: BLURRED }));
+  });
+  afterEach(async () => {
+    await kvStore.removeItem(`plan-blurred:${PLAN}`);
+  });
+
+  it("says so and asks about its people again instead of ticking it", async () => {
+    const calls = serve([blurred]);
+    await show(choose());
+    expect(await screen.findByText("Ya difuminada")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 1" }));
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith(
+        `/publicar/${PLAN}/personas/${PHOTO(1)}?parada=${STOP}`,
+      );
+    });
+    expect(saved(calls)).toBeUndefined();
+  });
+
+  it("replaces the blurred copy when the original is published with permission", async () => {
+    const calls = serve([blurred]);
+    await show(<PeopleScreen planId={PLAN} stopId={STOP} mediaId={PHOTO(1)} />);
+    await fireEvent.press(await screen.findByRole("radio", { name: /Publicar tal cual/ }));
+    await press("Guardar");
+    await waitFor(() => {
+      expect(saved(calls)).toEqual([chosen(1, 0, "permission")]);
+    });
   });
 });
 
@@ -295,7 +432,9 @@ describe("Foto con personas", () => {
 
 describe("Difuminar", () => {
   const blur = () => <BlurScreen planId={PLAN} stopId={STOP} mediaId={PHOTO(1)} />;
-  const touch = (x: number, y: number) => ({ nativeEvent: { locationX: x, locationY: y } });
+  const touch = (x: number, y: number) => ({
+    nativeEvent: { pageX: ORIGIN.x + x, pageY: ORIGIN.y + y },
+  });
 
   const ready = async () => {
     const frame = await screen.findByTestId("blur-frame");
@@ -322,6 +461,24 @@ describe("Difuminar", () => {
     expect(circles()).toBe(0);
     await press("Seguir difuminando");
     expect(circles()).toBe(1);
+  });
+
+  it("turns touches and drags on the screen into circles in the photo's pixels", async () => {
+    skia.addCircle.mockClear();
+    serve([chosen(1, 0)], { [`POST ${BASE}/fotos`]: () => reply(201, { mediaId: BLURRED }) });
+    await show(blur());
+    const area = await ready();
+    await fireEvent(area, "responderGrant", touch(100, 100));
+    await fireEvent(area, "responderMove", touch(128, 100));
+    await press("Guardar");
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalled();
+    });
+    // 400 puntos de ancho para una foto de 4032 px, que sale a 2048: cada punto son 5,12 px.
+    // La pantalla dibuja los suyos (radio 28); los del fichero miden 28 × 5,12.
+    const circles = (skia.addCircle.mock.calls as number[][]).filter((c) => (c[2] ?? 0) > 100);
+    expect(circles[0]?.map((v) => Math.round(v * 100) / 100)).toEqual([512, 512, 143.36]);
+    expect(circles.at(-1)?.map((v) => Math.round(v * 100) / 100)).toEqual([655.36, 512, 143.36]);
   });
 
   it("uses the chosen brush size", async () => {
@@ -353,5 +510,10 @@ describe("Difuminar", () => {
     });
     expect(calls.map((c) => c.key)).toContain(`POST ${BASE}/fotos`);
     expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/publicar/${PLAN}/elegir/${STOP}`);
+    expect(await kvStore.getItem(`plan-blurred:${PLAN}`)).toBe(
+      JSON.stringify({ [PHOTO(1)]: BLURRED }),
+    );
+    // Lo que `preparePhoto` dejó en el móvil se borra.
+    expect(deleted()).toContain("file:///reducida.jpg");
   });
 });

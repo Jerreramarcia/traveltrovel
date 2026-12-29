@@ -1,13 +1,14 @@
 import type { paths } from "@app/contracts/client";
 import { useQuery } from "@tanstack/react-query";
-import { File } from "expo-file-system";
 import * as VideoThumbnails from "expo-video-thumbnails";
 import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
 import { type ApiResult, guarded } from "../../lib/apiResult";
 import { localFilePart } from "../../lib/localFilePart";
+import { putFile } from "../../lib/uploadFile";
 import { useSession } from "../identidad";
 import { ApiFailure, uuidv7 } from "../viajes";
 import { type Photo, THUMB_MAX_BYTES, uploadPhoto } from "./api";
+import { discardBlurFile } from "./blur";
 import { takenAtFromExif } from "./exif";
 import type { PickedVideo } from "./pickVideo";
 import { encode, preparePhoto } from "./preparePhoto";
@@ -21,9 +22,15 @@ type Json<T> = T extends { content: { "application/json": infer B } } ? B : neve
 
 const BY_STOP = "/v1/viajes/{tripId}/medios-por-parada";
 const VIDEOS = "/v1/viajes/{tripId}/videos";
-const VIDEO_FILE = "/v1/viajes/{tripId}/videos/{videoId}/video";
 /** Lado mayor de la portada de un vídeo. */
 const POSTER_SIDE = 720;
+
+// Plazo de subida de un vídeo: un margen fijo más lo que tarda a 256 kB/s, la red más lenta que
+// se espera (50 MB: algo más de cuatro minutos).
+const VIDEO_UPLOAD_BASE_MS = 60_000;
+const VIDEO_UPLOAD_MS_PER_MB = 4_000;
+export const videoUploadTimeoutMs = (bytes: number) =>
+  VIDEO_UPLOAD_BASE_MS + Math.ceil(bytes / (1024 * 1024)) * VIDEO_UPLOAD_MS_PER_MB;
 
 export type StopMedia = Json<paths[typeof BY_STOP]["get"]["responses"][200]>["stops"][number];
 export type TripVideo = StopMedia["videos"][number];
@@ -69,7 +76,7 @@ export async function uploadStopPhoto(
   } catch {
     return unreadable;
   }
-  return await uploadPhoto(tripId, {
+  const uploaded = await uploadPhoto(tripId, {
     id: uuidv7(),
     takenAt: takenAtFromExif(asset.exif),
     ...placement,
@@ -78,6 +85,10 @@ export async function uploadStopPhoto(
     image: prepared.image.uri,
     thumb: prepared.thumb.uri,
   });
+  // Al reintentar se preparan de nuevo desde la galería: no se quedan en el móvil.
+  discardBlurFile(prepared.image.uri);
+  discardBlurFile(prepared.thumb.uri);
+  return uploaded;
 }
 
 /** La portada de un vídeo: su primer fotograma, en JPEG sin metadatos y dentro del tope. */
@@ -86,22 +97,30 @@ async function posterOf(uri: string): Promise<string> {
   return (await encode(frame, POSTER_SIDE, THUMB_MAX_BYTES)).uri;
 }
 
+// El id y la portada de cada vídeo elegido que aún no ha subido entero: al reintentar se manda lo
+// mismo y el servidor sigue con el registro que ya tiene en vez de crear otro.
+const pending = new WeakMap<PickedVideo, { id: string; poster: string }>();
+
 /**
  * Sube un vídeo al álbum del viaje en dos pasos: sus datos con la portada y luego el fichero. El
- * servidor le quita la ubicación al guardarlo. Devuelve su id.
+ * servidor le quita la ubicación al guardarlo. Devuelve su id. Para reintentar, se pasa el mismo
+ * `video`.
  */
 export async function uploadStopVideo(
   tripId: string,
   video: PickedVideo,
   placement: StopPlacement,
 ): Promise<ApiResult<{ id: string }>> {
-  const id = uuidv7();
-  let poster;
-  try {
-    poster = await posterOf(video.uri);
-  } catch {
-    return unreadable;
+  let kept = pending.get(video);
+  if (kept === undefined) {
+    try {
+      kept = { id: uuidv7(), poster: await posterOf(video.uri) };
+    } catch {
+      return unreadable;
+    }
+    pending.set(video, kept);
   }
+  const { id, poster } = kept;
   const form = new FormData();
   form.append("id", id);
   form.append("dayNumber", String(placement.dayNumber));
@@ -122,22 +141,15 @@ export async function uploadStopVideo(
   );
   if (!created.ok) return created;
 
-  let bytes: Uint8Array;
-  try {
-    bytes = await new File(video.uri).bytes();
-  } catch {
-    return unreadable;
-  }
-  const type = video.uri.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4";
-  const stored = await guarded(
-    async () =>
-      await getUploadClient().PUT(VIDEO_FILE, {
-        params: { path: { tripId, videoId: id } },
-        // El cuerpo es el fichero tal cual: el tipo generado lo describe como texto binario.
-        body: bytes as unknown as string,
-        bodySerializer: (body) => body,
-        headers: { "Content-Type": type },
-      }),
+  const stored = await putFile(
+    `/v1/viajes/${encodeURIComponent(tripId)}/videos/${id}/video`,
+    video.uri,
+    video.uri.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4",
+    videoUploadTimeoutMs(video.size),
   );
-  return stored.ok ? { ok: true, data: { id } } : stored;
+  // `ID_CONFLICT`: el fichero ya llegó en un intento anterior.
+  if (!stored.ok && stored.code !== "ID_CONFLICT") return stored;
+  pending.delete(video);
+  discardBlurFile(poster);
+  return { ok: true, data: { id } };
 }

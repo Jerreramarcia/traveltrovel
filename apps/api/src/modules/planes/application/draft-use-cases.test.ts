@@ -91,8 +91,9 @@ describe("createDraft", () => {
     expect(a?.travelToNext).toEqual({ mode: "a pie", minutes: 12 });
     expect(a?.id).not.toBe(TRIP_STOPS[0]);
     const json = JSON.stringify(draft);
-    expect(json).not.toContain("sourceStopId");
-    for (const secret of [TRIP, ...TRIP_STOPS, "Tom", "Ana"]) expect(json).not.toContain(secret);
+    // Su autor sabe de qué parada del viaje sale cada una.
+    expect([a?.sourceStopId, b?.sourceStopId, c?.sourceStopId]).toEqual(TRIP_STOPS);
+    for (const secret of [TRIP, "Tom", "Ana"]) expect(json).not.toContain(secret);
 
     const plan = await plans.findById(draft.planId);
     expect(plan).toMatchObject({

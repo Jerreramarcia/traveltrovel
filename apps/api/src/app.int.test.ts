@@ -1591,6 +1591,8 @@ describe("the app on one connection per request (max: 1)", () => {
     const draft = DraftSchema.parse(created.json());
     createdPlans.push(draft.planId);
     for (const secret of ["LOC-7QX", "tom", trip.id]) expect(created.text).not.toContain(secret);
+    // Su autora sabe de qué parada del viaje sale cada una.
+    expect(draft.itinerary[0]?.stops[0]?.sourceStopId).toBe(tripStop);
     const again = await call("POST", "/v1/mis-planes", ana.token, { tripId: trip.id });
     expect(again.status).toBe(409);
     expect(JSON.parse(again.text)).toMatchObject({
@@ -1736,6 +1738,7 @@ describe("the app on one connection per request (max: 1)", () => {
     expect(PlanSchema.parse((await ok("GET", `/v1/planes/${draft.planId}`)).json()).version).toBe(
       1,
     );
+    expect((await ok("GET", `/v1/planes/${draft.planId}`)).text).not.toContain("sourceStopId");
     expect(
       (await call("POST", `/v1/mis-planes/${draft.planId}/nueva-version`, ana.token)).status,
     ).toBe(409);

@@ -1,5 +1,6 @@
 import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
+import { createVideoPlayer } from "expo-video";
 import { VIDEO_MAX_BYTES, VIDEO_MAX_SECONDS } from "./api";
 
 export type PickedVideo = {
@@ -9,6 +10,27 @@ export type PickedVideo = {
   height: number;
   size: number;
 };
+
+const LOAD_TIMEOUT_MS = 10_000;
+
+/** Los segundos que dura, leídos del fichero. Lanza si no se pueden saber. */
+async function secondsOf(uri: string): Promise<number> {
+  const player = createVideoPlayer(uri);
+  try {
+    if (player.duration > 0) return player.duration;
+    return await new Promise<number>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error("VIDEO_UNREADABLE"));
+      }, LOAD_TIMEOUT_MS);
+      player.addListener("sourceLoad", ({ duration }) => {
+        clearTimeout(timer);
+        resolve(duration);
+      });
+    });
+  } finally {
+    player.release();
+  }
+}
 
 /**
  * Elige un vídeo de la galería. En iOS sale recodificado a 720p (`Compatible` es lo que hace que la
@@ -28,7 +50,11 @@ export async function pickVideo(): Promise<PickedVideo | { error: "tooLarge" | "
   const asset = result.canceled ? undefined : result.assets[0];
   if (asset === undefined) return null;
   // La API admite medio segundo de margen.
-  const durationSeconds = (asset.duration ?? 0) / 1000;
+  // Algunas galerías no la dicen: se lee del fichero antes que mandar 0.
+  const durationSeconds =
+    asset.duration != null && asset.duration > 0
+      ? asset.duration / 1000
+      : await secondsOf(asset.uri);
   if (durationSeconds > VIDEO_MAX_SECONDS + 0.5) return { error: "tooLong" };
   const size = new File(asset.uri).size;
   if (size > VIDEO_MAX_BYTES) return { error: "tooLarge" };

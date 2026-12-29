@@ -6072,6 +6072,13 @@
               "type": "string",
               "format": "uri"
             }
+          },
+          "sourceStopId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [

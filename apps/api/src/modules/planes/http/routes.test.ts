@@ -490,8 +490,13 @@ describe("plan publicado: versión nueva, ocultar y mostrar", () => {
     const { call, ana, planId, errorOf } = await published();
     const res = await call("POST", `/v1/mis-planes/${planId}/nueva-version`, ana.token);
     expect(res.status).toBe(201);
-    expect(DraftSchema.parse(await res.json())).toMatchObject({ planId, version: 2 });
-    const pub = PlanSchema.parse(await (await call("GET", `/v1/planes/${planId}`)).json());
+    const next = DraftSchema.parse(await res.json());
+    expect(next).toMatchObject({ planId, version: 2 });
+    // La parada del viaje de cada una: la ve su autor en el borrador, nunca la ficha pública.
+    expect(next.itinerary[0]?.stops[0]?.sourceStopId).toEqual(expect.any(String));
+    const shown = await (await call("GET", `/v1/planes/${planId}`)).text();
+    expect(shown).not.toContain("sourceStopId");
+    const pub = PlanSchema.parse(JSON.parse(shown));
     expect(pub).toMatchObject({ version: 1, title: "Lisboa en grupo" });
     const again = await call("POST", `/v1/mis-planes/${planId}/nueva-version`, ana.token);
     expect(again.status).toBe(409);

@@ -1849,6 +1849,8 @@
         "undo": "Deshacer",
         "preview": "Vista previa",
         "keepBlurring": "Seguir difuminando",
+        "alreadyBlurred": "Ya difuminada",
+        "videoRetry": "Reintentar el vídeo",
         "blurFailed": "No se ha podido difuminar la foto. Vuelve a intentarlo.",
         "stopPhotos": "Fotos y vídeo · {{total}}",
         "stopPhotosOf": "Fotos y vídeo de {{name}}"

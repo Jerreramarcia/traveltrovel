@@ -10,9 +10,14 @@ export function skiaMock() {
   const MakeOffscreen = jest.fn(() => ({
     getCanvas: () => canvas,
     flush: jest.fn(),
-    makeImageSnapshot: () => ({ encodeToBytes }),
+    dispose: jest.fn(),
+    makeImageSnapshot: () => ({ encodeToBytes, dispose: jest.fn() }),
   }));
-  const image = { width: jest.fn(() => 4032), height: jest.fn(() => 3024) };
+  const image = {
+    width: jest.fn(() => 4032),
+    height: jest.fn(() => 3024),
+    dispose: jest.fn(),
+  };
   const nothing = () => null;
   return {
     __esModule: true,

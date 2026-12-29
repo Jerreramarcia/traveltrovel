@@ -24,7 +24,7 @@ export {
   scaleCircles,
 } from "./blurShapes";
 export { photoUri } from "./api";
-export { pickVideo } from "./pickVideo";
+export { type PickedVideo, pickVideo } from "./pickVideo";
 export { pickFromGallery } from "./pickedPhotos";
 export { preparePhoto } from "./preparePhoto";
 export {

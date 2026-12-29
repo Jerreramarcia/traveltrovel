@@ -18,6 +18,7 @@ import { AuthScreen, FieldError } from "../../../ui";
 import { MediaTile } from "../../medios";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { FilterChip } from "../parts";
+import { useBlurredCopies } from "./blurredCopies";
 import { type Item, STOP_MAX_PHOTOS, STOP_MAX_VIDEOS, tripItem } from "./album";
 import { saveErrorKey } from "./parts";
 import { type StopContext, WithStopMedia } from "./StopMedia";
@@ -45,6 +46,7 @@ function Choose({ context }: { context: StopContext }) {
   const goBack = useGoBack(albumHref);
   const online = useIsOnline();
   const { items, setItems, persist } = useStopSelection(draft, tools, stop.id);
+  const copies = useBlurredCopies(draft.planId);
   const [filter, setFilter] = useState<Filter>("all");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,25 +77,29 @@ function Choose({ context }: { context: StopContext }) {
             : item !== undefined && item.people !== "none",
     );
 
-  /** Lo elegido con `source` dentro; `null` (y su aviso) si no cabe. */
-  const including = (source: Item["source"]): Item[] | null => {
-    if (itemOf(source) !== undefined) return items;
+  /** Si no cabe uno más como `source`, lo dice. */
+  const full = (source: Item["source"]) => {
     const video = media(source).kind === "video";
-    if (video ? videos >= STOP_MAX_VIDEOS : photos >= STOP_MAX_PHOTOS) {
-      setError(t(video ? "planes.publish.media.maxVideos" : "planes.publish.media.maxPhotos"));
-      return null;
-    }
-    return [...items, { ...tripItem(stop.id, source.mediaId), source }];
+    if (video ? videos < STOP_MAX_VIDEOS : photos < STOP_MAX_PHOTOS) return false;
+    setError(t(video ? "planes.publish.media.maxVideos" : "planes.publish.media.maxPhotos"));
+    return true;
   };
+
+  const without = (source: Item["source"]) =>
+    items.filter((item) => item.source.mediaId !== source.mediaId);
 
   const toggle = (source: Item["source"]) => {
     setError(null);
     if (itemOf(source) !== undefined) {
-      setItems(items.filter((item) => item.source.mediaId !== source.mediaId));
+      setItems(without(source));
       return;
     }
-    const next = including(source);
-    if (next !== null) setItems(next);
+    // La original de una difuminada no se elige sin más: se vuelve a preguntar por sus personas.
+    if (copies?.[source.mediaId] !== undefined) {
+      people(source);
+      return;
+    }
+    if (!full(source)) setItems([...items, { ...tripItem(stop.id, source.mediaId), source }]);
   };
 
   const then = async (next: Item[], go: () => void) => {
@@ -105,10 +111,15 @@ function Choose({ context }: { context: StopContext }) {
     else setError(t(saveErrorKey(status)));
   };
 
-  /** A la pantalla de personas, con la foto ya elegida y guardada. */
+  /**
+   * A la pantalla de personas. Aquí nunca se elige nada: entra en la selección cuando se guarda qué
+   * hacer. La que ya estaba elegida sin decidir sale hasta entonces.
+   */
   const people = (source: Item["source"]) => {
-    const next = including(source);
-    if (next === null) return;
+    const item = itemOf(source);
+    // Cambiar la copia por su original no ocupa sitio.
+    if (item === undefined && copies?.[source.mediaId] === undefined && full(source)) return;
+    const next = item?.people === "none" ? without(source) : items;
     setItems(next);
     void then(next, () => {
       router.push(`/publicar/${draft.planId}/personas/${source.mediaId}?parada=${stop.id}`);
@@ -199,6 +210,7 @@ function Choose({ context }: { context: StopContext }) {
             number,
           });
           const marked = item !== undefined && item.people !== "none";
+          const blurred = item === undefined && copies?.[source.mediaId] !== undefined;
           return (
             <View key={source.mediaId} style={styles.cell}>
               <View>
@@ -206,7 +218,7 @@ function Choose({ context }: { context: StopContext }) {
                   accessibilityRole="checkbox"
                   accessibilityLabel={name}
                   accessibilityState={{ checked: item !== undefined }}
-                  disabled={sending}
+                  disabled={sending || copies === null}
                   onPress={() => {
                     toggle(source);
                   }}
@@ -229,7 +241,7 @@ function Choose({ context }: { context: StopContext }) {
                     { number },
                   )}
                   accessibilityState={{ selected: marked }}
-                  disabled={!online || sending}
+                  disabled={!online || sending || copies === null}
                   hitSlop={hitSlopTo44(BADGE)}
                   onPress={() => {
                     people(source);
@@ -251,6 +263,13 @@ function Choose({ context }: { context: StopContext }) {
                     </NativeText>
                   ) : null}
                 </Pressable>
+                {blurred ? (
+                  <View pointerEvents="none" style={styles.blurred}>
+                    <NativeText style={styles.peopleText}>
+                      {t("planes.publish.media.alreadyBlurred")}
+                    </NativeText>
+                  </View>
+                ) : null}
               </View>
             </View>
           );
@@ -326,6 +345,15 @@ const styles = StyleSheet.create({
   peoplePhoto: { left: spacing.xs2 },
   peopleVideo: { right: spacing.xs2 },
   marked: { backgroundColor: colors.warningLight, paddingHorizontal: spacing.sm },
+  blurred: {
+    position: "absolute",
+    left: spacing.xs2,
+    top: spacing.xs2,
+    backgroundColor: colors.warningLight,
+    borderRadius: radius.chip / 2,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
+  },
   peopleText: { ...typography.captionTinyStrong, color: colors.warning },
   privacy: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   privacyText: { flexShrink: 1 },

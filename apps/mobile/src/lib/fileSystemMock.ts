@@ -69,6 +69,12 @@ export function fileSystemMock() {
       files.add(this.uri);
       return Promise.resolve();
     }
+    upload(
+      ...request: unknown[]
+    ): Promise<{ status: number; body: string; headers: Record<string, string> }> {
+      // No manda nada: un test lo espía para mirar la petición o hacerlo fallar.
+      return Promise.resolve({ status: 204, body: String(request.length && ""), headers: {} });
+    }
     create(): void {
       this.parentDirectory.create();
       files.add(this.uri);

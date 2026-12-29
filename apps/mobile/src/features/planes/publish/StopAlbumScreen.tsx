@@ -19,6 +19,7 @@ import { useGoBack } from "../../../navigation/useGoBack";
 import { AuthScreen, FieldError } from "../../../ui";
 import {
   MediaTile,
+  type PickedVideo,
   photosKey,
   pickFromGallery,
   pickVideo,
@@ -55,6 +56,8 @@ function Album({ context }: { context: StopContext }) {
   const [moving, setMoving] = useState<number | null>(null);
   const [busy, setBusy] = useState<"photos" | "video" | "saving" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // El vídeo que no llegó a subir, para reintentarlo sin volver a elegirlo.
+  const [failedVideo, setFailedVideo] = useState<PickedVideo | null>(null);
 
   const videos = items.filter((item) => media(item.source).kind === "video").length;
   const photos = items.length - videos;
@@ -119,7 +122,7 @@ function Album({ context }: { context: StopContext }) {
     setBusy(null);
   };
 
-  const addVideo = async () => {
+  const addVideo = async (retry?: PickedVideo) => {
     if (placement === null) return;
     setError(null);
     if (videos >= STOP_MAX_VIDEOS) {
@@ -129,7 +132,7 @@ function Album({ context }: { context: StopContext }) {
     // Desde ya: en iOS el selector tarda unos segundos en recodificar el vídeo.
     setBusy("video");
     try {
-      const picked = await pickVideo();
+      const picked = retry ?? (await pickVideo());
       if (picked === null) return;
       if ("error" in picked) {
         setError(
@@ -141,7 +144,9 @@ function Album({ context }: { context: StopContext }) {
         );
         return;
       }
+      setFailedVideo(null);
       const result = await uploadStopVideo(tripId, picked, placement);
+      if (!result.ok) setFailedVideo(picked);
       if (result.ok) await keep([tripItem(stop.id, result.data.id)]);
       else setError(uploadError(result.status, result.code));
     } catch {
@@ -264,6 +269,19 @@ function Album({ context }: { context: StopContext }) {
             </Pressable>
           );
         })}
+        {failedVideo === null ? null : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("planes.publish.media.videoRetry")}
+            disabled={!online || !idle}
+            onPress={() => void addVideo(failedVideo)}
+            style={styles.outline}
+          >
+            <NativeText style={styles.outlineText}>
+              {t("planes.publish.media.videoRetry")}
+            </NativeText>
+          </Pressable>
+        )}
       </View>
       {busy === "photos" || busy === "video" ? (
         <NativeText accessibilityLiveRegion="polite" style={styles.note}>

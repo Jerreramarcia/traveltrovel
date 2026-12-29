@@ -19,7 +19,9 @@ export async function loadBlurSource(
   const file = new File(Paths.cache, `blur-source-${id}.jpg`);
   await downloadWithSession(profileId, url)(file);
   const image = await decode(file.uri);
-  return { uri: file.uri, width: image.width(), height: image.height() };
+  const size = { width: image.width(), height: image.height() };
+  image.dispose();
+  return { uri: file.uri, ...size };
 }
 
 async function decode(uri: string) {
@@ -68,7 +70,10 @@ export async function renderBlurred(uri: string, strokes: Circle[]): Promise<str
 
   const file = new File(Paths.cache, `blurred-${uuidv7()}.jpg`);
   file.create();
-  await file.write(surface.makeImageSnapshot().encodeToBytes(ImageFormat.JPEG, QUALITY));
+  const snapshot = surface.makeImageSnapshot();
+  await file.write(snapshot.encodeToBytes(ImageFormat.JPEG, QUALITY));
+  // Las imágenes ocupan memoria nativa que el recolector no ve.
+  for (const native of [snapshot, surface, image]) native.dispose();
   await stripMetadata(file.uri);
   return file.uri;
 }

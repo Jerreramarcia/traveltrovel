@@ -1,6 +1,7 @@
 import { borderWidth, Button, colors, radius, ScreenHeader, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type GestureResponderEvent,
@@ -34,6 +35,8 @@ import { planMediaUri } from "../api";
 import { FilterChip } from "../parts";
 import { itemsOf, withStopItems } from "./album";
 import { uploadDraftPhoto } from "./api";
+import { readBlurredCopies, recordBlurredCopy } from "./blurredCopies";
+import { measureOrigin } from "./measureOrigin";
 import { saveErrorKey } from "./parts";
 import { type StopContext, WithStopMedia } from "./StopMedia";
 
@@ -118,6 +121,10 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
   // La ya subida, por si falla guardar el borrador: reintentar no la sube otra vez.
   const uploaded = useRef<{ strokes: Circle[][]; mediaId: string } | null>(null);
 
+  const area = useRef<ComponentRef<typeof View>>(null);
+  // Dónde está el lienzo en la página: se mide al empezar cada gesto.
+  const origin = useRef<{ x: number; y: number } | null>(null);
+
   if (source === null) {
     return failed ? (
       <StateScreen kind="error" primary={{ label: t("state.retry"), onPress: retry }} />
@@ -132,22 +139,32 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
   const shown = { width: source.width * fit, height: source.height * fit };
   const circles = strokes.flat();
 
-  const point = (event: GestureResponderEvent) => ({
-    x: event.nativeEvent.locationX,
-    y: event.nativeEvent.locationY,
+  // Con la posición en la página menos la del lienzo: `locationX` depende de qué vista reciba el
+  // toque.
+  const pagePoint = (event: GestureResponderEvent) => ({
+    x: event.nativeEvent.pageX,
+    y: event.nativeEvent.pageY,
   });
   const start = (event: GestureResponderEvent) => {
-    const circle = { ...point(event), radius: BRUSH_RADIUS[brush] };
-    setStrokes((all) => [...all, [circle]]);
+    const page = pagePoint(event);
     setError(null);
+    origin.current = null;
+    measureOrigin(area.current, (x, y) => {
+      origin.current = { x, y };
+      const circle = { x: page.x - x, y: page.y - y, radius: BRUSH_RADIUS[brush] };
+      setStrokes((all) => [...all, [circle]]);
+    });
   };
   const drag = (event: GestureResponderEvent) => {
-    const to = point(event);
+    const at = origin.current;
+    if (at === null) return;
+    const page = pagePoint(event);
+    const point = { x: page.x - at.x, y: page.y - at.y };
     setStrokes((all) => {
       const stroke = all[all.length - 1];
       const last = stroke?.[stroke.length - 1];
       if (stroke === undefined || last === undefined) return all;
-      return [...all.slice(0, -1), [...stroke, ...circlesAlong(last, to)]];
+      return [...all.slice(0, -1), [...stroke, ...circlesAlong(last, point)]];
     });
   };
 
@@ -169,7 +186,8 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
       image: prepared.image.uri,
       thumb: prepared.thumb.uri,
     });
-    discardBlurFile(blurred);
+    // Ya subidos (o no: al reintentar se vuelven a hacer), no se quedan en el móvil.
+    for (const file of [blurred, prepared.image.uri, prepared.thumb.uri]) discardBlurFile(file);
     if (!result.ok) {
       setError(
         t(
@@ -190,9 +208,14 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
     try {
       const newId = await upload();
       if (newId === null) return;
+      // Antes de guardar el borrador: aunque falle, la original ya no se elige sin preguntar.
+      await recordBlurredCopy(draft.planId, mediaId, newId);
+      const copies = await readBlurredCopies(draft.planId);
       const result = await tools.save((latest) => {
         const items = itemsOf(latest.selection, stop.id);
-        const at = items.findIndex((item) => item.source.mediaId === mediaId);
+        // Sustituye a lo que hubiera de esta foto: ella misma o una copia anterior.
+        const replaced = [mediaId, copies[mediaId]];
+        const at = items.findIndex((item) => replaced.includes(item.source.mediaId));
         const item = {
           stopId: stop.id,
           source: { kind: "plan" as const, mediaId: newId },
@@ -233,6 +256,8 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
           style={styles.frame}
         >
           <View
+            ref={area}
+            collapsable={false}
             testID="blur-area"
             accessible
             accessibilityLabel={t("planes.publish.media.blurArea")}

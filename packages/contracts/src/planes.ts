@@ -252,6 +252,9 @@ export const DraftStopSchema = z
     tip: Text(400).nullable(),
     travelToNext: TravelToNextSchema.nullable(),
     sources: z.array(z.url()),
+    // La parada del viaje de la que sale. Solo en las respuestas del borrador (las ve su autor);
+    // lo que se mande al guardar se ignora. Nunca en las respuestas públicas.
+    sourceStopId: z.uuid().nullable().optional(),
   })
   .openapi("PlanDraftStop");
 export type DraftStop = z.infer<typeof DraftStopSchema>;

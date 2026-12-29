@@ -9891,6 +9891,8 @@ export interface components {
             tip: string | null;
             travelToNext: components["schemas"]["PlanTravelToNext"];
             sources: string[];
+            /** Format: uuid */
+            sourceStopId?: string | null;
         };
         DraftSelection: {
             /** Format: uuid */

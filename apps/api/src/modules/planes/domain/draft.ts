@@ -12,7 +12,7 @@ export const DEFAULT_DURATION_MINUTES = 60;
 
 export type PeopleMode = "none" | "blurred" | "permission";
 
-/** Parada del borrador: tolerante (casi todo puede faltar). `sourceStopId` nunca sale de la API. */
+/** Parada del borrador: tolerante (casi todo puede faltar). `sourceStopId` solo lo ve su autor, en el borrador. */
 export type DraftStop = {
   id: string;
   /** Parada del viaje de la que sale; sirve a «Volver a cargar desde el viaje». */
