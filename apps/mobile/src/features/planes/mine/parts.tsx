@@ -1,7 +1,10 @@
 import {
+  borderWidth,
   colors,
   coverGradientFor,
   coverGradientPoints,
+  Icon,
+  iconSize,
   radius,
   spacing,
   StatusBadge,
@@ -9,8 +12,8 @@ import {
 } from "@app/ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
-import { Image, StyleSheet, Text as NativeText, View } from "react-native";
-import { FieldError } from "../../../ui";
+import { Image, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { Checkbox, FieldError } from "../../../ui";
 import { useSession } from "../../identidad";
 import { planMediaUri } from "../api";
 import type { MyPlan } from "../publish/api";
@@ -95,7 +98,95 @@ export function ActionError({ status }: { status: number | null }) {
   );
 }
 
+/**
+ * Un punto de la corrección (boceto CorregirUnico): su marca, qué es y dónde. Sin `onPress` ya no
+ * hay a dónde ir; con `onReviewed` lleva la casilla «Lo he revisado».
+ */
+export function FixPointRow({
+  title,
+  subtitle,
+  done,
+  onPress,
+  onReviewed,
+}: {
+  title: string;
+  subtitle: string;
+  done: boolean;
+  onPress?: (() => void) | undefined;
+  onReviewed?: ((value: boolean) => void) | undefined;
+}) {
+  const { t } = useTranslation();
+  const label = `${title}, ${subtitle}`;
+  return (
+    <View style={styles.point}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={done ? `${label}, ${t("planes.mine.fix.doneHint")}` : label}
+        accessibilityState={{ disabled: onPress === undefined }}
+        disabled={onPress === undefined}
+        onPress={onPress}
+        style={styles.pointRow}
+      >
+        <View style={[styles.mark, done ? styles.markDone : styles.markPending]}>
+          {done ? <Icon name="check" size={iconSize.action} color={colors.accent} /> : null}
+        </View>
+        <View style={styles.texts}>
+          <NativeText style={styles.title}>{title}</NativeText>
+          <NativeText style={styles.line}>{subtitle}</NativeText>
+        </View>
+        {done ? <NativeText style={styles.done}>{t("planes.mine.fix.done")}</NativeText> : null}
+        {onPress === undefined ? null : (
+          <Icon name="chevron-right" size={iconSize.action} color={colors.textSecondary} />
+        )}
+      </Pressable>
+      {onReviewed === undefined ? null : (
+        <Checkbox
+          label={`${t("planes.mine.fix.reviewed")}: ${title}`}
+          checked={done}
+          onChange={onReviewed}
+        >
+          {t("planes.mine.fix.reviewed")}
+        </Checkbox>
+      )}
+    </View>
+  );
+}
+
+// Marca de cada punto (28 en el boceto) y alto mínimo de su fila (60).
+const MARK = 28;
+const POINT = 60;
+
 const styles = StyleSheet.create({
+  point: {
+    backgroundColor: colors.white,
+    borderRadius: radius.chip,
+    paddingHorizontal: spacing.md,
+  },
+  pointRow: {
+    minHeight: POINT,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingVertical: spacing.sm2,
+  },
+  mark: {
+    width: MARK,
+    height: MARK,
+    borderRadius: MARK / 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  markDone: { backgroundColor: colors.accentLight },
+  markPending: { borderWidth: borderWidth.strong, borderColor: colors.borderInput },
+  done: {
+    ...typography.captionTinyStrong,
+    color: colors.accent,
+    backgroundColor: colors.accentLight,
+    borderRadius: radius.chip,
+    paddingVertical: spacing.xxs,
+    paddingHorizontal: spacing.sm2,
+    overflow: "hidden",
+  },
   image: { borderRadius: radius.input - 2, overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   texts: { flex: 1, minWidth: 0 },

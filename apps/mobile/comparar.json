@@ -672,9 +672,9 @@
     "sesion": true
   },
   {
-    "id": "corregir-plan",
+    "id": "CorregirUnico",
     "ruta": "/mis-planes/f6e00000-0000-4000-8000-000000000002/corregir",
-    "boceto": "CorregirPlan.dc.html",
+    "boceto": "CorregirUnico.dc.html",
     "sesion": true
   },
   {

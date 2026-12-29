@@ -186,3 +186,18 @@ describe("Publicar 2: detalles", () => {
     expect(await screen.findByText("Este borrador no está disponible")).toBeOnTheScreen();
   });
 });
+
+describe("Detalles, al corregir un rechazo", () => {
+  it("«Guardar» saves the field and goes back to where I was, without moving the step", async () => {
+    const calls = serve(62, draftFixture({ details: COMPLETE }));
+    await renderApp(<DetailsScreen planId={PLAN} fixing />, { signedIn: true });
+    await press("Guardar");
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    const put = calls.find((call) => call.key === `PUT ${BASE}`)?.body as { step: number };
+    expect(put.step).toBe(2);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
+  });
+});

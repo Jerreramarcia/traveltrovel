@@ -1,5 +1,5 @@
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback } from "react";
 import type { ApiResult } from "../../../lib/apiResult";
 import { useSession } from "../../identidad";
 import { unwrapPlan } from "../hooks";
@@ -284,25 +284,4 @@ export function useDraft(planId: string) {
     [queryClient, owner, planId],
   );
   return { query, ...tools, noteBlurredCopy };
-}
-
-/**
- * Al salir de un paso (volver atrás, también con el gesto), guarda lo que se haya cambiado.
- * `pending` devuelve lo que falta por guardar, o `null`.
- */
-export function useSaveOnLeave(
-  pending: () => Partial<DraftUpdate> | null,
-  save: (patch: Partial<DraftUpdate>) => Promise<unknown>,
-) {
-  const latest = useRef({ pending, save });
-  useEffect(() => {
-    latest.current = { pending, save };
-  });
-  useEffect(
-    () => () => {
-      const patch = latest.current.pending();
-      if (patch !== null) void latest.current.save(patch);
-    },
-    [],
-  );
 }
