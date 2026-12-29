@@ -6,6 +6,7 @@ import {
   cancelAll,
   enqueueUploads,
   forgetUploadsMemory,
+  inScope,
   listUploads,
   finishUpload,
   type NewUpload,
@@ -14,6 +15,7 @@ import {
   updateUpload,
   uploadsKey,
 } from "./uploadQueue";
+import { photoUpload } from "./testing";
 
 // La cola de subidas de una cuenta: se guarda en el móvil con una copia de cada fichero en la
 // carpeta de la app, y sobrevive a cerrar la app.
@@ -215,5 +217,18 @@ describe("las hechas", () => {
     expect(thumbs()).toEqual([`${UPLOADS}/${PHOTO_B}-thumb.jpg`]);
     await cancelAll(ME, TRIP_ID);
     expect(copies()).toEqual([]);
+  });
+});
+
+describe("lo añadido al publicar un plan", () => {
+  it("cuenta entre las subidas del viaje y entre las del borrador", async () => {
+    const upload = photoUpload("p1");
+    if (upload.target.kind === "tripPhoto") upload.target.planId = "plan-1";
+    await enqueueUploads(ME, [upload]);
+    const [entry] = await listUploads(ME);
+    if (entry === undefined) throw new Error("sin subida");
+    expect(inScope(entry, { planId: "plan-1" })).toBe(true);
+    expect(inScope(entry, { planId: "otro" })).toBe(false);
+    expect(inScope(entry, { tripId: TRIP_ID })).toBe(true);
   });
 });

@@ -173,7 +173,7 @@ describe("Corregir plan", () => {
     });
     await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
     await press("Cambiar Foto 1");
-    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/parada/${stopId(3)}`);
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/fotos/${stopId(3)}`);
   });
 
   it("opens the album of the stop a photo reason names", async () => {
@@ -188,6 +188,6 @@ describe("Corregir plan", () => {
     );
     await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
     await press("Corregir Santuario Yasaka");
-    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/parada/${stopId(2)}`);
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/fotos/${stopId(2)}`);
   });
 });

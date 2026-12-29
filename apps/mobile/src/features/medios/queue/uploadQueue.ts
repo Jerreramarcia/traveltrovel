@@ -20,6 +20,8 @@ export type UploadTarget =
       takenAt: string | null;
       width: number;
       height: number;
+      /** Añadida al publicar ese plan: cuenta también entre las subidas de su borrador. */
+      planId?: string;
     }
   | {
       kind: "tripVideo";
@@ -33,6 +35,7 @@ export type UploadTarget =
       width: number;
       height: number;
       posterUri: string;
+      planId?: string;
     }
   | {
       kind: "draftPhoto";
@@ -222,7 +225,7 @@ const scopeOf = (target: UploadTarget): string =>
 export const inScope = (entry: UploadEntry, scope: UploadScope): boolean =>
   "tripId" in scope
     ? tripOf(entry.target) === scope.tripId
-    : entry.target.kind === "draftPhoto" && entry.target.planId === scope.planId;
+    : entry.target.kind !== "memory" && entry.target.planId === scope.planId;
 
 /** La extensión del fichero (`.jpg`, `.mov`…), o `.jpg` si no tiene una razonable. */
 function extensionOf(uri: string): string {

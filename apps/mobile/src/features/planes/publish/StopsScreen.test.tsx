@@ -442,7 +442,7 @@ describe("Publicar 3: fotos de cada parada", () => {
     expect(await screen.findByText("Fotos y vídeo · 1")).toBeOnTheScreen();
     await press("Fotos y vídeo de Santuario Yasaka");
     await waitFor(() => {
-      expect(mockRouter.push).toHaveBeenCalledWith(`/publicar/${PLAN}/parada/${stopId(2)}`);
+      expect(mockRouter.push).toHaveBeenCalledWith(`/publicar/${PLAN}/fotos/${stopId(2)}`);
     });
     expect(calls.map((c) => c.key)).toContain(`PUT ${BASE}`);
   });

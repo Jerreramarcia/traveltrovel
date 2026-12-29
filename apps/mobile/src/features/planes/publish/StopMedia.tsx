@@ -27,6 +27,8 @@ export type StopContext = {
    * que el plan ya tenía (las publicadas y las difuminadas), sin candidatas del viaje ni subidas.
    */
   tripId: string | null;
+  /** El viaje, si se puede leer. */
+  trip: Trip | null;
   /** Dónde subir lo de la galería; `null` si la parada ya no está así en el viaje (o no hay viaje). */
   placement: StopPlacement | null;
   /** Fotos y vídeos ya subidos del viaje colocados en esta parada. */
@@ -65,13 +67,20 @@ export function WithStopMedia({
           );
         }
         const withoutTrip = () =>
-          children({ draft, tools, ...found, tripId: null, ...planOnly(planId, draft) });
+          children({
+            draft,
+            tools,
+            ...found,
+            tripId: null,
+            trip: null,
+            ...planOnly(planId, draft),
+          });
         if (tripId === null) return withoutTrip();
         return (
           <TripOrGone tripId={tripId} gone={withoutTrip}>
             {(trip) => (
               <Loaded trip={trip} planId={planId} stopId={stopId}>
-                {(extra) => children({ draft, tools, ...found, tripId, ...extra(draft) })}
+                {(extra) => children({ draft, tools, ...found, tripId, trip, ...extra(draft) })}
               </Loaded>
             )}
           </TripOrGone>

@@ -32,7 +32,5 @@ export { ReviewQueueScreen } from "./review/ReviewQueueScreen";
 export { ReviewPlanScreen } from "./review/ReviewPlanScreen";
 export { useIsReviewer } from "./review/hooks";
 export { BlurScreen } from "./publish/BlurScreen";
-export { ChooseMediaScreen } from "./publish/ChooseMediaScreen";
-export { PeopleScreen } from "./publish/PeopleScreen";
-export { StopAlbumScreen } from "./publish/StopAlbumScreen";
+export { StopMediaScreen } from "./publish/StopMediaScreen";
 export { type CopiedStop, usePlanStopMedia } from "./tripStopMedia";

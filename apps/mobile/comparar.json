@@ -624,21 +624,21 @@
     "sesion": true
   },
   {
-    "id": "album-parada-creador",
-    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/parada/f6e00000-0003-4000-8000-000000000001",
-    "boceto": "EditarMediaParada.dc.html",
+    "id": "PublicarParada",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/fotos/f6e00000-0003-4000-8000-000000000001",
+    "boceto": "PublicarParada.dc.html",
     "sesion": true
   },
   {
-    "id": "elegir-fotos-publicar",
-    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/elegir/f6e00000-0003-4000-8000-000000000001",
-    "boceto": "ElegirFotosPublicar.dc.html",
+    "id": "PreguntaPersonas",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/fotos/f6e00000-0003-4000-8000-000000000001?pregunta=1",
+    "boceto": "PreguntaPersonas.dc.html",
     "sesion": true
   },
   {
-    "id": "foto-con-personas",
-    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/personas/f3000000-0000-4000-8000-000000000001?parada=f6e00000-0003-4000-8000-000000000001",
-    "boceto": "FotoConPersonas.dc.html",
+    "id": "PreguntaPersonasB",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/fotos/f6e00000-0003-4000-8000-000000000001?pregunta=2",
+    "boceto": "PreguntaPersonasB.dc.html",
     "sesion": true
   },
   {
