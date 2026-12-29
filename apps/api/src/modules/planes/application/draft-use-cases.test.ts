@@ -1005,6 +1005,16 @@ describe("deleteNeverPublished", () => {
 });
 
 describe("suggestedBudget", () => {
+  it("quien ya no organiza el viaje no ve su gasto: 403", async () => {
+    const { deps, budget, trips } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    budget.value = 42;
+    trips.setRole(TRIP, ANA, "traveler");
+    expect(await failure(suggestedBudget(deps, ANA, created.planId))).toMatchObject({
+      status: 403,
+    });
+  });
+
   it("lee el gasto por persona y día del viaje del plan, solo para su autor", async () => {
     const { deps, budget } = setupDraft();
     const created = await createDraft(deps, ANA, TRIP);

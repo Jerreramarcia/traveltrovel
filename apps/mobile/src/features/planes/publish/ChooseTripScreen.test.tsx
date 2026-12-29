@@ -127,11 +127,21 @@ describe("Publicar 1: elegir viaje", () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
-  it("offline, it says it needs connection", async () => {
-    serve();
+  it("offline with nothing loaded, it says there is no connection", async () => {
+    const never = () => new Promise<Response>(() => undefined);
+    installFakeApi({ "GET /v1/viajes": never, "GET /v1/mis-planes": never });
     await setNetwork({ online: false });
     await show();
     expect(await screen.findByText("Sin conexión")).toBeOnTheScreen();
+  });
+
+  it("offline with the trips loaded, «Continuar» waits for the connection", async () => {
+    serve();
+    await show();
+    expect(await screen.findByRole("button", { name: "Continuar" })).toBeEnabled();
+    await setNetwork({ online: false });
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    expect(screen.getByText("Necesita conexión")).toBeOnTheScreen();
   });
 
   it("«Añadir viaje» goes to creating a trip", async () => {

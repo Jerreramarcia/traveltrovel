@@ -23,8 +23,9 @@ import { useGoBack } from "../../../navigation/useGoBack";
 import { FieldError } from "../../../ui";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { FilterChip } from "../parts";
-import { type Draft, type DraftDay, type DraftStop, reloadDraft } from "./api";
-import { useSaveOnLeave, useStoreDraft } from "./hooks";
+import { Confirm } from "./Confirm";
+import type { Draft, DraftDay, DraftStop } from "./api";
+import { useSaveOnLeave } from "./hooks";
 import { type DraftTools, saveErrorKey, StepProgress, WithDraft } from "./parts";
 import { StopEditor } from "./StopEditor";
 
@@ -56,10 +57,10 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
   const router = useRouter();
   const goBack = useGoBack(`/publicar/${draft.planId}/detalles`);
   const online = useIsOnline();
-  const store = useStoreDraft();
   const [itinerary, setItinerary] = useState(draft.itinerary);
   const [dayNumber, setDayNumber] = useState(1);
   const [editing, setEditing] = useState<string | null>(null);
+  const [confirmingReload, setConfirmingReload] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -102,29 +103,35 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
 
   // Primero se guarda lo escrito: el servidor conserva los textos de las paradas que siguen.
   const reload = async () => {
+    setConfirmingReload(false);
     setSending(true);
     setError(null);
     let result = await tools.save({ step: 3, itinerary });
-    if (result.ok) result = await reloadDraft(draft.planId);
+    if (result.ok) result = await tools.reload();
     setSending(false);
     if (!result.ok) {
       setError(t(saveErrorKey(result.status)));
       return;
     }
-    store(result.data);
     setItinerary(result.data.itinerary);
   };
 
-  const statusOf = (stop: DraftStop) => {
+  /** Lo que le falta a una parada para poder enviarse, una línea por aviso. */
+  const problemsOf = (stop: DraftStop): string[] => {
     const missing = [
       stop.time === null ? t("planes.publish.stops.missingTime") : null,
       stop.priceLevel === null ? t("planes.publish.stops.missingPrice") : null,
     ].filter((part) => part !== null);
-    return missing.length === 0
-      ? null
-      : t("planes.publish.stops.missing", {
-          what: missing.join(` ${t("planes.publish.stops.and")} `),
-        });
+    // La hora y el precio se ponen al editarla; el nombre y el lugar salen del viaje.
+    return [
+      missing.length === 0
+        ? null
+        : t("planes.publish.stops.missing", {
+            what: missing.join(` ${t("planes.publish.stops.and")} `),
+          }),
+      stop.name === "" ? t("planes.publish.stops.noName") : null,
+      stop.lat === null || stop.lng === null ? t("planes.publish.stops.noLocation") : null,
+    ].filter((line) => line !== null);
   };
 
   return (
@@ -184,7 +191,6 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
           move(from, to);
         }}
         renderItem={({ item, drag, getIndex }) => {
-          const missing = statusOf(item);
           return (
             <View style={styles.row}>
               <Pressable
@@ -200,6 +206,7 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
                   if (event.nativeEvent.actionName === "moveUp") move(index, index - 1);
                   if (event.nativeEvent.actionName === "moveDown") move(index, index + 1);
                 }}
+                hitSlop={{ left: hitSlopTo44(HANDLE), right: hitSlopTo44(HANDLE) }}
                 style={styles.handle}
               >
                 <Icon name="grip" size={iconSize.text} color={colors.textSecondary} />
@@ -220,7 +227,11 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
                     ? t("planes.publish.stops.tipMissing")
                     : t("planes.publish.stops.tipDone")}
                 </NativeText>
-                {missing === null ? null : <NativeText style={styles.noTip}>{missing}</NativeText>}
+                {problemsOf(item).map((line) => (
+                  <NativeText key={line} style={styles.noTip}>
+                    {line}
+                  </NativeText>
+                ))}
               </View>
               <Pressable
                 accessibilityRole="button"
@@ -241,16 +252,33 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
             {all.length === 0 ? (
               <NativeText style={styles.lead}>{t("planes.publish.stops.empty")}</NativeText>
             ) : null}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("planes.publish.stops.reload")}
-              accessibilityState={{ disabled: !online || sending }}
-              disabled={!online || sending}
-              onPress={() => void reload()}
-              style={styles.reload}
-            >
-              <NativeText style={styles.reloadLabel}>{t("planes.publish.stops.reload")}</NativeText>
-            </Pressable>
+            {confirmingReload ? (
+              <Confirm
+                title={t("planes.publish.stops.reloadTitle")}
+                body={t("planes.publish.stops.reloadBody")}
+                confirm={t("planes.publish.stops.reloadConfirm")}
+                disabled={!online || sending}
+                onConfirm={() => void reload()}
+                onCancel={() => {
+                  setConfirmingReload(false);
+                }}
+              />
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("planes.publish.stops.reload")}
+                accessibilityState={{ disabled: !online || sending }}
+                disabled={!online || sending}
+                onPress={() => {
+                  setConfirmingReload(true);
+                }}
+                style={styles.reload}
+              >
+                <NativeText style={styles.reloadLabel}>
+                  {t("planes.publish.stops.reload")}
+                </NativeText>
+              </Pressable>
+            )}
           </View>
         }
       />

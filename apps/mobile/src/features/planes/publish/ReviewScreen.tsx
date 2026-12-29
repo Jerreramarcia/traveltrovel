@@ -21,6 +21,7 @@ import { useGoBack } from "../../../navigation/useGoBack";
 import { AuthScreen, Checkbox, FieldError, TextAction } from "../../../ui";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { type Draft, submitPlan } from "./api";
+import { useRefreshMyPlans } from "./hooks";
 import { type DraftTools, saveErrorKey, StepProgress, WithDraft } from "./parts";
 import { describeProblem, type Problem, problemsOf } from "./problems";
 
@@ -44,6 +45,7 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
   const router = useRouter();
   const goBack = useGoBack(`/publicar/${draft.planId}/paradas`);
   const online = useIsOnline();
+  const refreshMyPlans = useRefreshMyPlans();
   const [confirmed, setConfirmed] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +93,7 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
     const result = await submitPlan(draft.planId);
     setSending(false);
     if (result.ok) {
+      refreshMyPlans();
       // Ya no hay borrador al que volver.
       leaveTo(`/publicar/${draft.planId}/enviado`);
       return;

@@ -137,8 +137,10 @@ describe("Publicar 3: paradas y consejos", () => {
     await show();
     await press("Editar Desayuno en Nishiki");
     await press("Quitar parada");
+    await press("Sí, quitarla");
     await press("Editar Santuario Yasaka");
     await press("Quitar parada");
+    await press("Sí, quitarla");
     await next();
     expect(saved(calls).itinerary).toEqual([
       expect.objectContaining({
@@ -159,8 +161,46 @@ describe("Publicar 3: paradas y consejos", () => {
     });
     await show();
     await press("Volver a cargar desde el viaje");
+    expect(screen.getByText(/perderás el orden/)).toBeOnTheScreen();
+    await press("Sí, volver a cargar");
     expect(await screen.findByText("Mercado Nishiki")).toBeOnTheScreen();
     expect(calls.map((c) => c.key).slice(-2)).toEqual([`PUT ${BASE}`, `POST ${BASE}/recargar`]);
+  });
+
+  it("cancelling the reload or the removal changes nothing", async () => {
+    const calls = serve();
+    await show();
+    await press("Volver a cargar desde el viaje");
+    await press("Cancelar");
+    await press("Editar Santuario Yasaka");
+    await press("Quitar parada");
+    expect(screen.getByText("¿Quitar esta parada?")).toBeOnTheScreen();
+    await press("Cancelar");
+    await press("Guardar parada");
+    expect(screen.getByText("Santuario Yasaka")).toBeOnTheScreen();
+    expect(calls.map((c) => c.key)).toEqual([`GET ${BASE}`]);
+  });
+
+  it("says what to do with a stop without location or name", async () => {
+    const draft = draftFixture({ step: 3 });
+    const [first, second] = draft.itinerary[0]?.stops ?? [];
+    if (first) first.lat = null;
+    if (second) second.name = "";
+    serve(draft);
+    await show();
+    expect(
+      await screen.findByText("Falta la ubicación: quítala o vuelve a cargar desde el viaje"),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText("Falta el nombre: quítala o vuelve a cargar desde el viaje"),
+    ).toBeOnTheScreen();
+  });
+
+  it("the drag handle reaches 44 px wide", async () => {
+    serve();
+    await show();
+    const handle = await screen.findByRole("button", { name: "Reordenar Desayuno en Nishiki" });
+    expect(handle.props["hitSlop"]).toEqual({ left: 8, right: 8 });
   });
 
   it("going back saves what was edited", async () => {

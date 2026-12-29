@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Modal, StyleSheet, Text as NativeText, View } from "react-native";
 import { AuthScreen, Checkbox, TextAction, TextField } from "../../../ui";
 import { FilterChip } from "../parts";
+import { Confirm } from "./Confirm";
 import type { DraftStop } from "./api";
 
 const PRICES = ["gratis", "€", "€€", "€€€"] as const;
@@ -29,6 +30,7 @@ export function StopEditor({
   const [time, setTime] = useState(stop.time ?? "");
   const [tip, setTip] = useState(stop.tip ?? "");
   const [badTime, setBadTime] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const set = (patch: Partial<DraftStop>) => {
     setEdited((current) => ({ ...current, ...patch }));
   };
@@ -123,7 +125,25 @@ export function StopEditor({
               set({ isHiddenGem });
             }}
           />
-          <TextAction block label={t("planes.publish.stops.remove")} onPress={onRemove} />
+          {removing ? (
+            <Confirm
+              title={t("planes.publish.stops.removeTitle")}
+              body={t("planes.publish.stops.removeBody")}
+              confirm={t("planes.publish.stops.removeConfirm")}
+              onConfirm={onRemove}
+              onCancel={() => {
+                setRemoving(false);
+              }}
+            />
+          ) : (
+            <TextAction
+              block
+              label={t("planes.publish.stops.remove")}
+              onPress={() => {
+                setRemoving(true);
+              }}
+            />
+          )}
         </AuthScreen>
       </View>
     </Modal>

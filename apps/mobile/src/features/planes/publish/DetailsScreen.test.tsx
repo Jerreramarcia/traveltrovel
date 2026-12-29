@@ -53,6 +53,8 @@ describe("Publicar 2: detalles", () => {
     expect(screen.getByText(/Los planes gratis no generan ingresos\./)).toBeOnTheScreen();
     expect(screen.getByText(/Tus fotos no se publican hasta que las elijas/)).toBeOnTheScreen();
     expect(screen.queryByText(/4,90/)).toBeNull();
+    expect(screen.queryByText(/reseñas|reservas y|y reservas/)).toBeNull();
+    expect(screen.getByText(/a partir de las paradas y ubicaciones de tu viaje/)).toBeOnTheScreen();
     expect(screen.queryByText(/Plan probado/)).toBeNull();
     expect(screen.getByText(/3 paradas en 2 días · horarios reales/)).toBeOnTheScreen();
   });

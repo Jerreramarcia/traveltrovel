@@ -125,6 +125,10 @@ export class FakeTripSource implements TripSource {
     this.trips.delete(tripId);
   }
 
+  setRole(tripId: string, profileId: string, role: "organizer" | "traveler"): void {
+    this.trips.get(tripId)?.members.set(profileId, role);
+  }
+
   setStops(tripId: string, stops: TripForPlan["stops"]): void {
     const trip = this.trips.get(tripId);
     if (trip) trip.data = { ...trip.data, stops };

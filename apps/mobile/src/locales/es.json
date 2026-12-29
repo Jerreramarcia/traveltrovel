@@ -1647,7 +1647,7 @@
       "trip": {
         "step": "Paso 1 de 4 · Elegir viaje",
         "title": "Elige el viaje que quieres publicar",
-        "subtitle": "Usamos tus fotos, ubicaciones y reservas para crear el borrador.",
+        "subtitle": "Usamos las paradas y ubicaciones de tu viaje para crear el borrador.",
         "edit": "Editar el plan",
         "empty": "Aún no tienes viajes con paradas que puedas publicar. Solo se publica un viaje que organizas.",
         "takenByOther": "Otra persona ya hizo un plan con este viaje.",
@@ -1665,7 +1665,7 @@
       "details": {
         "step": "Paso 2 de 4 · Detalles y precio",
         "title": "Convierte tu viaje en un plan",
-        "subtitle": "Hemos preparado un borrador a partir de tus ubicaciones y reservas. Tus fotos no se publican hasta que las elijas.",
+        "subtitle": "Hemos preparado un borrador a partir de las paradas y ubicaciones de tu viaje. Tus fotos no se publican hasta que las elijas.",
         "ready": "Borrador listo para revisar",
         "draftStops": "{{stops}} en {{days}}",
         "realTimes": "horarios reales",
@@ -1673,7 +1673,7 @@
         "name": "Título del plan",
         "price": "Precio",
         "freeTitle": "Los planes gratis no generan ingresos.",
-        "freeBody": "Ganas visibilidad y reseñas, y los viajeros pueden guardarlos sin cuenta de pago. Sin enlaces de reserva ni precios reales, y sin ajuste a fechas.",
+        "freeBody": "Ganas visibilidad, y los viajeros pueden guardarlos sin cuenta de pago. Sin enlaces de reserva ni precios reales, y sin ajuste a fechas.",
         "showBudget": "Mostrar mi gasto real como presupuesto",
         "budgetValue": "≈ {{amount}} € por persona y día",
         "noExpenses": "No hay gastos apuntados en el viaje para calcularlo.",
@@ -1720,7 +1720,15 @@
         "whatToDo": "Qué hacer",
         "tip": "Tu consejo",
         "remove": "Quitar parada",
-        "saveStop": "Guardar parada"
+        "saveStop": "Guardar parada",
+        "noName": "Falta el nombre: quítala o vuelve a cargar desde el viaje",
+        "noLocation": "Falta la ubicación: quítala o vuelve a cargar desde el viaje",
+        "reloadTitle": "¿Volver a cargar desde el viaje?",
+        "reloadBody": "Se rehacen las paradas con las de tu viaje de ahora: perderás el orden, las paradas que quitaste, las horas que cambiaste, los títulos de los días y las excursiones. Se conservan los textos de las paradas que sigan.",
+        "reloadConfirm": "Sí, volver a cargar",
+        "removeTitle": "¿Quitar esta parada?",
+        "removeBody": "Para recuperarla tendrás que volver a cargar desde el viaje.",
+        "removeConfirm": "Sí, quitarla"
       },
       "review": {
         "step": "Paso 4 de 4 · Revisar y publicar",
@@ -1767,7 +1775,8 @@
         "label": "Mis planes publicados",
         "create": "Crear un plan",
         "empty": "Aún no has creado ningún plan."
-      }
+      },
+      "cancel": "Cancelar"
     }
   },
   "guardados": {

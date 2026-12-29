@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { Text } from "react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
 import { apiError, installFakeApi, reply } from "../../../lib/testing";
@@ -29,6 +30,7 @@ beforeEach(async () => {
 const press = async (name: string | RegExp) => {
   await fireEvent.press(await screen.findByRole("button", { name }));
 };
+import { useMyPlans } from "./hooks";
 import { ReviewScreen } from "./ReviewScreen";
 import { SentScreen } from "./SentScreen";
 import { draftFixture, myPlan, PLAN } from "./testing";
@@ -77,6 +79,36 @@ describe("Publicar 4: revisar y publicar", () => {
     expect(mockRouter.dismissAll).toHaveBeenCalled();
     expect(calls.find((c) => c.key === SEND)?.body).toEqual({ confirmed: true });
     expect(calls.find((c) => c.key === `PUT ${BASE}`)?.body).toMatchObject({ step: 4 });
+  });
+
+  it("offline, «Publicar plan» waits for the connection", async () => {
+    serve();
+    await show();
+    await confirm();
+    await setNetwork({ online: false });
+    expect(screen.getByRole("button", { name: "Publicar plan" })).toBeDisabled();
+    expect(screen.getByText("Necesita conexión")).toBeOnTheScreen();
+  });
+
+  it("asks for my plans again after sending it", async () => {
+    const calls = serve();
+    function Below() {
+      useMyPlans();
+      return <Text>debajo</Text>;
+    }
+    await renderApp(
+      <>
+        <Below />
+        <ReviewScreen planId={PLAN} />
+      </>,
+      { signedIn: true },
+    );
+    await confirm();
+    await press("Publicar plan");
+    await waitFor(() => {
+      const keys = calls.map((c) => c.key);
+      expect(keys.lastIndexOf("GET /v1/mis-planes")).toBeGreaterThan(keys.indexOf(SEND));
+    });
   });
 
   it("«Guardar como borrador» saves and goes back to my plans", async () => {

@@ -136,7 +136,7 @@ export function Checkbox({
         }}
         style={
           panel
-            ? [styles.panelRow, checked && styles.panelRowChecked]
+            ? [styles.panelRow, checked && styles.panelRowChecked, disabled && styles.disabled]
             : card
               ? [styles.cardRow, tall && styles.cardRowTall, disabled && styles.disabled]
               : [styles.checkboxRow, disabled && styles.disabled]

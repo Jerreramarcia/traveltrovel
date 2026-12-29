@@ -1697,6 +1697,23 @@ describe("the app on one connection per request (max: 1)", () => {
       ana.token,
     );
     expect(budget.json()).toEqual({ perPersonPerDayEur: null });
+    // Con un gasto del viaje: 400 € entre las dos personas y los días que dura.
+    const travelers = TravelersSchema.parse(
+      (await ok("GET", `${base}/viajeros`, ana.token)).json(),
+    );
+    const participants = travelers.members.map((m) => m.participantId);
+    await ok("POST", `${base}/gastos`, ana.token, {
+      description: "Hotel",
+      category: "lodging",
+      amount: { amountMinor: 40_000, currency: "EUR" },
+      spentAt: "2027-10-14T19:00:00.000Z",
+      paidBy: travelers.members.find((m) => m.name === "ana")?.participantId,
+      stopId: null,
+      split: { mode: "equal", participants },
+    });
+    const spent = await ok("GET", `/v1/mis-planes/${draft.planId}/borrador/presupuesto`, ana.token);
+    expect(participants).toHaveLength(2);
+    expect(spent.json()).toEqual({ perPersonPerDayEur: Math.round(400 / 2 / trip.dayCount) });
     await ok("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, { confirmed: true });
     expect(
       (await ok("POST", `/v1/revision/planes/${draft.planId}/aprobar`, rev.token)).status,
