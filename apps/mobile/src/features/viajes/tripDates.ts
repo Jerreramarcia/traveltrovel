@@ -22,6 +22,12 @@ export function formatDateRange(startDate: string, endDate: string): string {
   return `${start.day}–${end.day} ${start.month} ${start.year}`;
 }
 
+/** `30 dic`: el día y el mes, sin año (las tarjetas de los días del Plan). */
+export function dayMonth(date: string): string {
+  const { day, month } = parts(date);
+  return `${day} ${month}`;
+}
+
 /** `3`, `3 y 4`, `2, 3 y 4`. */
 export function listDays(days: number[]): string {
   if (days.length <= 1) return days.join("");

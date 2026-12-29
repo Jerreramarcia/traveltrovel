@@ -173,6 +173,11 @@ export const icons = {
     { type: "circle", cx: 9, cy: 10, r: 1.8 },
     { type: "path", d: "M4 18l5-5 4 4 3-3 4 4" },
   ],
+  // «Diario» sobre la foto del Plan del viaje (boceto TimelineFoto): un cuaderno con dos líneas.
+  notebook: [
+    { type: "path", d: "M5 4h13v16H6a1 1 0 0 1-1-1z" },
+    { type: "path", d: "M9 9h5M9 13h5" },
+  ],
   close: [{ type: "path", d: "M6 6l12 12M18 6L6 18" }],
   // «Ampliar» del visor y «Mover» de las fotos y vídeos (bocetos VisorAcciones y FotosDia).
   "zoom-in": [

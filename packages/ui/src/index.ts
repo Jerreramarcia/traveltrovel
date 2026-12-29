@@ -18,6 +18,7 @@ export {
   tabBarClearance,
   TabBarClearanceProvider,
   type TabBarProps,
+  type TabBarVariant,
   useTabBarClearance,
 } from "./TabBar";
 export { TripCard, type TripCardProps } from "./TripCard";
@@ -36,6 +37,7 @@ export {
   coverScrim,
   fonts,
   heroScrim,
+  photoHeroScrim,
   layout,
   iconSize,
   opacity,

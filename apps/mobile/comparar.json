@@ -288,21 +288,9 @@
     "sesion": true
   },
   {
-    "id": "timeline",
+    "id": "timeline-foto",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001",
-    "boceto": "Timeline.dc.html",
-    "sesion": true
-  },
-  {
-    "id": "timeline-dia-2",
-    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/dia/2",
-    "boceto": "TimelineDia2.dc.html",
-    "sesion": true
-  },
-  {
-    "id": "timeline-dia-3",
-    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/dia/3",
-    "boceto": "TimelineDia3.dc.html",
+    "boceto": "TimelineFoto.dc.html",
     "sesion": true
   },
   {
@@ -699,12 +687,6 @@
     "id": "normas",
     "ruta": "/mis-planes/normas",
     "boceto": "Normas.dc.html",
-    "sesion": true
-  },
-  {
-    "id": "timeline-con-fotos",
-    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001?vista=fotos",
-    "boceto": "TimelineFotos.dc.html",
     "sesion": true
   },
   {

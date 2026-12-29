@@ -1,19 +1,9 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
-import { Text } from "react-native";
-import { refocus } from "../../lib/focusEffectMock";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply, type RecordedCall } from "../../lib/testing";
 import { ItineraryEditScreen } from "./ItineraryEditScreen";
-import { ItineraryScreen } from "./ItineraryScreen";
-import {
-  dayFromToday,
-  pullToRefresh,
-  renderApp,
-  stopFixture,
-  TRIP_ID,
-  tripWithStops,
-} from "./testing";
+import { dayFromToday, renderApp, stopFixture, TRIP_ID, tripWithStops } from "./testing";
 
 jest.mock("../../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -88,101 +78,6 @@ const trip = () =>
     status: "upcoming",
   });
 const route = `GET /v1/viajes/${TRIP_ID}`;
-
-describe("ItineraryScreen (lectura)", () => {
-  it("shows a tab per day and the stops of the day in order with time, duration and cost", async () => {
-    installFakeApi({ [route]: () => reply(200, trip()) });
-    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    expect(await screen.findAllByRole("tab")).toHaveLength(3);
-    expect(screen.getByRole("tab", { name: "Día 3" })).toBeTruthy();
-    const stops = screen.getAllByRole("button", { name: /Café|Paseo|Museo/ });
-    expect(stops.map((s) => s.props.accessibilityLabel as string)).toEqual([
-      "09:00, Café en la Baixa, 1 h · ≈ 6,00 €",
-      "11:00, Paseo por Alfama, 2 h · gratis",
-      "Museo del Azulejo",
-    ]);
-    expect(screen.getByText("≈ 1,2 km · 15 min a pie")).toBeTruthy();
-  });
-
-  it("has exactly one header, in the reader and in the editor", async () => {
-    installFakeApi({ [route]: () => reply(200, trip()) });
-    const reader = await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    await screen.findAllByRole("tab");
-    expect(screen.getAllByRole("header")).toHaveLength(1);
-    await reader.unmount();
-    await renderApp(<ItineraryEditScreen tripId={TRIP_ID} />);
-    await screen.findAllByRole("tab");
-    expect(screen.getAllByRole("header")).toHaveLength(1);
-  });
-
-  it("switches day and opens the stop card", async () => {
-    installFakeApi({ [route]: () => reply(200, trip()) });
-    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    await fireEvent.press(await screen.findByRole("tab", { name: "Día 2" }));
-    expect(screen.queryByText("Café en la Baixa")).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: /Torre de Belém/ }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/parada/${D}`);
-  });
-
-  it("offline, «Editar itinerario» is disabled with its reason", async () => {
-    installFakeApi({ [route]: () => reply(200, trip()) });
-    await setNetwork({ online: false });
-    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    const edit = await screen.findByRole("button", { name: "Editar itinerario" });
-    expect(edit.props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getByText("Necesita conexión")).toBeTruthy();
-  });
-
-  it("says an empty day has no stops", async () => {
-    installFakeApi({ [route]: () => reply(200, trip()) });
-    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    await fireEvent.press(await screen.findByRole("tab", { name: "Día 3" }));
-    expect(screen.getByText("Este día aún no tiene paradas.")).toBeTruthy();
-  });
-
-  it("goes to the editor and to the ficha", async () => {
-    installFakeApi({ [route]: () => reply(200, trip()) });
-    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    await fireEvent.press(await screen.findByRole("button", { name: "Editar itinerario" }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/itinerario`);
-    await fireEvent.press(screen.getByRole("button", { name: "Ficha del viaje" }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/ficha`);
-  });
-
-  it("paints the photos entry the route gives it", async () => {
-    installFakeApi({ [route]: () => reply(200, trip()) });
-    await renderApp(
-      <ItineraryScreen tripId={TRIP_ID} photosEntry={<Text>Entrada a Fotos</Text>} />,
-    );
-    expect(await screen.findByText("Entrada a Fotos")).toBeTruthy();
-  });
-});
-
-describe("ItineraryScreen · Plan y Hoy", () => {
-  it("offers «Hoy» only while the trip is ongoing and opens it", async () => {
-    installFakeApi({
-      [route]: () => reply(200, tripWithStops([cafe], { dayCount: 3, status: "ongoing" })),
-    });
-    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    await fireEvent.press(await screen.findByRole("button", { name: "Hoy" }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/hoy`);
-  });
-
-  it("does not offer «Hoy» before the trip starts", async () => {
-    installFakeApi({ [route]: () => reply(200, trip()) });
-    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    await screen.findAllByRole("tab");
-    expect(screen.queryByRole("button", { name: "Hoy" })).toBeNull();
-  });
-
-  it("opens the timeline of the selected day", async () => {
-    installFakeApi({ [route]: () => reply(200, trip()) });
-    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    await fireEvent.press(await screen.findByRole("tab", { name: "Día 2" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Ver el timeline del día" }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/dia/2`);
-  });
-});
 
 describe("ItineraryEditScreen", () => {
   const moveRoute = `POST /v1/viajes/${TRIP_ID}/paradas/${A}/mover`;
@@ -334,76 +229,5 @@ describe("ItineraryEditScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/sitio?dia=2`);
     await fireEvent.press(screen.getByRole("button", { name: "Listo" }));
     expect(mockRouter.back).toHaveBeenCalled();
-  });
-});
-
-describe("ItineraryScreen · deslizar para recargar", () => {
-  it("pulling down requests the trip again", async () => {
-    const calls = installFakeApi({ [route]: () => reply(200, trip()) });
-    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    await screen.findByText("Kioto");
-    const before = calls.filter((c) => c.key === route).length;
-    await pullToRefresh();
-    await waitFor(() => {
-      expect(calls.filter((c) => c.key === route)).toHaveLength(before + 1);
-    });
-  });
-});
-
-describe("ItineraryScreen · recargar al volver", () => {
-  it("after a child screen invalidated the trip, refocusing adds no second request", async () => {
-    let release: () => void = () => undefined;
-    let hold = false;
-    const calls = installFakeApi({
-      [route]: async () => {
-        if (hold) await new Promise<void>((resolve) => (release = resolve));
-        return reply(200, trip());
-      },
-    });
-    const { client } = await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    await screen.findByText("Kioto");
-    const count = () => calls.filter((c) => c.key === route).length;
-    const before = count();
-
-    // El hijo edita: invalida y la consulta activa se pide al momento.
-    hold = true;
-    await act(async () => {
-      void client.invalidateQueries({ queryKey: ["viajes", TRIP_ID] });
-      await Promise.resolve();
-    });
-    await waitFor(() => {
-      expect(count()).toBe(before + 1);
-    });
-    // Al volver la pantalla recupera el foco: no repite la petición en curso.
-    await act(async () => {
-      refocus();
-      await Promise.resolve();
-    });
-    release();
-    await waitFor(() => {
-      expect(count()).toBe(before + 1);
-    });
-
-    // Un foco sin nada en curso sí pide.
-    hold = false;
-    await act(async () => {
-      refocus();
-      await Promise.resolve();
-    });
-    await waitFor(() => {
-      expect(count()).toBe(before + 2);
-    });
-  });
-});
-
-describe("ItineraryScreen · rol «Solo ver»", () => {
-  it("a viewer sees the plan but not «Editar itinerario»", async () => {
-    installFakeApi({
-      [route]: () => reply(200, { ...trip(), myRole: "viewer" }),
-    });
-    await renderApp(<ItineraryScreen tripId={TRIP_ID} />);
-    expect(await screen.findByText("Kioto")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: /Café/ }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: /Editar|Añadir|Mover|Eliminar/ })).toBeNull();
   });
 });

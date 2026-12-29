@@ -1,4 +1,4 @@
-import { formatDateRange, listDays, tripPhase } from "./tripDates";
+import { dayMonth, formatDateRange, listDays, tripPhase } from "./tripDates";
 
 describe("formatDateRange", () => {
   it("joins days of the same month", () => {
@@ -12,6 +12,13 @@ describe("formatDateRange", () => {
   });
   it("shows one day alone", () => {
     expect(formatDateRange("2026-10-14", "2026-10-14")).toBe("14 oct 2026");
+  });
+});
+
+describe("dayMonth", () => {
+  it("says the day and the short month, without the year", () => {
+    expect(dayMonth("2026-12-30")).toBe("30 dic");
+    expect(dayMonth("2027-01-01")).toBe("1 ene");
   });
 });
 

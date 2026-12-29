@@ -81,3 +81,5 @@ export { UploadsBanner } from "./queue/UploadsBanner";
 export { UploadsSheet } from "./queue/UploadsSheet";
 export { enqueuePrepared, preparePickedPhoto, type PreparedUpload } from "./upload";
 export { prepareVideoUpload } from "./stopMedia";
+export { useTimelineMedia } from "./timelineMedia";
+export { canUploadPhotos } from "./roles";

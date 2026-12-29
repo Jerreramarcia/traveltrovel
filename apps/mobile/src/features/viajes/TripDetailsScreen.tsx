@@ -25,43 +25,32 @@ import { useReopenTrip } from "./useTrips";
 
 /**
  * Ficha del viaje: portada, fechas y destino, los viajeros y las acciones de editar, archivar y
- * eliminar. La fila del diario, la sección de viajeros y «Salir del viaje» llegan de la ruta
- * (`viajes` no conoce `medios` ni `grupo`). Lo que tu rol no permite no se enseña.
+ * eliminar. La sección de viajeros y «Salir del viaje» llegan de la ruta (`viajes` no conoce
+ * `grupo`). El diario se abre desde la cabecera del Plan. Lo que tu rol no permite no se enseña.
  */
 export function TripDetailsScreen({
   tripId,
-  diaryRow,
   travelersSection,
   leaveRow,
 }: {
   tripId: string;
-  diaryRow?: ReactNode;
   travelersSection?: ReactNode;
   /** Va entre Archivar y Eliminar, como en el boceto 44; sola si no organizas. */
   leaveRow?: ReactNode;
 }) {
   return (
     <WithTrip tripId={tripId} refreshable>
-      {(trip) => (
-        <Details
-          trip={trip}
-          diaryRow={diaryRow}
-          travelersSection={travelersSection}
-          leaveRow={leaveRow}
-        />
-      )}
+      {(trip) => <Details trip={trip} travelersSection={travelersSection} leaveRow={leaveRow} />}
     </WithTrip>
   );
 }
 
 function Details({
   trip,
-  diaryRow,
   travelersSection,
   leaveRow,
 }: {
   trip: Trip;
-  diaryRow: ReactNode;
   travelersSection: ReactNode;
   leaveRow: ReactNode;
 }) {
@@ -117,7 +106,6 @@ function Details({
           {...(editable && online ? { chevron: true, onPress: edit } : {})}
         />
       </Group>
-      {diaryRow}
       {travelersSection}
       {isOrganizer(trip) ? (
         <Group>

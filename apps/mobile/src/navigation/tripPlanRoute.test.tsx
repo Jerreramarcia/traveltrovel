@@ -108,8 +108,8 @@ it("a stop copied from a plan also shows the plan photos, next to the trip ones"
       }),
   });
   await renderApp(<Route />);
-  await fireEvent.press(await screen.findByRole("tab", { name: "Día 1" }));
-  expect(await screen.findByText("1 parada · 2 fotos y 1 vídeo")).toBeTruthy();
+  await fireEvent.press(await screen.findByRole("tab", { name: /^Día 1, / }));
+  expect(await screen.findByText("1 parada")).toBeTruthy();
   expect(screen.getByText("Llega pronto.")).toBeTruthy();
   expect(screen.getByText("1 / 3")).toBeTruthy();
 });
@@ -121,7 +121,7 @@ it("asks for the photos again on focus and on pull to refresh", async () => {
   });
   const asked = () => calls.filter((call) => call.key.endsWith("/medios-por-parada")).length;
   await renderApp(<Route />);
-  await screen.findByRole("tab", { name: "Día 1" });
+  await screen.findByRole("tab", { name: /^Día 1, / });
   await waitFor(() => {
     expect(asked()).toBe(1);
   });
@@ -144,4 +144,33 @@ it("the trip tabs keep the upload queue banner", async () => {
   });
   await renderApp(<Route />);
   expect(await screen.findByRole("button", { name: "Subiendo 0 de 1. Ver" })).toBeTruthy();
+});
+
+it("the header counts the trip's photos, takes its cover from them and offers «Añadir»", async () => {
+  const photo = {
+    id: "0190a000-0000-7000-8000-0000000000f1",
+    tripId: TRIP_ID,
+    dayNumber: 1,
+    stopId: A,
+    takenAt: null,
+    width: 10,
+    height: 10,
+    uploadedBy: { name: "Ana" },
+    mine: false,
+    private: false,
+    createdAt: "2030-10-20T10:00:00.000Z",
+  };
+  installFakeApi({
+    [`GET /v1/viajes/${TRIP_ID}`]: () => reply(200, tripWithStops([stopFixture({ id: A })])),
+    [`GET /v1/viajes/${TRIP_ID}/fotos`]: () => reply(200, { photos: [photo], nextCursor: null }),
+    [`GET /v1/viajes/${TRIP_ID}/videos`]: () => reply(200, { videos: [], nextCursor: null }),
+  });
+  await renderApp(<Route />);
+  expect(await screen.findByRole("link", { name: "1 foto" })).toBeTruthy();
+  // El viaje va por el día 2: la parada con la foto es del día 1.
+  await fireEvent.press(screen.getByRole("tab", { name: /^Día 1, / }));
+  expect(screen.getByTestId("timeline-cover").props.source).toMatchObject({
+    uri: `http://api.test/v1/viajes/${TRIP_ID}/fotos/${photo.id}/imagen`,
+  });
+  expect(screen.getByRole("button", { name: "Añadir fotos o un recuerdo" })).toBeTruthy();
 });

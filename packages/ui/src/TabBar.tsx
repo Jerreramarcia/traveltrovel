@@ -13,11 +13,16 @@ import {
   typography,
 } from "./tokens";
 
-// Hueco que la cápsula flotante deja tapado abajo: su alto, la separación con el borde y el
-// margen del área segura, más un poco de aire. Las pantallas de pestaña lo suman a su final.
-export function tabBarClearance(bottomInset: number): number {
-  return layout.tabCapsule + spacing.sm2 + bottomInset + spacing.lg;
+// Hueco que la barra deja tapado abajo: su alto, la separación con el borde (solo la cápsula) y
+// el margen del área segura, más un poco de aire. Las pantallas de pestaña lo suman a su final.
+export function tabBarClearance(bottomInset: number, variant: TabBarVariant = "capsule"): number {
+  return variant === "docked"
+    ? layout.tabDocked + bottomInset + spacing.lg
+    : layout.tabCapsule + spacing.sm2 + bottomInset + spacing.lg;
 }
+
+/** `capsule` flota con márgenes (la barra principal); `docked` va pegada abajo (la del viaje). */
+export type TabBarVariant = "capsule" | "docked";
 
 const ClearanceContext = createContext(tabBarClearance(0));
 
@@ -47,6 +52,8 @@ export type TabBarProps = {
   bottomInset: number;
   // Con texto (las pestañas del viaje): el título bajo el icono y la elegida en `accent`.
   showLabels?: boolean;
+  // Pegada abajo a todo el ancho, con borde arriba (boceto TimelineFoto): solo las pestañas del viaje.
+  variant?: TabBarVariant;
 };
 
 export function TabBar({
@@ -57,9 +64,24 @@ export function TabBar({
   icons,
   bottomInset,
   showLabels = false,
+  variant = "capsule",
 }: TabBarProps) {
+  const docked = variant === "docked";
   return (
-    <View accessibilityRole="tablist" style={[styles.bar, { bottom: bottomInset + spacing.sm2 }]}>
+    <View
+      accessibilityRole="tablist"
+      style={
+        docked
+          ? [
+              styles.docked,
+              {
+                minHeight: layout.tabDocked + bottomInset,
+                paddingBottom: spacing.xs2 + bottomInset,
+              },
+            ]
+          : [styles.bar, { bottom: bottomInset + spacing.sm2 }]
+      }
+    >
       {state.routes.map((route, index) => {
         const selected = state.index === index;
         const options = descriptors[route.key]?.options;
@@ -121,6 +143,17 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.white,
     paddingHorizontal: spacing.sm,
     ...shadows.raised,
+  },
+  // Barra del viaje: a todo el ancho y pegada abajo, sin sombra, con su borde de arriba.
+  docked: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: "row",
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.white,
   },
   tab: {
     flex: 1,

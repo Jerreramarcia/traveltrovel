@@ -1,6 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
 import { LeaveTripRow, TravelersSection } from "../../../src/features/grupo";
-import { DiaryRow } from "../../../src/features/medios";
 import { PrivateScreen } from "../../../src/features/perfil";
 import { TripDetailsScreen, useTrip } from "../../../src/features/viajes";
 
@@ -14,8 +13,8 @@ export default function Route() {
 }
 
 /**
- * La ficha recibe de aquí el diario, la sección de viajeros y «Salir del viaje»: `viajes` no conoce
- * `medios` ni `grupo`.
+ * La ficha recibe de aquí la sección de viajeros y «Salir del viaje»: `viajes` no conoce `grupo`.
+ * El diario ya no está aquí: se abre desde la cabecera del Plan.
  */
 function Ficha({ tripId }: { tripId: string }) {
   // La misma consulta que pinta la ficha (sin petición extra): la sección necesita tu rol.
@@ -23,7 +22,6 @@ function Ficha({ tripId }: { tripId: string }) {
   return (
     <TripDetailsScreen
       tripId={tripId}
-      diaryRow={<DiaryRow tripId={tripId} />}
       travelersSection={trip === undefined ? undefined : <TravelersSection trip={trip} />}
       leaveRow={<LeaveTripRow tripId={tripId} />}
     />

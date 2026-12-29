@@ -46,6 +46,11 @@ const TripBannerContext = createContext<ReactNode>(null);
  */
 export const TripBannerProvider = TripBannerContext.Provider;
 
+/** El aviso fijo que puso la ruta: lo pintan las pantallas del viaje con marco propio (el Plan). */
+export function useTripBanner(): ReactNode {
+  return useContext(TripBannerContext);
+}
+
 export function TripScreen({
   back = true,
   tabs = false,

@@ -505,7 +505,6 @@
       "title": "Itinerario",
       "day": "Día {{day}}",
       "edit": "Editar itinerario",
-      "ficha": "Ficha del viaje",
       "emptyDay": "Este día aún no tiene paradas.",
       "free": "gratis",
       "approx": "≈ {{amount}}",
@@ -516,14 +515,26 @@
       "reorder": "Reordenar",
       "moveUp": "Subir",
       "moveDown": "Bajar",
-      "moveError": "No hemos podido mover la parada. Inténtalo de nuevo.",
-      "tabsLabel": "Vista del viaje",
-      "tabPlan": "Plan",
-      "tabToday": "Hoy",
-      "viewTimeline": "Ver el timeline del día"
+      "moveError": "No hemos podido mover la parada. Inténtalo de nuevo."
     },
     "timeline": {
-      "budget": "Presupuesto del día"
+      "travelers_one": "{{count}} viajero",
+      "travelers_other": "{{count}} viajeros",
+      "photos_one": "{{count}} foto",
+      "photos_other": "{{count}} fotos",
+      "photosUnknown": "Fotos",
+      "diary": "Diario",
+      "add": "Añadir",
+      "addLabel": "Añadir fotos o un recuerdo",
+      "back": "Volver",
+      "days": "Días del viaje",
+      "dayTab": "Día {{day}}, {{date}}",
+      "compactView": "Vista compacta",
+      "photosView": "Vista con fotos",
+      "howToGet": "Cómo ir",
+      "howToGetTo": "Cómo ir a {{name}}",
+      "mapsError": "No hemos podido abrir la app de mapas.",
+      "moreOfDay": "Más fotos de este día"
     },
     "today": {
       "title": "Hoy",

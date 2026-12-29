@@ -31,7 +31,7 @@ import { BalancesScreen, ExpensesScreen } from "../features/gastos";
 import { prefetchOfflineTrips } from "../features/sinconexion";
 import { SavedScreen } from "../features/guardados";
 import { PlanScreen } from "../features/planes";
-import { ItineraryScreen, TodayScreen } from "../features/viajes";
+import { TimelineScreen, TodayScreen } from "../features/viajes";
 import { offlineSources } from "./offlineSources";
 import { todayOffline } from "./offlineToday";
 
@@ -219,7 +219,7 @@ describe("un viaje guardado, con la red cortada", () => {
   }
 
   it("Plan enseña el viaje y sus paradas con el aviso", async () => {
-    await openOffline(<ItineraryScreen tripId={TRIP_ID} />);
+    await openOffline(<TimelineScreen tripId={TRIP_ID} />);
     expect(await screen.findByText("Fushimi Inari")).toBeTruthy();
     expect(screen.getByText(BANNER)).toBeTruthy();
   });
@@ -242,7 +242,7 @@ describe("un viaje guardado, con la red cortada", () => {
   });
 
   it("sin red, deslizar para recargar no se queda girando", async () => {
-    await openOffline(<ItineraryScreen tripId={TRIP_ID} />);
+    await openOffline(<TimelineScreen tripId={TRIP_ID} />);
     expect(await screen.findByText("Fushimi Inari")).toBeTruthy();
     await pullToRefresh();
     await waitFor(() => {

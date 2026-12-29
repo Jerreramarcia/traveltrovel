@@ -23,6 +23,8 @@ type TypographyStyle = {
 
 // Estilos de texto que se repiten en los bocetos (recuento en el informe de la tarea 3).
 export const typography = {
+  // Título sobre la foto del Plan del viaje (boceto TimelineFoto).
+  heroTitle: { fontFamily: fonts.heading, fontSize: 32, lineHeight: 34 },
   display: { fontFamily: fonts.heading, fontSize: 30, lineHeight: 33 },
   largeTitle: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 31 },
   title: { fontFamily: fonts.heading, fontSize: 26, lineHeight: 29 },
@@ -70,6 +72,14 @@ export const shadows = {
     shadowRadius: 8,
     elevation: 3,
   },
+  // Tarjeta que monta sobre una foto (los días del Plan del viaje, boceto TimelineFoto).
+  floating: {
+    shadowColor: colors.text,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    elevation: 4,
+  },
   sheet: {
     shadowColor: colors.text,
     shadowOffset: { width: 0, height: -4 },
@@ -104,6 +114,12 @@ export const coverGradientPoints = {
 
 // Degradado para que el texto se lea sobre la portada (`to top`, de transparente a oscuro).
 export const coverScrim = ["rgba(16,35,31,0)", "rgba(16,35,31,.88)"] as const;
+
+// Capa oscura de la foto del Plan del viaje (`180deg`: casi clara hasta el 30 %, .65 abajo).
+export const photoHeroScrim = {
+  colors: ["rgba(16,35,31,.05)", "rgba(16,35,31,.05)", "rgba(16,35,31,.65)"],
+  locations: [0, 0.3, 1],
+} as const;
 
 // Capa oscura de la cabecera de Entrar (`to top`: .78 abajo, .05 desde el 70 %).
 export const heroScrim = {
@@ -150,13 +166,14 @@ export const borderWidth = { thin: 1, strong: 1.5, mark: 2, tile: 3 } as const;
 export const stateBadge = { size: 72, radius: 36 } as const;
 
 // Medidas de piezas grandes de los bocetos: cápsula flotante de pestañas (56) con su resalte (64
-// de ancho), portada de viaje (134), la separación entre
+// de ancho), barra de pestañas del viaje pegada abajo (76, boceto TimelineFoto), portada de viaje (134), la separación entre
 // portadas (9), la portada de la ficha del viaje (116), la cabecera de Entrar
 // (232), la portada de una parada (270), la tarjeta de interés de primeros pasos (72), la fila de
 // opción de Notificaciones (56) y la tarjeta de Privacidad (76). Se usan como `minHeight`.
 export const layout = {
   tabCapsule: 56,
   tabPill: 64,
+  tabDocked: 76,
   tripCard: 134,
   tripCardGap: 9,
   tripHero: 116,
