@@ -422,6 +422,14 @@ describe("usar un plan con Idempotency-Key", () => {
     expect(await tripCount()).toBe(1);
   });
 
+  it("si no se puede apuntar la respuesta, responde 201 igual y el reintento recibe 409 sin duplicar", async () => {
+    const { use, identidad, tripCount } = await ready();
+    identidad.planRepository.saveUseResponse = () => Promise.reject(new Error("base caída"));
+    expect((await use(KEY)).status).toBe(201);
+    expect((await use(KEY)).status).toBe(409);
+    expect(await tripCount()).toBe(1);
+  });
+
   it("una clave que no es un UUID da 400", async () => {
     const { use } = await ready();
     expect((await use("abc")).status).toBe(400);

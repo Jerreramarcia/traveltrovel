@@ -35,6 +35,8 @@ type AuthScreenProps = {
   /** Etiqueta de la fila superior («Crear cuenta»). Con `onBack` lleva el círculo de volver. */
   label?: string;
   onBack?: () => void;
+  /** La etiqueta en gris pequeño aunque no haya `title` (la pantalla pinta su título abajo). */
+  plainLabel?: boolean;
   /** Barra inferior fija (botón principal): se queda sobre el teclado. */
   footer?: ReactNode;
   /** Icono en círculo sobre el título: pantallas de estado («Revisa tu correo»). */
@@ -68,6 +70,7 @@ export function AuthScreen({
   children,
   label,
   onBack,
+  plainLabel = false,
   footer,
   badge,
   badgeTone = "accent",
@@ -114,7 +117,7 @@ export function AuthScreen({
         <View style={styles.top}>
           <ScreenHeader
             title={label ?? ""}
-            plainTitle={title !== undefined}
+            plainTitle={plainLabel || title !== undefined}
             backLabel={t("settings.back")}
             {...(action === undefined ? {} : { action })}
             {...(onBack === undefined ? {} : { onBack })}

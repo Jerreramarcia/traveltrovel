@@ -1,0 +1,74 @@
+import { addAccountDataCleaner, kvStore } from "../sinconexion";
+
+// La `Idempotency-Key` de un «Usar este plan» del que aún no se ha visto el resultado, por cuenta,
+// plan y elección (fecha o viaje y día). Se guarda en el móvil para que, si se pierde la respuesta
+// y la persona sale y vuelve, repetir lo mismo lleve la misma clave y no se cree otro viaje.
+
+/** Lo que el servidor recuerda una clave. */
+const TTL_MS = 24 * 60 * 60 * 1000;
+
+type Entry = { key: string; at: number };
+
+const storageKey = (profileId: string) => `planUse.${profileId}.v1`;
+const entryKey = (planId: string, choice: string) => `${planId} ${choice}`;
+
+async function read(profileId: string): Promise<Record<string, Entry>> {
+  try {
+    const stored: unknown = JSON.parse((await kvStore.getItem(storageKey(profileId))) ?? "{}");
+    if (typeof stored !== "object" || stored === null) return {};
+    return Object.fromEntries(
+      Object.entries(stored as Record<string, Partial<Entry>>).filter(
+        (pair): pair is [string, Entry] =>
+          typeof pair[1].key === "string" &&
+          typeof pair[1].at === "number" &&
+          Date.now() - pair[1].at < TTL_MS,
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+// Sin poder escribir, queda la clave en memoria de la pantalla: se envía igual.
+async function write(profileId: string, entries: Record<string, Entry>): Promise<void> {
+  try {
+    await kvStore.setItem(storageKey(profileId), JSON.stringify(entries));
+  } catch {
+    return;
+  }
+}
+
+export async function readPendingUse(
+  profileId: string,
+  planId: string,
+  choice: string,
+): Promise<string | null> {
+  return (await read(profileId))[entryKey(planId, choice)]?.key ?? null;
+}
+
+export async function savePendingUse(
+  profileId: string,
+  planId: string,
+  choice: string,
+  key: string,
+): Promise<void> {
+  const entries = await read(profileId);
+  const id = entryKey(planId, choice);
+  if (entries[id]?.key === key) return;
+  await write(profileId, { ...entries, [id]: { key, at: Date.now() } });
+}
+
+export async function clearPendingUse(
+  profileId: string,
+  planId: string,
+  choice: string,
+): Promise<void> {
+  const entries = await read(profileId);
+  const id = entryKey(planId, choice);
+  await write(profileId, Object.fromEntries(Object.entries(entries).filter(([one]) => one !== id)));
+}
+
+// Con la sesión caducada se conserva: la misma cuenta puede volver y repetir.
+addAccountDataCleaner(async (profileId, reason) => {
+  if (reason === "signOut") await kvStore.removeItem(storageKey(profileId));
+});

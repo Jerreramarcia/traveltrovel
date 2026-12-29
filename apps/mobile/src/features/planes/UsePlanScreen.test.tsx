@@ -1,9 +1,12 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
-import { setNetwork } from "../../lib/offlineTesting";
+import { resetDisk, setNetwork } from "../../lib/offlineTesting";
 import { apiError, installFakeApi, reply, sessionFixture } from "../../lib/testing";
 import { planDetailFixture, planId, renderApp } from "./testing";
 import { blur, refocus } from "../../lib/focusEffectMock";
+import { addDays } from "@app/shared";
+import { clearAccountData, kvStore } from "../sinconexion";
+import { formatDateRange, shortDate, todayIso } from "../viajes";
 import { UsePlanScreen } from "./UsePlanScreen";
 
 jest.mock("../../lib/api");
@@ -19,6 +22,7 @@ const mockRouter = {
   canGoBack: () => true,
   canDismiss: () => true,
   dismissAll: jest.fn(),
+  dismissTo: jest.fn(),
 };
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
@@ -31,6 +35,7 @@ jest.mock("expo-router", () => ({
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  resetDisk();
   await setNetwork({ online: true });
 });
 
@@ -80,125 +85,199 @@ function serve(
 
 const show = async () => {
   const view = await renderApp(<UsePlanScreen planId={planId(1)} />, { signedIn: true });
-  await screen.findByText("Úsalo tal cual");
-  await screen.findByRole("radio", { name: /Nuevo viaje a Lisboa/ });
+  await screen.findByText("¿Cuándo empiezas?");
   return view;
 };
 
+const USE_KEY = `POST /v1/planes/${planId(1)}/usar`;
+const tomorrow = () => addDays(todayIso(), 1);
+const create = () => screen.getByRole("button", { name: "Crear viaje con este plan" });
 const add = () => screen.getByRole("button", { name: "Añadir al viaje" });
-const posted = (calls: { key: string; body: unknown }[]) =>
-  calls.find((call) => call.key === `POST /v1/planes/${planId(1)}/usar`);
+const newTrip = () => screen.getByRole("radio", { name: /Viaje nuevo a Lisboa/ });
+const tripRow = async (name: string) =>
+  await screen.findByRole("radio", { name: new RegExp(`^${name} · `) });
+const posts = (calls: { key: string; body: unknown; idempotencyKey?: string }[]) =>
+  calls.filter((call) => call.key === USE_KEY);
+const keys = (calls: Parameters<typeof posts>[0]) => posts(calls).map((c) => c.idempotencyKey);
 
-describe("UsePlanScreen", () => {
-  it("picks a trip and offers only its start days, then goes to the trip's plan", async () => {
-    const calls = serve([option(TRIP_A, "Lisboa")]);
-    const { client } = await show();
-    const invalidate = jest.spyOn(client, "invalidateQueries");
-    expect(await screen.findByText("Lisboa, 14–17 feb 2027")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: /^Lisboa/ }).props.accessibilityState).toMatchObject({
-      checked: true,
-    });
-    expect(screen.queryByRole("radio", { name: /^Día 1/ })).toBeNull();
-    expect(screen.queryByRole("radio", { name: /^Día 4/ })).toBeNull();
-    await fireEvent.press(screen.getByRole("radio", { name: /^Día 3/ }));
-    await fireEvent.press(add());
-    await waitFor(() => {
-      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_A}`);
-    });
-    expect(posted(calls)?.body).toEqual({ trip: { tripId: TRIP_A }, startDay: 3 });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["viajes"] });
+/** Pulsa y espera a que salga el envío número `n`, que va bien (la pantalla se va). */
+async function sendOk(calls: Parameters<typeof posts>[0], n: number, button = create) {
+  await fireEvent.press(button());
+  await waitFor(() => {
+    expect(posts(calls)).toHaveLength(n);
   });
+}
 
-  it("a trip where the plan does not fit says why and «Nuevo viaje a <ciudad>» asks the arrival date", async () => {
-    serve([option(TRIP_B, "Oporto", { days: 2, startDays: [] })], undefined, { days: 3 });
+/** Pulsa y espera a que la respuesta número `n` se haya atendido (el botón vuelve a valer). */
+async function send(calls: Parameters<typeof posts>[0], n: number, button = create) {
+  await fireEvent.press(button());
+  await waitFor(() => {
+    expect(posts(calls)).toHaveLength(n);
+    expect(button().props.accessibilityState).toMatchObject({ disabled: false });
+  });
+}
+
+const noAnswer = () => Promise.reject(new TypeError("Network request failed"));
+
+/** Cambia la llegada con el calendario a un día 15. */
+async function pickDay15() {
+  await fireEvent.press(screen.getByRole("button", { name: /^Llegada/ }));
+  const days = screen.getAllByRole("button", { name: / de \d{4}/ });
+  await fireEvent.press(days[14] as (typeof days)[number]);
+}
+
+describe("UsePlanScreen: empieza por la fecha", () => {
+  it("al entrar está elegido «Viaje nuevo a <ciudad>», con la fecha de mañana a la vista", async () => {
+    serve([option(TRIP_A, "Lisboa")], undefined, { days: 3 });
     await show();
-    const row = screen.getByRole("radio", { name: /^Oporto/ });
-    expect(row.props.accessibilityState).toMatchObject({ disabled: true, checked: false });
-    expect(screen.getByText("Este plan dura 3 días y el viaje, 2: no cabe entero")).toBeTruthy();
+    await tripRow("Lisboa");
+    expect(newTrip().props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByText(`${shortDate(tomorrow())} ${tomorrow().slice(0, 4)}`)).toBeTruthy();
     expect(
-      screen.getByRole("radio", { name: /Nuevo viaje a Lisboa/ }).props.accessibilityState,
-    ).toMatchObject({ checked: true });
-    // Sin fecha de llegada no se puede añadir.
-    expect(add().props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getByText("Llegada")).toBeTruthy();
+      screen.getByText(`Del ${formatDateRange(tomorrow(), addDays(tomorrow(), 2))}`),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Creamos tu viaje con los 3 días del plan. Luego puedes cambiar lo que quieras.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("O añádelo a un viaje que ya tienes")).toBeTruthy();
+    expect(screen.queryByTestId("range-month")).toBeNull();
+    expect(create().props.accessibilityState).toMatchObject({ disabled: false });
   });
 
-  it("creating a new trip sends the arrival date", async () => {
+  it("sin viajes no ofrece añadirlo a ninguno", async () => {
+    serve([]);
+    await show();
+    expect(screen.queryByText("O añádelo a un viaje que ya tienes")).toBeNull();
+  });
+
+  it("«Crear viaje con este plan» manda viaje nuevo con esa fecha y va al plan del viaje", async () => {
     const calls = serve([], () => reply(201, { tripId: TRIP_B }));
-    await show();
-    const days = screen.getAllByRole("button", { name: / de \d{4}/ });
-    await fireEvent.press(days[14] as (typeof days)[number]);
-    await fireEvent.press(add());
-    await waitFor(() => {
-      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_B}`);
-    });
-    expect(posted(calls)?.body).toEqual({
-      trip: { arrivalDate: expect.stringMatching(/^\d{4}-\d{2}-15$/) as unknown },
-      startDay: 1,
-    });
-  });
-
-  it("a trip for another destination warns but lets you go on", async () => {
-    const calls = serve([option(TRIP_A, "Lisboa", { destinationMismatch: true, startDays: [1] })]);
-    await show();
-    expect(screen.getByText("Este plan es de Lisboa: no encaja con ese destino")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("radio", { name: /^Lisboa/ }));
-    await fireEvent.press(add());
-    await waitFor(() => {
-      expect(posted(calls)?.body).toEqual({ trip: { tripId: TRIP_A }, startDay: 1 });
-    });
-  });
-
-  it("if it no longer fits it says so and asks the options again", async () => {
-    const calls = serve([option(TRIP_A, "Lisboa")], () => apiError(422, "PLAN_DOES_NOT_FIT"));
-    await show();
-    await fireEvent.press(add());
-    expect(await screen.findByText("El plan ya no cabe desde ese día. Elige otro.")).toBeTruthy();
-    expect(mockRouter.replace).not.toHaveBeenCalled();
-    await waitFor(() => {
-      expect(calls.filter((c) => c.key.endsWith("/usar/opciones")).length).toBeGreaterThan(1);
-    });
-  });
-
-  it("offline it cannot be added and says why", async () => {
-    serve([option(TRIP_A, "Lisboa")]);
-    await show();
-    await setNetwork({ online: false });
-    await waitFor(() => {
-      expect(add().props.accessibilityState).toMatchObject({ disabled: true });
-    });
-    expect(screen.getByText("Necesita conexión")).toBeTruthy();
-  });
-
-  it("while it is being sent it cannot be sent again, and the plan queries are refreshed", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    const calls = serve(
-      [option(TRIP_A, "Lisboa")],
-      () => new Promise<Response>((resolve) => (answer = resolve)),
-    );
     const { client } = await show();
     const invalidate = jest.spyOn(client, "invalidateQueries");
-    await fireEvent.press(add());
-    expect(add().props.accessibilityState).toMatchObject({ disabled: true });
-    await fireEvent.press(add());
-    expect(calls.filter((c) => c.key === `POST /v1/planes/${planId(1)}/usar`)).toHaveLength(1);
-    await act(async () => {
-      answer(reply(201, { tripId: TRIP_A }));
-      await Promise.resolve();
-    });
+    await fireEvent.press(create());
     await waitFor(() => {
-      expect(mockRouter.replace).toHaveBeenCalledWith(`/viajes/${TRIP_A}`);
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_B}`);
     });
+    expect(posts(calls)[0]?.body).toEqual({ trip: { arrivalDate: tomorrow() }, startDay: 1 });
+    expect(mockRouter.dismissAll).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["viajes"] });
     expect(invalidate).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: ["planes", sessionFixture().user.id] }),
     );
   });
 
-  it("if the screen lost the focus and the send went well, the button is active again", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    serve([option(TRIP_A, "Lisboa")], () => new Promise<Response>((resolve) => (answer = resolve)));
+  it("«Cambiar» abre el calendario y la fecha elegida es la que se manda", async () => {
+    const calls = serve([]);
     await show();
+    await pickDay15();
+    expect(screen.queryByTestId("range-month")).toBeNull();
+    await sendOk(calls, 1);
+    expect(posts(calls)[0]?.body).toEqual({
+      trip: { arrivalDate: expect.stringMatching(/-15$/) as unknown },
+      startDay: 1,
+    });
+  });
+
+  it("un viaje de 3 días con un plan de 4 sale apagado y dice por qué", async () => {
+    serve([option(TRIP_B, "Oporto", { days: 3, startDays: [] })], undefined, { days: 4 });
+    await show();
+    expect((await tripRow("Oporto")).props.accessibilityState).toMatchObject({
+      disabled: true,
+      checked: false,
+    });
+    expect(screen.getByText("Tiene 3 días; el plan, 4")).toBeTruthy();
+  });
+
+  it("elegir un viaje que cabe cambia el botón a «Añadir al viaje» y ofrece solo sus días", async () => {
+    const calls = serve([option(TRIP_A, "Lisboa")]);
+    await show();
+    const row = await tripRow("Lisboa");
+    expect(screen.getByText("Cabe desde el día 2 · 15 feb")).toBeTruthy();
+    await fireEvent.press(row);
+    expect(screen.queryByRole("button", { name: "Crear viaje con este plan" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /^Día 1/ })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /^Día 4/ })).toBeNull();
+    await fireEvent.press(screen.getByRole("radio", { name: /^Día 3/ }));
     await fireEvent.press(add());
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_A}`);
+    });
+    expect(posts(calls)[0]?.body).toEqual({ trip: { tripId: TRIP_A }, startDay: 3 });
+  });
+
+  it("un viaje de otro destino avisa pero deja seguir", async () => {
+    const calls = serve([option(TRIP_A, "Lisboa", { destinationMismatch: true, startDays: [1] })]);
+    await show();
+    const row = await tripRow("Lisboa");
+    expect(row.props.accessibilityState).toMatchObject({ disabled: false });
+    expect(
+      screen.getByText(
+        "Cabe desde el día 1 · 14 feb. Este plan es de Lisboa: no encaja con ese destino",
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(row);
+    await sendOk(calls, 1, add);
+    expect(posts(calls)[0]?.body).toEqual({ trip: { tripId: TRIP_A }, startDay: 1 });
+  });
+
+  it("si ya no cabe lo dice y vuelve a pedir las opciones", async () => {
+    const calls = serve([option(TRIP_A, "Lisboa")], () => apiError(422, "PLAN_DOES_NOT_FIT"));
+    await show();
+    await fireEvent.press(await tripRow("Lisboa"));
+    await fireEvent.press(add());
+    expect(await screen.findByText("El plan ya no cabe desde ese día. Elige otro.")).toBeTruthy();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key.endsWith("/usar/opciones")).length).toBeGreaterThan(1);
+    });
+  });
+
+  it.each([
+    [403, "FORBIDDEN"],
+    [404, "NOT_FOUND"],
+  ])("un %i vuelve a pedir las opciones y dice por qué", async (status, code) => {
+    const calls = serve([option(TRIP_A, "Lisboa")], () => apiError(status, code));
+    await show();
+    await fireEvent.press(create());
+    expect(await screen.findByText(GONE)).toBeTruthy();
+    await waitFor(() => {
+      expect(calls.filter((c) => c.key.endsWith("/usar/opciones")).length).toBeGreaterThan(1);
+    });
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+  });
+
+  it("sin conexión no se puede y dice por qué", async () => {
+    serve([]);
+    await show();
+    await setNetwork({ online: false });
+    await waitFor(() => {
+      expect(create().props.accessibilityState).toMatchObject({ disabled: true });
+    });
+    expect(screen.getByText("Necesita conexión")).toBeTruthy();
+  });
+
+  it("mientras se envía no se puede repetir", async () => {
+    const calls = serve([], () => new Promise<Response>(() => undefined));
+    await show();
+    await fireEvent.press(create());
+    expect(create().props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(create());
+    await waitFor(() => {
+      expect(posts(calls)).toHaveLength(1);
+    });
+  });
+
+  it("si salió bien con otra pantalla encima, al volver no se puede usar otra vez: lleva al viaje", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const calls = serve([], () => new Promise<Response>((resolve) => (answer = resolve)));
+    await show();
+    await fireEvent.press(create());
+    await waitFor(() => {
+      expect(posts(calls)).toHaveLength(1);
+    });
     await act(async () => {
       blur();
       answer(reply(201, { tripId: TRIP_A }));
@@ -208,47 +287,24 @@ describe("UsePlanScreen", () => {
       refocus();
       await Promise.resolve();
     });
-    await waitFor(() => {
-      expect(add().props.accessibilityState).toMatchObject({ disabled: false });
-    });
-    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(await screen.findByText("Ya está en tu viaje.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Crear viaje con este plan" })).toBeNull();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Ver el viaje" }));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/viajes/${TRIP_A}`);
+    expect(posts(calls)).toHaveLength(1);
   });
 
-  it("sends an Idempotency-Key per attempt: the same after no answer, a new one otherwise", async () => {
-    let attempt = 0;
-    const calls = serve([option(TRIP_A, "Lisboa")], () => {
-      attempt += 1;
-      if (attempt === 1) return Promise.reject(new TypeError("Network request failed"));
-      if (attempt === 2) return apiError(422, "PLAN_DOES_NOT_FIT");
-      return reply(201, { tripId: TRIP_A });
-    });
-    const keys = () =>
-      calls
-        .filter((c) => c.key === `POST /v1/planes/${planId(1)}/usar`)
-        .map((c) => c.idempotencyKey);
-    await show();
-    for (let press = 1; press <= 3; press += 1) {
-      await fireEvent.press(add());
-      await waitFor(() => {
-        expect(keys()).toHaveLength(press);
-        if (press < 3) {
-          expect(add().props.accessibilityState).toMatchObject({ disabled: false });
-        }
-      });
-    }
-    const [first, second, third] = keys();
-    expect(first).toMatch(/^[0-9a-f-]{36}$/);
-    expect(second).toBe(first);
-    expect(third).not.toBe(second);
-  });
-
-  it("if the person leaves while it is being sent it does not navigate, but refreshes", async () => {
+  it("si la persona sale mientras se envía no navega, refresca, y al volver repite la misma clave", async () => {
     let answer: (response: Response) => void = () => undefined;
-    serve([option(TRIP_A, "Lisboa")], () => new Promise<Response>((resolve) => (answer = resolve)));
-    const { client, unmount } = await show();
-    const invalidate = jest.spyOn(client, "invalidateQueries");
-    await fireEvent.press(add());
-    await unmount();
+    const calls = serve([], () => new Promise<Response>((resolve) => (answer = resolve)));
+    const first = await show();
+    const invalidate = jest.spyOn(first.client, "invalidateQueries");
+    await fireEvent.press(create());
+    await waitFor(() => {
+      expect(posts(calls)).toHaveLength(1);
+    });
+    await first.unmount();
     await act(async () => {
       answer(reply(201, { tripId: TRIP_A }));
       await Promise.resolve();
@@ -256,21 +312,109 @@ describe("UsePlanScreen", () => {
     await waitFor(() => {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ["viajes"] });
     });
-    expect(mockRouter.replace).not.toHaveBeenCalled();
-    expect(mockRouter.dismissAll).not.toHaveBeenCalled();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    await show();
+    await fireEvent.press(create());
+    await waitFor(() => {
+      expect(posts(calls)).toHaveLength(2);
+    });
+    expect(keys(calls)[1]).toBe(keys(calls)[0]);
+  });
+});
+
+describe("UsePlanScreen: Idempotency-Key", () => {
+  it.each([
+    ["sin respuesta", noAnswer],
+    ["con un 500", () => apiError(500, "INTERNAL")],
+  ])("%s repite la clave; tras un 422 estrena otra", async (_name, failure) => {
+    let attempt = 0;
+    const calls = serve([], () => {
+      attempt += 1;
+      if (attempt === 1) return failure();
+      if (attempt === 2) return apiError(422, "PLAN_DOES_NOT_FIT");
+      return reply(201, { tripId: TRIP_A });
+    });
+    await show();
+    await send(calls, 1);
+    await send(calls, 2);
+    await sendOk(calls, 3);
+    const [first, second, third] = keys(calls);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
+    expect(third).not.toBe(second);
   });
 
-  it.each([
-    [403, "FORBIDDEN"],
-    [404, "NOT_FOUND"],
-  ])("a %i asks the options again and says why", async (status, code) => {
-    const calls = serve([option(TRIP_A, "Lisboa")], () => apiError(status, code));
+  it("al cambiar la fecha o el viaje cambia la clave, y al volver a lo de antes vuelve la suya", async () => {
+    const calls = serve([option(TRIP_A, "Lisboa")], noAnswer);
     await show();
-    await fireEvent.press(add());
-    expect(await screen.findByText(GONE)).toBeTruthy();
+    await send(calls, 1);
+    await fireEvent.press(await tripRow("Lisboa"));
+    await send(calls, 2, add);
+    await fireEvent.press(newTrip());
+    await send(calls, 3);
+    await pickDay15();
+    await send(calls, 4);
+    const [first, trip, again, otherDate] = keys(calls);
+    expect(trip).not.toBe(first);
+    expect(again).toBe(first);
+    expect(otherDate).not.toBe(first);
+  });
+
+  it("sobrevive a salir de la pantalla y volver; al salir bien se olvida", async () => {
+    let online = false;
+    const calls = serve([], () => (online ? reply(201, { tripId: TRIP_A }) : noAnswer()));
+    const first = await show();
+    await send(calls, 1);
+    await first.unmount();
+    online = true;
+    const second = await show();
+    await fireEvent.press(create());
     await waitFor(() => {
-      expect(calls.filter((c) => c.key.endsWith("/usar/opciones")).length).toBeGreaterThan(1);
+      expect(mockRouter.dismissTo).toHaveBeenCalledTimes(1);
     });
-    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(keys(calls)[1]).toBe(keys(calls)[0]);
+    await second.unmount();
+    await show();
+    await fireEvent.press(create());
+    await waitFor(() => {
+      expect(posts(calls)).toHaveLength(3);
+    });
+    expect(keys(calls)[2]).not.toBe(keys(calls)[0]);
+  });
+
+  it("cerrar sesión la olvida", async () => {
+    const calls = serve([], noAnswer);
+    const first = await show();
+    await send(calls, 1);
+    await first.unmount();
+    await clearAccountData(sessionFixture().user.id);
+    await show();
+    await send(calls, 2);
+    expect(keys(calls)[1]).not.toBe(keys(calls)[0]);
+  });
+
+  it("si el móvil no puede guardarla se envía igual y el reintento la repite", async () => {
+    const calls = serve([], noAnswer);
+    const write = jest.spyOn(kvStore, "setItem").mockRejectedValue(new Error("disco lleno"));
+    await show();
+    await send(calls, 1);
+    await send(calls, 2);
+    expect(keys(calls)[1]).toBe(keys(calls)[0]);
+    write.mockRestore();
+  });
+
+  it("un 409 dice que puede que ya esté en «Mis viajes», lo refresca y deja abrirlo", async () => {
+    const calls = serve([], () => apiError(409, "ID_CONFLICT"));
+    const { client } = await show();
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    await send(calls, 1);
+    expect(
+      screen.getByText("Puede que este plan ya esté en «Mis viajes». Míralo antes de repetirlo."),
+    ).toBeTruthy();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["viajes"] });
+    await send(calls, 2);
+    expect(keys(calls)[1]).toBe(keys(calls)[0]);
+    await fireEvent.press(screen.getByRole("button", { name: "Abrir Mis viajes" }));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/mis-viajes");
   });
 });

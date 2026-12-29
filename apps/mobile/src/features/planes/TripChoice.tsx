@@ -1,6 +1,6 @@
 import { borderWidth, colors, opacity, radius, spacing, typography } from "@app/ui";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { formatDateRange, tripsQueryKey, useTrips } from "../viajes";
@@ -10,8 +10,9 @@ import type { ApiResult } from "../../lib/apiResult";
 
 const RADIO = 22;
 const RADIO_DOT = 12;
-// Fila de viaje del boceto AdaptarPlanGratis.
 const ROW = 48;
+// Fila del boceto UsarPlan.
+const ROW_OUTLINED = 56;
 
 /** Los viajes de la persona por id: las fechas que las opciones del plan no traen. */
 export function useTripDates() {
@@ -36,12 +37,15 @@ export function TripOption({
   body,
   checked,
   disabled = false,
+  outlined = false,
   onPress,
 }: {
   title: string;
   body: string;
   checked: boolean;
   disabled?: boolean;
+  /** Con borde y, elegida, fondo teñido (boceto UsarPlan). */
+  outlined?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -51,7 +55,12 @@ export function TripOption({
       accessibilityState={{ checked, selected: checked, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.row, disabled && styles.rowDisabled]}
+      style={[
+        styles.row,
+        outlined && styles.rowOutlined,
+        outlined && checked && styles.rowSelected,
+        disabled && styles.rowDisabled,
+      ]}
     >
       <View style={[styles.radio, checked && styles.radioChecked]}>
         {checked ? <View style={styles.dot} /> : null}
@@ -68,19 +77,21 @@ export function TripOption({
 export const isGone = (status: number) => status === 403 || status === 404;
 
 /**
- * Envía a un viaje y, si va bien, da por viejos los viajes guardados (el itinerario cambia) y va al
- * plan del viaje (o hace `arrive`, si se da). Mientras envía no deja repetir. Si entretanto la persona salió de la pantalla, no
- * se la lleva a ningún sitio (lo viejo se da por viejo igual).
+ * Envía a un viaje y, si va bien, da por viejos los viajes guardados (el itinerario cambia) y hace
+ * `arrive`. Mientras envía no deja repetir. Si entretanto la persona salió de la pantalla, no se la
+ * lleva a ningún sitio: en vez de `arrive` se hace `missed` (lo viejo se da por viejo igual).
  */
 export function useSendToTrip<T>(
   send: () => Promise<ApiResult<T>>,
   onFail: (failure: { status: number; code?: string }) => void,
-  alsoInvalidate?: (queryClient: QueryClient) => void,
-  arrive?: () => void,
+  alsoInvalidate: ((queryClient: QueryClient) => void) | undefined,
+  arrive: (data: T) => void,
+  missed?: (data: T) => void,
 ) {
   const queryClient = useQueryClient();
-  const router = useRouter();
   const [sending, setSending] = useState(false);
+  // Dos toques antes de que el botón se pinte apagado no envían dos veces.
+  const busy = useRef(false);
   const present = useRef(true);
   useFocusEffect(
     useCallback(() => {
@@ -90,10 +101,13 @@ export function useSendToTrip<T>(
       };
     }, []),
   );
-  const run = async (tripIdOf: (data: T) => string) => {
+  const run = async () => {
+    if (busy.current) return;
+    busy.current = true;
     setSending(true);
     const result = await send();
     if (!result.ok) {
+      busy.current = false;
       setSending(false);
       onFail(result);
       return;
@@ -102,15 +116,12 @@ export function useSendToTrip<T>(
     alsoInvalidate?.(queryClient);
     // Con otra pantalla encima no se lleva a nadie a ningún sitio, pero el botón vuelve a valer.
     if (!present.current) {
+      busy.current = false;
       setSending(false);
+      missed?.(result.data);
       return;
     }
-    if (arrive !== undefined) {
-      arrive();
-      return;
-    }
-    if (router.canDismiss()) router.dismissAll();
-    router.replace(`/viajes/${tripIdOf(result.data)}`);
+    arrive(result.data);
   };
   return { sending, run };
 }
@@ -127,6 +138,16 @@ const styles = StyleSheet.create({
     borderWidth: borderWidth.mark,
     borderColor: "transparent",
     backgroundColor: colors.white,
+  },
+  rowOutlined: {
+    minHeight: ROW_OUTLINED,
+    borderWidth: borderWidth.thin,
+    borderColor: colors.border,
+  },
+  rowSelected: {
+    borderWidth: borderWidth.mark,
+    borderColor: colors.accent,
+    backgroundColor: colors.accentTint,
   },
   rowDisabled: { opacity: opacity.disabled },
   radio: {

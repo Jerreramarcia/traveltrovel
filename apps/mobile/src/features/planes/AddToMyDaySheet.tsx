@@ -232,7 +232,7 @@ function Choose({
         {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
         onPress={() => {
           setError(null);
-          void run(() => trip.tripId);
+          void run();
         }}
       />
       <NeedsNetwork />

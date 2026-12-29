@@ -210,9 +210,9 @@
     "sesion": true
   },
   {
-    "id": "usar-plan",
-    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/usar",
-    "boceto": "AdaptarPlanGratis.dc.html",
+    "id": "UsarPlan",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000002/usar",
+    "boceto": "UsarPlan.dc.html",
     "sesion": true
   },
   {
