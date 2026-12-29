@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { TabBar, tabBarClearance, type TabBarProps } from "./TabBar";
 import { colors, layout, spacing } from "./tokens";
 
@@ -106,5 +107,28 @@ describe("TabBar", () => {
     expect(screen.queryByText("Guardados")).toBeNull();
     expect(screen.queryByText("Mis viajes")).toBeNull();
     expect(screen.getByRole("tab", { name: "Guardados" })).toBeTruthy();
+  });
+
+  it("con showLabels pinta el título de cada pestaña y la elegida va en accent", async () => {
+    const names = ["index", "hoy", "cartera", "gastos"];
+    const titles = ["Plan", "Hoy", "Cartera", "Gastos"];
+    await render(
+      <TabBar
+        {...props({
+          state: { index: 1, routes: names.map((name) => ({ key: name, name })) },
+          descriptors: Object.fromEntries(
+            names.map((name, i) => [name, { options: { title: titles[i] ?? name } }]),
+          ),
+          showLabels: true,
+        })}
+      />,
+    );
+    const color = (title: string) =>
+      (StyleSheet.flatten(screen.getByText(title).props.style as object) as { color: string })
+        .color;
+    expect(color("Hoy")).toBe(colors.accent);
+    for (const title of ["Plan", "Cartera", "Gastos"]) {
+      expect(color(title)).toBe(colors.textSecondary);
+    }
   });
 });

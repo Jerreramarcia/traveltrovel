@@ -137,4 +137,18 @@ describe("Button", () => {
     await render(<Button label="Entrar" onPress={() => {}} testID="login-submit" />);
     expect(screen.getByTestId("login-submit")).toBeTruthy();
   });
+
+  it("apagado, pinta el motivo debajo y lo lee como pista", async () => {
+    await render(
+      <Button label="Publicar" onPress={() => {}} disabled disabledReason="Faltan las fotos" />,
+    );
+    expect(screen.getByText("Faltan las fotos")).toBeTruthy();
+    expect(screen.getByRole("button").props.accessibilityHint).toBe("Faltan las fotos");
+  });
+
+  it("encendido, no pinta el motivo ni lo lee", async () => {
+    await render(<Button label="Publicar" onPress={() => {}} disabledReason="Faltan las fotos" />);
+    expect(screen.queryByText("Faltan las fotos")).toBeNull();
+    expect(screen.getByRole("button").props.accessibilityHint).toBeUndefined();
+  });
 });

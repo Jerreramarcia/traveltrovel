@@ -49,6 +49,8 @@ export const typography = {
   avatarInitial: { fontFamily: fonts.bodySemibold, fontSize: 34, lineHeight: 40 },
   avatarInitialSmall: { fontFamily: fonts.bodySemibold, fontSize: 30, lineHeight: 36 },
   stat: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 22 },
+  // Texto de una pestaña (bocetos TimelineFoto y PlanUsar).
+  tabLabel: { fontFamily: fonts.bodySemibold, fontSize: 11.5, lineHeight: 16 },
   footnote: { fontFamily: fonts.body, fontSize: 11.5, lineHeight: 16 },
   // Traslado entre paradas (12) y etiqueta de los datos de una parada (13, medio).
   captionTiny: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16 },
@@ -128,12 +130,13 @@ export const controlHeight = { compact: 40, min: 44, default: 48, row: 46, tall:
 export const opacity = { disabled: 0.5 } as const;
 
 // Tamaños de icono de los bocetos: acciones (16), texto (18), filas y botones (20), atrás (22),
-// pestañas solo con icono (28) y estado (34).
+// pestañas con texto (24) y solo con icono (28), y estado (34).
 export const iconSize = {
   action: 16,
   text: 18,
   row: 20,
   back: 22,
+  tabLabeled: 24,
   tabOnly: 28,
   state: 34,
 } as const;

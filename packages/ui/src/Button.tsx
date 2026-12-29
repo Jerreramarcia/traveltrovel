@@ -32,6 +32,8 @@ export type ButtonProps = {
   accessibilityLabel?: string;
   // Lo que lee el lector de pantalla además de la etiqueta (por qué está desactivado).
   hint?: string;
+  // Con el botón apagado, se pinta debajo y el lector de pantalla lo lee como pista.
+  disabledReason?: string;
   // Identificador para las pruebas de extremo a extremo (Maestro) cuando la etiqueta se repite.
   testID?: string;
 };
@@ -59,19 +61,22 @@ export function Button({
   loading = false,
   accessibilityLabel,
   hint,
+  disabledReason,
   testID,
 }: ButtonProps) {
   const inactive = disabled || loading;
+  const reason = disabled ? disabledReason : undefined;
+  const accessibilityHint = reason ?? hint;
   const color = labelColor[variant];
   const compact = size === "compact";
   // La acción compacta (40) amplía su zona táctil hasta los 44 mínimos.
   const compactSlop = hitSlopTo44(controlHeight.compact);
-  return (
+  const button = (
     <Pressable
       accessibilityRole="button"
       {...(testID === undefined ? {} : { testID })}
       accessibilityLabel={accessibilityLabel ?? label}
-      {...(hint === undefined ? {} : { accessibilityHint: hint })}
+      {...(accessibilityHint === undefined ? {} : { accessibilityHint })}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
@@ -102,6 +107,14 @@ export function Button({
       )}
     </Pressable>
   );
+  // El envoltorio depende de la prop y no de `disabled`: al encenderse no se vuelve a montar.
+  if (disabledReason === undefined) return button;
+  return (
+    <View style={styles.withReason}>
+      {button}
+      {reason === undefined ? null : <NativeText style={styles.reason}>{reason}</NativeText>}
+    </View>
+  );
 }
 
 export const styles = StyleSheet.create({
@@ -128,6 +141,8 @@ export const styles = StyleSheet.create({
   },
   compact: { minHeight: controlHeight.compact, paddingHorizontal: spacing.md2 },
   disabled: { opacity: opacity.disabled },
+  withReason: { gap: spacing.xs2 },
+  reason: { ...typography.caption, color: colors.textSecondary, textAlign: "center" },
   content: {
     flexDirection: "row",
     alignItems: "center",

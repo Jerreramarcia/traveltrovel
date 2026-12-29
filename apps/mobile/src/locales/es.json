@@ -2196,5 +2196,13 @@
       "addOne": "Añadir {{name}}"
     },
     "unsaveShort": "Quitar de guardados"
+  },
+  "descartar": {
+    "keep": "Seguir editando",
+    "discard": "Descartar",
+    "stop": "¿Descartar los cambios de la parada?",
+    "blur": "¿Descartar el difuminado?",
+    "memory": "¿Descartar el recuerdo?",
+    "pick": "¿Descartar la selección?"
   }
 }

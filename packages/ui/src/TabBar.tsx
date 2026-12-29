@@ -1,8 +1,17 @@
 import { createContext, useContext } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
-import { colors, controlHeight, iconSize, layout, radius, shadows, spacing } from "./tokens";
+import {
+  colors,
+  controlHeight,
+  iconSize,
+  layout,
+  radius,
+  shadows,
+  spacing,
+  typography,
+} from "./tokens";
 
 // Hueco que la cápsula flotante deja tapado abajo: su alto, la separación con el borde y el
 // margen del área segura, más un poco de aire. Las pantallas de pestaña lo suman a su final.
@@ -36,6 +45,8 @@ export type TabBarProps = {
   icons: Record<string, IconName>;
   // Margen inferior del área segura (`useSafeAreaInsets().bottom`).
   bottomInset: number;
+  // Con texto (las pestañas del viaje): el título bajo el icono y la elegida en `accent`.
+  showLabels?: boolean;
 };
 
 export function TabBar({
@@ -45,6 +56,7 @@ export function TabBar({
   navigateToTab,
   icons,
   bottomInset,
+  showLabels = false,
 }: TabBarProps) {
   return (
     <View accessibilityRole="tablist" style={[styles.bar, { bottom: bottomInset + spacing.sm2 }]}>
@@ -72,9 +84,23 @@ export function TabBar({
             onPress={onPress}
             style={styles.tab}
           >
-            <View style={[styles.pill, selected && styles.pillSelected]}>
-              {icon ? <Icon name={icon} size={iconSize.tabOnly} color={color} /> : null}
-            </View>
+            {showLabels ? (
+              <>
+                {icon ? <Icon name={icon} size={iconSize.tabLabeled} color={color} /> : null}
+                {/* Tope al texto grande: la cápsula tiene el hueco contado (`tabBarClearance`). */}
+                <NativeText
+                  style={[styles.label, { color }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                >
+                  {label}
+                </NativeText>
+              </>
+            ) : (
+              <View style={[styles.pill, selected && styles.pillSelected]}>
+                {icon ? <Icon name={icon} size={iconSize.tabOnly} color={color} /> : null}
+              </View>
+            )}
           </Pressable>
         );
       })}
@@ -101,7 +127,9 @@ export const styles = StyleSheet.create({
     minHeight: layout.tabCapsule,
     alignItems: "center",
     justifyContent: "center",
+    gap: spacing.xxs2,
   },
+  label: typography.tabLabel,
   pill: {
     width: layout.tabPill,
     minHeight: controlHeight.compact,

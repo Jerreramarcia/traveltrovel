@@ -30,6 +30,7 @@ import { forceOffline, OfflineProvider } from "../src/features/sinconexion";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
 import { offlineSources } from "../src/navigation/offlineSources";
 import { restoreLanguage } from "../src/lib/language";
+import { ToastProvider } from "../src/lib/toast";
 import { RootNavigator } from "../src/navigation/RootNavigator";
 import { initSentry } from "../src/lib/sentry";
 
@@ -96,24 +97,26 @@ export default function RootLayout() {
             <>
               <ApiStatusBanner environment={appConfig.value.environment} />
               <UpdateGate currentVersion={currentVersion}>
-                <SessionProvider>
-                  <TripsCacheReset />
-                  <ExpensesCacheReset />
-                  <WalletCacheReset />
-                  <PhotosCacheReset />
-                  <NotificationsCacheReset />
-                  <PlansCacheReset />
-                  <GuardadosCacheReset />
-                  <InvitationMarkersReset />
-                  <OfflineProvider sources={offlineSources}>
-                    <ExpensesOutboxSync />
-                    <GoogleTermsGate>
-                      <OnboardingGate>
-                        <RootNavigator />
-                      </OnboardingGate>
-                    </GoogleTermsGate>
-                  </OfflineProvider>
-                </SessionProvider>
+                <ToastProvider>
+                  <SessionProvider>
+                    <TripsCacheReset />
+                    <ExpensesCacheReset />
+                    <WalletCacheReset />
+                    <PhotosCacheReset />
+                    <NotificationsCacheReset />
+                    <PlansCacheReset />
+                    <GuardadosCacheReset />
+                    <InvitationMarkersReset />
+                    <OfflineProvider sources={offlineSources}>
+                      <ExpensesOutboxSync />
+                      <GoogleTermsGate>
+                        <OnboardingGate>
+                          <RootNavigator />
+                        </OnboardingGate>
+                      </GoogleTermsGate>
+                    </OfflineProvider>
+                  </SessionProvider>
+                </ToastProvider>
               </UpdateGate>
             </>
           ) : (

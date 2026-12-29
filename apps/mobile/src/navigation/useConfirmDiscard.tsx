@@ -1,0 +1,50 @@
+import { DiscardDialog } from "@app/ui";
+import { usePreventRemove } from "expo-router";
+import { type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+export type DiscardKind = "stop" | "blur" | "memory" | "pick";
+
+/**
+ * Pregunta antes de salir de una pantalla con cambios sin guardar. Engancha la retirada de la ruta,
+ * así que vale igual para la flecha, el «atrás» de Android y el gesto de iOS. La pantalla pinta
+ * `dialog` y, al guardar, llama a `allowLeave()` justo antes de navegar.
+ */
+export function useConfirmDiscard(
+  dirty: boolean,
+  kind: DiscardKind,
+): { dialog: ReactNode; allowLeave: () => void } {
+  const { t } = useTranslation();
+  // La salida que se ha frenado, a la espera de respuesta.
+  const [leave, setLeave] = useState<{ repeat: () => void } | null>(null);
+  // Ya se ha dado permiso para salir. Vuelve a proteger cuando no queden cambios y aparezcan otros.
+  const [released, setReleased] = useState(false);
+  if (released && !dirty) setReleased(false);
+  const disablePrevention = usePreventRemove(dirty && !released, ({ repeat }) => {
+    setLeave({ repeat });
+  });
+  // `disablePrevention` vale ya, sin esperar al repintado; el estado deja al hook al día.
+  const allowLeave = () => {
+    setReleased(true);
+    disablePrevention();
+  };
+
+  const dialog = (
+    <DiscardDialog
+      visible={leave !== null}
+      title={t(`descartar.${kind}`)}
+      keepLabel={t("descartar.keep")}
+      discardLabel={t("descartar.discard")}
+      onKeep={() => {
+        setLeave(null);
+      }}
+      onDiscard={() => {
+        setLeave(null);
+        setReleased(true);
+        leave?.repeat();
+      }}
+    />
+  );
+
+  return { dialog, allowLeave };
+}

@@ -34,6 +34,7 @@ export default function TripTabsLayout() {
               navigateToTab={navigateToTab}
               icons={icons}
               bottomInset={insets.bottom}
+              showLabels
             />
           )}
           screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
