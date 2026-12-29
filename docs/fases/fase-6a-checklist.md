@@ -20,7 +20,7 @@ Rutas cortas: `api/` es `apps/api/src/modules/`, `app/` es `apps/mobile/src/feat
 | 8 | Publicar en cuatro pasos; parada sin foto; foto de otra persona del grupo; la vista previa sin localizadores, gastos sueltos ni nombres | Hecho en código; prueba en el móvil, pendiente (paso 5) | `api/planes/http/routes.test.ts` («la vista nunca lleva localizadores…», «copia a R2 la foto de otra persona del grupo…», «sin la casilla o sin categoría 422…; sin fotos se envía…»); `app/planes/publish/ChooseTripScreen.test.tsx`, `DetailsScreen.test.tsx`, `StopsScreen.test.tsx`, `ReviewScreen.test.tsx`. Flujo `apps/mobile/e2e/publicar.yaml` (sin ejecutar) | |
 | 9 | El revisor rechaza marcando una parada sin precio; aviso; corregir, reenviar, aprobar y sale en Descubrir | Hecho en código; prueba en el móvil, pendiente (paso 5) | `api/planes/application/review-use-cases.test.ts` («aprobar», «rechazar»), `api/planes/http/review-routes.test.ts`; `app/planes/review/ReviewPlanScreen.test.tsx`, `app/planes/mine/RejectedScreen.test.tsx` y `FixPlanScreen.test.tsx` («puts the missing price, saves it and resends through step 4») | |
 | 10 | Editar un publicado crea una versión nueva y la anterior sigue; ocultar lo quita de Descubrir y Buscar y quien lo guardó lo ve con aviso | Hecho en código; prueba en el móvil, pendiente (paso 5) | `api/planes/application/draft-use-cases.test.ts` («planes publicados»), `api/planes/http/public-routes.test.ts` («con la versión 2 en curso…», «un plan oculto…»); `app/planes/mine/NewVersionScreen.test.tsx`, `app/planes/PlanScreen.test.tsx` («a plan its author hid says so») | |
-| 11 | Borrar la foto del viaje no rompe el plan publicado; borrar la cuenta del autor borra sus planes y fotos | Hecho en código; el borrado de la foto del viaje, prueba en el móvil pendiente (paso 5) | El plan guarda su propia copia: `api/medios/application/plan-media.test.ts` («copia en R2 a plans/<plan>/<versión>/…»; ningún test borra la foto del viaje después de publicar). Borrar la cuenta: `api/planes/http/account-routes.test.ts`, `api/planes/infrastructure/cleanup.test.ts`, int («uses a plan in a trip… and account deletion») | |
+| 11 | Borrar la foto del viaje no rompe el plan publicado; borrar la cuenta del autor borra sus planes y fotos | Hecho en código; el borrado de la foto del viaje, prueba en el móvil pendiente (paso 5) | Int («makes a plan draft from a trip, sends it to review and publishes…»): tras aprobar, borra la foto del viaje que es portada y después el viaje entero, y la imagen y la miniatura de la portada siguen dando 200; la versión 2 se saca, se envía y se aprueba sin el viaje. Int («a new version keeps the published photos (also blurred) without the trip…»). Copia propia: `api/medios/application/plan-media.test.ts` («copia en R2 a plans/<plan>/<versión>/…», «PlanMediaStore.copyFromPlan»). Borrar la cuenta: `api/planes/http/account-routes.test.ts`, `api/planes/infrastructure/cleanup.test.ts`, int («uses a plan in a trip… and account deletion») | |
 | 12 | Elegir fotos, marcar personas, difuminar tocando; sale difuminada en el plan y el diario sigue igual; lo no elegido no se publica | Hecho en código; el arrastre y el difuminado real, prueba en el móvil pendiente (paso 5) | `app/planes/publish/media.test.tsx` («Elegir qué se publica», «Foto con personas», «Difuminar»), `app/medios/blur.test.ts`; `api/planes/application/draft-use-cases.test.ts` («elegir fotos y vídeos», «original con copia difuminada»), `api/planes/http/routes.test.ts` («foto difuminada») | |
 | 13 | Un vídeo de 30 s de iPhone y otro de Android se suben, se reproducen avanzando y ninguno conserva la ubicación (comprobado descargándolos de R2) | Pendiente: subida, reproducción y descarga, en el móvil y en staging (paso 5) | `apps/api/src/platform/video.test.ts` («stripVideoMetadata»), `api/medios/application/video-use-cases.test.ts` («uploadVideoFile (paso 2)», «getVideoFile»), int («keeps videos on one connection…»); `app/medios/pickVideo.test.ts`, `VideoPlayer.test.tsx`. Con un Android, sin dispositivo por ahora | |
 | 14 | El plan del viaje «Con fotos» enseña las del diario y, si el viaje sale de un plan, las del plan | Hecho en código; prueba en el móvil, pendiente (paso 5) | `app/viajes/ItineraryPhotos.test.tsx` («Plan del viaje «Con fotos»»), `api/medios/application/diary-use-cases.test.ts` («mediaByStop») | |
@@ -62,7 +62,7 @@ Con el túnel de Expo y una cuenta de prueba. Los criterios 6 y 15 necesitan dos
 - [ ] **Copia en R2 real** (en staging): la copia en streaming de fotos y vídeos al publicar solo se ha probado contra el almacenamiento en memoria.
 - [ ] **Vídeo sin ubicación:** descargar de R2 el vídeo publicado y comprobar que no la tiene.
 - [ ] **Visor de vídeos:** al cerrar, la pausa puede tocar un reproductor ya liberado.
-- [ ] **Texto de los planes de partida:** antes de producción, volver a verificar lo que se dice de subir a la Pirámide de la Luna de Teotihuacán (plan de Ciudad de México).
+- [ ] **Texto de los planes de partida (bloquea la etiqueta de producción):** verificar lo que se dice de subir a la Pirámide de la Luna de Teotihuacán (plan de Ciudad de México). Ver «Despliegue», paso 5.
 
 ## Decisiones de la ejecución
 
@@ -85,18 +85,21 @@ Con el túnel de Expo y una cuenta de prueba. Los criterios 6 y 15 necesitan dos
 15. Ocultar un plan usa la columna `hiddenAt` (migración 0023).
 16. «Destacar» está en la ficha pública, solo para revisores; la revisión no tiene boceto propio.
 17. Las copias difuminadas recuerdan en el servidor de qué foto salen (migración 0024), y la API rechaza publicar el original «sin personas» si hay copia.
+18. Una versión nueva copia en R2 (de plan a plan, con reintento y deshacer) lo que publicó la anterior y lo elige como medio del plan, con sus personas; las difuminadas siguen difuminadas. No depende del viaje: solo hace falta poder leerlo para enviar fotos nuevas suyas. Lo que se enseña de una versión publicada es lo que elige su selección (sin selección, nada).
+19. Cada parada de un plan lleva su linaje (`origin_stop_id`, migración 0025): su propio id al crearse, el mismo en todas sus versiones. Un viaje hecho con el plan y un lugar guardado apuntan al linaje, así una versión nueva no los deja sin fotos ni consejo ni duplica el lugar. En los planes de partida, cada parada del JSON se casa con la de la versión anterior por nombre exacto y, si no, por el mismo día y posición.
 
 ### App
 
-18. «Sin resultados» conserva el campo de búsqueda; la pantalla «Crea tu cuenta» no menciona compras.
-19. La tira de destacados y las filas por categoría enseñan la primera página; la categoría elegida carga más.
-20. La descarga de los planes guardados va después de la de los viajes, con tope por pasada.
-21. Un dato guardado sin los campos nuevos se trata como vacío, sin descartar la caché.
-22. «Añadir a mi día» es una ruta propia, y «Añadir a un viaje» está en la ficha.
-23. La norma «sin enlaces de afiliados» del boceto se conserva.
-24. En el borrador no se añade ninguna foto hasta que se elige; marcarla con personas la saca de lo elegido.
-25. El tamaño del difuminado se elige con tres botones (pequeño, mediano, grande).
-26. Los textos sobre gratuidad solo dicen lo que existe (no hay reseñas en 6a).
+20. «Sin resultados» conserva el campo de búsqueda; la pantalla «Crea tu cuenta» no menciona compras.
+21. La tira de destacados y las filas por categoría enseñan la primera página; la categoría elegida carga más.
+22. La descarga de los planes guardados va después de la de los viajes, con tope por pasada.
+23. Un dato guardado sin los campos nuevos se trata como vacío, sin descartar la caché.
+24. «Añadir a mi día» es una ruta propia, y «Añadir a un viaje» está en la ficha.
+25. La norma «sin enlaces de afiliados» del boceto se conserva.
+26. En el borrador no se añade ninguna foto hasta que se elige; marcarla con personas la saca de lo elegido.
+27. El tamaño del difuminado se elige con tres botones (pequeño, mediano, grande).
+28. Los textos sobre gratuidad solo dicen lo que existe (no hay reseñas en 6a).
+29. Sin el viaje de origen, el álbum de una parada del borrador enseña lo que el plan ya tenía y dice que no se pueden añadir fotos nuevas; al enviar, un 403 o 404 dice que solo las nuevas del viaje no pueden salir y ofrece quitarlas.
 
 ## Pendiente / revisar
 
@@ -104,12 +107,12 @@ Puntos menores aplazados durante la ejecución.
 
 **Privacidad y datos**
 
-- Al borrar la cuenta, si falla el borrado de un recuerdo, no se llega a olvidar el perfil.
-- Si la misma foto está «sin personas» en otra parada, cada guardado da 422 `PLAN_ORIGINAL_BLURRED` sin decir dónde, y el código no está en `ERROR_CODES` ni tiene texto propio.
 - Si se quita la copia difuminada antes de enviar, el original vuelve a ser una foto normal. Un vídeo que falló se puede volver a añadir como «sin personas».
 - Difuminar otra vez desde una copia cuyo original se borró da 404; una copia vieja sin elegir cuenta para el tope hasta enviar.
 - Un MP4 fragmentado puede saltarse el tope de duración. La subida del fichero de vídeo no tiene límite de peticiones.
 - Una foto difuminada en una parada quitada puede quedarse si falla la ordenación tras enviar (la aprobación la retira).
+- En una versión nueva, si se cambia una foto que ya publicó el plan por su original del viaje en la misma parada y falla la ordenación tras enviar, pueden quedar las dos copias (la misma foto, sin efecto en la privacidad; la aprobación retira la que no se eligió).
+- Servir un fichero de una versión publicada lee su selección (una consulta más por fichero; los ficheros se cachean un año).
 
 **Planes y revisión**
 
@@ -130,7 +133,7 @@ Puntos menores aplazados durante la ejecución.
 - El diario muestra el error encima de lo ya guardado. Las fotos hechas con la cámara no van a la galería. Falta el texto del permiso de ubicación para las builds propias.
 - Si «Añadir a un viaje» pierde el foco tras enviar bien, el botón puede quedarse deshabilitado.
 - La lista de miniaturas guardadas no se actualiza sola; una ficha quitada de guardados se conserva en memoria hasta cambiar de cuenta.
-- «Mover a otro día» sigue activo sin red. La reanudación tras un 429 no comprueba que la cuenta siga activa. `deletePrefix` no reintenta. La purga de cuentas antiguas no borra una que solo tiene caché.
+- «Mover a otro día» sigue activo sin red. La reanudación tras un 429 no comprueba que la cuenta siga activa. La purga de cuentas antiguas no borra una que solo tiene caché.
 - En la maqueta, destacar no cambia la lista de partida.
 - Detalles de código y de tests: helpers repetidos en las rutas, algún test que afirma poco y tokens sueltos.
 - Siguen como estaban los demás pendientes de `docs/fases/fase-5-checklist.md`.
@@ -141,12 +144,14 @@ Puntos menores aplazados durante la ejecución.
 
 ## Despliegue
 
-Pendiente (tarea 19, pasos 3 a 6). Las migraciones **0023 y 0024** se aplican con este despliegue.
+Pendiente (tarea 19, pasos 3 a 6). Las migraciones **0023, 0024 y 0025** se aplican con este despliegue (la 0025 solo añade la columna `origin_stop_id`, que puede ser nula, a las paradas de los planes: una parada sin ella es su propio linaje).
 
 1. PR de `fase-6a` a `main`; el CI en verde; mergea el usuario.
 2. Tras el despliegue automático a staging (migra y carga los planes de partida): humo de `GET /v1/planes` sin sesión (seis planes) y `GET /v1/planes?q=lisboa`; flujo `revisores.yml` contra staging con la cuenta de prueba.
 3. Prueba en el móvil (arriba).
-4. Con el sí del usuario: `revisores.yml` contra producción, etiqueta `v0.7.0` (migra y carga los planes de partida) y humo de producción.
+4. Humo en staging antes de la etiqueta: publicar un plan con una foto de otra persona del grupo y una foto difuminada, aprobarlo y descargar de R2 las dos copias del plan (`plans/<plan>/<versión>/…`): se abren, la difuminada sale difuminada y ninguna lleva ubicación.
+5. **Bloquea la etiqueta de producción:** verificar el texto de la Pirámide de la Luna de Teotihuacán en el plan de Ciudad de México (`contenido/planes/ciudad-de-mexico-4-dias.json`). Sin esta comprobación no se etiqueta.
+6. Con el sí del usuario: `revisores.yml` contra producción, etiqueta `v0.7.0` (migra y carga los planes de partida) y humo de producción.
 
 ## Tests
 
