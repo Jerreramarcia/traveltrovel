@@ -203,10 +203,13 @@ function StopDetails({
                     variant="pills"
                     dayCount={trip.dayCount}
                     selected={stop.dayNumber}
+                    disabled={!online}
+                    {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
                     onSelect={(dayNumber) => {
                       void moveToDay(dayNumber);
                     }}
                   />
+                  <NeedsNetwork />
                 </View>
               ) : null}
               {!editable ? null : confirming ? (

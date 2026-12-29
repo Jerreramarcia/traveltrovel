@@ -2,9 +2,10 @@ import { nowInZone } from "@app/shared";
 import { Button, colors, Icon, iconSize, radius, spacing, TextField, typography } from "@app/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
+import i18n from "i18next";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
 import { Checkbox, FieldError } from "../../ui";
 import { NeedsNetwork, useIsOnline } from "../sinconexion";
@@ -44,6 +45,17 @@ async function locationOrNone() {
     return await Promise.race([requestDeviceLocation().catch(() => null), timeout]);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * Borra el recuerdo que se quedó sin nada al salir de la pantalla. Como ya no hay pantalla donde
+ * decirlo, un fallo sale en un aviso del sistema.
+ */
+async function discardEmptyMemory(tripId: string, memoryId: string): Promise<void> {
+  const removed = await deleteMemory(tripId, memoryId);
+  if (!removed.ok && removed.status !== 404) {
+    Alert.alert(i18n.t("medios.memory.discardFailed"), i18n.t("medios.memory.discardFailedBody"));
   }
 }
 
@@ -132,7 +144,7 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
       const left = attempt.current;
       // Guardando, decide `save` cuando acabe.
       if (left !== null && left.done.size === 0 && !saving.current) {
-        void deleteMemory(trip.id, left.memoryId).then(() =>
+        void discardEmptyMemory(trip.id, left.memoryId).then(() =>
           queryClient.invalidateQueries({ queryKey: photosKey(trip.id) }),
         );
       }
@@ -280,7 +292,7 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
     // Se salió mientras se guardaba y no llegó a subir nada: no queda un recuerdo vacío.
     const left = attempt.current;
     if (failure !== null && !mounted.current && left !== null && left.done.size === 0) {
-      await deleteMemory(trip.id, left.memoryId);
+      await discardEmptyMemory(trip.id, left.memoryId);
     }
     await queryClient.invalidateQueries({ queryKey: photosKey(trip.id) });
     saving.current = false;

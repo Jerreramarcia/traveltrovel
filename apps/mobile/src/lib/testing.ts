@@ -6,7 +6,14 @@ import type { StoredSession } from "./session";
 
 // Utilidades de los tests de las pantallas de acceso. Requieren `jest.mock(".../lib/api")`.
 
-export type RecordedCall = { key: string; body: unknown; auth: string | null; search: string };
+export type RecordedCall = {
+  key: string;
+  body: unknown;
+  auth: string | null;
+  search: string;
+  /** La cabecera `Idempotency-Key`, si la petición la lleva. */
+  idempotencyKey?: string;
+};
 
 export function reply(status: number, body?: unknown): Response {
   return body === undefined
@@ -52,6 +59,9 @@ export function installFakeApi(
         body: text === "" ? undefined : isJson ? (JSON.parse(text) as unknown) : text,
         auth: request.headers.get("authorization"),
         search: url.search,
+        ...(request.headers.has("idempotency-key")
+          ? { idempotencyKey: request.headers.get("idempotency-key") ?? "" }
+          : {}),
       });
       return (await routes[key]?.()) ?? reply(404, { error: { code: "NOT_FOUND", message: "" } });
     },

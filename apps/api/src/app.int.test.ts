@@ -357,6 +357,7 @@ afterAll(async () => {
       await cleanup.db.execute(`delete from guardados.saved_places where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from guardados.saved_plans where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from planes.reviewers where profile_id in (${ids})`);
+      await cleanup.db.execute(`delete from planes.use_requests where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from perfil.profiles where id in (${ids})`);
     }
   } finally {
@@ -1701,12 +1702,18 @@ describe("the app on one connection per request (max: 1)", () => {
     const rejected = MyPlanSchema.parse(
       (
         await ok("POST", `/v1/revision/planes/${draft.planId}/rechazar`, rev.token, {
-          reasons: [{ reason: "missing_prices", stopIds: [planStop] }],
+          reasons: [
+            { reason: "missing_prices", stopIds: [planStop] },
+            { reason: "photos_not_own", mediaIds: [sent.cover?.id ?? ""] },
+          ],
           note: "Faltan precios",
         })
       ).json(),
     );
     expect(rejected.status).toBe("rejected");
+    expect(rejected.rejection?.reasons[1]?.media).toEqual([
+      { mediaId: sent.cover?.id, stopId: planStop },
+    ]);
     const mine = MyPlanListSchema.parse((await ok("GET", "/v1/mis-planes", ana.token)).json());
     expect(mine.plans.find((p) => p.id === draft.planId)?.rejection?.note).toBe("Faltan precios");
     // Lo que pide la app para publicar: el viaje de origen y el presupuesto (con los gastos reales).
@@ -2186,6 +2193,21 @@ describe("the app on one connection per request (max: 1)", () => {
     });
     expect(await uses()).toBe(2);
 
+    // Con la misma Idempotency-Key, repetir no crea otro viaje (tabla `planes.use_requests`).
+    const once = () =>
+      call(
+        "POST",
+        `/v1/planes/${planId}/usar`,
+        ana.token,
+        { trip: { arrivalDate: "2027-12-01" }, startDay: 1 },
+        { "idempotency-key": "0b0f7a52-6a4e-4d2c-9a1f-000000000001" },
+      );
+    const [one, two] = [await once(), await once()];
+    expect([one.status, two.status]).toEqual([201, 201]);
+    expect(JSON.parse(two.text)).toEqual(JSON.parse(one.text));
+    createdTrips.push((JSON.parse(one.text) as { tripId: string }).tripId);
+    expect(await uses()).toBe(3);
+
     // Una parada suelta a mi día; no cuenta como uso.
     const stop = version?.itinerary[1]?.stops[0];
     expect(
@@ -2196,7 +2218,7 @@ describe("the app on one connection per request (max: 1)", () => {
         })
       ).status,
     ).toBe(201);
-    expect(await uses()).toBe(2);
+    expect(await uses()).toBe(3);
 
     // Al borrar la cuenta de la autora se va el plan y las paradas copiadas se quedan.
     expect((await call("GET", `/v1/planes/${planId}`)).status).toBe(200);

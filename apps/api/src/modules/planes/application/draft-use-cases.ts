@@ -247,10 +247,28 @@ export async function myPlanOf(
     currentRow?.state === "rejected"
       ? await deps.plans.latestReview(plan.id, plan.currentVersion)
       : null;
+  // La parada de cada medio marcado sale de los ficheros de la versión rechazada.
+  const marked =
+    review?.decision !== "rejected"
+      ? []
+      : plan.currentVersion === shown
+        ? media
+        : await deps.media.listForPlan(plan.id, plan.currentVersion);
+  const stopOf = new Map(marked.map((m) => [m.id, m.stopId]));
   const rejection: MyPlan["rejection"] =
     review?.decision === "rejected"
       ? {
-          reasons: review.reasons as NonNullable<MyPlan["rejection"]>["reasons"],
+          reasons: (review.reasons as NonNullable<MyPlan["rejection"]>["reasons"]).map((reason) =>
+            reason.mediaIds === undefined
+              ? reason
+              : {
+                  ...reason,
+                  media: reason.mediaIds.map((mediaId) => ({
+                    mediaId,
+                    stopId: stopOf.get(mediaId) ?? null,
+                  })),
+                },
+          ),
           note: review.note,
           at: review.createdAt.toISOString(),
         }

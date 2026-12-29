@@ -28,7 +28,13 @@ function setup() {
     ...identidad,
     now: () => identidad.clock.now,
   });
-  const call = (method: string, path: string, token?: string, body?: unknown) =>
+  const call = (
+    method: string,
+    path: string,
+    token?: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) =>
     Promise.resolve(
       app.request(path, {
         method,
@@ -36,6 +42,7 @@ function setup() {
           "cf-connecting-ip": "203.0.113.7",
           ...(body === undefined ? {} : { "content-type": "application/json" }),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
+          ...headers,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
@@ -314,5 +321,94 @@ describe("«Añadir a mi día»", () => {
     expect((await call("POST", unknown, ana.token, { tripId: t.id, dayNumber: 1 })).status).toBe(
       404,
     );
+  });
+});
+
+describe("usar un plan con Idempotency-Key", () => {
+  const KEY = "0b0f7a52-6a4e-4d2c-9a1f-000000000001";
+  const newTrip = { trip: { arrivalDate: "2027-05-01" }, startDay: 1 };
+
+  async function ready() {
+    const world = setup();
+    const ana = await world.person("ana@example.test", "Ana");
+    const { plan } = await world.published(2);
+    const use = async (key: string | null, body: object = newTrip, token = ana.token) => {
+      const res = await world.call(
+        "POST",
+        `/v1/planes/${plan.id}/usar`,
+        token,
+        body,
+        key === null ? {} : { "idempotency-key": key },
+      );
+      return { status: res.status, body: await res.json<{ tripId?: string }>() };
+    };
+    const tripCount = async (token = ana.token) =>
+      (await (await world.call("GET", "/v1/viajes", token)).json<{ trips: unknown[] }>()).trips
+        .length;
+    return { ...world, ana, plan, use, tripCount };
+  }
+
+  it("la misma clave devuelve la primera respuesta sin crear nada más", async () => {
+    const { use, tripCount } = await ready();
+    const first = await use(KEY);
+    expect(first.status).toBe(201);
+    expect(await use(KEY)).toEqual(first);
+    expect(await tripCount()).toBe(1);
+  });
+
+  it("sin clave, o con otra, cada petición crea lo suyo", async () => {
+    const { use, tripCount } = await ready();
+    await use(null);
+    await use(null);
+    await use(KEY);
+    await use("0b0f7a52-6a4e-4d2c-9a1f-000000000002");
+    expect(await tripCount()).toBe(4);
+  });
+
+  it("la clave es de cada cuenta", async () => {
+    const { use, person, tripCount } = await ready();
+    const bea = await person("bea@example.test", "Bea");
+    const mine = await use(KEY);
+    const hers = await use(KEY, newTrip, bea.token);
+    expect(hers.status).toBe(201);
+    expect(hers.body.tripId).not.toBe(mine.body.tripId);
+    expect(await tripCount(bea.token)).toBe(1);
+  });
+
+  it("pasadas 24 h la clave vuelve a valer", async () => {
+    const { use, identidad, tripCount } = await ready();
+    await use(KEY);
+    identidad.clock.now += 24 * 60 * 60 * 1000 + 1;
+    // Un día después la sesión de antes ya ha caducado.
+    const signIn = async () => {
+      const session = await identidad.auth.signIn("ana@example.test", PASSWORD);
+      if (!session.ok) throw new Error("signIn falló");
+      return session.value.accessToken;
+    };
+    await use(KEY, newTrip, await signIn());
+    expect(await tripCount(await signIn())).toBe(2);
+  });
+
+  it("si la primera petición falla, la clave queda libre", async () => {
+    const { use, tripCount } = await ready();
+    const bad = await use(KEY, {
+      ...newTrip,
+      trip: { tripId: "b1000000-0000-4000-8000-00000000000a" },
+    });
+    expect(bad.status).toBe(404);
+    expect((await use(KEY)).status).toBe(201);
+    expect(await tripCount()).toBe(1);
+  });
+
+  it("mientras la primera sigue en marcha, la repetida recibe 409 y no crea otro viaje", async () => {
+    const { use, tripCount } = await ready();
+    const both = await Promise.all([use(KEY), use(KEY)]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await tripCount()).toBe(1);
+  });
+
+  it("una clave que no es un UUID da 400", async () => {
+    const { use } = await ready();
+    expect((await use("abc")).status).toBe(400);
   });
 });

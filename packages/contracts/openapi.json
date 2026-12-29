@@ -5831,6 +5831,29 @@
                     "type": "string",
                     "format": "uuid"
                   }
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "mediaId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "stopId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "mediaId",
+                      "stopId"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -15351,6 +15374,15 @@
             "required": true,
             "name": "planId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "idempotency-key",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -15406,6 +15438,16 @@
           },
           "404": {
             "description": "No existe o no puedes verlo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ID_CONFLICT: esa clave aún se está atendiendo",
             "content": {
               "application/json": {
                 "schema": {

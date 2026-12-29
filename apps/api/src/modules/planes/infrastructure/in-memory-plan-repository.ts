@@ -1,7 +1,7 @@
 import type { Draft } from "../domain/draft.js";
 import { lineageOf, type Plan, type PlanSummaryRow, type PlanVersion } from "../domain/plan.js";
 import type { PlanReview } from "../domain/review.js";
-import type { PlanRepository } from "../application/plan-repository.js";
+import type { PlanRepository, UseClaim, UseResponse } from "../application/plan-repository.js";
 
 /** Como Postgres: cada parada guarda su linaje (el suyo propio si es la primera). */
 const withLineage = (v: PlanVersion): PlanVersion => {
@@ -17,6 +17,7 @@ export class InMemoryPlanRepository implements PlanRepository {
   private reviews: PlanReview[] = [];
   private uses = new Set<string>();
   private reviewers = new Set<string>();
+  private useRequests = new Map<string, { createdAt: Date; response: UseResponse | null }>();
 
   private static key(planId: string, version: number): string {
     return `${planId}#${String(version)}`;
@@ -167,6 +168,41 @@ export class InMemoryPlanRepository implements PlanRepository {
     return Promise.resolve(found ? structuredClone(found) : null);
   }
 
+  claimUseRequest(
+    profileId: string,
+    key: string,
+    now: Date,
+    expiredBefore: Date,
+  ): Promise<UseClaim> {
+    const id = `${profileId}#${key}`;
+    const found = this.useRequests.get(id);
+    if (!found || found.createdAt < expiredBefore) {
+      this.useRequests.set(id, { createdAt: now, response: null });
+      return Promise.resolve({ state: "claimed" });
+    }
+    return Promise.resolve(
+      found.response ? { state: "done", response: found.response } : { state: "pending" },
+    );
+  }
+
+  saveUseResponse(profileId: string, key: string, response: UseResponse): Promise<void> {
+    const found = this.useRequests.get(`${profileId}#${key}`);
+    if (found) found.response = response;
+    return Promise.resolve();
+  }
+
+  releaseUseRequest(profileId: string, key: string): Promise<void> {
+    this.useRequests.delete(`${profileId}#${key}`);
+    return Promise.resolve();
+  }
+
+  deleteUseRequests(profileId: string): Promise<void> {
+    for (const id of this.useRequests.keys()) {
+      if (id.startsWith(`${profileId}#`)) this.useRequests.delete(id);
+    }
+    return Promise.resolve();
+  }
+
   recordUse(planId: string, tripId: string): Promise<boolean> {
     const key = `${planId}#${tripId}`;
     const plan = this.plans.get(planId);
@@ -209,6 +245,7 @@ export class InMemoryPlanRepository implements PlanRepository {
       reviews: structuredClone(this.reviews),
       uses: new Set(this.uses),
       reviewers: new Set(this.reviewers),
+      useRequests: structuredClone(this.useRequests),
     };
     try {
       return await fn(this);
@@ -219,6 +256,7 @@ export class InMemoryPlanRepository implements PlanRepository {
       this.reviews = before.reviews;
       this.uses = before.uses;
       this.reviewers = before.reviewers;
+      this.useRequests = before.useRequests;
       throw error;
     }
   }

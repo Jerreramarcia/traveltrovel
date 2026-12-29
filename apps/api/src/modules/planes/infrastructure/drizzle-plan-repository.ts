@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import type { PlanRepository } from "../application/plan-repository.js";
+import type { PlanRepository, UseClaim, UseResponse } from "../application/plan-repository.js";
 import type { PlanReview, ReviewDecision, ReviewReason } from "../domain/review.js";
 import type { Draft, DraftDay, DraftDetails, DraftSelection } from "../domain/draft.js";
 import type {
@@ -26,6 +26,7 @@ import {
   planVersions,
   plans,
   reviewers,
+  useRequests,
 } from "./schema.js";
 
 type Db = PostgresJsDatabase | Parameters<Parameters<PostgresJsDatabase["transaction"]>[0]>[0];
@@ -277,6 +278,48 @@ export class DrizzlePlanRepository implements PlanRepository {
         .where(eq(plans.id, planId));
       return true;
     });
+  }
+
+  async claimUseRequest(
+    profileId: string,
+    key: string,
+    now: Date,
+    expiredBefore: Date,
+  ): Promise<UseClaim> {
+    // Una sola sentencia: de dos peticiones a la vez solo una inserta (o renueva la caducada).
+    const claimed = await this.db
+      .insert(useRequests)
+      .values({ profileId, key, createdAt: now })
+      .onConflictDoUpdate({
+        target: [useRequests.profileId, useRequests.key],
+        set: { response: null, createdAt: now },
+        setWhere: lt(useRequests.createdAt, expiredBefore),
+      })
+      .returning({ key: useRequests.key });
+    if (claimed.length > 0) return { state: "claimed" };
+    const rows = await this.db
+      .select({ response: useRequests.response })
+      .from(useRequests)
+      .where(and(eq(useRequests.profileId, profileId), eq(useRequests.key, key)));
+    const response = rows[0]?.response;
+    return response ? { state: "done", response } : { state: "pending" };
+  }
+
+  async saveUseResponse(profileId: string, key: string, response: UseResponse): Promise<void> {
+    await this.db
+      .update(useRequests)
+      .set({ response })
+      .where(and(eq(useRequests.profileId, profileId), eq(useRequests.key, key)));
+  }
+
+  async releaseUseRequest(profileId: string, key: string): Promise<void> {
+    await this.db
+      .delete(useRequests)
+      .where(and(eq(useRequests.profileId, profileId), eq(useRequests.key, key)));
+  }
+
+  async deleteUseRequests(profileId: string): Promise<void> {
+    await this.db.delete(useRequests).where(eq(useRequests.profileId, profileId));
   }
 
   async addReviewer(profileId: string): Promise<void> {

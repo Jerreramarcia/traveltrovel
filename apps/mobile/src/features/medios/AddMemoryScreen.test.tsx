@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
+import { Alert } from "react-native";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
@@ -221,6 +222,62 @@ it("leaving after a failed save deletes the memory that was left empty", async (
   await waitFor(() => {
     expect(calls.some((call) => call.key.startsWith(`DELETE ${base}/recuerdos/`))).toBe(true);
   });
+});
+
+it.each([
+  ["a server error", () => reply(500, { error: { code: "INTERNAL_ERROR", message: "" } })],
+  ["no network", () => Promise.reject(new TypeError("Network request failed"))],
+])("says so if deleting the empty memory after leaving fails with %s", async (_, fails) => {
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  const routes: Parameters<typeof installFakeApi>[0] = {
+    [`GET ${base}`]: () => reply(200, tripFixture()),
+    [`POST ${base}/recuerdos`]: () => reply(201, {}),
+  };
+  const calls = installFakeApi(routes);
+  upload.mockResolvedValue({ ok: false, status: 0 });
+  await renderApp(<AddMemoryScreen tripId={TRIP_ID} travelerCount={null} />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Elegir de la galería" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Guardar en el diario" }));
+  expect(await screen.findByText(/No hemos podido guardar el recuerdo/)).toBeTruthy();
+  // El id del recuerdo lo pone la app: la ruta de borrarlo se añade cuando ya se conoce.
+  const { id } = created(calls)[0] as { id: string };
+  routes[`DELETE ${base}/recuerdos/${id}`] = fails;
+  await screen.unmount();
+  await waitFor(() => {
+    expect(alert).toHaveBeenCalledWith(
+      "No se pudo borrar el recuerdo vacío",
+      "Sigue en el diario: bórralo desde allí cuando tengas conexión.",
+    );
+  });
+  alert.mockRestore();
+});
+
+it("while it looks for the location, «Cambiar» and «Hacer foto» are off", async () => {
+  serve();
+  permission.mockResolvedValue({ granted: true } as never);
+  camera.mockResolvedValue({ canceled: false, assets: [{ ...asset, exif: {} }] });
+  jest
+    .mocked(Location.requestForegroundPermissionsAsync)
+    .mockResolvedValue({ granted: true } as never);
+  jest.mocked(Location.getCurrentPositionAsync).mockReturnValue(new Promise(() => undefined));
+  await open();
+  jest.useFakeTimers();
+  try {
+    await fireEvent.press(screen.getByRole("button", { name: "Hacer foto" }));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+    for (const name of ["Cambiar", "Hacer foto"]) {
+      expect(screen.getByRole("button", { name }).props.accessibilityState).toMatchObject({
+        disabled: true,
+      });
+    }
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(LOCATION_TIMEOUT_MS);
+    });
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 const second = { ...asset, uri: "file:///b.jpg" };

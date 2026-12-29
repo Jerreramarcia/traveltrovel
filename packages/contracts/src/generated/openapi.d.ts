@@ -7621,7 +7621,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "idempotency-key"?: string;
+                };
                 path: {
                     planId: string;
                 };
@@ -7671,6 +7673,15 @@ export interface paths {
                 };
                 /** @description No existe o no puedes verlo */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description ID_CONFLICT: esa clave aún se está atendiendo */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9862,6 +9873,12 @@ export interface components {
                 reason: components["schemas"]["RejectionReason"];
                 stopIds?: string[];
                 mediaIds?: string[];
+                media?: {
+                    /** Format: uuid */
+                    mediaId: string;
+                    /** Format: uuid */
+                    stopId: string | null;
+                }[];
             }[];
             note: string | null;
             /** Format: date-time */

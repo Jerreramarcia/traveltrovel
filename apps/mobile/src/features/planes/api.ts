@@ -81,8 +81,14 @@ export const getUseOptions = async (planId: string) =>
   );
 
 /** Mete el plan en un viaje mío, o crea uno que empieza el día de llegada. */
-export const postUsePlan = async (planId: string, body: UsePlanInput) =>
-  await guarded(async () => await getApiClient().POST(USE, { params: { path: { planId } }, body }));
+export const postUsePlan = async (planId: string, body: UsePlanInput, key: string) =>
+  await guarded(
+    async () =>
+      await getApiClient().POST(USE, {
+        params: { path: { planId }, header: { "idempotency-key": key } },
+        body,
+      }),
+  );
 
 /** Copia una parada del plan al final de un día de un viaje mío. */
 export const addStopToDay = async (

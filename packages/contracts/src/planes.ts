@@ -198,6 +198,8 @@ export const RejectionSchema = z
         reason: RejectionReasonSchema,
         stopIds: z.array(z.uuid()).optional(),
         mediaIds: z.array(z.uuid()).optional(),
+        // La parada de cada medio marcado (null si no tiene o ya no está en la versión).
+        media: z.array(z.object({ mediaId: z.uuid(), stopId: z.uuid().nullable() })).optional(),
       }),
     ),
     note: Text(500).nullable(),
@@ -446,13 +448,19 @@ export const usePlanRoute = createRoute({
   method: "post",
   path: "/v1/planes/{planId}/usar",
   security: bearer,
-  request: { params: PlanParamsSchema, body: body(UsePlanInputSchema) },
+  request: {
+    params: PlanParamsSchema,
+    body: body(UsePlanInputSchema),
+    // La misma clave en la misma cuenta, durante 24 h, devuelve la primera respuesta sin crear nada.
+    headers: z.object({ "idempotency-key": z.uuid().optional() }),
+  },
   responses: {
     201: { content: json(UsePlanResultSchema), description: "Plan usado en el viaje" },
     400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+    409: { content: errorContent, description: "ID_CONFLICT: esa clave aún se está atendiendo" },
     422: { content: errorContent, description: "PLAN_DOES_NOT_FIT: no cabe desde ese día" },
   },
 });

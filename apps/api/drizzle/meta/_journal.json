@@ -183,6 +183,13 @@
       "when": 1798555125373,
       "tag": "0025_oval_weapon_omega",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798567751773,
+      "tag": "0026_flat_korvac",
+      "breakpoints": true
     }
   ]
 }

@@ -121,6 +121,23 @@ describe("StopCardScreen", () => {
     expect(await screen.findByText("11:00 – 12:15")).toBeTruthy();
   });
 
+  it("offline it cannot be moved to another day and says why", async () => {
+    const calls = installFakeApi({ [tripRoute]: () => reply(200, trip()) });
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} />);
+    const day2 = await screen.findByRole("tab", { name: "Día 2" });
+    await setNetwork({ online: false });
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: "Día 2" }).props.accessibilityState).toMatchObject({
+        disabled: true,
+      });
+    });
+    expect(screen.getByRole("tab", { name: "Día 2" }).props.accessibilityHint).toBe(
+      "Necesita conexión",
+    );
+    await fireEvent.press(day2);
+    expect(calls.some((call) => call.key.endsWith("/mover"))).toBe(false);
+  });
+
   it("moves the stop to another day, at the end of it", async () => {
     const calls = installFakeApi({
       [tripRoute]: () => reply(200, trip()),

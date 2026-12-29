@@ -3,6 +3,7 @@ import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
 import { apiError, installFakeApi, reply, sessionFixture } from "../../lib/testing";
 import { planDetailFixture, planId, renderApp } from "./testing";
+import { blur, refocus } from "../../lib/focusEffectMock";
 import { UsePlanScreen } from "./UsePlanScreen";
 
 jest.mock("../../lib/api");
@@ -191,6 +192,54 @@ describe("UsePlanScreen", () => {
     expect(invalidate).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: ["planes", sessionFixture().user.id] }),
     );
+  });
+
+  it("if the screen lost the focus and the send went well, the button is active again", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    serve([option(TRIP_A, "Lisboa")], () => new Promise<Response>((resolve) => (answer = resolve)));
+    await show();
+    await fireEvent.press(add());
+    await act(async () => {
+      blur();
+      answer(reply(201, { tripId: TRIP_A }));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      refocus();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(add().props.accessibilityState).toMatchObject({ disabled: false });
+    });
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it("sends an Idempotency-Key per attempt: the same after no answer, a new one otherwise", async () => {
+    let attempt = 0;
+    const calls = serve([option(TRIP_A, "Lisboa")], () => {
+      attempt += 1;
+      if (attempt === 1) return Promise.reject(new TypeError("Network request failed"));
+      if (attempt === 2) return apiError(422, "PLAN_DOES_NOT_FIT");
+      return reply(201, { tripId: TRIP_A });
+    });
+    const keys = () =>
+      calls
+        .filter((c) => c.key === `POST /v1/planes/${planId(1)}/usar`)
+        .map((c) => c.idempotencyKey);
+    await show();
+    for (let press = 1; press <= 3; press += 1) {
+      await fireEvent.press(add());
+      await waitFor(() => {
+        expect(keys()).toHaveLength(press);
+        if (press < 3) {
+          expect(add().props.accessibilityState).toMatchObject({ disabled: false });
+        }
+      });
+    }
+    const [first, second, third] = keys();
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
+    expect(third).not.toBe(second);
   });
 
   it("if the person leaves while it is being sent it does not navigate, but refreshes", async () => {

@@ -99,7 +99,11 @@ export function useSendToTrip<T>(
     }
     void queryClient.invalidateQueries({ queryKey: tripsQueryKey });
     alsoInvalidate?.(queryClient);
-    if (!present.current) return;
+    // Con otra pantalla encima no se lleva a nadie a ningún sitio, pero el botón vuelve a valer.
+    if (!present.current) {
+      setSending(false);
+      return;
+    }
     if (router.canDismiss()) router.dismissAll();
     router.replace(`/viajes/${tripIdOf(result.data)}`);
   };

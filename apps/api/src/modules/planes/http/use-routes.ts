@@ -3,7 +3,12 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import { requireAuth, verify } from "../../../platform/auth-middleware.js";
 import type { AuthProvider } from "../../identidad/index.js";
 import { currentProfile, requireProfile, type EnsureProfileDeps } from "../../perfil/index.js";
-import { addStopToMyDay, useOptions, usePlan, type UsePlanDeps } from "../application/use-plan.js";
+import {
+  addStopToMyDay,
+  useOptions,
+  usePlanOnce,
+  type UsePlanDeps,
+} from "../application/use-plan.js";
 
 export type PlanesUseRoutesDeps = UsePlanDeps & {
   auth: AuthProvider;
@@ -28,7 +33,9 @@ export function registerPlanesUseRoutes(app: OpenAPIHono, deps: PlanesUseRoutesD
 
   app.openapi(usePlanRoute, async (c) => {
     const { planId } = c.req.valid("param");
-    return c.json(await usePlan(deps, currentProfile(c).id, planId, c.req.valid("json")), 201);
+    const key = c.req.valid("header")["idempotency-key"];
+    const input = c.req.valid("json");
+    return c.json(await usePlanOnce(deps, currentProfile(c).id, planId, input, key), 201);
   });
 
   app.openapi(addStopToMyDayRoute, async (c) => {

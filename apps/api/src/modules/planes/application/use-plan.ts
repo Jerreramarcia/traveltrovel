@@ -17,7 +17,11 @@ export type UsePlanDeps = {
   tripUse: TripTarget;
   /** Para lo que falla después de guardar las paradas y no debe romper la petición. */
   errorReporter: { capture(error: unknown): void };
+  now(): Date;
 };
+
+/** Lo que dura una `Idempotency-Key`. */
+const KEY_TTL_MS = 24 * 60 * 60 * 1000;
 
 const NOTES_MAX = 1000;
 const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
@@ -138,6 +142,43 @@ export async function usePlan(
     deps.errorReporter.capture(error);
   }
   return { tripId };
+}
+
+/**
+ * `usePlan` con la `Idempotency-Key` de la petición: la misma clave de la misma persona, durante
+ * 24 h, devuelve la primera respuesta sin crear nada. Sin clave, como siempre.
+ */
+export async function usePlanOnce(
+  deps: UsePlanDeps,
+  profileId: string,
+  planId: string,
+  input: UsePlanInput,
+  key: string | undefined,
+): Promise<{ tripId: string }> {
+  if (key === undefined) return usePlan(deps, profileId, planId, input);
+  const now = deps.now();
+  const expiredBefore = new Date(now.getTime() - KEY_TTL_MS);
+  const claim = await deps.plans.claimUseRequest(profileId, key, now, expiredBefore);
+  if (claim.state === "done") return claim.response;
+  if (claim.state === "pending") {
+    throw new DomainError("ID_CONFLICT", "Esa petición aún se está atendiendo", 409);
+  }
+  let result: { tripId: string };
+  try {
+    result = await usePlan(deps, profileId, planId, input);
+  } catch (error) {
+    await deps.plans.releaseUseRequest(profileId, key).catch((e: unknown) => {
+      deps.errorReporter.capture(e);
+    });
+    throw error;
+  }
+  // Las paradas ya están guardadas: si no se puede apuntar la respuesta, se avisa y se devuelve.
+  try {
+    await deps.plans.saveUseResponse(profileId, key, result);
+  } catch (error) {
+    deps.errorReporter.capture(error);
+  }
+  return result;
 }
 
 /** Copia una parada del plan al final de un día de un viaje mío («Añadir a mi día»). No cuenta como uso. */

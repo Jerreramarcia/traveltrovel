@@ -125,7 +125,14 @@ function Diary({
             onChange={setFilter}
           />
         </ScrollView>
-        {failed ? <QueryErrorCard message={t("medios.diary.error")} onRetry={onRetry} /> : null}
+        {/* Con algo ya en pantalla es un aviso de que puede estar viejo (sin red ya lo dice el
+            de arriba); sin nada, que no se pudo cargar. */}
+        {failed && (entries === undefined || online) ? (
+          <QueryErrorCard
+            message={t(entries === undefined ? "medios.diary.error" : "medios.diary.stale")}
+            onRetry={onRetry}
+          />
+        ) : null}
         {entries !== undefined && shown.length === 0 ? (
           <NativeText style={styles.empty}>{t("medios.diary.empty")}</NativeText>
         ) : null}

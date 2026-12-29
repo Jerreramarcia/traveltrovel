@@ -19,11 +19,15 @@ export function DayTabs({
   selected,
   onSelect,
   variant = "days",
+  disabled = false,
+  hint,
 }: {
   dayCount: number;
   selected: number;
   onSelect: (day: number) => void;
   variant?: "days" | "pills";
+  disabled?: boolean;
+  hint?: string;
 }) {
   const { t } = useTranslation();
   const items = Array.from({ length: dayCount }, (_, index) => index + 1).map((day) => ({
@@ -40,6 +44,8 @@ export function DayTabs({
         items={items}
         value={String(selected)}
         variant={variant}
+        disabled={disabled}
+        {...(hint === undefined ? {} : { hint })}
         onChange={(value) => {
           onSelect(Number(value));
         }}

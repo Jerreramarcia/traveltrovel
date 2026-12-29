@@ -1,5 +1,5 @@
 import { Button, colors, Icon, iconSize, radius, spacing, typography } from "@app/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
@@ -8,7 +8,7 @@ import { useSession } from "../identidad";
 import { NeedsNetwork, OfflineBanner, useIsOnline } from "../sinconexion";
 import { StateScreen } from "../sistema";
 import { addDays } from "@app/shared";
-import { DateField, shortDate } from "../viajes";
+import { DateField, shortDate, uuidv7 } from "../viajes";
 import { postUsePlan, type PlanDetail, type UseOption } from "./api";
 import { useUseOptions } from "./hooks";
 import { FilterChip, PlanThumb } from "./parts";
@@ -58,6 +58,9 @@ function Choose({
   const [pickedDay, setPickedDay] = useState<number | null>(null);
   const [arrival, setArrival] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // El intento en curso: mientras no haya respuesta, repetir lo mismo lleva la misma clave y el
+  // servidor no lo hace dos veces.
+  const attempt = useRef<{ signature: string; key: string } | null>(null);
 
   // Sin elegir, el primer viaje donde cabe y es del mismo destino; si no hay, uno nuevo.
   const suggested = trips.find((trip) => trip.startDays.length > 0 && !trip.destinationMismatch);
@@ -73,11 +76,20 @@ function Choose({
         : (trip.startDays[0] ?? 1);
 
   const { sending, run } = useSendToTrip(
-    async () =>
-      await postUsePlan(plan.id, {
+    async () => {
+      const input = {
         trip: trip === undefined ? { arrivalDate: arrival } : { tripId: trip.tripId },
         startDay,
-      }),
+      };
+      const signature = JSON.stringify(input);
+      if (attempt.current?.signature !== signature) attempt.current = { signature, key: uuidv7() };
+      const result = await postUsePlan(plan.id, input, attempt.current.key);
+      // Sin respuesta, con un fallo del servidor o aún en marcha (409) puede haberse hecho.
+      const unknown =
+        !result.ok && (result.status === 0 || result.status >= 500 || result.status === 409);
+      if (!unknown) attempt.current = null;
+      return result;
+    },
     ({ status, code }) => {
       if (code === "PLAN_DOES_NOT_FIT") {
         setError(t("planes.use.doesNotFit"));

@@ -183,6 +183,21 @@ export const planUses = planes.table(
 );
 
 /**
+ * Las `Idempotency-Key` de «usar un plan»: repetir una en 24 h devuelve la misma respuesta.
+ * `response` es null mientras la petición que la reservó sigue en marcha.
+ */
+export const useRequests = planes.table(
+  "use_requests",
+  {
+    profileId: uuid("profile_id").notNull(),
+    key: uuid("key").notNull(),
+    response: jsonb("response").$type<{ tripId: string }>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.profileId, t.key] })],
+);
+
+/**
  * Índice de búsqueda de los planes publicados (lo rellena la aprobación). `document` lleva la
  * configuración `es_unaccent`: título y ciudad con peso A, resumen B y nombres de las paradas C.
  * `city_norm` es la ciudad sin tildes ni mayúsculas, con índice de trigramas.

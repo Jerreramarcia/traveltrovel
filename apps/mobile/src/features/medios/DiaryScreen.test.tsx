@@ -163,15 +163,18 @@ describe("diary with a later page that fails", () => {
     };
   }
 
-  it("says so and retries", async () => {
+  it("with entries already on screen, the failure is one banner over the list; it retries", async () => {
     const mend = serveBroken();
     await renderApp(<DiaryScreen tripId={TRIP_ID} />);
-    expect(await screen.findByText("No pudimos cargar el diario.")).toBeTruthy();
+    const stale = "No hemos podido actualizar el diario; puede faltar algo.";
+    expect(await screen.findByText(stale)).toBeTruthy();
+    expect(screen.getAllByText(stale)).toHaveLength(1);
+    expect(screen.queryByText("No pudimos cargar el diario.")).toBeNull();
     expect(screen.getByText("Tú · 16:02")).toBeTruthy();
     mend();
     await fireEvent.press(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Ana · 11:40")).toBeTruthy();
-    expect(screen.queryByText("No pudimos cargar el diario.")).toBeNull();
+    expect(screen.queryByText(stale)).toBeNull();
   });
 
   it("the row does not show a partial count", async () => {

@@ -80,15 +80,24 @@ export function RejectedScreen({ plan }: { plan: MyPlan }) {
                 ))}
                 {item.mediaIds === undefined ? null : (
                   <View style={styles.photos}>
-                    {item.mediaIds.map((mediaId, index) => (
-                      <PlanImage
-                        key={mediaId}
-                        planId={plan.id}
-                        mediaId={mediaId}
-                        size={THUMB}
-                        label={t("planes.mine.photo", { number: index + 1 })}
-                      />
-                    ))}
+                    {item.mediaIds.map((mediaId, index) => {
+                      const stopId = item.media?.find((m) => m.mediaId === mediaId)?.stopId;
+                      const name = stops.find((stop) => stop.id === stopId)?.name;
+                      const photo = t("planes.mine.photo", { number: index + 1 });
+                      return (
+                        <View key={mediaId} style={styles.photo}>
+                          <PlanImage
+                            planId={plan.id}
+                            mediaId={mediaId}
+                            size={THUMB}
+                            label={name === undefined ? photo : `${photo}, ${name}`}
+                          />
+                          {name === undefined ? null : (
+                            <NativeText style={styles.stop}>{name}</NativeText>
+                          )}
+                        </View>
+                      );
+                    })}
                   </View>
                 )}
               </View>
@@ -141,5 +150,6 @@ const styles = StyleSheet.create({
   strong: { ...typography.label, color: colors.text },
   stop: { ...typography.caption, color: colors.textSecondary },
   photos: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs2 },
+  photo: { flexDirection: "row", alignItems: "center", gap: spacing.xs2 },
   after: { ...typography.bodySmall, color: colors.textBody },
 });

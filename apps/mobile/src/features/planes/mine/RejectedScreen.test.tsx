@@ -3,7 +3,7 @@ import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../../lib/testing";
 import { draftFixture, PLAN } from "../publish/testing";
-import { renderApp } from "../testing";
+import { mediaId, renderApp, stopId } from "../testing";
 import { PlanStatusScreen } from "./PlanStatusScreen";
 import { published, rejected, serveMine } from "./testing";
 
@@ -53,6 +53,36 @@ describe("Plan rechazado", () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith("/mis-planes/normas");
     await press("Corregir y reenviar");
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/mis-planes/${PLAN}/corregir`);
+  });
+
+  it("says which stop each marked photo belongs to", async () => {
+    const base = rejected();
+    installFakeApi({
+      ...serveMine(
+        rejected({
+          rejection: {
+            reasons: [
+              {
+                reason: "photos_not_own",
+                mediaIds: [mediaId(3), mediaId(4)],
+                media: [
+                  { mediaId: mediaId(3), stopId: stopId(1) },
+                  { mediaId: mediaId(4), stopId: null },
+                ],
+              },
+            ],
+            note: base.rejection?.note ?? null,
+            at: "2026-11-03T12:00:00.000Z",
+          },
+        }),
+      ),
+      ...draft(),
+    });
+    await renderApp(<PlanStatusScreen planId={PLAN} />, { signedIn: true });
+    expect(await screen.findByText("Desayuno en Nishiki")).toBeTruthy();
+    expect(screen.getAllByText("Desayuno en Nishiki")).toHaveLength(1);
+    expect(screen.getByLabelText("Foto 1, Desayuno en Nishiki")).toBeTruthy();
+    expect(screen.getByLabelText("Foto 2")).toBeTruthy();
   });
 
   it("deletes a plan that was never published and goes back to the list", async () => {
