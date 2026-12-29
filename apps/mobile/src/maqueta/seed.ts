@@ -11,7 +11,8 @@ import { addDays, fixtureSession, todayIn, TRIP_IDS } from "./fixtures";
  * `?terminos=pendientes` (con la marca de términos de Google sin aceptar), `?viajes=no` (sin
  * viajes, para ver el estado vacío), `?error=servidor` (el viaje falla con un 500), `?error=red`
  * (la API no responde: sin conexión), `?ubicacion=denegada` (permiso de ubicación negado) y
- * `?red=no` (el móvil sin red: la app enseña lo guardado con el aviso de sin conexión).
+ * `?red=no` (el móvil sin red: la app enseña lo guardado con el aviso de sin conexión) y
+ * `?revisor=si` (la cuenta es revisora: «Revisar planes» en Perfil).
  */
 export function maquetaOptions(): {
   sesion: boolean;
@@ -20,6 +21,7 @@ export function maquetaOptions(): {
   error: "servidor" | "red" | null;
   ubicacionDenegada: boolean;
   sinRed: boolean;
+  revisor: boolean;
 } {
   const { location } = globalThis as { location?: { search: string } };
   const query = new URLSearchParams(Platform.OS === "web" ? (location?.search ?? "") : "");
@@ -32,6 +34,7 @@ export function maquetaOptions(): {
     ),
     ubicacionDenegada: query.get("ubicacion") === "denegada",
     sinRed: query.get("red") === "no",
+    revisor: query.get("revisor") === "si",
   };
 }
 

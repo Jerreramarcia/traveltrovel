@@ -18,7 +18,8 @@ import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "rea
 import { useGoBack } from "../../navigation/useGoBack";
 import { MediaCarousel, MediaTile } from "../medios";
 import type { PlanDay, PlanDetail, PlanStop } from "./api";
-import { Avatar, StatTile, useAccountAction } from "./planParts";
+import { Avatar, ExcursionBox, Fact, Include, StatTile, useAccountAction } from "./planParts";
+import { FeatureAction } from "./review/FeatureAction";
 import { useSavedThumb } from "./offline";
 import { mediaItem, orderedMedia, planPriceLevel } from "./planMedia";
 import { useIsGuest } from "./useIsGuest";
@@ -135,6 +136,7 @@ function Plan({ plan }: { plan: PlanDetail }) {
               <NativeText style={styles.authorBy}>{byline}</NativeText>
             </View>
           </View>
+          {plan.hiddenByAuthor ? null : <FeatureAction planId={plan.id} featured={plan.featured} />}
           <View style={styles.stats}>
             <StatTile
               value={t("planes.plan.days", { count: plan.days })}
@@ -272,25 +274,6 @@ function Plan({ plan }: { plan: PlanDetail }) {
   );
 }
 
-function Include({ text }: { text: string }) {
-  return (
-    <View style={styles.include}>
-      <Icon name="check" size={iconSize.text} color={colors.accent} />
-      <NativeText style={styles.includeText}>{text}</NativeText>
-    </View>
-  );
-}
-
-function Fact({ label, text }: { label: string; text: string }) {
-  if (text === "") return null;
-  return (
-    <View style={styles.fact}>
-      <NativeText style={styles.factLabel}>{label}</NativeText>
-      <NativeText style={styles.factText}>{text}</NativeText>
-    </View>
-  );
-}
-
 function DayBlock({ plan, day }: { plan: PlanDetail; day: PlanDay }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -299,20 +282,7 @@ function DayBlock({ plan, day }: { plan: PlanDetail; day: PlanDay }) {
       <NativeText style={styles.dayTitle}>
         {t("planes.plan.day", { day: day.day, title: day.title })}
       </NativeText>
-      {day.excursion === null ? null : (
-        <View style={styles.excursion}>
-          <NativeText style={styles.excursionTitle}>
-            {t("planes.plan.excursion", { destination: day.excursion.destination })}
-          </NativeText>
-          <NativeText style={styles.excursionDetail}>
-            {t("planes.plan.excursionDetail", {
-              minutes: day.excursion.minutesOneWay,
-              mode: t(`planes.plan.excursionModes.${day.excursion.mode}`),
-            })}
-          </NativeText>
-          <NativeText style={styles.excursionWhy}>{day.excursion.why}</NativeText>
-        </View>
-      )}
+      {day.excursion === null ? null : <ExcursionBox excursion={day.excursion} />}
       {day.stops.map((stop) => (
         <StopRow
           key={stop.id}
@@ -396,27 +366,8 @@ const styles = StyleSheet.create({
   },
   moreText: { ...typography.bodyStrong, color: colors.white },
   includes: { gap: spacing.xs2 },
-  include: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
-  includeText: { ...typography.secondary, color: colors.text, flex: 1 },
-  fact: {
-    backgroundColor: colors.white,
-    borderRadius: radius.sm,
-    padding: spacing.md,
-    gap: spacing.xxs,
-  },
-  factLabel: { ...typography.labelSmall, color: colors.accent },
-  factText: { ...typography.secondary, color: colors.textBody },
   day: { gap: spacing.xs2 },
   dayTitle: { ...typography.monthTitle, color: colors.text, marginTop: spacing.xs },
-  excursion: {
-    backgroundColor: colors.accentLight,
-    borderRadius: radius.sm,
-    padding: spacing.md,
-    gap: spacing.xxs,
-  },
-  excursionTitle: { ...typography.label, color: colors.accentDark },
-  excursionDetail: { ...typography.captionSmall, color: colors.accentDark },
-  excursionWhy: { ...typography.caption, color: colors.textBody },
   stop: {
     flexDirection: "row",
     alignItems: "center",

@@ -9946,8 +9946,42 @@ export interface components {
         ReviewQueue: {
             plans: components["schemas"]["MyPlan"][];
         };
-        ReviewPlan: components["schemas"]["Plan"] & {
+        ReviewPlan: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            city: string;
+            country: string;
+            days: number;
+            stops: number;
+            categories: components["schemas"]["PlanCategory"][];
+            author: {
+                /** @enum {string} */
+                kind: "app" | "profile";
+                name: string;
+            };
+            uses: number;
+            cover: components["schemas"]["PlanCover"];
+            featured: boolean;
+            version: number;
+            summary: string;
+            forWhom: string;
+            pace: components["schemas"]["PlanPace"];
+            bestTime: string;
+            budgetPerDayEur: number | null;
+            tips: string[];
+            /** Format: date */
+            checkedOn: string | null;
+            timeZone: string;
+            itinerary: components["schemas"]["PlanDay"][];
+            hiddenByAuthor: boolean;
+            saved: boolean;
+            media: components["schemas"]["ReviewPlanMedia"][];
             selection: components["schemas"]["DraftSelection"][];
+        };
+        ReviewPlanMedia: components["schemas"]["PlanMedia"] & {
+            /** @enum {string} */
+            people: "none" | "blurred" | "permission";
         };
         RejectInput: {
             reasons: {

@@ -898,4 +898,38 @@ describe("maqueta", () => {
     expect((await call(fetch, "DELETE", `/v1/mis-planes/${rejected}`)).status).toBe(204);
     expect((await list()).some((plan) => plan.id === rejected)).toBe(false);
   });
+
+  it("revisión: 404 sin `?revisor=si`; con él, la cola, la ficha marcada y las decisiones", async () => {
+    const plain = createMaquetaServer(new Date());
+    expect((await plain(new Request(`${BASE}/v1/revision/planes`))).status).toBe(404);
+
+    const server = createMaquetaServer(new Date(), { revisor: true });
+    const ask = async (method: string, path: string, body?: unknown) =>
+      await server(
+        new Request(`${BASE}${path}`, {
+          method,
+          ...(body === undefined
+            ? {}
+            : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+        }),
+      );
+    const queue = contract("ReviewQueue") as z.ZodType<{ plans: { id: string }[] }>;
+    const list = async () =>
+      queue.parse(await (await ask("GET", "/v1/revision/planes")).json()).plans;
+    const [first] = await list();
+    const id = first?.id ?? "";
+    const plan = (contract("ReviewPlan") as z.ZodType<{ media: { people: string }[] }>).parse(
+      await (await ask("GET", `/v1/revision/planes/${id}`)).json(),
+    );
+    expect(plan.media.map((media) => media.people)).toEqual(
+      expect.arrayContaining(["permission", "blurred"]),
+    );
+    expect((await ask("POST", `/v1/revision/planes/${id}/aprobar`)).status).toBe(200);
+    expect(await list()).toEqual([]);
+    expect((await ask("GET", `/v1/revision/planes/${id}`)).status).toBe(404);
+    expect((await ask("POST", `/v1/revision/planes/${id}/rechazar`)).status).toBe(409);
+    expect(
+      (await ask("POST", `/v1/revision/planes/${id}/destacar`, { featured: true })).status,
+    ).toBe(200);
+  });
 });

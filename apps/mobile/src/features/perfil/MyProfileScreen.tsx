@@ -17,18 +17,19 @@ import { WithProfile } from "./ui";
 
 /**
  * Pestaña Perfil con sesión. El panel del creador, los planes comprados y las listas de planes,
- * viajes y guardados llegan en otras fases.
+ * viajes y guardados llegan en otras fases. `onReview` llega solo a las cuentas revisoras, desde la
+ * ruta: `perfil` no importa `planes`.
  */
-export function MyProfileScreen() {
+export function MyProfileScreen({ onReview }: { onReview?: () => void }) {
   const { t } = useTranslation();
   return (
     <WithProfile title={t("profile.title")} back={false}>
-      {(profile) => <Content profile={profile} />}
+      {(profile) => <Content profile={profile} onReview={onReview} />}
     </WithProfile>
   );
 }
 
-function Content({ profile }: { profile: Profile }) {
+function Content({ profile, onReview }: { profile: Profile; onReview: (() => void) | undefined }) {
   const { t } = useTranslation();
   const router = useRouter();
   const clearance = useTabBarClearance();
@@ -96,6 +97,14 @@ function Content({ profile }: { profile: Profile }) {
               router.push("/mis-planes");
             }}
           />
+          {onReview === undefined ? null : (
+            <ListRow
+              label={t("profile.review")}
+              icon="check"
+              trailing="chevron"
+              onPress={onReview}
+            />
+          )}
         </ListSection>
       </View>
     </ScrollView>

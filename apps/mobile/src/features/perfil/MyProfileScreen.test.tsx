@@ -46,6 +46,17 @@ describe("MyProfileScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/mis-planes");
   });
 
+  it("«Revisar planes» solo sale si la ruta da a dónde ir", async () => {
+    const first = await renderApp(<MyProfileScreen />);
+    await screen.findByText("Juanma");
+    expect(screen.queryByRole("button", { name: "Revisar planes" })).toBeNull();
+    await first.unmount();
+    const onReview = jest.fn();
+    await renderApp(<MyProfileScreen onReview={onReview} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Revisar planes" }));
+    expect(onReview).toHaveBeenCalled();
+  });
+
   it("deja libre abajo el hueco de la barra flotante", async () => {
     await renderApp(
       <TabBarClearanceProvider value={tabBarClearance(34)}>

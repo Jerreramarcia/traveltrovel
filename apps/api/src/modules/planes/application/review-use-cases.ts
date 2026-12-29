@@ -1,7 +1,6 @@
-import type { MyPlan, Plan as PlanView, RejectInput } from "@app/contracts";
+import type { MyPlan, RejectInput, ReviewPlan } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { EventBus } from "../../../platform/events.js";
-import type { Draft } from "../domain/draft.js";
 import type { Plan, PlanVersion } from "../domain/plan.js";
 import type { PlanApproved, PlanRejected, PlanReview } from "../domain/review.js";
 import { myPlanOf, type DraftDeps } from "./draft-use-cases.js";
@@ -44,7 +43,7 @@ export async function getForReview(
   deps: ReviewDeps,
   profileId: string,
   planId: string,
-): Promise<PlanView & { selection: Draft["selection"] }> {
+): Promise<ReviewPlan> {
   await requireReviewer(deps, profileId);
   const plan = await deps.plans.findById(planId);
   if (!plan) throw notFound();
@@ -56,7 +55,12 @@ export async function getForReview(
     hiddenByAuthor: false,
     saved: false,
   });
-  return { ...view, selection: draft?.selection ?? [] };
+  const people = new Map(media.map((m) => [m.id, m.people]));
+  return {
+    ...view,
+    media: view.media.map((m) => ({ ...m, people: people.get(m.id) ?? "none" })),
+    selection: draft?.selection ?? [],
+  };
 }
 
 const reviewOf = (

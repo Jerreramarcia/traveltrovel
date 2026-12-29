@@ -322,9 +322,18 @@ export type SubmitPlanInput = z.infer<typeof SubmitPlanInputSchema>;
 
 export const ReviewQueueSchema = z.object({ plans: z.array(MyPlanSchema) }).openapi("ReviewQueue");
 
-export const ReviewPlanSchema = PlanSchema.extend({
-  selection: z.array(DraftSelectionSchema),
-}).openapi("ReviewPlan");
+// Sin `media` de partida: si no, el tipo generado cruza las dos listas y pierde `people`.
+export const ReviewPlanSchema = PlanSchema.omit({ media: true })
+  .extend({
+    // Con cómo quedan las personas de cada foto: el revisor ve «con permiso» o «difuminada».
+    media: z.array(
+      PlanMediaSchema.extend({ people: z.enum(PEOPLE_MODES) }).openapi("ReviewPlanMedia"),
+    ),
+    selection: z.array(DraftSelectionSchema),
+  })
+  .openapi("ReviewPlan");
+
+export type ReviewPlan = z.infer<typeof ReviewPlanSchema>;
 
 export const RejectInputSchema = z
   .object({

@@ -112,7 +112,7 @@ function daysBetween(start: string, end: string): number {
 
 export function createMaquetaServer(
   now: Date = new Date(),
-  options: { sinViajes?: boolean; errorServidor?: boolean } = {},
+  options: { sinViajes?: boolean; errorServidor?: boolean; revisor?: boolean } = {},
 ): MaquetaServer {
   const trips = new Map<string, Trip>(
     (options.sinViajes === true ? [] : fixtureTrips(now)).map((trip) => [trip.id, trip]),
@@ -531,6 +531,7 @@ export function createMaquetaServer(
     fail: errorResponse,
     newId,
     trips: () => [...trips.values()],
+    reviewer: options.revisor === true,
   });
   registerUsePlan({
     route,

@@ -1,13 +1,4 @@
-import {
-  Button,
-  colors,
-  Icon,
-  type IconName,
-  iconSize,
-  radius,
-  spacing,
-  typography,
-} from "@app/ui";
+import { Button, colors, Icon, iconSize, radius, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
@@ -15,22 +6,12 @@ import { useGoBack } from "../../../navigation/useGoBack";
 import { AuthScreen, TextAction } from "../../../ui";
 import { OfflineBanner } from "../../sinconexion";
 import type { MyPlan } from "../publish/api";
+import { REASON_ICONS } from "../reasons";
 import { useDraft } from "../publish/hooks";
 import { DeletePlan } from "./DeletePlan";
 import { PlanImage, PlanRow } from "./parts";
 import { dayOf } from "./state";
 import { VisibilityAction } from "./VisibilityAction";
-
-type Reason = NonNullable<MyPlan["rejection"]>["reasons"][number];
-
-const ICONS: Record<Reason["reason"], IconName> = {
-  missing_prices: "euro",
-  photos_not_own: "image",
-  personal_data: "shield",
-  copied_content: "copy",
-  offensive: "alert-triangle",
-  other: "help",
-};
 
 /** «Plan rechazado» (boceto PlanRechazado): lo que marcó la revisión, con sus paradas y fotos. */
 export function RejectedScreen({ plan }: { plan: MyPlan }) {
@@ -87,7 +68,7 @@ export function RejectedScreen({ plan }: { plan: MyPlan }) {
               : t(`planes.mine.reasons.${item.reason}.body`);
           return (
             <View key={position} style={styles.reason}>
-              <Icon name={ICONS[item.reason]} size={iconSize.action} color={colors.accent} />
+              <Icon name={REASON_ICONS[item.reason]} size={iconSize.action} color={colors.accent} />
               <View style={styles.texts}>
                 <NativeText style={styles.text}>
                   <NativeText style={styles.strong}>{title}</NativeText> {body}

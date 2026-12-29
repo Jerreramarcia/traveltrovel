@@ -4,7 +4,7 @@ import type { Trip } from "./types";
 
 // «Mis planes» de la maqueta: un borrador sembrado desde el viaje de Kioto (con el itinerario del
 // plan de partida de Kioto), en memoria. Sirve para el asistente de publicar; no mira roles ni
-// comprueba lo que falta al enviar.
+// comprueba lo que falta al enviar. Con `reviewer`, la revisión: la cola son los enviados.
 
 type Handler = (context: {
   params: Record<string, string>;
@@ -18,6 +18,8 @@ export type PublicarDeps = {
   fail: (status: number, code: string) => Response;
   newId: () => string;
   trips: () => Trip[];
+  /** La cuenta es revisora (`?revisor=si`); sin ella, la revisión responde 404. */
+  reviewer: boolean;
 };
 
 export const MAQUETA_DRAFT_ID = "f6e00000-0000-4000-8000-000000000001";
@@ -60,7 +62,7 @@ type Record_ = {
   rejection?: unknown;
 };
 
-export function registerPublicar({ route, reply, fail, newId, trips }: PublicarDeps) {
+export function registerPublicar({ route, reply, fail, newId, trips, reviewer }: PublicarDeps) {
   const base = fixturePlans()[1] as Plan;
   const makeDraft = (planId: string, step: number, title: string): Draft => ({
     planId,
@@ -224,4 +226,105 @@ export function registerPublicar({ route, reply, fail, newId, trips }: PublicarD
       return reply(200, myPlan(found));
     }),
   );
+
+  registerRevision();
+
+  function registerRevision() {
+    const asReviewer = (handler: Handler): Handler => {
+      return (context) => (reviewer ? handler(context) : fail(404, "NOT_FOUND"));
+    };
+    // La ficha de un enviado: su borrador, con dos fotos en la primera parada (una con permiso y
+    // otra difuminada) y una en la segunda. Sin imágenes: la app pinta el degradado.
+    const reviewPlan = (found: Record_) => {
+      const { draft } = found;
+      const [first, second] = draft.itinerary.flatMap((day) => day.stops);
+      const media = [
+        { stop: first, people: "permission", position: 0 },
+        { stop: first, people: "blurred", position: 1 },
+        { stop: second, people: "none", position: 0 },
+      ].map(({ stop, people, position }, index) => ({
+        id: photoId(index + 1),
+        kind: "photo",
+        stopId: stop?.id ?? null,
+        width: 1600,
+        height: 1200,
+        durationSeconds: null,
+        position,
+        people,
+      }));
+      const { title, summary, categories, forWhom, pace, bestTime, budgetPerDayEur, tips } =
+        draft.details;
+      return {
+        id: draft.planId,
+        title,
+        city: base.city,
+        country: base.country,
+        days: draft.itinerary.length,
+        stops: draft.itinerary.reduce((sum, day) => sum + day.stops.length, 0),
+        categories,
+        author: { kind: "profile", name: "Marta R." },
+        uses: 0,
+        cover: null,
+        featured: false,
+        version: draft.version,
+        summary,
+        forWhom,
+        pace,
+        bestTime,
+        budgetPerDayEur,
+        tips,
+        checkedOn: base.checkedOn,
+        timeZone: base.timeZone,
+        itinerary: draft.itinerary.map((day) => ({
+          ...day,
+          stops: day.stops.map((stop) => ({ ...stop, sources: undefined })),
+        })),
+        media,
+        hiddenByAuthor: false,
+        saved: false,
+        selection: [],
+      };
+    };
+    const waiting = (planId: string | undefined, then: (found: Record_) => Response) =>
+      withPlan(planId, (found) =>
+        found.status === "in_review" ? then(found) : fail(409, "ID_CONFLICT"),
+      );
+
+    route(
+      "GET /v1/revision/planes",
+      asReviewer(() =>
+        reply(200, {
+          plans: [...records.values()].filter((one) => one.status === "in_review").map(myPlan),
+        }),
+      ),
+    );
+    route(
+      "GET /v1/revision/planes/:planId",
+      asReviewer(({ params }) =>
+        withPlan(params["planId"], (found) =>
+          found.status === "in_review" ? reply(200, reviewPlan(found)) : fail(404, "NOT_FOUND"),
+        ),
+      ),
+    );
+    route(
+      "POST /v1/revision/planes/:planId/aprobar",
+      asReviewer(({ params }) =>
+        waiting(params["planId"], () => setStatus(params["planId"], "published")),
+      ),
+    );
+    route(
+      "POST /v1/revision/planes/:planId/rechazar",
+      asReviewer(({ params, body }) =>
+        waiting(params["planId"], (found) => {
+          found.rejection = { ...body, at: new Date().toISOString() };
+          return setStatus(params["planId"], "rejected");
+        }),
+      ),
+    );
+    // Destacar no cambia nada más que se vea aquí: la ficha pública sale de los planes de partida.
+    route(
+      "POST /v1/revision/planes/:planId/destacar",
+      asReviewer(({ params }) => withPlan(params["planId"], (found) => reply(200, myPlan(found)))),
+    );
+  }
 }

@@ -143,6 +143,7 @@ export function mediaItem(
   media: PlanMedia,
   size: "thumb" | "full",
   saved: string | null = null,
+  headers?: Record<string, string>,
 ): MediaItem {
   const variant = media.kind === "video" ? "portada" : size === "thumb" ? "miniatura" : "imagen";
   return {
@@ -150,21 +151,32 @@ export function mediaItem(
     kind: media.kind,
     source: {
       uri: size === "thumb" && saved !== null ? saved : planMediaUri(planId, media.id, variant),
+      ...(headers === undefined ? {} : { headers }),
     },
     durationSeconds: media.durationSeconds,
   };
 }
 
 /** El medio para el visor: foto a pantalla completa, o vídeo con su portada. */
-export function viewerMedia(planId: string, media: PlanMedia): ViewerMedia {
+export function viewerMedia(
+  planId: string,
+  media: PlanMedia,
+  headers?: Record<string, string>,
+): ViewerMedia {
+  const auth = headers === undefined ? {} : { headers };
+  const source = (variant: "imagen" | "portada") => ({
+    uri: planMediaUri(planId, media.id, variant),
+    ...auth,
+  });
   return {
-    ...mediaItem(planId, media, "full"),
-    image: media.kind === "photo" ? { uri: planMediaUri(planId, media.id, "imagen") } : null,
+    ...mediaItem(planId, media, "full", null, headers),
+    image: media.kind === "photo" ? source("imagen") : null,
     ...(media.kind === "video"
       ? {
           video: {
             uri: planMediaUri(planId, media.id, "video"),
-            poster: { uri: planMediaUri(planId, media.id, "portada") },
+            ...auth,
+            poster: source("portada"),
           },
         }
       : {}),

@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
 import { resetDisk, setNetwork } from "../../lib/offlineTesting";
@@ -33,6 +33,35 @@ function serve(plan = planDetailFixture()) {
 }
 
 describe("PlanScreen", () => {
+  it("quien revisa puede destacar un plan publicado y quitarlo de destacados", async () => {
+    let featured = false;
+    const calls = installFakeApi({
+      [`GET /v1/planes/${planId(1)}`]: () => reply(200, planDetailFixture({ featured })),
+      "GET /v1/revision/planes": () => reply(200, { plans: [] }),
+      [`POST /v1/revision/planes/${planId(1)}/destacar`]: () => {
+        featured = !featured;
+        return reply(200, {});
+      },
+    });
+    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Destacar" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Quitar de destacados" }));
+    expect(await screen.findByRole("button", { name: "Destacar" })).toBeTruthy();
+    expect(calls.filter((call) => call.key.endsWith("/destacar")).map((call) => call.body)).toEqual(
+      [{ featured: true }, { featured: false }],
+    );
+  });
+
+  it("a quien no revisa no le ofrece destacar", async () => {
+    const calls = serve();
+    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await screen.findByText("Lisboa a pie, 1 día");
+    await waitFor(() => {
+      expect(calls.some((call) => call.key === "GET /v1/revision/planes")).toBe(true);
+    });
+    expect(screen.queryByRole("button", { name: "Destacar" })).toBeNull();
+  });
+
   it("paints the title, author, days, stops, price level and pace, and the texts of the plan", async () => {
     serve();
     await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });

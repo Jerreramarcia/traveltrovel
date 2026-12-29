@@ -1,9 +1,10 @@
-import { colors, radius, spacing, typography } from "@app/ui";
+import { colors, Icon, iconSize, radius, spacing, typography } from "@app/ui";
 import { type Href, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { useIsGuest } from "./useIsGuest";
 import type { NeedAccountAction } from "./NeedAccountScreen";
+import type { PlanDay } from "./api";
 
 const AVATAR = 40;
 
@@ -30,6 +31,46 @@ export function StatTile({ value, label }: { value: string; label: string }) {
   );
 }
 
+/** Una línea con su marca: lo que incluye el plan y sus consejos. */
+export function Include({ text }: { text: string }) {
+  return (
+    <View style={styles.include}>
+      <Icon name="check" size={iconSize.text} color={colors.accent} />
+      <NativeText style={styles.includeText}>{text}</NativeText>
+    </View>
+  );
+}
+
+/** «Para quién es», «Mejor época»…: no se pinta si está vacío. */
+export function Fact({ label, text }: { label: string; text: string }) {
+  if (text === "") return null;
+  return (
+    <View style={styles.fact}>
+      <NativeText style={styles.factLabel}>{label}</NativeText>
+      <NativeText style={styles.factText}>{text}</NativeText>
+    </View>
+  );
+}
+
+/** La excursión de un día: a dónde, cuánto se tarda y por qué. */
+export function ExcursionBox({ excursion }: { excursion: NonNullable<PlanDay["excursion"]> }) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.excursion}>
+      <NativeText style={styles.excursionTitle}>
+        {t("planes.plan.excursion", { destination: excursion.destination })}
+      </NativeText>
+      <NativeText style={styles.excursionDetail}>
+        {t("planes.plan.excursionDetail", {
+          minutes: excursion.minutesOneWay,
+          mode: t(`planes.plan.excursionModes.${excursion.mode}`),
+        })}
+      </NativeText>
+      <NativeText style={styles.excursionWhy}>{excursion.why}</NativeText>
+    </View>
+  );
+}
+
 /**
  * Dirección de «Crea tu cuenta para…» con el plan que se miraba, lo que se quería hacer y, si era
  * de una parada (guardar el lugar, añadirla al día), cuál.
@@ -51,6 +92,25 @@ export function useAccountAction(planId: string) {
 }
 
 const styles = StyleSheet.create({
+  include: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
+  includeText: { ...typography.secondary, color: colors.text, flex: 1 },
+  fact: {
+    backgroundColor: colors.white,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+    gap: spacing.xxs,
+  },
+  factLabel: { ...typography.labelSmall, color: colors.accent },
+  factText: { ...typography.secondary, color: colors.textBody },
+  excursion: {
+    backgroundColor: colors.accentLight,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+    gap: spacing.xxs,
+  },
+  excursionTitle: { ...typography.label, color: colors.accentDark },
+  excursionDetail: { ...typography.captionSmall, color: colors.accentDark },
+  excursionWhy: { ...typography.caption, color: colors.textBody },
   avatar: { backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
   initial: { ...typography.avatarInitialSmall, fontSize: 18, lineHeight: 22, color: colors.white },
   initialSmall: { fontSize: 13, lineHeight: 17 },

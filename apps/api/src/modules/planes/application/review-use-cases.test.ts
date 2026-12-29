@@ -84,6 +84,33 @@ describe("cola y ficha de revisión", () => {
     });
   });
 
+  it("la ficha dice de cada foto si va con permiso o difuminada", async () => {
+    const { deps, media } = setupReview();
+    const planId = await submitted(deps);
+    const listForPlan = media.listForPlan.bind(media);
+    const rows = [
+      { id: "00000000-0000-7000-8d05-00000000a001", people: "permission" as const },
+      { id: "00000000-0000-7000-8d05-00000000a002", people: "blurred" as const },
+    ];
+    media.listForPlan = async (id, version) => [
+      ...(await listForPlan(id, version)),
+      ...rows.map((row, position) => ({
+        ...row,
+        planId: id,
+        version,
+        kind: "photo" as const,
+        stopId: null,
+        width: 100,
+        height: 100,
+        durationSeconds: null,
+        sourceMediaId: null,
+        position,
+      })),
+    ];
+    const review = await getForReview(deps, REVIEWER, planId);
+    expect(review.media.map((m) => [m.id, m.people])).toEqual(rows.map((r) => [r.id, r.people]));
+  });
+
   it("la cola filtra por la versión: un plan publicado con la versión 2 en revisión aparece", async () => {
     const { deps } = setupReview();
     const planId = await submitted(deps);

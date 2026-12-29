@@ -192,7 +192,8 @@
     "settings": "Ajustes",
     "avatarLabel": "Tu inicial",
     "createPlan": "Crear un plan",
-    "myPlans": "Mis planes publicados"
+    "myPlans": "Mis planes publicados",
+    "review": "Revisar planes"
   },
   "editProfile": {
     "title": "Editar perfil",
@@ -1916,6 +1917,36 @@
         },
         "otherwise": "Si no se cumplen",
         "consequences": "Podemos pedirte cambios, ocultar el plan o cerrar la cuenta si se repite. Siempre te lo explicamos."
+      }
+    },
+    "review": {
+      "label": "Revisión",
+      "title": "Revisar planes",
+      "subtitle": "Los planes enviados, el más antiguo primero.",
+      "empty": "No hay planes por revisar.",
+      "open": "Revisar «{{title}}»",
+      "newVersion": "Versión nueva",
+      "noAccessTitle": "Esta página no existe",
+      "noAccessBody": "No hay nada que ver aquí.",
+      "toProfile": "Ir a Perfil",
+      "notFoundBody": "Puede que ya se haya revisado.",
+      "toQueue": "Volver a la cola",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "rejectTitle": "Qué hay que corregir",
+      "close": "Cerrar",
+      "photosNotTheirs": "Fotos que no parecen suyas",
+      "stops": "Paradas afectadas",
+      "photos": "Fotos afectadas",
+      "video": "Vídeo {{number}}",
+      "note": "Nota para el autor",
+      "confirmReject": "Rechazar plan",
+      "gone": "Este plan ya no está en revisión.",
+      "feature": "Destacar",
+      "unfeature": "Quitar de destacados",
+      "marks": {
+        "permission": "Con permiso",
+        "blurred": "Difuminada"
       }
     }
   },

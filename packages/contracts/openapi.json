@@ -6299,22 +6299,187 @@
         ]
       },
       "ReviewPlan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 90
+          },
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "stops": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanCategory"
+            }
+          },
+          "author": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "app",
+                  "profile"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name"
+            ]
+          },
+          "uses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cover": {
+            "$ref": "#/components/schemas/PlanCover"
+          },
+          "featured": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 600
+          },
+          "forWhom": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+          },
+          "pace": {
+            "$ref": "#/components/schemas/PlanPace"
+          },
+          "bestTime": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+          },
+          "budgetPerDayEur": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "tips": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 300
+            },
+            "maxItems": 8
+          },
+          "checkedOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "itinerary": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanDay"
+            }
+          },
+          "hiddenByAuthor": {
+            "type": "boolean"
+          },
+          "saved": {
+            "type": "boolean"
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewPlanMedia"
+            }
+          },
+          "selection": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftSelection"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city",
+          "country",
+          "days",
+          "stops",
+          "categories",
+          "author",
+          "uses",
+          "cover",
+          "featured",
+          "version",
+          "summary",
+          "forWhom",
+          "pace",
+          "bestTime",
+          "budgetPerDayEur",
+          "tips",
+          "checkedOn",
+          "timeZone",
+          "itinerary",
+          "hiddenByAuthor",
+          "saved",
+          "media",
+          "selection"
+        ]
+      },
+      "ReviewPlanMedia": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Plan"
+            "$ref": "#/components/schemas/PlanMedia"
           },
           {
             "type": "object",
             "properties": {
-              "selection": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/DraftSelection"
-                }
+              "people": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "blurred",
+                  "permission"
+                ]
               }
             },
             "required": [
-              "selection"
+              "people"
             ]
           }
         ]

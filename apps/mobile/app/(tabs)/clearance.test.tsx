@@ -15,6 +15,7 @@ jest.mock("../../src/features/identidad", () => ({
 jest.mock("../../src/features/planes", () => ({
   ...jest.requireActual<object>("../../src/features/planes"),
   DiscoverScreen: () => null,
+  useIsReviewer: () => false,
 }));
 jest.mock("../../src/features/viajes", () => ({ TripsListScreen: () => null }));
 jest.mock("../../src/features/perfil", () => ({

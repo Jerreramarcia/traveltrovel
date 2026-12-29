@@ -15,6 +15,7 @@ describe("PlansCacheReset", () => {
   it("forgets the plans when the session closes", async () => {
     const client = new QueryClient();
     client.setQueryData(["planes", "x", "lista", {}], { pages: [] });
+    client.setQueryData(["revisor", "x"], true);
     client.setQueryData(["otra"], 1);
     mockSession.mockReturnValue(state(true));
     const ui = () => (
@@ -27,6 +28,7 @@ describe("PlansCacheReset", () => {
     mockSession.mockReturnValue(state(false));
     await view.rerender(ui());
     expect(client.getQueryData(["planes", "x", "lista", {}])).toBeUndefined();
+    expect(client.getQueryData(["revisor", "x"])).toBeUndefined();
     expect(client.getQueryData(["otra"])).toBe(1);
   });
 });
