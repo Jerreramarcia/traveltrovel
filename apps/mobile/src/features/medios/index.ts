@@ -48,7 +48,13 @@ export { DiaryScreen } from "./DiaryScreen";
 export { uploadDraftPhoto, type DraftPhotoInput } from "./api";
 export { type MemoryInput } from "./memories";
 export { videosKey } from "./usePhotos";
-export { type TripMedia, useDeleteMedia, useMoveMedia, useTripMedia } from "./useTripMedia";
+export {
+  type TripMedia,
+  useDeleteMedia,
+  useMoveMedia,
+  useRefreshTripMedia,
+  useTripMedia,
+} from "./useTripMedia";
 export {
   cancelAll,
   enqueueUploads,

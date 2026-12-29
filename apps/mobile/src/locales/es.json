@@ -1303,7 +1303,8 @@
       "add_one": "Añadir {{count}} foto",
       "add_other": "Añadir {{count}} fotos",
       "uploading": "Subiendo {{done}} de {{total}}…",
-      "addOffline": "Se subirán al volver la conexión",
+      "addOffline_one": "Se subirá al volver la conexión",
+      "addOffline_other": "Se subirán al volver la conexión",
       "openGallery": "Abrir la galería",
       "empty": "Elige en la galería del móvil las fotos que quieras añadir al viaje.",
       "retry": "Reintentar",
@@ -1509,7 +1510,13 @@
     "stop": {
       "add": "Añadir foto aquí",
       "emptyAdd": "+ Añadir fotos aquí",
-      "emptyBody": "Aún no hay fotos de esta parada"
+      "emptyBody": "Aún no hay fotos de esta parada",
+      "tile": {
+        "queued": "En cola",
+        "uploading": "Subiendo",
+        "failed": "Sin subir"
+      },
+      "failedLabel": "{{kind}} sin subir. Ver subidas"
     }
   },
   "sinconexion": {

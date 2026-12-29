@@ -2,11 +2,23 @@ import { borderWidth, Button, colors, Icon, iconSize, radius, spacing, typograph
 import { useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  type StyleProp,
+  StyleSheet,
+  Text as NativeText,
+  View,
+  type ViewStyle,
+} from "react-native";
+import { useIsOnline } from "../sinconexion";
 import { useTrip } from "../viajes";
 import { photoUri } from "./api";
 import { MediaCarousel } from "./MediaCarousel";
 import { MediaTile } from "./MediaTile";
+import { PhotoSlot } from "./parts";
+import type { UploadEntry } from "./queue/uploadQueue";
+import { useUploads } from "./queue/useUploads";
 import { canUploadPhotos } from "./roles";
 import { photoItem, useMediaHeaders, videoItem } from "./tripMedia";
 import { type TripMedia, useTripMedia } from "./useTripMedia";
@@ -26,7 +38,8 @@ type Props = {
 /**
  * Las fotos y los vídeos de una parada (boceto ParadaFotos): carrusel, tira de miniaturas y «Añadir
  * foto aquí», que abre la hoja «Añadir» ya en esta parada. Sin medios, un hueco compacto (boceto
- * ParadaFotosB). Pulsar una foto abre el visor del viaje en ella.
+ * ParadaFotosB). Pulsar una foto abre el visor del viaje en ella. Lo que aún está en la cola de
+ * subidas sale delante, con su estado: recién hecha, la foto ya está en su parada.
  */
 export function StopMediaSection({
   tripId,
@@ -43,6 +56,17 @@ export function StopMediaSection({
   const { media: all, loaded } = useTripMedia(tripId);
   const [index, setIndex] = useState(0);
   const media = all.filter((one) => one.stopId === stopId);
+  const online = useIsOnline();
+  const uploaded = new Set(media.map((one) => one.id));
+  // Lo que ya llegó al álbum no se pinta dos veces mientras la cola no lo da por hecho.
+  const pending = useUploads({ tripId }).items.filter(
+    (entry) =>
+      (entry.target.kind === "tripPhoto" || entry.target.kind === "tripVideo") &&
+      entry.target.stopId === stopId &&
+      entry.status !== "done" &&
+      !uploaded.has(entry.id),
+  );
+  const waiting = pending.filter((entry) => entry.status !== "failed").length;
   // Si se borra o se mueve la que se veía, el carrusel no se queda fuera.
   const shown = Math.min(index, Math.max(0, media.length - 1));
   const canAdd = trip !== undefined && canUploadPhotos(trip);
@@ -57,12 +81,79 @@ export function StopMediaSection({
   const add = () => {
     router.push(`/viajes/${tripId}/anadir?dayNumber=${String(dayNumber)}&stopId=${stopId}`);
   };
-  const seenBy =
+  const seenBy = (centered: boolean) =>
     !canAdd || travelerCount === null || travelerCount < 2 ? null : (
-      <NativeText style={[styles.seenBy, media.length > 0 && styles.centered]}>
+      <NativeText style={[styles.seenBy, centered && styles.centered]}>
         {t("medios.album.seenBy", { count: travelerCount })}
       </NativeText>
     );
+
+  // Las miniaturas reparten el ancho solo cuando lo llenan: pocas, con la medida del boceto.
+  const fill = pending.length + media.length >= STRIP_FULL;
+  const size = fill ? styles.thumbFill : styles.thumb;
+  const strip = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.strip}
+    >
+      {pending.map((entry) => (
+        <PendingTile
+          key={entry.id}
+          entry={entry}
+          style={size}
+          onOpenQueue={() => {
+            router.push(`/viajes/${tripId}/subidas`);
+          }}
+        />
+      ))}
+      {media.map((one, position) => (
+        <MediaTile
+          key={one.id}
+          testID={`stop-thumb-${one.id}`}
+          item={
+            one.kind === "video"
+              ? item(one)
+              : {
+                  id: one.id,
+                  kind: "photo",
+                  source: { uri: photoUri(tripId, one.id, "thumb"), headers },
+                }
+          }
+          onPress={() => {
+            open(one.id);
+          }}
+          style={[size, position === shown && styles.thumbShown]}
+        />
+      ))}
+    </ScrollView>
+  );
+  const offline =
+    online || waiting === 0 ? null : (
+      <NativeText style={[styles.seenBy, styles.centered]}>
+        {t("medios.pick.addOffline", { count: waiting })}
+      </NativeText>
+    );
+  const addButton = canAdd ? (
+    <View style={styles.addBlock}>
+      <Button label={t("medios.stop.add")} icon="camera" variant="secondary" onPress={add} />
+      {seenBy(true)}
+    </View>
+  ) : null;
+
+  if (media.length === 0 && pending.length > 0) {
+    return (
+      <>
+        <View style={styles.topBar}>{back}</View>
+        <View style={styles.body}>
+          {heading}
+          {strip}
+          {offline}
+          {addButton}
+        </View>
+      </>
+    );
+  }
 
   if (media.length === 0) {
     return (
@@ -89,7 +180,7 @@ export function StopMediaSection({
                   ) : null}
                 </View>
               </Pressable>
-              {seenBy}
+              {seenBy(false)}
             </View>
           ) : null}
         </View>
@@ -121,46 +212,62 @@ export function StopMediaSection({
         ) : null}
       </View>
       <View style={styles.body}>
-        {media.length > 1 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.strip}
-          >
-            {media.map((one, position) => (
-              <MediaTile
-                key={one.id}
-                testID={`stop-thumb-${one.id}`}
-                item={
-                  one.kind === "video"
-                    ? item(one)
-                    : {
-                        id: one.id,
-                        kind: "photo",
-                        source: { uri: photoUri(tripId, one.id, "thumb"), headers },
-                      }
-                }
-                onPress={() => {
-                  open(one.id);
-                }}
-                style={[styles.thumb, position === shown && styles.thumbShown]}
-              />
-            ))}
-          </ScrollView>
-        ) : null}
-        {canAdd ? (
-          <View style={styles.addBlock}>
-            <Button label={t("medios.stop.add")} icon="camera" variant="secondary" onPress={add} />
-            {seenBy}
-          </View>
-        ) : null}
+        {media.length > 1 || pending.length > 0 ? strip : null}
+        {offline}
+        {addButton}
         {heading}
       </View>
     </>
   );
 }
 
+/** Una foto o un vídeo que aún está en la cola: su miniatura y en qué va. Fallada, abre «Subidas». */
+function PendingTile({
+  entry,
+  style,
+  onOpenQueue,
+}: {
+  entry: UploadEntry;
+  style: StyleProp<ViewStyle>;
+  onOpenQueue: () => void;
+}) {
+  const { t } = useTranslation();
+  const video = entry.target.kind === "tripVideo";
+  const failed = entry.status === "failed";
+  const kind = t(video ? "medios.media.video" : "medios.media.photo");
+  const state = t(
+    `medios.stop.tile.${entry.status === "failed" || entry.status === "uploading" ? entry.status : "queued"}`,
+  );
+  return (
+    <Pressable
+      testID={`stop-pending-${entry.id}`}
+      accessibilityRole={failed ? "button" : "image"}
+      accessibilityLabel={failed ? t("medios.stop.failedLabel", { kind }) : `${kind}, ${state}`}
+      disabled={!failed}
+      onPress={onOpenQueue}
+      style={[styles.pending, style]}
+    >
+      <PhotoSlot
+        id={entry.id}
+        source={entry.thumbUri === null ? null : { uri: entry.thumbUri }}
+        style={StyleSheet.absoluteFill}
+      />
+      {video ? (
+        <View style={styles.videoMark}>
+          <Icon name="play" size={spacing.sm2} color={colors.white} />
+        </View>
+      ) : null}
+      <View style={[styles.state, failed && styles.stateFailed]}>
+        <NativeText numberOfLines={1} style={styles.stateText}>
+          {state}
+        </NativeText>
+      </View>
+    </Pressable>
+  );
+}
+
 // Medidas de los bocetos ParadaFotos y ParadaFotosB.
+const STRIP_FULL = 6;
 const HERO_HEIGHT = 248;
 const THUMB = { width: 53, height: 54 };
 const EMPTY_HEIGHT = 72;
@@ -185,7 +292,22 @@ const styles = StyleSheet.create({
   body: { gap: spacing.md, paddingTop: spacing.sm2, paddingHorizontal: spacing.lg3 },
   // El hueco del contorno de la miniatura que se ve.
   strip: { flexGrow: 1, gap: spacing.xs2, padding: spacing.xxs2 },
-  thumb: { flex: 1, minWidth: THUMB.width, height: THUMB.height },
+  thumb: { width: THUMB.width, height: THUMB.height },
+  thumbFill: { flex: 1, minWidth: THUMB.width, height: THUMB.height },
+  pending: { overflow: "hidden", borderRadius: radius.input - 2 },
+  videoMark: { position: "absolute", top: spacing.xxs2, left: spacing.xxs2 },
+  state: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    backgroundColor: colors.overlay,
+    paddingVertical: spacing.xxs,
+  },
+  stateFailed: { backgroundColor: colors.danger },
+  // Menor que la escala: «Subiendo» tiene que caber en la miniatura.
+  stateText: { ...typography.captionTinyStrong, fontSize: 10, color: colors.white },
   thumbShown: {
     outlineStyle: "solid",
     outlineColor: colors.accent,

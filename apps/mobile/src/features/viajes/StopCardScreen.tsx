@@ -46,13 +46,16 @@ export function StopCardScreen({
   tripId,
   stopId,
   media,
+  alsoRefresh = [],
 }: {
   tripId: string;
   stopId: string;
   media?: MediaSlot;
+  /** Recargas de lo que añade la ruta, que se hacen con la del viaje. */
+  alsoRefresh?: (() => Promise<unknown>)[];
 }) {
   return (
-    <WithTrip tripId={tripId} refreshable>
+    <WithTrip tripId={tripId} refreshable alsoRefresh={alsoRefresh}>
       {(trip) => <Card trip={trip} stopId={stopId} media={media} />}
     </WithTrip>
   );

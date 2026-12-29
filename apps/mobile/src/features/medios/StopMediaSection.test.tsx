@@ -1,13 +1,14 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
-import { resetDisk } from "../../lib/offlineTesting";
+import { resetDisk, setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply, sessionFixture } from "../../lib/testing";
 import { AddSheet } from "./AddSheet";
 import { preparePhoto } from "./preparePhoto";
-import { forgetUploadsMemory, listUploads } from "./queue/uploadQueue";
+import { photoUpload, videoUpload } from "./queue/testing";
+import { enqueueUploads, failUpload, forgetUploadsMemory, listUploads } from "./queue/uploadQueue";
 import { StopMediaSection } from "./StopMediaSection";
 import {
   photoFixture,
@@ -58,6 +59,7 @@ beforeEach(async () => {
   await kv().clear();
   resetDisk();
   forgetUploadsMemory();
+  await setNetwork({ online: true });
   jest.mocked(apiBaseUrl).mockReturnValue("http://api.test");
   jest.mocked(preparePhoto).mockImplementation(() => {
     const image = new File("file:///cache/r.jpg");
@@ -184,5 +186,61 @@ describe("StopMediaSection", () => {
         ),
       ).toEqual([[2, STOP_FUSHIMI]]);
     });
+  });
+});
+
+describe("StopMediaSection · lo que aún no se ha subido", () => {
+  const nothing = { photos: [], videos: [] };
+
+  it("shows a queued photo at once, before anything else, without saying there are none", async () => {
+    serve(nothing);
+    await section();
+    expect(await screen.findByText("Aún no hay fotos de esta parada")).toBeTruthy();
+    await act(() =>
+      enqueueUploads(ME, [photoUpload("p1", STOP_FUSHIMI), photoUpload("otra", STOP_GION)]),
+    );
+    expect(screen.getByTestId("stop-pending-p1")).toBeTruthy();
+    expect(screen.queryByTestId("stop-pending-otra")).toBeNull();
+    expect(screen.getByText("En cola")).toBeTruthy();
+    expect(screen.queryByText("Aún no hay fotos de esta parada")).toBeNull();
+    expect(screen.queryByText("+ Añadir fotos aquí")).toBeNull();
+    expect(screen.getByRole("button", { name: "Añadir foto aquí" })).toBeTruthy();
+    expect(screen.queryByText(/al volver la conexión/)).toBeNull();
+    // No abre el visor: aún no está en el viaje.
+    await fireEvent.press(screen.getByTestId("stop-pending-p1"));
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it("puts the pending ones before the uploaded ones", async () => {
+    await enqueueUploads(ME, [videoUpload("v1")]);
+    serve();
+    await section();
+    await screen.findByText("1 / 3");
+    const ids = screen
+      .getAllByTestId(/^stop-(pending|thumb)-/)
+      .map((node) => node.props["testID"] as string);
+    expect(ids[0]).toBe("stop-pending-v1");
+    expect(ids).toHaveLength(4);
+  });
+
+  it("a failed one says so and opens the uploads sheet", async () => {
+    await enqueueUploads(ME, [photoUpload("p1", STOP_FUSHIMI)]);
+    await failUpload(ME, "p1", { error: "No se pudo subir." }, "");
+    serve(nothing);
+    await section();
+    expect(await screen.findByText("Sin subir")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Foto sin subir. Ver subidas" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/subidas`);
+    expect(screen.queryByText("Aún no hay fotos de esta parada")).toBeNull();
+  });
+
+  it("offline it says when it will be uploaded, in singular or plural", async () => {
+    await setNetwork({ online: false });
+    await enqueueUploads(ME, [photoUpload("p1", STOP_FUSHIMI)]);
+    serve(nothing);
+    await section();
+    expect(await screen.findByText("Se subirá al volver la conexión")).toBeTruthy();
+    await act(() => enqueueUploads(ME, [photoUpload("p2", STOP_FUSHIMI)]));
+    expect(screen.getByText("Se subirán al volver la conexión")).toBeTruthy();
   });
 });

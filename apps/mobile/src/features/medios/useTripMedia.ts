@@ -118,6 +118,14 @@ export function useTripMedia(tripId: string) {
   };
 }
 
+/** Vuelve a pedir las fotos y los vídeos del viaje: «deslizar para recargar» de quien los pinta. */
+export function useRefreshTripMedia(tripId: string) {
+  const queryClient = useQueryClient();
+  return useCallback(async () => {
+    await queryClient.refetchQueries({ queryKey: photosKey(tripId) });
+  }, [queryClient, tripId]);
+}
+
 type Target = Pick<TripMedia, "id" | "kind">;
 
 /** Recoloca una foto o un vídeo y recarga el álbum. */

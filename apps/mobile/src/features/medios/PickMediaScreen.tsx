@@ -184,7 +184,7 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
       : chosen.length === 0
         ? t("medios.pick.addAny")
         : !online
-          ? t("medios.pick.addOffline")
+          ? t("medios.pick.addOffline", { count: chosen.length })
           : error !== null
             ? t("medios.pick.retry")
             : addLabel(t, chosen.length - videos, videos);

@@ -263,6 +263,15 @@ describe("StopCardScreen · deslizar para recargar", () => {
       expect(calls.filter((c) => c.key === tripRoute)).toHaveLength(before + 1);
     });
   });
+
+  it("pulling down also reloads what the route adds", async () => {
+    installFakeApi({ [tripRoute]: () => reply(200, trip()) });
+    const reload = jest.fn(() => Promise.resolve());
+    await renderApp(<StopCardScreen tripId={TRIP_ID} stopId={STOP} alsoRefresh={[reload]} />);
+    await screen.findByText("Ceremonia del té en Gion");
+    await pullToRefresh();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("StopCardScreen · rol «Solo ver»", () => {
