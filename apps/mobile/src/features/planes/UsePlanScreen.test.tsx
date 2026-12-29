@@ -33,7 +33,15 @@ jest.mock("expo-router", () => ({
   },
 }));
 
+// Reloj fijo: ningún test depende del día en que se ejecute. Un día 14, el caso que fallaba.
+const NOW = new Date("2027-01-14T12:00:00");
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 beforeEach(async () => {
+  jest.useFakeTimers({ now: NOW, advanceTimers: true });
   jest.clearAllMocks();
   resetDisk();
   await setNetwork({ online: true });
@@ -119,11 +127,16 @@ async function send(calls: Parameters<typeof posts>[0], n: number, button = crea
 
 const noAnswer = () => Promise.reject(new TypeError("Network request failed"));
 
-/** Cambia la llegada con el calendario a un día 15. */
-async function pickDay15() {
+const openCalendar = async () => {
   await fireEvent.press(screen.getByRole("button", { name: /^Llegada/ }));
-  const days = screen.getAllByRole("button", { name: / de \d{4}/ });
-  await fireEvent.press(days[14] as (typeof days)[number]);
+};
+const dayButton = (day: number) =>
+  screen.getByRole("button", { name: new RegExp(` ${String(day)} de enero de 2027`) });
+
+/** Cambia la llegada con el calendario al 20 de enero (el reloj está en el 14). */
+async function pickDay20() {
+  await openCalendar();
+  await fireEvent.press(dayButton(20));
 }
 
 describe("UsePlanScreen: empieza por la fecha", () => {
@@ -172,11 +185,11 @@ describe("UsePlanScreen: empieza por la fecha", () => {
   it("«Cambiar» abre el calendario y la fecha elegida es la que se manda", async () => {
     const calls = serve([]);
     await show();
-    await pickDay15();
+    await pickDay20();
     expect(screen.queryByTestId("range-month")).toBeNull();
     await sendOk(calls, 1);
     expect(posts(calls)[0]?.body).toEqual({
-      trip: { arrivalDate: expect.stringMatching(/-15$/) as unknown },
+      trip: { arrivalDate: "2027-01-20" },
       startDay: 1,
     });
   });
@@ -352,7 +365,7 @@ describe("UsePlanScreen: Idempotency-Key", () => {
     await send(calls, 2, add);
     await fireEvent.press(newTrip());
     await send(calls, 3);
-    await pickDay15();
+    await pickDay20();
     await send(calls, 4);
     const [first, trip, again, otherDate] = keys(calls);
     expect(trip).not.toBe(first);
@@ -395,12 +408,16 @@ describe("UsePlanScreen: Idempotency-Key", () => {
 
   it("si el móvil no puede guardarla se envía igual y el reintento la repite", async () => {
     const calls = serve([], noAnswer);
-    const write = jest.spyOn(kvStore, "setItem").mockRejectedValue(new Error("disco lleno"));
+    // `mockRestore` dejaría al doble en memoria sin implementación para los tests siguientes.
+    const write = jest.spyOn(kvStore, "setItem");
+    const inMemory = write.getMockImplementation();
+    if (inMemory === undefined) throw new Error("el almacén de pruebas no es un doble");
+    write.mockImplementation(() => Promise.reject(new Error("disco lleno")));
     await show();
     await send(calls, 1);
     await send(calls, 2);
     expect(keys(calls)[1]).toBe(keys(calls)[0]);
-    write.mockRestore();
+    write.mockImplementation(inMemory);
   });
 
   it("un 409 dice que puede que ya esté en «Mis viajes», lo refresca y deja abrirlo", async () => {
@@ -416,5 +433,60 @@ describe("UsePlanScreen: Idempotency-Key", () => {
     expect(keys(calls)[1]).toBe(keys(calls)[0]);
     await fireEvent.press(screen.getByRole("button", { name: "Abrir Mis viajes" }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/mis-viajes");
+  });
+
+  it("tras medianoche, al volver restaura la fecha pendiente y repite la clave", async () => {
+    const calls = serve([], noAnswer);
+    const first = await show();
+    await send(calls, 1);
+    await first.unmount();
+    jest.setSystemTime(new Date("2027-01-15T00:05:00"));
+    await show();
+    expect(screen.getByText("Vie 15 ene 2027")).toBeTruthy();
+    await send(calls, 2);
+    expect(posts(calls)[1]?.body).toEqual(posts(calls)[0]?.body);
+    expect(keys(calls)[1]).toBe(keys(calls)[0]);
+  });
+
+  it("al volver restaura el viaje y el día del último envío pendiente", async () => {
+    const calls = serve([option(TRIP_A, "Lisboa")], noAnswer);
+    const first = await show();
+    await send(calls, 1);
+    await fireEvent.press(await tripRow("Lisboa"));
+    await fireEvent.press(screen.getByRole("radio", { name: /^Día 3/ }));
+    await send(calls, 2, add);
+    await first.unmount();
+    await show();
+    expect((await tripRow("Lisboa")).props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByRole("radio", { name: /^Día 3/ }).props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+    await send(calls, 3, add);
+    expect(keys(calls)[2]).toBe(keys(calls)[1]);
+  });
+});
+
+describe("UsePlanScreen: calendario de llegada", () => {
+  it("cambiar la fecha con un viaje elegido vuelve a viaje nuevo y quita el aviso", async () => {
+    const calls = serve([option(TRIP_A, "Lisboa")], () => apiError(409, "ID_CONFLICT"));
+    await show();
+    await openCalendar();
+    await fireEvent.press(await tripRow("Lisboa"));
+    await send(calls, 1, add);
+    expect(screen.getByRole("button", { name: "Abrir Mis viajes" })).toBeTruthy();
+    await fireEvent.press(dayButton(20));
+    expect(newTrip().props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.queryByRole("button", { name: "Abrir Mis viajes" })).toBeNull();
+    expect(create()).toBeTruthy();
+  });
+
+  it("no deja elegir una fecha pasada", async () => {
+    serve([]);
+    await show();
+    await openCalendar();
+    expect(dayButton(13).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(dayButton(14).props.accessibilityState).toMatchObject({ disabled: false });
+    await fireEvent.press(dayButton(13));
+    expect(screen.getByTestId("range-month")).toBeTruthy();
   });
 });

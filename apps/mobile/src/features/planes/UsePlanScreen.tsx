@@ -2,7 +2,7 @@ import { addDays } from "@app/shared";
 import { borderWidth, Button, colors, Icon, iconSize, radius, spacing, typography } from "@app/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
@@ -22,13 +22,34 @@ import {
 import { postUsePlan, type PlanDetail, type UseOption } from "./api";
 import { useUseOptions } from "./hooks";
 import { FilterChip, PlanThumb } from "./parts";
-import { clearPendingUse, readPendingUse, savePendingUse } from "./pendingUse";
+import {
+  clearPendingUse,
+  readLatestPendingUse,
+  readPendingUse,
+  savePendingUse,
+} from "./pendingUse";
 import { isGone, TripOption, useSendToTrip, useTripDates } from "./TripChoice";
 import { WithPlan } from "./WithPlan";
 
 const NEW = "new";
 // Círculo del calendario en la fila «Llegada» del boceto.
 const BADGE = 40;
+
+/** La elección de un envío: es también lo que viaja a la API. */
+type Choice = { trip: { arrivalDate: string } | { tripId: string }; startDay: number };
+
+/** La elección del envío pendiente de este plan; `undefined` mientras se lee del móvil. */
+function usePendingChoice(planId: string) {
+  const profileId = useSession().session?.user.id;
+  const [pending, setPending] = useState<Choice | null>();
+  useEffect(() => {
+    if (profileId === undefined) return;
+    void readLatestPendingUse(profileId, planId).then((stored) => {
+      setPending(stored === null ? null : (JSON.parse(stored) as Choice));
+    });
+  }, [profileId, planId]);
+  return pending;
+}
 
 /** Lo que se ha usado bien: a qué viaje fue y con qué elección. */
 type Used = { tripId: string; choice: string };
@@ -47,8 +68,16 @@ function Options({ plan }: { plan: PlanDetail }) {
   const { t } = useTranslation();
   const online = useIsOnline();
   const query = useUseOptions(plan.id);
-  if (query.data !== undefined) {
-    return <Choose plan={plan} trips={query.data.trips} refresh={() => void query.refetch()} />;
+  const pending = usePendingChoice(plan.id);
+  if (query.data !== undefined && pending !== undefined) {
+    return (
+      <Choose
+        plan={plan}
+        trips={query.data.trips}
+        pending={pending}
+        refresh={() => void query.refetch()}
+      />
+    );
   }
   const retry = { label: t("state.retry"), onPress: () => void query.refetch() };
   if (!online) return <StateScreen kind="offline" primary={retry} />;
@@ -59,10 +88,13 @@ function Options({ plan }: { plan: PlanDetail }) {
 function Choose({
   plan,
   trips,
+  pending,
   refresh,
 }: {
   plan: PlanDetail;
   trips: UseOption[];
+  /** Con lo que se empieza si quedó un envío sin respuesta: repetirlo lleva su misma clave. */
+  pending: Choice | null;
   refresh: () => void;
 }) {
   const { t } = useTranslation();
@@ -73,9 +105,15 @@ function Choose({
   const datesOf = useTripDates();
   const { session } = useSession();
   const profileId = session?.user.id ?? "";
-  const [picked, setPicked] = useState(NEW);
-  const [pickedDay, setPickedDay] = useState<number | null>(null);
-  const [arrival, setArrival] = useState(() => addDays(todayIso(), 1));
+  const [picked, setPicked] = useState(
+    pending !== null && "tripId" in pending.trip ? pending.trip.tripId : NEW,
+  );
+  const [pickedDay, setPickedDay] = useState<number | null>(pending?.startDay ?? null);
+  const [arrival, setArrival] = useState(() =>
+    pending !== null && "arrivalDate" in pending.trip
+      ? pending.trip.arrivalDate
+      : addDays(todayIso(), 1),
+  );
   const [picking, setPicking] = useState(false);
   const [failure, setFailure] = useState<{ message: string; maybeDone?: boolean } | null>(null);
   // Salió bien con otra pantalla encima: ya no se usa otra vez desde aquí, se va al viaje.
@@ -100,7 +138,7 @@ function Choose({
 
   const { sending, run } = useSendToTrip<Used>(
     async () => {
-      const input = {
+      const input: Choice = {
         trip: trip === undefined ? { arrivalDate: arrival } : { tripId: trip.tripId },
         startDay,
       };
@@ -247,7 +285,10 @@ function Choose({
         <DateField
           label={t("planes.use.arrival")}
           value={arrival}
+          min={todayIso()}
           onChange={(value) => {
+            // Con el calendario abierto se pudo elegir un viaje: la fecha es del viaje nuevo.
+            choose(NEW);
             setArrival(value);
             setPicking(false);
           }}

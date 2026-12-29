@@ -46,6 +46,16 @@ export async function readPendingUse(
   return (await read(profileId))[entryKey(planId, choice)]?.key ?? null;
 }
 
+/** La elección del último envío de este plan que aún está pendiente. */
+export async function readLatestPendingUse(
+  profileId: string,
+  planId: string,
+): Promise<string | null> {
+  const prefix = entryKey(planId, "");
+  const mine = Object.keys(await read(profileId)).filter((id) => id.startsWith(prefix));
+  return mine.at(-1)?.slice(prefix.length) ?? null;
+}
+
 export async function savePendingUse(
   profileId: string,
   planId: string,
@@ -54,8 +64,10 @@ export async function savePendingUse(
 ): Promise<void> {
   const entries = await read(profileId);
   const id = entryKey(planId, choice);
-  if (entries[id]?.key === key) return;
-  await write(profileId, { ...entries, [id]: { key, at: Date.now() } });
+  const { [id]: previous, ...others } = entries;
+  // Lo último enviado va al final: es lo que se restaura. La misma clave conserva su caducidad.
+  const at = previous?.key === key ? previous.at : Date.now();
+  await write(profileId, { ...others, [id]: { key, at } });
 }
 
 export async function clearPendingUse(
