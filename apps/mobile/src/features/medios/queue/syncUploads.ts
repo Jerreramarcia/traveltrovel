@@ -1,0 +1,311 @@
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import { File } from "expo-file-system";
+import type { ApiResult } from "../../../lib/apiResult";
+import { i18n } from "../../../lib/i18n";
+import { sessionStore } from "../../../lib/session";
+import { putFile } from "../../../lib/uploadFile";
+import { createVideoRecord, uploadDraftPhoto, uploadPhoto, videoFilePath } from "../api";
+import { createMemory } from "../memories";
+import { videoUploadTimeoutMs } from "../stopMedia";
+import { photosKey, videosKey } from "../usePhotos";
+import {
+  claimNextUpload,
+  finishUpload,
+  setUploadProgress,
+  setWaitUntil,
+  type UploadEntry,
+  updateUpload,
+  waitingUntil,
+} from "./uploadQueue";
+
+// Envío de la cola de subidas: en orden, de una en una, y un recuerdo antes que sus medios. Cada
+// subida lleva el id que eligió el móvil: si se repite (la respuesta se perdió o la app se cerró a
+// mitad), el servidor responde con lo que ya tiene y no se duplica nada.
+
+/**
+ * Fallos pasajeros del servidor (5xx, 408) seguidos que aguanta una subida antes de darla por
+ * fallida: una subida nunca bloquea la cola para siempre. Sin red y el 429 no cuentan.
+ */
+export const MAX_UPLOAD_FAILURES = 5;
+/** Espera tras un 429 sin `Retry-After`: el periodo del límite de la API. */
+export const RATE_LIMIT_WAIT_S = 60;
+
+export type SyncUploadsOptions = {
+  /** Para recargar lo que cambia al terminar cada subida (álbum, vídeos, diario, borrador). */
+  queryClient?: QueryClient;
+  /** Se consulta antes de cada envío: si devuelve false, la cola se para. */
+  isActive?: () => boolean;
+  /** La cola se paró por el límite de subidas: quien la envía la reanuda pasados `seconds`. */
+  onRateLimited?: (seconds: number) => void;
+};
+
+type Outcome =
+  | { type: "done"; serverId?: string }
+  /** Sin red o sin sesión: espera al siguiente aviso sin contar como fallo. */
+  | { type: "offline" }
+  | { type: "rateLimited"; retryAfter: number | undefined }
+  /** 408 o 5xx: pudo llegar; cuenta como fallo pasajero. */
+  | { type: "transient" }
+  | { type: "failed"; error: string };
+
+const errorText = (key: string) => i18n.t(`medios.uploads.errors.${key}` as never);
+
+/** El texto para la persona de un rechazo definitivo. */
+function failureText(status: number, code: string | undefined): string {
+  if (code === "ID_CONFLICT") return errorText("idConflict");
+  if (status === 413 || code === "FILE_TOO_LARGE") return errorText("tooLarge");
+  if (code === "VIDEO_TOO_LONG") return errorText("tooLong");
+  if (code === "TOO_MANY_PHOTOS") return errorText("tooMany");
+  if (code === "PHOTO_HAS_METADATA") return errorText("hasMetadata");
+  if (status === 415 || code === "UNSUPPORTED_FILE_TYPE") return errorText("unsupported");
+  if (status === 403) return errorText("forbidden");
+  if (status === 404) return errorText("notFound");
+  return errorText("failed");
+}
+
+function classify(result: ApiResult<unknown>, serverId?: string): Outcome {
+  if (result.ok) return serverId === undefined ? { type: "done" } : { type: "done", serverId };
+  const { status, code } = result;
+  if (status === 0 || status === 401) return { type: "offline" };
+  if (status === 429) return { type: "rateLimited", retryAfter: result.retryAfter };
+  if (status === 408 || status >= 500) return { type: "transient" };
+  return { type: "failed", error: failureText(status, code) };
+}
+
+const exists = (uri: string | null) => {
+  try {
+    return uri !== null && new File(uri).exists;
+  } catch {
+    return false;
+  }
+};
+
+/** Manda una subida a la API y dice qué pasó. */
+async function send(profileId: string, entry: UploadEntry): Promise<Outcome> {
+  const { target } = entry;
+  // La cola trabaja con su copia: si falta, la subida no puede hacerse nunca.
+  const files = target.kind === "memory" ? [] : [entry.fileUri, entry.thumbUri];
+  if (!files.every(exists)) return { type: "failed", error: errorText("missingFile") };
+  const fileUri = entry.fileUri ?? "";
+  const thumbUri = entry.thumbUri ?? "";
+  switch (target.kind) {
+    case "memory": {
+      const { tripId, memoryId, input } = target;
+      return classify(await createMemory(tripId, { id: memoryId, ...input }));
+    }
+    case "tripPhoto": {
+      const { tripId, photoId, takenAt, dayNumber, stopId, memoryId, width, height } = target;
+      return classify(
+        await uploadPhoto(tripId, {
+          id: photoId,
+          takenAt,
+          dayNumber,
+          stopId,
+          ...(memoryId === null ? {} : { memoryId }),
+          width,
+          height,
+          image: fileUri,
+          thumb: thumbUri,
+        }),
+      );
+    }
+    case "tripVideo": {
+      const { tripId, videoId } = target;
+      const created = await createVideoRecord(tripId, {
+        id: videoId,
+        dayNumber: target.dayNumber,
+        stopId: target.stopId,
+        memoryId: target.memoryId,
+        durationSeconds: target.durationSeconds,
+        width: target.width,
+        height: target.height,
+        poster: target.posterUri,
+      });
+      if (!created.ok) return classify(created);
+      // El servidor ya lo tiene entero (un intento anterior llegó): no se vuelve a mandar.
+      if (created.data.ready) return { type: "done" };
+      const stored = await putFile(
+        videoFilePath(tripId, videoId),
+        fileUri,
+        fileUri.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4",
+        videoUploadTimeoutMs(new File(fileUri).size),
+        (fraction) => {
+          setUploadProgress(profileId, entry.id, fraction);
+        },
+      );
+      // `ID_CONFLICT`: el fichero ya llegó en un intento anterior.
+      if (!stored.ok && stored.code === "ID_CONFLICT") return { type: "done" };
+      return classify(stored);
+    }
+    case "draftPhoto": {
+      const { planId, mediaId, stopId, width, height, blurredFrom } = target;
+      const uploaded = await uploadDraftPhoto(planId, {
+        id: mediaId,
+        stopId,
+        ...(blurredFrom === undefined ? {} : { blurredFrom }),
+        width,
+        height,
+        image: fileUri,
+        thumb: thumbUri,
+      });
+      return classify(uploaded, uploaded.ok ? uploaded.data.mediaId : undefined);
+    }
+  }
+}
+
+/** Lo que se recarga cuando termina una subida. */
+function keysOf(profileId: string, entry: UploadEntry): QueryKey[] {
+  const { target } = entry;
+  switch (target.kind) {
+    // El diario y lo de cada parada cuelgan de la clave del álbum.
+    case "memory":
+    case "tripPhoto":
+      return [photosKey(target.tripId)];
+    case "tripVideo":
+      return [photosKey(target.tripId), videosKey(target.tripId)];
+    case "draftPhoto":
+      return [["planes", profileId, "borrador", target.planId]];
+  }
+}
+
+/** Envía una subida ya marcada como `uploading`. Devuelve si la cola sigue. */
+async function deliver(
+  profileId: string,
+  entry: UploadEntry,
+  { queryClient, onRateLimited }: SyncUploadsOptions,
+): Promise<"next" | "stop"> {
+  const outcome = await send(profileId, entry);
+  switch (outcome.type) {
+    case "done":
+      await finishUpload(profileId, entry.id, outcome.serverId);
+      for (const queryKey of keysOf(profileId, entry)) {
+        void queryClient?.invalidateQueries({ queryKey });
+      }
+      return "next";
+    case "offline":
+      await updateUpload(profileId, entry.id, { status: "queued", progress: 0 });
+      return "stop";
+    case "rateLimited": {
+      // El límite se aplica antes de subir nada: no cuenta como fallo.
+      const seconds = outcome.retryAfter ?? RATE_LIMIT_WAIT_S;
+      await updateUpload(profileId, entry.id, { status: "queued", progress: 0 });
+      await setWaitUntil(profileId, Date.now() + seconds * 1000);
+      onRateLimited?.(seconds);
+      return "stop";
+    }
+    case "transient": {
+      const failures = entry.failures + 1;
+      if (failures >= MAX_UPLOAD_FAILURES) {
+        await updateUpload(profileId, entry.id, {
+          status: "failed",
+          progress: 0,
+          failures,
+          error: errorText("server"),
+        });
+        return "next";
+      }
+      await updateUpload(profileId, entry.id, { status: "queued", progress: 0, failures });
+      return "stop";
+    }
+    case "failed":
+      await updateUpload(profileId, entry.id, {
+        status: "failed",
+        progress: 0,
+        error: outcome.error,
+      });
+      return "next";
+  }
+}
+
+async function run(profileId: string, options: SyncUploadsOptions): Promise<void> {
+  for (;;) {
+    if (options.isActive?.() === false) return;
+    // Nunca se envía la cola de una cuenta con la sesión de otra.
+    const session = await sessionStore.load();
+    if (session?.user.id !== profileId) return;
+    const entry = await claimNextUpload(profileId);
+    if (entry === null) break;
+    let next: "next" | "stop" | undefined;
+    try {
+      next = await deliver(profileId, entry, options);
+    } finally {
+      // Algo falló a mitad (p. ej. el almacén): nunca se queda «subiendo».
+      if (next === undefined) {
+        await updateUpload(profileId, entry.id, { status: "queued", progress: 0 }).catch(
+          () => undefined,
+        );
+      }
+    }
+    if (next === "stop") return;
+  }
+  // La cola espera por un 429 de antes (p. ej. guardado al cerrar la app): se reanuda a su hora.
+  const until = await waitingUntil(profileId);
+  if (until !== null && until > Date.now()) {
+    options.onRateLimited?.(Math.ceil((until - Date.now()) / 1000));
+  }
+}
+
+const runs = new Map<string, Promise<void>>();
+
+/**
+ * Envía la cola de subidas de una cuenta: en orden y de una en una, el recuerdo antes que sus
+ * medios. Sin red (o sin sesión) para y deja lo que falta; un 408 o 5xx para y lo cuenta, y con
+ * `MAX_UPLOAD_FAILURES` seguidos la da por fallida y sigue; un 429 guarda hasta cuándo esperar y
+ * avisa con `onRateLimited`; un rechazo definitivo la deja fallada con su motivo y sigue. Lo que
+ * termina borra sus copias y recarga sus consultas. Dos llamadas seguidas se encadenan: nunca se
+ * sube lo mismo dos veces a la vez.
+ */
+export function syncUploads(profileId: string, options: SyncUploadsOptions = {}): Promise<void> {
+  const previous = runs.get(profileId) ?? Promise.resolve();
+  const next = previous.then(async () => {
+    try {
+      await run(profileId, options);
+    } catch {
+      // El almacén falló: la cola sigue guardada y se reintenta en el siguiente aviso.
+    }
+  });
+  runs.set(profileId, next);
+  void next.then(() => {
+    if (runs.get(profileId) === next) runs.delete(profileId);
+  });
+  return next;
+}
+
+// Un solo temporizador para toda la app: un 429 nunca deja dos reanudaciones.
+let resume: ReturnType<typeof setTimeout> | undefined;
+
+/** Quita la reanudación programada (al desmontar la raíz, al cerrar sesión o sin red). */
+export function cancelUploadsResume(): void {
+  clearTimeout(resume);
+  resume = undefined;
+}
+
+/** Programa volver a enviar la cola pasados `seconds`. Sustituye a la anterior. */
+export function scheduleUploadsResume(
+  profileId: string,
+  queryClient: QueryClient,
+  seconds: number,
+  isActive?: () => boolean,
+): void {
+  cancelUploadsResume();
+  resume = setTimeout(() => {
+    resume = undefined;
+    void startUploadsSync(profileId, queryClient, isActive);
+  }, seconds * 1000);
+}
+
+/** Envía la cola de la cuenta; si topa con el límite, programa su reanudación. */
+export function startUploadsSync(
+  profileId: string,
+  queryClient: QueryClient,
+  isActive?: () => boolean,
+): Promise<void> {
+  return syncUploads(profileId, {
+    queryClient,
+    ...(isActive === undefined ? {} : { isActive }),
+    onRateLimited: (seconds) => {
+      if (isActive?.() === false) return;
+      scheduleUploadsResume(profileId, queryClient, seconds, isActive);
+    },
+  });
+}

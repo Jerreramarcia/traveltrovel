@@ -1,18 +1,18 @@
 import type { paths } from "@app/contracts/client";
 import { useQuery } from "@tanstack/react-query";
 import * as VideoThumbnails from "expo-video-thumbnails";
-import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
+import { apiBaseUrl, getApiClient } from "../../lib/api";
 import { type ApiResult, guarded } from "../../lib/apiResult";
-import { localFilePart } from "../../lib/localFilePart";
 import { putFile } from "../../lib/uploadFile";
 import { useSession } from "../identidad";
 import { ApiFailure, uuidv7 } from "../viajes";
-import { type Photo, THUMB_MAX_BYTES, uploadPhoto } from "./api";
+import { createVideoRecord, type Photo, THUMB_MAX_BYTES, uploadPhoto, videoFilePath } from "./api";
 import { discardBlurFile } from "./blur";
 import { takenAtFromExif } from "./exif";
 import type { PickedVideo } from "./pickVideo";
 import { encode, preparePhoto } from "./preparePhoto";
 import type { ImagePickerAsset } from "expo-image-picker";
+import type { NewUpload } from "./queue/uploadQueue";
 import { photosKey } from "./usePhotos";
 
 // Las fotos y vídeos del viaje por parada (el álbum de una parada al publicar) y lo que se añade
@@ -21,7 +21,6 @@ import { photosKey } from "./usePhotos";
 type Json<T> = T extends { content: { "application/json": infer B } } ? B : never;
 
 const BY_STOP = "/v1/viajes/{tripId}/medios-por-parada";
-const VIDEOS = "/v1/viajes/{tripId}/videos";
 /** Lado mayor de la portada de un vídeo. */
 const POSTER_SIDE = 720;
 
@@ -34,9 +33,6 @@ export const videoUploadTimeoutMs = (bytes: number) =>
 
 export type StopMedia = Json<paths[typeof BY_STOP]["get"]["responses"][200]>["stops"][number];
 export type TripVideo = StopMedia["videos"][number];
-type VideoUploadBody = NonNullable<
-  paths[typeof VIDEOS]["post"]["requestBody"]
->["content"]["multipart/form-data"];
 
 /** Dónde se coloca lo que se sube a una parada. */
 export type StopPlacement = { dayNumber: number; stopId: string };
@@ -97,7 +93,7 @@ export async function uploadStopPhoto(
 }
 
 /** La portada de un vídeo: su primer fotograma, en JPEG sin metadatos y dentro del tope. */
-async function posterOf(uri: string): Promise<string> {
+export async function videoPoster(uri: string): Promise<string> {
   const frame = await VideoThumbnails.getThumbnailAsync(uri, { time: 0 });
   try {
     return (await encode(frame, POSTER_SIDE, THUMB_MAX_BYTES)).uri;
@@ -123,36 +119,27 @@ export async function uploadStopVideo(
   let kept = pending.get(video);
   if (kept === undefined) {
     try {
-      kept = { id: uuidv7(), poster: await posterOf(video.uri) };
+      kept = { id: uuidv7(), poster: await videoPoster(video.uri) };
     } catch {
       return unreadable;
     }
     pending.set(video, kept);
   }
   const { id, poster } = kept;
-  const form = new FormData();
-  form.append("id", id);
-  form.append("dayNumber", String(placement.dayNumber));
-  if (placement.stopId !== null) form.append("stopId", placement.stopId);
-  if (placement.memoryId !== undefined) form.append("memoryId", placement.memoryId);
-  form.append("durationSeconds", String(video.durationSeconds));
-  form.append("width", String(video.width));
-  form.append("height", String(video.height));
-  form.append(
-    "poster",
-    localFilePart({ uri: poster, name: `${id}-poster.jpg`, type: "image/jpeg" }),
-  );
-  const created = await guarded(
-    async () =>
-      await getUploadClient().POST(VIDEOS, {
-        params: { path: { tripId } },
-        body: form as unknown as VideoUploadBody,
-      }),
-  );
+  const created = await createVideoRecord(tripId, {
+    id,
+    dayNumber: placement.dayNumber,
+    stopId: placement.stopId,
+    memoryId: placement.memoryId ?? null,
+    durationSeconds: video.durationSeconds,
+    width: video.width,
+    height: video.height,
+    poster,
+  });
   if (!created.ok) return created;
 
   const stored = await putFile(
-    `/v1/viajes/${encodeURIComponent(tripId)}/videos/${id}/video`,
+    videoFilePath(tripId, id),
     video.uri,
     video.uri.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4",
     videoUploadTimeoutMs(video.size),
@@ -162,4 +149,47 @@ export async function uploadStopVideo(
   pending.delete(video);
   discardBlurFile(poster);
   return { ok: true, data: { id } };
+}
+
+/**
+ * La subida de un vídeo para la cola, con su portada (un temporal que se borra al encolarla). El
+ * vídeo se sube desde la copia de la cola, en dos pasos y con el mismo `id`.
+ */
+export async function prepareVideoUpload(
+  tripId: string,
+  video: PickedVideo,
+  id: string,
+  placement: VideoPlacement,
+): Promise<
+  | { ok: true; prepared: { upload: NewUpload; temporary: string[] } }
+  | { ok: false; status: 422; code: "PHOTO_UNREADABLE" }
+> {
+  let poster: string;
+  try {
+    poster = await videoPoster(video.uri);
+  } catch {
+    return unreadable;
+  }
+  return {
+    ok: true,
+    prepared: {
+      upload: {
+        target: {
+          kind: "tripVideo",
+          tripId,
+          videoId: id,
+          dayNumber: placement.dayNumber,
+          stopId: placement.stopId,
+          memoryId: placement.memoryId ?? null,
+          durationSeconds: video.durationSeconds,
+          width: video.width,
+          height: video.height,
+          posterUri: poster,
+        },
+        file: video.uri,
+        thumb: null,
+      },
+      temporary: [poster],
+    },
+  };
 }

@@ -16,6 +16,8 @@ import {
 
 /** Clave de la caché del álbum de un viaje. */
 export const photosKey = (tripId: string) => ["fotos", tripId] as const;
+/** Clave de la caché de los vídeos de un viaje (como `photosKey`: la caché ya es de la cuenta). */
+export const videosKey = (tripId: string) => ["videos", tripId] as const;
 
 function unwrap<T>(result: ApiResult<T>): T {
   if (!result.ok) throw new ApiFailure(result);

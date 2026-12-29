@@ -1,5 +1,4 @@
 import { Button, colors, Icon, iconSize, radius, spacing, typography } from "@app/ui";
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -10,40 +9,27 @@ import { type Trip, TripScreen, uuidv7, WithTrip } from "../viajes";
 import { PhotoSlot, rangeText, weekdayDate } from "./parts";
 import { clearPickedPhotos, peekPickedPhotos, pickFromGallery } from "./pickedPhotos";
 import { tripDayOf } from "./placePhoto";
-import { type PickedPhoto, pickedPhoto, uploadPickedPhoto } from "./upload";
-import { photosKey } from "./usePhotos";
+import { useUploadsProfileId } from "./queue/useUploads";
+import {
+  enqueuePrepared,
+  type PickedPhoto,
+  pickedPhoto,
+  type PreparedUpload,
+  preparePickedPhoto,
+} from "./upload";
 
 /**
  * «Elegir fotos» (boceto ElegirFotos): las fotos elegidas en la galería por día del viaje, con las
- * de las fechas del viaje ya marcadas, y «Añadir N fotos». Las sube una a una, colocadas y sin
- * metadatos; si alguna falla se puede reintentar sin duplicar nada (cada una lleva su id). Las
+ * de las fechas del viaje ya marcadas, y «Añadir N fotos». Las deja en la cola de subidas,
+ * colocadas y sin metadatos, cada una con su id (reintentar no duplica nada), y vuelve al álbum. Las
  * pestañas «Google Fotos» e «iCloud» del boceto son de otra fase y no se pintan.
  */
 export function PickPhotosScreen({ tripId }: { tripId: string }) {
   return <WithTrip tripId={tripId}>{(trip) => <Pick trip={trip} />}</WithTrip>;
 }
 
-/** Reintentos de una foto frenada por el límite de la API antes de darla por fallida. */
-const MAX_RATE_RETRIES = 3;
-/** Espera cuando la API no dice cuánto: la ventana del límite es de un minuto. */
-const RATE_WAIT_MS = 60_000;
-const MAX_RETRY_AFTER_S = 120;
-
-/** Por qué no se subió una foto, si no es por falta de red. */
-type Reason = "tooLarge" | "unreadable" | "hasMetadata" | "rateLimited" | "unsupported" | "server";
-
-function reasonOf(result: { status: number; code?: string }): Reason | null {
-  if (result.status === 0) return null;
-  if (result.status === 413 || result.code === "FILE_TOO_LARGE") return "tooLarge";
-  if (result.code === "PHOTO_UNREADABLE") return "unreadable";
-  if (result.code === "PHOTO_HAS_METADATA") return "hasMetadata";
-  if (result.status === 415 || result.code === "UNSUPPORTED_FILE_TYPE") return "unsupported";
-  if (result.status === 429) return "rateLimited";
-  return "server";
-}
-
-const delayOf = (retryAfter?: number) =>
-  retryAfter === undefined ? RATE_WAIT_MS : Math.min(retryAfter, MAX_RETRY_AFTER_S) * 1000;
+/** Por qué no se pudo preparar una foto para subirla. */
+type Reason = "tooLarge" | "unreadable";
 
 type Item = {
   /** Id de la foto, generado una vez en el móvil: reintentar no la duplica. */
@@ -66,7 +52,7 @@ const toItems = (trip: Trip, assets: ReturnType<typeof peekPickedPhotos>): Item[
 
 function Pick({ trip }: { trip: Trip }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
+  const profileId = useUploadsProfileId();
   const goBack = useGoBack(`/viajes/${trip.id}/fotos`);
   const [items, setItems] = useState<Item[]>(() => toItems(trip, peekPickedPhotos(trip.id)));
   // Ids elegidos, en el orden en que se eligieron. Se proponen las de las fechas del viaje.
@@ -78,32 +64,14 @@ function Pick({ trip }: { trip: Trip }) {
   );
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [waiting, setWaiting] = useState(false);
 
-  // Si se sale a mitad de una subida (círculo de volver o atrás de Android), las fotos en marcha
-  // terminan de subirse, pero la pantalla ya no navega ni cambia su estado: volver otra vez
-  // sacaría a la persona de la pantalla a la que ha ido.
+  // Si se sale mientras se preparan, lo preparado se encola igual, pero la pantalla ya no navega
+  // ni cambia su estado: volver otra vez sacaría a la persona de la pantalla a la que ha ido.
   const mounted = useRef(true);
-  const isMounted = () => mounted.current;
-  // La espera por el límite de la API: salir de la pantalla la corta sin dejar temporizadores.
-  const sleeping = useRef<(() => void) | null>(null);
-  const sleep = async (ms: number): Promise<boolean> =>
-    await new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => {
-        sleeping.current = null;
-        resolve(true);
-      }, ms);
-      sleeping.current = () => {
-        clearTimeout(timer);
-        sleeping.current = null;
-        resolve(false);
-      };
-    });
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      sleeping.current?.();
       // Lo elegido solo vive mientras dura la pantalla (lleva el EXIF con la ubicación).
       clearPickedPhotos();
     };
@@ -127,83 +95,55 @@ function Pick({ trip }: { trip: Trip }) {
     setError(null);
   };
 
+  /**
+   * Prepara las elegidas (colocadas y sin metadatos) y las deja en la cola de subidas, que las
+   * sube sola aunque se salga de la pantalla o se corte la red. Con todas en la cola, vuelve al
+   * álbum. Las que no se pudieron preparar se quedan, con su motivo.
+   */
   const upload = async () => {
     const queue = selected
       .map((id) => items.find((item) => item.id === id))
       .filter((item): item is Item => item !== undefined);
-    if (queue.length === 0) return;
+    if (queue.length === 0 || profileId === null) return;
     setError(null);
-    const uploaded = new Set<string>();
-    // Fallidas para siempre (no se reintentan solas): salen de lo elegido.
-    const rejected = new Set<string>();
+    const prepared: PreparedUpload[] = [];
+    const queued = new Set<string>();
     const reasons: Reason[] = [];
-    let stop: string | null = null;
-    let cancelled = false;
     for (const [index, item] of queue.entries()) {
       if (mounted.current) setProgress({ done: index + 1, total: queue.length });
-      let result = await uploadPickedPhoto(trip, item.photo, item.id);
-      // Frenada por el límite de subidas: espera y repite la misma foto (mismo id), sin perderla.
-      for (
-        let retries = 0;
-        !result.ok && result.code === "RATE_LIMITED" && result.status === 429;
-        retries += 1
-      ) {
-        if (retries >= MAX_RATE_RETRIES) break;
-        // Se salió mientras la subida seguía en marcha: ni espera ni más fotos.
-        if (!mounted.current) {
-          cancelled = true;
-          break;
-        }
-        setWaiting(true);
-        const ready = await sleep(delayOf(result.retryAfter));
-        if (isMounted()) setWaiting(false);
-        if (!ready) {
-          cancelled = true;
-          break;
-        }
-        result = await uploadPickedPhoto(trip, item.photo, item.id);
-      }
-      if (cancelled) break;
+      const result = await preparePickedPhoto(trip, item.photo, item.id);
       if (result.ok) {
-        uploaded.add(item.id);
-        continue;
+        prepared.push(result.prepared);
+        queued.add(item.id);
+      } else {
+        reasons.push(result.code === "FILE_TOO_LARGE" ? "tooLarge" : "unreadable");
       }
-      const reason = reasonOf(result);
-      if (reason !== null) reasons.push(reason);
-      if (
-        reason === "tooLarge" ||
-        reason === "unreadable" ||
-        reason === "hasMetadata" ||
-        reason === "unsupported"
-      )
-        rejected.add(item.id);
-      if (result.code === "TOO_MANY_PHOTOS") stop = t("medios.pick.tooMany");
-      else if (result.status === 403) stop = t("medios.pick.forbidden");
-      if (stop !== null) break;
     }
-    // El álbum se vuelve a pedir siempre, también si ya se salió: así enseña las subidas.
-    await queryClient.invalidateQueries({ queryKey: photosKey(trip.id) });
+    let enqueued = true;
+    try {
+      await enqueuePrepared(profileId, prepared);
+    } catch {
+      enqueued = false;
+    }
     if (!mounted.current) return;
     setProgress(null);
-    if (uploaded.size === queue.length) {
+    if (!enqueued) {
+      setError(t("medios.pick.failed", { count: queue.length }));
+      return;
+    }
+    if (queued.size === queue.length) {
       clearPickedPhotos();
       goBack();
       return;
     }
-    // Las subidas salen de la lista; quedan elegidas las que faltan (menos las rechazadas).
-    setItems((current) => current.filter((item) => !uploaded.has(item.id)));
-    setSelected((current) => current.filter((id) => !uploaded.has(id) && !rejected.has(id)));
-    const count = queue.length - uploaded.size;
+    // Las encoladas salen de la lista; las que no se pudieron preparar dejan de estar elegidas.
+    setItems((current) => current.filter((item) => !queued.has(item.id)));
+    setSelected([]);
     const first = reasons[0];
     setError(
-      stop ??
-        (first === undefined
-          ? t("medios.pick.failed", { count })
-          : first === "tooLarge"
-            ? t("medios.pick.tooLarge")
-            : t(`medios.pick.${first === "server" ? "serverError" : first}`, {
-                count: reasons.filter((reason) => reason === first).length,
-              })),
+      first === "tooLarge"
+        ? t("medios.pick.tooLarge")
+        : t("medios.pick.unreadable", { count: reasons.length }),
     );
   };
 
@@ -217,17 +157,12 @@ function Pick({ trip }: { trip: Trip }) {
         : {
             footer: (
               <>
-                {waiting ? (
-                  <NativeText accessibilityLiveRegion="polite" style={styles.waiting}>
-                    {t("medios.pick.waiting")}
-                  </NativeText>
-                ) : null}
                 {error === null ? null : <FieldError message={error} />}
                 <Button
                   label={
                     progress !== null
                       ? t("medios.pick.uploading", progress)
-                      : error !== null
+                      : error !== null && selected.length > 0
                         ? t("medios.pick.retry")
                         : t("medios.pick.add", { count: selected.length })
                   }
@@ -364,7 +299,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.accentLight,
   },
-  waiting: { ...typography.caption, color: colors.textBody },
   hintText: { ...typography.caption, color: colors.accentDark, flex: 1 },
   group: { gap: spacing.sm },
   groupTitle: { ...typography.labelSmall, color: colors.text },

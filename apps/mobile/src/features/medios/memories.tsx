@@ -21,6 +21,8 @@ export type DiaryMedia = DiaryEntry["media"][number];
 export type MemoryCreate = NonNullable<
   paths[typeof MEMORIES]["post"]["requestBody"]
 >["content"]["application/json"];
+/** Lo que se manda de un recuerdo, sin su `id` (lo pone quien lo sube). */
+export type MemoryInput = Omit<MemoryCreate, "id">;
 
 /** Crea el recuerdo con su `id` del cliente: repetirlo igual no lo duplica. */
 export const createMemory = async (tripId: string, body: MemoryCreate) =>

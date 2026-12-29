@@ -1402,6 +1402,21 @@
       "partialRetry": "Pulsa de nuevo para subir las demás.",
       "partialTooLarge": "Una de las demás pesa demasiado. Elige otras fotos y vuelve a guardar.",
       "partialRateLimited": "Has subido muchas fotos seguidas. Espera un minuto y pulsa de nuevo para subir las demás."
+    },
+    "uploads": {
+      "errors": {
+        "missingFile": "El archivo ya no está en el móvil",
+        "idConflict": "Ya existe otra con ese id",
+        "tooLarge": "Pesa demasiado para subirla.",
+        "tooLong": "El vídeo dura más de 30 segundos.",
+        "tooMany": "Ya no caben más fotos.",
+        "hasMetadata": "Aún lleva datos de ubicación.",
+        "unsupported": "No es un formato que se pueda subir.",
+        "forbidden": "Ya no puedes añadir fotos a este viaje.",
+        "notFound": "El viaje, el recuerdo o el plan ya no está.",
+        "server": "No se pudo subir por un problema del servidor.",
+        "failed": "No se pudo subir."
+      }
     }
   },
   "sinconexion": {

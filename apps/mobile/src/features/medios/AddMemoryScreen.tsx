@@ -1,11 +1,9 @@
 import { nowInZone } from "@app/shared";
 import { Button, colors, Icon, iconSize, radius, spacing, TextField, typography } from "@app/ui";
-import { useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
-import i18n from "i18next";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
 import { Checkbox, FieldError } from "../../ui";
 import { NeedsNetwork, useIsOnline } from "../sinconexion";
@@ -18,14 +16,22 @@ import {
   WithTrip,
 } from "../viajes";
 import { MediaCarousel } from "./MediaCarousel";
-import { createMemory, deleteMemory } from "./memories";
+import { discardBlurFile } from "./blur";
 import { PhotoSlot } from "./parts";
 import { clearPickedPhotos, peekPickedPhotos, pickFromGallery } from "./pickedPhotos";
 import { type PickedVideo, pickVideo } from "./pickVideo";
-import { uploadStopVideo } from "./stopMedia";
+import type { NewUpload } from "./queue/uploadQueue";
+import { useUploadsProfileId } from "./queue/useUploads";
+import { prepareVideoUpload } from "./stopMedia";
 import { StopPicker } from "./StopPicker";
-import { type PickedPhoto, pickedPhoto, placePicked, uploadPickedPhoto } from "./upload";
-import { photosKey } from "./usePhotos";
+import {
+  enqueuePrepared,
+  type PickedPhoto,
+  pickedPhoto,
+  placePicked,
+  type PreparedUpload,
+  preparePickedPhoto,
+} from "./upload";
 import { VideoPlayer } from "./VideoPlayer";
 
 const PREVIEW_HEIGHT = 200;
@@ -45,17 +51,6 @@ async function locationOrNone() {
     return await Promise.race([requestDeviceLocation().catch(() => null), timeout]);
   } finally {
     clearTimeout(timer);
-  }
-}
-
-/**
- * Borra el recuerdo que se quedó sin nada al salir de la pantalla. Como ya no hay pantalla donde
- * decirlo, un fallo sale en un aviso del sistema.
- */
-async function discardEmptyMemory(tripId: string, memoryId: string): Promise<void> {
-  const removed = await deleteMemory(tripId, memoryId);
-  if (!removed.ok && removed.status !== 404) {
-    Alert.alert(i18n.t("medios.memory.discardFailed"), i18n.t("medios.memory.discardFailedBody"));
   }
 }
 
@@ -83,15 +78,6 @@ type Media =
   { kind: "photos"; photos: PickedPhoto[] } | { kind: "video"; video: PickedVideo } | null;
 type Placement = { dayNumber: number; stopId: string | null };
 
-/** Lo que ya se ha mandado al guardar: reintentar sigue con los mismos ids y no duplica nada. */
-type Attempt = {
-  signature: string;
-  memoryId: string;
-  photoIds: string[];
-  done: Set<number>;
-  video: PickedVideo | null;
-};
-
 const PICKER: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], exif: true, quality: 1 };
 
 function errorKey(result: { status: number; code?: string }) {
@@ -103,17 +89,9 @@ function errorKey(result: { status: number; code?: string }) {
   return "medios.memory.failed" as const;
 }
 
-/** Qué decir cuando se guardaron algunas fotos y otras no: el recuerdo ya está en el diario. */
-function partialKey(result: { status: number; code?: string }) {
-  if (result.status === 413 || result.code === "FILE_TOO_LARGE")
-    return "medios.memory.partialTooLarge" as const;
-  if (result.status === 429) return "medios.memory.partialRateLimited" as const;
-  return "medios.memory.partialRetry" as const;
-}
-
 function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | null }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
+  const profileId = useUploadsProfileId();
   const goBack = useGoBack(`/viajes/${trip.id}/diario`);
   const online = useIsOnline();
   // En la maqueta web no hay galería: la ruta raíz deja una foto elegida.
@@ -130,7 +108,6 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
   const [locating, setLocating] = useState(false);
   const busy = saveBusy || locating;
   const [error, setError] = useState<string | null>(null);
-  const attempt = useRef<Attempt | null>(null);
   const saving = useRef(false);
   // Si se sale mientras se guarda, al acabar no se navega: sacaría a la persona de donde esté.
   const mounted = useRef(true);
@@ -140,16 +117,8 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
     mounted.current = true;
     return () => {
       mounted.current = false;
-      // Se sale con un recuerdo creado y sin nada subido: se borra, no queda vacío en el diario.
-      const left = attempt.current;
-      // Guardando, decide `save` cuando acabe.
-      if (left !== null && left.done.size === 0 && !saving.current) {
-        void discardEmptyMemory(trip.id, left.memoryId).then(() =>
-          queryClient.invalidateQueries({ queryKey: photosKey(trip.id) }),
-        );
-      }
     };
-  }, [trip.id, queryClient]);
+  }, []);
 
   const first = media?.kind === "photos" ? (media.photos[0] ?? null) : null;
   const auto = first === null ? null : placePicked(trip, first);
@@ -226,77 +195,58 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
     }
   };
 
-  /** Crea el recuerdo y le sube lo suyo. Devuelve el texto del error o `null`. */
-  const send = async (content: NonNullable<Media>): Promise<string | null> => {
+  /**
+   * Deja el recuerdo y lo suyo en la cola de subidas, el recuerdo delante: la cola lo sube aunque
+   * se salga de la pantalla o se corte la red, sin duplicar nada (todo lleva su id del móvil).
+   * Devuelve el texto del error o `null`.
+   */
+  const send = async (content: NonNullable<Media>, owner: string): Promise<string | null> => {
     const text = note.trim();
-    const fields = {
-      note: text === "" ? null : text,
-      ...placement,
-      visibility: shared ? ("group" as const) : ("private" as const),
+    const memoryId = uuidv7();
+    const memory: NewUpload = {
+      target: {
+        kind: "memory",
+        tripId: trip.id,
+        memoryId,
+        input: {
+          note: text === "" ? null : text,
+          ...placement,
+          visibility: shared ? "group" : "private",
+        },
+      },
+      file: null,
+      thumb: null,
     };
-    const signature = JSON.stringify([
-      fields,
+    const target = { memoryId, ...placement };
+    const prepared: PreparedUpload[] = [];
+    const items =
       content.kind === "video"
-        ? [content.video.uri]
-        : content.photos.map((photo) => photo.asset.uri),
-    ]);
-    // Cambió algo desde el intento fallido: aquel recuerdo se borra y se empieza otro.
-    if (attempt.current !== null && attempt.current.signature !== signature) {
-      const removed = await deleteMemory(trip.id, attempt.current.memoryId);
-      if (!removed.ok && removed.status !== 404) return t(errorKey(removed));
-      attempt.current = null;
-    }
-    const current = (attempt.current ??= {
-      signature,
-      memoryId: uuidv7(),
-      photoIds: content.kind === "photos" ? content.photos.map(() => uuidv7()) : [],
-      done: new Set<number>(),
-      // Copia: otro intento de este vídeo lleva otro id.
-      video: content.kind === "video" ? { ...content.video } : null,
-    });
-    const created = await createMemory(trip.id, { id: current.memoryId, ...fields });
-    if (!created.ok) return t(errorKey(created));
-    const target = { memoryId: current.memoryId, ...placement };
-    if (current.video !== null) {
-      const sent = await uploadStopVideo(trip.id, current.video, target);
-      return sent.ok ? null : t(errorKey(sent));
-    }
-    if (content.kind !== "photos") return null;
-    for (const [index, photo] of content.photos.entries()) {
-      if (current.done.has(index)) continue;
-      const sent = await uploadPickedPhoto(
-        trip,
-        photo,
-        current.photoIds[index] ?? uuidv7(),
-        target,
-      );
-      if (!sent.ok) {
-        if (current.done.size === 0) return t(errorKey(sent));
-        const saved = t("medios.memory.partial", {
-          done: current.done.size,
-          count: content.photos.length,
-        });
-        return `${saved} ${t(partialKey(sent))}`;
+        ? [() => prepareVideoUpload(trip.id, content.video, uuidv7(), target)]
+        : content.photos.map((photo) => () => preparePickedPhoto(trip, photo, uuidv7(), target));
+    for (const prepare of items) {
+      const result = await prepare();
+      if (!result.ok) {
+        // No se encola nada: lo preparado hasta aquí se borra.
+        for (const uri of prepared.flatMap((item) => item.temporary)) discardBlurFile(uri);
+        return t(errorKey(result));
       }
-      current.done.add(index);
+      prepared.push(result.prepared);
+    }
+    try {
+      await enqueuePrepared(owner, prepared, [memory]);
+    } catch {
+      return t("medios.memory.failed");
     }
     return null;
   };
 
   const save = async () => {
-    if (media === null || saving.current) return;
+    if (media === null || saving.current || profileId === null) return;
     saving.current = true;
     setBusy(true);
     setError(null);
-    const failure = await send(media);
-    // Se salió mientras se guardaba y no llegó a subir nada: no queda un recuerdo vacío.
-    const left = attempt.current;
-    if (failure !== null && !mounted.current && left !== null && left.done.size === 0) {
-      await discardEmptyMemory(trip.id, left.memoryId);
-    }
-    await queryClient.invalidateQueries({ queryKey: photosKey(trip.id) });
+    const failure = await send(media, profileId);
     saving.current = false;
-    if (failure === null) attempt.current = null;
     if (!mounted.current) return;
     setBusy(false);
     if (failure !== null) {

@@ -39,3 +39,23 @@ export { type PlanStopMedia, type TripMediaItem, useTripStopMedia } from "./trip
 export { AddMemoryScreen } from "./AddMemoryScreen";
 export { DiaryRow } from "./DiaryRow";
 export { DiaryScreen } from "./DiaryScreen";
+export { uploadDraftPhoto, type DraftPhotoInput } from "./api";
+export { type MemoryInput } from "./memories";
+export { videosKey } from "./usePhotos";
+export {
+  cancelAll,
+  enqueueUploads,
+  listUploads,
+  type NewUpload,
+  removeUpload,
+  retryUpload,
+  subscribeUploads,
+  type UploadEntry,
+  type UploadScope,
+  type UploadTarget,
+} from "./queue/uploadQueue";
+export { syncUploads } from "./queue/syncUploads";
+export { UploadsSync } from "./queue/UploadsSync";
+export { useUploads, useUploadsProfileId, type UploadsSummary } from "./queue/useUploads";
+export { enqueuePrepared, preparePickedPhoto, type PreparedUpload } from "./upload";
+export { prepareVideoUpload } from "./stopMedia";

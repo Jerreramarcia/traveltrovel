@@ -20,7 +20,7 @@ import { WalletCacheReset } from "../src/features/cartera";
 import { InvitationMarkersReset } from "../src/features/grupo";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
 import { GuardadosCacheReset } from "../src/features/guardados";
-import { PhotosCacheReset, setPickedPhotos } from "../src/features/medios";
+import { PhotosCacheReset, setPickedPhotos, UploadsSync } from "../src/features/medios";
 import { NotificationsCacheReset } from "../src/features/notificaciones";
 import { OnboardingGate } from "../src/features/perfil";
 import { PlansCacheReset } from "../src/features/planes";
@@ -109,6 +109,7 @@ export default function RootLayout() {
                     <InvitationMarkersReset />
                     <OfflineProvider sources={offlineSources}>
                       <ExpensesOutboxSync />
+                      <UploadsSync />
                       <GoogleTermsGate>
                         <OnboardingGate>
                           <RootNavigator />

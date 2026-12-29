@@ -1,16 +1,17 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
-import { Alert } from "react-native";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
-import { setNetwork } from "../../lib/offlineTesting";
-import { installFakeApi, reply } from "../../lib/testing";
+import { resetDisk, setNetwork } from "../../lib/offlineTesting";
+import { installFakeApi, reply, sessionFixture } from "../../lib/testing";
 import { AddMemoryScreen, LOCATION_TIMEOUT_MS } from "./AddMemoryScreen";
 import { pickVideo } from "./pickVideo";
-import { uploadStopVideo } from "./stopMedia";
-import { photoFixture, renderApp, STOP_GION, STOP_NISHIKI, TRIP_ID, tripFixture } from "./testing";
-import { uploadPickedPhoto } from "./upload";
+import { forgetUploadsMemory, listUploads, type UploadTarget } from "./queue/uploadQueue";
+import { prepareVideoUpload } from "./stopMedia";
+import { renderApp, STOP_GION, STOP_NISHIKI, TRIP_ID, tripFixture } from "./testing";
+import { type PickedPhoto, preparePickedPhoto } from "./upload";
 
 jest.mock("../../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -20,11 +21,11 @@ jest.mock("expo-secure-store", () =>
 );
 jest.mock("./upload", () => ({
   ...jest.requireActual<typeof import("./upload")>("./upload"),
-  uploadPickedPhoto: jest.fn(),
+  preparePickedPhoto: jest.fn(),
 }));
 jest.mock("./stopMedia", () => ({
   ...jest.requireActual<typeof import("./stopMedia")>("./stopMedia"),
-  uploadStopVideo: jest.fn(),
+  prepareVideoUpload: jest.fn(),
 }));
 jest.mock("./pickVideo", () => ({ pickVideo: jest.fn() }));
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
@@ -33,12 +34,59 @@ jest.mock("expo-router", () => ({
   useFocusEffect: () => undefined,
 }));
 
-const upload = jest.mocked(uploadPickedPhoto);
-const video = jest.mocked(uploadStopVideo);
+type FakeKv = { clear(): Promise<void> };
+const kv = (): FakeKv => jest.requireMock<{ Storage: FakeKv }>("expo-sqlite/kv-store").Storage;
+
+const prepare = jest.mocked(preparePickedPhoto);
+const prepareVideo = jest.mocked(prepareVideoUpload);
 const library = jest.mocked(ImagePicker.launchImageLibraryAsync);
 const camera = jest.mocked(ImagePicker.launchCameraAsync);
 const permission = jest.mocked(ImagePicker.requestCameraPermissionsAsync);
 const base = `/v1/viajes/${TRIP_ID}`;
+const ME = sessionFixture().user.id;
+
+function tempFile(name: string): string {
+  const file = new File(`file:///cache/${name}`);
+  file.create();
+  return file.uri;
+}
+
+/** Lo que deja preparar una foto: dos ficheros recodificados en la caché. */
+async function preparedPhoto(
+  _trip: unknown,
+  photo: PickedPhoto,
+  id: string,
+  memory?: { memoryId: string; dayNumber: number; stopId: string | null },
+) {
+  const name = photo.asset.uri.replace("file:///", "");
+  const image = tempFile(`r-${name}`);
+  const thumb = tempFile(`m-${name}`);
+  return await Promise.resolve({
+    ok: true as const,
+    prepared: {
+      upload: {
+        target: {
+          kind: "tripPhoto" as const,
+          tripId: TRIP_ID,
+          photoId: id,
+          dayNumber: memory?.dayNumber ?? 1,
+          stopId: memory?.stopId ?? null,
+          memoryId: memory?.memoryId ?? null,
+          takenAt: photo.takenAt,
+          width: 2048,
+          height: 1536,
+        },
+        file: image,
+        thumb,
+      },
+      temporary: [image, thumb],
+    },
+  });
+}
+
+/** Lo que hay en la cola: el destino de cada subida, en orden. */
+const queued = async (): Promise<UploadTarget[]> =>
+  (await listUploads(ME)).map((entry) => entry.target);
 
 // A 100 m de Gion, el día 1 a las 16:02.
 const asset = {
@@ -56,10 +104,12 @@ const asset = {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  await kv().clear();
+  resetDisk();
+  forgetUploadsMemory();
   jest.mocked(apiBaseUrl).mockReturnValue("http://api.test");
   await setNetwork({ online: true });
-  upload.mockResolvedValue({ ok: true, data: photoFixture() });
-  video.mockResolvedValue({ ok: true, data: { id: "v1" } });
+  prepare.mockImplementation(preparedPhoto);
   library.mockResolvedValue({ canceled: false, assets: [asset] });
 });
 
@@ -67,12 +117,8 @@ function serve() {
   return installFakeApi({
     [`GET ${base}`]: () => reply(200, tripFixture()),
     [`GET ${base}/diario`]: () => reply(200, { entries: [], nextCursor: null }),
-    [`POST ${base}/recuerdos`]: () => reply(201, {}),
   });
 }
-
-const created = (calls: ReturnType<typeof serve>) =>
-  calls.filter((call) => call.key === `POST ${base}/recuerdos`).map((call) => call.body);
 
 const save = () => screen.getByRole("button", { name: "Guardar en el diario" });
 
@@ -88,8 +134,8 @@ describe("AddMemoryScreen", () => {
     expect(save().props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("proposes the stop by date and location and saves a shared memory with its photo", async () => {
-    const calls = serve();
+  it("proposes the stop by date and location and queues a shared memory before its photo", async () => {
+    serve();
     await open();
     await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
     expect(await screen.findByText("Parada detectada")).toBeTruthy();
@@ -103,24 +149,21 @@ describe("AddMemoryScreen", () => {
     await waitFor(() => {
       expect(mockRouter.back).toHaveBeenCalled();
     });
-    const [body] = created(calls);
-    expect(body).toMatchObject({
-      note: "Lo mejor.",
-      dayNumber: 1,
-      stopId: STOP_GION,
-      visibility: "group",
+    const [memory, photo] = await queued();
+    expect(memory).toMatchObject({
+      kind: "memory",
+      tripId: TRIP_ID,
+      input: { note: "Lo mejor.", dayNumber: 1, stopId: STOP_GION, visibility: "group" },
     });
-    const [, photo, , memory] = upload.mock.calls[0] ?? [];
-    expect(photo?.asset.uri).toBe("file:///a.jpg");
-    expect(memory).toEqual({
-      memoryId: (body as { id: string }).id,
-      dayNumber: 1,
-      stopId: STOP_GION,
-    });
+    const memoryId = memory?.kind === "memory" ? memory.memoryId : "";
+    expect(memoryId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
+    expect(prepare.mock.calls[0]?.[1].asset.uri).toBe("file:///a.jpg");
+    expect(prepare.mock.calls[0]?.[3]).toEqual({ memoryId, dayNumber: 1, stopId: STOP_GION });
+    expect(photo).toMatchObject({ kind: "tripPhoto", memoryId });
   });
 
   it("lets you change the stop and keep it private", async () => {
-    const calls = serve();
+    serve();
     await open();
     await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Cambiar" }));
@@ -130,15 +173,13 @@ describe("AddMemoryScreen", () => {
     await waitFor(() => {
       expect(mockRouter.back).toHaveBeenCalled();
     });
-    expect(created(calls)[0]).toMatchObject({
-      note: null,
-      stopId: STOP_NISHIKI,
-      visibility: "private",
+    expect((await queued())[0]).toMatchObject({
+      input: { note: null, stopId: STOP_NISHIKI, visibility: "private" },
     });
   });
 
   it("takes a photo with the camera and places it with the device location", async () => {
-    const calls = serve();
+    serve();
     permission.mockResolvedValue({ granted: true } as never);
     camera.mockResolvedValue({
       canceled: false,
@@ -155,9 +196,10 @@ describe("AddMemoryScreen", () => {
     expect(await screen.findByText("Mercado Nishiki · 11:00")).toBeTruthy();
     await fireEvent.press(save());
     await waitFor(() => {
-      expect(created(calls)).toHaveLength(1);
+      expect(mockRouter.back).toHaveBeenCalled();
     });
-    expect(upload.mock.calls[0]?.[1].asset.uri).toBe("file:///a.jpg");
+    expect((await queued()).map((target) => target.kind)).toEqual(["memory", "tripPhoto"]);
+    expect(prepare.mock.calls[0]?.[1].asset.uri).toBe("file:///a.jpg");
   });
 
   it("says so when the camera permission is denied", async () => {
@@ -169,26 +211,75 @@ describe("AddMemoryScreen", () => {
     expect(camera).not.toHaveBeenCalled();
   });
 
-  it("adds a video with pickVideo and retries the upload without creating another memory", async () => {
-    const calls = serve();
-    const picked = { uri: "file:///v.mp4", durationSeconds: 8, width: 1280, height: 720, size: 1 };
+  it("adds a video with pickVideo and queues it after its memory", async () => {
+    serve();
+    const picked = {
+      uri: tempFile("v.mp4"),
+      durationSeconds: 8,
+      width: 1280,
+      height: 720,
+      size: 1,
+    };
     jest.mocked(pickVideo).mockResolvedValue(picked);
-    video.mockResolvedValueOnce({ ok: false, status: 0 });
+    prepareVideo.mockImplementation(async (tripId, video, id, placement) => {
+      const poster = tempFile("portada.jpg");
+      return await Promise.resolve({
+        ok: true as const,
+        prepared: {
+          upload: {
+            target: {
+              kind: "tripVideo" as const,
+              tripId,
+              videoId: id,
+              dayNumber: placement.dayNumber,
+              stopId: placement.stopId,
+              memoryId: placement.memoryId ?? null,
+              durationSeconds: video.durationSeconds,
+              width: video.width,
+              height: video.height,
+              posterUri: poster,
+            },
+            file: video.uri,
+            thumb: null,
+          },
+          temporary: [poster],
+        },
+      });
+    });
     await open();
     await fireEvent.press(screen.getByRole("button", { name: "Elegir un vídeo" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Guardar en el diario" }));
-    expect(await screen.findByText(/No hemos podido guardar el recuerdo/)).toBeTruthy();
-    await fireEvent.press(save());
     await waitFor(() => {
       expect(mockRouter.back).toHaveBeenCalled();
     });
-    expect(created(calls)).toHaveLength(2);
-    expect(created(calls)[0]).toEqual(created(calls)[1]);
-    expect(video.mock.calls[0]?.[1]).toBe(video.mock.calls[1]?.[1]);
-    expect(video.mock.calls[0]?.[2]).toMatchObject({
-      memoryId: (created(calls)[0] as { id: string }).id,
+    const [memory, video] = await queued();
+    expect(prepareVideo.mock.calls[0]?.[1]).toBe(picked);
+    expect(video).toMatchObject({
+      kind: "tripVideo",
+      memoryId: memory?.kind === "memory" ? memory.memoryId : "",
     });
-    expect(upload).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+    // El vídeo de la galería sigue donde estaba: la cola sube su copia.
+    expect(new File("file:///cache/v.mp4").exists).toBe(true);
+  });
+
+  it("if a photo cannot be prepared, nothing is queued and it says why", async () => {
+    serve();
+    library.mockResolvedValue({
+      canceled: false,
+      assets: [asset, { ...asset, uri: "file:///b.jpg" }],
+    });
+    prepare
+      .mockImplementationOnce(preparedPhoto)
+      .mockResolvedValueOnce({ ok: false, status: 413, code: "FILE_TOO_LARGE" });
+    await open();
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Guardar en el diario" }));
+    expect(await screen.findByText(/Pesa demasiado/)).toBeTruthy();
+    expect(await queued()).toEqual([]);
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    // Lo preparado para la primera no se queda en el móvil.
+    expect(new File("file:///cache/r-a.jpg").exists).toBe(false);
   });
 
   it("says why a video is not accepted", async () => {
@@ -208,48 +299,6 @@ describe("AddMemoryScreen", () => {
       expect(save().props.accessibilityState).toMatchObject({ disabled: true });
     });
   });
-});
-
-it("leaving after a failed save deletes the memory that was left empty", async () => {
-  const calls = serve();
-  upload.mockResolvedValue({ ok: false, status: 0 });
-  await renderApp(<AddMemoryScreen tripId={TRIP_ID} travelerCount={null} />);
-  await fireEvent.press(await screen.findByRole("button", { name: "Elegir de la galería" }));
-  await fireEvent.press(await screen.findByRole("button", { name: "Guardar en el diario" }));
-  expect(await screen.findByText(/No hemos podido guardar el recuerdo/)).toBeTruthy();
-  expect(screen.getByRole("checkbox", { name: "Compartir con los viajeros" })).toBeTruthy();
-  await screen.unmount();
-  await waitFor(() => {
-    expect(calls.some((call) => call.key.startsWith(`DELETE ${base}/recuerdos/`))).toBe(true);
-  });
-});
-
-it.each([
-  ["a server error", () => reply(500, { error: { code: "INTERNAL_ERROR", message: "" } })],
-  ["no network", () => Promise.reject(new TypeError("Network request failed"))],
-])("says so if deleting the empty memory after leaving fails with %s", async (_, fails) => {
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-  const routes: Parameters<typeof installFakeApi>[0] = {
-    [`GET ${base}`]: () => reply(200, tripFixture()),
-    [`POST ${base}/recuerdos`]: () => reply(201, {}),
-  };
-  const calls = installFakeApi(routes);
-  upload.mockResolvedValue({ ok: false, status: 0 });
-  await renderApp(<AddMemoryScreen tripId={TRIP_ID} travelerCount={null} />);
-  await fireEvent.press(await screen.findByRole("button", { name: "Elegir de la galería" }));
-  await fireEvent.press(await screen.findByRole("button", { name: "Guardar en el diario" }));
-  expect(await screen.findByText(/No hemos podido guardar el recuerdo/)).toBeTruthy();
-  // El id del recuerdo lo pone la app: la ruta de borrarlo se añade cuando ya se conoce.
-  const { id } = created(calls)[0] as { id: string };
-  routes[`DELETE ${base}/recuerdos/${id}`] = fails;
-  await screen.unmount();
-  await waitFor(() => {
-    expect(alert).toHaveBeenCalledWith(
-      "No se pudo borrar el recuerdo vacío",
-      "Sigue en el diario: bórralo desde allí cuando tengas conexión.",
-    );
-  });
-  alert.mockRestore();
 });
 
 it("while it looks for the location, «Cambiar» and «Hacer foto» are off", async () => {
@@ -278,104 +327,6 @@ it("while it looks for the location, «Cambiar» and «Hacer foto» are off", as
   } finally {
     jest.useRealTimers();
   }
-});
-
-const second = { ...asset, uri: "file:///b.jpg" };
-const deleted = (calls: ReturnType<typeof serve>) =>
-  calls.filter((call) => call.key.startsWith(`DELETE ${base}/recuerdos/`));
-
-async function choosePhotos() {
-  library.mockResolvedValue({ canceled: false, assets: [asset, second] });
-  await open();
-  await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
-  await screen.findByText("Parada detectada");
-}
-
-it("leaving while saving and then failing deletes the empty memory", async () => {
-  const calls = serve();
-  let fail: () => void = () => undefined;
-  upload.mockReturnValue(
-    new Promise((resolve) => {
-      fail = () => {
-        resolve({ ok: false, status: 0 });
-      };
-    }),
-  );
-  await open();
-  await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
-  await fireEvent.press(await screen.findByRole("button", { name: "Guardar en el diario" }));
-  await waitFor(() => {
-    expect(upload).toHaveBeenCalled();
-  });
-  await screen.unmount();
-  expect(deleted(calls)).toHaveLength(0);
-  await act(async () => {
-    fail();
-    await Promise.resolve();
-  });
-  await waitFor(() => {
-    expect(deleted(calls)).toHaveLength(1);
-  });
-  expect(mockRouter.back).not.toHaveBeenCalled();
-});
-
-it("says how many photos were saved and retries only the rest with the same ids", async () => {
-  const calls = serve();
-  upload
-    .mockResolvedValueOnce({ ok: true, data: photoFixture() })
-    .mockResolvedValueOnce({ ok: false, status: 0 });
-  await choosePhotos();
-  await fireEvent.press(save());
-  expect(
-    await screen.findByText("Se han guardado 1 de 2 fotos. Pulsa de nuevo para subir las demás."),
-  ).toBeTruthy();
-  await fireEvent.press(save());
-  await waitFor(() => {
-    expect(mockRouter.back).toHaveBeenCalled();
-  });
-  expect(upload.mock.calls.map((call) => call[1].asset.uri)).toEqual([
-    "file:///a.jpg",
-    "file:///b.jpg",
-    "file:///b.jpg",
-  ]);
-  expect(upload.mock.calls[2]?.[2]).toBe(upload.mock.calls[1]?.[2]);
-  expect(deleted(calls)).toHaveLength(0);
-});
-
-it.each([
-  [429, "RATE_LIMITED", /Se han guardado 1 de 2 fotos\. Has subido muchas fotos seguidas/],
-  [413, "FILE_TOO_LARGE", /Se han guardado 1 de 2 fotos\. Una de las demás pesa demasiado/],
-])("maps %i in a partial failure", async (status, code, text) => {
-  serve();
-  upload
-    .mockResolvedValueOnce({ ok: true, data: photoFixture() })
-    .mockResolvedValueOnce({ ok: false, status, code });
-  await choosePhotos();
-  await fireEvent.press(save());
-  expect(await screen.findByText(text)).toBeTruthy();
-});
-
-it("changing something before retrying deletes the old memory first", async () => {
-  const calls = serve();
-  upload
-    .mockResolvedValueOnce({ ok: true, data: photoFixture() })
-    .mockResolvedValueOnce({ ok: false, status: 0 });
-  await choosePhotos();
-  await fireEvent.press(save());
-  await screen.findByText(/Se han guardado 1 de 2 fotos/);
-  await fireEvent.changeText(screen.getByLabelText("Nota (opcional)"), "Otra.");
-  await fireEvent.press(save());
-  await waitFor(() => {
-    expect(mockRouter.back).toHaveBeenCalled();
-  });
-  const writes = calls.filter((call) => !call.key.startsWith("GET")).map((call) => call.key);
-  const [first] = created(calls) as { id: string }[];
-  expect(writes).toEqual([
-    `POST ${base}/recuerdos`,
-    `DELETE ${base}/recuerdos/${first?.id ?? ""}`,
-    `POST ${base}/recuerdos`,
-  ]);
-  expect(upload).toHaveBeenCalledTimes(4);
 });
 
 it("cannot save while it waits for the location, and gives up after a while", async () => {

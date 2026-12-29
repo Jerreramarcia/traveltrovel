@@ -3,7 +3,7 @@ import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
 import { apiError, installFakeApi, reply } from "../../lib/testing";
 import { uploadPhoto } from "./api";
 import { photoFixture, PHOTO_A, STOP_FUSHIMI, TRIP_ID, tripFixture } from "./testing";
-import { pickedPhoto, uploadPickedPhoto } from "./upload";
+import { pickedPhoto, preparePickedPhoto } from "./upload";
 
 jest.mock("../../lib/api");
 jest.mock("expo-file-system", () => ({
@@ -115,21 +115,7 @@ describe("uploadPhoto", () => {
   });
 });
 
-describe("uploadPhoto de un recuerdo", () => {
-  it("sends the memory id", async () => {
-    installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
-    const picked = pickedPhoto({ uri: "file:///a.jpg", width: 10, height: 10 });
-    await uploadPickedPhoto(tripFixture(), picked, PHOTO_A, {
-      memoryId: "m-1",
-      dayNumber: 2,
-      stopId: null,
-    });
-    expect(parts()).toMatchObject({ memoryId: "m-1", dayNumber: "2" });
-    expect(parts()["stopId"]).toBeUndefined();
-  });
-});
-
-describe("uploadPickedPhoto", () => {
+describe("preparePickedPhoto", () => {
   // Foto del 15 de octubre de 2030 hecha a unos metros de Fushimi Inari (día 2).
   const asset = {
     uri: "file:///DCIM/IMG_0001.jpg",
@@ -145,37 +131,59 @@ describe("uploadPickedPhoto", () => {
     },
   } as unknown as ImagePickerAsset;
 
-  it("places the photo on the phone and the coordinates never go into the upload", async () => {
+  it("places the photo on the phone and queues the re-encoded files, never the coordinates", async () => {
     saveAsync
       .mockResolvedValueOnce({ uri: "file:///grande.jpg", width: 2048, height: 1536 })
       .mockResolvedValueOnce({ uri: "file:///mini.jpg", width: 400, height: 300 });
-    installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
-    const result = await uploadPickedPhoto(tripFixture(), pickedPhoto(asset), PHOTO_A);
-    expect(result.ok).toBe(true);
-    expect(parts()).toMatchObject({
-      takenAt: "2030-10-15T09:30",
-      dayNumber: "2",
-      stopId: STOP_FUSHIMI,
-      width: "2048",
-      height: "1536",
+    const result = await preparePickedPhoto(tripFixture(), pickedPhoto(asset), PHOTO_A);
+    expect(result).toEqual({
+      ok: true,
+      prepared: {
+        upload: {
+          target: {
+            kind: "tripPhoto",
+            tripId: TRIP_ID,
+            photoId: PHOTO_A,
+            takenAt: "2030-10-15T09:30",
+            dayNumber: 2,
+            stopId: STOP_FUSHIMI,
+            memoryId: null,
+            width: 2048,
+            height: 1536,
+          },
+          // Se suben los ficheros recodificados, nunca el original.
+          file: "file:///grande.jpg",
+          thumb: "file:///mini.jpg",
+        },
+        temporary: ["file:///grande.jpg", "file:///mini.jpg"],
+      },
     });
-    // Se suben los ficheros recodificados, nunca el original.
-    expect(await sourceOf(parts().image)).toBe("file:///grande.jpg");
-    expect(await sourceOf(parts().thumb)).toBe("file:///mini.jpg");
-    // Ni las coordenadas ni el fichero original salen del móvil.
-    const sent = JSON.stringify(append.mock.calls);
-    expect(sent).not.toContain("34.96");
-    expect(sent).not.toContain("135.77");
-    expect(sent).not.toContain("IMG_0001");
-    expect(sent).not.toMatch(/GPS|lat|lng/i);
+    // Ni las coordenadas ni el fichero original van en la cola.
+    const queued = JSON.stringify(result);
+    expect(queued).not.toContain("34.96");
+    expect(queued).not.toContain("135.77");
+    expect(queued).not.toContain("IMG_0001");
+    expect(queued).not.toMatch(/GPS|lat|lng/i);
   });
 
-  it("does not upload anything when the photo cannot be re-encoded", async () => {
+  it("a photo of a memory goes with the memory and its placement", async () => {
+    const picked = pickedPhoto({ uri: "file:///a.jpg", width: 10, height: 10 });
+    const result = await preparePickedPhoto(tripFixture(), picked, PHOTO_A, {
+      memoryId: "m-1",
+      dayNumber: 2,
+      stopId: null,
+    });
+    expect(result.ok && result.prepared.upload.target).toMatchObject({
+      memoryId: "m-1",
+      dayNumber: 2,
+      stopId: null,
+    });
+  });
+
+  it("says why when the photo cannot be re-encoded", async () => {
     saveAsync.mockRejectedValueOnce(new Error("sin memoria"));
-    const calls = installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
-    const result = await uploadPickedPhoto(tripFixture(), pickedPhoto(asset), PHOTO_A);
-    expect(result.ok).toBe(false);
-    expect(calls).toEqual([]);
+    const result = await preparePickedPhoto(tripFixture(), pickedPhoto(asset), PHOTO_A);
+    expect(result).toEqual({ ok: false, status: 422, code: "PHOTO_UNREADABLE" });
   });
 });
 
