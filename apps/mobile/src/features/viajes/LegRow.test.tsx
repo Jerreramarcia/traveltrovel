@@ -18,6 +18,17 @@ const walk = (distanceMeters: number, minutes: number) => ({
   estimator: "straight-line",
 });
 
+type Node = { type: string; children: (Node | string)[] | null } | Node[] | null;
+
+/** Lo que dice cada texto pintado, en orden (un texto vacío sale como ""). */
+function texts(node: Node | string): string[] {
+  if (node === null || typeof node === "string") return [];
+  if (Array.isArray(node)) return node.flatMap(texts);
+  if (node.type === "Text")
+    return [(node.children ?? []).filter((c) => typeof c === "string").join("")];
+  return (node.children ?? []).flatMap(texts);
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
@@ -67,5 +78,13 @@ describe("LegRow", () => {
     await render(<LegRow travel={null} travelNote={null} from={fushimi} to={kinkakuji} />);
     expect(screen.getByRole("button", { name: "Cómo ir a Kinkaku-ji" })).toBeTruthy();
     expect(screen.queryByText(/≈/)).toBeNull();
+  });
+
+  it("without a note (a stop saved on the phone before 6c has none) paints no empty line", async () => {
+    await render(
+      <LegRow travel={walk(2700, 34)} travelNote={undefined} from={fushimi} to={kinkakuji} />,
+    );
+    // Solo el traslado y «Cómo ir».
+    expect(texts(screen.toJSON())).toEqual(["≈ 2,7 km · 34 min a pie", "Cómo ir"]);
   });
 });

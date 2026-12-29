@@ -58,17 +58,21 @@ const videos = [
 ];
 
 describe("useTimelineMedia", () => {
-  it("gives each stop its first photo as cover and counts the trip's photos and videos", async () => {
+  it("gives each stop its first photo, full for the header and small for the rows, and counts photos and videos", async () => {
     installFakeApi({
       [`GET ${base}/fotos`]: () => reply(200, { photos, nextCursor: null }),
       [`GET ${base}/videos`]: () => reply(200, { videos, nextCursor: null }),
     });
     const { result } = await setup();
     await waitFor(() => {
-      expect(result.current.photoCount).toBe(5);
+      expect(result.current.mediaCount).toEqual({ photos: 4, videos: 1 });
     });
     expect(result.current.covers[STOP_GION]).toEqual({
       uri: `http://api.test${base}/fotos/${photoId(1)}/imagen`,
+      headers: { Authorization: `Bearer ${sessionFixture().accessToken}` },
+    });
+    expect(result.current.thumbs[STOP_GION]).toEqual({
+      uri: `http://api.test${base}/fotos/${photoId(1)}/miniatura`,
       headers: { Authorization: `Bearer ${sessionFixture().accessToken}` },
     });
     expect(result.current.covers[STOP_NISHIKI]).toBeUndefined();
@@ -81,7 +85,7 @@ describe("useTimelineMedia", () => {
     });
     const { result, wrapper } = await setup();
     await waitFor(() => {
-      expect(result.current.photoCount).toBe(5);
+      expect(result.current.mediaCount).toEqual({ photos: 4, videos: 1 });
     });
     expect(result.current.moreForDay(3)).toBeNull();
     await render(<>{result.current.moreForDay(1)}</>, { wrapper });

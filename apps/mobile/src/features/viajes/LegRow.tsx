@@ -18,7 +18,8 @@ export function LegRow({
   to,
 }: {
   travel: Stop["travelFromPrevious"];
-  travelNote: string | null;
+  /** Un viaje guardado en el móvil antes de la fase 6c no la trae (`undefined`). */
+  travelNote?: string | null | undefined;
   from: Pick<Place, "lat" | "lng">;
   to: Pick<Place, "name" | "lat" | "lng">;
 }) {
@@ -34,9 +35,7 @@ export function LegRow({
   };
   return (
     <View style={styles.leg}>
-      {travelNote === null || travelNote === "" ? null : (
-        <NativeText style={styles.note}>{travelNote}</NativeText>
-      )}
+      {!travelNote ? null : <NativeText style={styles.note}>{travelNote}</NativeText>}
       <View style={styles.row}>
         <NativeText style={styles.travel}>{travel === null ? "" : formatTravel(travel)}</NativeText>
         <Pressable

@@ -4,6 +4,7 @@ import {
   controlHeight,
   coverGradientFor,
   coverGradientPoints,
+  hitSlopTo44,
   Icon,
   iconSize,
   photoHeroScrim,
@@ -43,7 +44,7 @@ export function TimelineHeader({
   trip,
   day,
   cover,
-  photoCount,
+  mediaCount,
   travelerCount,
   onBack,
   onAdd,
@@ -55,7 +56,7 @@ export function TimelineHeader({
   trip: Trip;
   day: number;
   cover: CoverSource | null;
-  photoCount: number | null;
+  mediaCount: { photos: number; videos: number } | null;
   travelerCount: number | null;
   onBack: () => void;
   onAdd: (() => void) | undefined;
@@ -72,9 +73,13 @@ export function TimelineHeader({
     .filter((part) => part !== null)
     .join(" · ");
   const photos =
-    photoCount === null
+    mediaCount === null
       ? t("viajes.timeline.photosUnknown")
-      : t("viajes.timeline.photos", { count: photoCount });
+      : mediaCount.videos === 0
+        ? t("viajes.timeline.photos", { count: mediaCount.photos })
+        : mediaCount.photos === 0
+          ? t("viajes.timeline.videos", { count: mediaCount.videos })
+          : t("viajes.timeline.photosAndVideos", { count: mediaCount.photos + mediaCount.videos });
   return (
     <View>
       <View style={styles.hero}>
@@ -124,16 +129,23 @@ export function TimelineHeader({
           <Pressable
             accessibilityRole="link"
             accessibilityLabel={trip.name}
+            testID="timeline-title"
             onPress={onOpenDetails}
-            hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
+            hitSlop={{ top: TITLE_SLOP, bottom: TITLE_SLOP }}
+            style={styles.titleLink}
           >
             <NativeText accessibilityRole="header" style={styles.title}>
               {trip.name}
             </NativeText>
           </Pressable>
           <View style={styles.links}>
-            <HeroLink icon="image" label={photos} onPress={onOpenAlbum} />
-            <HeroLink icon="notebook" label={t("viajes.timeline.diary")} onPress={onOpenDiary} />
+            <HeroLink icon="image" label={photos} testID="timeline-photos" onPress={onOpenAlbum} />
+            <HeroLink
+              icon="notebook"
+              label={t("viajes.timeline.diary")}
+              testID="timeline-diary"
+              onPress={onOpenDiary}
+            />
           </View>
         </View>
       </View>
@@ -145,18 +157,21 @@ export function TimelineHeader({
 function HeroLink({
   icon,
   label,
+  testID,
   onPress,
 }: {
   icon: "image" | "notebook";
   label: string;
+  testID: string;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={label}
+      testID={testID}
       onPress={onPress}
-      // El texto mide 18: la zona táctil llega a 44.
+      // La fila mide lo que el texto: la zona táctil llega a 44.
       hitSlop={{ top: LINK_SLOP, bottom: LINK_SLOP }}
       style={styles.link}
     >
@@ -232,9 +247,14 @@ const TEXTS_BOTTOM = 44;
 const DAYS_OVERLAP = 28;
 const DAY_HEIGHT = 52;
 const DAY_WIDTH = 72;
-const LINK_SLOP = 13;
 // Lo que ocupa la fila de arriba (20 + 44) más el aire hasta las fechas.
 const TEXTS_TOP = spacing.lg3 + controlHeight.min + spacing.md;
+
+// Texto de los enlaces sobre la foto (13,5, seminegrita) y lo que les falta a él y al título para
+// llegar a una zona táctil de 44.
+const LINK_TEXT = { ...typography.labelSmall, fontSize: 13.5, color: colors.white };
+const LINK_SLOP = hitSlopTo44(LINK_TEXT.lineHeight);
+const TITLE_SLOP = hitSlopTo44(typography.heroTitle.lineHeight);
 
 export const styles = StyleSheet.create({
   // Con texto grande la foto crece: los textos empujan desde abajo, nunca se salen.
@@ -266,10 +286,11 @@ export const styles = StyleSheet.create({
   },
   addText: { ...typography.label, color: colors.text },
   dates: { ...typography.caption, color: colors.white, opacity: 0.9 },
-  title: { ...typography.heroTitle, color: colors.white, marginTop: spacing.xxs },
+  titleLink: { marginTop: spacing.xxs },
+  title: { ...typography.heroTitle, color: colors.white },
   links: { flexDirection: "row", gap: spacing.md2, marginTop: spacing.xs2 },
   link: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  linkText: { ...typography.labelSmall, fontSize: 13.5, color: colors.white },
+  linkText: LINK_TEXT,
   daysWrap: { paddingHorizontal: spacing.lg3, marginTop: -DAYS_OVERLAP },
   days: {
     flexDirection: "row",

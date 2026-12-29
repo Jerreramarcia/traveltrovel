@@ -134,7 +134,9 @@ describe("TimelineScreen · cabecera de foto", () => {
 
   it("says the dates and how many travel, and links the photos and the diary", async () => {
     serve();
-    await renderApp(<TimelineScreen tripId={TRIP_ID} photoCount={34} travelerCount={4} />);
+    await renderApp(
+      <TimelineScreen tripId={TRIP_ID} mediaCount={{ photos: 34, videos: 0 }} travelerCount={4} />,
+    );
     expect(await screen.findByText(/ · 4 viajeros$/)).toBeTruthy();
     await fireEvent.press(screen.getByRole("link", { name: "34 fotos" }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/fotos`);
@@ -229,6 +231,32 @@ describe("TimelineScreen · paradas y tramos", () => {
     await renderApp(<TimelineScreen tripId={TRIP_ID} />);
     expect(await screen.findByText("≈ 6,3 km")).toBeTruthy();
     expect(screen.queryByText("JR Nara desde la estación de Kioto · 150 ¥")).toBeNull();
+  });
+
+  it("a stop saved on the phone before 6c (plan but no travelNote) shows no note", async () => {
+    const legacy: Partial<Stop> = { ...fushimi };
+    delete legacy.travelNote;
+    serve(trip([legacy as Stop, kinkakuji]));
+    await renderApp(<TimelineScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("≈ 6,3 km")).toBeTruthy();
+    expect(screen.queryByText("JR Nara desde la estación de Kioto · 150 ¥")).toBeNull();
+  });
+
+  it("the rows use each stop's thumbnail and the header its full photo", async () => {
+    serve();
+    await renderApp(
+      <TimelineScreen
+        tripId={TRIP_ID}
+        covers={{ [A]: { uri: "foto-a/imagen" } }}
+        thumbs={{ [A]: { uri: "foto-a/miniatura" } }}
+      />,
+    );
+    expect((await screen.findByTestId("timeline-cover")).props.source).toMatchObject({
+      uri: "foto-a/imagen",
+    });
+    expect(screen.getByTestId(`timeline-thumb-${A}`).props.source).toMatchObject({
+      uri: "foto-a/miniatura",
+    });
   });
 
   it("«Cómo ir» opens the transit route between the two stops", async () => {

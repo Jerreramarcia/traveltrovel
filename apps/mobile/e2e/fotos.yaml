@@ -1,6 +1,7 @@
 # Flujo de Maestro de la fase 5 (Fotos): con un usuario de staging ya verificado y un viaje suyo
-# ya creado, entra en las fotos del viaje desde el Plan, abre «Elegir fotos» y vuelve. Las
-# credenciales y el nombre del viaje llegan por variables, nunca en el repo:
+# ya creado, entra en las fotos del viaje desde el enlace «N fotos» sobre la foto del Plan, abre
+# «Elegir fotos» y vuelve. Las credenciales y el nombre del viaje llegan por variables, nunca en el
+# repo:
 #   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> -e TRIP=<nombre del viaje> apps/mobile/e2e/fotos.yaml
 # Se ejecuta a mano contra un build de staging. No corre en el CI (no hay dispositivo en el plan
 # gratuito) y queda aplazado, como `viajes.yaml`, hasta tener un Android. No elige ni sube fotos:
@@ -21,15 +22,15 @@ appId: com.jerreramarcia.viajes
 - hideKeyboard
 - tapOn:
     id: "login-submit"
-# Abrir el viaje: la entrada a las fotos está en el Plan
+# Abrir el viaje: la entrada a las fotos es el enlace «N fotos» (o «Fotos» mientras carga) sobre la
+# foto del Plan (id `timeline-photos`).
 - tapOn:
     id: "tab-mis-viajes"
 - tapOn: "${TRIP}.*"
 - tapOn:
     id: "tab-index"
-- scrollUntilVisible:
-    element: "Fotos del viaje"
-- tapOn: "Fotos del viaje"
+- tapOn:
+    id: "timeline-photos"
 # Álbum: con fotos, un grupo por día; sin ellas, el estado vacío
 - assertVisible: "Añadir"
 - runFlow:

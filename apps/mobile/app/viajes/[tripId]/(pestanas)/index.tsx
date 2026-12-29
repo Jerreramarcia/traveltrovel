@@ -57,7 +57,8 @@ function Plan({ tripId }: { tripId: string }) {
         tripId={tripId}
         mediaByStop={mediaByStop}
         covers={timeline.covers}
-        photoCount={timeline.photoCount}
+        thumbs={timeline.thumbs}
+        mediaCount={timeline.mediaCount}
         moreForDay={timeline.moreForDay}
         travelerCount={travelers?.members.length ?? null}
         onRefreshMedia={() => Promise.all([refresh(), timeline.refresh()])}

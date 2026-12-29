@@ -41,8 +41,10 @@ type TimelineProps = {
   initialView?: TimelineView;
   /** Primera foto de cada parada, por id: de ahí salen la portada del día y las miniaturas. */
   covers?: Readonly<Record<string, CoverSource | undefined>>;
-  /** Cuántas fotos tiene el viaje (`null` mientras no se sabe). */
-  photoCount?: number | null;
+  /** Miniatura de la primera foto de cada parada, por id: la de las filas. */
+  thumbs?: Readonly<Record<string, CoverSource | undefined>>;
+  /** Cuántas fotos y vídeos tiene el viaje (`null` mientras no se sabe). */
+  mediaCount?: { photos: number; videos: number } | null;
   travelerCount?: number | null;
   /** Carrusel de cada parada «Con fotos»; sin él no hay conmutador de vista. */
   mediaByStop?: MediaByStop;
@@ -108,7 +110,7 @@ const legNote = (stop: Stop, next: Stop): string | null =>
   next.sourcePlan &&
   stop.sourcePlan.planId === next.sourcePlan.planId &&
   stop.sourcePlan.version === next.sourcePlan.version
-    ? stop.travelNote
+    ? (stop.travelNote ?? null)
     : null;
 
 function Timeline({
@@ -116,7 +118,8 @@ function Timeline({
   initialDay,
   initialView,
   covers = {},
-  photoCount = null,
+  thumbs = {},
+  mediaCount = null,
   travelerCount = null,
   mediaByStop,
   moreForDay,
@@ -159,7 +162,7 @@ function Timeline({
           trip={trip}
           day={day}
           cover={dayCover(stops, covers)}
-          photoCount={photoCount}
+          mediaCount={mediaCount}
           travelerCount={travelerCount}
           onBack={goBack}
           onAdd={onAdd}
@@ -217,7 +220,7 @@ function Timeline({
                 ) : (
                   <TimelineRow
                     stop={stop}
-                    cover={covers[stop.id] ?? null}
+                    cover={thumbs[stop.id] ?? null}
                     onPress={() => {
                       open(stop);
                     }}
@@ -323,6 +326,7 @@ function TimelineRow({
       >
         {cover === null ? null : (
           <Image
+            testID={`timeline-thumb-${stop.id}`}
             accessibilityIgnoresInvertColors
             source={cover}
             contentFit="cover"

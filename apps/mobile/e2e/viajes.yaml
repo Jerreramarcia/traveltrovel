@@ -51,7 +51,7 @@ appId: com.jerreramarcia.viajes
 - tapOn: ".* 15 de .* de [0-9]{4}"
 - tapOn: "Guardar viaje"
 # Barra propia del viaje (Plan · Hoy · Cartera · Gastos): sustituye a la principal, que no se ve dentro del
-# viaje. Las pestañas son solo icono; se tocan por id (`tab-<ruta>`, Plan es `tab-index`).
+# viaje. Las pestañas llevan icono y texto; se tocan por id (`tab-<ruta>`, Plan es `tab-index`).
 - assertVisible: "Viaje de prueba Maestro"
 - assertNotVisible:
     id: "tab-mis-viajes"
@@ -84,9 +84,11 @@ appId: com.jerreramarcia.viajes
 - assertVisible: "Abrir en Mapas"
 - tapOn: "Volver"
 # Archivar y reabrir
-# La ficha lleva ahora la sección Viajeros y, entre Archivar y Eliminar, «Salir del viaje»: se
-# desplaza hasta la fila en vez de suponer que cabe en pantalla.
-- tapOn: "Ficha del viaje"
+# A la ficha se llega por el título sobre la foto del Plan (boceto TimelineFoto, id
+# `timeline-title`). La ficha lleva la sección Viajeros y, entre Archivar y Eliminar, «Salir del
+# viaje»: se desplaza hasta la fila en vez de suponer que cabe en pantalla.
+- tapOn:
+    id: "timeline-title"
 - scrollUntilVisible:
     element: "Archivar viaje.*"
 - tapOn: "Archivar viaje.*"
