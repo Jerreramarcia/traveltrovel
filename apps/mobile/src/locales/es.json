@@ -1822,6 +1822,8 @@
       "submit": "Añadir al viaje",
       "done": "Ya está en tu viaje.",
       "seeTrip": "Ver el viaje",
+      "restored": "La última vez no supimos si se añadió. Si lo repites, no se duplicará.",
+      "startOver": "Empezar de nuevo",
       "maybeDone": "Puede que este plan ya esté en «Mis viajes». Míralo antes de repetirlo.",
       "openTrips": "Abrir Mis viajes",
       "doesNotFit": "El plan ya no cabe desde ese día. Elige otro.",

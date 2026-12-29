@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
-import { resetDisk, setNetwork } from "../../lib/offlineTesting";
+import { setNetwork } from "../../lib/offlineTesting";
 import { apiError, installFakeApi, reply, sessionFixture } from "../../lib/testing";
 import { planDetailFixture, planId, renderApp } from "./testing";
 import { blur, refocus } from "../../lib/focusEffectMock";
@@ -43,7 +43,8 @@ afterEach(() => {
 beforeEach(async () => {
   jest.useFakeTimers({ now: NOW, advanceTimers: true });
   jest.clearAllMocks();
-  resetDisk();
+  // El almacén en memoria dura todo el fichero: cada test empieza sin envíos pendientes.
+  await kvStore.removeItem(`planUse.${sessionFixture().user.id}.v1`);
   await setNetwork({ online: true });
 });
 
@@ -488,5 +489,79 @@ describe("UsePlanScreen: calendario de llegada", () => {
     expect(dayButton(14).props.accessibilityState).toMatchObject({ disabled: false });
     await fireEvent.press(dayButton(13));
     expect(screen.getByTestId("range-month")).toBeTruthy();
+  });
+});
+
+describe("UsePlanScreen: envío pendiente recuperado", () => {
+  const NOTICE = "La última vez no supimos si se añadió. Si lo repites, no se duplicará.";
+  const startOver = () => screen.queryByRole("button", { name: "Empezar de nuevo" });
+  const storageKey = () => `planUse.${sessionFixture().user.id}.v1`;
+
+  it("lo dice al volver, y deja de decirlo si se cambia la elección", async () => {
+    const calls = serve([], noAnswer);
+    const first = await show();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    await send(calls, 1);
+    await first.unmount();
+    await show();
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+    expect(startOver()).toBeTruthy();
+    await pickDay20();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(startOver()).toBeNull();
+  });
+
+  it("«Empezar de nuevo» lo descarta y vuelve a mañana y viaje nuevo", async () => {
+    const calls = serve([option(TRIP_A, "Lisboa")], noAnswer);
+    const first = await show();
+    await fireEvent.press(await tripRow("Lisboa"));
+    await send(calls, 1, add);
+    await first.unmount();
+    const second = await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Empezar de nuevo" }));
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(newTrip().props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByText("Vie 15 ene 2027")).toBeTruthy();
+    await second.unmount();
+    await show();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    await fireEvent.press(await tripRow("Lisboa"));
+    await send(calls, 2, add);
+    expect(keys(calls)[1]).not.toBe(keys(calls)[0]);
+  });
+
+  it("una fecha pendiente ya pasada se restaura con el aviso y repite la clave", async () => {
+    const calls = serve([], noAnswer);
+    const first = await show();
+    await openCalendar();
+    await fireEvent.press(dayButton(14));
+    await send(calls, 1);
+    await first.unmount();
+    jest.setSystemTime(new Date("2027-01-15T09:00:00"));
+    await show();
+    expect(screen.getByText("Jue 14 ene 2027")).toBeTruthy();
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+    await send(calls, 2);
+    expect(keys(calls)[1]).toBe(keys(calls)[0]);
+  });
+
+  it.each([
+    "no es json",
+    "null",
+    "{}",
+    '{"trip":null,"startDay":1}',
+    '{"trip":{"arrivalDate":"mañana"},"startDay":1}',
+    '{"trip":{"tripId":7},"startDay":1}',
+    '{"trip":{"arrivalDate":"2027-01-20"},"startDay":"1"}',
+  ])("un pendiente mal formado (%s) se descarta", async (choice) => {
+    await kvStore.setItem(
+      storageKey(),
+      JSON.stringify({ [`${planId(1)} ${choice}`]: { key: "k", at: Date.now() } }),
+    );
+    serve([]);
+    await show();
+    expect(screen.getByText("Vie 15 ene 2027")).toBeTruthy();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(await kvStore.getItem(storageKey())).toBe("{}");
   });
 });

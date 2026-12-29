@@ -38,15 +38,42 @@ const BADGE = 40;
 /** La elección de un envío: es también lo que viaja a la API. */
 type Choice = { trip: { arrivalDate: string } | { tripId: string }; startDay: number };
 
+const isDate = (value: unknown) =>
+  typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !Number.isNaN(Date.parse(value));
+
+/** Lo guardado en el móvil, o `null` si no tiene la forma de una elección. */
+function parseChoice(stored: string): Choice | null {
+  try {
+    const value = JSON.parse(stored) as { trip?: unknown; startDay?: unknown } | null;
+    const trip = value?.trip as { arrivalDate?: unknown; tripId?: unknown } | null | undefined;
+    const valid =
+      Number.isInteger(value?.startDay) &&
+      (isDate(trip?.arrivalDate) || typeof trip?.tripId === "string");
+    return valid ? (value as Choice) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** La elección del envío pendiente de este plan; `undefined` mientras se lee del móvil. */
 function usePendingChoice(planId: string) {
   const profileId = useSession().session?.user.id;
   const [pending, setPending] = useState<Choice | null>();
   useEffect(() => {
     if (profileId === undefined) return;
-    void readLatestPendingUse(profileId, planId).then((stored) => {
-      setPending(stored === null ? null : (JSON.parse(stored) as Choice));
-    });
+    const load = async () => {
+      let stored = await readLatestPendingUse(profileId, planId);
+      // Lo que no se entiende se descarta, y se mira lo anterior.
+      while (stored !== null && parseChoice(stored) === null) {
+        await clearPendingUse(profileId, planId, stored);
+        const next = await readLatestPendingUse(profileId, planId);
+        stored = next === stored ? null : next;
+      }
+      setPending(stored === null ? null : parseChoice(stored));
+    };
+    void load();
   }, [profileId, planId]);
   return pending;
 }
@@ -120,6 +147,10 @@ function Choose({
   const [used, setUsed] = useState<Used | null>(null);
   // La clave de lo último enviado; la copia guardada en el móvil sobrevive a salir de la pantalla.
   const attempt = useRef<{ choice: string; key: string } | null>(null);
+  // Lo recuperado de un envío sin respuesta, hasta que se descarta.
+  const [restored, setRestored] = useState(() =>
+    pending === null ? null : JSON.stringify(pending),
+  );
 
   // El elegido puede dejar de caber al volver a pedir las opciones.
   const trip = trips.find((one) => one.tripId === picked && one.startDays.length > 0);
@@ -130,6 +161,23 @@ function Choose({
         ? pickedDay
         : (trip.startDays[0] ?? 1);
 
+  const input: Choice = {
+    trip: trip === undefined ? { arrivalDate: arrival } : { tripId: trip.tripId },
+    startDay,
+  };
+  // El aviso solo vale mientras repetir sea exactamente lo mismo.
+  const repeating = restored === JSON.stringify(input);
+  const startOver = () => {
+    if (restored !== null) void clearPendingUse(profileId, plan.id, restored);
+    attempt.current = null;
+    setRestored(null);
+    setFailure(null);
+    setPicked(NEW);
+    setPickedDay(null);
+    setArrival(addDays(todayIso(), 1));
+    setPicking(false);
+  };
+
   const arrive = ({ tripId, choice }: Used) => {
     // Visto el resultado, repetir lo mismo ya es querer otro.
     void clearPendingUse(profileId, plan.id, choice);
@@ -138,10 +186,6 @@ function Choose({
 
   const { sending, run } = useSendToTrip<Used>(
     async () => {
-      const input: Choice = {
-        trip: trip === undefined ? { arrivalDate: arrival } : { tripId: trip.tripId },
-        startDay,
-      };
       const choice = JSON.stringify(input);
       if (attempt.current?.choice !== choice) {
         const pending = await readPendingUse(profileId, plan.id, choice);
@@ -226,6 +270,20 @@ function Choose({
       footer={
         used === null ? (
           <>
+            {repeating ? (
+              <View style={styles.restored}>
+                <NativeText accessibilityLiveRegion="polite" style={styles.done}>
+                  {t("planes.use.restored")}
+                </NativeText>
+                <TextAction
+                  block
+                  size="label"
+                  label={t("planes.use.startOver")}
+                  disabled={sending}
+                  onPress={startOver}
+                />
+              </View>
+            ) : null}
             <Button
               label={t(trip === undefined ? "planes.use.create" : "planes.use.submit")}
               disabled={!online}
@@ -423,5 +481,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs2,
   },
   noteText: { ...typography.secondary, color: colors.textBody, flex: 1 },
+  restored: { gap: spacing.xs },
   done: { ...typography.secondary, color: colors.textBody, textAlign: "center" },
 });
