@@ -7,7 +7,9 @@ import { useDiary } from "./memories";
 export function DiaryRow({ tripId }: { tripId: string }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { data: entries } = useDiary(tripId);
+  const { data: entries, hasNextPage, isError } = useDiary(tripId);
+  // Con páginas sin traer, contar daría de menos.
+  const complete = entries !== undefined && !hasNextPage;
   const media = (entries ?? [])
     // Lo que solo ve su autor no es «del grupo».
     .filter((entry) => entry.memory?.visibility !== "private")
@@ -26,7 +28,11 @@ export function DiaryRow({ tripId }: { tripId: string }) {
         chevron
         title={t("medios.diary.title")}
         body={
-          entries === undefined ? t("medios.diary.rowBody") : t("medios.diary.ofGroup", { counts })
+          isError
+            ? t("medios.diary.error")
+            : complete
+              ? t("medios.diary.ofGroup", { counts })
+              : t("medios.diary.rowBody")
         }
         onPress={() => {
           router.push(`/viajes/${tripId}/diario`);

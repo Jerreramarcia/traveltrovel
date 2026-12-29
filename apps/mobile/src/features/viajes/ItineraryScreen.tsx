@@ -18,9 +18,22 @@ import { TripScreen, WithTrip } from "./ui";
  * final: `viajes` no conoce el álbum. Con `mediaByStop` hay además el conmutador Compacto / Con
  * fotos.
  */
-export function ItineraryScreen({ tripId, ...props }: ItineraryProps & { tripId: string }) {
+export function ItineraryScreen({
+  tripId,
+  onRefreshMedia,
+  ...props
+}: ItineraryProps & {
+  tripId: string;
+  /** Vuelve a pedir las fotos al deslizar para recargar, junto al viaje. */
+  onRefreshMedia?: () => Promise<unknown>;
+}) {
   return (
-    <WithTrip tripId={tripId} refreshable tabs>
+    <WithTrip
+      tripId={tripId}
+      refreshable
+      tabs
+      {...(onRefreshMedia === undefined ? {} : { alsoRefresh: [onRefreshMedia] })}
+    >
       {(trip) => <Itinerary trip={trip} {...props} />}
     </WithTrip>
   );

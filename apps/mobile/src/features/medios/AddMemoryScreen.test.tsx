@@ -1,11 +1,11 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../lib/testing";
-import { AddMemoryScreen } from "./AddMemoryScreen";
+import { AddMemoryScreen, LOCATION_TIMEOUT_MS } from "./AddMemoryScreen";
 import { pickVideo } from "./pickVideo";
 import { uploadStopVideo } from "./stopMedia";
 import { photoFixture, renderApp, STOP_GION, STOP_NISHIKI, TRIP_ID, tripFixture } from "./testing";
@@ -221,4 +221,145 @@ it("leaving after a failed save deletes the memory that was left empty", async (
   await waitFor(() => {
     expect(calls.some((call) => call.key.startsWith(`DELETE ${base}/recuerdos/`))).toBe(true);
   });
+});
+
+const second = { ...asset, uri: "file:///b.jpg" };
+const deleted = (calls: ReturnType<typeof serve>) =>
+  calls.filter((call) => call.key.startsWith(`DELETE ${base}/recuerdos/`));
+
+async function choosePhotos() {
+  library.mockResolvedValue({ canceled: false, assets: [asset, second] });
+  await open();
+  await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
+  await screen.findByText("Parada detectada");
+}
+
+it("leaving while saving and then failing deletes the empty memory", async () => {
+  const calls = serve();
+  let fail: () => void = () => undefined;
+  upload.mockReturnValue(
+    new Promise((resolve) => {
+      fail = () => {
+        resolve({ ok: false, status: 0 });
+      };
+    }),
+  );
+  await open();
+  await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Guardar en el diario" }));
+  await waitFor(() => {
+    expect(upload).toHaveBeenCalled();
+  });
+  await screen.unmount();
+  expect(deleted(calls)).toHaveLength(0);
+  await act(async () => {
+    fail();
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(deleted(calls)).toHaveLength(1);
+  });
+  expect(mockRouter.back).not.toHaveBeenCalled();
+});
+
+it("says how many photos were saved and retries only the rest with the same ids", async () => {
+  const calls = serve();
+  upload
+    .mockResolvedValueOnce({ ok: true, data: photoFixture() })
+    .mockResolvedValueOnce({ ok: false, status: 0 });
+  await choosePhotos();
+  await fireEvent.press(save());
+  expect(
+    await screen.findByText("Se han guardado 1 de 2 fotos. Pulsa de nuevo para subir las demás."),
+  ).toBeTruthy();
+  await fireEvent.press(save());
+  await waitFor(() => {
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+  expect(upload.mock.calls.map((call) => call[1].asset.uri)).toEqual([
+    "file:///a.jpg",
+    "file:///b.jpg",
+    "file:///b.jpg",
+  ]);
+  expect(upload.mock.calls[2]?.[2]).toBe(upload.mock.calls[1]?.[2]);
+  expect(deleted(calls)).toHaveLength(0);
+});
+
+it.each([
+  [429, "RATE_LIMITED", /Se han guardado 1 de 2 fotos\. Has subido muchas fotos seguidas/],
+  [413, "FILE_TOO_LARGE", /Se han guardado 1 de 2 fotos\. Una de las demás pesa demasiado/],
+])("maps %i in a partial failure", async (status, code, text) => {
+  serve();
+  upload
+    .mockResolvedValueOnce({ ok: true, data: photoFixture() })
+    .mockResolvedValueOnce({ ok: false, status, code });
+  await choosePhotos();
+  await fireEvent.press(save());
+  expect(await screen.findByText(text)).toBeTruthy();
+});
+
+it("changing something before retrying deletes the old memory first", async () => {
+  const calls = serve();
+  upload
+    .mockResolvedValueOnce({ ok: true, data: photoFixture() })
+    .mockResolvedValueOnce({ ok: false, status: 0 });
+  await choosePhotos();
+  await fireEvent.press(save());
+  await screen.findByText(/Se han guardado 1 de 2 fotos/);
+  await fireEvent.changeText(screen.getByLabelText("Nota (opcional)"), "Otra.");
+  await fireEvent.press(save());
+  await waitFor(() => {
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+  const writes = calls.filter((call) => !call.key.startsWith("GET")).map((call) => call.key);
+  const [first] = created(calls) as { id: string }[];
+  expect(writes).toEqual([
+    `POST ${base}/recuerdos`,
+    `DELETE ${base}/recuerdos/${first?.id ?? ""}`,
+    `POST ${base}/recuerdos`,
+  ]);
+  expect(upload).toHaveBeenCalledTimes(4);
+});
+
+it("cannot save while it waits for the location, and gives up after a while", async () => {
+  serve();
+  permission.mockResolvedValue({ granted: true } as never);
+  camera.mockResolvedValue({ canceled: false, assets: [{ ...asset, exif: {} }] });
+  jest
+    .mocked(Location.requestForegroundPermissionsAsync)
+    .mockResolvedValue({ granted: true } as never);
+  jest.mocked(Location.getCurrentPositionAsync).mockReturnValue(new Promise(() => undefined));
+  await open();
+  await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
+  await screen.findByText("Parada detectada");
+  jest.useFakeTimers();
+  try {
+    await fireEvent.press(screen.getByRole("button", { name: "Hacer foto" }));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+    expect(save().props.accessibilityState).toMatchObject({ disabled: true });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(LOCATION_TIMEOUT_MS);
+    });
+    expect(save().props.accessibilityState).toMatchObject({ disabled: false });
+    expect(screen.getByText("Parada")).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it("a video proposes no stop and says it can be changed", async () => {
+  serve();
+  jest.mocked(pickVideo).mockResolvedValue({
+    uri: "file:///v.mp4",
+    durationSeconds: 8,
+    width: 1280,
+    height: 720,
+    size: 1,
+  });
+  await open();
+  await fireEvent.press(screen.getByRole("button", { name: "Elegir un vídeo" }));
+  expect(await screen.findByText(/Día \d, sin parada/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Cambiar" })).toBeTruthy();
 });

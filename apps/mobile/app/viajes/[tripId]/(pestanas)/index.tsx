@@ -31,7 +31,7 @@ function Plan({ tripId }: { tripId: string }) {
         : [],
     ),
   );
-  const { mediaByStop, viewer } = useTripStopMedia(
+  const { mediaByStop, viewer, refresh } = useTripStopMedia(
     tripId,
     stops.map((stop) => ({ id: stop.id, name: stop.place.name })),
     plan,
@@ -42,6 +42,7 @@ function Plan({ tripId }: { tripId: string }) {
         tripId={tripId}
         photosEntry={<PhotosEntry tripId={tripId} />}
         mediaByStop={mediaByStop}
+        onRefreshMedia={refresh}
         initialView={vista === "fotos" ? "photos" : "compact"}
       />
       {viewer}

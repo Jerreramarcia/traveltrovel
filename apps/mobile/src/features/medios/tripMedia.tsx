@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "react-native";
+import { useRefetchOnFocus } from "../../lib/refresh";
 import { useSession } from "../identidad";
 import type { Photo } from "./api";
 import { photoUri } from "./api";
@@ -99,7 +100,8 @@ export function useTripStopMedia(
 ) {
   const headers = useMediaHeaders();
   const byline = useByline();
-  const { data: own } = useStopMedia(tripId);
+  const { data: own, refetch } = useStopMedia(tripId);
+  useRefetchOnFocus(() => refetch({ cancelRefetch: false }));
   const viewer = useMediaViewer(tripId);
   const mediaByStop = Object.fromEntries(
     stops.map((stop) => {
@@ -138,5 +140,5 @@ export function useTripStopMedia(
       ] as const;
     }),
   );
-  return { mediaByStop, viewer: viewer.element };
+  return { mediaByStop, viewer: viewer.element, refresh: refetch };
 }

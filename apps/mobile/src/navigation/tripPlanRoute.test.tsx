@@ -1,10 +1,17 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import Route from "../../app/viajes/[tripId]/(pestanas)/index";
 import { apiBaseUrl } from "../lib/api";
 import "../lib/i18n";
+import { refocus } from "../lib/focusEffectMock";
 import { setNetwork } from "../lib/offlineTesting";
 import { installFakeApi, reply } from "../lib/testing";
-import { renderApp, stopFixture, TRIP_ID, tripWithStops } from "../features/viajes/testing";
+import {
+  pullToRefresh,
+  renderApp,
+  stopFixture,
+  TRIP_ID,
+  tripWithStops,
+} from "../features/viajes/testing";
 
 jest.mock("../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -14,7 +21,11 @@ jest.mock("expo-secure-store", () =>
 );
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
-  useFocusEffect: () => undefined,
+  useFocusEffect: (effect: () => undefined) => {
+    jest
+      .requireActual<typeof import("../lib/focusEffectMock")>("../lib/focusEffectMock")
+      .useFocusEffectMock(effect);
+  },
   useLocalSearchParams: () => ({ vista: "fotos" }),
   useSegments: () => [],
 }));
@@ -100,4 +111,27 @@ it("a stop copied from a plan also shows the plan photos, next to the trip ones"
   expect(await screen.findByText("1 parada · 2 fotos y 1 vídeo")).toBeTruthy();
   expect(screen.getByText("Llega pronto.")).toBeTruthy();
   expect(screen.getByText("1 / 3")).toBeTruthy();
+});
+
+it("asks for the photos again on focus and on pull to refresh", async () => {
+  const calls = installFakeApi({
+    [`GET /v1/viajes/${TRIP_ID}`]: () => reply(200, tripWithStops([stopFixture({ id: A })])),
+    [`GET /v1/viajes/${TRIP_ID}/medios-por-parada`]: () => reply(200, { stops: [] }),
+  });
+  const asked = () => calls.filter((call) => call.key.endsWith("/medios-por-parada")).length;
+  await renderApp(<Route />);
+  await screen.findByRole("tab", { name: "Día 1" });
+  await waitFor(() => {
+    expect(asked()).toBe(1);
+  });
+  await act(() => {
+    refocus();
+  });
+  await waitFor(() => {
+    expect(asked()).toBe(2);
+  });
+  await pullToRefresh();
+  await waitFor(() => {
+    expect(asked()).toBe(3);
+  });
 });

@@ -29,6 +29,23 @@ import { VideoPlayer } from "./VideoPlayer";
 
 const PREVIEW_HEIGHT = 200;
 const NOTE_MAX = 500;
+/** Lo que se espera la ubicación tras hacer una foto; pasado, se sigue sin ella. */
+export const LOCATION_TIMEOUT_MS = 8000;
+
+/** La posición del móvil, o `null` si no llega a tiempo, no hay permiso o falla. */
+async function locationOrNone() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(null);
+    }, LOCATION_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([requestDeviceLocation().catch(() => null), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * «Añadir recuerdo» (boceto AnadirRecuerdo): una o varias fotos, hechas con la cámara o elegidas
@@ -74,6 +91,14 @@ function errorKey(result: { status: number; code?: string }) {
   return "medios.memory.failed" as const;
 }
 
+/** Qué decir cuando se guardaron algunas fotos y otras no: el recuerdo ya está en el diario. */
+function partialKey(result: { status: number; code?: string }) {
+  if (result.status === 413 || result.code === "FILE_TOO_LARGE")
+    return "medios.memory.partialTooLarge" as const;
+  if (result.status === 429) return "medios.memory.partialRateLimited" as const;
+  return "medios.memory.partialRetry" as const;
+}
+
 function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | null }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -88,7 +113,10 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
   const [changing, setChanging] = useState(false);
   const [note, setNote] = useState("");
   const [shared, setShared] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [saveBusy, setBusy] = useState(false);
+  // Esperando la ubicación de la foto recién hecha: aún no se puede guardar lo de antes.
+  const [locating, setLocating] = useState(false);
+  const busy = saveBusy || locating;
   const [error, setError] = useState<string | null>(null);
   const attempt = useRef<Attempt | null>(null);
   const saving = useRef(false);
@@ -102,11 +130,14 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
       mounted.current = false;
       // Se sale con un recuerdo creado y sin nada subido: se borra, no queda vacío en el diario.
       const left = attempt.current;
+      // Guardando, decide `save` cuando acabe.
       if (left !== null && left.done.size === 0 && !saving.current) {
-        void deleteMemory(trip.id, left.memoryId);
+        void deleteMemory(trip.id, left.memoryId).then(() =>
+          queryClient.invalidateQueries({ queryKey: photosKey(trip.id) }),
+        );
       }
     };
-  }, [trip.id]);
+  }, [trip.id, queryClient]);
 
   const first = media?.kind === "photos" ? (media.photos[0] ?? null) : null;
   const auto = first === null ? null : placePicked(trip, first);
@@ -160,7 +191,10 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
       photo.takenAt = `${now.date}T${now.time}`;
     }
     if (photo.coords === null) {
-      photo.coords = await requestDeviceLocation().catch(() => null);
+      setLocating(true);
+      photo.coords = await locationOrNone();
+      if (!mounted.current) return;
+      setLocating(false);
     }
     choose({ kind: "photos", photos: [photo] });
   };
@@ -224,7 +258,14 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
         current.photoIds[index] ?? uuidv7(),
         target,
       );
-      if (!sent.ok) return t(errorKey(sent));
+      if (!sent.ok) {
+        if (current.done.size === 0) return t(errorKey(sent));
+        const saved = t("medios.memory.partial", {
+          done: current.done.size,
+          count: content.photos.length,
+        });
+        return `${saved} ${t(partialKey(sent))}`;
+      }
       current.done.add(index);
     }
     return null;
@@ -236,6 +277,11 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
     setBusy(true);
     setError(null);
     const failure = await send(media);
+    // Se salió mientras se guardaba y no llegó a subir nada: no queda un recuerdo vacío.
+    const left = attempt.current;
+    if (failure !== null && !mounted.current && left !== null && left.done.size === 0) {
+      await deleteMemory(trip.id, left.memoryId);
+    }
     await queryClient.invalidateQueries({ queryKey: photosKey(trip.id) });
     saving.current = false;
     if (failure === null) attempt.current = null;
@@ -259,7 +305,7 @@ function Form({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
           <Button
             label={t("medios.memory.save")}
             disabled={media === null || busy || !online}
-            loading={busy}
+            loading={saveBusy}
             {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
             onPress={() => {
               void save();

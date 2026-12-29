@@ -144,3 +144,43 @@ describe("DiaryRow", () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/diario`);
   });
 });
+
+describe("diary with a later page that fails", () => {
+  function serveBroken() {
+    let broken = true;
+    let calls = 0;
+    installFakeApi({
+      [`GET ${base}`]: () => reply(200, tripFixture()),
+      [`GET ${base}/diario`]: () => {
+        calls += 1;
+        if (calls === 1) return reply(200, { entries: [memory], nextCursor: "c1" });
+        if (broken) return reply(500, { error: { code: "INTERNAL_ERROR", message: "" } });
+        return reply(200, { entries: [video], nextCursor: null });
+      },
+    });
+    return () => {
+      broken = false;
+    };
+  }
+
+  it("says so and retries", async () => {
+    const mend = serveBroken();
+    await renderApp(<DiaryScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("No pudimos cargar el diario.")).toBeTruthy();
+    expect(screen.getByText("Tú · 16:02")).toBeTruthy();
+    mend();
+    await fireEvent.press(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Ana · 11:40")).toBeTruthy();
+    expect(screen.queryByText("No pudimos cargar el diario.")).toBeNull();
+  });
+
+  it("the row does not show a partial count", async () => {
+    serveBroken();
+    await renderApp(<DiaryRow tripId={TRIP_ID} />);
+    expect(
+      await screen.findByRole("button", {
+        name: "Diario del viaje, No pudimos cargar el diario.",
+      }),
+    ).toBeTruthy();
+  });
+});

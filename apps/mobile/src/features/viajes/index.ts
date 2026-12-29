@@ -48,7 +48,7 @@ export { formatDateRange, weekdayShortDate } from "./tripDates";
 export { shortDate } from "./calendar";
 export { DateField } from "./DateRangeField";
 export { uuidv7 } from "./uuid";
-export { TripScreen, useTripRefreshControl, WithTrip } from "./ui";
+export { TripScreen, WithTrip } from "./ui";
 export { createQueryClient } from "./queryClient";
 export { TripsCacheReset } from "./TripsCacheReset";
 export { openInMaps } from "./openInMaps";

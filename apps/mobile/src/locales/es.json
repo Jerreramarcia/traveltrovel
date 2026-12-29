@@ -1394,7 +1394,11 @@
       "unreadableVideo": "No pudimos leer el vídeo. Elige otro.",
       "rateLimited": "Has subido muchas fotos seguidas. Espera un minuto y vuelve a intentarlo.",
       "forbidden": "No puedes añadir recuerdos a este viaje.",
-      "failed": "No hemos podido guardar el recuerdo. Revisa la conexión y vuelve a intentarlo."
+      "failed": "No hemos podido guardar el recuerdo. Revisa la conexión y vuelve a intentarlo.",
+      "partial": "Se han guardado {{done}} de {{count}} fotos.",
+      "partialRetry": "Pulsa de nuevo para subir las demás.",
+      "partialTooLarge": "Una de las demás pesa demasiado. Elige otras fotos y vuelve a guardar.",
+      "partialRateLimited": "Has subido muchas fotos seguidas. Espera un minuto y pulsa de nuevo para subir las demás."
     }
   },
   "sinconexion": {

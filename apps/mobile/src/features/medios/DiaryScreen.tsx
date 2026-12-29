@@ -15,6 +15,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useRefetchOnFocus } from "../../lib/refresh";
+import { QueryErrorCard } from "../../ui";
 import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import { formatDateRange, type Trip, TripScreen, weekdayShortDate, WithTrip } from "../viajes";
 import { MediaCarousel } from "./MediaCarousel";
@@ -35,11 +36,14 @@ const ALL = "all";
 export function DiaryScreen({ tripId }: { tripId: string }) {
   const diary = useDiary(tripId);
   // Se leen aquí y no dentro de `WithTrip`: react-query solo avisa de lo que se ha leído al pintar.
-  const { data: entries, isError, refetch } = diary;
+  const { data: entries, isError, isFetchNextPageError, fetchNextPage, refetch } = diary;
+  const retry = () => {
+    void (isFetchNextPageError ? fetchNextPage() : refetch());
+  };
   useRefetchOnFocus(() => refetch({ cancelRefetch: false }));
   return (
     <WithTrip tripId={tripId} refreshable alsoRefresh={[refetch]}>
-      {(trip) => <Diary trip={trip} entries={entries} failed={isError && entries === undefined} />}
+      {(trip) => <Diary trip={trip} entries={entries} failed={isError} onRetry={retry} />}
     </WithTrip>
   );
 }
@@ -48,10 +52,12 @@ function Diary({
   trip,
   entries,
   failed,
+  onRetry,
 }: {
   trip: Trip;
   entries: DiaryEntry[] | undefined;
   failed: boolean;
+  onRetry: () => void;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -119,7 +125,7 @@ function Diary({
             onChange={setFilter}
           />
         </ScrollView>
-        {failed ? <NativeText style={styles.empty}>{t("medios.diary.error")}</NativeText> : null}
+        {failed ? <QueryErrorCard message={t("medios.diary.error")} onRetry={onRetry} /> : null}
         {entries !== undefined && shown.length === 0 ? (
           <NativeText style={styles.empty}>{t("medios.diary.empty")}</NativeText>
         ) : null}
