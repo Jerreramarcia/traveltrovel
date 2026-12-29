@@ -19,6 +19,53 @@ const mockRouter = {
   canGoBack: () => true,
   canDismiss: () => true,
 };
+// Una lista como la de verdad: solo sabe saltar a las filas que ya ha medido (aquí, la primera).
+const mockList = { measured: 0, jumps: [] as number[], offsets: [] as number[] };
+type MockListProps = {
+  ref?: import("react").Ref<unknown>;
+  data: { id: string }[];
+  renderItem: (info: object) => import("react").ReactNode;
+  onDragEnd?: (event: object) => void;
+  onScrollToIndexFailed?: (info: object) => void;
+  ListFooterComponent?: import("react").ReactNode;
+};
+jest.mock("react-native-draggable-flatlist", () => {
+  const { useImperativeHandle } = jest.requireActual<typeof import("react")>("react");
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+  const List = (props: MockListProps) => {
+    useImperativeHandle(props.ref, () => ({
+      scrollToIndex: ({ index }: { index: number }) => {
+        if (index <= mockList.measured) {
+          mockList.jumps.push(index);
+          return;
+        }
+        if (props.onScrollToIndexFailed === undefined) {
+          throw new Error("scrollToIndex out of range");
+        }
+        props.onScrollToIndexFailed({
+          index,
+          averageItemLength: 100,
+          highestMeasuredFrameIndex: mockList.measured,
+        });
+      },
+      scrollToOffset: ({ offset }: { offset: number }) => {
+        mockList.offsets.push(offset);
+        mockList.measured = 99;
+      },
+    }));
+    return (
+      <View testID="draggable-list" {...({ onDragEnd: props.onDragEnd } as object)}>
+        {props.data.map((item, index) => (
+          <View key={item.id}>
+            {props.renderItem({ item, getIndex: () => index, drag: jest.fn() })}
+          </View>
+        ))}
+        {props.ListFooterComponent}
+      </View>
+    );
+  };
+  return { __esModule: true, default: List };
+});
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
   usePreventRemove: () => jest.fn(),
@@ -283,6 +330,22 @@ describe("Publicar 3: precio, faltas y cómo llegar", () => {
     expect(screen.getByText("Cena en Pontocho")).toBeOnTheScreen();
     await fireEvent.press(price("Cena en Pontocho", "€"));
     expect(screen.queryByTestId("missing-bar")).toBeNull();
+  });
+
+  it("«Te falta» salta también a una parada que la lista aún no ha medido", async () => {
+    mockList.measured = 0;
+    mockList.jumps = [];
+    mockList.offsets = [];
+    const draft = draftFixture({ step: 3 });
+    const second = draft.itinerary[0]?.stops[1];
+    if (second) second.priceLevel = null;
+    serve(draft);
+    await show();
+    await press("precio en 1 parada");
+    await waitFor(() => {
+      expect(mockList.jumps).toEqual([1]);
+    });
+    expect(mockList.offsets).toEqual([100]);
   });
 
   it("si falta la hora, «Te falta» abre el editor de esa parada", async () => {

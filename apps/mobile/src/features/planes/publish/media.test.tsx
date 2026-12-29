@@ -18,9 +18,15 @@ import { draftFixture, myPlan, PLAN, TRIP_KYOTO } from "./testing";
 jest.mock("../../../lib/api");
 jest.mock("../../../lib/uploadFile");
 // Dónde está el lienzo en la página: en jest no se puede medir.
+// Con `hold`, la medida se queda pendiente, como en el móvil, hasta que el test la suelta.
+const mockMeasure: { hold: boolean; waiting: (() => void)[] } = { hold: false, waiting: [] };
 jest.mock("./measureOrigin", () => ({
   measureOrigin: (_view: unknown, done: (x: number, y: number) => void) => {
-    done(20, 120);
+    const measured = () => {
+      done(20, 120);
+    };
+    if (mockMeasure.hold) mockMeasure.waiting.push(measured);
+    else measured();
   },
 }));
 // El disco falso no guarda imágenes de verdad: quitar metadatos se prueba en `preparePhoto`.
@@ -429,12 +435,24 @@ describe("Original ya difuminada", () => {
     await screen.findByRole("checkbox", { name: "Foto 1" });
     await paint();
     expect(await screen.findByText("Ya difuminada")).toBeOnTheScreen();
+    // Si el guardado falla, la difuminada sigue elegida (se mandará): se quita antes de volver a
+    // marcarla, y sin guardar no se pasa a la pantalla de personas.
+    const failing = `PUT ${BASE}` in extra;
+    if (failing) await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 1" }));
     await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 1" }));
-    await waitFor(() => {
-      expect(mockRouter.push).toHaveBeenCalledWith(
-        `/publicar/${PLAN}/personas/${PHOTO(1)}?parada=${STOP}`,
-      );
-    });
+    if (failing) {
+      // El error lo dicen las dos pantallas montadas.
+      expect(
+        await screen.findAllByText("No se ha podido guardar. Vuelve a intentarlo."),
+      ).not.toHaveLength(0);
+      expect(mockRouter.push).not.toHaveBeenCalled();
+    } else {
+      await waitFor(() => {
+        expect(mockRouter.push).toHaveBeenCalledWith(
+          `/publicar/${PLAN}/personas/${PHOTO(1)}?parada=${STOP}`,
+        );
+      });
+    }
     expect(saved(calls)?.map((i) => i.source.mediaId) ?? []).not.toContain(PHOTO(1));
   });
 
@@ -631,6 +649,41 @@ describe("Difuminar", () => {
     expect(circles.at(-1)?.map((v) => Math.round(v * 100) / 100)).toEqual([655.36, 512, 143.36]);
   });
 
+  it("a second finger drops only the stroke being started, even before it is measured", async () => {
+    skia.addCircle.mockClear();
+    serve([chosen(1, 0)], { [`POST ${BASE}/fotos`]: () => reply(201, { mediaId: BLURRED }) });
+    await show(blur());
+    const area = await ready();
+    await fireEvent(area, "responderGrant", touch(100, 100));
+    await release();
+    mockMeasure.hold = true;
+    await fireEvent(area, "responderGrant", touch(200, 200));
+    await fireEvent(area, "responderMove", {
+      nativeEvent: { ...touch(210, 200).nativeEvent, touches: [{}, {}] },
+    });
+    await fireEvent(area, "responderTerminate");
+    mockMeasure.hold = false;
+    await act(() => {
+      for (const measured of mockMeasure.waiting.splice(0)) measured();
+    });
+    await press("Guardar");
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalled();
+    });
+    const painted = (skia.addCircle.mock.calls as number[][]).filter((c) => (c[2] ?? 0) > 100);
+    expect(new Set(painted.map((c) => Math.round(c[0] ?? 0)))).toEqual(new Set([512]));
+  });
+
+  it("says why «Guardar» is off until something is painted", async () => {
+    serve([chosen(1, 0)]);
+    await show(blur());
+    const area = await ready();
+    const why = "Toca o arrastra sobre la foto para poder guardar.";
+    expect(screen.getByText(why)).toBeOnTheScreen();
+    await fireEvent(area, "responderGrant", touch(100, 100));
+    expect(screen.queryByText(why)).toBeNull();
+  });
+
   it("uses the chosen brush size", async () => {
     serve([chosen(1, 0)]);
     await show(blur());
@@ -774,4 +827,28 @@ describe("Una versión nueva: lo que el plan ya publicó", () => {
     ).toBeOnTheScreen();
     expect(screen.queryByText(/No se ha podido guardar/)).toBeNull();
   });
+});
+
+describe("guardado que falla al elegir fotos", () => {
+  it.each([
+    ["el álbum de la parada", StopAlbumScreen],
+    ["«Elige qué se publica»", ChooseMediaScreen],
+  ])(
+    "%s dice «Sin guardar · Reintentar»",
+    async (_name, Screen) => {
+      serve([chosen(1, 0), chosen(2, 1)], {
+        [`PUT ${BASE}`]: () => reply(500, { error: { code: "INTERNAL", message: "" } }),
+      });
+      await show(<Screen planId={PLAN} stopId={STOP} />);
+      await fireEvent.press(
+        Screen === StopAlbumScreen
+          ? await screen.findByRole("button", { name: "Quitar la foto 2" })
+          : await screen.findByRole("checkbox", { name: "Foto 2" }),
+      );
+      expect(
+        await screen.findByRole("button", { name: "Sin guardar · Reintentar" }, { timeout: 4000 }),
+      ).toBeOnTheScreen();
+    },
+    10000,
+  );
 });

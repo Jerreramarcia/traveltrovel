@@ -25,16 +25,21 @@ export function useStopSelection(draft: Draft, tools: DraftTools, stopId: string
   const changed = (next: Item[]) =>
     JSON.stringify(renumber(next)) !== JSON.stringify(savedOf(tools.cached() ?? draft));
 
-  useDraftAutosave(draft.planId, changed(items) ? { ...draft, ...patch(items)(draft) } : draft);
+  const autosave = useDraftAutosave(
+    draft.planId,
+    changed(items) ? { ...draft, ...patch(items)(draft) } : draft,
+  );
 
   return {
     items,
+    autosave,
     setItems: (next: Item[]) => {
       setState({ key, items: renumber(next) });
     },
     /** Guarda `next` (o lo que hay). `null` si ya estaba guardado y ha ido bien; si no, el fallo. */
     persist: async (next: Item[] = items): Promise<SaveFailure | null> => {
-      if (!changed(next)) return null;
+      // Tras un fallo la caché ya lleva lo pendiente: aún hay que mandarlo.
+      if (!changed(next) && !tools.unsaved()) return null;
       const result = await tools.save(patch(next));
       return result.ok ? null : result;
     },

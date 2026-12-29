@@ -28,7 +28,7 @@ import {
 } from "../../medios";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { type Item, STOP_MAX_PHOTOS, STOP_MAX_VIDEOS, tripItem } from "./album";
-import { useSaveErrorText } from "./parts";
+import { SaveStatus, useSaveErrorText } from "./parts";
 import { type StopContext, WithStopMedia } from "./StopMedia";
 import { useStopSelection } from "./useStopSelection";
 
@@ -53,7 +53,7 @@ function Album({ context }: { context: StopContext }) {
   const goBack = useGoBack(`/publicar/${draft.planId}/paradas`);
   const online = useIsOnline();
   const saveErrorText = useSaveErrorText();
-  const { items, setItems, persist } = useStopSelection(draft, tools, stop.id);
+  const { items, setItems, persist, autosave } = useStopSelection(draft, tools, stop.id);
   const [moving, setMoving] = useState<number | null>(null);
   const [busy, setBusy] = useState<"photos" | "video" | "saving" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -165,6 +165,7 @@ function Album({ context }: { context: StopContext }) {
       subtitle={t("planes.publish.media.albumHint")}
       onBack={goBack}
       gap={spacing.md}
+      notice={<SaveStatus autosave={autosave} />}
       footer={
         <>
           {error === null ? null : <FieldError message={error} />}

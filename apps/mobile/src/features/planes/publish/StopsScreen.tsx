@@ -38,6 +38,8 @@ import {
 import { StopEditor } from "./StopEditor";
 
 const AUTO_TITLE = /^Día \d+$/;
+const MAX_JUMPS = 3;
+const JUMP_WAIT = 100;
 const PRICES = ["gratis", "€", "€€", "€€€"] as const;
 type Price = (typeof PRICES)[number];
 
@@ -129,9 +131,36 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
     }
   };
 
+  // Reintentos del salto a una fila que la lista aún no ha medido.
+  const retries = useRef(0);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (retry.current !== null) clearTimeout(retry.current);
+    },
+    [],
+  );
+  // Se acerca a ojo, para que la lista pinte y mida hasta allí, y vuelve a saltar.
+  const onScrollFailed = ({
+    index,
+    averageItemLength,
+  }: {
+    index: number;
+    averageItemLength: number;
+  }) => {
+    list.current?.scrollToOffset({ offset: averageItemLength * index, animated: true });
+    if (retries.current >= MAX_JUMPS) return;
+    retries.current += 1;
+    if (retry.current !== null) clearTimeout(retry.current);
+    retry.current = setTimeout(() => {
+      list.current?.scrollToIndex({ index, animated: true });
+    }, JUMP_WAIT);
+  };
+
   useEffect(() => {
     const index = day?.stops.findIndex((stop) => stop.id === goingTo) ?? -1;
     if (index < 0) return;
+    retries.current = 0;
     list.current?.scrollToIndex({ index, animated: true });
     setGoingTo(null);
   }, [day, goingTo]);
@@ -232,6 +261,7 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
       </View>
       <DraggableFlatList
         ref={list}
+        onScrollToIndexFailed={onScrollFailed}
         containerStyle={styles.list}
         contentContainerStyle={styles.listContent}
         data={day?.stops ?? []}

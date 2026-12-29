@@ -75,14 +75,16 @@ describe("guardado del borrador", () => {
       release = resolve;
     });
     let calls: ReturnType<typeof installFakeApi> = [];
+    let stored = draft;
     calls = installFakeApi({
-      [`GET ${BASE}`]: () => reply(200, draft),
+      [`GET ${BASE}`]: () => reply(200, stored),
       [`GET ${BASE}/presupuesto`]: () => reply(200, { perPersonPerDayEur: null }),
       [`PUT ${BASE}`]: async () => {
         const body = calls.at(-1)?.body as (typeof sent)[number];
         sent.push(body);
         if (sent.length === 1) await held;
-        return reply(200, { ...draft, ...body });
+        stored = { ...stored, ...(body as object) };
+        return reply(200, stored);
       },
     });
     await renderApp(<Wizard />, { signedIn: true });

@@ -1,5 +1,7 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import Storage from "expo-sqlite/kv-store";
+import { useState } from "react";
+import { AppState, type AppStateStatus, Pressable, Text } from "react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
 import { apiError, installFakeApi, reply, sessionFixture } from "../../../lib/testing";
@@ -7,6 +9,7 @@ import { accountSignedOut } from "../../sinconexion";
 import { renderApp } from "../testing";
 import { DetailsScreen } from "./DetailsScreen";
 import { draftCopyKey, updateOf, writeDraftCopy } from "./draftCopy";
+import { StopsScreen } from "./StopsScreen";
 import { draftFixture, PLAN } from "./testing";
 
 jest.mock("../../../lib/api");
@@ -22,7 +25,10 @@ const mockRouter = {
   dismissTo: jest.fn(),
   canGoBack: () => true,
 };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  usePreventRemove: () => jest.fn(),
+}));
 
 const BASE = `/v1/mis-planes/${PLAN}/borrador`;
 const PROFILE = sessionFixture().user.id;
@@ -151,5 +157,126 @@ describe("autoguardado", () => {
     await writeDraftCopy(PROFILE, PLAN, updateOf(draft), updateOf(draft));
     await accountSignedOut(PROFILE, "signOut");
     expect(await Storage.getItem(draftCopyKey(PROFILE, PLAN))).toBeNull();
+  });
+});
+
+/** De las paradas se va a los detalles y se vuelve, con la misma caché. */
+function Wizard() {
+  const [step, setStep] = useState(3);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          setStep((now) => (now === 3 ? 2 : 3));
+        }}
+      >
+        <Text>cambiar de paso</Text>
+      </Pressable>
+      {step === 3 ? <StopsScreen planId={PLAN} /> : <DetailsScreen planId={PLAN} />}
+    </>
+  );
+}
+
+describe("lo escrito no se pierde ni se pisa", () => {
+  const change = () => fireEvent.press(screen.getByRole("button", { name: "cambiar de paso" }));
+  type Body = { itinerary: { stops: { name: string }[] }[]; details: { categories: string[] } };
+  const names = (body: unknown) => (body as Body).itinerary[0]?.stops.map((stop) => stop.name);
+
+  it("al volver a un paso tras un guardado fallido se ve lo pendiente y no se pisa", async () => {
+    const { server, puts } = serve(draftFixture({ step: 3 }));
+    server.fail = 500;
+    await renderApp(<Wizard />, { signedIn: true });
+    await fireEvent(await screen.findByTestId("draggable-list"), "dragEnd", { from: 1, to: 0 });
+    await change();
+    await screen.findByText("Paso 2 de 4 · Detalles");
+    await waitFor(() => {
+      expect(puts().length).toBeGreaterThan(0);
+    });
+    await change();
+    await screen.findByTestId("draggable-list");
+    const shown = screen.getAllByRole("button", { name: /^Editar / });
+    expect(shown[0]?.props["accessibilityLabel"]).toBe("Editar Santuario Yasaka");
+    server.fail = null;
+    const sent = puts().length;
+    await fireEvent.press(screen.getByRole("button", { name: "Editar Desayuno en Nishiki" }));
+    await fireEvent.changeText(screen.getByLabelText("Tu consejo"), "Otro consejo.");
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar parada" }));
+    await waitFor(
+      () => {
+        expect(puts().length).toBeGreaterThan(sent);
+      },
+      { timeout: 4000 },
+    );
+    expect(names(puts().at(-1)?.body)).toEqual(["Santuario Yasaka", "Desayuno en Nishiki"]);
+  }, 15000);
+
+  it("deshacer un cambio mientras se está guardando también se guarda", async () => {
+    const draft = draftFixture();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const bodies: Body[] = [];
+    const calls = installFakeApi({
+      [`GET ${BASE}`]: () => reply(200, draft),
+      [`GET ${BASE}/presupuesto`]: () => reply(200, { perPersonPerDayEur: null }),
+      [`PUT ${BASE}`]: async () => {
+        const body = calls.at(-1)?.body as Body;
+        bodies.push(body);
+        if (bodies.length === 1) await held;
+        return reply(200, { ...draft, ...body });
+      },
+    });
+    await show();
+    await title();
+    await fireEvent.press(screen.getByRole("button", { name: "Cultura" }));
+    await waitFor(
+      () => {
+        expect(bodies).toHaveLength(1);
+      },
+      { timeout: 4000 },
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Cultura" }));
+    await wait(2200);
+    await act(async () => {
+      release();
+      await held;
+    });
+    await waitFor(() => {
+      expect(bodies).toHaveLength(2);
+    });
+    expect(bodies[1]?.details.categories).toEqual([]);
+  }, 15000);
+
+  it("cada cambio deja la copia en el móvil sin esperar al PUT", async () => {
+    const { puts } = serve();
+    await show();
+    await fireEvent.changeText(await title(), "Kioto a pie");
+    await waitFor(async () => {
+      expect(await Storage.getItem(draftCopyKey(PROFILE, PLAN))).toContain("Kioto a pie");
+    });
+    expect(puts()).toHaveLength(0);
+  });
+
+  it("al salir la app de primer plano guarda ya", async () => {
+    const listeners: ((state: AppStateStatus) => void)[] = [];
+    const spy = jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+      listeners.push(listener);
+      return { remove: jest.fn() };
+    });
+    const { puts } = serve();
+    await show();
+    await fireEvent.changeText(await title(), "Kioto a pie");
+    await act(() => {
+      for (const listener of listeners) listener("background");
+    });
+    await waitFor(
+      () => {
+        expect(puts()).toHaveLength(1);
+      },
+      { timeout: 1000 },
+    );
+    spy.mockRestore();
   });
 });

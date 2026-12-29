@@ -2060,7 +2060,8 @@
         "noTrip": "Sin el viaje de este plan solo están las fotos y vídeos que el plan ya tenía: no se pueden añadir nuevos.",
         "zoomIn": "Ampliar",
         "zoomOut": "Reducir",
-        "move": "Mover"
+        "move": "Mover",
+        "blurNothing": "Toca o arrastra sobre la foto para poder guardar."
       },
       "unsaved": "Sin guardar · Reintentar",
       "youLack": "Te falta: ",

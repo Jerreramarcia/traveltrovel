@@ -144,6 +144,8 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
   const origin = useRef<Point | null>(null);
   // Los círculos de un trazo solo se ven mientras se pinta.
   const [drawing, setDrawing] = useState(false);
+  // El trazo que se está empezando: su medida puede no haber llegado aún.
+  const starting = useRef<{ cancelled: boolean; added: boolean } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState(CENTER);
   // Ampliada, el dedo mueve la foto en vez de pintar.
@@ -161,10 +163,13 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
   };
   // Un segundo dedo es un pellizco: lo que empezó el primero no es un trazo.
   const dropStroke = () => {
-    if (!drawing) return;
+    const stroke = starting.current;
+    if (stroke === null) return;
+    starting.current = null;
+    stroke.cancelled = true;
     setDrawing(false);
     origin.current = null;
-    setStrokes((all) => all.slice(0, -1));
+    if (stroke.added) setStrokes((all) => all.slice(0, -1));
   };
   // Corre en JS (cambia el estado de React): sin el enganche de reanimated.
   const pinch = usePinchGesture({
@@ -212,7 +217,11 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
     }
     origin.current = null;
     setDrawing(true);
+    const stroke = { cancelled: false, added: false };
+    starting.current = stroke;
     measureOrigin(area.current, (x, y) => {
+      if (stroke.cancelled) return;
+      stroke.added = true;
       origin.current = { x, y };
       const circle = {
         x: (page.x - x) / zoom,
@@ -249,6 +258,7 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
     });
   };
   const end = () => {
+    starting.current = null;
     setDrawing(false);
     origin.current = null;
     moveFrom.current = null;
@@ -373,7 +383,11 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
               onResponderGrant={start}
               onResponderMove={drag}
               onResponderRelease={end}
-              onResponderTerminate={end}
+              // Se lo queda el pellizco: lo empezado no era un trazo.
+              onResponderTerminate={() => {
+                dropStroke();
+                end();
+              }}
             >
               {/* Sin eventos propios: las coordenadas del toque son las de este hueco. */}
               <View pointerEvents="none" style={shown}>
@@ -465,6 +479,9 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
           label={t("planes.publish.media.save")}
           loading={saving}
           disabled={!online || circles.length === 0 || fit === 0}
+          {...(circles.length === 0
+            ? { disabledReason: t("planes.publish.media.blurNothing") }
+            : {})}
           onPress={() => void save()}
         />
         <NeedsNetwork />

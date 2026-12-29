@@ -31,6 +31,37 @@ export type SaveResult = Extract<ApiResult<Draft>, { ok: true }> | SaveFailure;
 /** Con estos el servidor no lo va a aceptar tampoco después: no se guarda la copia. */
 const REJECTED = new Set([400, 403, 404, 409, 422]);
 
+// El último borrador que el servidor ha confirmado, por plan: la copia del móvil sale de él.
+const confirmed = new WeakMap<QueryClient, Map<string, string>>();
+
+function confirm(client: QueryClient, draft: Draft) {
+  const byPlan = confirmed.get(client) ?? new Map<string, string>();
+  confirmed.set(client, byPlan);
+  byPlan.set(draft.planId, fingerprint(updateOf(draft)));
+}
+
+/** La copia y el borrador de la caché, juntos: lo que hay sin guardar (`pending`). */
+async function readPending(client: QueryClient, owner: string, inCache: Draft) {
+  const copy = await readDraftCopy(owner, inCache.planId);
+  const cache = fingerprint(updateOf(inCache));
+  const server = confirmed.get(client)?.get(inCache.planId) ?? cache;
+  const valid = copy !== null && (copy.base === server || fingerprint(copy.next) === cache);
+  return { base: valid ? copy.base : server, pending: valid ? copy.next : null };
+}
+
+/** Lo que se mandaría: la caché, con lo pendiente y lo que cambia. */
+function compose(inCache: Draft, pending: DraftUpdate | null, patch: DraftPatch): DraftUpdate {
+  const current: Draft = { ...inCache, ...pending };
+  const next: DraftUpdate = {
+    ...updateOf(current),
+    ...(typeof patch === "function" ? patch(current) : patch),
+  };
+  // Las fotos de una parada que se ha quitado no tienen dónde ir.
+  const stops = new Set(next.itinerary.flatMap((day) => day.stops.map((stop) => stop.id)));
+  next.selection = next.selection.filter((item) => stops.has(item.stopId));
+  return next;
+}
+
 /** El último guardado del borrador no llegó. */
 const unsavedKey = (owner: string, planId: string) =>
   ["planes", owner, "sinGuardar", planId] as const;
@@ -94,6 +125,7 @@ export function useStoreDraft() {
   const queryClient = useQueryClient();
   return useCallback(
     (draft: Draft) => {
+      confirm(queryClient, draft);
       queryClient.setQueryData(draftKey(owner, draft.planId), draft);
       void queryClient.invalidateQueries({ queryKey: myPlansKey(owner) });
     },
@@ -125,38 +157,75 @@ export function useDraftSave(planId: string) {
     () => queryClient.getQueryData<Draft>(draftKey(owner, planId)),
     [queryClient, owner, planId],
   );
-  const save = useCallback(
-    (patch: DraftPatch): Promise<SaveResult> =>
-      inTurn(queryClient, planId, async () => {
+  // Las escrituras de la copia, de una en una, aparte de la cola de los `PUT`.
+  const inCopy = useCallback(
+    <T>(task: () => Promise<T>) => inTurn(queryClient, `copia:${planId}`, task),
+    [queryClient, planId],
+  );
+  /** Deja en el móvil lo que hay en pantalla, sin mandarlo. */
+  const keep = useCallback(
+    (patch: DraftPatch) =>
+      inCopy(async () => {
         const inCache = cached();
-        if (inCache === undefined) return { ok: false, status: 0 };
-        const copy = await readDraftCopy(owner, planId);
-        const pending = pendingOf(copy, inCache);
-        const current: Draft = { ...inCache, ...pending };
-        const next: DraftUpdate = {
-          ...updateOf(current),
-          ...(typeof patch === "function" ? patch(current) : patch),
-        };
-        // Las fotos de una parada que se ha quitado no tienen dónde ir.
-        const stops = new Set(next.itinerary.flatMap((day) => day.stops.map((stop) => stop.id)));
-        next.selection = next.selection.filter((item) => stops.has(item.stopId));
-        const previous = pending === null ? null : copy;
-        const base = previous?.base ?? fingerprint(updateOf(inCache));
-        await putDraftCopy(owner, planId, { base, next });
+        if (inCache === undefined) return;
+        const { base, pending } = await readPending(queryClient, owner, inCache);
+        const next = compose(inCache, pending, patch);
+        if (fingerprint(next) === base) await removeDraftCopy(owner, planId);
+        else await putDraftCopy(owner, planId, { base, next });
+      }),
+    [cached, inCopy, owner, planId, queryClient],
+  );
+  const unsaved = useCallback(
+    () => queryClient.getQueryData<boolean>(unsavedKey(owner, planId)) === true,
+    [queryClient, owner, planId],
+  );
+  const save = useCallback(
+    (patch: DraftPatch, { onlyIfChanged = false } = {}): Promise<SaveResult> =>
+      inTurn(queryClient, planId, async () => {
+        const sent = await inCopy(async () => {
+          const inCache = cached();
+          if (inCache === undefined) return null;
+          const { base, pending } = await readPending(queryClient, owner, inCache);
+          const next = compose(inCache, pending, patch);
+          // El autoguardado no manda lo que el servidor ya tiene.
+          if (onlyIfChanged && !unsaved() && fingerprint(next) === base) {
+            await removeDraftCopy(owner, planId);
+            return { inCache, next: null };
+          }
+          await putDraftCopy(owner, planId, { base, next });
+          return { inCache, next };
+        });
+        if (sent === null) return { ok: false, status: 0 };
+        const { next } = sent;
+        if (next === null) return { ok: true, status: 200, data: sent.inCache };
         const result = await putDraft(planId, next);
         queryClient.setQueryData(unsavedKey(owner, planId), !result.ok);
-        if (!result.ok) {
-          if (REJECTED.has(result.status)) {
-            if (previous === null) await removeDraftCopy(owner, planId);
-            else await putDraftCopy(owner, planId, previous);
+        return inCopy(async (): Promise<SaveResult> => {
+          // Lo escrito mientras viajaba el `PUT`.
+          const copy = await readDraftCopy(owner, planId);
+          const newer =
+            copy !== null && fingerprint(copy.next) !== fingerprint(next) ? copy.next : null;
+          if (result.ok) {
+            store(result.data);
+            if (newer === null) await removeDraftCopy(owner, planId);
+            else {
+              const base = fingerprint(updateOf(result.data));
+              await putDraftCopy(owner, planId, { base, next: newer });
+            }
+            return result;
+          }
+          if (REJECTED.has(result.status)) await removeDraftCopy(owner, planId);
+          else {
+            // Lo que no ha llegado se ve al volver a entrar en un paso, y va con lo siguiente.
+            queryClient.setQueryData<Draft>(
+              draftKey(owner, planId),
+              (draft) => draft && { ...draft, ...(newer ?? next) },
+            );
           }
           return { ...result, sent: next };
-        }
-        await removeDraftCopy(owner, planId);
-        store(result.data);
-        return result;
+        });
       }),
-    [cached, owner, planId, queryClient, store],
+    [cached, inCopy, owner, planId, queryClient, store, unsaved],
   );
   const reload = useCallback(
     () =>
@@ -170,7 +239,7 @@ export function useDraftSave(planId: string) {
       }),
     [owner, planId, queryClient, store],
   );
-  return { save, reload, cached };
+  return { save, keep, reload, cached, unsaved };
 }
 
 /**
@@ -187,6 +256,7 @@ export function useDraft(planId: string) {
     queryFn: () =>
       inTurn(queryClient, planId, async (): Promise<Draft> => {
         const server = unwrapPlan(await getDraft(planId));
+        confirm(queryClient, server);
         const pending = pendingOf(await readDraftCopy(owner, planId), server);
         if (pending === null || fingerprint(pending) === fingerprint(updateOf(server))) {
           await removeDraftCopy(owner, planId);
@@ -196,7 +266,9 @@ export function useDraft(planId: string) {
         queryClient.setQueryData(unsavedKey(owner, planId), !result.ok);
         if (result.ok || REJECTED.has(result.status)) {
           await removeDraftCopy(owner, planId);
-          return result.ok ? result.data : server;
+          if (!result.ok) return server;
+          confirm(queryClient, result.data);
+          return result.data;
         }
         return { ...server, ...pending };
       }),

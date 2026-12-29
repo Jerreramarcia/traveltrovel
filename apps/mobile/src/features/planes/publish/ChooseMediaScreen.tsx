@@ -20,7 +20,7 @@ import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { FilterChip } from "../parts";
 import { copiesOf, isBlurredCopy, originalOf, publishedCopyOf } from "./blurredCopies";
 import { type Item, STOP_MAX_PHOTOS, STOP_MAX_VIDEOS, tripItem } from "./album";
-import { useSaveErrorText } from "./parts";
+import { SaveStatus, useSaveErrorText } from "./parts";
 import { type StopContext, WithStopMedia } from "./StopMedia";
 import { useStopSelection } from "./useStopSelection";
 
@@ -46,7 +46,7 @@ function Choose({ context }: { context: StopContext }) {
   const goBack = useGoBack(albumHref);
   const online = useIsOnline();
   const saveErrorText = useSaveErrorText();
-  const { items, setItems, persist } = useStopSelection(draft, tools, stop.id);
+  const { items, setItems, persist, autosave } = useStopSelection(draft, tools, stop.id);
   // Marcadas sin decidir que ya no están en la parada: siguen a la vista para volver a por ellas.
   const [unpicked, setUnpicked] = useState<Item["source"][]>([]);
   const [filter, setFilter] = useState<Filter>("all");
@@ -158,6 +158,7 @@ function Choose({ context }: { context: StopContext }) {
       subtitle={t("planes.publish.media.chooseSubtitle")}
       onBack={goBack}
       gap={spacing.md}
+      notice={<SaveStatus autosave={autosave} />}
       footer={
         <>
           {error === null ? null : <FieldError message={error} />}
