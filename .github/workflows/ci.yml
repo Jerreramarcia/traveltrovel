@@ -199,4 +199,6 @@ jobs:
           fi
           echo "::error::Faltan NEON_AUTH_URL_CI, NEON_AUTH_JWKS_URL_CI o DATABASE_URL_CI_AUTH en los secretos del repo; el contrato de NeonAuthProvider no puede correr."
           exit 1
-      - run: pnpm --filter @app/api exec vitest run --config vitest.int.config.ts src/modules/identidad/
+      # Solo el contrato de NeonAuthProvider: el directorio de usuarios crea su esquema en la base desechable
+      # y corre en el job de integración, nunca contra la rama de Neon de ci-auth.
+      - run: pnpm --filter @app/api exec vitest run --config vitest.int.config.ts src/modules/identidad/infrastructure/neon/neon-auth-provider.int.test.ts
