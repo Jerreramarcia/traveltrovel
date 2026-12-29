@@ -79,7 +79,7 @@ export function AlbumScreen({
 function Screen({ trip, travelerCount }: { trip: Trip; travelerCount: number | null }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { media, isLoading, error, refetch } = useTripMedia(trip.id);
+  const { media, loaded, error, refetch } = useTripMedia(trip.id);
   const viewer = useMediaViewer(trip.id);
   const add = async () => {
     const assets = await pickFromGallery();
@@ -126,7 +126,7 @@ function Screen({ trip, travelerCount }: { trip: Trip; travelerCount: number | n
         )}
         {media.length > 0 ? (
           <AlbumView trip={trip} album={buildAlbum(media, trip)} onPlayVideo={viewer.open} />
-        ) : isLoading || error !== null ? null : (
+        ) : !loaded ? null : (
           <View style={styles.empty}>
             <NativeText accessibilityRole="header" style={styles.emptyTitle}>
               {t("medios.album.emptyTitle")}

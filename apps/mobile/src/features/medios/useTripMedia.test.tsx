@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { apiBaseUrl } from "../../lib/api";
@@ -55,6 +55,7 @@ describe("useTripMedia", () => {
       expect(result.current.media).toHaveLength(5);
     });
     expect(result.current.isLoading).toBe(false);
+    expect(result.current.loaded).toBe(true);
     expect(result.current.error).toBeNull();
     expect(result.current.media.map((one) => [one.id, one.kind])).toEqual([
       [photoId(5), "video"],
@@ -98,6 +99,20 @@ describe("useTripMedia", () => {
     expect(
       calls.filter((call) => call.key === `GET ${base}/videos`).map((call) => call.search),
     ).toEqual(["?limit=200", "?limit=200&cursor=c2"]);
+  });
+
+  it("is not loaded while the lists have never arrived (paused without network)", async () => {
+    const calls = installFakeApi({});
+    onlineManager.setOnline(false);
+    try {
+      const { result } = await setup(() => useTripMedia(TRIP_ID));
+      expect(result.current.media).toEqual([]);
+      expect(result.current.loaded).toBe(false);
+      expect(result.current.error).toBeNull();
+      expect(calls).toEqual([]);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("reports the error of either list", async () => {

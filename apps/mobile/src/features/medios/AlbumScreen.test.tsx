@@ -1,9 +1,11 @@
+import { onlineManager } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
 import { apiError, installFakeApi, reply, sessionFixture } from "../../lib/testing";
 import { fileCache } from "../sinconexion";
+import { tripQueryKey } from "../viajes";
 import { diskFiles, resetDisk, setNetwork } from "../../lib/offlineTesting";
 import type { Photo } from "./api";
 import type { TripVideo } from "./stopMedia";
@@ -277,6 +279,21 @@ describe("AlbumScreen", () => {
     await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
     expect(await screen.findByText("Aún no hay fotos")).toBeTruthy();
     expect(screen.queryByText(/Sin día/)).toBeNull();
+  });
+
+  it("offline with nothing cached it does not say there are no photos", async () => {
+    serve([]);
+    onlineManager.setOnline(false);
+    try {
+      await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />, (client) => {
+        client.setQueryData(tripQueryKey(TRIP_ID), tripFixture());
+      });
+      expect(await screen.findByRole("header", { name: "Fotos del viaje" })).toBeTruthy();
+      expect(await screen.findByRole("button", { name: "Añadir" })).toBeTruthy();
+      expect(screen.queryByText("Aún no hay fotos")).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("if the album fails it offers to retry", async () => {

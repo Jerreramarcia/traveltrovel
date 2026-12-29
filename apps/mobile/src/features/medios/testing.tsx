@@ -187,10 +187,11 @@ export function entryFixture({
 }
 
 /** Pinta `ui` con la sesión guardada, `SessionProvider` y react-query (sin reintentos). */
-export async function renderApp(ui: ReactElement) {
+export async function renderApp(ui: ReactElement, seed?: (client: QueryClient) => void) {
   await sessionStore.clear();
   await sessionStore.save(sessionFixture());
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  seed?.(client);
   const view = await render(
     <QueryClientProvider client={client}>
       <SessionProvider>{ui}</SessionProvider>

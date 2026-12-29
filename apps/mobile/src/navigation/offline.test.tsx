@@ -171,6 +171,7 @@ describe("descarga por adelantado", () => {
         `GET ${base}/saldos`,
         `GET ${base}/tipos`,
         `GET ${base}/fotos`,
+        `GET ${base}/videos`,
       ]),
     );
     for (const other of [ARCHIVED, ENDED, LATER]) {

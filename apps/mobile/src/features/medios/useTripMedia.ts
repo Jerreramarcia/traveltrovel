@@ -109,6 +109,8 @@ export function useTripMedia(tripId: string) {
     media,
     byDay,
     isLoading: photos.isLoading || videos.isLoading,
+    /** Las dos listas han llegado alguna vez: solo entonces se sabe que no hay nada. */
+    loaded: photos.data !== undefined && videos.data !== undefined,
     error: photos.error ?? videos.error,
     /** Vuelve a pedir las dos listas. */
     refetch: () => Promise.all([photos.refetch(), videos.refetch()]),
