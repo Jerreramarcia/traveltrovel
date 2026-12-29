@@ -277,7 +277,8 @@ export const DiaryMediaSchema = z.union([
 
 export const DiaryEntrySchema = z
   .object({
-    memory: MemorySchema.nullable(),
+    // `union` y no `.nullable()`: así el cliente generado no lo cruza con `Record<string, never>`.
+    memory: z.union([MemorySchema, z.null()]),
     author: z.object({ name: z.string() }).nullable(),
     media: z.array(DiaryMediaSchema),
     dayNumber: z.number().int().min(1).nullable(),

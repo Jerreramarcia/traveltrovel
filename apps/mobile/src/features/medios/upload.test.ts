@@ -115,6 +115,20 @@ describe("uploadPhoto", () => {
   });
 });
 
+describe("uploadPhoto de un recuerdo", () => {
+  it("sends the memory id", async () => {
+    installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
+    const picked = pickedPhoto({ uri: "file:///a.jpg", width: 10, height: 10 });
+    await uploadPickedPhoto(tripFixture(), picked, PHOTO_A, {
+      memoryId: "m-1",
+      dayNumber: 2,
+      stopId: null,
+    });
+    expect(parts()).toMatchObject({ memoryId: "m-1", dayNumber: "2" });
+    expect(parts()["stopId"]).toBeUndefined();
+  });
+});
+
 describe("uploadPickedPhoto", () => {
   // Foto del 15 de octubre de 2030 hecha a unos metros de Fushimi Inari (día 2).
   const asset = {

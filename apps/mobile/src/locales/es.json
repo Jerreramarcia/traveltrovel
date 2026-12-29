@@ -639,6 +639,19 @@
       "stateWithin": "en el rango",
       "hint": "Toca el día de ida y luego el de vuelta.",
       "sameDay": "Viaje de un día"
+    },
+    "photosView": {
+      "compact": "Compacto",
+      "photosTab": "Con fotos",
+      "dayTitle": "Día {{day}} · {{date}}",
+      "stops_one": "{{count}} parada",
+      "stops_other": "{{count}} paradas",
+      "photos_one": "{{count}} foto",
+      "photos_other": "{{count}} fotos",
+      "videos_one": "{{count}} vídeo",
+      "videos_other": "{{count}} vídeos",
+      "and": " y ",
+      "openStop": "Abrir {{name}}"
     }
   },
   "gastos": {
@@ -1323,7 +1336,9 @@
       "viewPlace": "Ver el lugar",
       "goneTitle": "Esta foto ya no está",
       "goneBody": "Puede que alguien la haya borrado.",
-      "toAlbum": "Ver las fotos"
+      "toAlbum": "Ver las fotos",
+      "videoBy": "Vídeo de {{name}}",
+      "videoByGone": "Vídeo de alguien que ya no está"
     },
     "media": {
       "photo": "Foto",
@@ -1335,6 +1350,51 @@
     "video": {
       "play": "Reproducir vídeo",
       "error": "No hemos podido reproducir el vídeo."
+    },
+    "diary": {
+      "title": "Diario del viaje",
+      "subtitle": "Las fotos y vídeos del grupo, puestos en su parada y por días.",
+      "all": "Todo",
+      "day": "Día {{day}} · {{date}}",
+      "noDay": "Sin día",
+      "you": "Tú",
+      "gone": "Alguien que ya no está",
+      "private": "Solo tú",
+      "add": "Añadir recuerdo",
+      "empty": "Aún no hay recuerdos.",
+      "error": "No pudimos cargar el diario.",
+      "rowBody": "Las fotos y vídeos del grupo",
+      "photos_one": "{{count}} foto",
+      "photos_other": "{{count}} fotos",
+      "videos_one": "{{count}} vídeo",
+      "videos_other": "{{count}} vídeos",
+      "and": " y ",
+      "ofGroup": "{{counts}} del grupo"
+    },
+    "memory": {
+      "label": "Nuevo recuerdo",
+      "title": "Añadir recuerdo",
+      "camera": "Hacer foto",
+      "gallery": "Elegir de la galería",
+      "video": "Elegir un vídeo",
+      "detected": "Parada detectada",
+      "stop": "Parada",
+      "dayWithoutStop": "Día {{day}}, sin parada",
+      "change": "Cambiar",
+      "note": "Nota (opcional)",
+      "notePlaceholder": "Qué fue lo mejor de este sitio",
+      "share": "Compartir con los {{count}} viajeros",
+      "shareGroup": "Compartir con los viajeros",
+      "save": "Guardar en el diario",
+      "cameraDenied": "No tenemos permiso para usar la cámara. Actívalo en los ajustes del móvil o elige una foto de la galería.",
+      "cameraError": "No pudimos abrir la cámara.",
+      "tooLong": "El vídeo dura más de 30 segundos.",
+      "tooLarge": "Pesa demasiado. Elige otra foto o un vídeo más corto.",
+      "unreadable": "No pudimos leer una de las fotos. Elige otra.",
+      "unreadableVideo": "No pudimos leer el vídeo. Elige otro.",
+      "rateLimited": "Has subido muchas fotos seguidas. Espera un minuto y vuelve a intentarlo.",
+      "forbidden": "No puedes añadir recuerdos a este viaje.",
+      "failed": "No hemos podido guardar el recuerdo. Revisa la conexión y vuelve a intentarlo."
     }
   },
   "sinconexion": {

@@ -5054,15 +5054,12 @@
         "type": "object",
         "properties": {
           "memory": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/Memory"
               },
               {
-                "type": [
-                  "object",
-                  "null"
-                ]
+                "type": "null"
               }
             ]
           },

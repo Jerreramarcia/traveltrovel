@@ -30,6 +30,13 @@ const stopsOf = (trip: Trip) =>
     })),
   );
 
+/** El recuerdo al que va una foto, con el día y la parada que eligió su autor. */
+export type MemoryPlacement = { memoryId: string; dayNumber: number; stopId: string | null };
+
+/** El día y la parada que le tocan a una foto por su fecha y su ubicación. */
+export const placePicked = (trip: Trip, photo: Pick<PickedPhoto, "takenAt" | "coords">) =>
+  placePhoto(photo, trip, stopsOf(trip));
+
 /**
  * Coloca la foto con su fecha y su ubicación, la recodifica sin metadatos y la sube con su `id`
  * del cliente. Las coordenadas se usan solo para colocar: no van en la subida. Si no se pudo
@@ -39,8 +46,9 @@ export async function uploadPickedPhoto(
   trip: Trip,
   photo: PickedPhoto,
   id: string,
+  memory?: MemoryPlacement,
 ): Promise<ApiResult<Photo>> {
-  const placement = placePhoto(photo, trip, stopsOf(trip));
+  const placement = memory ?? placePicked(trip, photo);
   let prepared;
   try {
     prepared = await preparePhoto(photo.asset);
@@ -54,6 +62,7 @@ export async function uploadPickedPhoto(
     takenAt: photo.takenAt,
     dayNumber: placement.dayNumber,
     stopId: placement.stopId,
+    ...(memory === undefined ? {} : { memoryId: memory.memoryId }),
     width: prepared.image.width,
     height: prepared.image.height,
     image: prepared.image.uri,

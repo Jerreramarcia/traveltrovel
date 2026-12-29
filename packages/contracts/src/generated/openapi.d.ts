@@ -9701,7 +9701,7 @@ export interface components {
             nextCursor: string | null;
         };
         DiaryEntry: {
-            memory: components["schemas"]["Memory"] & (Record<string, never> | null);
+            memory: components["schemas"]["Memory"] | null;
             author: {
                 name: string;
             } | null;

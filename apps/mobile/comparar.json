@@ -234,7 +234,7 @@
     "sesion": true
   },
   {
-    "id": "viaje-ficha",
+    "id": "ficha-viaje",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/ficha",
     "boceto": "FichaViaje.dc.html",
     "sesion": true
@@ -657,6 +657,24 @@
     "id": "normas",
     "ruta": "/mis-planes/normas",
     "boceto": "Normas.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "timeline-con-fotos",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001?vista=fotos",
+    "boceto": "TimelineFotos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "diario-viaje",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario",
+    "boceto": "DiarioViaje.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "anadir-recuerdo",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario/nuevo",
+    "boceto": "AnadirRecuerdo.dc.html",
     "sesion": true
   }
 ]

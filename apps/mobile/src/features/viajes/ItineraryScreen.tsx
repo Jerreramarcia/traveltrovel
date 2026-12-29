@@ -3,10 +3,11 @@ import { useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { TextAction } from "../../ui";
+import { TextAction, ViewToggle } from "../../ui";
 import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import type { Trip } from "./api";
 import { DayTabs, initialDay, PlanTodayTabs, StopList } from "./ItineraryParts";
+import { type MediaByStop, PhotoStops } from "./PhotoStops";
 import { canEditPlan } from "./roles";
 import { formatDateRange, tripPhase } from "./tripDates";
 import { TripScreen, WithTrip } from "./ui";
@@ -14,26 +15,34 @@ import { TripScreen, WithTrip } from "./ui";
 /**
  * Itinerario del viaje en lectura: una pestaña por día y sus paradas en orden. «Solo ver» no
  * tiene «Editar itinerario». `photosEntry` (la entrada a las fotos, que compone la ruta) sale al
- * final: `viajes` no conoce el álbum.
+ * final: `viajes` no conoce el álbum. Con `mediaByStop` hay además el conmutador Compacto / Con
+ * fotos.
  */
-export function ItineraryScreen({
-  tripId,
-  photosEntry,
-}: {
-  tripId: string;
-  photosEntry?: ReactNode;
-}) {
+export function ItineraryScreen({ tripId, ...props }: ItineraryProps & { tripId: string }) {
   return (
     <WithTrip tripId={tripId} refreshable tabs>
-      {(trip) => <Itinerary trip={trip} photosEntry={photosEntry} />}
+      {(trip) => <Itinerary trip={trip} {...props} />}
     </WithTrip>
   );
 }
 
-function Itinerary({ trip, photosEntry }: { trip: Trip; photosEntry?: ReactNode }) {
+type PlanView = "compact" | "photos";
+type ItineraryProps = {
+  photosEntry?: ReactNode;
+  mediaByStop?: MediaByStop;
+  initialView?: PlanView;
+};
+
+function Itinerary({
+  trip,
+  photosEntry,
+  mediaByStop,
+  initialView = "compact",
+}: ItineraryProps & { trip: Trip }) {
   const { t } = useTranslation();
   const router = useRouter();
   const [day, setDay] = useState(() => initialDay(trip));
+  const [view, setView] = useState<PlanView>(initialView);
   const stops = trip.days.find((d) => d.dayNumber === day)?.stops ?? [];
   const base = `/viajes/${trip.id}`;
   // Cambiar el plan necesita red.
@@ -73,13 +82,35 @@ function Itinerary({ trip, photosEntry }: { trip: Trip; photosEntry?: ReactNode 
         />
       ) : null}
       <DayTabs dayCount={trip.dayCount} selected={day} onSelect={setDay} />
-      <StopList
-        stops={stops}
-        emptyText={t("viajes.itinerary.emptyDay")}
-        onOpen={(stop) => {
-          router.push(`${base}/parada/${stop.id}`);
-        }}
-      />
+      {mediaByStop === undefined ? null : (
+        <ViewToggle<PlanView>
+          items={[
+            { value: "compact", label: t("viajes.photosView.compact"), icon: "list" },
+            { value: "photos", label: t("viajes.photosView.photosTab"), icon: "image" },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+      )}
+      {mediaByStop !== undefined && view === "photos" ? (
+        <PhotoStops
+          trip={trip}
+          dayNumber={day}
+          mediaByStop={mediaByStop}
+          emptyText={t("viajes.itinerary.emptyDay")}
+          onOpen={(stop) => {
+            router.push(`${base}/parada/${stop.id}`);
+          }}
+        />
+      ) : (
+        <StopList
+          stops={stops}
+          emptyText={t("viajes.itinerary.emptyDay")}
+          onOpen={(stop) => {
+            router.push(`${base}/parada/${stop.id}`);
+          }}
+        />
+      )}
       <TextAction
         label={t("viajes.itinerary.viewTimeline")}
         onPress={() => {

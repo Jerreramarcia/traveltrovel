@@ -38,8 +38,10 @@ type VideoUploadBody = NonNullable<
   paths[typeof VIDEOS]["post"]["requestBody"]
 >["content"]["multipart/form-data"];
 
-/** Dónde se coloca lo que se sube. */
+/** Dónde se coloca lo que se sube a una parada. */
 export type StopPlacement = { dayNumber: number; stopId: string };
+/** Lo mismo para un vídeo, que en el diario puede ir sin parada y a un recuerdo. */
+export type VideoPlacement = { dayNumber: number; stopId: string | null; memoryId?: string };
 
 // Bajo la clave del álbum: lo que invalide las fotos del viaje invalida también esto.
 const stopMediaKey = (tripId: string) => [...photosKey(tripId), "por-parada"] as const;
@@ -58,6 +60,9 @@ export function useStopMedia(tripId: string) {
     },
   });
 }
+
+export const videoUri = (tripId: string, videoId: string) =>
+  `${apiBaseUrl()}/v1/viajes/${encodeURIComponent(tripId)}/videos/${encodeURIComponent(videoId)}/video`;
 
 export const videoPosterUri = (tripId: string, videoId: string) =>
   `${apiBaseUrl()}/v1/viajes/${encodeURIComponent(tripId)}/videos/${encodeURIComponent(videoId)}/portada`;
@@ -113,7 +118,7 @@ const pending = new WeakMap<PickedVideo, { id: string; poster: string }>();
 export async function uploadStopVideo(
   tripId: string,
   video: PickedVideo,
-  placement: StopPlacement,
+  placement: VideoPlacement,
 ): Promise<ApiResult<{ id: string }>> {
   let kept = pending.get(video);
   if (kept === undefined) {
@@ -128,7 +133,8 @@ export async function uploadStopVideo(
   const form = new FormData();
   form.append("id", id);
   form.append("dayNumber", String(placement.dayNumber));
-  form.append("stopId", placement.stopId);
+  if (placement.stopId !== null) form.append("stopId", placement.stopId);
+  if (placement.memoryId !== undefined) form.append("memoryId", placement.memoryId);
   form.append("durationSeconds", String(video.durationSeconds));
   form.append("width", String(video.width));
   form.append("height", String(video.height));

@@ -69,8 +69,31 @@ export function maquetaPickedPhotos(): {
   assets: { uri: string; assetId: string; width: number; height: number; exif: object }[];
 } | null {
   const { location } = globalThis as { location?: { pathname: string } };
-  if (Platform.OS !== "web" || location?.pathname.endsWith("/fotos/elegir") !== true) return null;
+  const memory = location?.pathname.endsWith("/diario/nuevo") === true;
+  if (Platform.OS !== "web" || (!memory && location?.pathname.endsWith("/fotos/elegir") !== true))
+    return null;
   const start = addDays(todayIn("Asia/Tokyo"), -1);
+  // «Añadir recuerdo» (boceto AnadirRecuerdo): una foto junto a Gion el primer día a las 16:02.
+  if (memory) {
+    return {
+      tripId: TRIP_IDS.kioto,
+      assets: [
+        {
+          uri: "",
+          assetId: "maqueta-recuerdo",
+          width: 4032,
+          height: 3024,
+          exif: {
+            DateTimeOriginal: `${start.replaceAll("-", ":")} 16:02:00`,
+            GPSLatitude: 35.0038,
+            GPSLatitudeRef: "N",
+            GPSLongitude: 135.7757,
+            GPSLongitudeRef: "E",
+          },
+        },
+      ],
+    };
+  }
   const exifDate = (day: number, hour: number) =>
     `${addDays(start, day - 1).replaceAll("-", ":")} ${String(hour).padStart(2, "0")}:00:00`;
   return {

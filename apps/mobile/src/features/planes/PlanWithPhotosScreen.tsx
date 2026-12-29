@@ -3,8 +3,6 @@ import {
   coverGradientFor,
   coverGradientPoints,
   coverScrim,
-  Icon,
-  iconSize,
   radius,
   SegmentedTabs,
   spacing,
@@ -16,6 +14,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
+import { ViewToggle } from "../../ui";
 import { MediaCarousel } from "../medios";
 import type { PlanDetail, PlanStop } from "./api";
 import {
@@ -83,30 +82,14 @@ function WithPhotos({ plan }: { plan: PlanDetail }) {
         </View>
       ) : null}
       <View style={styles.toggle}>
-        <View style={styles.toggleBox}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("planes.withPhotos.compact")}
-            accessibilityState={{ selected: false }}
-            onPress={goBack}
-            style={styles.toggleItem}
-          >
-            <Icon name="list" size={iconSize.action} color={colors.text} />
-            <NativeText style={styles.toggleLabel}>{t("planes.withPhotos.compact")}</NativeText>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("planes.withPhotos.photos")}
-            accessibilityState={{ selected: true }}
-            onPress={() => undefined}
-            style={[styles.toggleItem, styles.toggleOn]}
-          >
-            <Icon name="image" size={iconSize.action} color={colors.white} />
-            <NativeText style={[styles.toggleLabel, styles.toggleLabelOn]}>
-              {t("planes.withPhotos.photos")}
-            </NativeText>
-          </Pressable>
-        </View>
+        <ViewToggle
+          items={[
+            { value: "compact", label: t("planes.withPhotos.compact"), icon: "list" },
+            { value: "photos", label: t("planes.withPhotos.photos"), icon: "image" },
+          ]}
+          value="photos"
+          onChange={goBack}
+        />
       </View>
       {day === undefined ? null : (
         <>
@@ -219,26 +202,7 @@ const styles = StyleSheet.create({
   titleRow: { minHeight: 44, justifyContent: "center" },
   title: { ...typography.title, color: colors.text },
   tabs: { marginBottom: spacing.sm },
-  toggle: { flexDirection: "row", justifyContent: "flex-end", marginBottom: spacing.sm },
-  toggleBox: {
-    flexDirection: "row",
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.chip,
-    padding: spacing.xxs2,
-  },
-  toggleItem: {
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs2,
-    paddingHorizontal: spacing.md2,
-    borderRadius: radius.chip,
-  },
-  toggleOn: { backgroundColor: colors.text },
-  toggleLabel: { ...typography.labelSmall, color: colors.text },
-  toggleLabelOn: { color: colors.white },
+  toggle: { marginBottom: spacing.sm },
   dayCard: {
     minHeight: DAY_HEIGHT,
     borderRadius: radius.lg,

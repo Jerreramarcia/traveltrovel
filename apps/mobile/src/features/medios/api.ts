@@ -37,6 +37,8 @@ export type PhotoUploadInput = PhotoPlacement & {
   height: number;
   image: string;
   thumb: string;
+  /** Recuerdo del diario al que pertenece. */
+  memoryId?: string;
 };
 type PhotoUploadBody = NonNullable<
   paths[typeof LIST]["post"]["requestBody"]
@@ -65,6 +67,7 @@ export function photoForm(upload: PhotoUploadInput): FormData {
   if (upload.takenAt !== null) form.append("takenAt", upload.takenAt);
   if (upload.dayNumber !== null) form.append("dayNumber", String(upload.dayNumber));
   if (upload.stopId !== null) form.append("stopId", upload.stopId);
+  if (upload.memoryId !== undefined) form.append("memoryId", upload.memoryId);
   form.append("width", String(upload.width));
   form.append("height", String(upload.height));
   // Cada fichero se lee del disco al enviar (`localFilePart`, lo que entiende el `fetch` de Expo).
