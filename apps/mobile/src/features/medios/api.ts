@@ -15,6 +15,9 @@ const ONE = "/v1/viajes/{tripId}/fotos/{photoId}";
 /** Topes de la API: foto grande hasta 1 MB y miniatura hasta 100 KB. */
 export const PHOTO_MAX_BYTES = 1_048_576;
 export const THUMB_MAX_BYTES = 102_400;
+/** Topes de un vídeo: 50 MB y 30 s (los de `@app/contracts`). */
+export const VIDEO_MAX_BYTES = 52_428_800;
+export const VIDEO_MAX_SECONDS = 30;
 /** Fotos por página: el máximo que admite la API (un viaje tiene como mucho 1.000). */
 const PAGE_LIMIT = 200;
 

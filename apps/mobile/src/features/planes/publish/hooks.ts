@@ -16,6 +16,9 @@ import {
 const myPlansKey = (owner: string) => ["planes", owner, "mios"] as const;
 const draftKey = (owner: string, planId: string) => ["planes", owner, "borrador", planId] as const;
 
+/** Lo que cambia, o cómo sacarlo del borrador que haya cuando le toque. */
+type DraftPatch = Partial<DraftUpdate> | ((current: Draft) => Partial<DraftUpdate>);
+
 // Los cambios de un borrador van de uno en uno: cada PUT lleva el borrador entero y, si dos se
 // cruzaran, el segundo devolvería al servidor lo que el primero acababa de cambiar.
 const queues = new WeakMap<QueryClient, Map<string, Promise<unknown>>>();
@@ -98,7 +101,7 @@ export function useDraft(planId: string) {
     [queryClient, owner, planId],
   );
   const save = useCallback(
-    (patch: Partial<DraftUpdate>): Promise<ApiResult<Draft>> =>
+    (patch: DraftPatch): Promise<ApiResult<Draft>> =>
       inTurn(queryClient, planId, async () => {
         const current = cached();
         if (current === undefined) return { ok: false, status: 0 };
@@ -108,7 +111,7 @@ export function useDraft(planId: string) {
           itinerary: current.itinerary,
           selection: current.selection,
           peopleConfirmed: current.peopleConfirmed,
-          ...patch,
+          ...(typeof patch === "function" ? patch(current) : patch),
         };
         // Las fotos de una parada que se ha quitado no tienen dónde ir.
         const stops = new Set(next.itinerary.flatMap((day) => day.stops.map((stop) => stop.id)));

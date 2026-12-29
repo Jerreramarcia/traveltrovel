@@ -150,4 +150,44 @@ describe("Corregir plan", () => {
     await press("Ver mis planes");
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/mis-planes");
   });
+
+  it("opens the album of the stop when the rejected photo is in the selection", async () => {
+    const plan = rejected();
+    const mediaId = plan.rejection?.reasons.flatMap((r) => r.mediaIds ?? [])[0] ?? "";
+    installFakeApi({
+      ...serveMine(plan),
+      [`GET /v1/mis-planes/${PLAN}/borrador`]: () =>
+        reply(
+          200,
+          draftFixture({
+            selection: [
+              {
+                stopId: stopId(3),
+                source: { kind: "plan", mediaId },
+                position: 0,
+                people: "blurred",
+              },
+            ],
+          }),
+        ),
+    });
+    await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
+    await press("Cambiar Foto 1");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/parada/${stopId(3)}`);
+  });
+
+  it("opens the album of the stop a photo reason names", async () => {
+    serve(
+      rejected({
+        rejection: {
+          reasons: [{ reason: "photos_not_own", stopIds: [stopId(2)] }],
+          note: null,
+          at: "2026-11-03T12:00:00.000Z",
+        },
+      }),
+    );
+    await renderApp(<FixPlanScreen planId={PLAN} />, { signedIn: true });
+    await press("Corregir Santuario Yasaka");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/parada/${stopId(2)}`);
+  });
 });

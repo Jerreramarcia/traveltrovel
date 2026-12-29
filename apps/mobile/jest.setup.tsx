@@ -67,9 +67,22 @@ jest.mock("expo-clipboard", () => ({ getStringAsync: jest.fn(() => Promise.resol
 
 // El selector de fotos y el reductor de imágenes son nativos: los tests mandan lo que devuelven.
 jest.mock("expo-image-picker", () => ({
+  VideoExportPreset: { H264_1280x720: 6 },
+  UIImagePickerPreferredAssetRepresentationMode: { Compatible: "compatible" },
   requestCameraPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true })),
   launchCameraAsync: jest.fn(() => Promise.resolve({ canceled: true, assets: null })),
   launchImageLibraryAsync: jest.fn(() => Promise.resolve({ canceled: true, assets: null })),
+}));
+
+// Skia y las miniaturas de vídeo son nativos: el lienzo no pinta nada y los tests de difuminar
+// miran qué se le pide.
+jest.mock("@shopify/react-native-skia", () =>
+  jest.requireActual<typeof import("./src/lib/skiaMock")>("./src/lib/skiaMock").skiaMock(),
+);
+jest.mock("expo-video-thumbnails", () => ({
+  getThumbnailAsync: jest.fn(() =>
+    Promise.resolve({ uri: "file:///fotograma.jpg", width: 1280, height: 720 }),
+  ),
 }));
 
 // `expo-image` es nativo: en las pruebas es la `Image` de React Native (los tests leen `source` y

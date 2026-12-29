@@ -114,6 +114,13 @@ function Fix({ plan, draft, tools }: { plan: MyPlan; draft: Draft; tools: DraftT
   const all = draft.itinerary.flatMap((day) => day.stops);
   const stopsOf = (ids: readonly string[] | undefined) =>
     all.filter((stop) => ids?.includes(stop.id) === true);
+  // La parada de una foto rechazada: el motivo no la dice; se busca en lo elegido del borrador o,
+  // si el motivo señala una sola parada, es esa.
+  const stopOfPhoto = (mediaId: string, named: readonly string[] | undefined) => {
+    const chosen = draft.selection.find((one) => one.source.mediaId === mediaId)?.stopId;
+    const marked = stopsOf(named);
+    return chosen ?? (marked.length === 1 ? marked[0]?.id : undefined);
+  };
   const stopsHref = `/publicar/${plan.id}/paradas` as const;
   const detailsHref = `/publicar/${plan.id}/detalles` as const;
 
@@ -178,7 +185,11 @@ function Fix({ plan, draft, tools }: { plan: MyPlan; draft: Draft; tools: DraftT
                   title={stop.name}
                   action={t("planes.mine.fix.correct")}
                   label={t("planes.mine.fix.correctStop", { name: stop.name })}
-                  onPress={() => void go(stopsHref)}
+                  onPress={() =>
+                    void go(
+                      item.reason === "photos_not_own" ? photoFixHref(plan.id, stop.id) : stopsHref,
+                    )
+                  }
                 />
               ))}
               {(item.mediaIds ?? []).map((mediaId, index) => {
@@ -191,7 +202,9 @@ function Fix({ plan, draft, tools }: { plan: MyPlan; draft: Draft; tools: DraftT
                     hint={t("planes.mine.fix.changeHint")}
                     action={t("planes.mine.fix.change")}
                     label={t("planes.mine.fix.changePhoto", { name })}
-                    onPress={() => void go(photoFixHref(plan.id))}
+                    onPress={() =>
+                      void go(photoFixHref(plan.id, stopOfPhoto(mediaId, item.stopIds)))
+                    }
                   />
                 );
               })}

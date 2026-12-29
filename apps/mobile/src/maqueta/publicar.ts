@@ -1,4 +1,5 @@
-import { TRIP_IDS } from "./fixtures";
+import { KIOTO_DAY1_STOP_IDS, TRIP_IDS } from "./fixtures";
+import { MAQUETA_VIDEO_ID } from "./medios";
 import { fixturePlans } from "./planes";
 import type { Trip } from "./types";
 
@@ -25,6 +26,7 @@ export type PublicarDeps = {
 
 export const MAQUETA_DRAFT_ID = "f6e00000-0000-4000-8000-000000000001";
 export const MAQUETA_REJECTED_ID = "f6e00000-0000-4000-8000-000000000002";
+export const MAQUETA_ALBUM_STOP_ID = "f6e00000-0003-4000-8000-000000000001";
 const IN_REVIEW_ID = "f6e00000-0000-4000-8000-000000000003";
 const HIDDEN_ID = "f6e00000-0000-4000-8000-000000000004";
 const photoId = (n: number) => `f6e00000-0002-4000-8000-${String(n).padStart(12, "0")}`;
@@ -84,6 +86,36 @@ export function registerPublicar(deps: PublicarDeps) {
     selection: [],
     peopleConfirmed: false,
   });
+  // El borrador de Kioto: la tercera parada del día 1 es la de Gion del viaje, con su álbum ya
+  // elegido (fotos 1, 2, 4 y 5 del viaje, una con permiso, y el vídeo).
+  const kyoto = makeDraft(MAQUETA_DRAFT_ID, 2, "Kioto en 4 días");
+  const gion = trips()
+    .find((trip) => trip.id === TRIP_IDS.kioto)
+    ?.days.flatMap((day) => day.stops)
+    .find((stop) => stop.id === KIOTO_DAY1_STOP_IDS[1]);
+  const third = kyoto.itinerary[0]?.stops[2];
+  if (gion !== undefined && third !== undefined) {
+    Object.assign(third, {
+      id: MAQUETA_ALBUM_STOP_ID,
+      name: gion.place.name,
+      lat: gion.place.lat,
+      lng: gion.place.lng,
+    });
+    const tripPhoto = (n: number) => `f3000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    kyoto.selection = [
+      tripPhoto(1),
+      tripPhoto(2),
+      tripPhoto(4),
+      MAQUETA_VIDEO_ID,
+      tripPhoto(5),
+    ].map((mediaId, position) => ({
+      stopId: MAQUETA_ALBUM_STOP_ID,
+      source: { kind: "trip", mediaId },
+      position,
+      people: position === 2 ? "permission" : "none",
+    }));
+  }
+
   // El rechazado: tres paradas sin precio y dos fotos que no parecen suyas.
   const rejected = makeDraft(MAQUETA_REJECTED_ID, 4, "Granada en un finde");
   const unpriced = rejected.itinerary.flatMap((day) => day.stops).slice(0, 3);
@@ -127,7 +159,7 @@ export function registerPublicar(deps: PublicarDeps) {
     [
       MAQUETA_DRAFT_ID,
       {
-        draft: makeDraft(MAQUETA_DRAFT_ID, 2, "Kioto en 4 días"),
+        draft: kyoto,
         tripId: TRIP_IDS.kioto,
         status: "draft",
       },
@@ -237,6 +269,10 @@ export function registerPublicar(deps: PublicarDeps) {
       found.draft = { ...found.draft, ...(body as Partial<Draft>) };
       return reply(200, found.draft);
     }),
+  );
+  // La foto difuminada: en web no se llega a crear, solo se responde.
+  route("POST /v1/mis-planes/:planId/borrador/fotos", ({ params }) =>
+    withPlan(params["planId"], () => reply(201, { mediaId: newId() })),
   );
   route("POST /v1/mis-planes/:planId/borrador/recargar", ({ params }) =>
     withPlan(params["planId"], ({ draft }) => reply(200, draft)),

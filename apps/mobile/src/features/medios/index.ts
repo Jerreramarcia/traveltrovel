@@ -12,3 +12,26 @@ export { MediaCarousel, type MediaCarouselProps } from "./MediaCarousel";
 export { MediaTile, VideoChip, type MediaItem } from "./MediaTile";
 export { MediaViewer, type MediaViewerProps, type ViewerMedia } from "./MediaViewer";
 export { VideoPlayer, type VideoPlayerProps } from "./VideoPlayer";
+export { BlurCanvas } from "./BlurCanvas";
+export { discardBlurFile, loadBlurSource, renderBlurred } from "./blur";
+export {
+  BRUSH_RADIUS,
+  type BrushSize,
+  blurSigma,
+  blurSize,
+  type Circle,
+  circlesAlong,
+  scaleCircles,
+} from "./blurShapes";
+export { photoUri } from "./api";
+export { pickVideo } from "./pickVideo";
+export { pickFromGallery } from "./pickedPhotos";
+export { preparePhoto } from "./preparePhoto";
+export {
+  type StopMedia,
+  type StopPlacement,
+  uploadStopPhoto,
+  uploadStopVideo,
+  useStopMedia,
+  videoPosterUri,
+} from "./stopMedia";

@@ -48,7 +48,10 @@ export function lineOf(t: TFunction, plan: MyPlan): string {
 }
 
 /**
- * A dónde se va a cambiar las fotos de un plan. Hoy, al paso de las paradas; el álbum de cada
- * parada se enlaza desde aquí cuando exista.
+ * A dónde se va a cambiar las fotos de un plan: al álbum de la parada, si se sabe cuál es; si no,
+ * al paso de las paradas.
  */
-export const photoFixHref = (planId: string) => `/publicar/${planId}/paradas` as const;
+export const photoFixHref = (planId: string, stopId?: string) =>
+  stopId === undefined
+    ? (`/publicar/${planId}/paradas` as const)
+    : (`/publicar/${planId}/parada/${stopId}` as const);

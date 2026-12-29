@@ -594,6 +594,30 @@
     "sesion": true
   },
   {
+    "id": "album-parada-creador",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/parada/f6e00000-0003-4000-8000-000000000001",
+    "boceto": "EditarMediaParada.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "elegir-fotos-publicar",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/elegir/f6e00000-0003-4000-8000-000000000001",
+    "boceto": "ElegirFotosPublicar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "foto-con-personas",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/personas/f3000000-0000-4000-8000-000000000001?parada=f6e00000-0003-4000-8000-000000000001",
+    "boceto": "FotoConPersonas.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "difuminar",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/difuminar/f3000000-0000-4000-8000-000000000001?parada=f6e00000-0003-4000-8000-000000000001",
+    "boceto": "FotoConPersonas.dc.html",
+    "sesion": true
+  },
+  {
     "id": "publicar-4",
     "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/revisar",
     "boceto": "Publicar4.dc.html",

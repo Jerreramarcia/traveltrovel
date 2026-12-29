@@ -46,6 +46,8 @@ export function fileSystemMock() {
     }
   }
 
+  const sizes = new Map<string, number>();
+
   class File {
     readonly uri: string;
     constructor(...parts: Part[]) {
@@ -56,6 +58,16 @@ export function fileSystemMock() {
     }
     get parentDirectory(): Directory {
       return new Directory(this.uri.slice(0, this.uri.lastIndexOf("/")));
+    }
+    get size(): number {
+      return sizes.get(this.uri) ?? 0;
+    }
+    bytes(): Promise<Uint8Array> {
+      return Promise.resolve(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+    }
+    write(): Promise<void> {
+      files.add(this.uri);
+      return Promise.resolve();
     }
     create(): void {
       this.parentDirectory.create();
@@ -76,10 +88,13 @@ export function fileSystemMock() {
     Directory,
     Paths: { document: new Directory("file:///document"), cache: new Directory("file:///cache") },
     /** Rutas de los ficheros que hay ahora en el disco falso. */
+    /** Peso que dice tener un fichero. */
+    __setSize: (uri: string, size: number) => sizes.set(uri, size),
     __files: () => [...files].sort(),
     __reset: () => {
       files.clear();
       dirs.clear();
+      sizes.clear();
     },
   };
 }

@@ -44,7 +44,7 @@ const withoutEmptyDays = (days: DraftDay[]): DraftDay[] =>
 /**
  * «Publicar 3» (boceto Publicar3): las paradas por día, para ordenarlas, quitarlas y escribir lo
  * que se publica de cada una. No se añaden paradas: salen del viaje («Volver a cargar desde el
- * viaje»). Las fotos y vídeos son de la tarea siguiente.
+ * viaje»). Cada parada lleva a su álbum de fotos y vídeo.
  */
 export function StopsScreen({ planId }: { planId: string }) {
   return (
@@ -114,6 +114,16 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
       return;
     }
     setItinerary(result.data.itinerary);
+  };
+
+  /** Al álbum de una parada, con lo escrito ya guardado. */
+  const openAlbum = async (stopId: string) => {
+    setSending(true);
+    setError(null);
+    const result = await tools.save({ itinerary });
+    setSending(false);
+    if (result.ok) router.push(`/publicar/${draft.planId}/parada/${stopId}`);
+    else setError(t(saveErrorKey(result.status)));
   };
 
   /** Lo que le falta a una parada para poder enviarse, una línea por aviso. */
@@ -232,6 +242,21 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
                     {line}
                   </NativeText>
                 ))}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("planes.publish.media.stopPhotosOf", { name: item.name })}
+                  accessibilityState={{ disabled: !online || sending }}
+                  disabled={!online || sending}
+                  onPress={() => void openAlbum(item.id)}
+                  style={styles.photos}
+                >
+                  <Icon name="image" size={iconSize.action} color={colors.accent} />
+                  <NativeText style={styles.photosLabel}>
+                    {t("planes.publish.media.stopPhotos", {
+                      total: draft.selection.filter((one) => one.stopId === item.id).length,
+                    })}
+                  </NativeText>
+                </Pressable>
               </View>
               <Pressable
                 accessibilityRole="button"
@@ -358,6 +383,13 @@ const styles = StyleSheet.create({
   name: { ...typography.rowTitle, color: colors.text },
   tip: { ...typography.captionTinyStrong, color: colors.accent },
   noTip: { ...typography.captionTinyStrong, color: colors.danger },
+  photos: {
+    minHeight: controlHeight.min,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  photosLabel: { ...typography.labelSmall, color: colors.accent },
   edit: {
     minHeight: controlHeight.compact,
     justifyContent: "center",

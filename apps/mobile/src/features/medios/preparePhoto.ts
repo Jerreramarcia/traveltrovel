@@ -21,14 +21,14 @@ export type PreparedPhoto = {
  * Android solo escribe JFIF y el fichero sale igual. Antes de escribir, la misma comprobación que
  * hace el servidor. Lanza `JPEG_UNREADABLE` si no se puede recorrer.
  */
-async function stripMetadata(uri: string): Promise<void> {
+export async function stripMetadata(uri: string): Promise<void> {
   const file = new File(uri);
   const stripped = stripJpegMetadata(await file.bytes());
   if (inspectJpegMetadata(stripped) !== "none") throw new Error("PHOTO_HAS_METADATA");
   await file.write(stripped);
 }
 
-async function encode(
+export async function encode(
   source: { uri: string; width: number; height: number },
   side: number,
   maxBytes: number,

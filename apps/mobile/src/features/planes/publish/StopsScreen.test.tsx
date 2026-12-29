@@ -227,3 +227,28 @@ describe("Publicar 3: paradas y consejos", () => {
     expect(await screen.findByText("Falta la hora y el nivel de precio")).toBeOnTheScreen();
   });
 });
+
+describe("Publicar 3: fotos de cada parada", () => {
+  it("says how many are chosen and opens the stop album after saving", async () => {
+    const calls = serve(
+      draftFixture({
+        step: 3,
+        selection: [
+          {
+            stopId: stopId(1),
+            source: { kind: "trip", mediaId: "f3000000-0000-4000-8000-000000000001" },
+            position: 0,
+            people: "none",
+          },
+        ],
+      }),
+    );
+    await show();
+    expect(await screen.findByText("Fotos y vídeo · 1")).toBeOnTheScreen();
+    await press("Fotos y vídeo de Santuario Yasaka");
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith(`/publicar/${PLAN}/parada/${stopId(2)}`);
+    });
+    expect(calls.map((c) => c.key)).toContain(`PUT ${BASE}`);
+  });
+});

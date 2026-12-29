@@ -19,6 +19,8 @@ type Photo = {
   createdAt: string;
 };
 
+export const MAQUETA_VIDEO_ID = "f4000000-0000-4000-8000-000000000001";
+
 type Handler = (context: {
   params: Record<string, string>;
   body: Record<string, unknown>;
@@ -94,6 +96,42 @@ export function registerMedios({
   const find = (tripId: string, photoId: string | undefined) =>
     of(tripId).find((photo) => photo.id === photoId);
 
+  // Un vídeo de 24 s en Gion (boceto EditarMediaParada).
+  const videos =
+    kioto === undefined
+      ? []
+      : [
+          {
+            id: MAQUETA_VIDEO_ID,
+            tripId: kioto.id,
+            memoryId: null,
+            ready: true,
+            dayNumber: 1,
+            stopId: KIOTO_DAY1_STOP_IDS[1],
+            takenAt: null,
+            durationSeconds: 24,
+            width: 1280,
+            height: 720,
+            uploadedBy: { name: "Ana" },
+            mine: false,
+            createdAt: now.toISOString(),
+          },
+        ];
+  route("GET /v1/viajes/:tripId/medios-por-parada", ({ params }) =>
+    tripOr404(params["tripId"], (trip) => {
+      const own = videos.filter((video) => video.tripId === trip.id);
+      const ids = new Set(
+        [...of(trip.id), ...own].flatMap((one) => (one.stopId === null ? [] : [one.stopId])),
+      );
+      return reply(200, {
+        stops: [...ids].map((stopId) => ({
+          stopId,
+          photos: of(trip.id).filter((photo) => photo.stopId === stopId),
+          videos: own.filter((video) => video.stopId === stopId),
+        })),
+      });
+    }),
+  );
   route("GET /v1/viajes/:tripId/fotos", ({ params }) =>
     tripOr404(params["tripId"], (trip) => reply(200, { photos: of(trip.id), nextCursor: null })),
   );
