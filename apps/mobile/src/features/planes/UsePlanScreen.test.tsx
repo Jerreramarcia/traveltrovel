@@ -530,6 +530,26 @@ describe("UsePlanScreen: envío pendiente recuperado", () => {
     expect(keys(calls)[1]).not.toBe(keys(calls)[0]);
   });
 
+  it("«Empezar de nuevo» descarta todos los pendientes de este plan, no los de otro", async () => {
+    const other = `${planId(2)} {"trip":{"arrivalDate":"2027-01-20"},"startDay":1}`;
+    await kvStore.setItem(storageKey(), JSON.stringify({ [other]: { key: "k", at: Date.now() } }));
+    const calls = serve([option(TRIP_A, "Lisboa")], noAnswer);
+    const first = await show();
+    await send(calls, 1);
+    await fireEvent.press(await tripRow("Lisboa"));
+    await send(calls, 2, add);
+    await first.unmount();
+    const second = await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Empezar de nuevo" }));
+    await second.unmount();
+    await show();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(startOver()).toBeNull();
+    expect(
+      Object.keys(JSON.parse((await kvStore.getItem(storageKey())) ?? "{}") as object),
+    ).toEqual([other]);
+  });
+
   it("una fecha pendiente ya pasada se restaura con el aviso y repite la clave", async () => {
     const calls = serve([], noAnswer);
     const first = await show();

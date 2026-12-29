@@ -80,6 +80,13 @@ export async function clearPendingUse(
   await write(profileId, Object.fromEntries(Object.entries(entries).filter(([one]) => one !== id)));
 }
 
+/** Descarta todo lo pendiente de este plan: se empieza de nuevo. */
+export async function clearAllPendingUse(profileId: string, planId: string): Promise<void> {
+  const prefix = entryKey(planId, "");
+  const entries = Object.entries(await read(profileId));
+  await write(profileId, Object.fromEntries(entries.filter(([id]) => !id.startsWith(prefix))));
+}
+
 // Con la sesión caducada se conserva: la misma cuenta puede volver y repetir.
 addAccountDataCleaner(async (profileId, reason) => {
   if (reason === "signOut") await kvStore.removeItem(storageKey(profileId));

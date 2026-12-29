@@ -23,6 +23,7 @@ import { postUsePlan, type PlanDetail, type UseOption } from "./api";
 import { useUseOptions } from "./hooks";
 import { FilterChip, PlanThumb } from "./parts";
 import {
+  clearAllPendingUse,
   clearPendingUse,
   readLatestPendingUse,
   readPendingUse,
@@ -168,7 +169,7 @@ function Choose({
   // El aviso solo vale mientras repetir sea exactamente lo mismo.
   const repeating = restored === JSON.stringify(input);
   const startOver = () => {
-    if (restored !== null) void clearPendingUse(profileId, plan.id, restored);
+    void clearAllPendingUse(profileId, plan.id);
     attempt.current = null;
     setRestored(null);
     setFailure(null);
