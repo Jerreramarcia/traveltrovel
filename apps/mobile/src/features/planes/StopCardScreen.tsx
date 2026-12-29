@@ -15,9 +15,10 @@ import {
 } from "@app/ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { type Href, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
+import { useToast } from "../../lib/toast";
 import { useGoBack } from "../../navigation/useGoBack";
 import { MediaCarousel } from "../medios";
 import { NeedsNetwork, useIsOnline } from "../sinconexion";
@@ -49,15 +50,18 @@ export function StopCardScreen({
   planId,
   stopId,
   addToDay = false,
+  onSaveStop,
 }: {
   planId: string;
   stopId: string;
+  /** Guarda esta parada como lugar. Lo pone la ruta: `planes` no importa `guardados`. */
+  onSaveStop: () => Promise<unknown>;
   /** Se vuelve de entrar para añadirla a un día: abre la hoja sobre la tarjeta. */
   addToDay?: boolean;
 }) {
   return (
     <WithPlan planId={planId}>
-      {(plan) => <Card plan={plan} stopId={stopId} addToDay={addToDay} />}
+      {(plan) => <Card plan={plan} stopId={stopId} addToDay={addToDay} onSaveStop={onSaveStop} />}
     </WithPlan>
   );
 }
@@ -74,7 +78,17 @@ function useOpenAddToDay(planId: string, stopId: string, requested: boolean) {
   }, [open, planId, stopId, router]);
 }
 
-function Card({ plan, stopId, addToDay }: { plan: PlanDetail; stopId: string; addToDay: boolean }) {
+function Card({
+  plan,
+  stopId,
+  addToDay,
+  onSaveStop,
+}: {
+  plan: PlanDetail;
+  stopId: string;
+  addToDay: boolean;
+  onSaveStop: () => Promise<unknown>;
+}) {
   const { t } = useTranslation();
   useOpenAddToDay(plan.id, stopId, addToDay);
   const goBack = useGoBack(`/planes/${plan.id}`);
@@ -92,6 +106,7 @@ function Card({ plan, stopId, addToDay }: { plan: PlanDetail; stopId: string; ad
   const index = day.stops.indexOf(stop);
   return (
     <Details
+      onSaveStop={onSaveStop}
       plan={plan}
       stop={stop}
       dayNumber={day.day}
@@ -109,7 +124,9 @@ function Details({
   index,
   total,
   previous,
+  onSaveStop,
 }: {
+  onSaveStop: () => Promise<unknown>;
   plan: PlanDetail;
   stop: PlanStop;
   dayNumber: number;
@@ -124,6 +141,28 @@ function Details({
   const countsText = useCountsText();
   const online = useIsOnline();
   const [openError, setOpenError] = useState(false);
+  const toast = useToast();
+  const guest = useIsGuest();
+  const saving = useRef(false);
+  const saveStop = async () => {
+    saving.current = true;
+    try {
+      await onSaveStop();
+      toast.show({
+        message: t("planes.stop.savedToast"),
+        action: {
+          label: t("planes.plan.addToList"),
+          onPress: () => {
+            router.push("/guardados?pestana=listas");
+          },
+        },
+      });
+    } catch {
+      toast.show({ message: t("planes.stop.saveError") });
+    } finally {
+      saving.current = false;
+    }
+  };
   const media = orderedMedia(plan).filter((item) => item.stop?.id === stop.id);
   const counts = countMedia(media.map((item) => item.media));
   const pill = countsText(counts, "dot");
@@ -182,7 +221,9 @@ function Details({
               variant="onDark"
               accessibilityLabel={t("planes.stop.saveStop")}
               onPress={() => {
-                accountAction("lugar", `/planes/${plan.id}/guardado?parada=${stop.id}`, stop.id);
+                if (guest) {
+                  accountAction("lugar", `/planes/${plan.id}/guardado?parada=${stop.id}`, stop.id);
+                } else if (!saving.current) void saveStop();
               }}
             />
           </View>
@@ -239,6 +280,9 @@ function Details({
               <View style={styles.cardTexts}>
                 <NativeText style={styles.cardTitle}>{t("planes.stop.howToGet")}</NativeText>
                 <NativeText style={styles.secondary}>{arrival}</NativeText>
+                {!previous?.travelToNext?.note ? null : (
+                  <NativeText style={styles.secondary}>{previous.travelToNext.note}</NativeText>
+                )}
               </View>
             </View>
           )}

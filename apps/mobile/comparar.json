@@ -570,6 +570,12 @@
     "sesion": false
   },
   {
+    "id": "PlanUsar",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001",
+    "boceto": "PlanUsar.dc.html",
+    "sesion": true
+  },
+  {
     "id": "plan-gratis",
     "ruta": "/planes/f6a00000-0000-4000-8000-000000000001",
     "boceto": "PlanGratis.dc.html",

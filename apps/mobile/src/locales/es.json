@@ -1649,8 +1649,6 @@
     "plan": {
       "back": "Volver",
       "save": "Guardar plan",
-      "saveCta": "Guardar en mis planes",
-      "createToSave": "Crear cuenta para guardarlo",
       "guestNotice": "Estás explorando sin cuenta. Puedes leer los planes gratis.",
       "creator": "Creador",
       "creatorTravelers": "Creador · {{travelers}}",
@@ -1706,7 +1704,14 @@
       "notFoundBody": "Puede que su autor lo haya retirado.",
       "toDiscover": "Ver planes",
       "openStop": "Abrir {{name}}",
-      "addToTrip": "Añadir a un viaje"
+      "use": "Usar este plan",
+      "saveShort": "Guardar",
+      "savedShort": "Guardado",
+      "unsave": "Quitar de guardados",
+      "savedToast": "Plan guardado",
+      "addToList": "Añadir a lista",
+      "saveError": "No hemos podido guardarlo. Inténtalo de nuevo.",
+      "unsaveError": "No hemos podido quitarlo de guardados. Inténtalo de nuevo."
     },
     "stop": {
       "back": "Volver",
@@ -1733,7 +1738,9 @@
       "openInMaps": "Abrir en Mapas",
       "openError": "No hemos podido abrir la app de mapas.",
       "notFoundTitle": "Esta parada no existe",
-      "notFoundBody": "Puede que el autor la haya quitado del plan."
+      "notFoundBody": "Puede que el autor la haya quitado del plan.",
+      "savedToast": "Parada guardada",
+      "saveError": "No hemos podido guardarla. Inténtalo de nuevo."
     },
     "gallery": {
       "title": "Fotos y vídeos",
@@ -1820,7 +1827,9 @@
       "createTrip": "Crear un viaje",
       "loading": "Cargando tus viajes…",
       "loadError": "No hemos podido cargar tus viajes.",
-      "error": "No hemos podido añadirlo. Inténtalo de nuevo."
+      "error": "No hemos podido añadirlo. Inténtalo de nuevo.",
+      "added": "Añadida al día {{day}}",
+      "view": "Ver"
     },
     "publish": {
       "continue": "Continuar",

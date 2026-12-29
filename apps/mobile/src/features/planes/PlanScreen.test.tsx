@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
 import { resetDisk, setNetwork } from "../../lib/offlineTesting";
+import { useToggleSavedPlan } from "../guardados";
 import { PlanScreen } from "./PlanScreen";
 import { mediaId, planDetailFixture, planId, renderApp, stopId } from "./testing";
 
@@ -32,7 +33,75 @@ function serve(plan = planDetailFixture()) {
   return installFakeApi({ [`GET /v1/planes/${planId(1)}`]: () => reply(200, plan) });
 }
 
+/** La ficha con el guardar de verdad, como la monta su ruta. */
+function Screen({ planId: id }: { planId: string }) {
+  const { mutateAsync } = useToggleSavedPlan(id);
+  return <PlanScreen planId={id} onSetSaved={mutateAsync} />;
+}
+
 describe("PlanScreen", () => {
+  // Como la API: la ficha dice `saved` según lo último guardado (guardar la vuelve a bajar).
+  const savedRoutes = (initial: boolean, status = 200) => {
+    let saved = initial;
+    const set = (value: boolean, ok: number) => () => {
+      if (status !== 200) return reply(status, {});
+      saved = value;
+      return reply(ok, ok === 204 ? undefined : {});
+    };
+    return installFakeApi({
+      [`GET /v1/planes/${planId(1)}`]: () => reply(200, planDetailFixture({ saved })),
+      [`PUT /v1/guardados/planes/${planId(1)}`]: set(true, 200),
+      [`DELETE /v1/guardados/planes/${planId(1)}`]: set(false, 204),
+      "GET /v1/guardados/planes": () => reply(200, { plans: [] }),
+    });
+  };
+  const marker = () => screen.getByRole("button", { name: /^(Guardar|Guardado)$/ });
+
+  it("un plan guardado pinta el marcador marcado y tocarlo lo quita sin navegar", async () => {
+    const calls = savedRoutes(true);
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    await screen.findByText("Lisboa a pie, 1 día");
+    expect(marker().props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(marker());
+    await waitFor(() => {
+      expect(marker().props.accessibilityState).toMatchObject({ selected: false });
+    });
+    expect(calls.some((c) => c.key.startsWith("DELETE /v1/guardados/planes/"))).toBe(true);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it("guardar no cambia de pantalla y avisa con «Añadir a lista»", async () => {
+    savedRoutes(false);
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Guardar plan" }));
+    expect(await screen.findByText("Plan guardado")).toBeTruthy();
+    await waitFor(() => {
+      expect(marker().props.accessibilityState).toMatchObject({ selected: true });
+    });
+    expect(screen.getByRole("button", { name: "Quitar de guardados" })).toBeTruthy();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Añadir a lista" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/guardados?pestana=listas");
+  });
+
+  it("si guardar falla, lo dice y el marcador no cambia", async () => {
+    savedRoutes(false, 500);
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    await screen.findByText("Lisboa a pie, 1 día");
+    await fireEvent.press(marker());
+    expect(await screen.findByText("No hemos podido guardarlo. Inténtalo de nuevo.")).toBeTruthy();
+    expect(marker().props.accessibilityState).toMatchObject({ selected: false });
+  });
+
+  it("un tramo con nota la pinta", async () => {
+    const plan = planDetailFixture();
+    const first = plan.itinerary[0]?.stops[0];
+    if (first) first.travelToNext = { mode: "metro", minutes: 8, note: "Línea azul hasta Santa" };
+    serve(plan);
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    expect(await screen.findByText("Línea azul hasta Santa")).toBeTruthy();
+  });
+
   it("quien revisa puede destacar un plan publicado y quitarlo de destacados", async () => {
     let featured = false;
     const calls = installFakeApi({
@@ -43,7 +112,7 @@ describe("PlanScreen", () => {
         return reply(200, {});
       },
     });
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     await fireEvent.press(await screen.findByRole("button", { name: "Destacar" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Quitar de destacados" }));
     expect(await screen.findByRole("button", { name: "Destacar" })).toBeTruthy();
@@ -59,7 +128,7 @@ describe("PlanScreen", () => {
       [`POST /v1/revision/planes/${planId(1)}/destacar`]: () =>
         reply(409, { error: { code: "ID_CONFLICT", message: "" } }),
     });
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     await fireEvent.press(await screen.findByRole("button", { name: "Quitar de destacados" }));
     expect(await screen.findByText("Este plan ya no está publicado.")).toBeTruthy();
     expect(screen.queryByText("Este plan ya no está en revisión.")).toBeNull();
@@ -67,7 +136,7 @@ describe("PlanScreen", () => {
 
   it("a quien no revisa no le ofrece destacar", async () => {
     const calls = serve();
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     await screen.findByText("Lisboa a pie, 1 día");
     await waitFor(() => {
       expect(calls.some((call) => call.key === "GET /v1/revision/planes")).toBe(true);
@@ -77,7 +146,7 @@ describe("PlanScreen", () => {
 
   it("paints the title, author, days, stops, price level and pace, and the texts of the plan", async () => {
     serve();
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     expect(await screen.findByText("Lisboa a pie, 1 día")).toBeTruthy();
     expect(screen.getByText("Rui P.")).toBeTruthy();
     expect(screen.getByText("Creador · 12 viajeros")).toBeTruthy();
@@ -102,14 +171,14 @@ describe("PlanScreen", () => {
 
   it("hides the budget when the plan has none", async () => {
     serve(planDetailFixture({ budgetPerDayEur: null }));
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     await screen.findByText("Lisboa a pie, 1 día");
     expect(screen.queryByText("Presupuesto")).toBeNull();
   });
 
   it("lists «Qué incluye» with what is true: the photos only when the plan has them", async () => {
     serve();
-    const { unmount } = await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    const { unmount } = await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     expect(await screen.findByText("Qué incluye")).toBeTruthy();
     expect(screen.getByText("Itinerario completo con horarios y mapa")).toBeTruthy();
     expect(screen.getByText("Fotos y vídeos de quien lo hizo")).toBeTruthy();
@@ -119,20 +188,21 @@ describe("PlanScreen", () => {
     expect(screen.queryByText(/pago/)).toBeNull();
     await unmount();
     serve(planDetailFixture({ media: [], cover: null }));
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     await screen.findByText("Qué incluye");
     expect(screen.queryByText("Fotos y vídeos de quien lo hizo")).toBeNull();
   });
 
   it("paints the itinerary with its excursion and the «Rincón» label, and no prices of other phases", async () => {
     serve();
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     expect(await screen.findByText("Día 1 · Alfama y Belém")).toBeTruthy();
     expect(screen.getByText("09:00")).toBeTruthy();
     expect(screen.getByText("Café en Baixa")).toBeTruthy();
     expect(screen.getByText("Miradouro da Graça")).toBeTruthy();
     expect(screen.getByText("Rincón")).toBeTruthy();
-    expect(screen.getAllByText("Gratis")).toHaveLength(1);
+    // La etiqueta del plan y la parada gratis.
+    expect(screen.getAllByText("Gratis")).toHaveLength(2);
     expect(screen.getByText("Excursión a Sintra")).toBeTruthy();
     expect(screen.getByText("40 min en tren por trayecto")).toBeTruthy();
     expect(screen.getByText("Palacios entre la niebla, a 40 minutos de Lisboa.")).toBeTruthy();
@@ -143,14 +213,14 @@ describe("PlanScreen", () => {
 
   it("a stop row opens its card", async () => {
     serve();
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     await fireEvent.press(await screen.findByRole("button", { name: "Abrir Café en Baixa" }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${planId(1)}/parada/${stopId(1)}`);
   });
 
   it("without photos the cover shows the city", async () => {
     serve(planDetailFixture({ media: [], cover: null }));
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     expect(await screen.findByText("Lisboa")).toBeTruthy();
     expect(screen.queryByText("Fotos y vídeos")).toBeNull();
     expect(screen.queryByText("Ver con fotos")).toBeNull();
@@ -158,7 +228,7 @@ describe("PlanScreen", () => {
 
   it("shows the photo strip with «+N», and opens the gallery, a photo and the view with photos", async () => {
     serve();
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     expect(await screen.findByText("Fotos y vídeos")).toBeTruthy();
     expect(screen.getByText("+3")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Ver todo" }));
@@ -169,46 +239,35 @@ describe("PlanScreen", () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${planId(1)}/con-fotos`);
   });
 
-  it("without an account: the notice and «Crear cuenta para guardarlo» go to the account screen", async () => {
+  it("sin cuenta: el aviso, y guardar y usar piden cuenta", async () => {
     serve();
-    await renderApp(<PlanScreen planId={planId(1)} />);
+    await renderApp(<Screen planId={planId(1)} />);
     expect(
       await screen.findByText("Estás explorando sin cuenta. Puedes leer los planes gratis."),
     ).toBeTruthy();
-    expect(screen.queryByText("Guardar en mis planes")).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Crear cuenta para guardarlo" }));
-    expect(mockRouter.push).toHaveBeenCalledWith(
-      `/necesitas-cuenta?planId=${planId(1)}&accion=guardar`,
-    );
-    await fireEvent.press(screen.getByRole("button", { name: "Guardar plan" }));
-    expect(mockRouter.push).toHaveBeenCalledTimes(2);
-  });
-
-  it("with an account there is no notice and the button saves the plan", async () => {
-    serve();
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
-    await screen.findByText("Lisboa a pie, 1 día");
-    expect(screen.queryByText(/explorando sin cuenta/)).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Guardar en mis planes" }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${planId(1)}/guardado`);
-  });
-
-  it("«Añadir a un viaje» uses the plan (without an account, asking for one first)", async () => {
-    serve();
-    const view = await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
-    await fireEvent.press(await screen.findByRole("button", { name: "Añadir a un viaje" }));
-    expect(mockRouter.push).toHaveBeenLastCalledWith(`/planes/${planId(1)}/usar`);
-    await view.unmount();
-    await renderApp(<PlanScreen planId={planId(1)} />);
-    await fireEvent.press(await screen.findByRole("button", { name: "Añadir a un viaje" }));
+    for (const name of ["Guardar", "Guardar plan"]) {
+      await fireEvent.press(screen.getByRole("button", { name }));
+      expect(mockRouter.push).toHaveBeenLastCalledWith(
+        `/necesitas-cuenta?planId=${planId(1)}&accion=guardar`,
+      );
+    }
+    await fireEvent.press(screen.getByRole("button", { name: "Usar este plan" }));
     expect(mockRouter.push).toHaveBeenLastCalledWith(
       `/necesitas-cuenta?planId=${planId(1)}&accion=usar`,
     );
   });
 
+  it("con cuenta, «Usar este plan» lleva a usarlo", async () => {
+    serve();
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Usar este plan" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/planes/${planId(1)}/usar`);
+    expect(screen.queryByText(/explorando sin cuenta/)).toBeNull();
+  });
+
   it("a plan its author hid says so", async () => {
     serve(planDetailFixture({ hiddenByAuthor: true }));
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     expect(
       await screen.findByText(
         "Su autor ha retirado este plan. Sigues viéndolo porque lo guardaste o lo hiciste tú.",
@@ -218,7 +277,7 @@ describe("PlanScreen", () => {
 
   it("a starter plan shows its author without «Creador»", async () => {
     serve(planDetailFixture({ author: { kind: "app", name: "TravelTrovel" }, uses: 0, media: [] }));
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     expect(await screen.findByText("TravelTrovel")).toBeTruthy();
     expect(screen.getByText("Plan de partida")).toBeTruthy();
   });
@@ -227,14 +286,14 @@ describe("PlanScreen", () => {
     serve();
     await setNetwork({ online: false });
     onlineManager.setOnline(false);
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     expect(await screen.findByText("El plan necesita conexión")).toBeTruthy();
     expect(screen.getByText("Conéctate para ver el plan.")).toBeTruthy();
   });
 
   it("a plan that does not exist says so and goes back to Descubrir", async () => {
     installFakeApi({});
-    await renderApp(<PlanScreen planId={planId(1)} />, { signedIn: true });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     expect(await screen.findByText("Este plan no está disponible")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Ver planes" }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/descubrir");

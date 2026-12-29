@@ -317,6 +317,15 @@ describe("«Añadir a mi día»", () => {
       sourcePlan: { planId: plan.id, stopId: stop?.id },
     });
     expect(after.plan).toBeNull();
+    // La nota del tramo es de la secuencia del plan: la parada suelta llega sin ella.
+    const first = version?.itinerary[0]?.stops[0];
+    expect(first?.travelToNext?.note).toBeTruthy();
+    const alone = `/v1/planes/${plan.id}/paradas/${first?.id ?? ""}/a-mi-dia`;
+    expect((await call("POST", alone, ana.token, { tripId: t.id, dayNumber: 1 })).status).toBe(201);
+    const noted = TripSchema.parse(
+      await (await call("GET", `/v1/viajes/${t.id}`, ana.token)).json(),
+    );
+    expect(noted.days[0]?.stops[0]?.travelNote).toBeNull();
     expect(PlanSchema.parse(await (await call("GET", `/v1/planes/${plan.id}`)).json()).uses).toBe(
       0,
     );

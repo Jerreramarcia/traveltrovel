@@ -200,6 +200,7 @@ export async function addStopToMyDay(
     throw new DomainError("INVALID_REQUEST", "El día no existe en este viaje", 400);
   }
   await deps.tripUse.addStops(profileId, target.tripId, target.dayNumber, [
-    [copyOf(planId, version.version, stop)],
+    // La nota del tramo es de la secuencia del plan: una parada suelta en otro día no la lleva.
+    [{ ...copyOf(planId, version.version, stop), travelNote: null }],
   ]);
 }

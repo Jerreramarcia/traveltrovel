@@ -1,6 +1,4 @@
 import {
-  borderWidth,
-  Button,
   CircleIconButton,
   colors,
   coverGradientFor,
@@ -13,14 +11,17 @@ import {
 } from "@app/ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
+import { Fragment, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
+import { useToast } from "../../lib/toast";
 import { useGoBack } from "../../navigation/useGoBack";
 import { MediaCarousel, MediaTile } from "../medios";
 import type { PlanDay, PlanDetail, PlanStop } from "./api";
 import { Avatar, ExcursionBox, Fact, Include, StatTile, useAccountAction } from "./planParts";
 import { FeatureAction } from "./review/FeatureAction";
 import { useSavedThumb } from "./offline";
+import { PlanFooter } from "./PlanFooter";
 import { mediaItem, orderedMedia, planPriceLevel } from "./planMedia";
 import { useIsGuest } from "./useIsGuest";
 import { WithPlan } from "./WithPlan";
@@ -35,15 +36,57 @@ const SHEET_RADIUS = radius.pill;
 /**
  * Ficha de un plan (bocetos PlanGratis y PlanGratisInvitado): portada con sus fotos, quién lo hizo,
  * duración, paradas, nivel de precio y ritmo, fotos y vídeos, qué incluye, el itinerario con sus
- * excursiones y consejos. Sin cuenta se lee igual, con el aviso y «Crear cuenta para guardarlo».
+ * excursiones y consejos. El pie tiene «Usar este plan» y el marcador (boceto PlanUsar). Sin cuenta
+ * se lee igual, con el aviso; guardar y usar piden cuenta.
  * Los precios de pago, «Comprar», reseñas, «Plan probado» y el ajuste a fechas del boceto son de
  * otras fases y no se pintan. Necesita conexión.
  */
-export function PlanScreen({ planId }: { planId: string }) {
-  return <WithPlan planId={planId}>{(plan) => <Plan plan={plan} />}</WithPlan>;
+export function PlanScreen({ planId, onSetSaved }: { planId: string; onSetSaved: SetSaved }) {
+  return (
+    <WithPlan planId={planId}>{(plan) => <Plan plan={plan} onSetSaved={onSetSaved} />}</WithPlan>
+  );
 }
 
-function Plan({ plan }: { plan: PlanDetail }) {
+/** Guarda o quita el plan de guardados. Lo pone la ruta: `planes` no importa `guardados`. */
+type SetSaved = (saved: boolean) => Promise<unknown>;
+
+/** Alterna guardado sin salir de la ficha; sin cuenta, la pide (y al volver se guarda). */
+function useToggleSave(plan: PlanDetail, onSetSaved: SetSaved) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const toast = useToast();
+  const guest = useIsGuest();
+  const accountAction = useAccountAction(plan.id);
+  const busy = useRef(false);
+  const toggle = async () => {
+    const save = !plan.saved;
+    busy.current = true;
+    try {
+      await onSetSaved(save);
+      if (save) {
+        toast.show({
+          message: t("planes.plan.savedToast"),
+          action: {
+            label: t("planes.plan.addToList"),
+            onPress: () => {
+              router.push("/guardados?pestana=listas");
+            },
+          },
+        });
+      }
+    } catch {
+      toast.show({ message: t(save ? "planes.plan.saveError" : "planes.plan.unsaveError") });
+    } finally {
+      busy.current = false;
+    }
+  };
+  return () => {
+    if (guest) accountAction("guardar", `/planes/${plan.id}/guardado`);
+    else if (!busy.current) void toggle();
+  };
+}
+
+function Plan({ plan, onSetSaved }: { plan: PlanDetail; onSetSaved: SetSaved }) {
   const { t } = useTranslation();
   const router = useRouter();
   const goBack = useGoBack("/descubrir");
@@ -52,9 +95,7 @@ function Plan({ plan }: { plan: PlanDetail }) {
   const savedThumb = useSavedThumb();
   const media = orderedMedia(plan);
   const hasMedia = media.length > 0;
-  const save = () => {
-    accountAction("guardar", `/planes/${plan.id}/guardado`);
-  };
+  const toggleSave = useToggleSave(plan, onSetSaved);
   const travelers = t("planes.card.travelers", { count: plan.uses });
   const byline =
     plan.author.kind === "profile"
@@ -108,8 +149,9 @@ function Plan({ plan }: { plan: PlanDetail }) {
             <CircleIconButton
               icon="bookmark"
               variant="onDark"
-              accessibilityLabel={t("planes.plan.save")}
-              onPress={save}
+              {...(plan.saved ? { fill: colors.text } : {})}
+              accessibilityLabel={t(plan.saved ? "planes.plan.unsave" : "planes.plan.save")}
+              onPress={toggleSave}
             />
           </View>
         </View>
@@ -126,6 +168,9 @@ function Plan({ plan }: { plan: PlanDetail }) {
               <NativeText style={styles.guestText}>{t("planes.plan.hidden")}</NativeText>
             </View>
           ) : null}
+          <View style={styles.free}>
+            <NativeText style={styles.freeText}>{t("planes.plan.prices.gratis")}</NativeText>
+          </View>
           <NativeText accessibilityRole="header" style={styles.title}>
             {plan.title}
           </NativeText>
@@ -224,16 +269,6 @@ function Plan({ plan }: { plan: PlanDetail }) {
             {hasMedia ? <Include text={t("planes.plan.include.media")} /> : null}
             <Include text={t("planes.plan.include.trip")} />
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("planes.plan.addToTrip")}
-            onPress={() => {
-              accountAction("usar", `/planes/${plan.id}/usar`);
-            }}
-            style={styles.link}
-          >
-            <NativeText style={styles.linkText}>{t("planes.plan.addToTrip")}</NativeText>
-          </Pressable>
 
           <Fact label={t("planes.plan.forWhom")} text={plan.forWhom} />
           <Fact label={t("planes.plan.bestTime")} text={plan.bestTime} />
@@ -264,12 +299,13 @@ function Plan({ plan }: { plan: PlanDetail }) {
           ))}
         </View>
       </ScrollView>
-      <View style={styles.footer}>
-        <Button
-          label={guest ? t("planes.plan.createToSave") : t("planes.plan.saveCta")}
-          onPress={save}
-        />
-      </View>
+      <PlanFooter
+        saved={plan.saved}
+        onToggleSave={toggleSave}
+        onUse={() => {
+          accountAction("usar", `/planes/${plan.id}/usar`);
+        }}
+      />
     </View>
   );
 }
@@ -284,13 +320,17 @@ function DayBlock({ plan, day }: { plan: PlanDetail; day: PlanDay }) {
       </NativeText>
       {day.excursion === null ? null : <ExcursionBox excursion={day.excursion} />}
       {day.stops.map((stop) => (
-        <StopRow
-          key={stop.id}
-          stop={stop}
-          onPress={() => {
-            router.push(`/planes/${plan.id}/parada/${stop.id}`);
-          }}
-        />
+        <Fragment key={stop.id}>
+          <StopRow
+            stop={stop}
+            onPress={() => {
+              router.push(`/planes/${plan.id}/parada/${stop.id}`);
+            }}
+          />
+          {!stop.travelToNext?.note ? null : (
+            <NativeText style={styles.legNote}>{stop.travelToNext.note}</NativeText>
+          )}
+        </Fragment>
       ))}
     </View>
   );
@@ -383,12 +423,14 @@ const styles = StyleSheet.create({
   stopName: { ...typography.rowTitle, color: colors.text },
   gem: { ...typography.captionTinyStrong, color: colors.accent },
   stopPrice: { ...typography.captionSmall, color: colors.textSecondary },
-  footer: {
-    paddingTop: spacing.md,
-    paddingHorizontal: spacing.lg3,
-    paddingBottom: spacing.lg,
-    backgroundColor: colors.white,
-    borderTopWidth: borderWidth.thin,
-    borderTopColor: colors.border,
+  free: {
+    alignSelf: "flex-start",
+    backgroundColor: colors.accentLight,
+    borderRadius: radius.sm,
+    paddingVertical: spacing.xxs,
+    paddingHorizontal: spacing.sm2,
+    marginBottom: -spacing.xs,
   },
+  freeText: { ...typography.captionStrong, color: colors.accentDark },
+  legNote: { ...typography.caption, color: colors.textSecondary, paddingLeft: spacing.sm2 },
 });

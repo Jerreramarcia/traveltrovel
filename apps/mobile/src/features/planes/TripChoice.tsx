@@ -69,13 +69,14 @@ export const isGone = (status: number) => status === 403 || status === 404;
 
 /**
  * Envía a un viaje y, si va bien, da por viejos los viajes guardados (el itinerario cambia) y va al
- * plan del viaje. Mientras envía no deja repetir. Si entretanto la persona salió de la pantalla, no
+ * plan del viaje (o hace `arrive`, si se da). Mientras envía no deja repetir. Si entretanto la persona salió de la pantalla, no
  * se la lleva a ningún sitio (lo viejo se da por viejo igual).
  */
 export function useSendToTrip<T>(
   send: () => Promise<ApiResult<T>>,
   onFail: (failure: { status: number; code?: string }) => void,
   alsoInvalidate?: (queryClient: QueryClient) => void,
+  arrive?: () => void,
 ) {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -102,6 +103,10 @@ export function useSendToTrip<T>(
     // Con otra pantalla encima no se lleva a nadie a ningún sitio, pero el botón vuelve a valer.
     if (!present.current) {
       setSending(false);
+      return;
+    }
+    if (arrive !== undefined) {
+      arrive();
       return;
     }
     if (router.canDismiss()) router.dismissAll();
