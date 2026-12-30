@@ -8,8 +8,9 @@ import { useUploadsProfileId } from "./useUploads";
 
 /**
  * Envía la cola de subidas de la cuenta con sesión: al abrir la app con red, al volver la red, al
- * volver la app a primer plano, al encolar algo nuevo y, tras un 429, pasado `Retry-After` (o 60 s) mientras siga
- * montado, con red y con la misma sesión. No pinta nada. Va dentro de la sesión y de la caché por
+ * volver la app a primer plano, al encolar algo nuevo y, mientras siga montado, con red y con la misma
+ * sesión, sola: tras un 429 pasado `Retry-After` (o 60 s) y tras un fallo pasajero con esperas que
+ * crecen. No pinta nada. Va dentro de la sesión y de la caché por
  * cuenta (`OfflineProvider`), junto a `ExpensesOutboxSync`.
  */
 export function UploadsSync() {

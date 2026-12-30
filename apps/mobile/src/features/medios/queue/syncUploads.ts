@@ -31,6 +31,10 @@ import {
  * fallida: una subida nunca bloquea la cola para siempre. Sin red y el 429 no cuentan.
  */
 export const MAX_UPLOAD_FAILURES = 5;
+/** Plazo máximo para recargar las consultas: una recarga lenta no retiene la cola. */
+const REFRESH_TIMEOUT_MS = 10_000;
+/** Espera antes de reintentar solo tras un fallo pasajero: 5, 10, 20, 40… hasta un minuto. */
+const retryWait = (failures: number) => Math.min(60, 5 * 2 ** (failures - 1));
 /** Espera tras un 429 sin `Retry-After`: el periodo del límite de la API. */
 export const RATE_LIMIT_WAIT_S = 60;
 
@@ -41,7 +45,22 @@ export type SyncUploadsOptions = {
   isActive?: () => boolean;
   /** La cola se paró por el límite de subidas: quien la envía la reanuda pasados `seconds`. */
   onRateLimited?: (seconds: number) => void;
+  /** La cola se paró por un fallo pasajero: quien la envía vuelve a probar pasados `seconds`. */
+  onTransient?: (seconds: number) => void;
 };
+
+/** Espera `work`, como mucho `ms`. */
+async function atMost(work: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  try {
+    await Promise.race([work, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 type Outcome =
   | { type: "done" }
@@ -204,11 +223,14 @@ function keysOf(entry: UploadEntry): QueryKey[] {
 async function deliver(
   profileId: string,
   entry: UploadEntry,
-  { queryClient, onRateLimited }: SyncUploadsOptions,
+  { queryClient, onRateLimited, onTransient }: SyncUploadsOptions,
 ): Promise<"next" | "stop"> {
   const outcome = await send(profileId, entry, async () => {
     if (queryClient === undefined) return;
-    await Promise.all(keysOf(entry).map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    await atMost(
+      Promise.all(keysOf(entry).map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+      REFRESH_TIMEOUT_MS,
+    );
   });
   switch (outcome.type) {
     case "done":
@@ -237,6 +259,7 @@ async function deliver(
         return "next";
       }
       await updateUpload(profileId, entry.id, { status: "queued", progress: 0, failures });
+      onTransient?.(retryWait(failures));
       return "stop";
     }
     case "failed":
@@ -278,7 +301,7 @@ const runs = new Map<string, Promise<void>>();
 /**
  * Envía la cola de subidas de una cuenta: en orden y de una en una, el recuerdo antes que sus
  * medios. Sin red (o sin sesión) para y deja lo que falta; un 408, un 5xx o una petición que no llega
- * con red para y lo cuenta, y con
+ * con red para y lo cuenta (y avisa con `onTransient` de cuándo volver a probar), y con
  * `MAX_UPLOAD_FAILURES` seguidos la da por fallida y sigue; un 429 guarda hasta cuándo esperar y
  * avisa con `onRateLimited`; un rechazo definitivo la deja fallada con su motivo y sigue. Lo que
  * termina borra sus copias y recarga sus consultas. Dos llamadas seguidas se encadenan: nunca se
@@ -323,18 +346,20 @@ export function scheduleUploadsResume(
   }, seconds * 1000);
 }
 
-/** Envía la cola de la cuenta; si topa con el límite, programa su reanudación. */
+/** Envía la cola de la cuenta; si topa con el límite o con un fallo pasajero, programa su reanudación. */
 export function startUploadsSync(
   profileId: string,
   queryClient: QueryClient,
   isActive?: () => boolean,
 ): Promise<void> {
+  const resumeIn = (seconds: number) => {
+    if (isActive?.() === false) return;
+    scheduleUploadsResume(profileId, queryClient, seconds, isActive);
+  };
   return syncUploads(profileId, {
     queryClient,
     ...(isActive === undefined ? {} : { isActive }),
-    onRateLimited: (seconds) => {
-      if (isActive?.() === false) return;
-      scheduleUploadsResume(profileId, queryClient, seconds, isActive);
-    },
+    onRateLimited: resumeIn,
+    onTransient: resumeIn,
   });
 }

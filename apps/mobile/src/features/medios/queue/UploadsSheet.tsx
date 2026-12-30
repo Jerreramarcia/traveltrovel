@@ -4,6 +4,7 @@ import {
   CircleIconButton,
   colors,
   controlHeight,
+  DiscardDialog,
   Icon,
   iconSize,
   radius,
@@ -11,6 +12,7 @@ import {
   typography,
 } from "@app/ui";
 import type { TFunction } from "i18next";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../../navigation/useGoBack";
@@ -33,12 +35,14 @@ const DONE_SHOWN = 2;
 
 /**
  * La hoja «Subidas» (boceto ColaSubidas): cada entrada con su miniatura y su estado, «Reintentar» y
- * «Quitar» en las falladas, y «Cancelar todo».
+ * «Quitar» en las falladas, y «Cancelar todo», que
+ * pregunta antes si queda algo por subir.
  */
 export function UploadsSheet({ tripId }: { tripId: string }) {
   const { t } = useTranslation();
   const profileId = useUploadsProfileId();
   const goBack = useGoBack(`/viajes/${tripId}`);
+  const [confirming, setConfirming] = useState(false);
   const trip = useTrip(tripId).data;
   const { items, waitUntil } = useUploads({ tripId });
   const seconds = useSecondsLeft(waitUntil);
@@ -57,6 +61,8 @@ export function UploadsSheet({ tripId }: { tripId: string }) {
       await retryUpload(profileId, entry.id);
     }
   };
+  // La nota de un recuerdo sin subir no está en ningún otro sitio.
+  const notes = items.some((one) => one.target.kind === "memory" && one.status !== "done");
   const cancel = async () => {
     if (profileId === null) return;
     await cancelAll(profileId, tripId);
@@ -111,13 +117,32 @@ export function UploadsSheet({ tripId }: { tripId: string }) {
         <Pressable
           accessibilityRole="button"
           onPress={() => {
-            void cancel();
+            // Con todo subido no se pierde nada: no hay qué preguntar.
+            if (items.every((one) => one.status === "done")) void cancel();
+            else setConfirming(true);
           }}
           style={styles.cancel}
         >
           <NativeText style={styles.cancelText}>{t("medios.queue.cancelAll")}</NativeText>
         </Pressable>
       )}
+      <DiscardDialog
+        visible={confirming}
+        title={t("medios.queue.cancelTitle")}
+        message={[
+          t("medios.queue.cancelBody"),
+          ...(notes ? [t("medios.queue.cancelNotes")] : []),
+        ].join(" ")}
+        keepLabel={t("medios.queue.cancelKeep")}
+        discardLabel={t("medios.queue.cancelConfirm")}
+        onKeep={() => {
+          setConfirming(false);
+        }}
+        onDiscard={() => {
+          setConfirming(false);
+          void cancel();
+        }}
+      />
     </View>
   );
 }

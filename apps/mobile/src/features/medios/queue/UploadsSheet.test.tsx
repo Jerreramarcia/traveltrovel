@@ -97,14 +97,41 @@ it("retries every failed entry at once", async () => {
   });
 });
 
-it("«Cancelar todo» empties the trip queue and closes the sheet", async () => {
+it("«Cancelar todo» asks first and, confirmed, empties the trip queue and closes the sheet", async () => {
   await enqueuePhotos(2);
   await renderApp(sheet);
   await fireEvent.press(await screen.findByRole("button", { name: "Cancelar todo" }));
+  expect(screen.getByText("¿Cancelar las subidas?")).toBeTruthy();
+  expect(screen.queryByText(/notas de tus recuerdos/)).toBeNull();
+  expect(await ids()).toEqual(["f1", "f2"]);
+  await fireEvent.press(screen.getByRole("button", { name: "Seguir subiendo" }));
+  expect(screen.queryByText("¿Cancelar las subidas?")).toBeNull();
+  expect(await ids()).toEqual(["f1", "f2"]);
+  expect(mockRouter.back).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole("button", { name: "Cancelar todo" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Cancelar subidas" }));
   await waitFor(async () => {
     expect(await ids()).toEqual([]);
   });
   expect(mockRouter.back).toHaveBeenCalled();
+});
+
+it("«Cancelar todo» warns that unsent memory notes are lost too", async () => {
+  await enqueueUploads(ME, [
+    {
+      target: {
+        kind: "memory",
+        tripId: TRIP_ID,
+        memoryId: "m1",
+        input: { note: "Hola", dayNumber: 1, stopId: null, visibility: "group" },
+      },
+      file: null,
+      thumb: null,
+    },
+  ]);
+  await renderApp(sheet);
+  await fireEvent.press(await screen.findByRole("button", { name: "Cancelar todo" }));
+  expect(screen.getByText(/notas de tus recuerdos/)).toBeTruthy();
 });
 
 it("folds the finished ones beyond two and says the wait", async () => {

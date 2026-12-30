@@ -1383,6 +1383,11 @@
       "retryAll_one": "Reintentar",
       "retryAll_other": "Reintentar las {{count}}",
       "cancelAll": "Cancelar todo",
+      "cancelTitle": "¿Cancelar las subidas?",
+      "cancelBody": "Lo que falta por subir se quitará de la cola.",
+      "cancelNotes": "También se perderán las notas de tus recuerdos que aún no se han subido.",
+      "cancelKeep": "Seguir subiendo",
+      "cancelConfirm": "Cancelar subidas",
       "empty": "No queda nada por subir."
     },
     "viewer": {
@@ -1929,6 +1934,7 @@
           "plain_one": "{{count}} parada: {{names}}.",
           "plain_other": "{{count}} paradas: {{names}}.",
           "and": "{{names}} y {{last}}",
+          "andE": "{{names}} e {{last}}",
           "more": "{{names}} y {{count}} más"
         },
         "tip": "Consejo {{number}}",
@@ -2082,6 +2088,11 @@
         "chooseAll": "Elegir todas",
         "viewLarge": "Ver en grande",
         "gallery": "Desde la galería",
+        "secretName": "{{name}}, Solo tú",
+        "secretTitle": "¿Publicar algo de «Solo tú»?",
+        "secretBody": "Es de un recuerdo «Solo tú». Si lo marcas, se hará público en el plan: lo verá cualquiera que lo abra.",
+        "secretKeep": "No marcarlo",
+        "secretConfirm": "Marcarlo",
         "albumToo": "Las fotos nuevas también se guardan en el álbum del viaje.",
         "nextStop": "Siguiente parada",
         "done": "Listo",

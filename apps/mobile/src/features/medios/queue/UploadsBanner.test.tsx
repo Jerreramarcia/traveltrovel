@@ -1,6 +1,10 @@
+import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import "../../../lib/i18n";
 import { resetDisk } from "../../../lib/offlineTesting";
+import { sessionStore } from "../../../lib/session";
+import { installFakeApi, reply, sessionFixture } from "../../../lib/testing";
+import { cancelUploadsResume, startUploadsSync } from "./syncUploads";
 import { renderApp, TRIP_ID } from "../testing";
 import { enqueuePhotos, ME, photoUpload } from "./testing";
 import {
@@ -71,6 +75,19 @@ it("with two failed uploads offers to retry both", async () => {
     ]);
   });
   expect(screen.queryByText(/sin subir/)).toBeNull();
+});
+
+it("after the last automatic retry offers «Reintentar» by itself", async () => {
+  jest.useFakeTimers();
+  await sessionStore.save(sessionFixture());
+  await enqueuePhotos(1);
+  installFakeApi({ [`POST /v1/viajes/${TRIP_ID}/fotos`]: () => reply(503) });
+  void startUploadsSync(ME, new QueryClient());
+  // 5 + 10 + 20 + 40 s de esperas, sin que la persona toque nada.
+  await jest.advanceTimersByTimeAsync(75_000);
+  await renderApp(banner);
+  expect(await screen.findByRole("button", { name: "1 sin subir · Reintentar" })).toBeTruthy();
+  cancelUploadsResume();
 });
 
 it("counts down while the queue waits for the upload limit", async () => {

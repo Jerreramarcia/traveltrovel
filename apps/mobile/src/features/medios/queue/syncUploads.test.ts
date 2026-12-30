@@ -415,6 +415,37 @@ describe("límite de subidas (429)", () => {
   });
 });
 
+describe("un fallo pasajero con la app abierta", () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date("2030-10-15T10:00:00.000Z") });
+  });
+  afterEach(() => {
+    cancelUploadsResume();
+    jest.useRealTimers();
+  });
+
+  it("se reanuda sola, cada vez más espaciada, y a los fallos máximos la da por fallida y sigue", async () => {
+    await enqueueUploads(ME, [photo(P1), photo(P2)]);
+    const calls = installFakeApi({
+      [`POST ${base}/fotos`]: () =>
+        idIn(calls.at(-1)?.body) === P1 ? reply(503) : reply(201, photoFixture()),
+    });
+    void startUploadsSync(ME, new QueryClient());
+    await jest.advanceTimersByTimeAsync(0);
+    expect(photoIds(calls)).toEqual([P1]);
+    for (const [index, seconds] of [5, 10, 20, 40].entries()) {
+      await jest.advanceTimersByTimeAsync(seconds * 1000 - 1);
+      expect(photoIds(calls).filter((id) => id === P1)).toHaveLength(index + 1);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(photoIds(calls).filter((id) => id === P1)).toHaveLength(index + 2);
+    }
+    expect(await statuses()).toEqual([
+      [P1, "failed", "No se pudo subir por un problema del servidor."],
+      [P2, "done", undefined],
+    ]);
+  });
+});
+
 describe("un recuerdo que cambia de sitio con fotos en la cola", () => {
   const to = { dayNumber: 1, stopId: null };
   const patches = (calls: { key: string; body: unknown }[]) =>
@@ -484,6 +515,28 @@ describe("syncUploads · al terminar", () => {
     await syncUploads(ME, { queryClient });
     expect(seen).toEqual(["uploading", "uploading"]);
     expect((await listUploads(ME))[0]?.status).toBe("done");
+  });
+
+  it("una recarga que no acaba no retiene la cola: a los 10 s la da por hecha y sigue", async () => {
+    jest.useFakeTimers();
+    try {
+      await enqueueUploads(ME, [photo(P1), photo(P2)]);
+      const calls = installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
+      const queryClient = new QueryClient();
+      jest
+        .spyOn(queryClient, "invalidateQueries")
+        .mockImplementation(() => new Promise<void>(() => undefined));
+      void syncUploads(ME, { queryClient });
+      await jest.advanceTimersByTimeAsync(9_999);
+      expect(photoIds(calls)).toEqual([P1]);
+      await jest.advanceTimersByTimeAsync(10_001);
+      expect(await statuses()).toEqual([
+        [P1, "done", undefined],
+        [P2, "done", undefined],
+      ]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("si su recuerdo cambia de sitio mientras se recarga, también se mueve", async () => {
