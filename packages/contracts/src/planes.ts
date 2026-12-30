@@ -304,6 +304,8 @@ export const DraftSchema = z
     itinerary: z.array(DraftDaySchema),
     selection: z.array(DraftSelectionSchema),
     peopleConfirmed: z.boolean(),
+    // El destino del viaje. Solo en las respuestas del borrador.
+    city: z.string().optional(),
     // De qué foto del viaje sale cada copia difuminada. Solo en las respuestas del borrador.
     blurredCopies: z.array(z.object({ mediaId: z.uuid(), blurredFrom: z.uuid() })).optional(),
     // Las copias de fotos y vídeos del viaje que el plan ya tiene (las de la versión publicada,
@@ -325,6 +327,7 @@ export type Draft = z.infer<typeof DraftSchema>;
 export const DraftUpdateSchema = DraftSchema.omit({
   planId: true,
   version: true,
+  city: true,
   blurredCopies: true,
   tripCopies: true,
 }).openapi("PlanDraftUpdate");

@@ -13,7 +13,6 @@ export const MAX_VIDEOS_PER_STOP = 1;
 /** Mínimos de enviar a revisión (los topes de texto los pone el contrato). */
 export const MIN_TITLE = 4;
 export const MIN_SUMMARY = 20;
-export const MIN_TIPS = 3;
 /** Duración que se da a una parada que llega sin ella, como el mínimo habitual de una visita. */
 export const DEFAULT_DURATION_MINUTES = 60;
 
@@ -197,7 +196,6 @@ export function submitProblems(draft: Draft, confirmed: boolean): string[] {
   if (details.title.length < MIN_TITLE) missing.push("title");
   if (details.summary.length < MIN_SUMMARY) missing.push("summary");
   if (details.categories.length === 0) missing.push("categories");
-  if (details.tips.length < MIN_TIPS) missing.push("tips");
   const stops = stopsOf(draft.itinerary);
   if (stops.length === 0) missing.push("stops");
   for (const d of draft.itinerary)

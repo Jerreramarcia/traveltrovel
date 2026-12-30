@@ -8,7 +8,7 @@ Los del spec §8. Los OK del móvil los anota el usuario; lo que no se ha probad
 
 - [ ] Cada bloque del §2 cumple en el móvil lo que dice, con su flujo de Maestro donde lo hay.
 - [ ] Una foto se añade desde la parada en 3 toques. Flujo `anadir-desde-parada.yaml`, 3 toques contados (dos en la app y la foto en el selector; confirmar el selector no cuenta).
-- [ ] El caso del estudio se publica en 20 toques o menos. **No se cumple: son 25** (ver «Cuenta de toques»).
+- [ ] El caso del estudio se publica en 20 toques o menos. Contados en el flujo: 20 (ver «Cuenta de toques»); falta verlo en el móvil.
 - [ ] Con la red cortada a mitad de subir 10 fotos, salir y volver: la cola termina sola o dice qué falta.
 - [ ] Volver atrás en cada pantalla con trabajo sin guardar pregunta antes de descartar. Flujo `descartar.yaml`.
 - [ ] Publicar no deja pasar una foto elegida sin la pregunta de personas. Cubierto por tests de Jest; falta verlo en el móvil.
@@ -16,26 +16,24 @@ Los del spec §8. Los OK del móvil los anota el usuario; lo que no se ha probad
 
 ## Cuenta de toques
 
-`node apps/mobile/e2e/contar-toques.mjs apps/mobile/e2e/publicar-caso-estudio.yaml --max 20` da **25 toques** y sale con 1. El estudio daba 35 con la misma regla (spec §5.7) y el mismo caso: 3 paradas, 2 fotos cada una, una con personas, hora y precio ya puestos.
+`node apps/mobile/e2e/contar-toques.mjs apps/mobile/e2e/publicar-caso-estudio.yaml --max 20` da **20 toques**. El estudio daba 35 con la misma regla (spec §5.7) y el mismo caso: 3 paradas, 2 fotos cada una, una con personas, hora y precio ya puestos.
 
 | Tramo | Toques |
 |---|---|
 | Perfil «Crear un plan» y paso 1 «Continuar» | 2 |
-| Paso 2: resumen, una categoría, 3 consejos, «Continuar» | 6 |
+| Paso 2: «Continuar» | 1 |
 | Paso 3: abrir las fotos de la primera parada | 1 |
 | Parada sin personas (×2): «Elegir todas», «Siguiente parada» o «Listo», «No sale nadie» | 6 |
 | Parada con personas: «Elegir todas», «Siguiente parada», marcar, «Continuar con 1 marcada», «Difuminar», pintar, «Guardar» | 7 |
 | «Continuar» de Paradas, la casilla y «Enviar a revisión» | 3 |
 
-«Elegir todas» vale porque cada parada del caso tiene justo las 2 fotos que se publican; marcando de una en una serían 28.
+«Elegir todas» vale porque cada parada del caso tiene justo las 2 fotos que se publican; marcando de una en una serían 23.
 
-Valores por defecto que lo bajarían a 20, sin quitar la pregunta de personas ni la casilla. **Los decide el usuario**: tocan las reglas de envío o lo que se rellena solo.
+Para llegar a 20 (decisión del usuario, 30 dic 2026):
 
-1. Consejos generales opcionales (hoy, al menos 3): −3.
-2. Resumen ya escrito con lo que se sabe del viaje, para retocarlo: −1.
-3. Categoría ya propuesta a partir de las paradas: −1.
-
-Con las tres quedan 20. Con margen: una sola pregunta de personas al final para todas las paradas, en vez de una por parada (−2, quedarían 18); la pregunta no desaparece. No se propone marcar fotos de partida: la 6a exige que nada salga marcado.
+- Los consejos generales son opcionales.
+- El resumen llega escrito con las paradas («3 paradas en Kioto: A, B y C.») si llega a 20 caracteres; se puede cambiar y nunca pisa uno escrito.
+- La categoría llega marcada: «A pie» si todos los tramos del viaje son de 20 minutos o menos; si no, la que más repite el autor en sus otros planes; si no, ninguna (un toque más).
 
 ## Pruebas en el móvil
 

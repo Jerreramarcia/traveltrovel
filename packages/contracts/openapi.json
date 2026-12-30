@@ -5971,6 +5971,9 @@
           "peopleConfirmed": {
             "type": "boolean"
           },
+          "city": {
+            "type": "string"
+          },
           "blurredCopies": {
             "type": "array",
             "items": {

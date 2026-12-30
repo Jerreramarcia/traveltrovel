@@ -31,11 +31,14 @@ describe("missingFor", () => {
     expect(missingFor(2, draftFixture({ details }))).toEqual([]);
   });
 
-  it("paso 2: título corto y menos de 3 consejos sin contar los vacíos", () => {
-    const draft = draftFixture({
-      details: { ...details, title: "  ab ", tips: ["Uno", "  ", "Dos"] },
-    });
-    expect(labels(missingFor(2, draft))).toEqual(["título", "consejos"]);
+  it("paso 2: título corto", () => {
+    const draft = draftFixture({ details: { ...details, title: "  ab " } });
+    expect(labels(missingFor(2, draft))).toEqual(["título"]);
+  });
+
+  it("paso 2: los consejos generales son opcionales", () => {
+    expect(missingFor(2, draftFixture({ details: { ...details, tips: [] } }))).toEqual([]);
+    expect(missingFor(2, draftFixture({ details: { ...details, tips: ["Uno"] } }))).toEqual([]);
   });
 
   it("paso 3: agrupa por lo que falta y lleva a la primera parada", () => {
@@ -65,7 +68,6 @@ describe("missingFor", () => {
     expect(labels(missingFor(4, draftFixture(), { uploading: 1 }))).toEqual([
       "resumen",
       "categoría",
-      "consejos",
       "1 foto subiendo",
     ]);
   });
