@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Dimensions } from "react-native";
 import "../../lib/i18n";
 import { MediaCarousel } from "./MediaCarousel";
-import type { MediaItem } from "./MediaTile";
+import { type MediaItem, MediaTile } from "./MediaTile";
 
 const media: MediaItem[] = [
   { id: "m1", kind: "photo", source: { uri: "http://api.test/1" } },
@@ -32,5 +32,23 @@ describe("MediaCarousel", () => {
   it("with a single medium it has no counter", async () => {
     await render(<MediaCarousel media={[media[0] as MediaItem]} height={168} onOpen={jest.fn()} />);
     expect(screen.queryByText(/ \/ /)).toBeNull();
+  });
+});
+
+describe("sin nada que abrir", () => {
+  it("el carrusel pinta imágenes, no botones apagados", async () => {
+    await render(<MediaCarousel media={media} height={168} />);
+    for (const one of screen.getAllByRole("image")) {
+      expect(one.props["accessibilityState"]).toBeUndefined();
+      expect(one.props["onClick"]).toBeUndefined();
+    }
+    expect(screen.getAllByRole("image")).toHaveLength(3);
+  });
+
+  it("y un cuadro suelto, lo mismo", async () => {
+    await render(<MediaTile item={media[0] as MediaItem} />);
+    const tile = screen.getByRole("image", { name: "Foto" });
+    expect(tile.props["accessibilityState"]).toBeUndefined();
+    expect(tile.props["onClick"]).toBeUndefined();
   });
 });

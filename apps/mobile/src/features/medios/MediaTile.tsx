@@ -63,17 +63,37 @@ export function MediaTile({
   children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
-  return (
-    <Pressable
-      accessibilityRole={onPress === undefined ? "image" : "imagebutton"}
-      accessibilityLabel={item.kind === "video" ? t("medios.media.video") : t("medios.media.photo")}
-      {...(testID === undefined ? {} : { testID })}
-      {...(onPress === undefined ? { disabled: true } : { onPress })}
-      style={[styles.tile, style]}
-    >
+  const label = item.kind === "video" ? t("medios.media.video") : t("medios.media.photo");
+  const content = (
+    <>
       <PhotoSlot id={item.id} source={item.source} style={StyleSheet.absoluteFill} />
       {item.kind === "video" ? <VideoChip seconds={item.durationSeconds} /> : null}
       {children}
+    </>
+  );
+  // Sin acción no es un botón apagado, que el lector de pantalla anunciaría: es una imagen.
+  if (onPress === undefined) {
+    return (
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={label}
+        {...(testID === undefined ? {} : { testID })}
+        style={[styles.tile, style]}
+      >
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="imagebutton"
+      accessibilityLabel={label}
+      {...(testID === undefined ? {} : { testID })}
+      onPress={onPress}
+      style={[styles.tile, style]}
+    >
+      {content}
     </Pressable>
   );
 }

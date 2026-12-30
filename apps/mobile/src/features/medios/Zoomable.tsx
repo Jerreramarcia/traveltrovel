@@ -15,6 +15,12 @@ const MAX = 4;
 /** Por debajo de esto, al soltar el pellizco se vuelve al tamaño normal. */
 const MIN_KEPT = 1.1;
 
+/** El arrastre no pasa del borde: ampliada `scale` veces sobra `(scale - 1) × size / 2` por lado. */
+export function clampPan(offset: number, scale: number, size: number): number {
+  const limit = (Math.max(1, scale) - 1) * (size / 2);
+  return limit === 0 ? 0 : Math.min(limit, Math.max(-limit, offset));
+}
+
 /**
  * Amplía su contenido con pellizco o doble toque y, ampliado, deja arrastrarlo. `zoomed` lo lleva
  * quien lo pinta: así el botón «Ampliar» hace lo mismo y sin ampliar se sigue deslizando de medio.
@@ -34,6 +40,13 @@ export function Zoomable({
   const base = useSharedValue(1);
   const x = useSharedValue(0);
   const y = useSharedValue(0);
+  const width = useSharedValue(0);
+  const height = useSharedValue(0);
+  /** Mueve lo pedido sin salirse; también al encoger, que acerca los bordes. */
+  const move = (dx: number, dy: number) => {
+    x.set(clampPan(x.get() + dx, scale.get(), width.get()));
+    y.set(clampPan(y.get() + dy, scale.get(), height.get()));
+  };
   useEffect(() => {
     if (!zoomed) {
       scale.set(1);
@@ -63,20 +76,24 @@ export function Zoomable({
     },
     onUpdate: (event) => {
       scale.set(Math.min(MAX, Math.max(1, base.get() * event.scale)));
+      move(0, 0);
     },
     onDeactivate: () => {
       const kept = scale.get() >= MIN_KEPT;
-      if (!kept) scale.set(1);
+      if (!kept) {
+        scale.set(1);
+        move(0, 0);
+      }
       onZoomedChange(kept);
     },
   });
   const pan = usePanGesture({
+    testID: `zoom-pan-${id}`,
     enabled: zoomed,
     runOnJS: true,
     disableReanimated: true,
     onUpdate: (event) => {
-      x.set(x.get() + event.changeX);
-      y.set(y.get() + event.changeY);
+      move(event.changeX, event.changeY);
     },
   });
   const gesture = useSimultaneousGestures(doubleTap, pinch, pan);
@@ -85,7 +102,16 @@ export function Zoomable({
   }));
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View style={[styles.fill, animated]}>{children}</Animated.View>
+      <Animated.View
+        testID={`zoom-area-${id}`}
+        onLayout={(event) => {
+          width.set(event.nativeEvent.layout.width);
+          height.set(event.nativeEvent.layout.height);
+        }}
+        style={[styles.fill, animated]}
+      >
+        {children}
+      </Animated.View>
     </GestureDetector>
   );
 }
