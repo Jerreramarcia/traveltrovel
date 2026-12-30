@@ -10,8 +10,9 @@ export type ReviewPhotoKeys = { mainKey: string; previewKey: string };
 export type ReviewPhotoFile = { body: ReadableStream; contentType: string; size: number };
 
 /**
- * Puerto de `medios` para `comunidad`: los ficheros de las fotos de reseña, con las claves
- * `reviews/<reviewId>/<mediaId>/{main,preview}.jpg`. Las subidas esperan en
+ * Puerto de `medios` para `comunidad`: los ficheros de las fotos de reseña, bajo
+ * `reviews/<reviewId>/<mediaId>/` (las del álbum, `{main,preview}.jpg`; las subidas adjuntadas, en
+ * una carpeta por copia). Las claves de cada foto las guarda su fila. Las subidas esperan en
  * `reviews/pending/<profileId>/<mediaId>/…` hasta que se adjuntan. Las filas son de `comunidad`;
  * quién puede ver cada foto lo decide `comunidad`.
  */
@@ -34,11 +35,10 @@ export interface ReviewMediaStore {
     reviewId: string,
   ): Promise<ReviewPhotoKeys | null>;
   discardUpload(profileId: string, mediaId: string): Promise<void>;
-  serve(
-    reviewId: string,
-    mediaId: string,
-    variant: "main" | "preview",
-  ): Promise<ReviewPhotoFile | null>;
+  /** El fichero de esa clave, solo si es de una foto de reseña. */
+  serve(key: string): Promise<ReviewPhotoFile | null>;
+  /** Borra exactamente esos ficheros (copias que no llegaron a confirmarse). */
+  discard(copies: ReviewPhotoKeys[]): Promise<void>;
   remove(reviewId: string, mediaId: string): Promise<void>;
   deleteForReview(reviewId: string): Promise<void>;
 }
@@ -143,7 +143,9 @@ export function createReviewMediaStore(deps: Deps): ReviewMediaStore {
     async attachUpload(mediaId, profileId, reviewId) {
       const from = pendingKeys(profileId, mediaId);
       if (!(await exists(from.mainKey))) return null;
-      const keys = reviewKeys(reviewId, mediaId);
+      // Una carpeta por copia: dos guardados a la vez con la misma subida no escriben en las mismas
+      // claves, y el que pierde (o su limpieza a medias) no borra los ficheros del que gana.
+      const keys = keysUnder(`${reviewPrefix(reviewId)}${mediaId}/${deps.newId()}/`);
       return (await copyBoth(from, keys)) ? keys : null;
     },
 
@@ -153,12 +155,14 @@ export function createReviewMediaStore(deps: Deps): ReviewMediaStore {
       await deps.storage.delete(keys.previewKey);
     },
 
-    async serve(reviewId, mediaId, variant) {
-      const keys = reviewKeys(reviewId, mediaId);
-      const stored = await deps.storage.get(variant === "main" ? keys.mainKey : keys.previewKey);
+    async serve(key) {
+      if (!key.startsWith("reviews/") || key.startsWith("reviews/pending/")) return null;
+      const stored = await deps.storage.get(key);
       if (!stored) return null;
       return { body: stored.body, contentType: stored.contentType, size: stored.size };
     },
+
+    discard: (copies) => discard(copies.flatMap((c) => [c.mainKey, c.previewKey])),
 
     remove: async (reviewId, mediaId) => {
       await deps.storage.deletePrefix(`${reviewPrefix(reviewId)}${mediaId}/`);

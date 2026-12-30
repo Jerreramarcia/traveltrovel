@@ -95,6 +95,7 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 13. **Tarea 2.** Leer las reseñas cuenta 30 por minuto, por perfil con sesión y por IP sin ella, como leer planes. Las fotos de reseña llevan una hora de caché (no un año): si la reseña se oculta, dejan de servirse pronto.
 14. **Tarea 2.** Las creaciones se apuntan en `comunidad.review_creations` (migración 0030), que no se purga: de ahí salen el tope diario y si es la primera reseña de esa persona en ese plan, y lo segundo necesita todo el historial. Crece como mucho 20 filas por persona y día.
 15. **Tarea 2.** Cada transacción que escribe una reseña empieza con `pg_advisory_xact_lock(hashtext('comunidad.plan'), hashtext(planId))`, como `medios.photos`: las reseñas del mismo plan se escriben de una en una y la nota publicada nunca se queda atrás. La moderación (tarea 5) tendrá que tomarlo también antes de ocultar y recalcular.
+16. **Tarea 2.** Cada vez que se adjunta una subida, sus ficheros se copian a una carpeta propia (`reviews/<reviewId>/<mediaId>/<copia>/`) y la fila guarda esas claves; se sirve por la clave de la fila. Así, si dos guardados de la misma reseña llevan la misma subida, el que pierde borra solo sus copias y la foto del que gana sigue.
 
 ## Pendiente
 

@@ -184,6 +184,11 @@ export function describeReviewRepositoryContract(name: string, make: () => Promi
       expect(await r.findById(kept.id)).toBeNull();
       expect(await r.findMedia(photo.id)).toBeNull();
       expect(await r.deleteVisible(kept.id)).toBe(false);
+      // Solo vacía una oculta: una visible (la desocultaron entre medias) no se toca.
+      const visible = review();
+      await r.insert(visible);
+      await r.emptyByAuthor(visible.id);
+      expect(await r.findById(visible.id)).toEqual(visible);
       const hidden = review({ status: "hidden" });
       await r.insert(hidden);
       expect(await r.deleteVisible(hidden.id)).toBe(false);

@@ -312,6 +312,34 @@ describe("updateReview and deleteReview", () => {
     expect(media.keysOf(created.id).some((k) => k.includes(dropped.id))).toBe(false);
   });
 
+  it("two edits at once with the same new upload: the one that loses keeps the winner's files", async () => {
+    const { deps, repo, media } = setupComunidad();
+    const created = await createReview(deps, ANA, PLAN, input());
+    await uploadReviewPhoto(deps, ANA, PLAN, upload(UPLOAD));
+    const edit = {
+      stars: 5,
+      tags: [],
+      text: null,
+      media: [{ kind: "upload" as const, mediaId: UPLOAD }],
+    };
+    // Doble toque o reintento de la app: las dos copian la subida antes de que ninguna confirme.
+    const results = await Promise.allSettled([
+      updateReview(deps, ANA, created.id, edit),
+      updateReview(deps, ANA, created.id, edit),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({
+      reason: { code: "REVIEW_MEDIA_MISSING" },
+    });
+    const [row] = await repo.listMedia([created.id]);
+    expect(row?.id).toBe(UPLOAD);
+    expect(media.files.has(row?.mainKey ?? "")).toBe(true);
+    expect(media.files.has(row?.previewKey ?? "")).toBe(true);
+    await expect(serveReviewMedia(deps, created.id, UPLOAD, "main")).resolves.toMatchObject({
+      contentType: "image/jpeg",
+    });
+  });
+
   it("only the author edits or deletes (404 for anyone else)", async () => {
     const { deps } = setupComunidad();
     const created = await createReview(deps, ANA, PLAN, input());

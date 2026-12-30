@@ -98,7 +98,7 @@ export class InMemoryReviewRepository implements ReviewRepository {
 
   emptyByAuthor(id: string): Promise<void> {
     const current = this.state.reviews.get(id);
-    if (current) {
+    if (current?.status === "hidden") {
       this.state.reviews.set(id, { ...current, tags: [], text: null, deletedByAuthor: true });
     }
     return Promise.resolve();

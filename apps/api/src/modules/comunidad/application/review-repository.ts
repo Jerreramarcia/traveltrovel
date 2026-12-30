@@ -37,7 +37,10 @@ export interface ReviewRepository {
   ): Promise<boolean>;
   /** Borra la reseña, con las filas de sus fotos, solo si sigue visible. `false` si no. */
   deleteVisible(id: string): Promise<boolean>;
-  /** Su autor borra una oculta: se vacía (texto y etiquetas) y queda la fila con la marca. */
+  /**
+   * Su autor borra una oculta: se vacía (texto y etiquetas) y queda la fila con la marca. Solo si
+   * sigue oculta: una visible nunca queda vacía.
+   */
   emptyByAuthor(id: string): Promise<void>;
   /**
    * Dentro de una transacción, la reserva para este plan hasta que termine: dos que escriben

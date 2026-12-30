@@ -35,8 +35,8 @@ export type ReviewMediaKeys = { mainKey: string; previewKey: string };
 export type ReviewMediaFile = { body: ReadableStream; contentType: string; size: number };
 
 /**
- * Los ficheros de las fotos de reseña; lo implementa `medios` con las claves
- * `reviews/<reviewId>/<mediaId>/{main,preview}.jpg`. Las filas (`review_media`) son de `comunidad`.
+ * Los ficheros de las fotos de reseña; lo implementa `medios` bajo `reviews/<reviewId>/<mediaId>/`.
+ * Las filas (`review_media`) son de `comunidad` y guardan las claves de cada foto.
  */
 export interface ReviewMediaStore {
   /**
@@ -55,7 +55,10 @@ export interface ReviewMediaStore {
     reviewId: string,
     mediaId: string,
   ): Promise<(ReviewMediaKeys & { width: number; height: number }) | null>;
-  /** Copia una foto subida por `profileId` a la reseña; `null` si ya no está. */
+  /**
+   * Copia una foto subida por `profileId` a la reseña; `null` si ya no está. Cada llamada copia a
+   * claves nuevas: dos guardados a la vez con la misma subida no comparten ficheros.
+   */
   attachUpload(
     mediaId: string,
     profileId: string,
@@ -63,12 +66,10 @@ export interface ReviewMediaStore {
   ): Promise<ReviewMediaKeys | null>;
   /** Borra los ficheros de una foto subida (adjuntada ya o caducada). */
   discardUpload(profileId: string, mediaId: string): Promise<void>;
-  /** El fichero (`main`) o su miniatura (`preview`), o `null` si no está. */
-  serve(
-    reviewId: string,
-    mediaId: string,
-    variant: "main" | "preview",
-  ): Promise<ReviewMediaFile | null>;
+  /** El fichero de esa clave (de la fila de la foto), o `null` si no está. */
+  serve(key: string): Promise<ReviewMediaFile | null>;
+  /** Borra exactamente esos ficheros: copias de un guardado que no llegó a confirmarse. */
+  discard(copies: ReviewMediaKeys[]): Promise<void>;
   /** Borra los ficheros de una foto de la reseña. */
   remove(reviewId: string, mediaId: string): Promise<void>;
   /** Borra los ficheros de todas las fotos de la reseña. */

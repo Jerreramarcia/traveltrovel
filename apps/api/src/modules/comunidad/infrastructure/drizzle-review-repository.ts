@@ -118,7 +118,8 @@ export class DrizzleReviewRepository implements ReviewRepository {
     await this.db
       .update(reviews)
       .set({ tags: [], text: null, deletedByAuthor: true })
-      .where(eq(reviews.id, id));
+      // Nunca deja vacía una reseña visible.
+      .where(and(eq(reviews.id, id), eq(reviews.status, "hidden")));
   }
 
   async lockPlan(planId: string): Promise<void> {

@@ -166,47 +166,47 @@ async function prepareMedia(
   if (missing.length > 0) throw mediaMissing(missing);
 
   const prepared: PreparedMedia = { inserts: [], attaches: [], keeps: [], drops: [] };
-  const copied: string[] = [];
   const now = deps.now();
-  for (const [position, item] of items.entries()) {
-    if (item.kind === "upload" && owned.has(item.mediaId)) {
-      prepared.keeps.push({ id: item.mediaId, position });
-    } else if (item.kind === "upload") {
-      const keys = await deps.media.attachUpload(item.mediaId, profileId, review.id);
-      if (!keys) missing.push(item.mediaId);
-      else {
-        copied.push(item.mediaId);
-        prepared.attaches.push({ id: item.mediaId, position, keys });
-      }
-    } else {
-      const id = deps.newId();
-      const copy = await deps.media.copyFromTrip(
-        profileId,
-        review.tripId,
-        item.photoId,
-        review.id,
-        id,
-      );
-      if (!copy) missing.push(item.photoId);
-      else {
-        copied.push(id);
-        prepared.inserts.push({
+  try {
+    for (const [position, item] of items.entries()) {
+      if (item.kind === "upload" && owned.has(item.mediaId)) {
+        prepared.keeps.push({ id: item.mediaId, position });
+      } else if (item.kind === "upload") {
+        const keys = await deps.media.attachUpload(item.mediaId, profileId, review.id);
+        if (!keys) missing.push(item.mediaId);
+        else prepared.attaches.push({ id: item.mediaId, position, keys });
+      } else {
+        const id = deps.newId();
+        const copy = await deps.media.copyFromTrip(
+          profileId,
+          review.tripId,
+          item.photoId,
+          review.id,
           id,
-          reviewId: review.id,
-          uploaderProfileId: profileId,
-          people: item.people satisfies ReviewPeople,
-          mainKey: copy.mainKey,
-          previewKey: copy.previewKey,
-          width: copy.width,
-          height: copy.height,
-          position,
-          createdAt: now,
-        });
+        );
+        if (!copy) missing.push(item.photoId);
+        else {
+          prepared.inserts.push({
+            id,
+            reviewId: review.id,
+            uploaderProfileId: profileId,
+            people: item.people satisfies ReviewPeople,
+            mainKey: copy.mainKey,
+            previewKey: copy.previewKey,
+            width: copy.width,
+            height: copy.height,
+            position,
+            createdAt: now,
+          });
+        }
       }
     }
+  } catch (error) {
+    await discardCopies(deps, prepared);
+    throw error;
   }
   if (missing.length > 0) {
-    await discardCopies(deps, review.id, copied);
+    await discardCopies(deps, prepared);
     throw mediaMissing(missing);
   }
   const kept = new Set(prepared.keeps.map((k) => k.id));
@@ -214,9 +214,17 @@ async function prepareMedia(
   return prepared;
 }
 
-/** Borra los ficheros copiados a la reseña sin que un fallo tape el error original. */
-async function discardCopies(deps: ReviewUseCaseDeps, reviewId: string, mediaIds: string[]) {
-  for (const id of mediaIds) await deps.media.remove(reviewId, id).catch(() => undefined);
+/**
+ * Borra los ficheros que copió este guardado sin que un fallo tape el error original. Solo los
+ * suyos: cada copia tiene claves propias, así que un guardado que pierde la carrera con otro que
+ * adjuntó la misma subida no toca los ficheros del que ganó.
+ */
+async function discardCopies(deps: ReviewUseCaseDeps, prepared: PreparedMedia) {
+  const copies = [
+    ...prepared.inserts.map((m) => ({ mainKey: m.mainKey, previewKey: m.previewKey })),
+    ...prepared.attaches.map((a) => a.keys),
+  ];
+  await deps.media.discard(copies).catch(() => undefined);
 }
 
 /**
@@ -364,7 +372,6 @@ export async function updateReview(
     text: content.text,
     editedAt: deps.now(),
   };
-  const newIds = [...prepared.inserts.map((m) => m.id), ...prepared.attaches.map((a) => a.id)];
   let summary: RatingSummary;
   try {
     summary = await deps.repo.withTransaction(async (tx) => {
@@ -376,7 +383,7 @@ export async function updateReview(
       return summaryOf(await tx.histogram(review.planId));
     });
   } catch (error) {
-    await discardCopies(deps, review.id, newIds);
+    await discardCopies(deps, prepared);
     throw error;
   }
   await settleFiles(deps, profileId, review.id, prepared);
@@ -397,18 +404,21 @@ export async function deleteReview(
   const review = await deps.repo.findById(reviewId);
   if (review?.authorProfileId !== profileId) throw notFound();
   if (review.status !== "visible" && review.deletedByAuthor) return;
-  const summary = await deps.repo.withTransaction(async (tx) => {
+  const outcome = await deps.repo.withTransaction(async (tx) => {
     await tx.lockPlan(review.planId);
-    // Solo se borra entera si sigue visible; si la ocultaron entre medias, se vacía como oculta.
-    if (review.status === "visible" && (await tx.deleteVisible(review.id))) {
-      return summaryOf(await tx.histogram(review.planId));
+    // Se decide con lo que hay ahora, no con lo leído: visible, se borra entera; oculta (también si
+    // la ocultaron entre medias), se vacía con la marca; si ya no está, no queda nada que hacer.
+    if (await tx.deleteVisible(review.id)) {
+      return { kind: "deleted" as const, summary: summaryOf(await tx.histogram(review.planId)) };
     }
+    if ((await tx.findById(review.id))?.status !== "hidden") return { kind: "gone" as const };
     await tx.emptyByAuthor(review.id);
     await tx.deleteMedia((await tx.listMedia([review.id])).map((m) => m.id));
-    return null;
+    return { kind: "emptied" as const };
   });
+  if (outcome.kind === "gone") return;
   await deps.media.deleteForReview(review.id);
-  if (summary) await publishRating(deps, review.planId, summary);
+  if (outcome.kind === "deleted") await publishRating(deps, review.planId, outcome.summary);
 }
 
 /** ¿Puede reseñar el plan quien mira? `trip` solo si puede: el primero que vale. */
@@ -547,7 +557,7 @@ export async function serveReviewMedia(
   const row = await deps.repo.findMedia(mediaId);
   if (row?.reviewId !== reviewId) throw notFound();
   if (!(await deps.plans.of(review.planId))?.visible) throw notFound();
-  const file = await deps.media.serve(reviewId, mediaId, variant);
+  const file = await deps.media.serve(variant === "main" ? row.mainKey : row.previewKey);
   if (!file) throw notFound();
   return file;
 }

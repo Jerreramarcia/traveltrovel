@@ -32,9 +32,13 @@ describe("ReviewMediaStore", () => {
       height: 1536,
     });
     expect(storage.keys().filter((k) => k.startsWith("reviews/"))).toHaveLength(2);
-    const served = await store.serve(REVIEW, MEDIA, "preview");
+    const served = await store.serve(`reviews/${REVIEW}/${MEDIA}/preview.jpg`);
     expect(served?.contentType).toBe("image/jpeg");
-    expect(await store.serve(REVIEW, "80000000-0000-4000-8000-0000000000ff", "main")).toBeNull();
+    expect(await store.serve(`reviews/${REVIEW}/${MEDIA}/otra.jpg`)).toBeNull();
+    // Solo sirve claves de fotos de reseña.
+    const other = storage.keys().find((k) => !k.startsWith("reviews/"));
+    expect(other).toBeDefined();
+    expect(await store.serve(other ?? "")).toBeNull();
   });
 
   it("does not copy a video, a photo of another trip, a private one of someone else or for a non-member", async () => {
@@ -68,12 +72,20 @@ describe("ReviewMediaStore", () => {
       previewKey: `reviews/pending/${ana}/${MEDIA}/preview.jpg`,
     });
     expect(await store.attachUpload(MEDIA, tom, REVIEW)).toBeNull();
-    expect(await store.attachUpload(MEDIA, ana, REVIEW)).toEqual({
-      mainKey: `reviews/${REVIEW}/${MEDIA}/main.jpg`,
-      previewKey: `reviews/${REVIEW}/${MEDIA}/preview.jpg`,
-    });
-    const served = await store.serve(REVIEW, MEDIA, "main");
+    // Cada copia va a su carpeta: dos guardados a la vez con la misma subida no comparten
+    // ficheros, y el que pierde borra solo los suyos.
+    const first = await store.attachUpload(MEDIA, ana, REVIEW);
+    const second = await store.attachUpload(MEDIA, ana, REVIEW);
+    expect(first?.mainKey).toMatch(new RegExp(`^reviews/${REVIEW}/${MEDIA}/[^/]+/main\\.jpg$`));
+    expect(first?.previewKey).toMatch(
+      new RegExp(`^reviews/${REVIEW}/${MEDIA}/[^/]+/preview\\.jpg$`),
+    );
+    expect(second?.mainKey).not.toBe(first?.mainKey);
+    await store.discard([second as NonNullable<typeof second>]);
+    const served = await store.serve(first?.mainKey ?? "");
     expect(await bytesOf(served?.body as ReadableStream)).toEqual(new Uint8Array(image));
+    expect(await store.serve(first?.previewKey ?? "")).not.toBeNull();
+    expect(await store.serve(second?.mainKey ?? "")).toBeNull();
     await store.discardUpload(ana, MEDIA);
     expect(storage.keys().filter((k) => k.startsWith("reviews/pending/"))).toEqual([]);
     await store.remove(REVIEW, MEDIA);
