@@ -37,6 +37,16 @@ describe("suggestSummary", () => {
     );
   });
 
+  it("delante de «i» o «hi» la «y» pasa a «e», salvo delante de «hie»", () => {
+    expect(suggestSummary(named("Gion", "Iglesia"))).toBe("2 paradas en Kioto: Gion e Iglesia.");
+    expect(suggestSummary(named("Santuario Yasaka", "hipódromo"))).toBe(
+      "2 paradas en Kioto: Santuario Yasaka e hipódromo.",
+    );
+    expect(suggestSummary(named("Santuario Yasaka", "Hielo Azul"))).toBe(
+      "2 paradas en Kioto: Santuario Yasaka y Hielo Azul.",
+    );
+  });
+
   it("con muchas nombra tres y cuenta el resto", () => {
     expect(suggestSummary(named("Uno", "Dos", "Tres", "Cuatro", "Cinco"))).toBe(
       "5 paradas en Kioto: Uno, Dos, Tres y 2 más.",

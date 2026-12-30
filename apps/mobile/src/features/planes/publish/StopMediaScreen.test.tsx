@@ -74,6 +74,7 @@ const photo = (n: number) => ({
   height: 3024,
   uploadedBy: { name: "Ana" },
   mine: false,
+  private: false,
   createdAt: "2026-10-14T10:00:00.000Z",
 });
 const video = { ...photo(9), id: VIDEO, memoryId: null, ready: true, durationSeconds: 24 };
@@ -104,12 +105,15 @@ function serve(
   {
     photos = 3,
     videos = [video],
+    secret = [],
     blurredCopies = [],
     extra = {},
     more = {},
   }: {
     photos?: number;
     videos?: (typeof video)[];
+    /** Las fotos de un recuerdo «Solo tú» (por número). */
+    secret?: number[];
     blurredCopies?: NonNullable<Draft["blurredCopies"]>;
     extra?: Parameters<typeof installFakeApi>[0];
     more?: Partial<Draft>;
@@ -131,7 +135,10 @@ function serve(
         stops: [
           {
             stopId: TRIP_STOP,
-            photos: Array.from({ length: photos }, (_, i) => photo(i + 1)),
+            photos: Array.from({ length: photos }, (_, i) => ({
+              ...photo(i + 1),
+              private: secret.includes(i + 1),
+            })),
             videos,
           },
         ],
@@ -659,4 +666,41 @@ describe("Fotos de una parada", () => {
       await screen.findByRole("button", { name: "Sin guardar · Reintentar" }, { timeout: 4000 }),
     ).toBeOnTheScreen();
   }, 10000);
+});
+
+describe("Fotos de una parada · lo que es «Solo tú»", () => {
+  const TITLE = "¿Publicar algo de «Solo tú»?";
+  const secretBox = "Foto 2, Solo tú";
+
+  it("se ve con su candado y «Elegir todas» no lo marca", async () => {
+    serve([], { secret: [2] });
+    await show();
+    expect(await screen.findByRole("checkbox", { name: secretBox })).toBeOnTheScreen();
+    expect(screen.getByText("Solo tú")).toBeOnTheScreen();
+    await press("Elegir todas");
+    expect(checked()).toHaveLength(3);
+    expect(screen.getByRole("checkbox", { name: secretBox, checked: false })).toBeOnTheScreen();
+    expect(screen.queryByText(TITLE)).toBeNull();
+  });
+
+  it("marcarlo a mano pregunta antes y solo entra si se confirma", async () => {
+    serve([], { secret: [2] });
+    await show();
+    await tick(secretBox);
+    expect(screen.getByText(TITLE)).toBeOnTheScreen();
+    expect(screen.getByText(/lo verá cualquiera/)).toBeOnTheScreen();
+    expect(checked()).toHaveLength(0);
+    await press("No marcarlo");
+    expect(screen.queryByText(TITLE)).toBeNull();
+    expect(checked()).toHaveLength(0);
+    await tick(secretBox);
+    await press("Marcarlo");
+    expect(screen.getByRole("checkbox", { name: secretBox, checked: true })).toBeOnTheScreen();
+    // En la fila del orden también se ve que era solo suya.
+    expect(screen.getByRole("button", { name: /Solo tú.*portada|portada.*Solo tú/i })).toBeTruthy();
+    // Desmarcar no pregunta.
+    await tick(secretBox);
+    expect(screen.queryByText(TITLE)).toBeNull();
+    expect(checked()).toHaveLength(0);
+  });
 });

@@ -21,11 +21,13 @@ export function suggestSummary(draft: Draft): string {
   const shown = names.slice(0, NAMED);
   const rest = stops.length - shown.length;
   const last = shown.at(-1) ?? "";
+  // «e» delante de «i» o «hi», no delante de «hie».
+  const and = /^h?[iíIÍ]/i.test(last) && !/^hi[eé]/i.test(last) ? "andE" : "and";
   const list =
     rest > 0
       ? i18n.t("planes.publish.details.suggested.more", { names: shown.join(", "), count: rest })
       : shown.length > 1
-        ? i18n.t("planes.publish.details.suggested.and", {
+        ? i18n.t(`planes.publish.details.suggested.${and}`, {
             names: shown.slice(0, -1).join(", "),
             last,
           })

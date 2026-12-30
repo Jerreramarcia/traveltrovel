@@ -32,7 +32,7 @@ export type StopContext = {
   /** Dónde subir lo de la galería; `null` si la parada ya no está así en el viaje (o no hay viaje). */
   placement: StopPlacement | null;
   /** Fotos y vídeos ya subidos del viaje colocados en esta parada. */
-  candidates: { id: string; kind: "photo" | "video" }[];
+  candidates: { id: string; kind: "photo" | "video"; private: boolean }[];
   /** Cómo se pinta un elegido (o un candidato). */
   media: (source: Item["source"]) => MediaItem;
 };
@@ -213,10 +213,14 @@ function Loaded({
           placement,
           media: mediaOf(draft),
           candidates: [
-            ...(own?.photos ?? []).map((p) => ({ id: p.id, kind: "photo" as const })),
+            ...(own?.photos ?? []).map((p) => ({
+              id: p.id,
+              kind: "photo" as const,
+              private: p.private,
+            })),
             ...(own?.videos ?? [])
               .filter((v) => v.ready)
-              .map((v) => ({ id: v.id, kind: "video" as const })),
+              .map((v) => ({ id: v.id, kind: "video" as const, private: v.private })),
           ],
         };
       })}

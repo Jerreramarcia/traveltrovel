@@ -3,6 +3,7 @@ import {
   Button,
   colors,
   controlHeight,
+  DiscardDialog,
   Icon,
   iconSize,
   radius,
@@ -75,6 +76,8 @@ type Tile = {
   view: MediaItem;
   /** Lo que se está subiendo desde la galería (o acaba de subirse). */
   upload: UploadEntry | undefined;
+  /** De un recuerdo «Solo tú»: lleva candado y no se publica sin decirlo. */
+  private: boolean;
 };
 
 const busy = (tile: Tile) => tile.upload !== undefined && tile.upload.status !== "done";
@@ -121,6 +124,8 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
   const [sending, setSending] = useState(false);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Lo de «Solo tú» que se ha tocado, a la espera de que se confirme.
+  const [secret, setSecret] = useState<Tile | null>(null);
 
   const headers = { Authorization: `Bearer ${session?.accessToken ?? ""}` };
   const keys = [
@@ -158,7 +163,8 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
                   ? { uri: videoPosterUri(tripId ?? "", key), headers }
                   : media(source).source,
           };
-    return { key, source, upload, view: { ...view, id: key } };
+    const isPrivate = candidates.some((one) => one.private && originalOf(draft, one.id) === key);
+    return { key, source, upload, view: { ...view, id: key }, private: isPrivate };
   });
   const tileOf = (key: string) => tiles.find((tile) => tile.key === key);
 
@@ -326,7 +332,8 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
     setTouched(tile.key);
     setMoving(null);
     if (!ordered.includes(tile.key)) {
-      tick([tile]);
+      if (tile.private) setSecret(tile);
+      else tick([tile]);
       return;
     }
     setError(null);
@@ -432,10 +439,13 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
   };
 
   const day = draft.itinerary.find((one) => one.day === context.day);
-  const nameOf = (tile: Tile, number: number) =>
-    t(tile.view.kind === "video" ? "planes.publish.media.video" : "planes.publish.media.photo", {
-      number,
-    });
+  const nameOf = (tile: Tile, number: number) => {
+    const name = t(
+      tile.view.kind === "video" ? "planes.publish.media.video" : "planes.publish.media.photo",
+      { number },
+    );
+    return tile.private ? t("planes.publish.media.secretName", { name }) : name;
+  };
 
   return (
     <>
@@ -491,6 +501,11 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
                   <View pointerEvents="none" style={styles.fill}>
                     <MediaTile item={tile.view} onPress={() => undefined} style={styles.fill} />
                   </View>
+                  {tile.private ? (
+                    <View pointerEvents="none" style={styles.secret}>
+                      <Icon name="lock" size={LOCK_ICON} color={colors.white} />
+                    </View>
+                  ) : null}
                   {index === 0 ? (
                     <View pointerEvents="none" style={styles.cover}>
                       <NativeText style={styles.coverText}>
@@ -524,7 +539,12 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  tick(tiles.filter((tile) => !busy(tile) && !ordered.includes(tile.key)));
+                  // Lo de «Solo tú» solo se marca a mano, confirmándolo.
+                  tick(
+                    tiles.filter(
+                      (tile) => !busy(tile) && !tile.private && !ordered.includes(tile.key),
+                    ),
+                  );
                 }}
                 style={styles.action}
               >
@@ -584,6 +604,12 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
                       <Icon name="check" size={iconSize.action} color={colors.white} />
                     ) : null}
                   </View>
+                  {tile.private ? (
+                    <View style={styles.secret}>
+                      <Icon name="lock" size={LOCK_ICON} color={colors.white} />
+                      <NativeText style={styles.coverText}>{t("medios.album.private")}</NativeText>
+                    </View>
+                  ) : null}
                   {tile.upload?.status === "done" && !savedKeys.includes(tile.key) ? (
                     <View style={styles.unanswered}>
                       <NativeText style={styles.unansweredText}>
@@ -641,6 +667,20 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
           />
         </Modal>
       )}
+      <DiscardDialog
+        visible={secret !== null}
+        title={t("planes.publish.media.secretTitle")}
+        message={t("planes.publish.media.secretBody")}
+        keepLabel={t("planes.publish.media.secretKeep")}
+        discardLabel={t("planes.publish.media.secretConfirm")}
+        onKeep={() => {
+          setSecret(null);
+        }}
+        onDiscard={() => {
+          if (secret !== null) tick([secret]);
+          setSecret(null);
+        }}
+      />
       {dialog}
     </>
   );
@@ -701,6 +741,7 @@ function Uploading({
 const THUMB = 64;
 const CHECK = 24;
 const GAP = spacing.xs;
+const LOCK_ICON = 11;
 
 const styles = StyleSheet.create({
   strip: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
@@ -808,6 +849,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
     overflow: "hidden",
+  },
+  secret: {
+    position: "absolute",
+    left: spacing.xs2,
+    top: spacing.xs2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xxs2,
+    backgroundColor: colors.overlay,
+    borderRadius: radius.chip / 2,
+    paddingHorizontal: spacing.xs2,
+    paddingVertical: spacing.xxs,
   },
   note: { ...typography.caption, color: colors.textSecondary, marginTop: spacing.sm },
 });
