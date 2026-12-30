@@ -16,6 +16,7 @@ import {
   enqueueUploads,
   forgetUploadsMemory,
   listUploads,
+  moveMemoryUploads,
   type NewUpload,
   retryUpload,
   uploadsKey,
@@ -441,5 +442,58 @@ describe("límite de subidas (429)", () => {
       [P2, "done", undefined],
     ]);
     expect(await waitingUntil(ME)).toBeNull();
+  });
+});
+
+describe("un recuerdo que cambia de sitio con fotos en la cola", () => {
+  const to = { dayNumber: 1, stopId: null };
+  const patches = (calls: { key: string; body: unknown }[]) =>
+    calls.filter((call) => call.key.startsWith("PATCH")).map((call) => [call.key, call.body]);
+
+  it("sube con el sitio con el que se encoló y después la mueve", async () => {
+    const calls = installFakeApi({
+      [`POST ${base}/fotos`]: () => reply(201, photoFixture({ id: P1 })),
+      [`PATCH ${base}/fotos/${P1}`]: () => reply(200, photoFixture({ id: P1 })),
+    });
+    await enqueueUploads(ME, [photo(P1, MEMORY)]);
+    await moveMemoryUploads(ME, MEMORY, to);
+    await syncUploads(ME);
+    expect(String(calls.find((call) => call.key === `POST ${base}/fotos`)?.body)).toContain(
+      STOP_FUSHIMI,
+    );
+    expect(patches(calls)).toEqual([[`PATCH ${base}/fotos/${P1}`, to]]);
+    expect((await listUploads(ME))[0]?.status).toBe("done");
+  });
+
+  it("si cambia mientras sube, la mueve al terminar", async () => {
+    const calls = installFakeApi({
+      [`POST ${base}/fotos`]: async () => {
+        await moveMemoryUploads(ME, MEMORY, to);
+        return reply(201, photoFixture({ id: P1 }));
+      },
+      [`PATCH ${base}/fotos/${P1}`]: () => reply(200, photoFixture({ id: P1 })),
+    });
+    await enqueueUploads(ME, [photo(P1, MEMORY)]);
+    await syncUploads(ME);
+    expect(patches(calls)).toEqual([[`PATCH ${base}/fotos/${P1}`, to]]);
+  });
+
+  it("si moverla falla, sigue en la cola y se reintenta", async () => {
+    let broken = true;
+    const calls = installFakeApi({
+      [`POST ${base}/fotos`]: () => reply(201, photoFixture({ id: P1 })),
+      [`PATCH ${base}/fotos/${P1}`]: () =>
+        broken
+          ? reply(500, { error: { code: "INTERNAL_ERROR", message: "" } })
+          : reply(200, photoFixture({ id: P1 })),
+    });
+    await enqueueUploads(ME, [photo(P1, MEMORY)]);
+    await moveMemoryUploads(ME, MEMORY, to);
+    await syncUploads(ME);
+    expect((await listUploads(ME))[0]?.status).toBe("queued");
+    broken = false;
+    await syncUploads(ME);
+    expect(patches(calls)).toHaveLength(2);
+    expect((await listUploads(ME))[0]?.status).toBe("done");
   });
 });

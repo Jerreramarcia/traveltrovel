@@ -1,5 +1,5 @@
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback } from "react";
 import type { ApiResult } from "../../../lib/apiResult";
 import { useSession } from "../../identidad";
 import { unwrapPlan } from "../hooks";
@@ -29,7 +29,7 @@ export type SaveFailure = Extract<ApiResult<Draft>, { ok: false }> & { sent?: Dr
 export type SaveResult = Extract<ApiResult<Draft>, { ok: true }> | SaveFailure;
 
 /** Con estos el servidor no lo va a aceptar tampoco después: no se guarda la copia. */
-const REJECTED = new Set([400, 403, 404, 409, 422]);
+export const REJECTED = new Set([400, 403, 404, 409, 422]);
 
 // El último borrador que el servidor ha confirmado, por plan: la copia del móvil sale de él.
 const confirmed = new WeakMap<QueryClient, Map<string, string>>();
@@ -284,25 +284,4 @@ export function useDraft(planId: string) {
     [queryClient, owner, planId],
   );
   return { query, ...tools, noteBlurredCopy };
-}
-
-/**
- * Al salir de un paso (volver atrás, también con el gesto), guarda lo que se haya cambiado.
- * `pending` devuelve lo que falta por guardar, o `null`.
- */
-export function useSaveOnLeave(
-  pending: () => Partial<DraftUpdate> | null,
-  save: (patch: Partial<DraftUpdate>) => Promise<unknown>,
-) {
-  const latest = useRef({ pending, save });
-  useEffect(() => {
-    latest.current = { pending, save };
-  });
-  useEffect(
-    () => () => {
-      const patch = latest.current.pending();
-      if (patch !== null) void latest.current.save(patch);
-    },
-    [],
-  );
 }

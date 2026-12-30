@@ -44,8 +44,8 @@ export {
 } from "./useTrips";
 export type { Place, Stop, Trip, TripSummary } from "./api";
 export { canEditExpenses, canEditPlan, isOrganizer } from "./roles";
-export { formatDateRange, weekdayShortDate } from "./tripDates";
-export { shortDate } from "./calendar";
+export { dayMonth, formatDateRange, weekdayShortDate } from "./tripDates";
+export { shortDate, todayIso } from "./calendar";
 export { DateField } from "./DateRangeField";
 export { uuidv7 } from "./uuid";
 export { TripBannerProvider, TripScreen, WithTrip } from "./ui";

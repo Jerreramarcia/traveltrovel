@@ -135,6 +135,9 @@ export function registerMedios({
   // El diario del boceto DiarioViaje: un recuerdo tuyo con nota y tres fotos en Gion, el vídeo de
   // Ana y, sueltas, las fotos del segundo día.
   const note = "La sala del fondo, tal como decía Marta.";
+  // Lo cambiado y lo borrado en esta sesión del recuerdo de ejemplo.
+  let memoryChanges: Record<string, unknown> = {};
+  let memoryDeleted = false;
   route("GET /v1/viajes/:tripId/diario", ({ params }) =>
     tripOr404(params["tripId"], (trip) => {
       const gion = KIOTO_DAY1_STOP_IDS[1];
@@ -146,7 +149,7 @@ export function registerMedios({
         .map((photo) => ({ ...photo, mine: true, takenAt: `${day1}T16:02` }));
       const clips = videos.filter((video) => video.tripId === trip.id);
       const entries =
-        mine.length === 0
+        mine.length === 0 || memoryDeleted
           ? []
           : [
               {
@@ -160,6 +163,7 @@ export function registerMedios({
                   author: { name: "Juanma" },
                   mine: true,
                   createdAt: at,
+                  ...memoryChanges,
                 },
                 author: { name: "Juanma" },
                 media: mine.map((photo) => ({ kind: "photo", photo })),
@@ -203,8 +207,28 @@ export function registerMedios({
       });
     }),
   );
+  route("PATCH /v1/viajes/:tripId/recuerdos/:memoryId", ({ params, body }) =>
+    tripOr404(params["tripId"], (trip) => {
+      memoryChanges = { ...memoryChanges, ...body };
+      return reply(200, {
+        id: params["memoryId"],
+        tripId: trip.id,
+        note,
+        dayNumber: 1,
+        stopId: KIOTO_DAY1_STOP_IDS[1],
+        visibility: "group",
+        author: { name: "Juanma" },
+        mine: true,
+        createdAt: now.toISOString(),
+        ...memoryChanges,
+      });
+    }),
+  );
   route("DELETE /v1/viajes/:tripId/recuerdos/:memoryId", ({ params }) =>
-    tripOr404(params["tripId"], () => reply(204)),
+    tripOr404(params["tripId"], () => {
+      memoryDeleted = true;
+      return reply(204);
+    }),
   );
   route("GET /v1/viajes/:tripId/medios-por-parada", ({ params }) =>
     tripOr404(params["tripId"], (trip) => {

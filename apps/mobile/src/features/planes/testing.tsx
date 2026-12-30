@@ -3,6 +3,7 @@ import { render } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import { sessionStore } from "../../lib/session";
 import { sessionFixture } from "../../lib/testing";
+import { ToastProvider } from "../../lib/toast";
 import { SessionProvider } from "../identidad";
 import type { PlanSummary } from "./api";
 
@@ -61,7 +62,9 @@ export async function renderApp(ui: ReactElement, { signedIn = false } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = await render(
     <QueryClientProvider client={client}>
-      <SessionProvider>{ui}</SessionProvider>
+      <SessionProvider>
+        <ToastProvider>{ui}</ToastProvider>
+      </SessionProvider>
     </QueryClientProvider>,
   );
   return { ...view, client };

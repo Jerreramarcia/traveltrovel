@@ -5,7 +5,14 @@ import { i18n } from "../../../lib/i18n";
 import { sessionStore } from "../../../lib/session";
 import { getNetwork } from "../../sinconexion";
 import { putFile } from "../../../lib/uploadFile";
-import { createVideoRecord, uploadDraftPhoto, uploadPhoto, videoFilePath } from "../api";
+import {
+  createVideoRecord,
+  updatePhoto,
+  updateVideo,
+  uploadDraftPhoto,
+  uploadPhoto,
+  videoFilePath,
+} from "../api";
 import { createMemory } from "../memories";
 import { videoUploadTimeoutMs } from "../stopMedia";
 import { photosKey } from "../usePhotos";
@@ -13,9 +20,11 @@ import {
   claimNextUpload,
   failUpload,
   finishUpload,
+  listUploads,
   setUploadProgress,
   setWaitUntil,
   type UploadEntry,
+  type UploadTarget,
   updateUpload,
   waitingUntil,
 } from "./uploadQueue";
@@ -85,9 +94,39 @@ const exists = (uri: string | null) => {
   }
 };
 
-/** Manda una subida a la API y dice qué pasó. */
+/**
+ * Manda una subida y, si su recuerdo cambió de sitio antes o mientras subía, la mueve después. Si
+ * el movimiento no sale, la entrada sigue en la cola y se repite entera.
+ */
 async function send(profileId: string, entry: UploadEntry): Promise<Outcome> {
+  const outcome = await upload(profileId, entry);
   const { target } = entry;
+  if (target.kind !== "tripPhoto" && target.kind !== "tripVideo") return outcome;
+  // Con `from`, un conflicto es que un intento anterior llegó y ya se movió: falta comprobarlo.
+  const stored =
+    outcome.type === "done" ||
+    (entry.from !== undefined &&
+      outcome.type === "failed" &&
+      outcome.error === errorText("idConflict"));
+  if (!stored) return outcome;
+  let at = entry.from ?? { dayNumber: target.dayNumber, stopId: target.stopId };
+  for (;;) {
+    const current = (await listUploads(profileId)).find((item) => item.id === entry.id)?.target;
+    if (current?.kind !== "tripPhoto" && current?.kind !== "tripVideo") return { type: "done" };
+    const to = { dayNumber: current.dayNumber, stopId: current.stopId };
+    if (to.dayNumber === at.dayNumber && to.stopId === at.stopId) return { type: "done" };
+    const update = current.kind === "tripPhoto" ? updatePhoto : updateVideo;
+    const moved = await update(current.tripId, entry.id, to);
+    if (!moved.ok) return classify(moved);
+    at = to;
+  }
+}
+
+/** Sube lo de una entrada a la API y dice qué pasó. */
+async function upload(profileId: string, entry: UploadEntry): Promise<Outcome> {
+  // Se sube con el sitio con el que se encoló (ver `from`).
+  const target =
+    entry.from === undefined ? entry.target : ({ ...entry.target, ...entry.from } as UploadTarget);
   // La cola trabaja con su copia: si falta, la subida no puede hacerse nunca.
   const files = target.kind === "memory" ? [] : [entry.fileUri, entry.thumbUri];
   if (!files.every(exists)) return { type: "failed", error: errorText("missingFile") };

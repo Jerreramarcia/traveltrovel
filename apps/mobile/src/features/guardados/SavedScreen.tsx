@@ -40,7 +40,7 @@ const LABEL: Record<SavedTab, "plans" | "places" | "lists"> = {
 
 /**
  * Guardados (bocetos Guardados, GuardadosLugares y GuardadosListas): tres pestañas, Planes (en
- * cuadrícula, con el corazón que los quita), Lugares y Listas. En Lugares y Listas hay «Volver» a
+ * cuadrícula, con el marcador que los quita), Lugares y Listas. En Lugares y Listas hay «Volver» a
  * Planes, como en los bocetos. Lo guardado se ve sin conexión. Los precios del boceto son de otra
  * fase y no se pintan.
  */

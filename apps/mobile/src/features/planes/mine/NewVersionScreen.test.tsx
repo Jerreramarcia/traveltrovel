@@ -51,12 +51,15 @@ const show = async () => {
 const WARNING = "La versión publicada sigue a la vista hasta que aprobemos la nueva.";
 
 describe("Revisar plan", () => {
-  it("warns that the published version stays and starts a new one from a stop", async () => {
+  it("a stop only informs: «Editar paradas» is what starts the new version", async () => {
     const calls = serve(published({ id: PLAN }));
     await show();
     expect(screen.getByText("Kioto en 3 días · versión 1")).toBeTruthy();
     expect(screen.getByText(WARNING)).toBeTruthy();
-    await press("Café en Baixa, día 1");
+    await fireEvent.press(await screen.findByText("Café en Baixa · día 1"));
+    expect(screen.queryByRole("button", { name: "Café en Baixa, día 1" })).toBeNull();
+    expect(calls.some((call) => call.key.endsWith("/nueva-version"))).toBe(false);
+    await press("Editar paradas");
     expect(calls.map((call) => call.key)).toContain(`POST /v1/mis-planes/${PLAN}/nueva-version`);
     expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/paradas`);
   });

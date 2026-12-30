@@ -10,9 +10,23 @@ import { installFakeApi, reply, sessionFixture } from "../../lib/testing";
 import { AddMemoryScreen } from "./AddMemoryScreen";
 import { LOCATION_TIMEOUT_MS } from "./camera";
 import { pickVideo } from "./pickVideo";
-import { forgetUploadsMemory, listUploads, type UploadTarget } from "./queue/uploadQueue";
+import {
+  enqueueUploads,
+  forgetUploadsMemory,
+  listUploads,
+  type UploadTarget,
+} from "./queue/uploadQueue";
 import { prepareVideoUpload } from "./stopMedia";
-import { renderApp, STOP_GION, STOP_NISHIKI, TRIP_ID, tripFixture } from "./testing";
+import {
+  entryFixture,
+  photoFixture,
+  photoId,
+  renderApp,
+  STOP_GION,
+  STOP_NISHIKI,
+  TRIP_ID,
+  tripFixture,
+} from "./testing";
 import { type PickedPhoto, preparePickedPhoto } from "./upload";
 
 jest.mock("../../lib/api");
@@ -34,6 +48,8 @@ const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGo
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
   useFocusEffect: () => undefined,
+  // La pregunta al salir se prueba con el navegador de verdad en AddMemoryScreen.nav.test.tsx.
+  usePreventRemove: () => () => undefined,
 }));
 
 type FakeKv = { clear(): Promise<void> };
@@ -126,20 +142,92 @@ const save = () => screen.getByRole("button", { name: "Guardar en el diario" });
 
 async function open(travelerCount = 3) {
   await renderApp(<AddMemoryScreen tripId={TRIP_ID} travelerCount={travelerCount} />);
-  await screen.findByRole("button", { name: "Elegir de la galería" });
+  await screen.findByRole("button", { name: "Elegir fotos" });
 }
 
 describe("AddMemoryScreen", () => {
-  it("cannot save without a photo or video", async () => {
+  it("cannot save without a note or a photo, and says why", async () => {
     serve();
     await open();
     expect(save().props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByText("Escribe una nota o añade una foto")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Nota (opcional)"), "Solo texto.");
+    expect(save()).toBeEnabled();
+    expect(screen.queryByText("Escribe una nota o añade una foto")).toBeNull();
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect(await queued()).toMatchObject([{ kind: "memory", input: { note: "Solo texto." } }]);
+  });
+
+  it("a second camera photo adds to the first; each one has its «x»", async () => {
+    serve();
+    permission.mockResolvedValue({ granted: true } as never);
+    camera
+      .mockResolvedValueOnce({ canceled: false, assets: [asset] })
+      .mockResolvedValueOnce({ canceled: false, assets: [{ ...asset, uri: "file:///b.jpg" }] });
+    await open();
+    await fireEvent.press(screen.getByRole("button", { name: "Hacer foto" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Hacer foto" }));
+    expect(await screen.findByRole("button", { name: "Quitar foto 2" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Quitar foto 1" }));
+    expect(screen.getByRole("button", { name: "Quitar foto 1" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Quitar foto 2" })).toBeNull();
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect(prepare.mock.calls.map((call) => call[1].asset.uri)).toEqual(["file:///b.jpg"]);
+  });
+
+  it("a memory takes photos or one video, not both, and says so", async () => {
+    serve();
+    const reason = "Un recuerdo lleva fotos o un vídeo, no los dos";
+    const video = () => screen.getByRole("button", { name: "Vídeo (máx. 30 s)" });
+    const sources = ["Hacer foto", "Elegir fotos"];
+    jest.mocked(pickVideo).mockResolvedValue({
+      uri: "file:///v.mp4",
+      durationSeconds: 8,
+      width: 1280,
+      height: 720,
+      size: 1,
+    });
+    await open();
+    expect(screen.queryByText(reason)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir fotos" }));
+    expect(video()).toBeDisabled();
+    expect(screen.getByText(reason)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Quitar foto 1" }));
+    expect(video()).toBeEnabled();
+    await fireEvent.press(video());
+    for (const name of sources) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    }
+    expect(screen.getByText(reason)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Quitar vídeo" }));
+    for (const name of sources) {
+      expect(screen.getByRole("button", { name })).toBeEnabled();
+    }
+  });
+
+  it("choosing from the gallery adds to what there is, without repeating", async () => {
+    serve();
+    await open();
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir fotos" }));
+    library.mockResolvedValue({
+      canceled: false,
+      assets: [asset, { ...asset, uri: "file:///b.jpg" }],
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Añadir" }));
+    expect(await screen.findByRole("button", { name: "Quitar foto 2" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Quitar foto 3" })).toBeNull();
   });
 
   it("proposes the stop by date and location and queues a shared memory before its photo", async () => {
     serve();
     await open();
-    await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir fotos" }));
     expect(await screen.findByText("Parada detectada")).toBeTruthy();
     expect(screen.getByText("Gion · 16:02")).toBeTruthy();
     expect(
@@ -167,7 +255,7 @@ describe("AddMemoryScreen", () => {
   it("lets you change the stop and keep it private", async () => {
     serve();
     await open();
-    await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir fotos" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Cambiar" }));
     await fireEvent.press(screen.getByRole("radio", { name: "Mercado Nishiki" }));
     await fireEvent.press(screen.getByRole("checkbox", { name: "Compartir con los 3 viajeros" }));
@@ -293,7 +381,7 @@ describe("AddMemoryScreen", () => {
       .mockImplementationOnce(preparedPhoto)
       .mockResolvedValueOnce({ ok: false, status: 413, code: "FILE_TOO_LARGE" });
     await open();
-    await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir fotos" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Guardar en el diario" }));
     expect(await screen.findByText(/Pesa demasiado/)).toBeTruthy();
     expect(await queued()).toEqual([]);
@@ -310,14 +398,23 @@ describe("AddMemoryScreen", () => {
     expect(await screen.findByText("El vídeo dura más de 30 segundos.")).toBeTruthy();
   });
 
-  it("needs connection to save", async () => {
+  it("without network it queues the memory and its photos, leaves and says so", async () => {
     serve();
     await open();
-    await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
     await setNetwork({ online: false });
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir fotos" }));
+    await fireEvent.changeText(screen.getByLabelText("Nota (opcional)"), "Sin cobertura.");
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Se subirá al volver la conexión" }),
+    );
     await waitFor(() => {
-      expect(save().props.accessibilityState).toMatchObject({ disabled: true });
+      expect(mockRouter.back).toHaveBeenCalled();
     });
+    expect(await queued()).toMatchObject([
+      { kind: "memory", input: { note: "Sin cobertura." } },
+      { kind: "tripPhoto" },
+    ]);
+    expect(screen.getByText("Se subirá al volver la conexión")).toBeTruthy();
   });
 });
 
@@ -358,7 +455,7 @@ it("cannot save while it waits for the location, and gives up after a while", as
     .mockResolvedValue({ granted: true } as never);
   jest.mocked(Location.getCurrentPositionAsync).mockReturnValue(new Promise(() => undefined));
   await open();
-  await fireEvent.press(screen.getByRole("button", { name: "Elegir de la galería" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Elegir fotos" }));
   await screen.findByText("Parada detectada");
   jest.useFakeTimers();
   try {
@@ -371,7 +468,8 @@ it("cannot save while it waits for the location, and gives up after a while", as
       await jest.advanceTimersByTimeAsync(LOCATION_TIMEOUT_MS);
     });
     expect(save().props.accessibilityState).toMatchObject({ disabled: false });
-    expect(screen.getByText("Parada")).toBeTruthy();
+    // La primera sigue siendo la de la galería: la parada propuesta no cambia.
+    expect(screen.getByText("Parada detectada")).toBeTruthy();
   } finally {
     jest.useRealTimers();
   }
@@ -408,4 +506,169 @@ it("says «Preparando vídeo…» while the phone re-encodes it", async () => {
     await Promise.resolve();
   });
   expect(screen.getByRole("button", { name: "Vídeo (máx. 30 s)" })).toBeEnabled();
+});
+
+describe("AddMemoryScreen editing a memory", () => {
+  const MEMORY = "0190a000-0000-7000-8000-0000000000e1";
+  const entry = entryFixture({
+    id: MEMORY,
+    mine: true,
+    author: "Juanma",
+    note: "La sala del fondo.",
+    stopId: STOP_GION,
+    media: [{ kind: "photo", photo: photoFixture({ id: photoId(1), mine: true }) }],
+  });
+
+  function serveEdit(entries = [entry]) {
+    return installFakeApi({
+      [`GET ${base}`]: () => reply(200, tripFixture()),
+      [`GET ${base}/diario`]: () => reply(200, { entries, nextCursor: null }),
+      [`PATCH ${base}/recuerdos/${MEMORY}`]: () => reply(200, entry.memory),
+      [`PATCH ${base}/fotos/${photoId(1)}`]: () => reply(200, photoFixture({ id: photoId(1) })),
+    });
+  }
+  const edit = () =>
+    renderApp(<AddMemoryScreen tripId={TRIP_ID} travelerCount={3} memoryId={MEMORY} />);
+  const saveChanges = () => screen.getByRole("button", { name: "Guardar cambios" });
+  const patches = (calls: ReturnType<typeof serveEdit>) =>
+    calls.filter((call) => call.key.startsWith("PATCH"));
+
+  it("preloads it and saves only what changed", async () => {
+    const calls = serveEdit();
+    await edit();
+    expect(await screen.findByDisplayValue("La sala del fondo.")).toBeTruthy();
+    expect(screen.getByText("Gion")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Hacer foto" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Quitar foto 1" })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Nota (opcional)"), "Mejor así.");
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Compartir con los 3 viajeros" }));
+    await fireEvent.press(saveChanges());
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect(patches(calls).map((call) => call.body)).toEqual([
+      { note: "Mejor así.", visibility: "private" },
+    ]);
+  });
+
+  it("changing the stop takes its photos along", async () => {
+    const calls = serveEdit();
+    await edit();
+    await fireEvent.press(await screen.findByRole("button", { name: "Cambiar" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Mercado Nishiki" }));
+    await fireEvent.press(saveChanges());
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect(patches(calls).map((call) => [call.key, call.body])).toEqual([
+      [`PATCH ${base}/recuerdos/${MEMORY}`, { dayNumber: 1, stopId: STOP_NISHIKI }],
+      [`PATCH ${base}/fotos/${photoId(1)}`, { dayNumber: 1, stopId: STOP_NISHIKI }],
+    ]);
+  });
+
+  it("if it cannot be saved it stays, with what was typed", async () => {
+    installFakeApi({
+      [`GET ${base}`]: () => reply(200, tripFixture()),
+      [`GET ${base}/diario`]: () => reply(200, { entries: [entry], nextCursor: null }),
+      [`PATCH ${base}/recuerdos/${MEMORY}`]: () =>
+        reply(500, { error: { code: "INTERNAL_ERROR", message: "" } }),
+    });
+    await edit();
+    await fireEvent.changeText(await screen.findByDisplayValue("La sala del fondo."), "Otra.");
+    await fireEvent.press(saveChanges());
+    expect(await screen.findByText(/No pudimos guardar el recuerdo/)).toBeTruthy();
+    expect(screen.getByDisplayValue("Otra.")).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  /** Una foto del recuerdo que aún no ha subido. */
+  const enqueuePhoto = () =>
+    enqueueUploads(ME, [
+      {
+        target: {
+          kind: "tripPhoto",
+          tripId: TRIP_ID,
+          photoId: photoId(2),
+          dayNumber: 1,
+          stopId: STOP_GION,
+          memoryId: MEMORY,
+          takenAt: null,
+          width: 2048,
+          height: 1536,
+        },
+        file: tempFile("cola.jpg"),
+        thumb: tempFile("cola-m.jpg"),
+      },
+    ]);
+
+  it("changing the stop also changes what is still queued", async () => {
+    serveEdit();
+    await enqueuePhoto();
+    await edit();
+    await fireEvent.press(await screen.findByRole("button", { name: "Cambiar" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Mercado Nishiki" }));
+    await fireEvent.press(saveChanges());
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect((await queued())[0]).toMatchObject({ stopId: STOP_NISHIKI });
+  });
+
+  it("a memory with only queued photos can still be made private", async () => {
+    const calls = serveEdit([
+      { ...entry, memory: entry.memory && { ...entry.memory, note: null }, media: [] },
+    ]);
+    await enqueuePhoto();
+    await edit();
+    await fireEvent.press(
+      await screen.findByRole("checkbox", { name: "Compartir con los 3 viajeros" }),
+    );
+    expect(saveChanges()).toBeEnabled();
+    await fireEvent.press(saveChanges());
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect(patches(calls).map((call) => call.body)).toEqual([{ visibility: "private" }]);
+  });
+
+  it("if the photos cannot be moved, says the rest is saved and retries only the move", async () => {
+    let broken = true;
+    const calls = installFakeApi({
+      [`GET ${base}`]: () => reply(200, tripFixture()),
+      [`GET ${base}/diario`]: () => reply(200, { entries: [entry], nextCursor: null }),
+      [`PATCH ${base}/recuerdos/${MEMORY}`]: () => reply(200, entry.memory),
+      [`PATCH ${base}/fotos/${photoId(1)}`]: () =>
+        broken
+          ? reply(500, { error: { code: "INTERNAL_ERROR", message: "" } })
+          : reply(200, photoFixture({ id: photoId(1) })),
+    });
+    await edit();
+    await fireEvent.press(await screen.findByRole("button", { name: "Cambiar" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Mercado Nishiki" }));
+    const reads = () => calls.filter((call) => call.key === `GET ${base}/diario`).length;
+    const before = reads();
+    await fireEvent.press(saveChanges());
+    expect(
+      await screen.findByText(/El recuerdo se ha guardado, pero las fotos no se han movido/),
+    ).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    // El diario se vuelve a pedir: el recuerdo ya está en su parada nueva.
+    expect(reads()).toBeGreaterThan(before);
+    broken = false;
+    await fireEvent.press(saveChanges());
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect(patches(calls).map((call) => call.key)).toEqual([
+      `PATCH ${base}/recuerdos/${MEMORY}`,
+      `PATCH ${base}/fotos/${photoId(1)}`,
+      `PATCH ${base}/fotos/${photoId(1)}`,
+    ]);
+  });
+
+  it("says so if the memory is gone", async () => {
+    serveEdit([]);
+    await edit();
+    expect(await screen.findByText("Este recuerdo ya no está.")).toBeTruthy();
+  });
 });

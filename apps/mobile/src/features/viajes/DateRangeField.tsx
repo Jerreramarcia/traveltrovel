@@ -6,6 +6,7 @@ import {
   controlHeight,
   Icon,
   iconSize,
+  opacity,
   radius,
   spacing,
   typography,
@@ -117,11 +118,14 @@ export function DateField({
   label,
   value,
   onChange,
+  min,
 }: {
   label: string;
   /** `YYYY-MM-DD` o vacío. */
   value: string;
   onChange: (value: string) => void;
+  /** El primer día que se puede elegir. */
+  min?: string;
 }) {
   const { t } = useTranslation();
   const chosen = isIsoDate(value);
@@ -140,6 +144,7 @@ export function DateField({
         start={chosen ? value : ""}
         end={chosen ? value : ""}
         single
+        {...(min === undefined ? {} : { min })}
         view={view}
         setView={setView}
         onPick={onChange}
@@ -153,6 +158,7 @@ function MonthCalendar({
   start,
   end,
   single = false,
+  min,
   view,
   setView,
   onPick,
@@ -161,6 +167,8 @@ function MonthCalendar({
   end: string;
   /** Un solo día: el lector no dice «ida» ni «vuelta». */
   single?: boolean;
+  /** Los días anteriores salen apagados. */
+  min?: string;
   view: MonthView;
   setView: (view: MonthView) => void;
   onPick: (iso: string) => void;
@@ -220,12 +228,14 @@ function MonthCalendar({
             const lone = isStart && (!hasEnd || start === end);
             const leftRound = lone || isStart || column === 0;
             const rightRound = lone || isEnd || column === 6 || (isStart && !hasEnd);
+            const tooEarly = min !== undefined && iso < min;
             return (
               <Pressable
                 key={column}
                 accessibilityRole="button"
                 accessibilityLabel={[longDate(iso), ...state].join(", ")}
-                accessibilityState={{ selected: marked }}
+                accessibilityState={{ selected: marked, disabled: tooEarly }}
+                disabled={tooEarly}
                 onPress={() => {
                   onPick(iso);
                 }}
@@ -243,6 +253,7 @@ function MonthCalendar({
                     styles.day,
                     marked && styles.dayMarked,
                     (isStart || isEnd) && styles.dayEdge,
+                    tooEarly && styles.dayDisabled,
                   ]}
                 >
                   {String(Number(iso.slice(8)))}
@@ -354,6 +365,7 @@ export const styles = StyleSheet.create({
   day: { ...typography.bodyText, color: colors.text },
   dayMarked: { ...typography.rowTitle, color: colors.accent },
   dayEdge: { color: colors.white },
+  dayDisabled: { opacity: opacity.disabled },
   nights: {
     flexDirection: "row",
     alignItems: "center",

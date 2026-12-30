@@ -42,7 +42,6 @@ export {
 } from "./stopMedia";
 export { type PlanStopMedia, type TripMediaItem, useTripStopMedia } from "./tripMedia";
 export { AddMemoryScreen } from "./AddMemoryScreen";
-export { DiaryRow } from "./DiaryRow";
 export { DiaryScreen } from "./DiaryScreen";
 export { uploadDraftPhoto, type DraftPhotoInput } from "./api";
 export { type MemoryInput } from "./memories";

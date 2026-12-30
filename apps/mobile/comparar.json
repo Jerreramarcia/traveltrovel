@@ -210,9 +210,9 @@
     "sesion": true
   },
   {
-    "id": "usar-plan",
-    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/usar",
-    "boceto": "AdaptarPlanGratis.dc.html",
+    "id": "UsarPlan",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000002/usar",
+    "boceto": "UsarPlan.dc.html",
     "sesion": true
   },
   {
@@ -570,6 +570,12 @@
     "sesion": false
   },
   {
+    "id": "PlanUsar",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001",
+    "boceto": "PlanUsar.dc.html",
+    "sesion": true
+  },
+  {
     "id": "plan-gratis",
     "ruta": "/planes/f6a00000-0000-4000-8000-000000000001",
     "boceto": "PlanGratis.dc.html",
@@ -672,9 +678,9 @@
     "sesion": true
   },
   {
-    "id": "corregir-plan",
+    "id": "CorregirUnico",
     "ruta": "/mis-planes/f6e00000-0000-4000-8000-000000000002/corregir",
-    "boceto": "CorregirPlan.dc.html",
+    "boceto": "CorregirUnico.dc.html",
     "sesion": true
   },
   {
@@ -696,9 +702,15 @@
     "sesion": true
   },
   {
-    "id": "anadir-recuerdo",
+    "id": "RecuerdoMenu",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario?menu=f5000000-0000-4000-8000-000000000001",
+    "boceto": "RecuerdoMenu.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "RecuerdoMenuB",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario/nuevo",
-    "boceto": "AnadirRecuerdo.dc.html",
+    "boceto": "RecuerdoMenuB.dc.html",
     "sesion": true
   }
 ]

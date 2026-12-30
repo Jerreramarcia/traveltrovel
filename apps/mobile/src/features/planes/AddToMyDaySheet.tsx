@@ -1,15 +1,18 @@
 import { addDays } from "@app/shared";
 import { Button, CircleIconButton, colors, radius, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
+import { useToast } from "../../lib/toast";
 import { useGoBack } from "../../navigation/useGoBack";
 import { FieldError } from "../../ui";
+import { useSession } from "../identidad";
 import { NeedsNetwork, useIsOnline } from "../sinconexion";
 import { shortDate } from "../viajes";
 import { addStopToDay, type PlanDetail, type PlanStop, type UseOption } from "./api";
 import { useUseOptions } from "./hooks";
+import { type LastTarget, readLastTarget, saveLastTarget } from "./lastTarget";
 import { FilterChip } from "./parts";
 import { findPlanStop } from "./planMedia";
 import { isGone, TripOption, tripTitle, useSendToTrip, useTripDates } from "./TripChoice";
@@ -17,7 +20,8 @@ import { WithPlan } from "./WithPlan";
 
 /**
  * «Añadir a mi día» desde la tarjeta de una parada de un plan: hoja con el viaje y el día al final
- * del cual se copia la parada. No cuenta como usar el plan. Es su propia ruta (`a-mi-dia`), modal
+ * del cual se copia la parada; propone los últimos elegidos. Al añadirla se cierra, sin salir del
+ * plan, y el aviso lleva al día del viaje. No cuenta como usar el plan. Es su propia ruta (`a-mi-dia`), modal
  * transparente sobre la tarjeta. Necesita conexión.
  */
 export function AddToMyDaySheet({ planId, stopId }: { planId: string; stopId: string }) {
@@ -29,6 +33,13 @@ function Sheet({ plan, stopId }: { plan: PlanDetail; stopId: string }) {
   const goBack = useGoBack(`/planes/${plan.id}/parada/${stopId}`);
   const online = useIsOnline();
   const query = useUseOptions(plan.id);
+  const profileId = useSession().session?.user.id ?? "";
+  // `undefined` mientras se lee del móvil.
+  const [last, setLast] = useState<LastTarget | null>();
+  useEffect(() => {
+    if (profileId === "") return;
+    void readLastTarget(profileId).then(setLast);
+  }, [profileId]);
   // Mientras se envía, tocar fuera de la hoja no la cierra.
   const busy = useRef(false);
   const stop = findPlanStop(plan, stopId)?.stop;
@@ -59,8 +70,11 @@ function Sheet({ plan, stopId }: { plan: PlanDetail; stopId: string }) {
         </View>
         {stop === undefined ? (
           <NativeText style={styles.message}>{t("planes.stop.notFoundBody")}</NativeText>
-        ) : query.data !== undefined ? (
+        ) : query.data !== undefined && last !== undefined ? (
           <Choose
+            profileId={profileId}
+            last={last}
+            close={goBack}
             plan={plan}
             stop={stop}
             trips={query.data.trips}
@@ -86,12 +100,18 @@ function Sheet({ plan, stopId }: { plan: PlanDetail; stopId: string }) {
 }
 
 function Choose({
+  profileId,
+  last,
+  close,
   plan,
   stop,
   trips,
   busy,
   refresh,
 }: {
+  profileId: string;
+  last: LastTarget | null;
+  close: () => void;
   plan: PlanDetail;
   stop: PlanStop;
   trips: UseOption[];
@@ -103,16 +123,38 @@ function Choose({
   const online = useIsOnline();
   const datesOf = useTripDates();
   const [picked, setPicked] = useState<string | null>(null);
-  const [pickedDay, setPickedDay] = useState(1);
+  const toast = useToast();
+  const [pickedDay, setPickedDay] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const suggested = trips.find((one) => !one.destinationMismatch) ?? trips[0];
+  // El último viaje, salvo que sea de otro destino y haya uno que sí encaje.
+  const previous = trips.find((one) => one.tripId === last?.tripId);
+  const matching = trips.find((one) => !one.destinationMismatch);
+  const suggested =
+    previous !== undefined && (!previous.destinationMismatch || matching === undefined)
+      ? previous
+      : (matching ?? trips[0]);
   const trip = trips.find((one) => one.tripId === picked) ?? suggested;
-  const dayNumber = trip === undefined ? 1 : Math.min(pickedDay, trip.days);
+  const lastDay = trip !== undefined && trip.tripId === last?.tripId ? last.dayNumber : 1;
+  const dayNumber = trip === undefined ? 1 : Math.min(pickedDay ?? lastDay, trip.days);
   const { sending, run } = useSendToTrip(
     async () => {
       busy.current = true;
-      return await addStopToDay(plan.id, stop.id, { tripId: trip?.tripId ?? "", dayNumber });
+      const target = { tripId: trip?.tripId ?? "", dayNumber };
+      const result = await addStopToDay(plan.id, stop.id, target);
+      if (result.ok) {
+        void saveLastTarget(profileId, target);
+        toast.show({
+          message: t("planes.addToDay.added", { day: target.dayNumber }),
+          action: {
+            label: t("planes.addToDay.view"),
+            onPress: () => {
+              router.push(`/viajes/${target.tripId}?dia=${String(target.dayNumber)}`);
+            },
+          },
+        });
+      }
+      return result;
     },
     ({ status }) => {
       busy.current = false;
@@ -123,6 +165,8 @@ function Choose({
         setError(t("planes.addToDay.error"));
       }
     },
+    undefined,
+    close,
   );
 
   if (trip === undefined) {
@@ -188,7 +232,7 @@ function Choose({
         {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
         onPress={() => {
           setError(null);
-          void run(() => trip.tripId);
+          void run();
         }}
       />
       <NeedsNetwork />

@@ -44,7 +44,7 @@ const PRICES = ["gratis", "€", "€€", "€€€"] as const;
 type Price = (typeof PRICES)[number];
 
 /** Un día que se queda sin paradas sobra (no se pueden añadir): se quita y se renumera. */
-const withoutEmptyDays = (days: DraftDay[]): DraftDay[] =>
+export const withoutEmptyDays = (days: DraftDay[]): DraftDay[] =>
   days
     .filter((day) => day.stops.length > 0)
     .map((day, index) => ({

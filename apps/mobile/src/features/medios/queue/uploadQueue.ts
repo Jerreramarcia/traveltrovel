@@ -48,10 +48,18 @@ export type UploadTarget =
       blurredFrom?: string;
     };
 
+/** Día y parada de un medio. */
+export type UploadPlacement = { dayNumber: number | null; stopId: string | null };
+
 export type UploadEntry = {
   /** = photoId | videoId | mediaId | memoryId, elegido por el móvil (UUID v7). */
   id: string;
   target: UploadTarget;
+  /**
+   * El sitio con el que se encoló, si su recuerdo cambió de sitio después. Se sube con él (repetir
+   * una subida tiene que ser idéntico o el servidor la rechaza) y luego se mueve al de `target`.
+   */
+  from?: UploadPlacement;
   /** Copia en `uploads/<profileId>/`; null en "memory" (y al terminar, ya borrada). */
   fileUri: string | null;
   /** Miniatura de la foto o portada del vídeo, también copiada. */
@@ -475,6 +483,37 @@ export async function retryUpload(profileId: string, id: string): Promise<void> 
     };
   });
   enqueued(profileId);
+}
+
+/**
+ * El recuerdo ha cambiado de sitio: lo suyo que aún no ha subido va al nuevo. Devuelve lo que ya
+ * se subió, que hay que mover en el servidor.
+ */
+export async function moveMemoryUploads(
+  profileId: string,
+  memoryId: string,
+  to: UploadPlacement,
+): Promise<{ kind: "photo" | "video"; id: string }[]> {
+  const done: { kind: "photo" | "video"; id: string }[] = [];
+  await edit(profileId, (stored) => {
+    const entries = stored.entries.map((entry) => {
+      const { target } = entry;
+      if (target.kind !== "tripPhoto" && target.kind !== "tripVideo") return entry;
+      if (target.memoryId !== memoryId) return entry;
+      if (entry.status === "done") {
+        done.push({ kind: target.kind === "tripPhoto" ? "photo" : "video", id: entry.id });
+        return entry;
+      }
+      return {
+        ...entry,
+        from: entry.from ?? { dayNumber: target.dayNumber, stopId: target.stopId },
+        target: { ...target, dayNumber: to.dayNumber, stopId: to.stopId },
+      };
+    });
+    const changed = entries.some((entry, index) => entry !== stored.entries[index]);
+    return changed ? { ...stored, entries } : null;
+  });
+  return done;
 }
 
 /** Quita las entradas que cumplen `match` y borra sus copias. */

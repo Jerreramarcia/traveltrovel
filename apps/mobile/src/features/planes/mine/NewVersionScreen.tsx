@@ -1,7 +1,7 @@
 import { Button, colors, Icon, iconSize, radius, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import { StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../../navigation/useGoBack";
 import { AuthScreen, TextAction } from "../../../ui";
 import { NeedsNetwork, OfflineBanner, useIsOnline } from "../../sinconexion";
@@ -96,31 +96,30 @@ export function NewVersionScreen({ plan }: { plan: MyPlan }) {
           <NativeText accessibilityRole="header" style={styles.heading}>
             {t("planes.mine.version.stops")}
           </NativeText>
+          {editable ? (
+            <Button
+              variant="secondary"
+              label={t("planes.mine.version.editStops")}
+              disabled={!online || actions.busy}
+              onPress={() => void edit("paradas")}
+            />
+          ) : null}
           {detail.data === undefined ? (
             <NativeText style={styles.body}>
               {t(detail.isError ? "planes.mine.version.stopsError" : "planes.mine.version.loading")}
             </NativeText>
           ) : (
             detail.data.itinerary.flatMap((day) =>
-              day.stops.map((stop) => {
-                const name = t("planes.mine.version.stop", { name: stop.name, day: day.day });
-                return (
-                  <Pressable
-                    key={stop.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${stop.name}, ${t("planes.publish.stops.day", { day: day.day }).toLowerCase()}`}
-                    accessibilityState={{ disabled: !editable || !online || actions.busy }}
-                    disabled={!editable || !online || actions.busy}
-                    onPress={() => void edit("paradas")}
-                    style={styles.row}
-                  >
-                    <View style={styles.pin}>
-                      <Icon name="map-pin" size={iconSize.back} color={colors.accent} />
-                    </View>
-                    <NativeText style={styles.name}>{name}</NativeText>
-                  </Pressable>
-                );
-              }),
+              day.stops.map((stop) => (
+                <View key={stop.id} style={styles.row}>
+                  <View style={styles.pin}>
+                    <Icon name="map-pin" size={iconSize.back} color={colors.accent} />
+                  </View>
+                  <NativeText style={styles.name}>
+                    {t("planes.mine.version.stop", { name: stop.name, day: day.day })}
+                  </NativeText>
+                </View>
+              )),
             )
           )}
         </>

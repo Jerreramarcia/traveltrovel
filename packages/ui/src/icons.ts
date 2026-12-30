@@ -51,6 +51,10 @@ export const icons = {
   // Vuelo y alojamiento de la Cartera (boceto 7).
   plane: [{ type: "path", d: "M3 13l18-8-7 15-2-6z" }],
   bed: [{ type: "path", d: "M3 18V8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-8v5" }],
+  info: [
+    { type: "circle", cx: 12, cy: 12, r: 9 },
+    { type: "path", d: "M12 11v6M12 7.5v.5" },
+  ],
   "alert-triangle": [
     { type: "path", d: "M12 4l9 16H3z" },
     { type: "path", d: "M12 10v4M12 17.5v.01" },
@@ -179,6 +183,12 @@ export const icons = {
     { type: "path", d: "M9 9h5M9 13h5" },
   ],
   close: [{ type: "path", d: "M6 6l12 12M18 6L6 18" }],
+  // Los tres puntos del menú de un recuerdo (boceto RecuerdoMenu).
+  more: [
+    { type: "circle", cx: 5, cy: 12, r: 1 },
+    { type: "circle", cx: 12, cy: 12, r: 1 },
+    { type: "circle", cx: 19, cy: 12, r: 1 },
+  ],
   // «Ampliar» del visor y «Mover» de las fotos y vídeos (bocetos VisorAcciones y FotosDia).
   "zoom-in": [
     { type: "circle", cx: 11, cy: 11, r: 6.5 },

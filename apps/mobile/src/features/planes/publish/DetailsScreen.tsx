@@ -56,18 +56,21 @@ const cleaned = (details: DraftDetails): DraftDetails => ({
 /**
  * «Publicar 2», «Detalles» (boceto Publicar2Gratis, con el aviso de Publicar2): los textos del
  * plan. El precio es «Gratis»; los de pago y «Plan probado» son de otras fases. `missing` son los campos que al
- * enviar faltaban (`summary,tips`…).
+ * enviar faltaban (`summary,tips`…). Con `fixing` se ha abierto desde «Corregir»: se guarda y se
+ * vuelve allí, sin mover el paso.
  */
 export function DetailsScreen({
   planId,
   missing,
+  fixing = false,
 }: {
   planId: string;
   missing?: string | undefined;
+  fixing?: boolean;
 }) {
   return (
     <WithDraft planId={planId}>
-      {(draft, tools) => <Details draft={draft} tools={tools} missing={missing} />}
+      {(draft, tools) => <Details draft={draft} tools={tools} missing={missing} fixing={fixing} />}
     </WithDraft>
   );
 }
@@ -76,14 +79,16 @@ function Details({
   draft,
   tools,
   missing,
+  fixing,
 }: {
   draft: Draft;
   tools: DraftTools;
   missing: string | undefined;
+  fixing: boolean;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const goBack = useGoBack("/publicar");
+  const goBack = useGoBack(fixing ? `/mis-planes/${draft.planId}/corregir` : "/publicar");
   const online = useIsOnline();
   const budget = useDraftBudget(draft.planId);
   const [details, setDetails] = useState(() => padded(draft.details));
@@ -118,10 +123,14 @@ function Details({
   const next = async () => {
     setSending(true);
     setError(null);
-    const result = await tools.save({ step: 3, details: cleaned(details) });
+    const result = await tools.save({
+      ...(fixing ? {} : { step: 3 }),
+      details: cleaned(details),
+    });
     setSending(false);
-    if (result.ok) router.push(`/publicar/${draft.planId}/paradas`);
-    else setError(t(saveErrorKey(result.status)));
+    if (!result.ok) setError(t(saveErrorKey(result.status)));
+    else if (fixing) goBack();
+    else router.push(`/publicar/${draft.planId}/paradas`);
   };
 
   const stops = draft.itinerary.reduce((sum, day) => sum + day.stops.length, 0);
@@ -137,7 +146,7 @@ function Details({
 
   return (
     <AuthScreen
-      label={t("planes.publish.details.step")}
+      label={t(fixing ? "planes.mine.fix.label" : "planes.publish.details.step")}
       title={t("planes.publish.details.title")}
       titleSize="largeTitle"
       subtitle={t("planes.publish.details.subtitle")}
@@ -146,7 +155,7 @@ function Details({
       scrollRef={scroll}
       notice={
         <>
-          <StepProgress step={2} />
+          {fixing ? null : <StepProgress step={2} />}
           <SaveStatus autosave={autosave} />
         </>
       }
@@ -160,8 +169,9 @@ function Details({
             }}
           />
           <Button
-            label={t("planes.publish.continue")}
-            disabled={!online || sending || lacking.length > 0}
+            label={t(fixing ? "planes.mine.fix.saveDetails" : "planes.publish.continue")}
+            // Al corregir se guarda un campo: lo que falte de otros lo dice «Corregir».
+            disabled={!online || sending || (!fixing && lacking.length > 0)}
             onPress={() => void next()}
           />
           <NeedsNetwork />
