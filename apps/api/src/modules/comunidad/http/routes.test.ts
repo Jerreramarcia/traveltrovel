@@ -76,6 +76,15 @@ describe("comunidad routes", () => {
     }
   });
 
+  it("editing has the same per-profile limit as creating: the 6th in a minute is a 429", async () => {
+    const { call, ana } = await setup();
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      statuses.push((await call("PATCH", `/v1/resenas/${REVIEW}`, ana.token, content)).status);
+    }
+    expect(statuses).toEqual([404, 404, 404, 404, 404, 429]);
+  });
+
   it("hides and unhides creators with a session; hiding myself is a 400", async () => {
     const { call, ana, person } = await setup();
     const zoe = await person("zoe@example.test", "Zoe");

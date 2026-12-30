@@ -86,7 +86,7 @@ export function describeReviewRepositoryContract(name: string, make: () => Promi
       expect(results.filter(Boolean)).toHaveLength(1);
     });
 
-    it("updates the editable fields and deletes a review with its media rows", async () => {
+    it("update writes every field as given, the status too (moderation)", async () => {
       const r = await repo();
       const one = review();
       await r.insert(one);
@@ -101,11 +101,6 @@ export function describeReviewRepositoryContract(name: string, make: () => Promi
       };
       await r.update(edited);
       expect(await r.findById(one.id)).toEqual(edited);
-      const photo = media({ reviewId: one.id });
-      await r.insertMedia([photo]);
-      await r.delete(one.id);
-      expect(await r.findById(one.id)).toBeNull();
-      expect(await r.findMedia(photo.id)).toBeNull();
     });
 
     it("lists visible reviews newest first, by id on ties, with a cursor, photos and hidden authors", async () => {
@@ -136,19 +131,80 @@ export function describeReviewRepositoryContract(name: string, make: () => Promi
       ).toEqual([c, a]);
     });
 
-    it("counts the visible stars and the reviews someone created since a date", async () => {
+    it("counts the visible stars", async () => {
       const r = await repo();
       const planId = nextId();
-      const author = nextId();
-      await r.insert(review({ planId, stars: 5, authorProfileId: author, createdAt: at(1) }));
+      await r.insert(review({ planId, stars: 5, createdAt: at(1) }));
       await r.insert(review({ planId, stars: 5, createdAt: at(2) }));
       await r.insert(review({ planId, stars: 3, createdAt: at(3) }));
       await r.insert(review({ planId, stars: 1, status: "hidden", createdAt: at(4) }));
-      await r.insert(review({ stars: 2, authorProfileId: author, createdAt: at(10) }));
       expect(await r.histogram(planId)).toEqual({ 1: 0, 2: 0, 3: 1, 4: 0, 5: 2 });
       expect(await r.histogram(nextId())).toEqual({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 });
-      expect(await r.countCreatedSince(author, at(0))).toBe(2);
-      expect(await r.countCreatedSince(author, at(5))).toBe(1);
+    });
+
+    it("logs every creation, even of reviews that were deleted later", async () => {
+      const r = await repo();
+      const author = nextId();
+      const planId = nextId();
+      const first = review({ planId, authorProfileId: author, createdAt: at(1) });
+      await r.insert(first);
+      await r.logCreation(author, planId, at(1));
+      await r.deleteVisible(first.id);
+      await r.logCreation(author, planId, at(10));
+      await r.logCreation(author, nextId(), at(20));
+      expect(await r.countCreationsSince(author, at(0))).toBe(3);
+      expect(await r.countCreationsSince(author, at(5))).toBe(2);
+      expect(await r.countCreationsSince(nextId(), at(0))).toBe(0);
+      expect(await r.hasCreated(author, planId)).toBe(true);
+      expect(await r.hasCreated(author, nextId())).toBe(false);
+      expect(await r.hasCreated(nextId(), planId)).toBe(false);
+    });
+
+    it("editing only touches a visible review: one hidden in between stays hidden", async () => {
+      const r = await repo();
+      const one = review();
+      await r.insert(one);
+      const changes = { stars: 1, tags: [], text: "Otra", editedAt: at(9) };
+      expect(await r.editVisible(one.id, changes)).toBe(true);
+      expect(await r.findById(one.id)).toEqual({ ...one, ...changes });
+      // La moderación la oculta entre la lectura y la escritura de quien la edita.
+      await r.update({ ...one, ...changes, status: "hidden" });
+      expect(await r.editVisible(one.id, { ...changes, stars: 5 })).toBe(false);
+      expect(await r.findById(one.id)).toMatchObject({ status: "hidden", stars: 1 });
+      expect(await r.editVisible(nextId(), changes)).toBe(false);
+    });
+
+    it("deleting only removes a visible review; a hidden one is emptied by its author and stays", async () => {
+      const r = await repo();
+      const kept = review();
+      await r.insert(kept);
+      const photo = media({ reviewId: kept.id });
+      await r.insertMedia([photo]);
+      expect(await r.deleteVisible(kept.id)).toBe(true);
+      expect(await r.findById(kept.id)).toBeNull();
+      expect(await r.findMedia(photo.id)).toBeNull();
+      expect(await r.deleteVisible(kept.id)).toBe(false);
+      const hidden = review({ status: "hidden" });
+      await r.insert(hidden);
+      expect(await r.deleteVisible(hidden.id)).toBe(false);
+      await r.emptyByAuthor(hidden.id);
+      expect(await r.findById(hidden.id)).toEqual({
+        ...hidden,
+        tags: [],
+        text: null,
+        deletedByAuthor: true,
+      });
+    });
+
+    it("lockPlan can be taken inside a transaction", async () => {
+      const r = await repo();
+      const planId = nextId();
+      await r.withTransaction(async (tx) => {
+        await tx.lockPlan(planId);
+        await tx.lockPlan(planId);
+        await tx.insert(review({ planId }));
+      });
+      expect((await r.histogram(planId))[4]).toBe(1);
     });
 
     it("keeps pending uploads, attaches, places and deletes media", async () => {
@@ -166,7 +222,9 @@ export function describeReviewRepositoryContract(name: string, make: () => Promi
         mainKey: `reviews/${one.id}/${fresh.id}/main.jpg`,
         previewKey: `reviews/${one.id}/${fresh.id}/preview.jpg`,
       };
-      await r.attachMedia(fresh.id, one.id, 1, keys);
+      expect(await r.attachMedia(fresh.id, one.id, 1, keys)).toBe(true);
+      // Ya adjuntada (otra petición se la llevó): no se mueve.
+      expect(await r.attachMedia(fresh.id, review().id, 0, keys)).toBe(false);
       const copied = media({ reviewId: one.id, position: 0 });
       await r.insertMedia([copied]);
       expect(await r.listMedia([one.id])).toEqual([

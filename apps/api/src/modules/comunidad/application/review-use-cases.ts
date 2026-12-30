@@ -219,12 +219,19 @@ async function discardCopies(deps: ReviewUseCaseDeps, reviewId: string, mediaIds
   for (const id of mediaIds) await deps.media.remove(reviewId, id).catch(() => undefined);
 }
 
-/** Aplica las fotos preparadas dentro de la transacción. */
+/**
+ * Aplica las fotos preparadas dentro de la transacción. Una subida que ya no está pendiente (otra
+ * petición se la llevó después de `prepareMedia`) es REVIEW_MEDIA_MISSING y deshace todo.
+ */
 async function writeMedia(repo: ReviewRepository, reviewId: string, prepared: PreparedMedia) {
   await repo.deleteMedia(prepared.drops.map((m) => m.id));
   await repo.placeMedia(prepared.keeps);
   if (prepared.inserts.length > 0) await repo.insertMedia(prepared.inserts);
-  for (const a of prepared.attaches) await repo.attachMedia(a.id, reviewId, a.position, a.keys);
+  const taken: string[] = [];
+  for (const a of prepared.attaches) {
+    if (!(await repo.attachMedia(a.id, reviewId, a.position, a.keys))) taken.push(a.id);
+  }
+  if (taken.length > 0) throw mediaMissing(taken);
 }
 
 /** Después de confirmar: fuera los ficheros pendientes adjuntados y los de las fotos quitadas. */
@@ -268,7 +275,7 @@ export async function createReview(
   if (await deps.repo.findByAuthor(planId, profileId)) throw alreadyReviewed();
   const now = deps.now();
   const since = new Date(now.getTime() - DAY_MS);
-  if ((await deps.repo.countCreatedSince(profileId, since)) >= REVIEWS_PER_DAY) {
+  if ((await deps.repo.countCreationsSince(profileId, since)) >= REVIEWS_PER_DAY) {
     throw new DomainError("RATE_LIMITED", "Demasiadas reseñas hoy", 429);
   }
   const trips = await deps.eligibility.tripsFor(profileId, planId);
@@ -296,28 +303,35 @@ export async function createReview(
     editedAt: null,
   };
   const prepared = await prepareMedia(deps, profileId, review, content.media, []);
-  let summary: RatingSummary;
+  let result: { summary: RatingSummary; firstTime: boolean };
   try {
-    summary = await deps.repo.withTransaction(async (tx) => {
+    result = await deps.repo.withTransaction(async (tx) => {
+      // Con el plan reservado, la nota que se recalcula ve las reseñas de otros que acaban de entrar.
+      await tx.lockPlan(planId);
+      const firstTime = !(await tx.hasCreated(profileId, planId));
       if (!(await tx.insert(review))) throw alreadyReviewed();
+      await tx.logCreation(profileId, planId, now);
       await writeMedia(tx, review.id, prepared);
-      return summaryOf(await tx.histogram(planId));
+      return { summary: summaryOf(await tx.histogram(planId)), firstTime };
     });
   } catch (error) {
     await deps.media.deleteForReview(review.id).catch(() => undefined);
     throw error;
   }
   await settleFiles(deps, profileId, review.id, prepared);
-  const created: ReviewCreated = {
-    type: "comunidad.ReviewCreated",
-    occurredAt: deps.now(),
-    planId,
-    reviewId: review.id,
-    planAuthorProfileId: facts.authorProfileId,
-    planTitle: facts.title,
-  };
-  await deps.events.publish(created);
-  await publishRating(deps, planId, summary);
+  // Al creador se le avisa una vez por persona y plan: volver a escribirla tras borrarla, no.
+  if (result.firstTime) {
+    const created: ReviewCreated = {
+      type: "comunidad.ReviewCreated",
+      occurredAt: deps.now(),
+      planId,
+      reviewId: review.id,
+      planAuthorProfileId: facts.authorProfileId,
+      planTitle: facts.title,
+    };
+    await deps.events.publish(created);
+  }
+  await publishRating(deps, planId, result.summary);
   return viewOf(deps, review, await deps.repo.listMedia([review.id]), profileId);
 }
 
@@ -354,7 +368,10 @@ export async function updateReview(
   let summary: RatingSummary;
   try {
     summary = await deps.repo.withTransaction(async (tx) => {
-      await tx.update(edited);
+      await tx.lockPlan(review.planId);
+      // Solo si sigue visible: si la moderación la ocultó entre medias, sigue oculta y es un 404.
+      const { stars, tags, text, editedAt } = edited;
+      if (!(await tx.editVisible(review.id, { stars, tags, text, editedAt }))) throw notFound();
       await writeMedia(tx, review.id, prepared);
       return summaryOf(await tx.histogram(review.planId));
     });
@@ -379,22 +396,19 @@ export async function deleteReview(
 ): Promise<void> {
   const review = await deps.repo.findById(reviewId);
   if (review?.authorProfileId !== profileId) throw notFound();
-  if (review.status === "visible") {
-    const summary = await deps.repo.withTransaction(async (tx) => {
-      await tx.delete(review.id);
+  if (review.status !== "visible" && review.deletedByAuthor) return;
+  const summary = await deps.repo.withTransaction(async (tx) => {
+    await tx.lockPlan(review.planId);
+    // Solo se borra entera si sigue visible; si la ocultaron entre medias, se vacía como oculta.
+    if (review.status === "visible" && (await tx.deleteVisible(review.id))) {
       return summaryOf(await tx.histogram(review.planId));
-    });
-    await deps.media.deleteForReview(review.id);
-    await publishRating(deps, review.planId, summary);
-    return;
-  }
-  if (review.deletedByAuthor) return;
-  const media = await deps.repo.listMedia([review.id]);
-  await deps.repo.withTransaction(async (tx) => {
-    await tx.update({ ...review, tags: [], text: null, deletedByAuthor: true });
-    await tx.deleteMedia(media.map((m) => m.id));
+    }
+    await tx.emptyByAuthor(review.id);
+    await tx.deleteMedia((await tx.listMedia([review.id])).map((m) => m.id));
+    return null;
   });
   await deps.media.deleteForReview(review.id);
+  if (summary) await publishRating(deps, review.planId, summary);
 }
 
 /** ¿Puede reseñar el plan quien mira? `trip` solo si puede: el primero que vale. */

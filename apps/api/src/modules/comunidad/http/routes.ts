@@ -38,12 +38,14 @@ import {
 /**
  * Límites de `comunidad`; todos caben en los bindings que ya existen (5 y 30 por 60 s).
  * - `reviewCreatePerProfile`: publicar reseñas (además del tope diario, contado en la base).
+ * - `reviewEditPerProfile`: editarlas (cada edición puede copiar hasta 6 fotos en R2).
  * - `reviewPhotoUploadPerProfile`: subir fotos de reseña.
  * - `reviewReadPerIp` / `reviewReadPerProfile`: leer las reseñas de un plan, sin y con sesión. Las
  *   fotos no cuentan, como las de los planes.
  */
 export const COMUNIDAD_RATE_POLICIES = {
   reviewCreatePerProfile: { limit: 5, windowSeconds: 60 },
+  reviewEditPerProfile: { limit: 5, windowSeconds: 60 },
   reviewPhotoUploadPerProfile: { limit: 30, windowSeconds: 60 },
   reviewReadPerIp: { limit: 30, windowSeconds: 60 },
   reviewReadPerProfile: { limit: 30, windowSeconds: 60 },
@@ -143,11 +145,10 @@ export function registerComunidadRoutes(app: OpenAPIHono, deps: ComunidadRoutesD
   });
 
   app.openapi({ ...updateReviewRoute, middleware: session }, async (c) => {
+    const profileId = currentProfile(c).id;
+    await allow(`comunidad:editar:${profileId}`, COMUNIDAD_RATE_POLICIES.reviewEditPerProfile);
     const { reviewId } = c.req.valid("param");
-    return c.json(
-      await updateReview(deps, currentProfile(c).id, reviewId, c.req.valid("json")),
-      200,
-    );
+    return c.json(await updateReview(deps, profileId, reviewId, c.req.valid("json")), 200);
   });
 
   app.openapi({ ...deleteReviewRoute, middleware: session }, async (c) => {

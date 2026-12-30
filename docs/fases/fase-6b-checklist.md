@@ -60,6 +60,10 @@ Código:
 - [x] Crear guarda la copia del viaje y la versión, y publica `ReviewCreated` y `PlanRatingChanged`; una segunda reseña o dos a la vez dan `ALREADY_REVIEWED`; 7 fotos o 1001 caracteres, 400; editar, borrar, ocultas y su marca; «Con fotos»; creadores ocultos; `no_session`; tope de 20 al día: `review-use-cases.test.ts`, `hidden-creators.test.ts`.
 - [x] Fotos de reseña: del álbum (copiadas, sin las «Solo tú» ajenas ni vídeos) o subidas sin metadatos, pendientes 24 h; se sirven sin sesión mientras la reseña sea visible: `medios/application/review-media.test.ts`, `app.comunidad.test.ts`.
 - [x] Una conexión por petición, foto del álbum copiada, «Solo ver» con 403 y dos `POST` a la vez con una sola fila: `app.int.test.ts` («reviews a plan used in a trip that started today…»). Repositorio contra Postgres: `drizzle-review-repository.int.test.ts`.
+- [x] Lo que su autor hace no deshace la moderación: editar solo cambia una reseña que sigue visible (si la ocultaron entre medias, 404 y sigue oculta) y borrar solo borra entera una visible (si no, se vacía con la marca). `review-repository.contract.ts` (memoria e int), `review-use-cases.test.ts` («an edit that races a moderation hide…», «a delete that races…»).
+- [x] Dos personas que reseñan el mismo plan a la vez: la última nota publicada cuenta las dos (bloqueo por plan en la transacción). `review-rating-concurrency.int.test.ts`.
+- [x] Borrar y volver a escribir no libera sitio en el tope de 20 al día, y `ReviewCreated` (el aviso al creador) sale solo la primera vez que esa persona reseña ese plan. `review-use-cases.test.ts`, `review-repository.contract.ts`.
+- [x] Una subida que otra petición ya adjuntó da `REVIEW_MEDIA_MISSING`; el texto se mide sin los espacios de los lados; editar cuenta 5 por minuto, como crear. `review-use-cases.test.ts`, `contracts/src/comunidad.test.ts`, `comunidad/http/routes.test.ts`.
 
 ## Pruebas en el móvil
 
@@ -89,9 +93,14 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 11. **Tarea 2.** Una foto que falta (borrada del álbum, de un recuerdo «Solo tú» ajeno o una subida caducada) da 409 `REVIEW_MEDIA_MISSING` con `details.mediaIds`, como `PLAN_MEDIA_MISSING` al enviar un plan. Al editar, `{ kind: "upload", mediaId }` con el id de una foto que ya tiene la reseña la conserva.
 12. **Tarea 2.** `planVersion` de la reseña es la versión más alta que copiaron las paradas del viaje; si el viaje no tiene paradas del plan, la publicada.
 13. **Tarea 2.** Leer las reseñas cuenta 30 por minuto, por perfil con sesión y por IP sin ella, como leer planes. Las fotos de reseña llevan una hora de caché (no un año): si la reseña se oculta, dejan de servirse pronto.
+14. **Tarea 2.** Las creaciones se apuntan en `comunidad.review_creations` (migración 0030), que no se purga: de ahí salen el tope diario y si es la primera reseña de esa persona en ese plan, y lo segundo necesita todo el historial. Crece como mucho 20 filas por persona y día.
+15. **Tarea 2.** Cada transacción que escribe una reseña empieza con `pg_advisory_xact_lock(hashtext('comunidad.plan'), hashtext(planId))`, como `medios.photos`: las reseñas del mismo plan se escriben de una en una y la nota publicada nunca se queda atrás. La moderación (tarea 5) tendrá que tomarlo también antes de ocultar y recalcular.
 
 ## Pendiente
 
 - Borrar un plan aún no borra sus reseñas ni sus fotos (spec §6.2.4, «el borrado de un plan»), y ninguna tarea del plan lo recoge. Pasa al borrar la cuenta de su autor (`deleteAccountPlans` borra sus planes publicados). Las reseñas huérfanas no se ven (sin plan, la lista y las fotos dan 404), pero sus filas y sus ficheros quedan. Encaja en la tarea 7 (cuenta borrada).
+- Al borrar la cuenta, además de sus reseñas, hay que borrar sus filas de `comunidad.review_creations` (tarea 7).
+- `tripsFor` (en `app.ts`) hace 1 + 3N consultas por los viajes de la persona y corre en cada `GET …/resenas` con sesión, también en las páginas siguientes. Se puede preguntar antes a `planes` por los viajes de `plan_uses` de ese plan y no calcular el permiso con cursor.
+- Si el proceso se cae entre las copias en R2 de una foto del álbum y la confirmación, quedan ficheros en `reviews/<id>/` sin fila. Haría falta un barrido.
 - Volver a difuminar una foto cuyo original se borró del viaje en un plan que nunca se publicó sigue dando 404: ahí la copia difuminada aún no está aprobada y la regla de leer la original en el viaje se mantiene.
 - `check:maqueta` no se ha ejecutado en la tarea 1: pide el build web (`pnpm build`) y la máquina va justa de memoria. Los campos nuevos del borrador son opcionales.

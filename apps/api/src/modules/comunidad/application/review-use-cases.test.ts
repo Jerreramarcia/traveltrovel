@@ -232,6 +232,38 @@ describe("createReview", () => {
       else await expect(attempt).rejects.toMatchObject({ code: "RATE_LIMITED", status: 429 });
     }
   });
+  it("deleting does not free a place in the cap: create, delete and create again still count", async () => {
+    const { deps, events } = setupComunidad();
+    for (let i = 0; i < REVIEWS_PER_DAY; i += 1) {
+      const created = await createReview(deps, ANA, PLAN, input());
+      await deleteReview(deps, ANA, created.id);
+    }
+    await expect(createReview(deps, ANA, PLAN, input())).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+    });
+    await createReview(deps, TOM, PLAN, input());
+    // Zoe solo recibe un aviso por persona y plan, por muchas veces que se vuelva a escribir.
+    expect(events.filter((e) => e.type === "comunidad.ReviewCreated")).toHaveLength(2);
+  });
+
+  it("an upload another save took in the meantime is REVIEW_MEDIA_MISSING and no review stays", async () => {
+    const { deps, repo } = setupComunidad();
+    await uploadReviewPhoto(deps, ANA, PLAN, upload(UPLOAD));
+    const original = repo.withTransaction.bind(repo);
+    repo.withTransaction = async (fn) => {
+      repo.withTransaction = original;
+      // Otra petición de Ana (la reseña de otro plan) se lleva la misma subida justo antes.
+      const keys = { mainKey: "m", previewKey: "p" };
+      await original((tx) =>
+        tx.attachMedia(UPLOAD, "50000000-0000-4000-8000-0000000000ff", 0, keys),
+      );
+      return original(fn);
+    };
+    await expect(
+      createReview(deps, ANA, PLAN, input({ media: [{ kind: "upload", mediaId: UPLOAD }] })),
+    ).rejects.toMatchObject({ code: "REVIEW_MEDIA_MISSING", status: 409 });
+    expect(await repo.findByAuthor(PLAN, ANA)).toBeNull();
+  });
 });
 
 describe("updateReview and deleteReview", () => {
@@ -317,6 +349,56 @@ describe("updateReview and deleteReview", () => {
     await expect(
       updateReview(deps, ANA, created.id, { stars: 5, tags: [], text: null, media: [] }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("an edit that races a moderation hide leaves it hidden and is a 404", async () => {
+    const { deps, repo, events } = setupComunidad();
+    const created = await createReview(deps, ANA, PLAN, input());
+    const stored = await repo.findById(created.id);
+    const hidden = { ...(stored as NonNullable<typeof stored>), status: "hidden" as const };
+    const original = repo.withTransaction.bind(repo);
+    repo.withTransaction = async (fn) => {
+      repo.withTransaction = original;
+      await repo.update(hidden);
+      return original(fn);
+    };
+    events.length = 0;
+    await expect(
+      updateReview(deps, ANA, created.id, { stars: 1, tags: [], text: "Otra", media: [] }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(await repo.findById(created.id)).toMatchObject({ status: "hidden", stars: 4 });
+    expect(events).toEqual([]);
+  });
+
+  it("a delete that races a moderation hide empties it and keeps the row and the mark", async () => {
+    const { deps, repo, events } = setupComunidad();
+    const created = await createReview(
+      deps,
+      ANA,
+      PLAN,
+      input({ media: [{ kind: "trip", photoId: PHOTO, people: "none" }] }),
+    );
+    const stored = await repo.findById(created.id);
+    const hidden = { ...(stored as NonNullable<typeof stored>), status: "hidden" as const };
+    const original = repo.withTransaction.bind(repo);
+    repo.withTransaction = async (fn) => {
+      repo.withTransaction = original;
+      await repo.update(hidden);
+      return original(fn);
+    };
+    events.length = 0;
+    await deleteReview(deps, ANA, created.id);
+    expect(await repo.findById(created.id)).toMatchObject({
+      status: "hidden",
+      deletedByAuthor: true,
+      text: null,
+      tags: [],
+    });
+    expect(await repo.listMedia([created.id])).toEqual([]);
+    expect(events).toEqual([]);
+    await expect(createReview(deps, ANA, PLAN, input())).rejects.toMatchObject({
+      code: "ALREADY_REVIEWED",
+    });
   });
 
   it("deleting a hidden review empties it and keeps the mark; a new one is ALREADY_REVIEWED", async () => {

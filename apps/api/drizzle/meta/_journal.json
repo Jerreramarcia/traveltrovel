@@ -211,6 +211,13 @@
       "when": 1798670758387,
       "tag": "0029_youthful_mongu",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798672231991,
+      "tag": "0030_old_sprite",
+      "breakpoints": true
     }
   ]
 }

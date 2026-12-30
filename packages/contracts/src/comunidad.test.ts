@@ -10,6 +10,7 @@ import {
   getReviewMediaRoute,
   hiddenCreatorsRoutes,
   listReviewsRoute,
+  updateReviewRoute,
   uploadReviewPhotoRoute,
 } from "./index.js";
 
@@ -42,6 +43,9 @@ describe("comunidad", () => {
     expect(ReviewContentSchema.safeParse({ ...content, text: "x".repeat(1001) }).success).toBe(
       false,
     );
+    // Los espacios de los lados no cuentan: se quitan antes de medir.
+    const padded = ReviewContentSchema.safeParse({ ...content, text: `  ${"x".repeat(1000)}\n` });
+    expect(padded.success && padded.data.text).toBe("x".repeat(1000));
     const photo = { kind: "trip", photoId, people: "none" };
     expect(ReviewContentSchema.safeParse({ ...content, media: Array(6).fill(photo) }).success).toBe(
       true,
@@ -70,6 +74,10 @@ describe("comunidad", () => {
         histogram: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
       }).success,
     ).toBe(true);
+  });
+
+  it("editing has the same per-profile limit as creating (429)", () => {
+    expect(updateReviewRoute.responses).toHaveProperty("429");
   });
 
   it("reading and photos are public; writing and hidden creators need a session", () => {

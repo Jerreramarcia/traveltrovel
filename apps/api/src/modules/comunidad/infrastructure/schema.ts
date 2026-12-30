@@ -85,3 +85,19 @@ export const hiddenCreators = comunidad.table(
     index("hidden_creators_hidden_idx").on(t.hiddenProfileId),
   ],
 );
+
+/**
+ * Registro de reseñas creadas, también de las que su autor borró después: de aquí salen el tope de
+ * 20 al día (borrar y volver a escribir no libera sitio) y si es la primera vez que esa persona
+ * reseña ese plan (solo entonces se avisa al creador). No se purga: la segunda pregunta necesita
+ * todo el historial, y crece como mucho 20 filas por persona y día.
+ */
+export const reviewCreations = comunidad.table(
+  "review_creations",
+  {
+    profileId: uuid("profile_id").notNull(),
+    planId: uuid("plan_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("review_creations_profile_created_idx").on(t.profileId, t.createdAt)],
+);

@@ -28,7 +28,7 @@ import {
   type ReviewPeople,
   type ReviewStatus,
 } from "../domain/review.js";
-import { hiddenCreators, reviewMedia, reviews } from "./schema.js";
+import { hiddenCreators, reviewCreations, reviewMedia, reviews } from "./schema.js";
 
 /** La base o una transacción de ella: comparten la API. */
 type Database =
@@ -87,9 +87,46 @@ export class DrizzleReviewRepository implements ReviewRepository {
       .where(eq(reviews.id, review.id));
   }
 
-  async delete(id: string): Promise<void> {
+  async editVisible(
+    id: string,
+    changes: Pick<Review, "stars" | "tags" | "text" | "editedAt">,
+  ): Promise<boolean> {
+    // Nunca escribe `status`: si la moderación la ocultó entre medias, no cambia nada.
+    const updated = await this.db
+      .update(reviews)
+      .set({
+        stars: changes.stars,
+        tags: changes.tags,
+        text: changes.text,
+        editedAt: changes.editedAt,
+      })
+      .where(and(eq(reviews.id, id), eq(reviews.status, "visible")))
+      .returning({ id: reviews.id });
+    return updated.length > 0;
+  }
+
+  async deleteVisible(id: string): Promise<boolean> {
     // Las filas de sus fotos se van en cascada.
-    await this.db.delete(reviews).where(eq(reviews.id, id));
+    const deleted = await this.db
+      .delete(reviews)
+      .where(and(eq(reviews.id, id), eq(reviews.status, "visible")))
+      .returning({ id: reviews.id });
+    return deleted.length > 0;
+  }
+
+  async emptyByAuthor(id: string): Promise<void> {
+    await this.db
+      .update(reviews)
+      .set({ tags: [], text: null, deletedByAuthor: true })
+      .where(eq(reviews.id, id));
+  }
+
+  async lockPlan(planId: string): Promise<void> {
+    // Bloqueo consultivo de la transacción: se suelta solo al confirmar o deshacer. La primera clave
+    // separa estos bloqueos de los de otros módulos.
+    await this.db.execute(
+      sql`select pg_advisory_xact_lock(hashtext('comunidad.plan'), hashtext(${planId}))`,
+    );
   }
 
   async listVisible(planId: string, query: ReviewPageQuery): Promise<Review[]> {
@@ -136,12 +173,25 @@ export class DrizzleReviewRepository implements ReviewRepository {
     return histogram;
   }
 
-  async countCreatedSince(authorProfileId: string, since: Date): Promise<number> {
+  async logCreation(profileId: string, planId: string, at: Date): Promise<void> {
+    await this.db.insert(reviewCreations).values({ profileId, planId, createdAt: at });
+  }
+
+  async countCreationsSince(profileId: string, since: Date): Promise<number> {
     const [row] = await this.db
       .select({ n: count() })
-      .from(reviews)
-      .where(and(eq(reviews.authorProfileId, authorProfileId), gte(reviews.createdAt, since)));
+      .from(reviewCreations)
+      .where(and(eq(reviewCreations.profileId, profileId), gte(reviewCreations.createdAt, since)));
     return row?.n ?? 0;
+  }
+
+  async hasCreated(profileId: string, planId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ one: sql`1` })
+      .from(reviewCreations)
+      .where(and(eq(reviewCreations.profileId, profileId), eq(reviewCreations.planId, planId)))
+      .limit(1);
+    return row !== undefined;
   }
 
   async insertMedia(rows: ReviewMediaRow[]): Promise<void> {
@@ -169,11 +219,13 @@ export class DrizzleReviewRepository implements ReviewRepository {
     reviewId: string,
     position: number,
     keys: Pick<ReviewMediaRow, "mainKey" | "previewKey">,
-  ): Promise<void> {
-    await this.db
+  ): Promise<boolean> {
+    const attached = await this.db
       .update(reviewMedia)
       .set({ reviewId, position, mainKey: keys.mainKey, previewKey: keys.previewKey })
-      .where(eq(reviewMedia.id, id));
+      .where(and(eq(reviewMedia.id, id), isNull(reviewMedia.reviewId)))
+      .returning({ id: reviewMedia.id });
+    return attached.length > 0;
   }
 
   async placeMedia(items: { id: string; position: number }[]): Promise<void> {

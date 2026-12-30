@@ -15,6 +15,7 @@ type State = {
   media: Map<string, ReviewMediaRow>;
   /** `profileId#hiddenProfileId` → fecha. */
   hidden: Map<string, Date>;
+  creations: { profileId: string; planId: string; createdAt: Date }[];
 };
 
 const newer = (a: Review, b: Review) =>
@@ -22,7 +23,12 @@ const newer = (a: Review, b: Review) =>
 
 /** Adaptador para tests: mismo contrato que el de Drizzle (`review-repository.contract.ts`). */
 export class InMemoryReviewRepository implements ReviewRepository {
-  private state: State = { reviews: new Map(), media: new Map(), hidden: new Map() };
+  private state: State = {
+    reviews: new Map(),
+    media: new Map(),
+    hidden: new Map(),
+    creations: [],
+  };
   private queue: Promise<unknown> = Promise.resolve();
 
   insert(review: Review): Promise<boolean> {
@@ -65,11 +71,41 @@ export class InMemoryReviewRepository implements ReviewRepository {
     return Promise.resolve();
   }
 
-  delete(id: string): Promise<void> {
+  editVisible(
+    id: string,
+    changes: Pick<Review, "stars" | "tags" | "text" | "editedAt">,
+  ): Promise<boolean> {
+    const current = this.state.reviews.get(id);
+    if (current?.status !== "visible") return Promise.resolve(false);
+    this.state.reviews.set(id, {
+      ...current,
+      stars: changes.stars,
+      tags: [...changes.tags],
+      text: changes.text,
+      editedAt: changes.editedAt,
+    });
+    return Promise.resolve(true);
+  }
+
+  deleteVisible(id: string): Promise<boolean> {
+    if (this.state.reviews.get(id)?.status !== "visible") return Promise.resolve(false);
     this.state.reviews.delete(id);
     for (const [mediaId, m] of this.state.media) {
       if (m.reviewId === id) this.state.media.delete(mediaId);
     }
+    return Promise.resolve(true);
+  }
+
+  emptyByAuthor(id: string): Promise<void> {
+    const current = this.state.reviews.get(id);
+    if (current) {
+      this.state.reviews.set(id, { ...current, tags: [], text: null, deletedByAuthor: true });
+    }
+    return Promise.resolve();
+  }
+
+  /** Las transacciones de este adaptador ya van de una en una: no hace falta reservar nada. */
+  lockPlan(): Promise<void> {
     return Promise.resolve();
   }
 
@@ -105,12 +141,22 @@ export class InMemoryReviewRepository implements ReviewRepository {
     return Promise.resolve(histogram);
   }
 
-  countCreatedSince(authorProfileId: string, since: Date): Promise<number> {
-    let count = 0;
-    for (const r of this.state.reviews.values()) {
-      if (r.authorProfileId === authorProfileId && r.createdAt >= since) count += 1;
-    }
+  logCreation(profileId: string, planId: string, at: Date): Promise<void> {
+    this.state.creations.push({ profileId, planId, createdAt: new Date(at) });
+    return Promise.resolve();
+  }
+
+  countCreationsSince(profileId: string, since: Date): Promise<number> {
+    const count = this.state.creations.filter(
+      (c) => c.profileId === profileId && c.createdAt >= since,
+    ).length;
     return Promise.resolve(count);
+  }
+
+  hasCreated(profileId: string, planId: string): Promise<boolean> {
+    return Promise.resolve(
+      this.state.creations.some((c) => c.profileId === profileId && c.planId === planId),
+    );
   }
 
   insertMedia(rows: ReviewMediaRow[]): Promise<void> {
@@ -145,10 +191,11 @@ export class InMemoryReviewRepository implements ReviewRepository {
     reviewId: string,
     position: number,
     keys: Pick<ReviewMediaRow, "mainKey" | "previewKey">,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const current = this.state.media.get(id);
-    if (current) this.state.media.set(id, { ...current, reviewId, position, ...keys });
-    return Promise.resolve();
+    if (current?.reviewId !== null) return Promise.resolve(false);
+    this.state.media.set(id, { ...current, reviewId, position, ...keys });
+    return Promise.resolve(true);
   }
 
   placeMedia(items: { id: string; position: number }[]): Promise<void> {
@@ -208,6 +255,7 @@ export class InMemoryReviewRepository implements ReviewRepository {
         reviews: new Map(this.state.reviews),
         media: new Map(this.state.media),
         hidden: new Map(this.state.hidden),
+        creations: [...this.state.creations],
       };
       const tx = Object.create(this) as InMemoryReviewRepository;
       tx.withTransaction = (inner) => inner(tx);

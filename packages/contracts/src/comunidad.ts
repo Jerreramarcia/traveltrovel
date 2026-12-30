@@ -143,7 +143,8 @@ export const ReviewContentSchema = z
   .object({
     stars: z.number().int().min(1).max(5),
     tags: z.array(ReviewTagSchema).max(REVIEW_TAGS.length),
-    text: z.string().max(REVIEW_TEXT_MAX).nullable(),
+    // Se mide sin los espacios de los lados, como lo guarda la API.
+    text: z.string().trim().max(REVIEW_TEXT_MAX).nullable(),
     media: z.array(ReviewMediaInputSchema).max(REVIEW_MAX_MEDIA),
   })
   .openapi("ReviewContent");
@@ -263,6 +264,7 @@ export const updateReviewRoute = createRoute({
     401: unauthenticated,
     404: { content: errorContent, description: "No existe, no es mía o está oculta" },
     409: { content: errorContent, description: "REVIEW_MEDIA_MISSING (details.mediaIds)" },
+    429: rateLimited,
   },
 });
 

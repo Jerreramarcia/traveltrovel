@@ -371,6 +371,9 @@ afterAll(async () => {
       await cleanup.db.execute(
         `delete from comunidad.hidden_creators where profile_id in (${ids})`,
       );
+      await cleanup.db.execute(
+        `delete from comunidad.review_creations where profile_id in (${ids})`,
+      );
       await cleanup.db.execute(`delete from planes.use_requests where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from perfil.profiles where id in (${ids})`);
     }
