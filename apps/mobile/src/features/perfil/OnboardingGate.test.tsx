@@ -6,6 +6,9 @@ import { OnboardingGate } from "./OnboardingGate";
 import { profileFixture, renderApp } from "./testing";
 import { GoogleTermsGate } from "../identidad";
 
+import es from "../../locales/es.json";
+import { OnboardingScreen } from "./OnboardingScreen";
+
 jest.mock("../../lib/api");
 jest.mock("expo-secure-store", () =>
   jest
@@ -119,5 +122,14 @@ describe("OnboardingGate", () => {
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Ahora no" })).toBeNull();
     });
+  });
+});
+
+describe("textos de la bienvenida", () => {
+  it("«Publicar mis viajes para que otros los usen», sin prometer dinero en ningún texto", async () => {
+    installFakeApi({});
+    await renderApp(<OnboardingScreen onDone={jest.fn()} />);
+    expect(await screen.findByText("Publicar mis viajes para que otros los usen")).toBeTruthy();
+    expect(JSON.stringify(es)).not.toMatch(/ganar dinero/i);
   });
 });

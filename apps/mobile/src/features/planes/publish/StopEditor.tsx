@@ -77,7 +77,12 @@ export function StopEditor({
           onBack={close}
           gap={spacing.md}
           footer={
-            <Button label={t("planes.publish.stops.saveStop")} disabled={longNote} onPress={save} />
+            <Button
+              label={t("planes.publish.stops.saveStop")}
+              disabled={longNote}
+              {...(longNote ? { disabledReason: t("planes.publish.stops.shortenNote") } : {})}
+              onPress={save}
+            />
           }
         >
           <TextField

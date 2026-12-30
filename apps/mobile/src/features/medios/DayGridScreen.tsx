@@ -61,6 +61,12 @@ function Grid({
   const items = media.filter((one) => one.dayNumber === dayNumber);
   const chosen = items.filter((one) => selection?.has(one.id) === true);
   const canSelect = items.some((one) => canEditPhoto(trip, one));
+  // Por qué están apagados «Mover» y «Borrar».
+  const whyOff = !online
+    ? { disabledReason: t("sinconexion.needsNetwork") }
+    : chosen.length === 0
+      ? { disabledReason: t("medios.pick.chooseOne") }
+      : {};
 
   const press = (one: TripMedia) => {
     if (selection === null) {
@@ -118,6 +124,7 @@ function Grid({
                       label={t("medios.grid.move", { count: chosen.length })}
                       icon="folder-move"
                       disabled={!online || busy || chosen.length === 0}
+                      {...whyOff}
                       onPress={() => {
                         setMoving(true);
                       }}
@@ -130,6 +137,7 @@ function Grid({
                       variant="secondary"
                       loading={busy}
                       disabled={!online || chosen.length === 0}
+                      {...whyOff}
                       onPress={() => {
                         setConfirming(true);
                       }}

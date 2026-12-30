@@ -1,3 +1,4 @@
+import { colors } from "@app/ui";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Text } from "react-native";
 import "../../../lib/i18n";
@@ -578,5 +579,54 @@ describe("Enviado a revisión", () => {
     ).toBeOnTheScreen();
     await press("Ver mis planes");
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/mis-planes");
+  });
+});
+
+describe("Publicar 4: avisos y fotos del viaje que ya no están", () => {
+  const GONE = "Las fotos de este viaje ya no están disponibles: la vista previa no las enseña.";
+  const withTripPhoto = () =>
+    complete({
+      selection: [
+        {
+          stopId: stopId(1),
+          source: { kind: "trip", mediaId: "f6c00000-0001-4000-8000-0000000000a2" },
+          position: 0,
+          people: "none",
+        },
+      ],
+    });
+
+  it("las paradas sin consejo avisan en ocre, no en rojo", async () => {
+    serve(undefined, complete(), tripRoutes());
+    await show();
+    const text = await screen.findByText(/sin consejo/);
+    const icon = text.parent?.children[0];
+    expect(icon).toHaveStyle({ backgroundColor: colors.warningLight });
+  });
+
+  it.each([
+    ["el viaje responde 403", `GET /v1/viajes/${TRIP_KYOTO}`, 403],
+    ["el viaje responde 404", `GET /v1/viajes/${TRIP_KYOTO}`, 404],
+    ["las fotos por parada responden 403", STOP_MEDIA, 403],
+    ["las fotos por parada responden 404", STOP_MEDIA, 404],
+  ])("si %s, lo dice y deja enviar", async (_, route, status) => {
+    serve(undefined, withTripPhoto(), {
+      ...tripRoutes(),
+      [route]: () => apiError(status, status === 403 ? "FORBIDDEN" : "NOT_FOUND"),
+    });
+    await show();
+    expect(await screen.findByText(GONE)).toBeOnTheScreen();
+    await confirm();
+    expect(submit()).toBeEnabled();
+  });
+
+  it("con el viaje en su sitio no dice nada", async () => {
+    serve(undefined, withTripPhoto(), tripRoutes());
+    await show();
+    await confirm();
+    await waitFor(() => {
+      expect(submit()).toBeEnabled();
+    });
+    expect(screen.queryByText(GONE)).toBeNull();
   });
 });

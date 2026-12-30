@@ -279,3 +279,14 @@ describe("PhotoViewerScreen", () => {
     expect(screen.getByTestId("photo-pager").props.scrollEnabled).toBe(false);
   });
 });
+
+describe("MoveSheet sin red", () => {
+  it("«Mover aquí» dice por qué está apagado", async () => {
+    serve("organizer", four());
+    await renderApp(<PhotoViewerScreen tripId={TRIP_ID} photoId={photoId(2)} />);
+    await press("Mover");
+    await setNetwork({ online: false });
+    expect(screen.getByRole("button", { name: "Mover aquí" })).toBeDisabled();
+    expect(screen.getByText("Necesita conexión")).toBeTruthy();
+  });
+});

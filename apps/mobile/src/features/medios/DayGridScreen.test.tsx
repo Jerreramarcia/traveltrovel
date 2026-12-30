@@ -100,3 +100,27 @@ describe("DayGridScreen", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
+
+describe("DayGridScreen · motivo de «Mover» y «Borrar» apagados", () => {
+  const hint = (name: string): unknown =>
+    screen.getByRole("button", { name }).props["accessibilityHint"];
+
+  it("sin nada marcado lo dicen", async () => {
+    serve();
+    await render();
+    await press("button", "Seleccionar");
+    expect(hint("Mover 0")).toBe("Elige al menos una");
+    expect(hint("Borrar 0")).toBe("Elige al menos una");
+    expect(screen.getAllByText("Elige al menos una")).toHaveLength(2);
+  });
+
+  it("sin red dicen «Necesita conexión»", async () => {
+    serve();
+    await render();
+    await press("button", "Seleccionar");
+    await press("checkbox", "Foto 1");
+    await setNetwork({ online: false });
+    expect(hint("Mover 1")).toBe("Necesita conexión");
+    expect(hint("Borrar 1")).toBe("Necesita conexión");
+  });
+});

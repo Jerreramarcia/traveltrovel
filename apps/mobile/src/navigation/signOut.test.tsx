@@ -76,7 +76,7 @@ it("cerrar sesión con fotos sin subir (en cola o falladas) avisa antes", async 
   await renderWithOffline(<SettingsRoute />, { session });
   await fireEvent.press(await screen.findByRole("button", { name: "Cerrar sesión" }));
   expect(
-    await screen.findByText("Tienes 2 fotos sin subir; si cierras sesión se perderán."),
+    await screen.findByText("Tienes 2 subidas sin terminar; si cierras sesión se perderán."),
   ).toBeTruthy();
   expect(screen.queryByText(/cambios? de gastos/)).toBeNull();
   expect(revokeSession).not.toHaveBeenCalled();

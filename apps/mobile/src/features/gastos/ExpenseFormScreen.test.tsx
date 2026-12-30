@@ -561,3 +561,18 @@ describe("ExpenseFormScreen · offline and conflicts", () => {
     expect(calls.some((c) => c.key === `POST ${base}/gastos`)).toBe(false);
   });
 });
+
+describe("ExpenseFormScreen · por qué está apagado «Guardar gasto»", () => {
+  it("sin importe dice «Escribe el importe» y con él se enciende", async () => {
+    serve();
+    await renderApp(<ExpenseFormScreen tripId={TRIP_ID} />);
+    expect(await screen.findByText("Escribe el importe")).toBeTruthy();
+    await fill("10,00");
+    expect(screen.queryByText("Escribe el importe")).toBeNull();
+    expect(screen.queryByText("Revisa el reparto")).toBeNull();
+    await fireEvent.press(screen.getByRole("checkbox", { name: /Juanma/ }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: /Ana/ }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: /Luis/ }));
+    expect(screen.getByText("Revisa el reparto")).toBeTruthy();
+  });
+});

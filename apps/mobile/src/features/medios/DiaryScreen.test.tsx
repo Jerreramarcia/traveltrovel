@@ -1,3 +1,4 @@
+import { colors } from "@app/ui";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
@@ -232,5 +233,14 @@ describe("memory menu", () => {
     await screen.findByText(note);
     await setNetwork({ online: false });
     expect(screen.getByRole("button", { name: "Añadir recuerdo" })).toBeEnabled();
+  });
+});
+
+describe("«Sin día»", () => {
+  it("va en el color de aviso", async () => {
+    serve("organizer", [{ entries: [{ ...video, dayNumber: null }], nextCursor: null }]);
+    await renderApp(<DiaryScreen tripId={TRIP_ID} />);
+    const header = await screen.findByRole("header", { name: "Sin día" });
+    expect(header).toHaveStyle({ color: colors.warning });
   });
 });

@@ -155,6 +155,9 @@ export function RejectSheet({
           <Button
             label={t("planes.review.confirmReject")}
             disabled={!online || busy || reasons.length === 0}
+            {...(online && reasons.length === 0
+              ? { disabledReason: t("planes.review.needReason") }
+              : {})}
             onPress={submit}
           />
           <NeedsNetwork />

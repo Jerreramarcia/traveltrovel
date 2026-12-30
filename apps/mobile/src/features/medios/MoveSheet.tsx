@@ -59,6 +59,7 @@ function Sheet({
       error={failed ? t("medios.place.error") : null}
       busy={busy}
       disabled={!online}
+      disabledReason={online ? undefined : t("sinconexion.needsNetwork")}
       onClose={() => {
         if (!busy) onDone(false);
       }}
@@ -85,6 +86,7 @@ export function PlaceSheet({
   error = null,
   busy = false,
   disabled = false,
+  disabledReason,
   onClose,
   onConfirm,
 }: {
@@ -96,6 +98,7 @@ export function PlaceSheet({
   error?: string | null;
   busy?: boolean;
   disabled?: boolean;
+  disabledReason?: string | undefined;
   onClose: () => void;
   onConfirm: (place: { dayNumber: number; stopId: string | null }) => void;
 }) {
@@ -133,6 +136,7 @@ export function PlaceSheet({
           <Button
             label={confirmLabel}
             disabled={disabled}
+            {...(disabledReason === undefined ? {} : { disabledReason })}
             loading={busy}
             onPress={() => {
               onConfirm({ dayNumber: place.day, stopId: place.stopId });

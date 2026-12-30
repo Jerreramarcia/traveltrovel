@@ -139,6 +139,21 @@ describe("Publicar 1: elegir viaje", () => {
     serve();
     await show();
     expect(await screen.findByRole("button", { name: "Continuar" })).toBeEnabled();
+  });
+
+  it("without a trip to choose, «Continuar» says why", async () => {
+    installFakeApi({
+      "GET /v1/viajes": () => reply(200, { trips: [] }),
+      "GET /v1/mis-planes": () => reply(200, { plans: [] }),
+    });
+    await show();
+    expect(await screen.findByText("Elige un viaje")).toBeOnTheScreen();
+  });
+
+  it("offline, «Continuar» is off until the connection is back", async () => {
+    serve();
+    await show();
+    expect(await screen.findByRole("button", { name: "Continuar" })).toBeEnabled();
     await setNetwork({ online: false });
     expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
     expect(screen.getByText("Necesita conexión")).toBeOnTheScreen();

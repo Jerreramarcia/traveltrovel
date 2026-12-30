@@ -179,8 +179,8 @@
     "done": "Listo",
     "signOutWarning_one": "Tienes {{count}} cambio de gastos sin enviar. Si cierras sesión ahora, se perderá.",
     "signOutWarning_other": "Tienes {{count}} cambios de gastos sin enviar. Si cierras sesión ahora, se perderán.",
-    "signOutUploads_one": "Tienes {{count}} foto sin subir; si cierras sesión se perderá.",
-    "signOutUploads_other": "Tienes {{count}} fotos sin subir; si cierras sesión se perderán.",
+    "signOutUploads_one": "Tienes {{count}} subida sin terminar; si cierras sesión se perderá.",
+    "signOutUploads_other": "Tienes {{count}} subidas sin terminar; si cierras sesión se perderán.",
     "signOutAnyway": "Cerrar sesión igualmente",
     "signOutCancel": "Cancelar"
   },
@@ -230,7 +230,7 @@
       "aventura": "Aventura"
     },
     "plan": "Encontrar y planificar viajes",
-    "publish": "Publicar mis viajes y ganar dinero",
+    "publish": "Publicar mis viajes para que otros los usen",
     "budgetInvalid": "Escribe un importe válido, por ejemplo 450.",
     "chosen_one": "{{count}} elegido",
     "chosen_other": "{{count}} elegidos"
@@ -348,7 +348,8 @@
     "confirm": "Escribe ELIMINAR para confirmar",
     "submit": "Eliminar mi cuenta",
     "cancel": "Cancelar",
-    "label": "Eliminar cuenta"
+    "label": "Eliminar cuenta",
+    "needConfirm": "Marca la casilla y escribe ELIMINAR"
   },
   "accountDeleted": {
     "title": "Tu cuenta se ha eliminado",
@@ -497,7 +498,8 @@
       "insteadSuffix": "en su lugar.",
       "submit": "Eliminar viaje",
       "cancel": "Cancelar",
-      "error": "No hemos podido eliminar el viaje. Inténtalo de nuevo."
+      "error": "No hemos podido eliminar el viaje. Inténtalo de nuevo.",
+      "needAck": "Marca la casilla para eliminarlo"
     },
     "deleted": {
       "title": "Viaje eliminado",
@@ -665,16 +667,8 @@
       "sameDay": "Viaje de un día"
     },
     "photosView": {
-      "compact": "Compacto",
-      "photosTab": "Con fotos",
-      "dayTitle": "Día {{day}} · {{date}}",
       "stops_one": "{{count}} parada",
       "stops_other": "{{count}} paradas",
-      "photos_one": "{{count}} foto",
-      "photos_other": "{{count}} fotos",
-      "videos_one": "{{count}} vídeo",
-      "videos_other": "{{count}} vídeos",
-      "and": " y ",
       "openStop": "Abrir {{name}}"
     }
   },
@@ -821,7 +815,9 @@
       },
       "ticket": "Ticket",
       "changed": "Otra persona cambió este gasto mientras lo editabas. Lo tienes en «Cambios por revisar».",
-      "deleted": "Otra persona borró este gasto mientras lo editabas. Lo tienes en «Cambios por revisar»."
+      "deleted": "Otra persona borró este gasto mientras lo editabas. Lo tienes en «Cambios por revisar».",
+      "needAmount": "Escribe el importe",
+      "checkSplit": "Revisa el reparto"
     },
     "detail": {
       "label": "Gasto",
@@ -1104,7 +1100,8 @@
       "submit": "Salir del viaje",
       "cancel": "Cancelar",
       "mustTransfer": "Antes de salir, elige quién organizará el viaje.",
-      "error": "No hemos podido sacarte del viaje. Inténtalo de nuevo."
+      "error": "No hemos podido sacarte del viaje. Inténtalo de nuevo.",
+      "needSuccessor": "Elige quién organizará el viaje"
     },
     "left": {
       "title": "Has salido de {{trip}}",
@@ -1280,7 +1277,6 @@
     }
   },
   "medios": {
-    "entry": "Fotos del viaje",
     "album": {
       "title": "Fotos del viaje",
       "add": "Añadir",
@@ -1903,7 +1899,8 @@
         },
         "privacy": "Nunca publicamos localizadores ni datos personales de tus reservas.",
         "inReview": "El plan de «{{name}}» está en revisión: podrás cambiarlo cuando se resuelva.",
-        "seePlan": "Ver el plan"
+        "seePlan": "Ver el plan",
+        "chooseOne": "Elige un viaje"
       },
       "details": {
         "step": "Paso 2 de 4 · Detalles",
@@ -1975,7 +1972,8 @@
         "travelNote": "Cómo llegar a la siguiente",
         "travelNoteExample": "JR Nara desde la estación de Kioto, 2 paradas, 150 ¥",
         "travelNoteTooLong": "Como mucho 200 caracteres.",
-        "travelBy": "{{minutes}} min · {{mode}}"
+        "travelBy": "{{minutes}} min · {{mode}}",
+        "shortenNote": "Acorta la nota de cómo llegar"
       },
       "review": {
         "step": "Paso 4 de 4 · Revisar y enviar",
@@ -2020,7 +2018,8 @@
         "closePreview": "Volver a la revisión",
         "priceLabel": "orientativo",
         "tripLoading": "Cargando las fotos del viaje…",
-        "tripFailed": "No se han podido cargar las fotos del viaje."
+        "tripFailed": "No se han podido cargar las fotos del viaje.",
+        "tripMediaGone": "Las fotos de este viaje ya no están disponibles: la vista previa no las enseña."
       },
       "sent": {
         "label": "Listo",
@@ -2125,7 +2124,8 @@
         "blurAction": "Difuminar",
         "skipAction": "No publicar",
         "continue": "Continuar",
-        "someMarked": "Has marcado fotos con personas"
+        "someMarked": "Has marcado fotos con personas",
+        "chooseVideo": "Elige qué hacer con este vídeo"
       }
     },
     "mine": {
@@ -2313,7 +2313,8 @@
         "permission": "Con permiso",
         "blurred": "Difuminada"
       },
-      "travelNote": "Cómo llegar a la siguiente: {{note}}"
+      "travelNote": "Cómo llegar a la siguiente: {{note}}",
+      "needReason": "Elige al menos un motivo"
     }
   },
   "guardados": {

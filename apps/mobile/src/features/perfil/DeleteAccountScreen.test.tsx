@@ -46,6 +46,7 @@ describe("DeleteAccountScreen", () => {
     await renderApp(<DeleteAccountScreen />);
     await fillConfirmation("eliminar");
     expect(isDisabled(deleteButton())).toBe(true);
+    expect(screen.getByText("Marca la casilla y escribe ELIMINAR")).toBeTruthy();
   });
 
   it("keeps the button disabled when the checkbox is not ticked", async () => {

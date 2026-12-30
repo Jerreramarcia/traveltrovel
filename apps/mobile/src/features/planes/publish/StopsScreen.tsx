@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
   time: { ...typography.captionTinyStrong, color: colors.accent },
   name: { ...typography.rowTitle, color: colors.text },
   tip: { ...typography.captionTinyStrong, color: colors.accent },
-  noTip: { ...typography.captionTinyStrong, color: colors.textSecondary },
+  noTip: { ...typography.captionTinyStrong, color: colors.warning },
   photos: {
     minHeight: controlHeight.min,
     flexDirection: "row",

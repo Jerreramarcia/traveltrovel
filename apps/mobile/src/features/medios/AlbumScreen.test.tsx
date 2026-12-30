@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { apiBaseUrl } from "../../lib/api";
 import "../../lib/i18n";
@@ -311,5 +311,44 @@ describe("AlbumScreen", () => {
     expect(
       calls.filter((call) => call.key === `GET ${base}/fotos`).map((call) => call.search),
     ).toEqual(["?limit=200", "?limit=200&cursor=c2"]);
+  });
+});
+
+describe("AlbumScreen · botones", () => {
+  it("«Colocar 0 en…» dice que hay que elegir", async () => {
+    serve(albumFixture());
+    await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Seleccionar" }));
+    expect(screen.getByText("Elige al menos una")).toBeTruthy();
+  });
+
+  it("si la galería falla, «Añadir» lo dice y se puede reintentar", async () => {
+    serve(albumFixture());
+    library.mockRejectedValueOnce(new Error("sin permiso"));
+    await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Añadir" }));
+    expect(await screen.findByText("No pudimos abrir la galería.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Añadir" })).toBeEnabled();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it("con la galería abierta, «Añadir» no se vuelve a pulsar", async () => {
+    serve(albumFixture());
+    let close: () => void = () => undefined;
+    library.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          close = () => {
+            resolve({ canceled: true, assets: null } as never);
+          };
+        }),
+    );
+    await renderApp(<AlbumScreen tripId={TRIP_ID} travelerCount={4} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Añadir" }));
+    expect(screen.getByRole("button", { name: "Añadir" })).toBeDisabled();
+    await act(() => {
+      close();
+    });
+    expect(screen.getByRole("button", { name: "Añadir" })).toBeEnabled();
   });
 });

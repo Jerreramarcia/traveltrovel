@@ -15,7 +15,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { QueryErrorCard } from "../../ui";
+import { FieldError, QueryErrorCard } from "../../ui";
 import { useIsOnline } from "../sinconexion";
 import { formatDateRange, type Trip, TripBannerProvider, TripScreen, WithTrip } from "../viajes";
 import { type Album, buildAlbum } from "./album";
@@ -78,8 +78,21 @@ function Screen({ trip, travelerCount }: { trip: Trip; travelerCount: number | n
   const { t } = useTranslation();
   const router = useRouter();
   const { media, loaded, error, refetch } = useTripMedia(trip.id);
+  // Con la galería abierta no se puede volver a pulsar «Añadir».
+  const [picking, setPicking] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
   const add = async () => {
-    const assets = await pickMediaFromGallery();
+    setPicking(true);
+    setPickError(null);
+    let assets;
+    try {
+      assets = await pickMediaFromGallery();
+    } catch {
+      setPickError(t("medios.pick.galleryError"));
+      return;
+    } finally {
+      setPicking(false);
+    }
     if (assets === null) return;
     setPickedPhotos(trip.id, assets);
     router.push(`/viajes/${trip.id}/fotos/elegir`);
@@ -101,9 +114,11 @@ function Screen({ trip, travelerCount }: { trip: Trip; travelerCount: number | n
                       {t("medios.album.seenBy", { count: travelerCount })}
                     </NativeText>
                   )}
+                  {pickError === null ? null : <FieldError message={pickError} />}
                   <Button
                     label={t("medios.album.add")}
                     icon="plus"
+                    disabled={picking}
                     onPress={() => {
                       void add();
                     }}
@@ -239,7 +254,11 @@ function AlbumView({ trip, album }: { trip: Trip; album: Album<TripMedia> }) {
               <Button
                 label={t("medios.album.placeCount", { count: chosen.length })}
                 disabled={!online || chosen.length === 0}
-                {...(online ? {} : { disabledReason: t("sinconexion.needsNetwork") })}
+                {...(!online
+                  ? { disabledReason: t("sinconexion.needsNetwork") }
+                  : chosen.length === 0
+                    ? { disabledReason: t("medios.pick.chooseOne") }
+                    : {})}
                 onPress={() => {
                   setMoving(true);
                 }}

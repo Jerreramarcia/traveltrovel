@@ -173,7 +173,10 @@ function Diary({
         ) : null}
         {groups.map((group) => (
           <View key={String(group.dayNumber)} style={styles.group}>
-            <NativeText accessibilityRole="header" style={styles.dayTitle}>
+            <NativeText
+              accessibilityRole="header"
+              style={[styles.dayTitle, group.dayNumber === null && styles.noDay]}
+            >
               {title(group.dayNumber)}
             </NativeText>
             {group.entries.map(({ entry, time }) => (
@@ -331,6 +334,7 @@ const styles = StyleSheet.create({
   footer: { gap: spacing.xs2 },
   group: { gap: spacing.sm2 },
   dayTitle: { ...typography.optionTitle, color: colors.text },
+  noDay: { color: colors.warning },
   empty: { ...typography.secondary, color: colors.textBody },
   card: { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing.md },
   head: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },

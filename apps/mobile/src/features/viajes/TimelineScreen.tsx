@@ -196,6 +196,7 @@ function Timeline({
                 variant="secondary"
                 label={t("viajes.timeline.publish")}
                 disabled={!online}
+                {...(online ? {} : { disabledReason: t("sinconexion.needsNetwork") })}
                 onPress={onPublish}
               />
             </View>

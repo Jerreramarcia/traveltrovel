@@ -48,6 +48,7 @@ describe("DeleteTripScreen", () => {
     await renderApp(<DeleteTripScreen tripId={TRIP_ID} />);
     expect(await screen.findByText("¿Eliminar «Kioto»?")).toBeTruthy();
     expect(isDisabled(remove())).toBe(true);
+    expect(screen.getByText("Marca la casilla para eliminarlo")).toBeTruthy();
     await fireEvent.press(remove());
     expect(calls.some((c) => c.key.startsWith("DELETE"))).toBe(false);
 

@@ -27,3 +27,15 @@ describe("PeopleSheet", () => {
     expect(onDone).toHaveBeenCalledWith({ a: "none", b: "blurred" });
   });
 });
+
+describe("PeopleSheet · motivo", () => {
+  it("con un vídeo sin decidir, el botón apagado dice por qué", async () => {
+    await render(
+      <PeopleSheet photos={[{ id: "v", kind: "video", source: null }]} onDone={jest.fn()} />,
+    );
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Vídeo 1: sale alguien" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Continuar con 1 marcada" }));
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    expect(screen.getByText("Elige qué hacer con este vídeo")).toBeOnTheScreen();
+  });
+});

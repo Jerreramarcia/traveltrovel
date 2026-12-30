@@ -447,6 +447,14 @@ describe("invitación a publicar el viaje", () => {
   };
   const past = { startDate: dayFromToday(-6), endDate: dayFromToday(-3) };
 
+  it("sin red, la invitación dice por qué está apagada", async () => {
+    await show(past);
+    await setNetwork({ online: false });
+    const button = screen.getByRole("button", { name: "Publicar como plan" });
+    expect(button).toBeDisabled();
+    expect(button.props["accessibilityHint"]).toBe("Necesita conexión");
+  });
+
   it("con el viaje terminado invita a quien organiza", async () => {
     const onPublish = await show(past);
     expect(screen.getByText("¿Lo compartes como plan?")).toBeTruthy();

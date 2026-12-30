@@ -1,3 +1,4 @@
+import { colors } from "@app/ui";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
@@ -121,6 +122,7 @@ describe("Publicar 3: paradas y consejos", () => {
     expect(screen.getByText("1 de 3")).toBeOnTheScreen();
     expect(screen.getByText("Consejo añadido")).toBeOnTheScreen();
     expect(screen.getByText("Falta tu consejo (opcional)")).toBeOnTheScreen();
+    expect(screen.getByText("Falta tu consejo (opcional)")).toHaveStyle({ color: colors.warning });
     expect(screen.queryByText("Cena en Pontocho")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Día 2" }));
     expect(screen.getByText("Cena en Pontocho")).toBeOnTheScreen();

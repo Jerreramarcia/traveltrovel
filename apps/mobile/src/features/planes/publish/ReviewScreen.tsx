@@ -215,7 +215,13 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
           </NativeText>
         ) : null
       ) : (
-        <PreviewStep draft={draft} trip={trip} stops={tripMedia} />
+        <>
+          {/* Borrado, o ya no lo organizo: la vista previa no las puede enseñar y se dice. */}
+          {fromTrip && trip === null ? (
+            <Notice icon="alert-triangle" alert text={t("planes.publish.review.tripMediaGone")} />
+          ) : null}
+          <PreviewStep draft={draft} trip={trip} stops={tripMedia} />
+        </>
       )}
       <Notice
         icon="check"
@@ -327,7 +333,7 @@ function Notice({ icon, text, alert = false }: { icon: IconName; text: string; a
   return (
     <View style={styles.notice}>
       <View style={[styles.noticeMark, alert && styles.noticeAlert]}>
-        <Icon name={icon} size={iconSize.action} color={alert ? colors.danger : colors.accent} />
+        <Icon name={icon} size={iconSize.action} color={alert ? colors.warning : colors.accent} />
       </View>
       <NativeText style={styles.noticeText}>{text}</NativeText>
     </View>
@@ -346,7 +352,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  noticeAlert: { backgroundColor: colors.dangerLight },
+  noticeAlert: { backgroundColor: colors.warningLight },
   noticeText: { ...typography.secondary, color: colors.text, flex: 1 },
   problems: {
     backgroundColor: colors.white,

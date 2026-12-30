@@ -121,6 +121,7 @@ describe("LeaveTripScreen", () => {
 
     // Sin elegir, no se sale.
     expect(isDisabled(leaveButton())).toBe(true);
+    expect(screen.getByText("Elige quién organizará el viaje")).toBeTruthy();
     await fireEvent.press(leaveButton());
     expect(leaveCalls(calls)).toHaveLength(0);
 

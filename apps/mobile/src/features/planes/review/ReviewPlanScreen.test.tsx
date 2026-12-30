@@ -110,6 +110,7 @@ describe("ReviewPlanScreen", () => {
     expect(
       screen.getByRole("button", { name: "Rechazar plan" }).props["accessibilityState"],
     ).toMatchObject({ disabled: true });
+    expect(screen.getByText("Elige al menos un motivo")).toBeTruthy();
     await check("Precios que faltan");
     await check("Café en Baixa");
     await check("Fotos que no parecen suyas");
