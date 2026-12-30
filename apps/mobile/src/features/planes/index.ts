@@ -19,6 +19,7 @@ export { PlanViewerScreen } from "./PlanViewerScreen";
 export { PlanWithPhotosScreen } from "./PlanWithPhotosScreen";
 export { UsePlanScreen } from "./UsePlanScreen";
 export { AddToMyDaySheet } from "./AddToMyDaySheet";
+export { usePlanInReview } from "./publish/hooks";
 export { ChooseTripScreen } from "./publish/ChooseTripScreen";
 export { DetailsScreen } from "./publish/DetailsScreen";
 export { StopsScreen } from "./publish/StopsScreen";

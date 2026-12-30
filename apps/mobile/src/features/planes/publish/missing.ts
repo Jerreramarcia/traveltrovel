@@ -65,7 +65,7 @@ function stopsMissing({ itinerary }: Draft): Missing[] {
 export function missingFor(
   step: 1 | 2 | 3 | 4,
   draft: Draft,
-  extra: { uploading: number; unanswered?: number } = { uploading: 0 },
+  extra: { uploading: number; failed?: number; unanswered?: number } = { uploading: 0 },
 ): Missing[] {
   if (step === 1) return [];
   if (step === 2) return detailsMissing(draft);
@@ -74,11 +74,12 @@ export function missingFor(
     ...detailsMissing(draft),
     ...stopsMissing(draft),
     ...mediaMissing("uploading", extra.uploading),
+    ...mediaMissing("failed", extra.failed ?? 0),
     ...mediaMissing("unanswered", extra.unanswered ?? 0),
   ];
 }
 
-const mediaMissing = (key: "uploading" | "unanswered", count: number): Missing[] =>
+const mediaMissing = (key: "uploading" | "failed" | "unanswered", count: number): Missing[] =>
   count > 0
     ? [{ key, label: i18n.t(`planes.publish.missing.${key}`, { count }), target: { field: key } }]
     : [];

@@ -25,6 +25,8 @@ jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 beforeEach(async () => {
   jest.clearAllMocks();
   await setNetwork({ online: true });
+  // La cola de subidas vive en memoria: que no pase de un test a otro.
+  seedUploads(ME, { entries: [], waitUntil: null });
 });
 
 const press = async (name: string | RegExp) => {
@@ -71,6 +73,7 @@ function serve(
 }
 
 const ME = sessionFixture().user.id;
+const STOP_MEDIA = `GET /v1/viajes/${TRIP_KYOTO}/medios-por-parada`;
 const source = stopId(50);
 const queued = (id: string, status: UploadEntry["status"], stop = source): UploadEntry => ({
   id,
@@ -94,8 +97,16 @@ const queued = (id: string, status: UploadEntry["status"], stop = source): Uploa
   queuedAt: "2026-11-03T12:00:00.000Z",
 });
 
+/** Lo que hace falta para saber de qué viaje salen las fotos; sin paradas ni medios. */
+const tripRoutes = (): Parameters<typeof installFakeApi>[0] => ({
+  "GET /v1/mis-planes": () => reply(200, { plans: [myPlan()] }),
+  [`GET /v1/viajes/${TRIP_KYOTO}`]: () =>
+    reply(200, { ...tripSummary(TRIP_KYOTO, "Kioto"), days: [] }),
+  [STOP_MEDIA]: () => reply(200, { stops: [] }),
+});
+
 /** El viaje del plan, con la parada de la que sale la primera del borrador. */
-function serveWithTrip() {
+function serveWithTrip(extra: Parameters<typeof installFakeApi>[0] = {}) {
   const draft = complete();
   const first = draft.itinerary[0]?.stops[0];
   if (first !== undefined) first.sourceStopId = source;
@@ -108,7 +119,8 @@ function serveWithTrip() {
         ...tripSummary(TRIP_KYOTO, "Kioto"),
         days: [{ dayNumber: 1, stops: [at] }],
       }),
-    [`GET /v1/viajes/${TRIP_KYOTO}/medios-por-parada`]: () => reply(200, { stops: [] }),
+    [STOP_MEDIA]: () => reply(200, { stops: [] }),
+    ...extra,
   });
 }
 
@@ -116,6 +128,14 @@ const show = () => renderApp(<ReviewScreen planId={PLAN} />, { signedIn: true })
 
 const confirm = async () => {
   await fireEvent.press(await screen.findByRole("checkbox", { name: CHECKBOX }));
+};
+
+/** Con fotos del viaje elegidas el botón se enciende cuando se sabe de qué viaje son. */
+const sendWhenReady = async () => {
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Enviar a revisión" })).toBeEnabled();
+  });
+  await press("Enviar a revisión");
 };
 
 describe("Publicar 4: revisar y publicar", () => {
@@ -301,6 +321,7 @@ describe("Publicar 4: revisar y publicar", () => {
     const calls = installFakeApi({
       [`GET ${BASE}`]: () => reply(200, draft),
       [`PUT ${BASE}`]: () => reply(200, draft),
+      ...tripRoutes(),
       [SEND]: () =>
         ++sends === 1
           ? reply(409, {
@@ -310,7 +331,7 @@ describe("Publicar 4: revisar y publicar", () => {
     });
     await show();
     await confirm();
-    await press("Enviar a revisión");
+    await sendWhenReady();
     await press("Quitarlas y publicar");
     await waitFor(() => {
       expect(mockRouter.push).toHaveBeenCalledWith(`/publicar/${PLAN}/enviado`);
@@ -342,12 +363,13 @@ describe("Publicar 4: revisar y publicar", () => {
     const calls = installFakeApi({
       [`GET ${BASE}`]: () => reply(200, draft),
       [`PUT ${BASE}`]: () => reply(200, draft),
+      ...tripRoutes(),
       [SEND]: () =>
         ++sends === 1 ? apiError(403, "FORBIDDEN") : reply(200, myPlan({ status: "in_review" })),
     });
     await show();
     await confirm();
-    await press("Enviar a revisión");
+    await sendWhenReady();
     expect(
       await screen.findByText(
         "Ya no organizas el viaje de este plan: no se pueden publicar sus fotos y vídeos nuevos. Las que el plan ya tenía, sí.",
@@ -364,16 +386,183 @@ describe("Publicar 4: revisar y publicar", () => {
   });
 
   it("if the trip is gone, it says so (only the new trip photos are a problem)", async () => {
-    serve(() => apiError(404, "NOT_FOUND"));
+    serve(() => apiError(404, "NOT_FOUND"), complete(), tripRoutes());
     await show();
     await confirm();
-    await press("Enviar a revisión");
+    await sendWhenReady();
     expect(
       await screen.findByText(
         "El viaje de este plan ya no existe: no se pueden publicar sus fotos y vídeos nuevos. Las que el plan ya tenía, sí.",
       ),
     ).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Quitar las nuevas y publicar" })).toBeNull();
+  });
+});
+
+const submit = () => screen.getByRole("button", { name: "Enviar a revisión" });
+const FAILED = "No se han podido cargar las fotos del viaje.";
+const LOADING = "Cargando las fotos del viaje…";
+const never = () => new Promise<Response>(() => undefined);
+
+const seed = async (entries: UploadEntry[]) => {
+  await act(async () => {
+    seedUploads(ME, { entries, waitUntil: null });
+    await Promise.resolve();
+  });
+};
+
+describe("Publicar 4: sin saber aún las fotos del viaje no se envía", () => {
+  it.each([
+    ["mis planes", "GET /v1/mis-planes"],
+    ["el viaje", `GET /v1/viajes/${TRIP_KYOTO}`],
+    ["las fotos por parada", STOP_MEDIA],
+  ])("mientras carga %s, con subidas", async (_, route) => {
+    serveWithTrip({ [route]: never });
+    await show();
+    await confirm();
+    await seed([queued("u1", "queued")]);
+    expect(await screen.findByText(LOADING)).toBeOnTheScreen();
+    expect(submit()).toBeDisabled();
+  });
+
+  it.each([
+    ["mis planes", "GET /v1/mis-planes", () => reply(200, { plans: [myPlan()] })],
+    [
+      "el viaje",
+      `GET /v1/viajes/${TRIP_KYOTO}`,
+      () => reply(200, { ...tripSummary(TRIP_KYOTO, "Kioto"), days: [] }),
+    ],
+    ["las fotos por parada", STOP_MEDIA, () => reply(200, { stops: [] })],
+  ])("si falla %s lo dice y deja reintentar", async (_, route, ok) => {
+    let fail = true;
+    serveWithTrip({ [route]: () => (fail ? apiError(500, "INTERNAL") : ok()) });
+    await show();
+    await confirm();
+    await seed([queued("u1", "queued")]);
+    expect(await screen.findByText(FAILED)).toBeOnTheScreen();
+    expect(submit()).toBeDisabled();
+    fail = false;
+    await press("Reintentar");
+    await waitFor(() => {
+      expect(screen.queryByText(FAILED)).toBeNull();
+    });
+  });
+
+  it("con fotos del viaje elegidas y sin subidas tampoco, ni las pinta vacías", async () => {
+    const draft = complete({
+      selection: [
+        { stopId: stopId(1), source: { kind: "trip", mediaId: "t1" }, position: 0, people: "none" },
+      ],
+    });
+    serve(undefined, draft, { ...tripRoutes(), [STOP_MEDIA]: () => apiError(500, "INTERNAL") });
+    await show();
+    await confirm();
+    expect(await screen.findByText(FAILED)).toBeOnTheScreen();
+    expect(submit()).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Ver la vista previa completa" })).toBeNull();
+  });
+
+  it("sin subidas ni fotos del viaje un fallo no bloquea", async () => {
+    serve(undefined, complete(), { "GET /v1/mis-planes": () => apiError(500, "INTERNAL") });
+    await show();
+    await confirm();
+    await waitFor(() => {
+      expect(submit()).toBeEnabled();
+    });
+  });
+
+  it("las subidas fallidas se cuentan aparte y llevan a su parada", async () => {
+    serveWithTrip();
+    await show();
+    await confirm();
+    await seed([queued("u1", "failed"), queued("u2", "queued")]);
+    expect(await screen.findByRole("button", { name: "1 foto subiendo" })).toBeOnTheScreen();
+    await press("1 no se ha podido subir");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/fotos/${stopId(1)}`);
+  });
+});
+
+/** Todas las direcciones de imagen que hay pintadas. */
+function paintedUris(node: unknown, found: string[] = []): string[] {
+  if (typeof node === "string" || node === null || typeof node !== "object") return found;
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "uri" && typeof value === "string") found.push(value);
+    else if (key !== "parent") paintedUris(value, found);
+  }
+  return found;
+}
+
+describe("Publicar 4: de dónde salen las fotos de la vista previa", () => {
+  const ORIGINAL = "f6c00000-0001-4000-8000-0000000000b1";
+  const COPY = "f6c00000-0001-4000-8000-0000000000b2";
+  const VIDEO = "f6c00000-0001-4000-8000-0000000000b3";
+  const PHOTO = "f6c00000-0001-4000-8000-0000000000b4";
+  const LEFT = "f6c00000-0001-4000-8000-0000000000b5";
+
+  const open = async () => {
+    const draft = complete({
+      selection: [
+        {
+          stopId: stopId(1),
+          source: { kind: "plan", mediaId: COPY },
+          position: 0,
+          people: "blurred",
+        },
+        {
+          stopId: stopId(1),
+          source: { kind: "trip", mediaId: VIDEO },
+          position: 1,
+          people: "none",
+        },
+        {
+          stopId: stopId(2),
+          source: { kind: "trip", mediaId: PHOTO },
+          position: 0,
+          people: "none",
+        },
+      ],
+      blurredCopies: [{ mediaId: COPY, blurredFrom: ORIGINAL }],
+    });
+    serve(undefined, draft, {
+      ...tripRoutes(),
+      [STOP_MEDIA]: () =>
+        reply(200, {
+          stops: [
+            {
+              stopId: source,
+              photos: [{ id: ORIGINAL }, { id: PHOTO }, { id: LEFT }],
+              videos: [{ id: VIDEO, durationSeconds: 24, ready: true }],
+            },
+          ],
+        }),
+    });
+    await show();
+    await screen.findByRole("button", { name: "Ver la vista previa completa" });
+    await seed([queued(LEFT, "done")]);
+  };
+
+  const check = () => {
+    const uris = paintedUris(screen.toJSON());
+    const has = (part: string) => uris.some((uri) => uri.includes(part));
+    expect(has(`/medios/${COPY}/`)).toBe(true);
+    expect(has(ORIGINAL)).toBe(false);
+    expect(has(`/videos/${VIDEO}/portada`)).toBe(true);
+    expect(has(`/fotos/${VIDEO}`)).toBe(false);
+    expect(has(`/fotos/${PHOTO}/`)).toBe(true);
+    expect(has(LEFT)).toBe(false);
+  };
+
+  it("en la tarjeta: la difuminada es la copia, el vídeo su portada y lo sin responder no está", async () => {
+    await open();
+    check();
+  });
+
+  it("en la ficha completa, igual, y sus fotos no son botones", async () => {
+    await open();
+    await press("Ver la vista previa completa");
+    await screen.findByText("Itinerario");
+    check();
+    expect(screen.queryAllByRole("imagebutton")).toEqual([]);
   });
 });
 

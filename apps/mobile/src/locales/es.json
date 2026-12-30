@@ -465,7 +465,8 @@
       "back": "Volver",
       "planBy": "Plan de {{name}}",
       "publish": "Publicar como plan",
-      "publishBody": "Para que otros viajeros hagan tu recorrido"
+      "publishBody": "Para que otros viajeros hagan tu recorrido",
+      "publishInReview": "En revisión"
     },
     "archive": {
       "title": "Archivar viaje",
@@ -1900,7 +1901,9 @@
           "places": "Ubicaciones y horarios",
           "expenses": "Gastos del viaje"
         },
-        "privacy": "Nunca publicamos localizadores ni datos personales de tus reservas."
+        "privacy": "Nunca publicamos localizadores ni datos personales de tus reservas.",
+        "inReview": "El plan de «{{name}}» está en revisión: podrás cambiarlo cuando se resuelva.",
+        "seePlan": "Ver el plan"
       },
       "details": {
         "step": "Paso 2 de 4 · Detalles",
@@ -2015,7 +2018,9 @@
         "mediaLabel": "fotos y vídeos",
         "openPreview": "Ver la vista previa completa",
         "closePreview": "Volver a la revisión",
-        "priceLabel": "orientativo"
+        "priceLabel": "orientativo",
+        "tripLoading": "Cargando las fotos del viaje…",
+        "tripFailed": "No se han podido cargar las fotos del viaje."
       },
       "sent": {
         "label": "Listo",
@@ -2100,7 +2105,9 @@
         "uploading_one": "{{count}} foto subiendo",
         "uploading_other": "{{count}} fotos subiendo",
         "unanswered_one": "{{count}} foto sin responder",
-        "unanswered_other": "{{count}} fotos sin responder"
+        "unanswered_other": "{{count}} fotos sin responder",
+        "failed_one": "{{count}} no se ha podido subir",
+        "failed_other": "{{count}} no se han podido subir"
       },
       "people": {
         "title": "¿Sale alguien en estas fotos?",

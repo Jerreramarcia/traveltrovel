@@ -13,7 +13,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useSession } from "../../identidad";
-import { MediaTile, useStopMedia } from "../../medios";
+import { MediaTile, type StopMedia } from "../../medios";
 import type { Trip } from "../../viajes";
 import { countMedia, orderedMedia, planPriceLevel } from "../planMedia";
 import { PlanScreen } from "../PlanScreen";
@@ -28,13 +28,25 @@ const THUMBS = 4;
 const STOPS = 2;
 
 /** La vista previa del paso 4: el resumen de la ficha y, al tocarlo, la ficha entera. */
-export function PreviewStep({ draft, trip }: { draft: Draft; trip: Trip | null }) {
+export function PreviewStep({
+  draft,
+  trip,
+  stops,
+}: {
+  draft: Draft;
+  trip: Trip | null;
+  stops: StopMedia[];
+}) {
   const { session } = useSession();
-  const stopMedia = useStopMedia(trip?.id ?? null);
   const headers = { Authorization: `Bearer ${session?.accessToken ?? ""}` };
+  // Sin el viaje, sus fotos no se pueden publicar: solo se enseña lo que ya es del plan.
+  const shown =
+    trip === null
+      ? { ...draft, selection: draft.selection.filter((item) => item.source.kind === "plan") }
+      : draft;
   const view = draftToPlanView(
-    draft,
-    draftMedia(draft.planId, draft, trip?.id ?? null, stopMedia.data ?? [], headers),
+    shown,
+    draftMedia(draft.planId, draft, trip?.id ?? null, stops, headers),
     trip,
   );
   const [open, setOpen] = useState(false);
@@ -110,12 +122,7 @@ function Card({ view, onPress }: { view: PlanView; onPress: () => void }) {
         {media.length === 0 ? null : (
           <View style={styles.thumbs} pointerEvents="none">
             {media.slice(0, THUMBS).map((one) => (
-              <MediaTile
-                key={one.id}
-                item={viewMedia(view, one, "thumb")}
-                onPress={onPress}
-                style={styles.thumb}
-              />
+              <MediaTile key={one.id} item={viewMedia(view, one, "thumb")} style={styles.thumb} />
             ))}
           </View>
         )}

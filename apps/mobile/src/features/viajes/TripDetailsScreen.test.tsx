@@ -222,3 +222,13 @@ describe("Publicar como plan", () => {
     expect(row()).toBeNull();
   });
 });
+
+describe("Publicar como plan con el plan en revisión", () => {
+  it("la fila lo dice", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture({ stopCount: 3 })) });
+    await renderApp(
+      <TripDetailsScreen tripId={TRIP_ID} publishEntry={jest.fn()} publishInReview />,
+    );
+    expect(await screen.findByText("En revisión")).toBeTruthy();
+  });
+});

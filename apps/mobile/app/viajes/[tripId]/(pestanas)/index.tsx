@@ -6,7 +6,7 @@ import {
   useTripStopMedia,
 } from "../../../../src/features/medios";
 import { PrivateScreen } from "../../../../src/features/perfil";
-import { usePlanStopMedia } from "../../../../src/features/planes";
+import { usePlanInReview, usePlanStopMedia } from "../../../../src/features/planes";
 import { TimelineScreen, useTrip } from "../../../../src/features/viajes";
 import { TripUploads } from "../../../../src/navigation/tripUploads";
 import { useTripTabId } from "../../../../src/navigation/tripTabId";
@@ -50,6 +50,8 @@ function Plan({ tripId }: { tripId: string }) {
     plan,
   );
   const timeline = useTimelineMedia(trip, tripId);
+  // Con el plan de este viaje en revisión no se invita a publicarlo.
+  const inReview = usePlanInReview(tripId);
   const day = Number(dia);
   return (
     <>
@@ -62,9 +64,13 @@ function Plan({ tripId }: { tripId: string }) {
         moreForDay={timeline.moreForDay}
         travelerCount={travelers?.members.length ?? null}
         onRefreshMedia={() => Promise.all([refresh(), timeline.refresh()])}
-        onPublish={() => {
-          router.push(`/publicar?viaje=${tripId}`);
-        }}
+        {...(inReview === null
+          ? {
+              onPublish: () => {
+                router.push(`/publicar?viaje=${tripId}`);
+              },
+            }
+          : {})}
         {...(vista === "fotos" ? { initialView: "photos" as const } : {})}
         {...(Number.isInteger(day) && day >= 1 ? { initialDay: day } : {})}
         {...(trip !== undefined && canUploadPhotos(trip)

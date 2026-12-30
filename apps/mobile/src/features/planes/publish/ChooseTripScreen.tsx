@@ -19,12 +19,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../../navigation/useGoBack";
-import { AuthScreen, FieldError } from "../../../ui";
+import { AuthScreen, FieldError, TextAction } from "../../../ui";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { StateScreen } from "../../sistema";
 import { formatDateRange, isOrganizer, type TripSummary, useTrips } from "../../viajes";
 import { createPlan, type MyPlan, startNewVersion } from "./api";
-import { useMyPlans, useStoreDraft } from "./hooks";
+import { isLocked, useMyPlans, useStoreDraft } from "./hooks";
 import { StepProgress } from "./parts";
 import { stepHref } from "./steps";
 
@@ -34,10 +34,6 @@ const USED = [
   ["places", "map-pin"],
   ["expenses", "wallet"],
 ] as const;
-
-/** En revisión (o su versión siguiente): no hay nada que editar hasta que se resuelva. */
-const isLocked = (plan: MyPlan) =>
-  plan.draftStep === null && (plan.publishedVersion === null || plan.hasDraftVersion);
 
 /**
  * «Publicar 1» (boceto Publicar): los viajes que organizo y tienen paradas; uno que ya dio un plan
@@ -93,7 +89,15 @@ function Choose({
     const plan = planOf(trip.id);
     return plan === undefined || !isLocked(plan);
   });
-  const chosen = open.find((trip) => trip.id === picked) ?? open[0];
+  // Llegando desde un viaje no se elige otro por su cuenta.
+  const chosen =
+    open.find((trip) => trip.id === picked) ?? (initial === undefined ? open[0] : undefined);
+  const asked = trips.find((trip) => trip.id === initial);
+  const askedPlan = asked === undefined ? undefined : planOf(asked.id);
+  const inReview =
+    asked !== undefined && askedPlan !== undefined && isLocked(askedPlan) && chosen === undefined
+      ? { name: asked.name, planId: askedPlan.id }
+      : null;
   const chosenPlan = chosen === undefined ? undefined : planOf(chosen.id);
 
   const fail = () => {
@@ -150,6 +154,21 @@ function Choose({
         </>
       }
     >
+      {inReview === null ? null : (
+        <View accessibilityLiveRegion="polite">
+          <NativeText style={styles.empty}>
+            {t("planes.publish.trip.inReview", { name: inReview.name })}
+          </NativeText>
+          <TextAction
+            block
+            size="label"
+            label={t("planes.publish.trip.seePlan")}
+            onPress={() => {
+              router.push(`/mis-planes/${inReview.planId}`);
+            }}
+          />
+        </View>
+      )}
       {trips.length === 0 ? (
         <NativeText style={styles.empty}>{t("planes.publish.trip.empty")}</NativeText>
       ) : null}

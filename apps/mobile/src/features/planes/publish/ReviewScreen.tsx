@@ -16,9 +16,8 @@ import { useGoBack } from "../../../navigation/useGoBack";
 import { AuthScreen, Checkbox, FieldError, TextAction } from "../../../ui";
 import { useUploads } from "../../medios";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
-import { useTrip } from "../../viajes";
 import { type Draft, submitPlan } from "./api";
-import { useMyPlans, useRefreshMyPlans } from "./hooks";
+import { useRefreshMyPlans } from "./hooks";
 import { type Missing, missingFor } from "./missing";
 import {
   type DraftTools,
@@ -31,6 +30,7 @@ import {
 import { PreviewStep } from "./PreviewStep";
 import { type Problem, problemsOf, problemText } from "./problems";
 import { answerableStops, unanswered, uploadStopOf } from "./unanswered";
+import { usePlanTrip } from "./usePlanTrip";
 
 /**
  * «Publicar 4» (boceto Publicar4Previa): la vista previa, los avisos y la casilla. «Enviar a
@@ -70,31 +70,37 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
   const priced = stops.every((stop) => stop.priceLevel !== null);
 
   // El viaje del plan: de él salen las fotos de la vista previa y lo que aún se está subiendo.
-  const plans = useMyPlans();
-  const tripId = plans.data?.find((plan) => plan.id === draft.planId)?.sourceTripId ?? null;
-  const tripQuery = useTrip(tripId);
-  const trip = tripQuery.data ?? null;
+  const { trip, stops: tripMedia, state, retry } = usePlanTrip(draft.planId);
   const uploads = useUploads({ planId: draft.planId }).items;
-  // Con subidas y sin saber aún de qué viaje son, todavía no se sabe si falta algo.
-  const checking =
-    uploads.length > 0 && (plans.isLoading || (tripId !== null && tripQuery.isLoading));
+  // Con fotos del viaje o subidas de por medio, sin él no se sabe qué falta ni qué es cada cosa.
+  const fromTrip = draft.selection.some((item) => item.source.kind === "trip");
+  const unknownTrip = state !== "ready" && (fromTrip || uploads.length > 0);
   // Solo cuenta lo que se puede resolver en alguna parada: lo demás no bloquea el envío.
   const answerable = answerableStops(draft, trip);
-  const uploading = uploads.filter(
+  const unsent = uploads.filter(
     (entry) => entry.status !== "done" && answerable.has(uploadStopOf(entry) ?? ""),
   );
-  const waiting = unanswered(draft, trip, uploads);
+  const media = {
+    uploading: unsent.filter((entry) => entry.status !== "failed"),
+    failed: unsent.filter((entry) => entry.status === "failed"),
+    unanswered: unanswered(draft, trip, uploads),
+  };
   const lacking = missingFor(4, draft, {
-    uploading: uploading.length,
-    unanswered: waiting.length,
+    uploading: media.uploading.length,
+    failed: media.failed.length,
+    unanswered: media.unanswered.length,
   });
 
   const goTo = (target: Missing["target"]) => {
     const base = `/publicar/${draft.planId}` as const;
     if ("stopId" in target || target.field === "stops") {
       router.dismissTo(`${base}/paradas`);
-    } else if (target.field === "uploading" || target.field === "unanswered") {
-      const [first] = target.field === "uploading" ? uploading : waiting;
+    } else if (
+      target.field === "uploading" ||
+      target.field === "failed" ||
+      target.field === "unanswered"
+    ) {
+      const [first] = media[target.field];
       const stopId = first === undefined ? undefined : answerable.get(uploadStopOf(first) ?? "");
       if (stopId !== undefined) router.push(`${base}/fotos/${stopId}`);
     } else {
@@ -166,6 +172,15 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
   const codesOf = (step: Problem["step"]) =>
     problems.filter((one) => one.step === step).map((one) => one.code);
 
+  // Con faltas o con el fallo ya lo dicen las líneas de encima del botón.
+  const reason = unknownTrip
+    ? state === "loading"
+      ? t("planes.publish.review.tripLoading")
+      : null
+    : confirmed || lacking.length > 0
+      ? null
+      : t("planes.publish.review.needCheckbox");
+
   return (
     <AuthScreen
       label={t("planes.publish.review.step")}
@@ -176,21 +191,32 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
       notice={<StepProgress step={4} />}
       footer={
         <>
+          {unknownTrip && state === "failed" ? (
+            <>
+              <FieldError message={t("planes.publish.review.tripFailed")} />
+              <TextAction block size="label" label={t("state.retry")} onPress={retry} />
+            </>
+          ) : null}
           <MissingBar missing={lacking} onGo={goTo} />
           <Button
             label={t("planes.publish.review.submit")}
-            disabled={!online || sending || checking || !confirmed || lacking.length > 0}
-            // Con faltas ya lo dice la barra de encima.
-            {...(confirmed || lacking.length > 0
-              ? {}
-              : { disabledReason: t("planes.publish.review.needCheckbox") })}
+            disabled={!online || sending || unknownTrip || !confirmed || lacking.length > 0}
+            {...(reason === null ? {} : { disabledReason: reason })}
             onPress={() => void send()}
           />
           <NeedsNetwork />
         </>
       }
     >
-      <PreviewStep draft={draft} trip={trip} />
+      {fromTrip && state !== "ready" ? (
+        state === "loading" ? (
+          <NativeText style={styles.noticeText}>
+            {t("planes.publish.review.tripLoading")}
+          </NativeText>
+        ) : null
+      ) : (
+        <PreviewStep draft={draft} trip={trip} stops={tripMedia} />
+      )}
       <Notice
         icon="check"
         text={t(priced ? "planes.publish.review.summaryPriced" : "planes.publish.review.summary", {

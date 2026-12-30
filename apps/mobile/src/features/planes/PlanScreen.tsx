@@ -133,7 +133,6 @@ function Plan({
         ? t("planes.plan.starter")
         : t("planes.plan.starterTravelers", { travelers });
   const openMedia = (mediaId: string) => {
-    if (preview) return;
     router.push(`/planes/${plan.id}/foto/${mediaId}`);
   };
   const strip = media.slice(0, STRIP_TILES);
@@ -151,9 +150,13 @@ function Plan({
               counter="bottom"
               dots={false}
               bottomInset={SHEET_OVERLAP}
-              onOpen={(item) => {
-                openMedia(item.id);
-              }}
+              {...(preview
+                ? {}
+                : {
+                    onOpen: (item: { id: string }) => {
+                      openMedia(item.id);
+                    },
+                  })}
             />
           ) : (
             <LinearGradient
@@ -268,10 +271,14 @@ function Plan({
                         savedThumb(plan.id, item.media.id),
                       )}
                       style={styles.stripTile}
-                      onPress={() => {
-                        if (last && !preview) router.push(`/planes/${plan.id}/galeria`);
-                        else openMedia(item.media.id);
-                      }}
+                      {...(preview
+                        ? {}
+                        : {
+                            onPress: () => {
+                              if (last) router.push(`/planes/${plan.id}/galeria`);
+                              else openMedia(item.media.id);
+                            },
+                          })}
                     >
                       {last ? (
                         <View style={styles.more}>
