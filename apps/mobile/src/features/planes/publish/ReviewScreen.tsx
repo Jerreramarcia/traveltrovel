@@ -201,7 +201,7 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
           <Button
             label={t("planes.publish.review.submit")}
             disabled={!online || sending || unknownTrip || !confirmed || lacking.length > 0}
-            {...(reason === null ? {} : { disabledReason: reason })}
+            disabledReason={reason ?? undefined}
             onPress={() => void send()}
           />
           <NeedsNetwork />

@@ -80,7 +80,7 @@ export function StopEditor({
             <Button
               label={t("planes.publish.stops.saveStop")}
               disabled={longNote}
-              {...(longNote ? { disabledReason: t("planes.publish.stops.shortenNote") } : {})}
+              disabledReason={longNote ? t("planes.publish.stops.shortenNote") : undefined}
               onPress={save}
             />
           }

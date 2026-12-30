@@ -43,7 +43,8 @@ export type ButtonProps = {
   // Lo que lee el lector de pantalla además de la etiqueta (por qué está desactivado).
   hint?: string;
   // Con el botón apagado, se pinta debajo y el lector de pantalla lo lee como pista.
-  disabledReason?: string;
+  // Pasar la prop (aunque sea `undefined`) deja el envoltorio puesto: así no se vuelve a montar.
+  disabledReason?: string | undefined;
   // Identificador para las pruebas de extremo a extremo (Maestro) cuando la etiqueta se repite.
   testID?: string;
 };
@@ -61,20 +62,21 @@ const labelColor = {
   onDark: colors.white,
 } as const;
 
-export function Button({
-  label,
-  onPress,
-  variant = "primary",
-  size = "default",
-  icon,
-  leading,
-  disabled = false,
-  loading = false,
-  accessibilityLabel,
-  hint,
-  disabledReason,
-  testID,
-}: ButtonProps) {
+export function Button(props: ButtonProps) {
+  const {
+    label,
+    onPress,
+    variant = "primary",
+    size = "default",
+    icon,
+    leading,
+    disabled = false,
+    loading = false,
+    accessibilityLabel,
+    hint,
+    disabledReason,
+    testID,
+  } = props;
   const inactive = disabled || loading;
   const reason = disabled ? disabledReason : undefined;
   const accessibilityHint = reason ?? hint;
@@ -118,8 +120,9 @@ export function Button({
       )}
     </Pressable>
   );
-  // El envoltorio depende de la prop y no de `disabled`: al encenderse no se vuelve a montar.
-  if (disabledReason === undefined) return button;
+  // El envoltorio depende de que se pase la prop, no de su valor ni de `disabled`: al encenderse no
+  // se vuelve a montar (el lector de pantalla no pierde el foco).
+  if (!("disabledReason" in props)) return button;
   return (
     <View style={styles.withReason}>
       {button}

@@ -136,7 +136,7 @@ export function PlaceSheet({
           <Button
             label={confirmLabel}
             disabled={disabled}
-            {...(disabledReason === undefined ? {} : { disabledReason })}
+            disabledReason={disabledReason}
             loading={busy}
             onPress={() => {
               onConfirm({ dayNumber: place.day, stopId: place.stopId });

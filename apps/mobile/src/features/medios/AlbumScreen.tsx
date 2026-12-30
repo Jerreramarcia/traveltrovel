@@ -254,11 +254,13 @@ function AlbumView({ trip, album }: { trip: Trip; album: Album<TripMedia> }) {
               <Button
                 label={t("medios.album.placeCount", { count: chosen.length })}
                 disabled={!online || chosen.length === 0}
-                {...(!online
-                  ? { disabledReason: t("sinconexion.needsNetwork") }
-                  : chosen.length === 0
-                    ? { disabledReason: t("medios.pick.chooseOne") }
-                    : {})}
+                disabledReason={
+                  !online
+                    ? t("sinconexion.needsNetwork")
+                    : chosen.length === 0
+                      ? t("medios.pick.chooseOne")
+                      : undefined
+                }
                 onPress={() => {
                   setMoving(true);
                 }}

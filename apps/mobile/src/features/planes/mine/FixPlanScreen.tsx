@@ -268,9 +268,9 @@ function Fix({
               label={t("planes.mine.fix.send")}
               disabled={!online || sending || !confirmed || lacking.length > 0}
               // Con faltas en el borrador ya lo dice la barra de encima.
-              {...(confirmed || lacking.length > 0
-                ? {}
-                : { disabledReason: t("planes.mine.fix.needCheckbox") })}
+              disabledReason={
+                confirmed || lacking.length > 0 ? undefined : t("planes.mine.fix.needCheckbox")
+              }
               onPress={() => void send()}
             />
             <NeedsNetwork />

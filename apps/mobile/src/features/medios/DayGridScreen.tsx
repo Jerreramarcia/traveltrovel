@@ -62,11 +62,13 @@ function Grid({
   const chosen = items.filter((one) => selection?.has(one.id) === true);
   const canSelect = items.some((one) => canEditPhoto(trip, one));
   // Por qué están apagados «Mover» y «Borrar».
+  // Se dice una sola vez, bajo los dos.
   const whyOff = !online
-    ? { disabledReason: t("sinconexion.needsNetwork") }
+    ? t("sinconexion.needsNetwork")
     : chosen.length === 0
-      ? { disabledReason: t("medios.pick.chooseOne") }
-      : {};
+      ? t("medios.pick.chooseOne")
+      : undefined;
+  const offHint = whyOff === undefined ? {} : { hint: whyOff };
 
   const press = (one: TripMedia) => {
     if (selection === null) {
@@ -118,31 +120,36 @@ function Grid({
           ? {}
           : {
               footer: (
-                <View style={styles.footer}>
-                  <View style={styles.half}>
-                    <Button
-                      label={t("medios.grid.move", { count: chosen.length })}
-                      icon="folder-move"
-                      disabled={!online || busy || chosen.length === 0}
-                      {...whyOff}
-                      onPress={() => {
-                        setMoving(true);
-                      }}
-                    />
+                <View style={styles.footerWithReason}>
+                  <View style={styles.footer}>
+                    <View style={styles.half}>
+                      <Button
+                        label={t("medios.grid.move", { count: chosen.length })}
+                        icon="folder-move"
+                        disabled={!online || busy || chosen.length === 0}
+                        {...offHint}
+                        onPress={() => {
+                          setMoving(true);
+                        }}
+                      />
+                    </View>
+                    <View style={styles.half}>
+                      <Button
+                        label={t("medios.grid.delete", { count: chosen.length })}
+                        icon="trash"
+                        variant="secondary"
+                        loading={busy}
+                        disabled={!online || chosen.length === 0}
+                        {...offHint}
+                        onPress={() => {
+                          setConfirming(true);
+                        }}
+                      />
+                    </View>
                   </View>
-                  <View style={styles.half}>
-                    <Button
-                      label={t("medios.grid.delete", { count: chosen.length })}
-                      icon="trash"
-                      variant="secondary"
-                      loading={busy}
-                      disabled={!online || chosen.length === 0}
-                      {...whyOff}
-                      onPress={() => {
-                        setConfirming(true);
-                      }}
-                    />
-                  </View>
+                  {whyOff === undefined ? null : (
+                    <NativeText style={styles.reason}>{whyOff}</NativeText>
+                  )}
                 </View>
               ),
             })}
@@ -207,6 +214,8 @@ function Grid({
 
 const styles = StyleSheet.create({
   count: { ...typography.secondary, color: colors.textBody },
+  footerWithReason: { gap: spacing.xs2 },
   footer: { flexDirection: "row", gap: spacing.sm2 },
+  reason: { ...typography.caption, color: colors.textSecondary, textAlign: "center" },
   half: { flex: 1 },
 });

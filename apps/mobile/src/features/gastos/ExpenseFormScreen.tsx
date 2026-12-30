@@ -387,11 +387,13 @@ function Form({
             label={t("gastos.form.save")}
             loading={busy}
             disabled={amountMinor === null || !split.valid}
-            {...(amountMinor === null
-              ? { disabledReason: t("gastos.form.needAmount") }
-              : split.valid
-                ? {}
-                : { disabledReason: t("gastos.form.checkSplit") })}
+            disabledReason={
+              amountMinor === null
+                ? t("gastos.form.needAmount")
+                : split.valid
+                  ? undefined
+                  : t("gastos.form.checkSplit")
+            }
             onPress={() => {
               void submit();
             }}

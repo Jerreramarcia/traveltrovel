@@ -210,7 +210,7 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
                   <Button
                     label={label}
                     disabled={chosen.length === 0 || busy}
-                    {...(chosen.length === 0 ? { disabledReason: t("medios.pick.chooseOne") } : {})}
+                    disabledReason={chosen.length === 0 ? t("medios.pick.chooseOne") : undefined}
                     onPress={() => {
                       void upload();
                     }}

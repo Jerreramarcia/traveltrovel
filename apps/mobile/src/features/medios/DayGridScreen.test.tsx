@@ -111,7 +111,8 @@ describe("DayGridScreen · motivo de «Mover» y «Borrar» apagados", () => {
     await press("button", "Seleccionar");
     expect(hint("Mover 0")).toBe("Elige al menos una");
     expect(hint("Borrar 0")).toBe("Elige al menos una");
-    expect(screen.getAllByText("Elige al menos una")).toHaveLength(2);
+    // Una sola línea bajo los dos botones.
+    expect(screen.getAllByText("Elige al menos una")).toHaveLength(1);
   });
 
   it("sin red dicen «Necesita conexión»", async () => {
@@ -122,5 +123,6 @@ describe("DayGridScreen · motivo de «Mover» y «Borrar» apagados", () => {
     await setNetwork({ online: false });
     expect(hint("Mover 1")).toBe("Necesita conexión");
     expect(hint("Borrar 1")).toBe("Necesita conexión");
+    expect(screen.getAllByText("Necesita conexión")).toHaveLength(1);
   });
 });

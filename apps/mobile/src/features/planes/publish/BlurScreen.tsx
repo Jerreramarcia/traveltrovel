@@ -479,9 +479,7 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
           label={t("planes.publish.media.save")}
           loading={saving}
           disabled={!online || circles.length === 0 || fit === 0}
-          {...(circles.length === 0
-            ? { disabledReason: t("planes.publish.media.blurNothing") }
-            : {})}
+          disabledReason={circles.length === 0 ? t("planes.publish.media.blurNothing") : undefined}
           onPress={() => void save()}
         />
         <NeedsNetwork />

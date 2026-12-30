@@ -235,9 +235,9 @@ export function PeopleSheet({
                         : "planes.publish.people.continue",
                   )}
                   disabled={choice === undefined}
-                  {...(choice === undefined
-                    ? { disabledReason: t("planes.publish.people.chooseVideo") }
-                    : {})}
+                  disabledReason={
+                    choice === undefined ? t("planes.publish.people.chooseVideo") : undefined
+                  }
                   onPress={confirm}
                 />
               </>

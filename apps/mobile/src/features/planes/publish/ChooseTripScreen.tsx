@@ -149,9 +149,9 @@ function Choose({
             }
             disabled={!online || sending || chosen === undefined}
             // Sin red lo dice la línea de debajo.
-            {...(online && chosen === undefined
-              ? { disabledReason: t("planes.publish.trip.chooseOne") }
-              : {})}
+            disabledReason={
+              online && chosen === undefined ? t("planes.publish.trip.chooseOne") : undefined
+            }
             onPress={() => void go()}
           />
           <NeedsNetwork />

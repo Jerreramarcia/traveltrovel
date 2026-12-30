@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Button } from "./Button";
@@ -16,7 +17,31 @@ function buttonStyle(): ViewStyle {
   return StyleSheet.flatten(buttonProps().style) ?? {};
 }
 
+function MountProbe({ onMount }: { onMount: () => void }) {
+  useEffect(onMount, [onMount]);
+  return null;
+}
+
 describe("Button", () => {
+  it("no se vuelve a montar al encenderse si quien lo usa pasa el motivo como undefined", async () => {
+    const onMount = jest.fn();
+    const button = (reason: string | undefined) => (
+      <Button
+        label="Guardar"
+        onPress={() => {}}
+        disabled={reason !== undefined}
+        disabledReason={reason}
+        leading={<MountProbe onMount={onMount} />}
+      />
+    );
+    const view = await render(button("Falta el importe"));
+    expect(screen.getByText("Falta el importe")).toBeTruthy();
+    await view.rerender(button(undefined));
+    expect(screen.queryByText("Falta el importe")).toBeNull();
+    await view.rerender(button("Falta el importe"));
+    expect(onMount).toHaveBeenCalledTimes(1);
+  });
+
   it("renders the label", async () => {
     await render(<Button label="Continuar" onPress={() => {}} />);
     expect(screen.getByText("Continuar")).toBeTruthy();

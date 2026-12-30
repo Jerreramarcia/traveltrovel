@@ -419,7 +419,7 @@ function Form({
               label={saveLabel}
               disabled={(empty && !busy) || (original !== null && !online)}
               loading={busy}
-              {...(empty ? { disabledReason: t("medios.memory.addSomething") } : {})}
+              disabledReason={empty ? t("medios.memory.addSomething") : undefined}
               onPress={() => {
                 void save();
               }}
