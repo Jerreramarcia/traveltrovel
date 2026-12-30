@@ -52,6 +52,7 @@ type Draft = {
   planId: string;
   version: number;
   step: number;
+  city: string;
   details: Record<string, unknown>;
   itinerary: ReturnType<typeof draftItinerary>;
   selection: unknown[];
@@ -72,6 +73,7 @@ export function registerPublicar(deps: PublicarDeps) {
     planId,
     version: 1,
     step,
+    city: base.city,
     details: {
       title,
       summary: base.summary,

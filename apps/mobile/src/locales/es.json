@@ -1922,15 +1922,22 @@
         "categories": "Categorías",
         "pace": "Ritmo",
         "tips": "Consejos generales",
-        "tipsHelp": "Para enviar el plan hacen falta entre {{min}} y {{max}}.",
+        "tipsHelp": "Opcional. Hasta {{max}}.",
+        "suggested": {
+          "inCity_one": "{{count}} parada en {{city}}: {{names}}.",
+          "inCity_other": "{{count}} paradas en {{city}}: {{names}}.",
+          "plain_one": "{{count}} parada: {{names}}.",
+          "plain_other": "{{count}} paradas: {{names}}.",
+          "and": "{{names}} y {{last}}",
+          "more": "{{names}} y {{count}} más"
+        },
         "tip": "Consejo {{number}}",
         "removeTip": "Quitar consejo {{number}}",
         "addTip": "Añadir consejo",
         "missing": {
           "title": "Escribe un título de al menos 4 caracteres.",
           "summary": "Escribe un resumen de al menos 20 caracteres.",
-          "categories": "Elige al menos una categoría.",
-          "tips": "Añade al menos 3 consejos generales."
+          "categories": "Elige al menos una categoría."
         }
       },
       "stops": {
@@ -1990,7 +1997,6 @@
           "title": "El título (mínimo 4 caracteres)",
           "summary": "El resumen (mínimo 20 caracteres)",
           "categories": "Al menos una categoría",
-          "tips": "Al menos 3 consejos generales",
           "stops": "Al menos una parada",
           "confirmed": "Marcar la casilla"
         },
@@ -2091,7 +2097,6 @@
         "title": "título",
         "summary": "resumen",
         "categories": "categoría",
-        "tips": "consejos",
         "stops": "paradas",
         "name_one": "nombre en {{count}} parada",
         "name_other": "nombre en {{count}} paradas",

@@ -302,7 +302,7 @@ describe("enviar a revisión", () => {
     const early = await submit(draft.planId);
     expect(early.status).toBe(422);
     expect((await errorOf(early)).details?.missing).toEqual(
-      expect.arrayContaining(["summary", "categories", "tips"]),
+      expect.arrayContaining(["summary", "categories"]),
     );
     expect((await fill(draft)).status).toBe(200);
     const unchecked = await submit(draft.planId, ana, false);

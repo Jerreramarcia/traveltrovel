@@ -2,10 +2,10 @@
 # Perfil hasta «Plan enviado a revisión». Cada toque de aquí cuenta:
 #   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> -e TRIP=<viaje> apps/mobile/e2e/publicar-caso-estudio.yaml
 #   node apps/mobile/e2e/contar-toques.mjs apps/mobile/e2e/publicar-caso-estudio.yaml --max 20
-# Hoy son 25, por encima del objetivo de 20: ver `docs/fases/fase-6c-checklist.md`.
+# Hoy son 20: ver `docs/fases/fase-6c-checklist.md`.
 # Preparación de los datos: la cuenta no tiene borradores y solo puede publicar `TRIP`, un viaje de
 # 1 día con 3 paradas, cada una con hora, coste estimado (de él sale el precio) y 2 fotos subidas y
-# ningún vídeo. En la primera foto de la 2.ª parada sale una persona. El plan queda en revisión.
+# ningún vídeo, y a 20 minutos a pie o menos una de otra (de ahí sale la categoría). En la primera foto de la 2.ª parada sale una persona. El plan queda en revisión.
 # Sin ejecutar todavía (no hay dispositivo).
 appId: com.jerreramarcia.viajes
 ---
@@ -17,31 +17,15 @@ appId: com.jerreramarcia.viajes
 - assertVisible: "Elige el viaje que quieres publicar"
 - assertVisible: "${TRIP}.*"
 - tapOn: "Continuar"
-# Paso 2: los textos obligatorios empiezan vacíos (escribir no cuenta)
+# Paso 2: el resumen y la categoría llegan puestos y los consejos son opcionales
 - assertVisible: "Convierte tu viaje en un plan"
 - scrollUntilVisible:
-    element: "Resumen"
-- tapOn: "Resumen"
-- inputText: "Tres paradas para un primer dia tranquilo."
-- hideKeyboard
+    element: "3 paradas en .*: .*"
 - scrollUntilVisible:
-    element: "Gastronomía"
-- tapOn: "Gastronomía"
-- scrollUntilVisible:
-    element: "Consejo 1"
-- tapOn: "Consejo 1"
-- inputText: "Sal temprano."
-- hideKeyboard
-- scrollUntilVisible:
-    element: "Consejo 2"
-- tapOn: "Consejo 2"
-- inputText: "Lleva efectivo."
-- hideKeyboard
-- scrollUntilVisible:
-    element: "Consejo 3"
-- tapOn: "Consejo 3"
-- inputText: "Calzado comodo."
-- hideKeyboard
+    element: "A pie"
+- assertVisible:
+    text: "A pie"
+    selected: true
 - tapOn: "Continuar"
 # Paso 3: hora y precio vienen del viaje; las fotos, parada a parada
 - assertVisible: "Revisa tus paradas"

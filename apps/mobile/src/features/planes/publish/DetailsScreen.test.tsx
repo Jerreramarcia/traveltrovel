@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
 import { apiError, installFakeApi, reply } from "../../../lib/testing";
-import { renderApp } from "../testing";
+import { planId, renderApp } from "../testing";
 
 jest.mock("../../../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -33,7 +33,7 @@ const press = async (name: string | RegExp) => {
   await fireEvent.press(await screen.findByRole("button", { name }));
 };
 import { DetailsScreen } from "./DetailsScreen";
-import { draftFixture, PLAN } from "./testing";
+import { draftFixture, myPlan, PLAN } from "./testing";
 
 const BASE = `/v1/mis-planes/${PLAN}/borrador`;
 
@@ -54,6 +54,84 @@ const COMPLETE = {
 
 const show = (missing?: string) =>
   renderApp(<DetailsScreen planId={PLAN} missing={missing} />, { signedIn: true });
+
+const SUGGESTED = "3 paradas en Kioto: Desayuno en Nishiki, Santuario Yasaka y Cena en Pontocho.";
+
+const walkable = () => {
+  const draft = draftFixture({ city: "Kioto" });
+  const first = draft.itinerary[0]?.stops[0];
+  if (first) first.travelToNext = { mode: "a pie", minutes: 10, note: null };
+  return draft;
+};
+
+const lastSaved = (calls: ReturnType<typeof serve>) =>
+  calls.filter((c) => c.key === `PUT ${BASE}`).at(-1)?.body;
+
+describe("Detalles: lo que llega ya puesto", () => {
+  it("el resumen y la categoría propuestos se ven, dejan continuar y se guardan", async () => {
+    const calls = serve(62, walkable());
+    await show();
+    expect(await screen.findByDisplayValue(SUGGESTED)).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "A pie", selected: true })).toBeOnTheScreen();
+    expect(screen.queryByTestId("missing-bar")).toBeNull();
+    await press("Continuar");
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalled();
+    });
+    expect(lastSaved(calls)).toMatchObject({
+      details: { summary: SUGGESTED, categories: ["a-pie"], tips: [] },
+    });
+  });
+
+  it("se guardan solos aunque no se toque nada", async () => {
+    const calls = serve(62, walkable());
+    const view = await show();
+    await screen.findByDisplayValue(SUGGESTED);
+    await view.unmount();
+    await waitFor(() => {
+      expect(lastSaved(calls)).toMatchObject({
+        details: { summary: SUGGESTED, categories: ["a-pie"] },
+      });
+    });
+  });
+
+  it("no pisa el resumen ni las categorías que ya había", async () => {
+    serve(62, { ...walkable(), details: COMPLETE });
+    await show();
+    expect(await screen.findByDisplayValue(COMPLETE.summary)).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "A pie", selected: false })).toBeOnTheScreen();
+  });
+
+  it("la categoría propuesta se puede quitar y no vuelve; el resumen se puede borrar", async () => {
+    serve(62, walkable());
+    await show();
+    await screen.findByDisplayValue(SUGGESTED);
+    await press("A pie");
+    await fireEvent.changeText(screen.getByLabelText("Resumen"), "");
+    expect(screen.getByRole("button", { name: "A pie", selected: false })).toBeOnTheScreen();
+    expect(screen.getByLabelText("Resumen")).toHaveDisplayValue("");
+  });
+
+  it("sin tramos, propone la categoría más repetida de mis planes", async () => {
+    installFakeApi({
+      [`GET ${BASE}`]: () => reply(200, draftFixture()),
+      [`GET ${BASE}/presupuesto`]: () => reply(200, { perPersonPerDayEur: null }),
+      [`PUT ${BASE}`]: () => reply(200, draftFixture()),
+      "GET /v1/mis-planes": () =>
+        reply(200, { plans: [myPlan({ id: planId(2), categories: ["cultura"] })] }),
+    });
+    await show();
+    expect(
+      await screen.findByRole("button", { name: "Cultura", selected: true }),
+    ).toBeOnTheScreen();
+  });
+
+  it("los consejos dicen que son opcionales", async () => {
+    serve();
+    await show();
+    expect(await screen.findByText("Opcional. Hasta 8.")).toBeOnTheScreen();
+  });
+});
 
 describe("Publicar 2: detalles", () => {
   it("paints «Gratis» with its text, no paid prices and the photo notice", async () => {
@@ -143,12 +221,12 @@ describe("Publicar 2: detalles", () => {
   });
 
   it("marks what was missing when coming back from submitting", async () => {
-    serve();
-    await show("summary,tips");
+    serve(62, draftFixture({ details: { ...COMPLETE, summary: "Corto", categories: [] } }));
+    await show("summary,categories");
     expect(
       await screen.findByText("Escribe un resumen de al menos 20 caracteres."),
     ).toBeOnTheScreen();
-    expect(screen.getByText("Añade al menos 3 consejos generales.")).toBeOnTheScreen();
+    expect(screen.getByText("Elige al menos una categoría.")).toBeOnTheScreen();
   });
 
   it("paso «Detalles», con los 3 consejos ya pintados y «Gratis» como texto", async () => {

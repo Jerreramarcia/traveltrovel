@@ -8,16 +8,15 @@ export type Missing = {
 };
 
 const MIN_TITLE = 4;
-const MIN_SUMMARY = 20;
-const MIN_TIPS = 3;
+export const MIN_SUMMARY = 20;
 
-const field = (
-  key: "title" | "summary" | "categories" | "tips" | "stops",
-  label: string,
-): Missing => ({ key, label, target: { field: key } });
+const field = (key: "title" | "summary" | "categories" | "stops", label: string): Missing => ({
+  key,
+  label,
+  target: { field: key },
+});
 
 function detailsMissing({ details }: Draft): Missing[] {
-  const tips = details.tips.filter((tip) => tip.trim() !== "").length;
   return [
     details.title.trim().length < MIN_TITLE
       ? field("title", i18n.t("planes.publish.missing.title"))
@@ -28,7 +27,6 @@ function detailsMissing({ details }: Draft): Missing[] {
     details.categories.length === 0
       ? field("categories", i18n.t("planes.publish.missing.categories"))
       : null,
-    tips < MIN_TIPS ? field("tips", i18n.t("planes.publish.missing.tips")) : null,
   ].filter((one) => one !== null);
 }
 

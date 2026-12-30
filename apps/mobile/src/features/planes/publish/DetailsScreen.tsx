@@ -9,7 +9,7 @@ import {
   typography,
 } from "@app/ui";
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type LayoutChangeEvent,
@@ -25,7 +25,7 @@ import { CATEGORIES } from "../categories";
 import { FilterChip } from "../parts";
 import type { Draft, DraftDetails } from "./api";
 import { useDraftAutosave } from "./autosave";
-import { useDraftBudget } from "./hooks";
+import { useDraftBudget, useMyPlans } from "./hooks";
 import { missingFor } from "./missing";
 import {
   type DraftTools,
@@ -35,16 +35,18 @@ import {
   StepProgress,
   WithDraft,
 } from "./parts";
+import { suggestCategory, suggestSummary } from "./suggestions";
 
 const MAX_TIPS = 8;
-const MIN_TIPS = 3;
+/** Campos de consejo que se pintan de entrada. */
+const SHOWN_TIPS = 3;
 const PACES = ["tranquilo", "medio", "intenso"] as const;
-type Field = "title" | "summary" | "categories" | "tips";
+type Field = "title" | "summary" | "categories";
 
 /** Con los 3 campos de consejo ya pintados. */
 const padded = (details: DraftDetails): DraftDetails => ({
   ...details,
-  tips: [...details.tips, ...Array<string>(Math.max(0, MIN_TIPS - details.tips.length)).fill("")],
+  tips: [...details.tips, ...Array<string>(Math.max(0, SHOWN_TIPS - details.tips.length)).fill("")],
 });
 
 /** Lo que se guarda: sin los consejos vacíos. */
@@ -56,7 +58,7 @@ const cleaned = (details: DraftDetails): DraftDetails => ({
 /**
  * «Publicar 2», «Detalles» (boceto Publicar2Gratis, con el aviso de Publicar2): los textos del
  * plan. El precio es «Gratis»; los de pago y «Plan probado» son de otras fases. `missing` son los campos que al
- * enviar faltaban (`summary,tips`…). Con `fixing` se ha abierto desde «Corregir»: se guarda y se
+ * enviar faltaban (`summary,categories`…). Con `fixing` se ha abierto desde «Corregir»: se guarda y se
  * vuelve allí, sin mover el paso.
  */
 export function DetailsScreen({
@@ -103,7 +105,29 @@ function Details({
   const autosave = useDraftAutosave(draft.planId, current);
   const lacking = missingFor(2, current);
 
+  // Lo propuesto se pone con la pantalla ya abierta: así el autoguardado lo cuenta como cambio.
+  // Solo sobre lo vacío y una vez; al corregir un rechazo, nada.
+  useEffect(() => {
+    if (fixing || draft.details.summary.trim() !== "") return;
+    const summary = suggestSummary(draft);
+    setDetails((before) => (before.summary.trim() === "" ? { ...before, summary } : before));
+    // Solo al abrir: un resumen que el autor borra no vuelve.
+  }, []);
+
+  const plans = useMyPlans();
+  const suggested = fixing ? null : suggestCategory(draft, plans.data);
+  // Ya hay categoría, o ya la ha tocado el autor: no se propone más.
+  const categorySettled = useRef(draft.details.categories.length > 0);
+  useEffect(() => {
+    if (categorySettled.current || suggested === null) return;
+    categorySettled.current = true;
+    setDetails((before) =>
+      before.categories.length > 0 ? before : { ...before, categories: [suggested] },
+    );
+  }, [suggested]);
+
   const set = (patch: Partial<DraftDetails>) => {
+    if (patch.categories !== undefined) categorySettled.current = true;
     setDetails((before) => ({ ...before, ...patch }));
   };
   const errorFor = (field: Field) =>
@@ -296,10 +320,10 @@ function Details({
           set({ bestTime });
         }}
       />
-      <View style={styles.group} {...placeOf("tips")}>
+      <View style={styles.group}>
         <NativeText style={styles.label}>{t("planes.publish.details.tips")}</NativeText>
         <NativeText style={styles.help}>
-          {t("planes.publish.details.tipsHelp", { min: MIN_TIPS, max: MAX_TIPS })}
+          {t("planes.publish.details.tipsHelp", { max: MAX_TIPS })}
         </NativeText>
         {details.tips.map((tip, index) => (
           <View key={index} style={styles.tipRow}>
@@ -333,9 +357,6 @@ function Details({
             }}
           />
         ) : null}
-        {errorFor("tips") === undefined ? null : (
-          <FieldError message={t("planes.publish.details.missing.tips")} />
-        )}
       </View>
     </AuthScreen>
   );

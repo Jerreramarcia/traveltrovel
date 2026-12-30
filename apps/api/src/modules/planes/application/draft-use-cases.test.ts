@@ -72,6 +72,7 @@ describe("createDraft", () => {
   it("copia el viaje: días con paradas seguidos, nivel de precio por coste y nada del grupo", async () => {
     const { deps, plans } = setupDraft();
     const draft = await createDraft(deps, ANA, TRIP);
+    expect(draft.city).toBe("Lisboa");
     expect(draft).toMatchObject({
       version: 1,
       step: 1,
@@ -589,11 +590,11 @@ describe("submitDraft", () => {
     const first = await failure(submitDraft(deps, ANA, created.planId, { confirmed: true }));
     expect(first).toMatchObject({ status: 422, code: "PLAN_NOT_SUBMITTABLE" });
     const missing = (first?.details as { missing: string[] }).missing;
+    expect(missing).not.toContain("tips");
     expect(missing).toEqual(
       expect.arrayContaining([
         "summary",
         "categories",
-        "tips",
         `stop:${stopIdsOf(created)[2] as string}:time`,
       ]),
     );

@@ -180,6 +180,7 @@ const viewOf = async (deps: DraftDeps, plan: Plan, draft: Draft): Promise<DraftV
 const draftView = (d: Draft, blurredCopies: BlurredCopy[], tripCopies: TripCopy[]): DraftView => ({
   planId: d.planId,
   version: d.version,
+  city: d.city,
   step: d.step,
   details: d.details as DraftView["details"],
   itinerary: d.itinerary.map((day) => ({

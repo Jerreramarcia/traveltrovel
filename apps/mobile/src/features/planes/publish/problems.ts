@@ -8,7 +8,7 @@ export type Problem = {
   code: string;
 };
 
-const DETAILS = ["title", "summary", "categories", "tips"];
+const DETAILS = ["title", "summary", "categories"];
 
 /** A qué paso lleva cada cosa que la API dice que falta. */
 export const problemsOf = (missing: readonly string[]): Problem[] =>
@@ -36,7 +36,7 @@ export function describeProblem(
 
 const stopField = (field: string) => field as "name" | "time" | "coordinates" | "priceLevel";
 const planField = (field: string) =>
-  field as "title" | "summary" | "categories" | "tips" | "stops" | "confirmed";
+  field as "title" | "summary" | "categories" | "stops" | "confirmed";
 
 /** Lo que dice el servidor que falta (`summary`, `stop:<id>:time`…), en palabras. */
 export function problemText(t: TFunction, draft: Draft, code: string): string {

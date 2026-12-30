@@ -10,7 +10,7 @@ import { renderApp } from "../testing";
 import { DetailsScreen } from "./DetailsScreen";
 import { draftCopyKey, updateOf, writeDraftCopy } from "./draftCopy";
 import { StopsScreen } from "./StopsScreen";
-import { draftFixture, PLAN } from "./testing";
+import { draftFixture as emptyDraft, PLAN } from "./testing";
 
 jest.mock("../../../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -38,6 +38,12 @@ beforeEach(async () => {
   await Storage.clear();
   await setNetwork({ online: true });
 });
+
+/** Con el resumen ya escrito: así abrir la pantalla no propone nada que haya que guardar. */
+function draftFixture(overrides: Parameters<typeof emptyDraft>[0] = {}) {
+  const draft = emptyDraft(overrides);
+  return { ...draft, details: { ...draft.details, summary: "Tres días andando por Kioto." } };
+}
 
 /** El servidor falso guarda lo que se le manda; `fail` hace fallar los siguientes `PUT`. */
 function serve(draft = draftFixture()) {

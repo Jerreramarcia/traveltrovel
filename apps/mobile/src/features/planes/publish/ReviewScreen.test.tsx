@@ -292,7 +292,9 @@ describe("Publicar 4: revisar y publicar", () => {
         error: {
           code: "PLAN_NOT_SUBMITTABLE",
           message: "",
-          details: { missing: ["summary", "tips", `stop:${stopId(1)}:priceLevel`, "day:2:stops"] },
+          details: {
+            missing: ["summary", "categories", `stop:${stopId(1)}:priceLevel`, "day:2:stops"],
+          },
         },
       }),
     );
@@ -300,12 +302,12 @@ describe("Publicar 4: revisar y publicar", () => {
     await confirm();
     await press("Enviar a revisión");
     expect(await screen.findByText("El resumen (mínimo 20 caracteres)")).toBeOnTheScreen();
-    expect(screen.getByText("Al menos 3 consejos generales")).toBeOnTheScreen();
+    expect(screen.getByText("Al menos una categoría")).toBeOnTheScreen();
     expect(screen.getByText("Desayuno en Nishiki: el nivel de precio")).toBeOnTheScreen();
     expect(screen.getByText("El día 2 no tiene paradas")).toBeOnTheScreen();
     await press("Completar los detalles");
     expect(mockRouter.dismissTo).toHaveBeenCalledWith(
-      `/publicar/${PLAN}/detalles?faltan=summary,tips`,
+      `/publicar/${PLAN}/detalles?faltan=summary,categories`,
     );
     await press("Completar las paradas");
     expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/publicar/${PLAN}/paradas`);

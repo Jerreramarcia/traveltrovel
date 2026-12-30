@@ -10017,6 +10017,7 @@ export interface components {
             itinerary: components["schemas"]["PlanDraftDay"][];
             selection: components["schemas"]["DraftSelection"][];
             peopleConfirmed: boolean;
+            city?: string;
             blurredCopies?: {
                 /** Format: uuid */
                 mediaId: string;

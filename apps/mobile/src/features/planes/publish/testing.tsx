@@ -68,6 +68,7 @@ export function draftFixture(overrides: Partial<Draft> = {}): Draft {
   return {
     planId: PLAN,
     version: 1,
+    city: "Kioto",
     step: 2,
     details: {
       title: "Kioto en 3 días",
