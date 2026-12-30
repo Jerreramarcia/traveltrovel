@@ -82,7 +82,16 @@ Deuda de la 6a (tarea 1):
 - [x] El rechazo dice la parada de cada foto marcada (`rejection.reasons[].media[].stopId`).
 - [x] «Usar un plan» es idempotente con `Idempotency-Key` (24 h por cuenta; tabla `planes.use_requests`, migración 0026).
 
+## Cerrado durante la fase
+
+Falta verlo en el móvil (ver «Pruebas en el móvil»).
+
+- [x] El visor ampliado ya no deja arrastrar la foto fuera de la pantalla (`992b285`).
+- [x] Al terminar una subida, la foto ya no desaparece mientras llega la lista nueva (`d6cff0d`).
+
 ## Pendiente
+
+- Desplegar la API antes que la app (migraciones 0026 y 0027): la app nueva contra la API anterior enseña la clave `planes.publish.review.field.tips` sin traducir.
 
 - El aviso del recuerdo vacío usa el diálogo del sistema; cuando exista `Toast` se puede pasar a él.
 - Las filas de `planes.use_requests` caducan a las 24 h pero solo se borran con la cuenta.
@@ -91,8 +100,6 @@ Deuda de la 6a (tarea 1):
 - «Cómo llegar a la siguiente» solo se puede escribir en las paradas que ya tienen tramo (medio y minutos).
 - Permisos de Android de más que añade `expo-media-library` (`READ_MEDIA_VISUAL_USER_SELECTED`, `READ_EXTERNAL_STORAGE`): a `android.blockedPermissions` antes de Play.
 - Repetir `test:int` sobre la misma base falla en `claimUseRequest` (quedan filas en `planes.use_requests`): hay que usar una base limpia.
-- El visor ampliado deja arrastrar la foto fuera de la pantalla (`Zoomable.tsx`).
-- Al terminar una subida, la foto puede desaparecer un instante hasta que llega la lista nueva.
 - «Añadir» del álbum no dice nada si el selector del sistema falla.
 - Un recuerdo en cola no sale en el diario hasta que se sube.
 - «Corregir»: salir y volver antes de que conteste un guardado puede enseñar el valor anterior.
