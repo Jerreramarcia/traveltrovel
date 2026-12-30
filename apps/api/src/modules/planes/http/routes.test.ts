@@ -52,11 +52,18 @@ async function setup() {
     ...identidad,
     now: () => identidad.clock.now,
   });
-  const call = async (method: string, path: string, token?: string, body?: unknown) =>
+  const call = async (
+    method: string,
+    path: string,
+    token?: string,
+    body?: unknown,
+    extra: Record<string, string> = {},
+  ) =>
     await app.request(path, {
       method,
       headers: {
         "cf-connecting-ip": "203.0.113.7",
+        ...extra,
         ...(body === undefined || body instanceof FormData
           ? {}
           : { "content-type": "application/json" }),
@@ -158,6 +165,7 @@ async function setup() {
 
   return {
     call,
+    identidad,
     ana,
     tom,
     zed,
@@ -292,6 +300,64 @@ describe("borrador desde un viaje", () => {
     const view = DraftSchema.parse(await reloaded.json());
     expect(view.itinerary[0]?.stops.map((s) => s.name)).toContain("Otro sitio");
     expect(view.itinerary[0]?.stops[0]?.id).toBe(draft.itinerary[0]?.stops[0]?.id);
+  });
+});
+
+describe("borrador desde dos dispositivos (If-Match)", () => {
+  it("guarda con el updatedAt que tiene; con uno viejo da 412 PRECONDITION_FAILED y no toca nada", async () => {
+    const { call, identidad, ana, create, errorOf } = await setup();
+    const draft = await create();
+    expect(draft.updatedAt).toBe("2026-12-20T12:00:00.000Z");
+    const path = `/v1/mis-planes/${draft.planId}/borrador`;
+    const put = (title: string, ifMatch?: string) =>
+      call(
+        "PUT",
+        path,
+        ana.token,
+        { ...draft, details: { ...draft.details, title } },
+        ifMatch === undefined ? {} : { "if-match": ifMatch },
+      );
+    identidad.clock.now += 1000;
+    const first = await put("Desde el móvil", draft.updatedAt);
+    expect(first.status).toBe(200);
+    const saved = DraftSchema.parse(await first.json());
+    expect(saved.updatedAt).toBe("2026-12-20T12:00:01.000Z");
+
+    // El otro dispositivo aún tiene el borrador de antes.
+    const stale = await put("Desde la tableta", draft.updatedAt);
+    expect(stale.status).toBe(412);
+    expect(await errorOf(stale)).toMatchObject({ code: "PRECONDITION_FAILED" });
+    const now = DraftSchema.parse(await (await call("GET", path, ana.token)).json());
+    expect(now.details.title).toBe("Desde el móvil");
+
+    // Sin la cabecera (la app de antes), guarda como siempre.
+    expect((await put("Sin cabecera")).status).toBe(200);
+  });
+
+  it("guarda summaryTouched y categoriesTouched; si no llegan, conserva lo que había", async () => {
+    const { call, ana, create } = await setup();
+    const draft = await create();
+    expect(draft).toMatchObject({ summaryTouched: false, categoriesTouched: false });
+    const path = `/v1/mis-planes/${draft.planId}/borrador`;
+    const touched = await call("PUT", path, ana.token, {
+      ...draft,
+      details: { ...draft.details, summary: "", categories: [] },
+      summaryTouched: true,
+      categoriesTouched: true,
+    });
+    expect(DraftSchema.parse(await touched.json())).toMatchObject({
+      summaryTouched: true,
+      categoriesTouched: true,
+    });
+    // Una app de antes no manda las marcas: se quedan como estaban.
+    const old: Partial<typeof draft> = { ...draft };
+    delete old.summaryTouched;
+    delete old.categoriesTouched;
+    await call("PUT", path, ana.token, old);
+    expect(DraftSchema.parse(await (await call("GET", path, ana.token)).json())).toMatchObject({
+      summaryTouched: true,
+      categoriesTouched: true,
+    });
   });
 });
 

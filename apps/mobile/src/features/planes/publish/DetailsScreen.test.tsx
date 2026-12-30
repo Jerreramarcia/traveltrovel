@@ -112,6 +112,31 @@ describe("Detalles: lo que llega ya puesto", () => {
     expect(screen.getByLabelText("Resumen")).toHaveDisplayValue("");
   });
 
+  it("borrar el resumen y quitar la categoría propuesta se guarda como tocado", async () => {
+    const calls = serve(62, walkable());
+    const view = await show();
+    await screen.findByDisplayValue(SUGGESTED);
+    await press("A pie");
+    await fireEvent.changeText(screen.getByLabelText("Resumen"), "");
+    await view.unmount();
+    await waitFor(() => {
+      expect(lastSaved(calls)).toMatchObject({
+        details: { summary: "", categories: [] },
+        summaryTouched: true,
+        categoriesTouched: true,
+      });
+    });
+  });
+
+  it("un resumen y una categoría que el autor vació siguen vacíos en la siguiente visita", async () => {
+    const calls = serve(62, { ...walkable(), summaryTouched: true, categoriesTouched: true });
+    const view = await show();
+    expect(await screen.findByLabelText("Resumen")).toHaveDisplayValue("");
+    expect(screen.getByRole("button", { name: "A pie", selected: false })).toBeOnTheScreen();
+    await view.unmount();
+    expect(lastSaved(calls)).toBeUndefined();
+  });
+
   it("sin tramos, propone la categoría más repetida de mis planes", async () => {
     installFakeApi({
       [`GET ${BASE}`]: () => reply(200, draftFixture()),

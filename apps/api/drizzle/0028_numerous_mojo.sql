@@ -1,0 +1,2 @@
+ALTER TABLE "planes"."plan_drafts" ADD COLUMN "summary_touched" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "planes"."plan_drafts" ADD COLUMN "categories_touched" boolean DEFAULT false NOT NULL;

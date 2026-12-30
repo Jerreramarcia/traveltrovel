@@ -1,6 +1,6 @@
 import { colors, controlHeight, radius, spacing, typography } from "@app/ui";
 import { useRouter } from "expo-router";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { OfflineBanner, useIsOnline } from "../../sinconexion";
@@ -9,7 +9,7 @@ import { ApiFailure } from "../../viajes";
 import type { Draft } from "./api";
 import { exposedOriginal } from "./blurredCopies";
 import type { useDraftAutosave } from "./autosave";
-import { type SaveFailure, useDraft } from "./hooks";
+import { type SaveFailure, useDraft, useDraftReloads } from "./hooks";
 import type { Missing } from "./missing";
 
 const STEPS = 4;
@@ -102,8 +102,11 @@ export function WithDraft({
   const router = useRouter();
   const online = useIsOnline();
   const tools = useDraft(planId);
+  const reloads = useDraftReloads(planId);
   const { query } = tools;
-  if (query.data !== undefined) return <>{children(query.data, tools)}</>;
+  // Recargado por un 412: la pantalla se vuelve a montar con lo último del servidor.
+  if (query.data !== undefined)
+    return <Fragment key={reloads}>{children(query.data, tools)}</Fragment>;
   const retry = { label: t("state.retry"), onPress: () => void query.refetch() };
   if (!online) return <StateScreen kind="offline" primary={retry} />;
   if (query.isError) {
@@ -131,9 +134,11 @@ export function WithDraft({
 export const saveErrorKey = (status: number) =>
   status === 409
     ? ("planes.publish.errors.inReview" as const)
-    : status === 0
-      ? ("planes.publish.errors.offline" as const)
-      : ("planes.publish.errors.save" as const);
+    : status === 412
+      ? ("planes.publish.errors.changedElsewhere" as const)
+      : status === 0
+        ? ("planes.publish.errors.offline" as const)
+        : ("planes.publish.errors.save" as const);
 
 /**
  * El texto de por qué no se ha podido guardar `draft`. Si la API rechaza la original de una foto

@@ -13,6 +13,7 @@ import { pickVideo } from "./pickVideo";
 import {
   enqueueUploads,
   forgetUploadsMemory,
+  failUpload,
   listUploads,
   type UploadTarget,
 } from "./queue/uploadQueue";
@@ -670,5 +671,42 @@ describe("AddMemoryScreen editing a memory", () => {
     serveEdit([]);
     await edit();
     expect(await screen.findByText("Este recuerdo ya no está.")).toBeTruthy();
+  });
+});
+
+describe("un recuerdo en cola que no se pudo subir", () => {
+  it("se abre con su nota, se edita sin red y vuelve a la cola", async () => {
+    installFakeApi({
+      [`GET ${base}`]: () => reply(200, tripFixture()),
+      [`GET ${base}/diario`]: () => reply(200, { entries: [], nextCursor: null }),
+    });
+    await enqueueUploads(ME, [
+      {
+        target: {
+          kind: "memory",
+          tripId: TRIP_ID,
+          memoryId: "m-cola",
+          input: { note: "Cena en Gion", dayNumber: 1, stopId: null, visibility: "group" },
+        },
+        file: null,
+        thumb: null,
+      },
+    ]);
+    await failUpload(ME, "m-cola", { error: "No tienes permiso" }, "");
+    await renderApp(<AddMemoryScreen tripId={TRIP_ID} travelerCount={3} memoryId="m-cola" />);
+    const field = await screen.findByLabelText("Nota (opcional)");
+    expect(field).toHaveDisplayValue("Cena en Gion");
+    expect(screen.getByText("No tienes permiso")).toBeTruthy();
+    await setNetwork({ online: false });
+    await fireEvent.changeText(field, "Cena en Gion, con Ana");
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar y reintentar" }));
+    await waitFor(async () => {
+      expect((await listUploads(ME))[0]).toMatchObject({
+        status: "queued",
+        failures: 0,
+        target: { input: { note: "Cena en Gion, con Ana" } },
+      });
+    });
+    expect(mockRouter.back).toHaveBeenCalled();
   });
 });

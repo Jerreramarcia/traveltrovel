@@ -2330,6 +2330,22 @@ describe("the app on one connection per request (max: 1)", () => {
       startDay: 1,
     });
     expect(await uses()).toBe(2);
+    // Borrar ese viaje borra su uso (planes.plan_uses) pero no baja la cuenta del plan.
+    const usesOf = async (tripId: string) => {
+      const check = createDb(databaseUrl);
+      try {
+        const rows = await check.db.execute(
+          `select count(*)::int as n from planes.plan_uses where trip_id = '${tripId}'`,
+        );
+        return rows[0] as { n: number };
+      } finally {
+        await check.close();
+      }
+    };
+    expect(await usesOf(fresh.tripId)).toEqual({ n: 1 });
+    await ok("DELETE", `/v1/viajes/${fresh.tripId}`, ana.token);
+    expect(await usesOf(fresh.tripId)).toEqual({ n: 0 });
+    expect(await uses()).toBe(2);
 
     // Con la misma Idempotency-Key, repetir no crea otro viaje (tabla `planes.use_requests`).
     const once = () =>

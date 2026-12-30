@@ -430,6 +430,20 @@ describe("usar un plan con Idempotency-Key", () => {
     expect(await tripCount()).toBe(1);
   });
 
+  it("una clave sin respuesta pasados 2 min se da por abandonada y se reintenta", async () => {
+    const { use, identidad, tripCount } = await ready();
+    const save = identidad.planRepository.saveUseResponse.bind(identidad.planRepository);
+    identidad.planRepository.saveUseResponse = () => Promise.reject(new Error("base caída"));
+    expect((await use(KEY)).status).toBe(201);
+    expect((await use(KEY)).status).toBe(409);
+    identidad.planRepository.saveUseResponse = save;
+    identidad.clock.now += 2 * 60 * 1000 + 1;
+    const retried = await use(KEY);
+    expect(retried.status).toBe(201);
+    expect(await use(KEY)).toEqual(retried);
+    expect(await tripCount()).toBe(2);
+  });
+
   it("una clave que no es un UUID da 400", async () => {
     const { use } = await ready();
     expect((await use("abc")).status).toBe(400);

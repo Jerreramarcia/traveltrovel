@@ -4,7 +4,13 @@ import { FakeMedia } from "../testing/fakes.js";
 import { buildPlan } from "../testing/fixtures.js";
 import { InMemoryPlanRepository } from "./in-memory-plan-repository.js";
 import { InMemorySearchIndex } from "./in-memory-search-index.js";
-import { deleteAccountPlans } from "../application/cleanup.js";
+import { createDataExportRegistry } from "../../../platform/data-export.js";
+import { createEventBus } from "../../../platform/events.js";
+import {
+  deleteAccountPlans,
+  registerPlanesAccount,
+  type TripDeletedEvent,
+} from "../application/cleanup.js";
 import { reindexPlan } from "../application/reindex.js";
 
 async function setup() {
@@ -82,5 +88,33 @@ describe("deleteAccountPlans", () => {
     await deleteAccountPlans(deps, ANA);
     expect(await plans.findById(mine[1]?.plan.id as string)).toBeNull();
     expect(reported).toHaveLength(1);
+  });
+});
+
+describe("viajes.TripDeleted", () => {
+  it("borra los usos de ese viaje sin bajar uses, y un fallo no rompe el borrado", async () => {
+    const { deps, plans, other } = await setup();
+    const events = createEventBus();
+    const errors: string[] = [];
+    registerPlanesAccount({
+      ...deps,
+      events,
+      dataExport: createDataExportRegistry(),
+      logger: { error: (message: string) => void errors.push(message) },
+    });
+    const trip = "c1000000-0000-4000-8000-000000000001";
+    const deleted: TripDeletedEvent = {
+      type: "viajes.TripDeleted",
+      tripId: trip,
+      occurredAt: new Date(),
+    };
+    await plans.recordUse(other.plan.id, trip);
+    await events.publish(deleted);
+    expect((await plans.findById(other.plan.id))?.uses).toBe(1);
+    expect(await plans.recordUse(other.plan.id, trip)).toBe(true);
+
+    plans.deleteTripUses = () => Promise.reject(new Error("base caída"));
+    await events.publish(deleted);
+    expect(errors).toEqual(["planes: viajes.TripDeleted handler failed"]);
   });
 });

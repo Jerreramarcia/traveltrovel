@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { PlanRepository, UseClaim, UseResponse } from "../application/plan-repository.js";
 import type { PlanReview, ReviewDecision, ReviewReason } from "../domain/review.js";
@@ -101,6 +101,8 @@ const draftRow = (d: Draft) => ({
   version: d.version,
   step: d.step,
   peopleConfirmed: d.peopleConfirmed,
+  summaryTouched: d.summaryTouched,
+  categoriesTouched: d.categoriesTouched,
   details: d.details,
   itinerary: d.itinerary,
   selection: d.selection,
@@ -125,6 +127,8 @@ const toDraft = (row: DraftRow): Draft => ({
   version: row.version,
   step: row.step,
   peopleConfirmed: row.peopleConfirmed,
+  summaryTouched: row.summaryTouched,
+  categoriesTouched: row.categoriesTouched,
   details: row.details as DraftDetails,
   itinerary: draftDays(row.itinerary as DraftDay[]),
   selection: row.selection as DraftSelection[],
@@ -299,20 +303,38 @@ export class DrizzlePlanRepository implements PlanRepository {
     });
   }
 
+  async deleteTripUses(tripId: string): Promise<void> {
+    await this.db.delete(planUses).where(eq(planUses.tripId, tripId));
+  }
+
   async claimUseRequest(
     profileId: string,
     key: string,
     now: Date,
     expiredBefore: Date,
+    abandonedBefore: Date,
   ): Promise<UseClaim> {
-    // Una sola sentencia: de dos peticiones a la vez solo una inserta (o renueva la caducada).
+    // Las caducadas de cualquiera se borran aquí, de 100 en 100: no hay cron que las barra.
+    const stale = this.db
+      .select({ profileId: useRequests.profileId, key: useRequests.key })
+      .from(useRequests)
+      .where(lt(useRequests.createdAt, expiredBefore))
+      .limit(100);
+    await this.db
+      .delete(useRequests)
+      .where(sql`(${useRequests.profileId}, ${useRequests.key}) in ${stale}`);
+    // Una sola sentencia: de dos peticiones a la vez solo una inserta (o renueva la caducada o la
+    // abandonada, la que sigue sin respuesta pasado el corte).
     const claimed = await this.db
       .insert(useRequests)
       .values({ profileId, key, createdAt: now })
       .onConflictDoUpdate({
         target: [useRequests.profileId, useRequests.key],
         set: { response: null, createdAt: now },
-        setWhere: lt(useRequests.createdAt, expiredBefore),
+        setWhere: or(
+          lt(useRequests.createdAt, expiredBefore),
+          and(isNull(useRequests.response), lt(useRequests.createdAt, abandonedBefore)),
+        ),
       })
       .returning({ key: useRequests.key });
     if (claimed.length > 0) return { state: "claimed" };

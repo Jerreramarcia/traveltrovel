@@ -191,7 +191,15 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
       const people = answers[key];
       const tile = tileOf(key);
       if (tile === undefined || (people !== "none" && people !== "permission")) return [];
-      return [{ ...tripItem(stop.id, tile.source.mediaId), source: tile.source, people }];
+      // Lo de «Solo tú» solo llega aquí confirmado («Marcarlo»): se guarda que se confirmó.
+      return [
+        {
+          ...tripItem(stop.id, tile.source.mediaId),
+          source: tile.source,
+          people,
+          ...(tile.private ? { privateConfirmed: true } : {}),
+        },
+      ];
     });
 
   const forget = (done: string[]) => {
@@ -321,7 +329,8 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
             }
           : undefined);
       if (before === undefined) fresh.push(tile.key);
-      else restored.push(before);
+      // Lo de «Solo tú» solo se marca tras confirmarlo: vuelve confirmado.
+      else restored.push(tile.private ? { ...before, privateConfirmed: true } : before);
     }
     setOrder(taken);
     if (restored.length > 0) setItems([...items, ...restored]);
@@ -642,6 +651,7 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
       {asking === null ? null : (
         <PeopleSheet
           photos={asking.flatMap((key) => tileOf(key)?.view ?? [])}
+          privateIds={asking.filter((key) => tileOf(key)?.private === true)}
           initialMarked={demo.length === 0 ? [] : asking.slice(1, 2)}
           initialStep={demo.length > 0 && ask === "2" ? 1 : 0}
           onDone={(answers) => void answer(answers)}
@@ -664,6 +674,7 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
             position={(index) => `${String(index + 1)} / ${String(viewable.length)}`}
             title={() => stop.name}
             byline={() => ""}
+            isPrivate={(index) => tiles[index]?.private === true}
           />
         </Modal>
       )}

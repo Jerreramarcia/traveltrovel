@@ -1,4 +1,4 @@
-import type { UploadEntry } from "../../medios";
+import type { StopMedia, UploadEntry } from "../../medios";
 import type { Trip } from "../../viajes";
 import { tripStopOf } from "./album";
 import type { Draft } from "./api";
@@ -38,3 +38,26 @@ export function unanswered(draft: Draft, trip: Trip | null, entries: UploadEntry
       entry.status === "done" && !chosen.has(entry.id) && stops.has(uploadStopOf(entry) ?? ""),
   );
 }
+
+/** Las fotos y vídeos del viaje que van en un recuerdo «Solo tú». */
+export const privateIdsOf = (stops: StopMedia[]): Set<string> =>
+  new Set(
+    stops
+      .flatMap((stop) => [...stop.photos, ...stop.videos])
+      .filter((media) => media.private)
+      .map((media) => media.id),
+  );
+
+/**
+ * Lo elegido del viaje que es de «Solo tú» y no se ha confirmado: lo de los borradores guardados
+ * antes de la 6c, cuando «Elegir todas» también lo marcaba. Las copias del plan ya se publicaron.
+ */
+export const unconfirmedSecrets = (draft: Draft, stops: StopMedia[]): Draft["selection"] => {
+  const secret = privateIdsOf(stops);
+  return draft.selection.filter(
+    (item) =>
+      item.source.kind === "trip" &&
+      secret.has(item.source.mediaId) &&
+      item.privateConfirmed !== true,
+  );
+};

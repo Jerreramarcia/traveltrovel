@@ -141,6 +141,16 @@ async function publishedTripSources(deps: DraftDeps, plan: Plan): Promise<Set<st
 }
 
 /**
+ * Las fotos del viaje que la versión publicada enseña, tal cual (copias) o solo difuminadas: de
+ * ellas el plan ya tiene una copia propia desde la que volver a difuminar sin el viaje.
+ */
+async function publishedOriginals(deps: DraftDeps, plan: Plan): Promise<Set<string>> {
+  if (plan.publishedVersion === null) return new Set();
+  const rows = await deps.media.listForPlan(plan.id, plan.publishedVersion);
+  return new Set(rows.flatMap((m) => [m.sourceMediaId, m.blurredFrom].filter((id) => id !== null)));
+}
+
+/**
  * ¿Se puede elegir esta fila como medio del plan? Las fotos nuevas (difuminadas) siempre; una copia
  * de una foto del viaje, solo si esa foto ya está en la versión publicada (la versión nueva la
  * conserva). La copia de un envío que nunca se aprobó no: la foto pasa otra vez por el viaje.
@@ -208,6 +218,9 @@ const draftView = (d: Draft, blurredCopies: BlurredCopy[], tripCopies: TripCopy[
   })),
   selection: d.selection,
   peopleConfirmed: d.peopleConfirmed,
+  summaryTouched: d.summaryTouched,
+  categoriesTouched: d.categoriesTouched,
+  updatedAt: d.updatedAt.toISOString(),
   blurredCopies,
   tripCopies,
 });
@@ -348,6 +361,8 @@ export async function createDraft(
     itinerary: itineraryFromTrip(source.stops, [], () => deps.newId()),
     selection: [],
     peopleConfirmed: false,
+    summaryTouched: false,
+    categoriesTouched: false,
     city: source.trip.destinationName,
     // El viaje no guarda el país: queda vacío hasta que lo ponga la revisión.
     country: "",
@@ -479,16 +494,27 @@ function assertCaps(selection: DraftSelection[], kinds: Map<string, "photo" | "v
   }
 }
 
-/** Guarda lo que el autor ha editado. Se pueden ordenar y quitar paradas, no añadir. */
+/**
+ * Guarda lo que el autor ha editado. Se pueden ordenar y quitar paradas, no añadir. Con `ifMatch`
+ * (el `updatedAt` del borrador que editó), si otro dispositivo guardó después: 412.
+ */
 export async function saveDraft(
   deps: DraftDeps,
   profileId: string,
   planId: string,
   input: DraftUpdate,
+  ifMatch?: string,
 ): Promise<DraftView> {
   const plan = await ownedPlan(deps, profileId, planId);
   const current = await currentDraft(deps, plan);
   await assertNotInReview(deps, plan);
+  if (ifMatch !== undefined && Date.parse(ifMatch) !== current.updatedAt.getTime()) {
+    throw new DomainError(
+      "PRECONDITION_FAILED",
+      "El borrador ha cambiado en otro dispositivo",
+      412,
+    );
+  }
 
   // Días seguidos desde el 1 (se admiten vacíos: el viaje puede tenerlos; enviar los rechaza).
   if (input.itinerary.some((d, i) => d.day !== i + 1)) {
@@ -517,6 +543,8 @@ export async function saveDraft(
     itinerary,
     selection: input.selection,
     peopleConfirmed: input.peopleConfirmed,
+    summaryTouched: input.summaryTouched ?? current.summaryTouched,
+    categoriesTouched: input.categoriesTouched ?? current.categoriesTouched,
     updatedAt: deps.now(),
   };
   await deps.plans.saveDraft(saved);
@@ -598,11 +626,12 @@ export async function uploadDraftPhoto(
     });
     return { mediaId: replayed.id };
   }
-  // Una foto que el plan ya publicó (y conserva) se difumina sin pasar por el viaje: puede no
-  // existir ya. Cualquier otra tiene que ser una foto del viaje que puedo usar.
+  // Una foto que el plan ya publicó (y conserva), tal cual o solo difuminada, se difumina sin pasar
+  // por el viaje: puede no existir ya, y la de solo difuminada parte de su copia difuminada.
+  // Cualquier otra tiene que ser una foto del viaje que puedo usar.
   const kept =
     from !== undefined &&
-    (await publishedTripSources(deps, plan)).has(from) &&
+    (await publishedOriginals(deps, plan)).has(from) &&
     rows.some((m) => m.kind === "photo" && (m.sourceMediaId === from || m.blurredFrom === from));
   if (from !== undefined && !kept) {
     if (plan.sourceTripId === null) throw notFound();
@@ -664,6 +693,16 @@ export async function submitDraft(
   if (missing.length > 0) throw notSubmittable(missing);
   const tripItems = draft.selection.filter((s) => s.source.kind === "trip");
   const planItems = draft.selection.filter((s) => s.source.kind === "plan");
+  // Un medio del plan elegido en dos paradas (una foto publicada que en el viaje se movió de parada
+  // y se elige también en la nueva): cada vez que se repite necesita su copia, porque una fila solo
+  // tiene una parada. La primera vez se queda con la fila; las demás se copian antes de enviar.
+  const seen = new Set<string>();
+  const repeated = planItems.filter((s) => {
+    const again = seen.has(s.source.mediaId);
+    seen.add(s.source.mediaId);
+    return again;
+  });
+  const firstPlanItems = planItems.filter((s) => !repeated.includes(s));
   // Las fotos y vídeos nuevos del viaje solo salen de un viaje que sigo organizando (403 si ya no,
   // 404 si ya no existe). Sin ellos, el plan ya es una copia: se envía sin mirar el viaje (una
   // versión nueva con lo que ya tenía, o un rechazado con solo fotos del plan).
@@ -672,7 +711,7 @@ export async function submitDraft(
     if (tripId === null) throw notFound();
     await deps.trips.readForPlan(profileId, tripId);
   }
-  const keep = planItems.map((s) => ({
+  const keep = firstPlanItems.map((s) => ({
     mediaId: s.source.mediaId,
     stopId: s.stopId,
     position: s.position,
@@ -737,6 +776,36 @@ export async function submitDraft(
         created.map((m) => m.id),
       )
       .catch(() => undefined);
+  // Las repetidas: una copia por cada parada de más, y la selección guardada apunta a ella.
+  let sent = draft;
+  if (repeated.length > 0) {
+    let copies: Awaited<ReturnType<DraftDeps["media"]["copyFromPlan"]>>;
+    try {
+      copies = await deps.media.copyFromPlan({
+        planId: plan.id,
+        fromVersion: draft.version,
+        toVersion: draft.version,
+        items: repeated.map((s) => ({
+          mediaId: s.source.mediaId,
+          stopId: s.stopId,
+          position: s.position,
+          people: s.people,
+        })),
+      });
+    } catch (error) {
+      await undo();
+      throw error;
+    }
+    created = [...created, ...copies];
+    const copyOf = new Map(repeated.map((s, index) => [s, copies[index]?.id as string]));
+    sent = {
+      ...draft,
+      selection: draft.selection.map((s) => {
+        const copy = copyOf.get(s);
+        return copy === undefined ? s : { ...s, source: { kind: "plan", mediaId: copy } };
+      }),
+    };
+  }
 
   const now = deps.now();
   let next: Plan;
@@ -753,7 +822,8 @@ export async function submitDraft(
         status: locked.publishedVersion === null ? "in_review" : locked.status,
         updatedAt: now,
       };
-      await tx.putVersion(versionOf(draft, now));
+      await tx.putVersion(versionOf(sent, now));
+      if (sent !== draft) await tx.saveDraft({ ...sent, updatedAt: now });
       await tx.update(updated);
       return updated;
     });

@@ -94,8 +94,8 @@ Falta verlo en el móvil (ver «Pruebas en el móvil»).
 - Desplegar la API antes que la app (migraciones 0026 y 0027): la app nueva contra la API anterior enseña la clave `planes.publish.review.field.tips` sin traducir.
 
 - El aviso del recuerdo vacío usa el diálogo del sistema; cuando exista `Toast` se puede pasar a él.
-- Las filas de `planes.use_requests` caducan a las 24 h pero solo se borran con la cuenta.
-- Una petición a «usar» que muera a medias en el servidor deja su clave ocupada 24 h (409); la app manda otra al cambiar la elección o volver a entrar en la pantalla.
+- Las filas de `planes.use_requests` caducan a las 24 h pero solo se borran con la cuenta. **Resuelto (6b, tarea 1):** una clave caducada se puede volver a usar y cada reserva borra hasta 100 caducadas.
+- Una petición a «usar» que muera a medias en el servidor deja su clave ocupada 24 h (409); la app manda otra al cambiar la elección o volver a entrar en la pantalla. **Resuelto (6b, tarea 1):** sin respuesta a los 2 min, la clave se da por abandonada y se reintenta.
 - Un vídeo de la galería no trae fecha: en «Elegir fotos» cae en «Otras fechas» (sin día) salvo que se cambie con «Cambiar día o parada». Leerla pediría permiso de lectura de la fototeca (`expo-media-library`).
 - «Cómo llegar a la siguiente» solo se puede escribir en las paradas que ya tienen tramo (medio y minutos).
 - Permisos de Android de más que añade `expo-media-library` (`READ_MEDIA_VISUAL_USER_SELECTED`, `READ_EXTERNAL_STORAGE`): a `android.blockedPermissions` antes de Play.
@@ -106,3 +106,15 @@ Falta verlo en el móvil (ver «Pruebas en el móvil»).
 - Un guardado del borrador que el servidor rechaza borra la copia del móvil.
 - Las subidas retenidas de un plan borrado se quedan en la cola hasta cerrar sesión.
 - El boceto `Descartar` no está en `comparar.json`: el diálogo no tiene una ruta que lo abra en la maqueta.
+
+**Deuda de la revisión del PR #20 que pasa a la 6b** (ver `fase-6b-checklist.md`):
+
+- El candado «Solo tú» en el visor, en la hoja de personas y en la vista previa del paso 4; un borrador de antes con fotos «Solo tú» elegidas las lista en «Te falta». **Resuelto (6b, tarea 1).**
+- El paso 2 guarda si el autor tocó el resumen y las categorías (`summaryTouched`, `categoriesTouched`). **Resuelto (6b, tarea 1).**
+- Un recuerdo en cola que falló del todo se abre y se edita, y «Quitar» pregunta antes. **Resuelto (6b, tarea 1).**
+- Sin red, el motivo se lee en las acciones del visor y en las filas de los detalles del viaje. **Resuelto (6b, tarea 1).**
+- `TripDeleted` deja las filas de `planes.plan_uses`. **Resuelto (6b, tarea 1):** se borran sin bajar `uses`.
+- Los reintentos pasajeros de la cola se agotan con reenganches seguidos. **Resuelto (6b, tarea 1):** cuentan en una ventana de 75 s.
+- Tests: sin consejos en la ficha y en la revisión, dejar de guardar sin red; «y» delante de «hi» + vocal; el contador de toques sin archivo; `lint-maestro` con `e2e/comun`. **Resuelto (6b, tarea 1).**
+- Los contadores del perfil → **6b, tarea 4**.
+

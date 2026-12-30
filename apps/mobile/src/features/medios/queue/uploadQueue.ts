@@ -61,6 +61,8 @@ export type UploadEntry = {
   error?: string;
   /** Fallos pasajeros del servidor seguidos (sin red no cuenta). */
   failures: number;
+  /** Cuándo fue el primero de esos fallos (ms): la subida se da por fallada pasados 75 s. */
+  firstFailedAt?: number;
   queuedAt: string;
   /**
    * Hecha y añadida al publicar un plan, ya de otra sesión o de otra tanda: sigue en la cola hasta
@@ -439,6 +441,23 @@ export function failUpload(
   });
 }
 
+/** Cambia la nota de un recuerdo que sigue en la cola (aún no está en el servidor). */
+export function editQueuedMemory(
+  profileId: string,
+  id: string,
+  note: string | null,
+): Promise<void> {
+  return edit(profileId, (stored) => {
+    const found = stored.entries.find((entry) => entry.id === id);
+    if (found?.target.kind !== "memory") return null;
+    const target = { ...found.target, input: { ...found.target.input, note } };
+    return {
+      ...stored,
+      entries: stored.entries.map((entry) => (entry.id === id ? { ...entry, target } : entry)),
+    };
+  });
+}
+
 /** Devuelve una subida fallida a la cola, sin su error ni sus fallos. */
 export async function retryUpload(profileId: string, id: string): Promise<void> {
   await edit(profileId, (stored) => {
@@ -461,6 +480,7 @@ export async function retryUpload(profileId: string, id: string): Promise<void> 
         if (!retried(entry)) return entry;
         const next: UploadEntry = { ...entry, status: "queued", progress: 0, failures: 0 };
         delete next.error;
+        delete next.firstFailedAt;
         return next;
       }),
     };

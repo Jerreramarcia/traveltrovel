@@ -270,6 +270,9 @@ export function DetailRow({
       <View style={styles.texts}>
         <NativeText style={[styles.title, danger && styles.titleDanger]}>{title}</NativeText>
         <NativeText style={styles.body}>{body}</NativeText>
+        {disabled ? (
+          <NativeText style={styles.reason}>{t("sinconexion.needsNetwork")}</NativeText>
+        ) : null}
       </View>
       {chevron ? (
         <Icon name="chevron-right" size={iconSize.text} color={colors.textSecondary} />
@@ -293,4 +296,5 @@ const styles = StyleSheet.create({
   title: { ...typography.rowTitle, color: colors.text },
   titleDanger: { color: colors.danger },
   body: { ...typography.captionSmall, color: colors.textSecondary },
+  reason: { ...typography.captionSmall, color: colors.warning },
 });

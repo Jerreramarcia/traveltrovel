@@ -12,6 +12,7 @@ import {
   typography,
 } from "@app/ui";
 import type { TFunction } from "i18next";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
@@ -20,6 +21,7 @@ import { type Trip, useTrip } from "../../viajes";
 import { PhotoSlot } from "../parts";
 import {
   cancelAll,
+  memoryOf,
   removeUpload,
   retryUpload,
   type UploadEntry,
@@ -97,7 +99,13 @@ export function UploadsSheet({ tripId }: { tripId: string }) {
           <NativeText style={styles.note}>{t("medios.queue.empty")}</NativeText>
         ) : null}
         {listed.map((entry) => (
-          <Row key={entry.id} entry={entry} name={nameOf(entry, trip, t)} profileId={profileId} />
+          <Row
+            key={entry.id}
+            entry={entry}
+            name={nameOf(entry, trip, t)}
+            profileId={profileId}
+            memory={memoryIn(entry, items)}
+          />
         ))}
         {hidden === 0 ? null : (
           <NativeText style={styles.note}>
@@ -160,17 +168,29 @@ function nameOf(entry: UploadEntry, trip: Trip | undefined, t: TFunction): strin
   return kind === "video" ? t("medios.queue.videoOf", { name: place }) : place;
 }
 
+/** El recuerdo en cola de la entrada (ella misma o el suyo), que se puede abrir para editarlo. */
+function memoryIn(entry: UploadEntry, items: UploadEntry[]): UploadEntry | null {
+  const id = entry.target.kind === "memory" ? entry.id : memoryOf(entry.target);
+  return items.find((one) => one.id === id && one.target.kind === "memory") ?? null;
+}
+
 function Row({
   entry,
   name,
   profileId,
+  memory,
 }: {
   entry: UploadEntry;
   name: string;
   profileId: string | null;
+  /** Su recuerdo en cola, si lo tiene: se edita, y quitarlo pregunta antes de perder la nota. */
+  memory: UploadEntry | null;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
   const { status } = entry;
+  const note = memory?.target.kind === "memory" ? memory.target.input.note : null;
   const failed = status === "failed";
   const percent = Math.round(entry.progress * 100);
   const state = {
@@ -225,21 +245,46 @@ function Row({
       </View>
       {!failed || profileId === null ? null : (
         <View style={styles.actions}>
-          {(["remove", "retry"] as const).map((action) => (
-            <Pressable
-              key={action}
-              accessibilityRole="button"
-              accessibilityLabel={t(`medios.queue.${action}Of`, { name })}
-              onPress={() => {
-                void (action === "remove" ? removeUpload : retryUpload)(profileId, entry.id);
-              }}
-              style={styles.action}
-            >
-              <NativeText style={styles.actionText}>{t(`medios.queue.${action}`)}</NativeText>
-            </Pressable>
-          ))}
+          {([...(memory === null ? [] : ["edit" as const]), "remove", "retry"] as const).map(
+            (action) => (
+              <Pressable
+                key={action}
+                accessibilityRole="button"
+                accessibilityLabel={t(`medios.queue.${action}Of`, { name })}
+                onPress={() => {
+                  if (action === "edit" && memory !== null) {
+                    router.push(`/viajes/${memory.target.tripId}/diario/${memory.id}`);
+                  } else if (action === "retry") void retryUpload(profileId, entry.id);
+                  // Quitar el recuerdo pierde su nota, que no está en ningún otro sitio.
+                  else if (entry.target.kind === "memory") setConfirming(true);
+                  else void removeUpload(profileId, entry.id);
+                }}
+                style={styles.action}
+              >
+                <NativeText style={styles.actionText}>{t(`medios.queue.${action}`)}</NativeText>
+              </Pressable>
+            ),
+          )}
         </View>
       )}
+      <DiscardDialog
+        visible={confirming}
+        title={t("medios.queue.removeMemoryTitle")}
+        message={
+          note === null
+            ? t("medios.queue.removeMemoryBody")
+            : t("medios.queue.removeMemoryNote", { note })
+        }
+        keepLabel={t("medios.queue.removeMemoryKeep")}
+        discardLabel={t("medios.queue.removeMemoryConfirm")}
+        onKeep={() => {
+          setConfirming(false);
+        }}
+        onDiscard={() => {
+          setConfirming(false);
+          if (profileId !== null) void removeUpload(profileId, entry.id);
+        }}
+      />
     </View>
   );
 }

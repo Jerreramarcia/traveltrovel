@@ -45,6 +45,7 @@ export const ERROR_CODES = [
   "PLAN_ALREADY_EXISTS",
   "PLAN_NOT_SUBMITTABLE",
   "PLAN_ORIGINAL_BLURRED",
+  "PRECONDITION_FAILED",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

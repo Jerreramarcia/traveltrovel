@@ -1,10 +1,14 @@
 import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
+import type { DomainEvent } from "@app/shared";
 import type { AccountDeleted } from "../../identidad/index.js";
 import type { PlanRepository } from "./plan-repository.js";
 import type { PlanMediaWriter } from "./ports.js";
 import type { SearchIndex } from "./search-index.js";
+
+/** Lo que `planes` necesita de `viajes.TripDeleted` (`planes` no importa `viajes`). */
+export type TripDeletedEvent = DomainEvent & { type: "viajes.TripDeleted"; tripId: string };
 
 export type PlanesAccountDeps = {
   plans: PlanRepository;
@@ -105,17 +109,27 @@ export async function exportMyPlans(
   return { plans: out };
 }
 
-/** Engancha el borrado de cuenta y la sección `planes` de la descarga de datos. */
+/**
+ * Engancha el borrado de cuenta, el de viaje (sus filas de `plan_uses`, sin bajar `uses`) y la
+ * sección `planes` de la descarga de datos.
+ */
 export function registerPlanesAccount(deps: PlanesAccountDeps): void {
   deps.dataExport.register("planes", ({ profileId }) => exportMyPlans(deps, profileId));
-  // El bus es síncrono y un error convertiría en un 500 un borrado de cuenta ya confirmado.
-  deps.events.subscribe<AccountDeleted>("identidad.AccountDeleted", async (event) => {
-    try {
-      await deleteAccountPlans(deps, event.profileId);
-    } catch (error) {
-      deps.logger.error("planes: identidad.AccountDeleted handler failed", {
-        name: error instanceof Error ? error.name : typeof error,
-      });
-    }
-  });
+  // El bus es síncrono y un error convertiría en un 500 un borrado ya confirmado.
+  const safely = <E extends AccountDeleted | TripDeletedEvent>(
+    type: E["type"],
+    handle: (e: E) => Promise<void>,
+  ) => {
+    deps.events.subscribe<E>(type, async (event) => {
+      try {
+        await handle(event);
+      } catch (error) {
+        deps.logger.error(`planes: ${type} handler failed`, {
+          name: error instanceof Error ? error.name : typeof error,
+        });
+      }
+    });
+  };
+  safely<AccountDeleted>("identidad.AccountDeleted", (e) => deleteAccountPlans(deps, e.profileId));
+  safely<TripDeletedEvent>("viajes.TripDeleted", (e) => deps.plans.deleteTripUses(e.tripId));
 }

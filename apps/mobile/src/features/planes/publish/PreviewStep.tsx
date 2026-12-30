@@ -13,13 +13,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useSession } from "../../identidad";
-import { MediaTile, type StopMedia } from "../../medios";
+import { MediaTile, PrivateTag, type StopMedia } from "../../medios";
 import type { Trip } from "../../viajes";
 import { countMedia, orderedMedia, planPriceLevel } from "../planMedia";
 import { PlanScreen } from "../PlanScreen";
 import type { Draft } from "./api";
 import { draftToPlanView, type PlanView, viewMedia } from "./draftPreview";
+import { originalOf } from "./blurredCopies";
 import { draftMedia } from "./StopMedia";
+import { privateIdsOf } from "./unanswered";
 
 // Medidas del boceto Publicar4Previa: portada de 96, tira de 52, cuatro fotos y dos paradas.
 const COVER = 96;
@@ -49,6 +51,7 @@ export function PreviewStep({
     draftMedia(draft.planId, draft, trip?.id ?? null, stops, headers),
     trip,
   );
+  const secret = privateIdsOf(stops);
   const [open, setOpen] = useState(false);
   const close = () => {
     setOpen(false);
@@ -57,6 +60,7 @@ export function PreviewStep({
     <>
       <Card
         view={view}
+        secret={(mediaId) => secret.has(originalOf(draft, mediaId))}
         onPress={() => {
           setOpen(true);
         }}
@@ -70,7 +74,16 @@ export function PreviewStep({
   );
 }
 
-function Card({ view, onPress }: { view: PlanView; onPress: () => void }) {
+function Card({
+  view,
+  secret,
+  onPress,
+}: {
+  view: PlanView;
+  /** Si es de un recuerdo «Solo tú»: lleva su candado. */
+  secret: (mediaId: string) => boolean;
+  onPress: () => void;
+}) {
   const { t } = useTranslation();
   const media = orderedMedia(view).map((item) => item.media);
   const cover = view.cover === null ? null : viewMedia(view, view.cover, "full").source;
@@ -122,7 +135,10 @@ function Card({ view, onPress }: { view: PlanView; onPress: () => void }) {
         {media.length === 0 ? null : (
           <View style={styles.thumbs} pointerEvents="none">
             {media.slice(0, THUMBS).map((one) => (
-              <MediaTile key={one.id} item={viewMedia(view, one, "thumb")} style={styles.thumb} />
+              <View key={one.id} style={styles.thumb}>
+                <MediaTile item={viewMedia(view, one, "thumb")} style={styles.thumbImage} />
+                {secret(one.id) ? <PrivateTag /> : null}
+              </View>
             ))}
           </View>
         )}
@@ -197,7 +213,8 @@ const styles = StyleSheet.create({
   stats: { flexDirection: "row", gap: spacing.xs2 },
   summary: { ...typography.bodySmall, color: colors.textBody },
   thumbs: { flexDirection: "row", gap: spacing.xs2 },
-  thumb: { flex: 1, height: THUMB, borderRadius: radius.input },
+  thumb: { flex: 1, height: THUMB, borderRadius: radius.input, overflow: "hidden" },
+  thumbImage: { flex: 1, borderRadius: radius.input },
   stop: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
   time: { ...typography.captionTinyStrong, color: colors.accent, width: 38 },
   name: { ...typography.labelSmall, color: colors.text, flex: 1 },

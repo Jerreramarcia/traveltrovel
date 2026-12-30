@@ -13,6 +13,8 @@ const edited = (draft: Draft) => ({
   details: draft.details,
   itinerary: draft.itinerary,
   selection: draft.selection,
+  summaryTouched: draft.summaryTouched,
+  categoriesTouched: draft.categoriesTouched,
 });
 
 type Name = keyof ReturnType<typeof edited>;
@@ -66,8 +68,10 @@ export function useDraftAutosave(
       const result = await latest.current.save(pick(latest.current.draft, names), {
         onlyIfChanged: !always,
       });
+      // Otro dispositivo guardó después (412): manda lo recargado, no se reintenta.
+      if (!result.ok && result.status === 412) mine.current.clear();
       // Lo que no llegó se vuelve a intentar al salir.
-      if (!result.ok) dirty.current = true;
+      else if (!result.ok) dirty.current = true;
       else if (latest.current.key === sentKey) mine.current.clear();
       setSending((count) => count - 1);
     },

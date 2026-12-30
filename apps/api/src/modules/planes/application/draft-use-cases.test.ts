@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ANA, BEA, setupDraft, TOM, TRIP, TRIP_STOPS } from "../testing/draft-setup.js";
 import type { FakeMedia } from "../testing/fakes.js";
 import { buildDraft, buildPlan, nextTestId } from "../testing/fixtures.js";
+import { selectedMedia } from "../domain/draft.js";
 import { reindexPlan } from "./reindex.js";
 import {
   createDraft,
@@ -1183,6 +1184,33 @@ describe("planes publicados", () => {
     expect(media.rows.filter((r) => r.version === 2).map((r) => r.sourceMediaId)).toEqual([photo]);
   });
 
+  it("una foto publicada que se movió de parada en el viaje sale en las dos paradas que la eligen al enviar", async () => {
+    const { deps, withMedia, plans, media, plan, version } = await published();
+    const stop = version.itinerary[0]?.stops[0]?.id as string;
+    const photo = nextTestId();
+    media.addTrip(photo);
+    await withMedia(row(plan.id, { stopId: stop, sourceMediaId: photo }));
+    await startNewVersion(deps, ANA, plan.id);
+    // En el viaje, la foto pasó a la segunda parada: la autora la elige también ahí (la app ofrece
+    // la copia que el plan ya publicó, no la del viaje), y en la primera la deja.
+    await complete(deps, plan.id, (u) => {
+      const [first, second] = u.itinerary[0]?.stops ?? [];
+      const kept = u.selection[0];
+      if (!first || !second || !kept) throw new Error("falta la parada o la foto");
+      u.selection.push({ ...kept, stopId: second.id, position: 1 });
+    });
+    await submitDraft(deps, ANA, plan.id, { confirmed: true });
+    const draft = await plans.getDraft(plan.id, 2);
+    const v2 = media.rows.filter((r) => r.version === 2);
+    const shown = selectedMedia(draft?.selection ?? [], v2);
+    const stops = draft?.itinerary[0]?.stops.map((s) => s.id) ?? [];
+    expect(shown.map((m) => [m.stopId, m.sourceMediaId])).toEqual([
+      [stops[0], photo],
+      [stops[1], photo],
+    ]);
+    expect(new Set(draft?.selection.map((s) => s.source.mediaId)).size).toBe(2);
+  });
+
   it("las difuminadas siguen difuminadas en la versión nueva y la original sigue sin poder ir «sin personas»", async () => {
     const { deps, withMedia, media, plan, version } = await published();
     const stop = version.itinerary[0]?.stops[0]?.id as string;
@@ -1270,6 +1298,28 @@ describe("planes publicados", () => {
         }),
       ),
     ).toMatchObject({ status: 404 });
+  });
+
+  it("una foto que solo salió difuminada se vuelve a difuminar desde su copia, aunque el viaje ya no exista", async () => {
+    const { deps, withMedia, media, trips, plan, version } = await published();
+    const stop = version.itinerary[0]?.stops[0]?.id as string;
+    const original = nextTestId();
+    // La publicada solo tiene la difuminada: la original nunca salió.
+    await withMedia(row(plan.id, { stopId: stop, blurredFrom: original, people: "blurred" }));
+    trips.remove(TRIP);
+    media.tripGone = true;
+    const draft = await startNewVersion(deps, ANA, plan.id);
+    const uploaded = await uploadDraftPhoto(deps, ANA, plan.id, {
+      stopId: draft.itinerary[0]?.stops[0]?.id as string,
+      width: 8,
+      height: 6,
+      blurredFrom: original,
+      files: () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) }),
+    });
+    expect((await getDraft(deps, ANA, plan.id)).blurredCopies).toContainEqual({
+      mediaId: uploaded.mediaId,
+      blurredFrom: original,
+    });
   });
 
   it("si la copia a la versión nueva falla, o falla la transacción, no queda ni borrador ni ficheros", async () => {

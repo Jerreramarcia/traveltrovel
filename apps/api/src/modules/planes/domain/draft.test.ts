@@ -43,6 +43,8 @@ const draft = (tips: string[]): Draft => ({
   ],
   selection: [],
   peopleConfirmed: true,
+  summaryTouched: false,
+  categoriesTouched: false,
   city: "Kioto",
   country: "Japón",
   timeZone: "Asia/Tokyo",

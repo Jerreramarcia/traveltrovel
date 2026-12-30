@@ -103,12 +103,12 @@ Con el túnel de Expo y una cuenta de prueba. Los criterios 6 y 15 necesitan dos
 
 ## Pendiente / revisar
 
-Puntos menores aplazados durante la ejecución. Las marcas «Resuelto (6c)» y «→ 6c, tarea N» son de la fase 6c (ver `fase-6c-checklist.md`).
+Puntos menores aplazados durante la ejecución. Las marcas «Resuelto (6c)» y «→ 6c, tarea N» son de la fase 6c (ver `fase-6c-checklist.md`); las de «6b», de la fase 6b (ver `fase-6b-checklist.md`).
 
 **Privacidad y datos**
 
 - Si se quita la copia difuminada antes de enviar, el original vuelve a ser una foto normal. Un vídeo que falló se puede volver a añadir como «sin personas».
-- Difuminar otra vez desde una copia cuyo original se borró da 404; una copia vieja sin elegir cuenta para el tope hasta enviar.
+- Difuminar otra vez desde una copia cuyo original se borró da 404 (**resuelto en la 6b, tarea 1, para lo que el plan ya publicó, tal cual o solo difuminado**: parte de la copia del plan; en un plan que nunca se publicó sigue haciendo falta el viaje); una copia vieja sin elegir cuenta para el tope hasta enviar.
 - Un MP4 fragmentado puede saltarse el tope de duración. La subida del fichero de vídeo no tiene límite de peticiones.
 - Una foto difuminada en una parada quitada puede quedarse si falla la ordenación tras enviar (la aprobación la retira).
 - En una versión nueva, si se cambia una foto que ya publicó el plan por su original del viaje en la misma parada y falla la ordenación tras enviar, pueden quedar las dos copias (la misma foto, sin efecto en la privacidad; la aprobación retira la que no se eligió).
@@ -117,15 +117,16 @@ Puntos menores aplazados durante la ejecución. Las marcas «Resuelto (6c)» y �
 **Planes y revisión**
 
 - Usar un plan no es idempotente en la API (haría falta `Idempotency-Key`); en la app el botón se bloquea mientras envía. **Resuelto (6c, tarea 1).**
-- El borrador no tiene revisión entre dos dispositivos. Los guardados en cola no se ven y un fallo al salir se ignora (→ 6c, tarea 12).
+- El borrador no tiene revisión entre dos dispositivos (**resuelto, 6b, tarea 1**: `If-Match` y 412). Los guardados en cola no se ven y un fallo al salir se ignora (→ 6c, tarea 12).
 - Descartar una versión nueva ya creada no está resuelto. Versiones sustituidas siguen marcadas como publicadas.
 - Un plan cuyo borrado falla al borrar la cuenta se queda publicado, sin reintento, y el aviso no lleva su identificador.
 - Las fotos rechazadas no dicen su parada (**resuelto, 6c, tarea 1**). Volver a difuminar en una versión nueva obliga a resubir; el país del plan queda vacío. Lo demás de la pantalla de corregir → 6c, tarea 15.
 - Reintentar la subida de una foto del borrador la duplica (→ 6c, tareas 4 y 13). Recargar desde el viaje reinicia títulos de día y excursiones.
 - Cursor manipulado vuelve a la primera página; consultas repetidas por tarjeta en las listas de planes y en las listas guardadas.
 - El centro de un plan es un promedio simple (falla en el antimeridiano); un viaje archivado no sale para usar el plan pero la API lo acepta.
-- El límite de lectura por IP se aplica también con sesión.
+- El límite de lectura por IP se aplica también con sesión. **Resuelto (6b, tarea 1):** con sesión cuenta por perfil.
 - La carga de los planes de partida es atómica por plan, no por ejecución.
+- Una foto publicada que se movió de parada en el viaje se caía de una de las dos paradas al enviar la versión nueva. **Resuelto (6b, tarea 1).**
 
 **App**
 

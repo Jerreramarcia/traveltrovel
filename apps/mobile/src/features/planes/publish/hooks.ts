@@ -1,6 +1,8 @@
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import type { ApiResult } from "../../../lib/apiResult";
+import { useToast } from "../../../lib/toast";
 import { useSession } from "../../identidad";
 import { unwrapPlan } from "../hooks";
 import {
@@ -29,8 +31,11 @@ const draftKey = (owner: string, planId: string) => ["planes", owner, "borrador"
 export type SaveFailure = Extract<ApiResult<Draft>, { ok: false }> & { sent?: DraftUpdate };
 export type SaveResult = Extract<ApiResult<Draft>, { ok: true }> | SaveFailure;
 
-/** Con estos el servidor no lo va a aceptar tampoco después: no se guarda la copia. */
-export const REJECTED = new Set([400, 403, 404, 409, 422]);
+/**
+ * Con estos el servidor no lo va a aceptar tampoco después: no se guarda la copia. El 412 es que
+ * otro dispositivo guardó después: se recarga el borrador del servidor.
+ */
+export const REJECTED = new Set([400, 403, 404, 409, 412, 422]);
 
 // El último borrador que el servidor ha confirmado, por plan: la copia del móvil sale de él.
 const confirmed = new WeakMap<QueryClient, Map<string, string>>();
@@ -62,6 +67,10 @@ function compose(inCache: Draft, pending: DraftUpdate | null, patch: DraftPatch)
   next.selection = next.selection.filter((item) => stops.has(item.stopId));
   return next;
 }
+
+/** Las veces que se ha recargado el borrador porque otro dispositivo guardó después (412). */
+const reloadsKey = (owner: string, planId: string) =>
+  ["planes", owner, "recargas", planId] as const;
 
 /** El último guardado del borrador no llegó. */
 const unsavedKey = (owner: string, planId: string) =>
@@ -134,6 +143,20 @@ export function useStoreDraft() {
   );
 }
 
+/**
+ * Cuántas veces se ha recargado el borrador por un 412: las pantallas se vuelven a montar con lo
+ * recargado (su estado sale del borrador al abrirse).
+ */
+export function useDraftReloads(planId: string): number {
+  const { owner } = useOwner();
+  return useQuery({
+    queryKey: reloadsKey(owner, planId),
+    queryFn: () => 0,
+    enabled: false,
+    initialData: 0,
+  }).data;
+}
+
 export function useUnsaved(planId: string): boolean {
   const { owner } = useOwner();
   return useQuery({
@@ -154,6 +177,8 @@ export function useDraftSave(planId: string) {
   const { owner } = useOwner();
   const queryClient = useQueryClient();
   const store = useStoreDraft();
+  const toast = useToast();
+  const { t } = useTranslation();
   const cached = useCallback(
     () => queryClient.getQueryData<Draft>(draftKey(owner, planId)),
     [queryClient, owner, planId],
@@ -199,7 +224,19 @@ export function useDraftSave(planId: string) {
         if (sent === null) return { ok: false, status: 0 };
         const { next } = sent;
         if (next === null) return { ok: true, status: 200, data: sent.inCache };
-        const result = await putDraft(planId, next);
+        const result = await putDraft(planId, next, sent.inCache.updatedAt);
+        if (!result.ok && result.status === 412) {
+          // Otro dispositivo guardó después: lo suyo es lo último. Se recarga y se avisa.
+          queryClient.setQueryData(unsavedKey(owner, planId), false);
+          const fresh = await getDraft(planId);
+          await inCopy(() => removeDraftCopy(owner, planId));
+          if (fresh.ok) {
+            store(fresh.data);
+            queryClient.setQueryData<number>(reloadsKey(owner, planId), (n = 0) => n + 1);
+          }
+          toast.show({ message: t("planes.publish.errors.changedElsewhere") });
+          return { ...result, sent: next };
+        }
         queryClient.setQueryData(unsavedKey(owner, planId), !result.ok);
         return inCopy(async (): Promise<SaveResult> => {
           // Lo escrito mientras viajaba el `PUT`.
@@ -226,7 +263,7 @@ export function useDraftSave(planId: string) {
           return { ...result, sent: next };
         });
       }),
-    [cached, inCopy, owner, planId, queryClient, store, unsaved],
+    [cached, inCopy, owner, planId, queryClient, store, t, toast, unsaved],
   );
   const reload = useCallback(
     () =>
@@ -263,7 +300,7 @@ export function useDraft(planId: string) {
           await removeDraftCopy(owner, planId);
           return server;
         }
-        const result = await putDraft(planId, pending);
+        const result = await putDraft(planId, pending, server.updatedAt);
         queryClient.setQueryData(unsavedKey(owner, planId), !result.ok);
         if (result.ok || REJECTED.has(result.status)) {
           await removeDraftCopy(owner, planId);

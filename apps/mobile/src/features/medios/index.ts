@@ -16,6 +16,7 @@ export { formatClock } from "./clock";
 export { MediaCarousel, type MediaCarouselProps } from "./MediaCarousel";
 export { MediaTile, VideoChip, type MediaItem } from "./MediaTile";
 export { MediaViewer, type MediaViewerProps, type ViewerMedia } from "./MediaViewer";
+export { PrivateTag } from "./PrivateTag";
 export { VideoPlayer, type VideoPlayerProps } from "./VideoPlayer";
 export { BlurCanvas } from "./BlurCanvas";
 export { discardBlurFile, loadBlurSource, renderBlurred } from "./blur";

@@ -28,9 +28,13 @@ import {
 
 /**
  * Fallos pasajeros del servidor (5xx, 408) seguidos que aguanta una subida antes de darla por
- * fallida: una subida nunca bloquea la cola para siempre. Sin red y el 429 no cuentan.
+ * fallida: una subida nunca bloquea la cola para siempre. Sin red y el 429 no cuentan. Además
+ * tienen que abarcar `TRANSIENT_WINDOW_MS` desde el primero: con la app abierta, reenganches
+ * seguidos no los agotan en unos segundos.
  */
 export const MAX_UPLOAD_FAILURES = 5;
+/** Lo que suman las esperas entre los 5 intentos (5 + 10 + 20 + 40 s). */
+export const TRANSIENT_WINDOW_MS = 75_000;
 /** Plazo máximo para recargar las consultas: una recarga lenta no retiene la cola. */
 const REFRESH_TIMEOUT_MS = 10_000;
 /** Espera antes de reintentar solo tras un fallo pasajero: 5, 10, 20, 40… hasta un minuto. */
@@ -249,7 +253,8 @@ async function deliver(
     }
     case "transient": {
       const failures = entry.failures + 1;
-      if (failures >= MAX_UPLOAD_FAILURES) {
+      const firstFailedAt = entry.firstFailedAt ?? Date.now();
+      if (failures >= MAX_UPLOAD_FAILURES && Date.now() - firstFailedAt >= TRANSIENT_WINDOW_MS) {
         await failUpload(
           profileId,
           entry.id,
@@ -258,7 +263,12 @@ async function deliver(
         );
         return "next";
       }
-      await updateUpload(profileId, entry.id, { status: "queued", progress: 0, failures });
+      await updateUpload(profileId, entry.id, {
+        status: "queued",
+        progress: 0,
+        failures,
+        firstFailedAt,
+      });
       onTransient?.(retryWait(failures));
       return "stop";
     }

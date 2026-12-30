@@ -1,5 +1,5 @@
 import { colors } from "@app/ui";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { Text } from "react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
@@ -630,5 +630,74 @@ describe("Publicar 4: avisos y fotos del viaje que ya no están", () => {
       expect(submit()).toBeEnabled();
     });
     expect(screen.queryByText(GONE)).toBeNull();
+  });
+});
+
+describe("Publicar 4: lo de «Solo tú» elegido sin confirmar", () => {
+  const SECRET = "f6c00000-0001-4000-8000-0000000000c1";
+  const TITLE = "¿Publicar algo de «Solo tú»?";
+
+  function serveSecret(confirmed: boolean) {
+    let draft = complete({
+      selection: [
+        {
+          stopId: stopId(1),
+          source: { kind: "trip", mediaId: SECRET },
+          position: 0,
+          people: "none",
+          ...(confirmed ? { privateConfirmed: true } : {}),
+        },
+      ],
+    });
+    const calls = installFakeApi({
+      ...tripRoutes(),
+      [STOP_MEDIA]: () =>
+        reply(200, {
+          stops: [{ stopId: source, photos: [{ id: SECRET, private: true }], videos: [] }],
+        }),
+      [`GET ${BASE}`]: () => reply(200, draft),
+      [`PUT ${BASE}`]: () => {
+        draft = { ...draft, ...(calls.at(-1)?.body as Partial<Draft>) };
+        return reply(200, draft);
+      },
+    });
+    const lastPut = () =>
+      calls.filter((call) => call.key === `PUT ${BASE}`).at(-1)?.body as Draft | undefined;
+    return { lastPut };
+  }
+
+  it("un borrador de antes con algo de «Solo tú» elegido lo lista en «Te falta», y confirmarlo lo guarda", async () => {
+    const { lastPut } = serveSecret(false);
+    await show();
+    await press("1 de «Solo tú» sin confirmar");
+    expect(screen.getByText(TITLE)).toBeOnTheScreen();
+    expect(screen.getByText(/lo verá cualquiera/)).toBeOnTheScreen();
+    await press("Marcarlo");
+    await waitFor(() => {
+      expect(lastPut()?.selection[0]).toMatchObject({ privateConfirmed: true });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "1 de «Solo tú» sin confirmar" })).toBeNull();
+    });
+  });
+
+  it("«No marcarlo» lo quita de lo elegido", async () => {
+    const { lastPut } = serveSecret(false);
+    await show();
+    await press("1 de «Solo tú» sin confirmar");
+    await press("No marcarlo");
+    await waitFor(() => {
+      expect(lastPut()?.selection).toEqual([]);
+    });
+  });
+
+  it("ya confirmado no falta nada, y la tarjeta lo enseña con su candado", async () => {
+    serveSecret(true);
+    await show();
+    const card = await screen.findByRole("button", { name: "Ver la vista previa completa" });
+    await waitFor(() => {
+      expect(within(card).getByText("Solo tú")).toBeOnTheScreen();
+    });
+    expect(screen.queryByRole("button", { name: "1 de «Solo tú» sin confirmar" })).toBeNull();
   });
 });

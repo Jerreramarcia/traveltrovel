@@ -22,6 +22,8 @@ export type UsePlanDeps = {
 
 /** Lo que dura una `Idempotency-Key`. */
 const KEY_TTL_MS = 24 * 60 * 60 * 1000;
+/** Una clave que sigue sin respuesta pasado esto se da por abandonada (el Worker cayó a medias). */
+const KEY_ABANDONED_MS = 2 * 60 * 1000;
 
 const NOTES_MAX = 1000;
 const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
@@ -155,7 +157,8 @@ export async function usePlan(
 
 /**
  * `usePlan` con la `Idempotency-Key` de la petición: la misma clave de la misma persona, durante
- * 24 h, devuelve la primera respuesta sin crear nada. Sin clave, como siempre.
+ * 24 h, devuelve la primera respuesta sin crear nada. Si a los 2 min sigue sin respuesta, se da por
+ * abandonada y se vuelve a atender. Sin clave, como siempre.
  */
 export async function usePlanOnce(
   deps: UsePlanDeps,
@@ -167,7 +170,14 @@ export async function usePlanOnce(
   if (key === undefined) return usePlan(deps, profileId, planId, input);
   const now = deps.now();
   const expiredBefore = new Date(now.getTime() - KEY_TTL_MS);
-  const claim = await deps.plans.claimUseRequest(profileId, key, now, expiredBefore);
+  const abandonedBefore = new Date(now.getTime() - KEY_ABANDONED_MS);
+  const claim = await deps.plans.claimUseRequest(
+    profileId,
+    key,
+    now,
+    expiredBefore,
+    abandonedBefore,
+  );
   if (claim.state === "done") return claim.response;
   if (claim.state === "pending") {
     throw new DomainError("ID_CONFLICT", "Esa petición aún se está atendiendo", 409);

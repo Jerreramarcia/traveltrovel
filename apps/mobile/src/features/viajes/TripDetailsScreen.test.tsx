@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { Text } from "react-native";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
@@ -110,6 +110,8 @@ describe("TripDetailsScreen", () => {
       const row = await screen.findByRole("button", { name });
       expect(row.props.accessibilityState).toMatchObject({ disabled: true });
       expect(row.props.accessibilityHint).toBe("Necesita conexión");
+      // El motivo también se ve, no solo se oye.
+      expect(within(row).getByText("Necesita conexión")).toBeTruthy();
       await fireEvent.press(row);
     }
     expect(mockRouter.push).not.toHaveBeenCalled();

@@ -46,16 +46,21 @@ export interface PlanRepository {
    * viaje ya lo había usado.
    */
   recordUse(planId: string, tripId: string): Promise<boolean>;
+  /** Borra los usos de un viaje borrado. `uses` no baja: cuenta los viajes que lo usaron alguna vez. */
+  deleteTripUses(tripId: string): Promise<void>;
   /**
    * Reserva la `Idempotency-Key` de esa persona para «usar un plan». `claimed`: es nueva (o la
-   * anterior se creó antes de `expiredBefore`); `pending`: otra petición la está atendiendo;
-   * `done`: ya se atendió y esta es su respuesta.
+   * anterior se creó antes de `expiredBefore`, o sigue sin respuesta y se creó antes de
+   * `abandonedBefore`); `pending`: otra petición la está atendiendo; `done`: ya se atendió y
+   * esta es su respuesta. De paso borra hasta 100 claves de cualquiera creadas antes de
+   * `expiredBefore`.
    */
   claimUseRequest(
     profileId: string,
     key: string,
     now: Date,
     expiredBefore: Date,
+    abandonedBefore: Date,
   ): Promise<UseClaim>;
   saveUseResponse(profileId: string, key: string, response: UseResponse): Promise<void>;
   /** Suelta una reserva que no llegó a crear nada: reintentarla vuelve a hacerlo. */

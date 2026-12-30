@@ -170,6 +170,8 @@ export function buildDraft(planId: string, overrides: Partial<Draft> = {}): Draf
     ],
     selection: [],
     peopleConfirmed: false,
+    summaryTouched: false,
+    categoriesTouched: false,
     city: "Lisboa",
     country: "",
     timeZone: "Europe/Lisbon",

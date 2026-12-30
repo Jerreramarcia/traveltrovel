@@ -39,3 +39,14 @@ describe("PeopleSheet · motivo", () => {
     expect(screen.getByText("Elige qué hacer con este vídeo")).toBeOnTheScreen();
   });
 });
+
+describe("PeopleSheet · «Solo tú»", () => {
+  it("lo de un recuerdo «Solo tú» lleva su candado al marcar y al decidir", async () => {
+    await render(<PeopleSheet photos={photos} privateIds={["b"]} onDone={jest.fn()} />);
+    expect(screen.getByRole("checkbox", { name: "Foto 2: sale alguien, Solo tú" })).toBeTruthy();
+    expect(screen.getAllByText("Solo tú")).toHaveLength(1);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 2: sale alguien, Solo tú" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Continuar con 1 marcada" }));
+    expect(screen.getByText("Solo tú")).toBeOnTheScreen();
+  });
+});

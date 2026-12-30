@@ -113,6 +113,74 @@ describe("autoguardado", () => {
     expect(sent(puts()[1]?.body)).toBe("Kioto a pie");
   }, 10000);
 
+  it("cada PUT lleva If-Match con el updatedAt del último borrador guardado", async () => {
+    let saves = 0;
+    let stored = draftFixture({ updatedAt: "2026-12-30T10:00:00.000Z" });
+    const calls = installFakeApi({
+      [`GET ${BASE}`]: () => reply(200, stored),
+      [`GET ${BASE}/presupuesto`]: () => reply(200, { perPersonPerDayEur: null }),
+      [`PUT ${BASE}`]: () => {
+        saves += 1;
+        stored = {
+          ...stored,
+          ...(calls.at(-1)?.body as object),
+          updatedAt: `2026-12-30T10:00:0${String(saves)}.000Z`,
+        };
+        return reply(200, stored);
+      },
+    });
+    const puts = () => calls.filter((call) => call.key === `PUT ${BASE}`);
+    await show();
+    await fireEvent.changeText(await title(), "Kioto a pie");
+    await waitFor(
+      () => {
+        expect(puts()).toHaveLength(1);
+      },
+      { timeout: 4000 },
+    );
+    await fireEvent.changeText(await title(), "Kioto a pie y en tren");
+    await waitFor(
+      () => {
+        expect(puts()).toHaveLength(2);
+      },
+      { timeout: 4000 },
+    );
+    expect(puts().map((call) => call.ifMatch)).toEqual([
+      "2026-12-30T10:00:00.000Z",
+      "2026-12-30T10:00:01.000Z",
+    ]);
+  }, 15000);
+
+  it("si otro dispositivo guardó después (412), recarga el borrador, lo enseña y avisa", async () => {
+    let stored = draftFixture({ updatedAt: "2026-12-30T10:00:00.000Z" });
+    const calls = installFakeApi({
+      [`GET ${BASE}`]: () => reply(200, stored),
+      [`GET ${BASE}/presupuesto`]: () => reply(200, { perPersonPerDayEur: null }),
+      [`PUT ${BASE}`]: () => apiError(412, "PRECONDITION_FAILED"),
+    });
+    const puts = () => calls.filter((call) => call.key === `PUT ${BASE}`);
+    await show();
+    await title();
+    // Mientras, la tableta guarda otro título.
+    stored = {
+      ...stored,
+      details: { ...stored.details, title: "Desde la tableta" },
+      updatedAt: "2026-12-30T10:05:00.000Z",
+    };
+    await fireEvent.changeText(await title(), "Desde el móvil");
+    expect(
+      await screen.findByText(
+        "Este borrador ha cambiado en otro dispositivo. Te enseñamos lo último que se guardó.",
+        undefined,
+        { timeout: 4000 },
+      ),
+    ).toBeOnTheScreen();
+    expect(await screen.findByDisplayValue("Desde la tableta")).toBeOnTheScreen();
+    expect(await Storage.getItem(draftCopyKey(PROFILE, PLAN))).toBeNull();
+    await wait(2200);
+    expect(puts()).toHaveLength(1);
+  }, 15000);
+
   it("antes del PUT deja una copia local, que se borra al guardar", async () => {
     const { server } = serve();
     server.fail = 500;

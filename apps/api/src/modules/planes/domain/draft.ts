@@ -63,6 +63,8 @@ export type DraftSelection = {
   source: { kind: "trip" | "plan"; mediaId: string };
   position: number;
   people: PeopleMode;
+  /** El autor confirmó publicar algo de un recuerdo «Solo tú». Solo lo usa la app. */
+  privateConfirmed?: boolean;
 };
 
 /** El borrador de una versión: copia del viaje desde que se crea, editable hasta enviarlo. */
@@ -75,6 +77,9 @@ export type Draft = {
   itinerary: DraftDay[];
   selection: DraftSelection[];
   peopleConfirmed: boolean;
+  /** El autor tocó el resumen o las categorías: la app no vuelve a proponerlos. */
+  summaryTouched: boolean;
+  categoriesTouched: boolean;
   city: string;
   country: string;
   timeZone: string;
@@ -315,6 +320,8 @@ export function draftFromVersion(
       itinerary,
       selection: [],
       peopleConfirmed: false,
+      summaryTouched: false,
+      categoriesTouched: false,
       city: version.city,
       country: version.country,
       timeZone: version.timeZone,

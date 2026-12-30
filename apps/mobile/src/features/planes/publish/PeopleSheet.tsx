@@ -12,7 +12,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
-import { type MediaItem, MediaTile } from "../../medios";
+import { type MediaItem, MediaTile, PrivateTag } from "../../medios";
 
 /** Lo que se hace con cada una: `skip` es no publicarla. */
 export type PeopleAnswer = "none" | "blurred" | "skip" | "permission";
@@ -29,8 +29,11 @@ export function PeopleSheet({
   onDone,
   initialMarked = [],
   initialStep = 0,
+  privateIds = [],
 }: {
   photos: MediaItem[];
+  /** Las de un recuerdo «Solo tú»: llevan su candado. */
+  privateIds?: readonly string[];
   onDone: (answers: Record<string, PeopleAnswer>) => void;
   /** Solo para comparar con los bocetos. */
   initialMarked?: string[];
@@ -46,6 +49,7 @@ export function PeopleSheet({
     t(photo.kind === "video" ? "planes.publish.media.video" : "planes.publish.media.photo", {
       number: photos.indexOf(photo) + 1,
     });
+  const secret = (photo: MediaItem) => privateIds.includes(photo.id);
   const withPeople = photos.filter((photo) => marked.includes(photo.id));
   const current = step === 0 ? undefined : withPeople[step - 1];
   const video = current?.kind === "video";
@@ -119,9 +123,10 @@ export function PeopleSheet({
                       >
                         <Pressable
                           accessibilityRole="checkbox"
-                          accessibilityLabel={t("planes.publish.people.mark", {
-                            name: nameOf(photo),
-                          })}
+                          accessibilityLabel={[
+                            t("planes.publish.people.mark", { name: nameOf(photo) }),
+                            ...(secret(photo) ? [t("medios.album.private")] : []),
+                          ].join(", ")}
                           accessibilityState={{ checked: on }}
                           onPress={() => {
                             setMarked(
@@ -137,6 +142,7 @@ export function PeopleSheet({
                               style={[styles.fill, styles.thumbImage]}
                             />
                           </View>
+                          {secret(photo) ? <PrivateTag /> : null}
                           {on ? (
                             <>
                               <View style={styles.ring} />
@@ -200,6 +206,7 @@ export function PeopleSheet({
                     onPress={() => undefined}
                     style={[styles.fill, styles.previewImage]}
                   />
+                  {secret(current) ? <PrivateTag /> : null}
                 </View>
                 <View accessibilityRole="radiogroup" style={styles.options}>
                   {options.map((option) => {

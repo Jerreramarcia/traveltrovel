@@ -140,6 +140,8 @@ export const planDrafts = planes.table(
     version: integer("version").notNull(),
     step: integer("step").notNull(),
     peopleConfirmed: boolean("people_confirmed").notNull(),
+    summaryTouched: boolean("summary_touched").notNull().default(false),
+    categoriesTouched: boolean("categories_touched").notNull().default(false),
     details: jsonb("details").notNull(),
     itinerary: jsonb("itinerary").notNull(),
     selection: jsonb("selection").notNull(),

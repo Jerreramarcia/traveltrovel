@@ -47,9 +47,17 @@ export const createPlan = async (tripId: string) =>
 export const getDraft = async (planId: string) =>
   await guarded<Draft>(async () => await getApiClient().GET(DRAFT, of(planId)));
 
-export const putDraft = async (planId: string, body: DraftUpdate) =>
+/** `ifMatch`: el `updatedAt` del borrador editado; si otro dispositivo guardó después, 412. */
+export const putDraft = async (planId: string, body: DraftUpdate, ifMatch?: string) =>
   await guarded<Draft>(
-    async () => await getApiClient().PUT(DRAFT, { ...of(planId), body: body as WireUpdate }),
+    async () =>
+      await getApiClient().PUT(DRAFT, {
+        params: {
+          path: { planId },
+          ...(ifMatch === undefined ? {} : { header: { "if-match": ifMatch } }),
+        },
+        body: body as WireUpdate,
+      }),
   );
 
 export const reloadDraft = async (planId: string) =>

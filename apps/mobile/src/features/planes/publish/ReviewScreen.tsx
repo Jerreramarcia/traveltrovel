@@ -1,6 +1,7 @@
 import {
   Button,
   colors,
+  DiscardDialog,
   Icon,
   type IconName,
   iconSize,
@@ -29,7 +30,7 @@ import {
 } from "./parts";
 import { PreviewStep } from "./PreviewStep";
 import { type Problem, problemsOf, problemText } from "./problems";
-import { answerableStops, unanswered, uploadStopOf } from "./unanswered";
+import { answerableStops, unanswered, unconfirmedSecrets, uploadStopOf } from "./unanswered";
 import { usePlanTrip } from "./usePlanTrip";
 
 /**
@@ -85,15 +86,35 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
     failed: unsent.filter((entry) => entry.status === "failed"),
     unanswered: unanswered(draft, trip, uploads),
   };
+  // Lo de «Solo tú» elegido sin preguntar (borradores de antes de la 6c): se confirma o se quita.
+  const secrets = unconfirmedSecrets(draft, tripMedia);
+  const [askingSecret, setAskingSecret] = useState(false);
   const lacking = missingFor(4, draft, {
     uploading: media.uploading.length,
     failed: media.failed.length,
     unanswered: media.unanswered.length,
+    secret: secrets.length,
   });
+  const settleSecrets = async (publish: boolean) => {
+    setAskingSecret(false);
+    const ids = new Set(secrets.map((item) => item.source.mediaId));
+    const isSecret = (item: Draft["selection"][number]) =>
+      item.source.kind === "trip" && ids.has(item.source.mediaId);
+    const result = await tools.save((current) => ({
+      selection: publish
+        ? current.selection.map((item) =>
+            isSecret(item) ? { ...item, privateConfirmed: true } : item,
+          )
+        : current.selection.filter((item) => !isSecret(item)),
+    }));
+    if (!result.ok) setError(saveErrorText(draft, result));
+  };
 
   const goTo = (target: Missing["target"]) => {
     const base = `/publicar/${draft.planId}` as const;
-    if ("stopId" in target || target.field === "stops") {
+    if ("field" in target && target.field === "secret") {
+      setAskingSecret(true);
+    } else if ("stopId" in target || target.field === "stops") {
       router.dismissTo(`${base}/paradas`);
     } else if (
       target.field === "uploading" ||
@@ -182,150 +203,164 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
       : t("planes.publish.review.needCheckbox");
 
   return (
-    <AuthScreen
-      label={t("planes.publish.review.step")}
-      title={t("planes.publish.review.title")}
-      titleSize="title"
-      onBack={goBack}
-      gap={spacing.sm}
-      notice={<StepProgress step={4} />}
-      footer={
-        <>
-          {unknownTrip && state === "failed" ? (
-            <>
-              <FieldError message={t("planes.publish.review.tripFailed")} />
-              <TextAction block size="label" label={t("state.retry")} onPress={retry} />
-            </>
-          ) : null}
-          <MissingBar missing={lacking} onGo={goTo} />
-          <Button
-            label={t("planes.publish.review.submit")}
-            disabled={!online || sending || unknownTrip || !confirmed || lacking.length > 0}
-            disabledReason={reason ?? undefined}
-            onPress={() => void send()}
-          />
-          <NeedsNetwork />
-        </>
-      }
-    >
-      {fromTrip && state !== "ready" ? (
-        state === "loading" ? (
-          <NativeText style={styles.noticeText}>
-            {t("planes.publish.review.tripLoading")}
-          </NativeText>
-        ) : null
-      ) : (
-        <>
-          {/* Borrado, o ya no lo organizo: la vista previa no las puede enseñar y se dice. */}
-          {fromTrip && trip === null ? (
-            <Notice icon="alert-triangle" alert text={t("planes.publish.review.tripMediaGone")} />
-          ) : null}
-          <PreviewStep draft={draft} trip={trip} stops={tripMedia} />
-        </>
-      )}
-      <Notice
-        icon="check"
-        text={t(priced ? "planes.publish.review.summaryPriced" : "planes.publish.review.summary", {
-          stops: t("planes.plan.stops", { count: stops.length }),
-          days: t("planes.plan.days", { count: draft.itinerary.length }),
-        })}
-      />
-      {draft.selection.length === 0 ? null : (
-        <Notice icon="check" text={t("planes.publish.review.peopleChecked")} />
-      )}
-      {withoutTip === 0 ? null : (
-        <Notice
-          icon="alert-triangle"
-          alert
-          text={t("planes.publish.review.withoutTip", { count: withoutTip })}
-        />
-      )}
-      <Checkbox
-        panel
-        label={t("planes.publish.review.checkbox")}
-        checked={confirmed}
-        onChange={setConfirmed}
-      />
-      <TextAction
-        block
-        size="label"
-        label={t("planes.publish.review.rules")}
-        onPress={() => {
-          router.push("/mis-planes/normas");
-        }}
-      />
-      {problems.length === 0 ? null : (
-        <View style={styles.problems} accessibilityLiveRegion="polite">
-          <NativeText style={styles.problemsTitle}>
-            {t("planes.publish.review.missingTitle")}
-          </NativeText>
-          {problems.map((problem) => (
-            <NativeText key={problem.code} style={styles.problem}>
-              {problemText(t, draft, problem.code)}
+    <>
+      <AuthScreen
+        label={t("planes.publish.review.step")}
+        title={t("planes.publish.review.title")}
+        titleSize="title"
+        onBack={goBack}
+        gap={spacing.sm}
+        notice={<StepProgress step={4} />}
+        footer={
+          <>
+            {unknownTrip && state === "failed" ? (
+              <>
+                <FieldError message={t("planes.publish.review.tripFailed")} />
+                <TextAction block size="label" label={t("state.retry")} onPress={retry} />
+              </>
+            ) : null}
+            <MissingBar missing={lacking} onGo={goTo} />
+            <Button
+              label={t("planes.publish.review.submit")}
+              disabled={!online || sending || unknownTrip || !confirmed || lacking.length > 0}
+              disabledReason={reason ?? undefined}
+              onPress={() => void send()}
+            />
+            <NeedsNetwork />
+          </>
+        }
+      >
+        {fromTrip && state !== "ready" ? (
+          state === "loading" ? (
+            <NativeText style={styles.noticeText}>
+              {t("planes.publish.review.tripLoading")}
             </NativeText>
-          ))}
-          {codesOf(2).length === 0 ? null : (
-            <TextAction
-              block
-              size="label"
-              label={t("planes.publish.review.fixDetails")}
-              onPress={() => {
-                router.dismissTo(
-                  `/publicar/${draft.planId}/detalles?faltan=${codesOf(2).join(",")}`,
-                );
-              }}
-            />
+          ) : null
+        ) : (
+          <>
+            {/* Borrado, o ya no lo organizo: la vista previa no las puede enseñar y se dice. */}
+            {fromTrip && trip === null ? (
+              <Notice icon="alert-triangle" alert text={t("planes.publish.review.tripMediaGone")} />
+            ) : null}
+            <PreviewStep draft={draft} trip={trip} stops={tripMedia} />
+          </>
+        )}
+        <Notice
+          icon="check"
+          text={t(
+            priced ? "planes.publish.review.summaryPriced" : "planes.publish.review.summary",
+            {
+              stops: t("planes.plan.stops", { count: stops.length }),
+              days: t("planes.plan.days", { count: draft.itinerary.length }),
+            },
           )}
-          {codesOf(3).length === 0 ? null : (
-            <TextAction
-              block
-              size="label"
-              label={t("planes.publish.review.fixStops")}
-              onPress={() => {
-                router.dismissTo(`/publicar/${draft.planId}/paradas`);
-              }}
-            />
-          )}
-        </View>
-      )}
-      {lost.length === 0 ? null : (
-        <View style={styles.problems} accessibilityLiveRegion="polite">
-          <NativeText style={styles.problem}>
-            {t("planes.publish.review.mediaMissing", { count: lost.length })}
-          </NativeText>
-          <TextAction
-            block
-            size="label"
-            label={t("planes.publish.review.dropMedia")}
-            onPress={() => void send(lost)}
+        />
+        {draft.selection.length === 0 ? null : (
+          <Notice icon="check" text={t("planes.publish.review.peopleChecked")} />
+        )}
+        {withoutTip === 0 ? null : (
+          <Notice
+            icon="alert-triangle"
+            alert
+            text={t("planes.publish.review.withoutTip", { count: withoutTip })}
           />
-        </View>
-      )}
-      {tripLost === null ? null : (
-        <View style={styles.problems} accessibilityLiveRegion="polite">
-          <NativeText style={styles.problem}>
-            {t(`planes.publish.errors.${tripLost.reason}`)}
-          </NativeText>
-          {tripLost.mediaIds.length === 0 ? null : (
+        )}
+        <Checkbox
+          panel
+          label={t("planes.publish.review.checkbox")}
+          checked={confirmed}
+          onChange={setConfirmed}
+        />
+        <TextAction
+          block
+          size="label"
+          label={t("planes.publish.review.rules")}
+          onPress={() => {
+            router.push("/mis-planes/normas");
+          }}
+        />
+        {problems.length === 0 ? null : (
+          <View style={styles.problems} accessibilityLiveRegion="polite">
+            <NativeText style={styles.problemsTitle}>
+              {t("planes.publish.review.missingTitle")}
+            </NativeText>
+            {problems.map((problem) => (
+              <NativeText key={problem.code} style={styles.problem}>
+                {problemText(t, draft, problem.code)}
+              </NativeText>
+            ))}
+            {codesOf(2).length === 0 ? null : (
+              <TextAction
+                block
+                size="label"
+                label={t("planes.publish.review.fixDetails")}
+                onPress={() => {
+                  router.dismissTo(
+                    `/publicar/${draft.planId}/detalles?faltan=${codesOf(2).join(",")}`,
+                  );
+                }}
+              />
+            )}
+            {codesOf(3).length === 0 ? null : (
+              <TextAction
+                block
+                size="label"
+                label={t("planes.publish.review.fixStops")}
+                onPress={() => {
+                  router.dismissTo(`/publicar/${draft.planId}/paradas`);
+                }}
+              />
+            )}
+          </View>
+        )}
+        {lost.length === 0 ? null : (
+          <View style={styles.problems} accessibilityLiveRegion="polite">
+            <NativeText style={styles.problem}>
+              {t("planes.publish.review.mediaMissing", { count: lost.length })}
+            </NativeText>
             <TextAction
               block
               size="label"
-              label={t("planes.publish.review.dropTripMedia")}
-              onPress={() => void send(tripLost.mediaIds)}
+              label={t("planes.publish.review.dropMedia")}
+              onPress={() => void send(lost)}
             />
-          )}
-        </View>
-      )}
-      {error === null ? null : <FieldError message={error} />}
-      <TextAction
-        block
-        size="label"
-        tone="muted"
-        label={t("planes.publish.review.keepDraft")}
-        disabled={!online || sending}
-        onPress={() => void keep()}
+          </View>
+        )}
+        {tripLost === null ? null : (
+          <View style={styles.problems} accessibilityLiveRegion="polite">
+            <NativeText style={styles.problem}>
+              {t(`planes.publish.errors.${tripLost.reason}`)}
+            </NativeText>
+            {tripLost.mediaIds.length === 0 ? null : (
+              <TextAction
+                block
+                size="label"
+                label={t("planes.publish.review.dropTripMedia")}
+                onPress={() => void send(tripLost.mediaIds)}
+              />
+            )}
+          </View>
+        )}
+        {error === null ? null : <FieldError message={error} />}
+        <TextAction
+          block
+          size="label"
+          tone="muted"
+          label={t("planes.publish.review.keepDraft")}
+          disabled={!online || sending}
+          onPress={() => void keep()}
+        />
+      </AuthScreen>
+      <DiscardDialog
+        visible={askingSecret}
+        title={t("planes.publish.media.secretTitle")}
+        message={t("planes.publish.media.secretBody")}
+        keepLabel={t("planes.publish.media.secretKeep")}
+        discardLabel={t("planes.publish.media.secretConfirm")}
+        onKeep={() => void settleSecrets(false)}
+        onDiscard={() => void settleSecrets(true)}
       />
-    </AuthScreen>
+    </>
   );
 }
 

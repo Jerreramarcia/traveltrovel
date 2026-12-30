@@ -50,6 +50,7 @@ describe("planes", () => {
       "PLAN_ALREADY_EXISTS",
       "PLAN_NOT_SUBMITTABLE",
       "PLAN_ORIGINAL_BLURRED",
+      "PRECONDITION_FAILED",
     ]) {
       expect(ERROR_CODES).toContain(code);
     }
@@ -61,6 +62,23 @@ describe("planes", () => {
   it("a draft says which trip photo each plan copy comes from, and saving ignores it", () => {
     expect(Object.keys(DraftSchema.shape)).toContain("tripCopies");
     expect(Object.keys(DraftUpdateSchema.shape)).not.toContain("tripCopies");
+  });
+  it("a selected item keeps whether its «Solo tú» was confirmed", () => {
+    const item = {
+      stopId: id,
+      source: { kind: "trip", mediaId: id },
+      position: 0,
+      people: "none",
+      privateConfirmed: true,
+    };
+    expect(DraftSelectionSchema.parse(item).privateConfirmed).toBe(true);
+  });
+  it("a draft carries updatedAt only in responses, and the touched flags both ways", () => {
+    expect(Object.keys(DraftSchema.shape)).toContain("updatedAt");
+    expect(Object.keys(DraftUpdateSchema.shape)).not.toContain("updatedAt");
+    expect(Object.keys(DraftUpdateSchema.shape)).toEqual(
+      expect.arrayContaining(["summaryTouched", "categoriesTouched"]),
+    );
   });
   it("rejects a price level outside the four", () => {
     expect(PlanStopSchema.safeParse(stop).success).toBe(true);

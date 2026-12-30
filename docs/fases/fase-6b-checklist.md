@@ -1,0 +1,84 @@
+# Fase 6b · Comunidad
+
+Diseño: `docs/superpowers/specs/2026-12-30-fase-6b-comunidad-design.md`. Plan: `docs/superpowers/plans/2026-12-30-fase-6b-comunidad.md`. Cada tarea añade aquí lo suyo.
+
+## Criterios
+
+Los del spec §7. Los OK del móvil los anota el usuario; lo que no se ha probado en un dispositivo sigue sin marcar. No hay Android ni emulador en este equipo: los flujos de `apps/mobile/e2e/` se escriben y pasan `lint:maestro`, pero **no se ejecutan**.
+
+- [x] 1. **Deuda:** los puntos de §2.1 están resueltos con su test o apuntados con su motivo (tarea 1, abajo). Falta verlo en el móvil (ver «Pruebas en el móvil») y el CI del PR.
+- [ ] 2. Reseñar con foto.
+- [ ] 3. Quién no reseña.
+- [ ] 4. Editar y borrar.
+- [ ] 5. «¿Qué tal fue?».
+- [ ] 6. «Mejor valorados» y filtros.
+- [ ] 7. Perfil público.
+- [ ] 8. «Plan probado».
+- [ ] 9. Fotos subidas en la 6b sin coordenadas.
+- [ ] 10. Denunciar y moderar.
+- [ ] 11. Retirar un plan.
+- [ ] 12. Retirar una foto o quitar la insignia.
+- [ ] 13. «Dejar de ver planes de X».
+- [ ] 14. «Avisar de un cambio».
+- [ ] 15. Listas públicas.
+- [ ] 16. Borrar la cuenta.
+- [ ] 17. Sin cuenta.
+- [ ] 18. Prueba visual.
+
+### Tarea 1 · Deuda de la 6a y la 6c (§2.1)
+
+Lo que nota el usuario:
+
+- [x] Una foto publicada que se movió de parada en el viaje sale en las dos paradas que la eligen al enviar la versión nueva: cada vez que el mismo medio del plan se repite en otra parada se copia, y la selección guardada apunta a la copia. `api/planes/application/draft-use-cases.test.ts` («una foto publicada que se movió de parada…»).
+- [x] Volver a difuminar una foto que el plan publicó solo difuminada parte de su copia difuminada, también sin el viaje, en lugar de dar 404. `draft-use-cases.test.ts` («una foto que solo salió difuminada…»).
+- [x] El candado «Solo tú» sale en el visor, en la hoja de personas y en la tarjeta de la vista previa del paso 4. `StopMediaScreen.test.tsx` («en el visor se ve que es «Solo tú»», «confirmado, se guarda como confirmado…»), `PeopleSheet.test.tsx` («PeopleSheet · «Solo tú»»), `ReviewScreen.test.tsx` («ya confirmado no falta nada, y la tarjeta lo enseña con su candado»).
+- [x] Un borrador con fotos «Solo tú» elegidas sin confirmar las lista en «Te falta»; tocarlo abre la pregunta de la 6c: «Marcarlo» las guarda confirmadas y «No marcarlo» las quita. `ReviewScreen.test.tsx` («Publicar 4: lo de «Solo tú» elegido sin confirmar»).
+- [x] El borrador guarda `summaryTouched` y `categoriesTouched` (migración 0028): un resumen o una categoría que el autor vació siguen vacíos en la siguiente visita. `DetailsScreen.test.tsx`, `api/planes/http/routes.test.ts`.
+- [x] Un recuerdo en cola que no se pudo subir se abre («Editar»), se edita sin red y vuelve a la cola; «Quitar» pregunta antes. `UploadsSheet.test.tsx` («un recuerdo que no se pudo subir»), `AddMemoryScreen.test.tsx`.
+- [x] Sin red, el motivo («Necesita conexión») se lee en las acciones del visor y en las filas de los detalles del viaje. `PhotoViewerScreen.test.tsx`, `TripDetailsScreen.test.tsx`.
+
+Robustez:
+
+- [x] `PUT /v1/mis-planes/{planId}/borrador` con `If-Match` (el `updatedAt` del borrador): si otro dispositivo guardó después, 412 `PRECONDITION_FAILED`; la app recarga el borrador y lo dice con el Toast. `routes.test.ts` («borrador desde dos dispositivos (If-Match)»), `autosave.test.tsx`, `contracts/src/planes.test.ts`.
+- [x] Leer planes cuenta por perfil con sesión y por IP sin ella (`publicReadPerProfile`, 30 por minuto). `public-routes.test.ts`, `rate-limit-policies.test.ts`.
+- [x] Una clave de `use_requests` de más de 24 h se puede volver a usar, y cada reserva borra hasta 100 caducadas. `plan-repository.contract.ts` (memoria e int).
+- [x] Una clave sin respuesta a los 2 min se da por abandonada y se reintenta. `use-routes.test.ts`, `plan-repository.contract.ts`.
+- [x] `TripDeleted` borra las filas de `plan_uses` de ese viaje sin bajar `uses`. `infrastructure/cleanup.test.ts`, `plan-repository.contract.ts`, `app.int.test.ts`.
+- [x] Los reintentos pasajeros de la cola cuentan en una ventana de 75 s. `syncUploads.test.ts`.
+
+Código:
+
+- [x] Tests de cero consejos en `PlanScreen` y `ReviewPlanScreen`, y de dejar de guardar sin red (`PlanScreen.test.tsx`).
+- [x] «y» se queda delante de «hi» + vocal («y hielo», «y hiato»). `suggestions.test.ts`.
+- [x] El contador de toques sale con 2 si falta el archivo. `e2e/contar-toques.prueba.mjs`.
+- [x] `lint-maestro` revisa también `e2e/comun/`. `scripts/lint-maestro.prueba.mjs`.
+- Los contadores del perfil → **6b, tarea 4**.
+
+## Pruebas en el móvil
+
+Contra staging, con la API desplegada antes que la app (migración 0028 y el contrato nuevo del borrador).
+
+- [ ] Abrir el mismo borrador en dos móviles, guardar en uno y después en el otro: el segundo enseña el aviso y lo último que se guardó.
+- [ ] Un plan publicado con una foto que en el viaje se pasa a otra parada: elegirla también en la parada nueva, enviar y, al aprobar, verla en las dos.
+- [ ] Sin el viaje, volver a difuminar una foto que el plan publicó solo difuminada.
+- [ ] Elegir una foto de un recuerdo «Solo tú»: candado en el visor, en la hoja de personas y en la tarjeta del paso 4.
+- [ ] Un recuerdo en cola que no se pudo subir: «Editar» abre su nota y «Quitar» pregunta.
+- [ ] Sin red, en el visor y en los detalles del viaje se lee «Necesita conexión».
+- [ ] Vaciar el resumen y quitar la categoría propuesta, salir y volver: siguen vacíos.
+
+## Decisiones de la ejecución
+
+1. **Tarea 1.** Las marcas `summaryTouched` y `categoriesTouched` son columnas de `plan_drafts` (migración 0028, con `false` por defecto) y no van en `details`: una app de antes que no las manda no las borra. La copia del borrador en el móvil solo las lleva cuando son `true`, así las copias de antes siguen cuadrando.
+2. **Tarea 1.** `If-Match` lleva el `updatedAt` del borrador (nuevo en la respuesta, opcional en el contrato). Sin cabecera, el guardado sigue como antes. Al recibir 412 la app no reintenta: recarga el borrador, borra la copia del móvil y vuelve a montar la pantalla con lo recargado.
+3. **Tarea 1.** El límite por perfil vale también para la ficha de un plan, no solo para la lista. Sin sesión sigue el de IP.
+4. **Tarea 1.** La purga de `use_requests` usa la hora del reloj inyectado (ahora − 24 h) y no `now()` de Postgres, para que los tests la controlen; borra de cualquiera, como mucho 100 por reserva.
+5. **Tarea 1.** Una foto de la cola falla del todo con 5 fallos pasajeros **y** al menos 75 s desde el primero; reintentar a mano reinicia la cuenta.
+6. **Tarea 1.** Editar un recuerdo en cola solo cambia su nota; sus fotos y su parada se cambian quitándolo y volviéndolo a hacer.
+7. **Tarea 1.** «Solo tú» confirmado se guarda en el elemento de la selección (`privateConfirmed`, dentro del JSON de `selection`, sin migración). Al marcar una foto «Solo tú» en la parada (tras «Marcarlo») se guarda confirmada; el paso 4 pregunta solo por las del viaje elegidas sin esa marca (borradores de antes de la 6c). Las copias del plan ya se publicaron y no se preguntan.
+8. **Tarea 1.** Una foto publicada elegida en dos paradas se resuelve en la API al enviar (una copia por parada de más), no en la app: así vale también para los borradores ya guardados y no hace falta el viaje.
+9. **Tarea 1.** Volver a difuminar sin el viaje vale para lo que la versión publicada enseña, tal cual o solo difuminado. En un plan que nunca se publicó, difuminar una foto sigue pidiendo poder leerla en el viaje.
+
+## Pendiente
+
+- Volver a difuminar una foto cuyo original se borró del viaje en un plan que nunca se publicó sigue dando 404: ahí la copia difuminada aún no está aprobada y la regla de leer la original en el viaje se mantiene.
+- `check:maqueta` no se ha ejecutado en la tarea 1: pide el build web (`pnpm build`) y la máquina va justa de memoria. Los campos nuevos del borrador son opcionales.

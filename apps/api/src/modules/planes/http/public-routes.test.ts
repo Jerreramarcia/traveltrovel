@@ -280,6 +280,25 @@ describe("GET /v1/planes y /v1/planes/{planId}", () => {
     identidad.clock.now += 61_000;
     expect((await call("/v1/planes")).status).toBe(200);
   });
+
+  it("con sesión, la búsqueda y la ficha limitan por perfil: dos personas tras la misma IP no se quitan el cupo", async () => {
+    const { call, add, person } = setup();
+    const plan = await add({ title: "Lisboa", city: "Lisboa" });
+    const ana = await person("ana@example.test", "Ana");
+    const bea = await person("bea@example.test", "Bea");
+    for (let i = 0; i < 30; i++) {
+      const path = i % 2 === 0 ? "/v1/planes?q=lisboa" : `/v1/planes/${plan.id}`;
+      expect((await call(path, { token: ana.token })).status).toBe(200);
+    }
+    const limited = await call("/v1/planes?q=lisboa", { token: ana.token });
+    expect(limited.status).toBe(429);
+    expect(await errorCode(limited)).toBe("RATE_LIMITED");
+    // Misma IP: Bea y quien entra sin sesión siguen.
+    expect((await call("/v1/planes?q=lisboa", { token: bea.token })).status).toBe(200);
+    expect((await call("/v1/planes?q=lisboa")).status).toBe(200);
+    // Y Ana, desde otra IP, sigue sin cupo: va por perfil.
+    expect((await call("/v1/planes", { token: ana.token, ip: "198.51.100.9" })).status).toBe(429);
+  });
 });
 
 describe("GET /v1/planes/{planId}/medios/{mediaId}/{variant}", () => {

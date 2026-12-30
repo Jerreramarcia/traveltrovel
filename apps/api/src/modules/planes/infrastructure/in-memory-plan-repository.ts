@@ -168,15 +168,30 @@ export class InMemoryPlanRepository implements PlanRepository {
     return Promise.resolve(found ? structuredClone(found) : null);
   }
 
+  deleteTripUses(tripId: string): Promise<void> {
+    this.uses = new Set([...this.uses].filter((k) => !k.endsWith(`#${tripId}`)));
+    return Promise.resolve();
+  }
+
   claimUseRequest(
     profileId: string,
     key: string,
     now: Date,
     expiredBefore: Date,
+    abandonedBefore: Date,
   ): Promise<UseClaim> {
+    let purged = 0;
+    for (const [id, request] of this.useRequests) {
+      if (purged === 100) break;
+      if (request.createdAt < expiredBefore) {
+        this.useRequests.delete(id);
+        purged += 1;
+      }
+    }
     const id = `${profileId}#${key}`;
     const found = this.useRequests.get(id);
-    if (!found || found.createdAt < expiredBefore) {
+    const abandoned = found?.response === null && found.createdAt < abandonedBefore;
+    if (!found || found.createdAt < expiredBefore || abandoned) {
       this.useRequests.set(id, { createdAt: now, response: null });
       return Promise.resolve({ state: "claimed" });
     }

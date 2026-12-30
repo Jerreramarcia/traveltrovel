@@ -6613,7 +6613,9 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "if-match"?: string;
+                };
                 path: {
                     planId: string;
                 };
@@ -6663,6 +6665,15 @@ export interface paths {
                 };
                 /** @description El plan está en revisión */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PRECONDITION_FAILED: otro dispositivo lo guardó después */
+                412: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -10017,6 +10028,10 @@ export interface components {
             itinerary: components["schemas"]["PlanDraftDay"][];
             selection: components["schemas"]["DraftSelection"][];
             peopleConfirmed: boolean;
+            summaryTouched?: boolean;
+            categoriesTouched?: boolean;
+            /** Format: date-time */
+            updatedAt?: string;
             city?: string;
             blurredCopies?: {
                 /** Format: uuid */
@@ -10086,6 +10101,7 @@ export interface components {
             position: number;
             /** @enum {string} */
             people: "none" | "blurred" | "permission";
+            privateConfirmed?: boolean;
         };
         CreatePlanInput: {
             /** Format: uuid */
@@ -10100,6 +10116,8 @@ export interface components {
             itinerary: components["schemas"]["PlanDraftDay"][];
             selection: components["schemas"]["DraftSelection"][];
             peopleConfirmed: boolean;
+            summaryTouched?: boolean;
+            categoriesTouched?: boolean;
         };
         PlanDraftPhoto: {
             /** Format: uuid */

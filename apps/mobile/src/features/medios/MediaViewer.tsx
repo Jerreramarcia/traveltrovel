@@ -14,6 +14,7 @@ import {
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import type { ImageSource, MediaItem } from "./MediaTile";
 import { PhotoSlot } from "./parts";
+import { PrivateTag } from "./PrivateTag";
 import { VideoPlayer } from "./VideoPlayer";
 import { Zoomable } from "./Zoomable";
 
@@ -44,6 +45,8 @@ export type MediaViewerProps = {
   title: (index: number) => string | undefined;
   /** «Foto de Marta R. · octubre». */
   byline: (index: number) => string;
+  /** Si el medio es de un recuerdo «Solo tú»: lleva su candado junto al autor. */
+  isPrivate?: (index: number) => boolean;
   /** «Ver el lugar»: si falta, no se pinta. */
   onViewPlace?: (index: number) => void;
   /** Otro botón redondo arriba a la derecha (borrar). */
@@ -77,6 +80,7 @@ export function MediaViewer({
   position,
   title,
   byline,
+  isPrivate,
   onViewPlace,
   topAction,
   onIndexChange,
@@ -218,7 +222,10 @@ export function MediaViewer({
           </NativeText>
         )}
         <View style={styles.authorRow}>
-          <NativeText style={styles.author}>{byline(shown)}</NativeText>
+          <View style={styles.byline}>
+            {isPrivate?.(shown) === true ? <PrivateTag inline testID="viewer-private" /> : null}
+            <NativeText style={styles.author}>{byline(shown)}</NativeText>
+          </View>
           {actions !== undefined && photo ? (
             <NativeText style={styles.hint}>{t("medios.viewer.pinchHint")}</NativeText>
           ) : null}
@@ -281,6 +288,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs2,
     minHeight: controlHeight.min,
   },
+  byline: { flexDirection: "row", alignItems: "center", gap: spacing.xs2, flexShrink: 1 },
   authorRow: {
     flexDirection: "row",
     justifyContent: "space-between",

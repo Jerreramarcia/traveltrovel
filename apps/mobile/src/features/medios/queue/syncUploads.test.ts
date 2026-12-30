@@ -49,6 +49,20 @@ const VIDEO = "0190a000-0000-7000-8000-0000000000a1";
 const UPLOADS = `file:///document/uploads/${ME}`;
 const put = jest.mocked(putFile);
 
+/** El reloj de los fallos pasajeros: `advance` lo mueve sin esperar. */
+function fakeClock() {
+  let now = Date.parse("2030-10-15T10:00:00.000Z");
+  const spy = jest.spyOn(Date, "now").mockImplementation(() => now);
+  return {
+    advance: (ms: number) => {
+      now += ms;
+    },
+    restore: () => {
+      spy.mockRestore();
+    },
+  };
+}
+
 function source(name: string): string {
   const file = new File(`file:///cache/${name}`);
   file.create();
@@ -257,19 +271,39 @@ describe("syncUploads", () => {
     expect(await statuses()).toEqual([[MEMORY, "failed", "Ya existe otra con ese id"]]);
   });
 
-  it(`con ${String(MAX_UPLOAD_FAILURES)} fallos del servidor seguidos, falla y deja pasar a las demás`, async () => {
+  it(`con ${String(MAX_UPLOAD_FAILURES)} fallos del servidor seguidos durante 75 s, falla y deja pasar a las demás`, async () => {
     await enqueueUploads(ME, [photo(P1), photo(P2)]);
     installFakeApi({ [`POST ${base}/fotos`]: () => reply(503) });
+    const clock = fakeClock();
     for (let run = 1; run < MAX_UPLOAD_FAILURES; run += 1) {
       await syncUploads(ME);
+      clock.advance(20_000);
       expect(await statuses()).toEqual([
         [P1, "queued", undefined],
         [P2, "queued", undefined],
       ]);
     }
     await syncUploads(ME);
+    clock.restore();
     const [first] = await listUploads(ME);
     expect(first).toMatchObject({ status: "failed", failures: MAX_UPLOAD_FAILURES });
+  });
+
+  it("reenganches seguidos no agotan los reintentos antes de 75 s desde el primer fallo", async () => {
+    await enqueueUploads(ME, [photo(P1)]);
+    installFakeApi({ [`POST ${base}/fotos`]: () => reply(503) });
+    const clock = fakeClock();
+    // Diez intentos en 50 s: sigue en cola.
+    for (let run = 1; run <= 10; run += 1) {
+      await syncUploads(ME);
+      clock.advance(5_000);
+    }
+    expect((await listUploads(ME))[0]).toMatchObject({ status: "queued", failures: 10 });
+    // A los 75 s del primero, el siguiente fallo la da por fallada.
+    clock.advance(25_000);
+    await syncUploads(ME);
+    clock.restore();
+    expect((await listUploads(ME))[0]).toMatchObject({ status: "failed" });
   });
 
   it("un vídeo va en dos pasos con su id, y el fichero sale de su copia", async () => {
@@ -311,11 +345,14 @@ describe("syncUploads", () => {
       [`POST ${base}/fotos`]: () =>
         idIn(calls.at(-1)?.body) === P1 ? neverArrives() : reply(201, photoFixture()),
     });
+    const clock = fakeClock();
     for (let run = 1; run < MAX_UPLOAD_FAILURES; run += 1) {
       await syncUploads(ME);
       expect((await listUploads(ME))[0]).toMatchObject({ status: "queued", failures: run });
+      clock.advance(20_000);
     }
     await syncUploads(ME);
+    clock.restore();
     expect(await statuses()).toEqual([
       [P1, "failed", "No se pudo subir por un problema del servidor."],
       [P2, "done", undefined],

@@ -101,14 +101,23 @@ function Details({
   const scroll = useRef<ScrollViewInstance>(null);
   const tops = useRef<Partial<Record<Field, number>>>({});
 
-  const current = { ...draft, details: cleaned(details) };
+  // Lo que el autor ha tocado él: vacío o no, no se le vuelve a proponer (ni en otra visita).
+  const [touched, setTouched] = useState(() => ({
+    summary: draft.summaryTouched === true,
+    categories: draft.categoriesTouched === true,
+  }));
+  const touchedFields = {
+    ...(touched.summary ? { summaryTouched: true } : {}),
+    ...(touched.categories ? { categoriesTouched: true } : {}),
+  };
+  const current = { ...draft, details: cleaned(details), ...touchedFields };
   const autosave = useDraftAutosave(draft.planId, current);
   const lacking = missingFor(2, current);
 
   // Lo propuesto se pone con la pantalla ya abierta: así el autoguardado lo cuenta como cambio.
   // Solo sobre lo vacío y una vez; al corregir un rechazo, nada.
   useEffect(() => {
-    if (fixing || draft.details.summary.trim() !== "") return;
+    if (fixing || draft.summaryTouched === true || draft.details.summary.trim() !== "") return;
     const summary = suggestSummary(draft);
     setDetails((before) => (before.summary.trim() === "" ? { ...before, summary } : before));
     // Solo al abrir: un resumen que el autor borra no vuelve.
@@ -117,7 +126,9 @@ function Details({
   const plans = useMyPlans();
   const suggested = fixing ? null : suggestCategory(draft, plans.data);
   // Ya hay categoría, o ya la ha tocado el autor: no se propone más.
-  const categorySettled = useRef(draft.details.categories.length > 0);
+  const categorySettled = useRef(
+    draft.details.categories.length > 0 || draft.categoriesTouched === true,
+  );
   useEffect(() => {
     if (categorySettled.current || suggested === null) return;
     categorySettled.current = true;
@@ -128,6 +139,12 @@ function Details({
 
   const set = (patch: Partial<DraftDetails>) => {
     if (patch.categories !== undefined) categorySettled.current = true;
+    if (patch.summary !== undefined || patch.categories !== undefined) {
+      setTouched((before) => ({
+        summary: before.summary || patch.summary !== undefined,
+        categories: before.categories || patch.categories !== undefined,
+      }));
+    }
     setDetails((before) => ({ ...before, ...patch }));
   };
   const errorFor = (field: Field) =>
@@ -150,6 +167,7 @@ function Details({
     const result = await tools.save({
       ...(fixing ? {} : { step: 3 }),
       details: cleaned(details),
+      ...touchedFields,
     });
     setSending(false);
     if (!result.ok) setError(t(saveErrorKey(result.status)));

@@ -18,6 +18,9 @@ export const updateOf = (draft: Draft): DraftUpdate => ({
   itinerary: draft.itinerary,
   selection: draft.selection,
   peopleConfirmed: draft.peopleConfirmed,
+  // Solo si están: así una copia guardada antes de que existieran sigue casando con el servidor.
+  ...(draft.summaryTouched === true ? { summaryTouched: true } : {}),
+  ...(draft.categoriesTouched === true ? { categoriesTouched: true } : {}),
 });
 
 /** Texto comparable de un valor: con las claves ordenadas. */

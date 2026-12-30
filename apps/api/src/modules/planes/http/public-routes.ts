@@ -17,9 +17,12 @@ import {
  * Límites de `planes`; todos caben en los bindings de `RATE_LIMIT_BINDINGS`: 30 por 60 s ya existe.
  * - `publicReadPerIp`: lista, búsqueda y ficha sin sesión, por IP. Los ficheros no cuentan: una
  *   ficha pide decenas de miniaturas de golpe y llevan caché de un año.
+ * - `publicReadPerProfile`: lo mismo con sesión, por perfil (varias personas pueden compartir IP
+ *   tras el router del operador).
  */
 export const PLANES_RATE_POLICIES = {
   publicReadPerIp: { limit: 30, windowSeconds: 60 },
+  publicReadPerProfile: { limit: 30, windowSeconds: 60 },
 } as const;
 
 export type PlanesPublicRoutesDeps = PublicPlanDeps & {
@@ -45,18 +48,17 @@ export function registerPlanesPublicRoutes(app: OpenAPIHono, deps: PlanesPublicR
     return profile.deletedAt ? null : profile.id;
   };
 
-  const limitReads = async (c: Context) => {
-    const { limit, windowSeconds } = PLANES_RATE_POLICIES.publicReadPerIp;
-    const { allowed } = await deps.rateLimiter.hit(
-      `planes:leer:ip:${clientIp(c)}`,
-      limit,
-      windowSeconds,
-    );
+  /** Con sesión cuenta por perfil; sin ella, por IP. */
+  const limitReads = async (viewer: string | null, c: Context) => {
+    const { limit, windowSeconds } =
+      PLANES_RATE_POLICIES[viewer === null ? "publicReadPerIp" : "publicReadPerProfile"];
+    const key = viewer === null ? `planes:leer:ip:${clientIp(c)}` : `planes:leer:perfil:${viewer}`;
+    const { allowed } = await deps.rateLimiter.hit(key, limit, windowSeconds);
     if (!allowed) throw new DomainError("RATE_LIMITED", "Demasiadas peticiones", 429);
   };
 
   app.openapi(listPlansRoute, async (c) => {
-    await limitReads(c);
+    await limitReads(await viewerOf(c), c);
     const query = c.req.valid("query");
     const page = await listPublicPlans(deps, {
       ...(query.q === undefined ? {} : { q: query.q }),
@@ -70,9 +72,10 @@ export function registerPlanesPublicRoutes(app: OpenAPIHono, deps: PlanesPublicR
   });
 
   app.openapi(getPlanRoute, async (c) => {
-    await limitReads(c);
+    const viewer = await viewerOf(c);
+    await limitReads(viewer, c);
     const { planId } = c.req.valid("param");
-    return c.json(await getPublicPlan(deps, await viewerOf(c), planId), 200);
+    return c.json(await getPublicPlan(deps, viewer, planId), 200);
   });
 
   app.openapi(getPlanMediaRoute, async (c) => {

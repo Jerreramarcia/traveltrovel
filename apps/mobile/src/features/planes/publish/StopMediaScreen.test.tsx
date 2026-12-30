@@ -703,4 +703,27 @@ describe("Fotos de una parada · lo que es «Solo tú»", () => {
     expect(screen.queryByText(TITLE)).toBeNull();
     expect(checked()).toHaveLength(0);
   });
+
+  it("confirmado, se guarda como confirmado y la hoja de personas lo enseña con su candado", async () => {
+    const calls = serve([], { secret: [2] });
+    await show();
+    await tick(secretBox);
+    await press("Marcarlo");
+    await press("Siguiente parada");
+    expect(sheet().getByText("Solo tú")).toBeOnTheScreen();
+    await fireEvent.press(sheet().getByRole("button", { name: "No sale nadie" }));
+    await waitFor(() => {
+      expect(saved(calls)?.[0]).toMatchObject({ people: "none", privateConfirmed: true });
+    });
+  });
+
+  it("en el visor se ve que es «Solo tú»", async () => {
+    serve([], { secret: [2] });
+    await show();
+    await fireEvent(await screen.findByRole("checkbox", { name: secretBox }), "longPress");
+    expect(within(screen.getByTestId("viewer-private")).getByText("Solo tú")).toBeOnTheScreen();
+    await press("Cerrar");
+    await fireEvent(screen.getByRole("checkbox", { name: "Foto 1" }), "longPress");
+    expect(screen.queryByTestId("viewer-private")).toBeNull();
+  });
 });

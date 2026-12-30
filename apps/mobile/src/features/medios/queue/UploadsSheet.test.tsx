@@ -169,3 +169,39 @@ it("a finished entry keeps its thumbnail", async () => {
   await renderApp(sheet);
   expect(await screen.findByTestId("upload-thumb-f1")).toBeTruthy();
 });
+
+describe("un recuerdo que no se pudo subir", () => {
+  const note = (id = "m1") => ({
+    target: {
+      kind: "memory" as const,
+      tripId: TRIP_ID,
+      memoryId: id,
+      input: { note: "Cena en Gion", dayNumber: 1, stopId: null, visibility: "group" as const },
+    },
+    file: null,
+    thumb: null,
+  });
+
+  it("se puede abrir para editarlo", async () => {
+    await enqueueUploads(ME, [note()]);
+    await failUpload(ME, "m1", { error: "No tienes permiso" }, "");
+    await renderApp(sheet);
+    await fireEvent.press(await screen.findByRole("button", { name: "Editar Día 1" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/viajes/${TRIP_ID}/diario/m1`);
+  });
+
+  it("«Quitar» pregunta antes de perder la nota, y «Conservar» no quita nada", async () => {
+    await enqueueUploads(ME, [note()]);
+    await failUpload(ME, "m1", { error: "No tienes permiso" }, "");
+    await renderApp(sheet);
+    await fireEvent.press(await screen.findByRole("button", { name: "Quitar Día 1" }));
+    expect(screen.getByText("Se perderá la nota de este recuerdo: «Cena en Gion».")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Conservar" }));
+    expect(await ids()).toEqual(["m1"]);
+    await fireEvent.press(screen.getByRole("button", { name: "Quitar Día 1" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Quitar recuerdo" }));
+    await waitFor(async () => {
+      expect(await ids()).toEqual([]);
+    });
+  });
+});

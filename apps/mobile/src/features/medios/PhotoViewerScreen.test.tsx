@@ -93,6 +93,8 @@ describe("PhotoViewerScreen", () => {
     const trash = await screen.findByRole("button", { name: "Borrar" });
     expect(trash.props.accessibilityState).toMatchObject({ disabled: true });
     expect(trash.props.accessibilityHint).toBe("Necesita conexión");
+    // El motivo también se ve bajo las acciones, no solo en la pista de accesibilidad.
+    expect(screen.getByText("Necesita conexión")).toBeTruthy();
     await fireEvent.press(trash);
     expect(screen.queryByText("¿Borrar esta foto?")).toBeNull();
   });
@@ -287,6 +289,7 @@ describe("MoveSheet sin red", () => {
     await press("Mover");
     await setNetwork({ online: false });
     expect(screen.getByRole("button", { name: "Mover aquí" })).toBeDisabled();
-    expect(screen.getByText("Necesita conexión")).toBeTruthy();
+    // El de la hoja y el de las acciones del visor, debajo.
+    expect(screen.getAllByText("Necesita conexión")).toHaveLength(2);
   });
 });

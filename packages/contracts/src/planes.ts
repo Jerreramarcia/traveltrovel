@@ -291,6 +291,8 @@ export const DraftSelectionSchema = z
     ]),
     position: z.number().int().min(0),
     people: z.enum(PEOPLE_MODES),
+    // El autor confirmó publicar algo de un recuerdo «Solo tú» (la app lo pregunta antes).
+    privateConfirmed: z.boolean().optional(),
   })
   .openapi("DraftSelection");
 export type DraftSelection = z.infer<typeof DraftSelectionSchema>;
@@ -304,6 +306,12 @@ export const DraftSchema = z
     itinerary: z.array(DraftDaySchema),
     selection: z.array(DraftSelectionSchema),
     peopleConfirmed: z.boolean(),
+    // El autor ha tocado el resumen o las categorías: la app no vuelve a proponerlos aunque estén
+    // vacíos. Al guardar, si no llegan, se conserva lo que había.
+    summaryTouched: z.boolean().optional(),
+    categoriesTouched: z.boolean().optional(),
+    // Cuándo se guardó por última vez. Solo en las respuestas: se manda en `If-Match` al guardar.
+    updatedAt: z.iso.datetime().optional(),
     // El destino del viaje. Solo en las respuestas del borrador.
     city: z.string().optional(),
     // De qué foto del viaje sale cada copia difuminada. Solo en las respuestas del borrador.
@@ -330,6 +338,7 @@ export const DraftUpdateSchema = DraftSchema.omit({
   city: true,
   blurredCopies: true,
   tripCopies: true,
+  updatedAt: true,
 }).openapi("PlanDraftUpdate");
 export type DraftUpdate = z.infer<typeof DraftUpdateSchema>;
 
@@ -547,13 +556,22 @@ export const putDraftRoute = createRoute({
   method: "put",
   path: "/v1/mis-planes/{planId}/borrador",
   security: bearer,
-  request: { params: PlanParamsSchema, body: body(DraftUpdateSchema) },
+  request: {
+    params: PlanParamsSchema,
+    // El `updatedAt` del borrador que se editó: si ya no es el último, 412 y no se guarda.
+    headers: z.object({ "if-match": z.iso.datetime().optional() }),
+    body: body(DraftUpdateSchema),
+  },
   responses: {
     200: { content: json(DraftSchema), description: "Borrador guardado" },
     400: invalid,
     401: unauthenticated,
     404: notFound,
     409: { content: errorContent, description: "El plan está en revisión" },
+    412: {
+      content: errorContent,
+      description: "PRECONDITION_FAILED: otro dispositivo lo guardó después",
+    },
     422: { content: errorContent, description: "PLAN_ORIGINAL_BLURRED" },
   },
 });

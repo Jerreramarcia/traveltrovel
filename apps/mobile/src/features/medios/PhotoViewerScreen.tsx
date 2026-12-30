@@ -194,37 +194,42 @@ function Viewer({ trip, mediaId, moving }: { trip: Trip; mediaId: string; moving
               },
             })}
         actions={
-          <View style={styles.actions}>
-            {canEditPhoto(trip, current) ? (
+          <View>
+            <View style={[styles.actions, !online && styles.actionsOffline]}>
+              {canEditPhoto(trip, current) ? (
+                <Action
+                  icon="folder-move"
+                  label={t("medios.viewer.move")}
+                  disabled={!online}
+                  onPress={() => {
+                    setSheet(true);
+                  }}
+                />
+              ) : null}
               <Action
-                icon="folder-move"
-                label={t("medios.viewer.move")}
-                disabled={!online}
+                icon="download"
+                label={t("medios.viewer.save")}
+                disabled={!online || saving}
+                wide
                 onPress={() => {
-                  setSheet(true);
+                  void save();
                 }}
               />
-            ) : null}
-            <Action
-              icon="download"
-              label={t("medios.viewer.save")}
-              disabled={!online || saving}
-              wide
-              onPress={() => {
-                void save();
-              }}
-            />
-            {canEditPhoto(trip, current) ? (
-              <Action
-                icon="trash"
-                label={t("medios.viewer.delete")}
-                disabled={!online}
-                danger
-                onPress={() => {
-                  setConfirming(true);
-                }}
-              />
-            ) : null}
+              {canEditPhoto(trip, current) ? (
+                <Action
+                  icon="trash"
+                  label={t("medios.viewer.delete")}
+                  disabled={!online}
+                  danger
+                  onPress={() => {
+                    setConfirming(true);
+                  }}
+                />
+              ) : null}
+            </View>
+            {online ? null : (
+              <NativeText style={styles.offline}>{t("sinconexion.needsNetwork")}</NativeText>
+            )}
           </View>
         }
         footer={
@@ -333,6 +338,13 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     borderRadius: radius.lg,
     backgroundColor: ON_DARK_SOFT,
+  },
+  actionsOffline: { paddingBottom: spacing.sm },
+  offline: {
+    ...typography.captionSmall,
+    color: colors.onDarkMuted,
+    textAlign: "center",
+    paddingBottom: spacing.lg3,
   },
   actionWide: { flex: 1.5 },
   actionDanger: { backgroundColor: colors.dangerLight },

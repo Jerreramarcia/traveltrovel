@@ -78,7 +78,11 @@ export function registerPlanesDraftRoutes(app: OpenAPIHono, deps: PlanesDraftRou
 
   app.openapi(putDraftRoute, async (c) => {
     const { planId } = c.req.valid("param");
-    return c.json(await saveDraft(deps, currentProfile(c).id, planId, c.req.valid("json")), 200);
+    const ifMatch = c.req.valid("header")["if-match"];
+    return c.json(
+      await saveDraft(deps, currentProfile(c).id, planId, c.req.valid("json"), ifMatch),
+      200,
+    );
   });
 
   app.openapi(reloadDraftRoute, async (c) => {

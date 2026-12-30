@@ -26,7 +26,14 @@ import { useTakePhoto } from "./camera";
 import { PhotoSlot } from "./parts";
 import { clearPickedPhotos, peekPickedPhotos, pickFromGallery } from "./pickedPhotos";
 import { type PickedVideo, pickVideo } from "./pickVideo";
-import { memoryOf, moveMemoryUploads, type NewUpload } from "./queue/uploadQueue";
+import {
+  editQueuedMemory,
+  memoryOf,
+  moveMemoryUploads,
+  type NewUpload,
+  retryUpload,
+  type UploadEntry,
+} from "./queue/uploadQueue";
 import { useUploads, useUploadsProfileId } from "./queue/useUploads";
 import { prepareVideoUpload } from "./stopMedia";
 import { StopPicker } from "./StopPicker";
@@ -92,6 +99,10 @@ function Editing({
   const { t } = useTranslation();
   const { data, hasNextPage, isError, refetch } = useDiary(trip.id);
   const found = data?.find((entry) => entry.memory?.id === memoryId && entry.memory.mine);
+  // Uno que aún no se ha subido no está en el diario: se edita en la cola (vale sin red).
+  const queued = useUploads({ tripId: trip.id }).items.find(
+    (entry) => entry.id === memoryId && entry.target.kind === "memory" && entry.status !== "done",
+  );
   // Se queda con lo leído al entrar: una recarga no pisa lo que se está escribiendo.
   const [entry, setEntry] = useState<DiaryEntry | null>(null);
   if (entry === null && found !== undefined) setEntry(found);
@@ -100,6 +111,7 @@ function Editing({
       <Form trip={trip} travelerCount={travelerCount} initialPlace={undefined} editing={entry} />
     );
   }
+  if (queued !== undefined) return <QueuedMemory trip={trip} entry={queued} />;
   return (
     <TripScreen label={t("medios.memory.editTitle")} title={t("medios.memory.editTitle")}>
       {isError ? (
@@ -113,6 +125,62 @@ function Editing({
         <NativeText style={styles.gone}>{t("medios.memory.gone")}</NativeText>
       ) : null}
     </TripScreen>
+  );
+}
+
+/**
+ * Un recuerdo que sigue en la cola, p. ej. porque falló para siempre: su nota solo está en el
+ * móvil. Se cambia ahí, sin red, y vuelve a la cola con lo suyo.
+ */
+function QueuedMemory({ trip, entry }: { trip: Trip; entry: UploadEntry }) {
+  const { t } = useTranslation();
+  const profileId = useUploadsProfileId();
+  const goBack = useGoBack(`/viajes/${trip.id}/diario`);
+  const initial = entry.target.kind === "memory" ? (entry.target.input.note ?? "") : "";
+  const [note, setNote] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const { dialog, allowLeave } = useConfirmDiscard(note !== initial && !busy, "memoryEdit");
+  const save = async () => {
+    if (profileId === null) return;
+    setBusy(true);
+    const text = note.trim() === "" ? null : note.trim();
+    await editQueuedMemory(profileId, entry.id, text);
+    if (entry.status === "failed") await retryUpload(profileId, entry.id);
+    allowLeave();
+    goBack();
+  };
+  return (
+    <>
+      <TripScreen
+        label={t("medios.memory.editTitle")}
+        title={t("medios.memory.editTitle")}
+        gap={spacing.md}
+        footer={
+          <View style={styles.footer}>
+            <Button
+              label={t("medios.memory.saveQueued")}
+              loading={busy}
+              onPress={() => {
+                void save();
+              }}
+            />
+          </View>
+        }
+      >
+        {entry.error === undefined ? null : <FieldError message={entry.error} />}
+        <TextField
+          label={t("medios.memory.note")}
+          placeholder={t("medios.memory.notePlaceholder")}
+          value={note}
+          onChangeText={setNote}
+          multiline
+          maxLength={NOTE_MAX}
+          editable={!busy}
+          flush
+        />
+      </TripScreen>
+      {dialog}
+    </>
   );
 }
 

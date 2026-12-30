@@ -320,33 +320,92 @@ export function describePlanRepositoryContract(
         expect((await repo.findById(plan.id))?.uses).toBe(2);
       });
 
+      it("deleteTripUses borra los usos de ese viaje y no baja uses", async () => {
+        const repo = await make();
+        const { plan, versions } = buildPlan({ title: "Usos", city: "Lisboa" });
+        await repo.insert(plan, versions);
+        const gone = nextTestId();
+        const kept = nextTestId();
+        await repo.recordUse(plan.id, gone);
+        await repo.recordUse(plan.id, kept);
+        await repo.deleteTripUses(gone);
+        expect((await repo.findById(plan.id))?.uses).toBe(2);
+        // La fila del viaje borrado ya no está (volver a apuntarla cuenta); la del otro, sí.
+        expect(await repo.recordUse(plan.id, kept)).toBe(false);
+        expect(await repo.recordUse(plan.id, gone)).toBe(true);
+      });
+
       it("claimUseRequest reserva la clave una vez, guarda la respuesta y la suelta", async () => {
         const repo = await make();
         const profile = nextTestId();
         const key = nextTestId();
         const now = new Date("2026-12-29T12:00:00Z");
         const before = new Date("2026-12-28T12:00:00Z");
-        const claim = () => repo.claimUseRequest(profile, key, now, before);
+        const claim = () => repo.claimUseRequest(profile, key, now, before, before);
         expect(await claim()).toEqual({ state: "claimed" });
         expect(await claim()).toEqual({ state: "pending" });
         await repo.saveUseResponse(profile, key, { tripId: "t1" });
         expect(await claim()).toEqual({ state: "done", response: { tripId: "t1" } });
         // Otra cuenta, misma clave: es otra reserva.
-        expect(await repo.claimUseRequest(nextTestId(), key, now, before)).toEqual({
+        expect(await repo.claimUseRequest(nextTestId(), key, now, before, before)).toEqual({
           state: "claimed",
         });
         // Caducada (creada antes del corte), se vuelve a reservar sin la respuesta vieja.
         const later = new Date("2026-12-31T12:00:00Z");
         expect(
-          await repo.claimUseRequest(profile, key, later, new Date("2026-12-30T12:00:00Z")),
+          await repo.claimUseRequest(profile, key, later, new Date("2026-12-30T12:00:00Z"), now),
         ).toEqual({ state: "claimed" });
         expect(
-          await repo.claimUseRequest(profile, key, later, new Date("2026-12-30T12:00:00Z")),
+          await repo.claimUseRequest(profile, key, later, new Date("2026-12-30T12:00:00Z"), now),
         ).toEqual({ state: "pending" });
         await repo.releaseUseRequest(profile, key);
         expect(await claim()).toEqual({ state: "claimed" });
         await repo.deleteUseRequests(profile);
         expect(await claim()).toEqual({ state: "claimed" });
+      });
+
+      it("claimUseRequest da por abandonada una clave sin respuesta creada antes del corte, no una atendida", async () => {
+        const repo = await make();
+        const profile = nextTestId();
+        const key = nextTestId();
+        const day = new Date("2026-12-28T00:00:00Z");
+        const at = new Date("2026-12-29T12:00:00Z");
+        expect(await repo.claimUseRequest(profile, key, at, day, at)).toEqual({ state: "claimed" });
+        // Dos minutos y un poco después, sin respuesta: se vuelve a reservar.
+        const late = new Date(at.getTime() + 2 * 60 * 1000 + 1);
+        const cut = new Date(late.getTime() - 2 * 60 * 1000);
+        expect(await repo.claimUseRequest(profile, key, at, day, at)).toEqual({ state: "pending" });
+        expect(await repo.claimUseRequest(profile, key, late, day, cut)).toEqual({
+          state: "claimed",
+        });
+        // Con respuesta guardada, el corte de abandono no la toca.
+        await repo.saveUseResponse(profile, key, { tripId: "t1" });
+        const later = new Date(late.getTime() + 10 * 60 * 1000);
+        expect(await repo.claimUseRequest(profile, key, later, day, later)).toEqual({
+          state: "done",
+          response: { tripId: "t1" },
+        });
+      });
+
+      it("claimUseRequest borra hasta 100 claves caducadas de cualquiera al reservar", async () => {
+        const repo = await make();
+        const old = new Date("2026-12-01T12:00:00Z");
+        const veryOld = new Date("2026-11-01T00:00:00Z");
+        const stale = Array.from({ length: 101 }, () => ({
+          profile: nextTestId(),
+          key: nextTestId(),
+        }));
+        for (const s of stale) await repo.claimUseRequest(s.profile, s.key, old, veryOld, veryOld);
+        const now = new Date("2026-12-29T12:00:00Z");
+        const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+        await repo.claimUseRequest(nextTestId(), nextTestId(), now, dayAgo, dayAgo);
+        // Con un corte anterior a su creación, una clave que sigue en la tabla está «pending».
+        let left = 0;
+        for (const s of stale) {
+          const claim = await repo.claimUseRequest(s.profile, s.key, now, veryOld, veryOld);
+          if (claim.state === "pending") left += 1;
+        }
+        expect(left).toBe(1);
       });
 
       it("guarda y quita perfiles revisores", async () => {

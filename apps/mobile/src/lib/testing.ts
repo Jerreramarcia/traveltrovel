@@ -13,6 +13,8 @@ export type RecordedCall = {
   search: string;
   /** La cabecera `Idempotency-Key`, si la petición la lleva. */
   idempotencyKey?: string;
+  /** La cabecera `If-Match`, si la petición la lleva. */
+  ifMatch?: string;
 };
 
 export function reply(status: number, body?: unknown): Response {
@@ -61,6 +63,9 @@ export function installFakeApi(
         search: url.search,
         ...(request.headers.has("idempotency-key")
           ? { idempotencyKey: request.headers.get("idempotency-key") ?? "" }
+          : {}),
+        ...(request.headers.has("if-match")
+          ? { ifMatch: request.headers.get("if-match") ?? "" }
           : {}),
       });
       return (await routes[key]?.()) ?? reply(404, { error: { code: "NOT_FOUND", message: "" } });

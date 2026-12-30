@@ -5971,6 +5971,16 @@
           "peopleConfirmed": {
             "type": "boolean"
           },
+          "summaryTouched": {
+            "type": "boolean"
+          },
+          "categoriesTouched": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "city": {
             "type": "string"
           },
@@ -6318,6 +6328,9 @@
               "blurred",
               "permission"
             ]
+          },
+          "privateConfirmed": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -6378,6 +6391,12 @@
             }
           },
           "peopleConfirmed": {
+            "type": "boolean"
+          },
+          "summaryTouched": {
+            "type": "boolean"
+          },
+          "categoriesTouched": {
             "type": "boolean"
           }
         },
@@ -14470,6 +14489,15 @@
             "required": true,
             "name": "planId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "required": false,
+            "name": "if-match",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -14525,6 +14553,16 @@
           },
           "409": {
             "description": "El plan está en revisión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "PRECONDITION_FAILED: otro dispositivo lo guardó después",
             "content": {
               "application/json": {
                 "schema": {
