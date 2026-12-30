@@ -2029,7 +2029,8 @@
         "done": "Listo",
         "blurred": "Difuminada",
         "drop": "Quitar",
-        "progress": "Subiendo {{percent}} %"
+        "progress": "Subiendo {{percent}} %",
+        "unanswered": "Sin responder"
       },
       "unsaved": "Sin guardar · Reintentar",
       "youLack": "Te falta: ",
@@ -2066,7 +2067,8 @@
         "permissionHint": "Se publica tal cual.",
         "blurAction": "Difuminar",
         "skipAction": "No publicar",
-        "continue": "Continuar"
+        "continue": "Continuar",
+        "someMarked": "Has marcado fotos con personas"
       }
     },
     "mine": {

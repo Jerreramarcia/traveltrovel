@@ -167,6 +167,31 @@ const checked = () => screen.queryAllByRole("checkbox", { checked: true });
 const sheet = () => within(screen.getByTestId("people-sheet"));
 const QUESTION = "¿Sale alguien en estas fotos?";
 
+const markForBlur = async () => {
+  await tick("Foto 1");
+  await press("Siguiente parada");
+  await fireEvent.press(sheet().getByRole("checkbox", { name: "Foto 1: sale alguien" }));
+  await press("Continuar con 1 marcada");
+  await press("Difuminar");
+  await waitFor(() => {
+    expect(mockRouter.push).toHaveBeenCalled();
+  });
+};
+const paint = async () => {
+  const frame = await screen.findByTestId("blur-frame");
+  await fireEvent(frame, "layout", { nativeEvent: { layout: { width: 400, height: 600 } } });
+  await fireEvent(screen.getByTestId("blur-area"), "responderGrant", {
+    nativeEvent: { pageX: 120, pageY: 220 },
+  });
+  await press("Guardar");
+};
+/** Vuelve a la pantalla, como al cerrar la de difuminar. */
+const comeBack = async () => {
+  await act(() => {
+    for (const effect of mockFocus) effect();
+  });
+};
+
 describe("Fotos de una parada", () => {
   it("has nothing ticked on entry and «Elegir todas» ticks the 6", async () => {
     serve([], { photos: 5 });
@@ -257,21 +282,23 @@ describe("Fotos de una parada", () => {
 
   // Foco de revisión 1.
   it("never autosaves nor keeps a ticked photo whose question is not answered", async () => {
-    const calls = serve([chosen(3, 0)]);
+    const calls = serve([chosen(3, 0), chosen(4, 1)], { photos: 4 });
     const view = await show();
     await tick("Foto 1");
     await tick("Foto 2");
     // Un cambio que sí se guarda, para que el autoguardado tenga que mandar algo.
-    await tick("Foto 3");
+    await tick("Foto 4");
     await waitFor(
       () => {
-        expect(saved(calls)).toEqual([]);
+        expect(saved(calls)).toEqual([chosen(3, 0)]);
       },
       { timeout: 4000 },
     );
-    expect(sent(calls)).toEqual([]);
+    expect(sent(calls)).toEqual([PHOTO(3)]);
     await view.unmount();
-    expect(sent(calls)).toEqual([]);
+    expect(saved(calls)).toEqual([chosen(3, 0)]);
+    expect(sent(calls)).not.toContain(PHOTO(1));
+    expect(sent(calls)).not.toContain(PHOTO(2));
     expect(await readDraftCopy(ME, PLAN)).toBeNull();
   }, 10000);
 
@@ -299,6 +326,73 @@ describe("Fotos de una parada", () => {
     expect(screen.getByText("¿Descartar las fotos marcadas?")).toBeOnTheScreen();
     await press("Seguir editando");
     expect(checked()).toHaveLength(1);
+  });
+
+  it("«No sale nadie» is off while someone is marked, and says why", async () => {
+    serve([]);
+    await show();
+    await tick("Foto 1");
+    await press("Siguiente parada");
+    const nobody = () => sheet().getByRole("button", { name: "No sale nadie" });
+    expect(nobody()).toBeEnabled();
+    await fireEvent.press(sheet().getByRole("checkbox", { name: "Foto 1: sale alguien" }));
+    expect(nobody()).toBeDisabled();
+    expect(screen.getByText("Has marcado fotos con personas")).toBeOnTheScreen();
+    await fireEvent.press(nobody());
+    expect(screen.getByText(QUESTION)).toBeOnTheScreen();
+  });
+
+  it("never sends the original when blurring a marked photo fails", async () => {
+    const calls = serve([], {
+      extra: {
+        [`POST ${BASE}/fotos`]: () => reply(500, { error: { code: "INTERNAL", message: "" } }),
+      },
+    });
+    await show(
+      <>
+        <StopMediaScreen planId={PLAN} stopId={STOP} />
+        <BlurScreen planId={PLAN} stopId={STOP} mediaId={PHOTO(1)} />
+      </>,
+    );
+    await markForBlur();
+    await paint();
+    expect(
+      await screen.findByText("No se ha podido guardar. Vuelve a intentarlo."),
+    ).toBeOnTheScreen();
+    await comeBack();
+    expect(sent(calls)).not.toContain(PHOTO(1));
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it("coming back without blurring leaves it unanswered and out of the selection", async () => {
+    const calls = serve([]);
+    await show();
+    await markForBlur();
+    await comeBack();
+    expect(checked()).toHaveLength(1);
+    expect(sent(calls)).not.toContain(PHOTO(1));
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    await press("Siguiente parada");
+    expect(screen.getByText(QUESTION)).toBeOnTheScreen();
+  });
+
+  it("ignores «?pregunta» outside the maqueta", async () => {
+    serve([]);
+    await show(<StopMediaScreen planId={PLAN} stopId={STOP} ask="1" />);
+    expect(await screen.findAllByRole("checkbox")).toHaveLength(4);
+    expect(checked()).toHaveLength(0);
+    expect(screen.queryByText(QUESTION)).toBeNull();
+  });
+
+  it("«?pregunta» opens the question in the maqueta", async () => {
+    process.env.EXPO_PUBLIC_MAQUETA = "1";
+    try {
+      serve([]);
+      await show(<StopMediaScreen planId={PLAN} stopId={STOP} ask="1" />);
+      expect(await screen.findByText(QUESTION)).toBeOnTheScreen();
+    } finally {
+      delete process.env.EXPO_PUBLIC_MAQUETA;
+    }
   });
 
   it("the last stop says «Listo»", async () => {
@@ -483,6 +577,21 @@ describe("Fotos de una parada", () => {
       expect(saved(calls)?.map((i) => i.source.mediaId)).toEqual([entry.id]);
     });
     expect(await listUploads(ME)).toEqual([]);
+  });
+
+  it("an uploaded one left behind shows «Sin responder» on return", async () => {
+    serve([], {
+      extra: { [`POST /v1/viajes/${TRIP_KYOTO}/fotos`]: () => reply(201, {}) },
+    });
+    const view = await show();
+    pick();
+    const entry = await added();
+    await view.unmount();
+    await syncUploads(ME);
+    await show();
+    expect(await screen.findByText("Sin responder")).toBeOnTheScreen();
+    expect(checked()).toHaveLength(1);
+    expect((await listUploads(ME)).map((one) => one.id)).toEqual([entry.id]);
   });
 
   it("a failed one offers «Reintentar» and «Quitar»", async () => {

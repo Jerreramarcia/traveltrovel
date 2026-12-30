@@ -10,6 +10,7 @@ import {
   listUploads,
   finishUpload,
   type NewUpload,
+  type UploadScope,
   removeUpload,
   retryUpload,
   updateUpload,
@@ -230,5 +231,44 @@ describe("lo añadido al publicar un plan", () => {
     expect(inScope(entry, { planId: "plan-1" })).toBe(true);
     expect(inScope(entry, { planId: "otro" })).toBe(false);
     expect(inScope(entry, { tripId: TRIP_ID })).toBe(true);
+  });
+});
+
+describe("hechas de un plan sin responder", () => {
+  const forPlan = (id: string) => {
+    const upload = photoUpload(id);
+    if (upload.target.kind === "tripPhoto") upload.target.planId = "plan-1";
+    return upload;
+  };
+  const ids = async () => (await listUploads(ME)).map((entry) => entry.id);
+  const scoped = async (scope: UploadScope) =>
+    (await listUploads(ME)).filter((entry) => inScope(entry, scope)).map((entry) => entry.id);
+
+  it("se quedan al volver a abrir la app, con su miniatura, y ya no cuentan en el viaje", async () => {
+    await enqueueUploads(ME, [forPlan("p1")]);
+    await finishUpload(ME, "p1");
+    forgetUploadsMemory();
+    expect(await ids()).toEqual(["p1"]);
+    expect(copies()).toEqual([`${UPLOADS}/p1-thumb.jpg`]);
+    expect(await scoped({ planId: "plan-1" })).toEqual(["p1"]);
+    expect(await scoped({ tripId: TRIP_ID })).toEqual([]);
+  });
+
+  it("se quedan al encolar otra tanda del mismo viaje y «Cancelar todo» no se las lleva", async () => {
+    await enqueueUploads(ME, [forPlan("p1")]);
+    await finishUpload(ME, "p1");
+    await enqueueUploads(ME, [photoUpload("p2")]);
+    expect(await ids()).toEqual(["p1", "p2"]);
+    expect(await scoped({ tripId: TRIP_ID })).toEqual(["p2"]);
+    await cancelAll(ME, TRIP_ID);
+    expect(await ids()).toEqual(["p1"]);
+  });
+
+  it("se van al quitarlas", async () => {
+    await enqueueUploads(ME, [forPlan("p1")]);
+    await finishUpload(ME, "p1");
+    await removeUpload(ME, "p1");
+    expect(await ids()).toEqual([]);
+    expect(copies()).toEqual([]);
   });
 });

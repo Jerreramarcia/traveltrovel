@@ -97,14 +97,18 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
 
   const keyOf = (item: Pick<Item, "source">) => originalOf(draft, item.source.mediaId);
   const savedKeys = items.map(keyOf);
-  const [demo] = useState(() =>
-    ask === undefined
-      ? []
-      : candidates
+  // Solo en la maqueta (para comparar con los bocetos): marca fotos que el autor no ha elegido.
+  const [demo] = useState((): string[] => {
+    if (process.env.EXPO_PUBLIC_MAQUETA === "1") {
+      if (ask !== undefined) {
+        return candidates
           .filter((one) => one.kind === "photo" && !savedKeys.includes(one.id))
           .slice(0, 3)
-          .map((one) => one.id),
-  );
+          .map((one) => one.id);
+      }
+    }
+    return [];
+  });
   // Recién marcadas, sin contestar: solo viven aquí.
   const [marked, setMarked] = useState<string[]>(demo);
   // Lo que se desmarcó del borrador: ya estaba contestado y vuelve sin preguntar.
@@ -580,6 +584,13 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
                       <Icon name="check" size={iconSize.action} color={colors.white} />
                     ) : null}
                   </View>
+                  {tile.upload !== undefined && !savedKeys.includes(tile.key) ? (
+                    <View style={styles.unanswered}>
+                      <NativeText style={styles.unansweredText}>
+                        {t("planes.publish.media.unanswered")}
+                      </NativeText>
+                    </View>
+                  ) : null}
                   {isBlurredCopy(draft, tile.source.mediaId) ? (
                     <View style={styles.blurred}>
                       <NativeText style={styles.coverText}>
@@ -605,8 +616,8 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
       {asking === null ? null : (
         <PeopleSheet
           photos={asking.flatMap((key) => tileOf(key)?.view ?? [])}
-          initialMarked={ask === undefined ? [] : asking.slice(1, 2)}
-          initialStep={ask === "2" ? 1 : 0}
+          initialMarked={demo.length === 0 ? [] : asking.slice(1, 2)}
+          initialStep={demo.length > 0 && ask === "2" ? 1 : 0}
           onDone={(answers) => void answer(answers)}
         />
       )}
@@ -767,6 +778,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
   },
+  unanswered: {
+    position: "absolute",
+    left: spacing.xs2,
+    bottom: spacing.xs2,
+    backgroundColor: colors.warningLight,
+    borderRadius: radius.chip / 2,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
+  },
+  unansweredText: { ...typography.captionTinyStrong, color: colors.warning },
   veil: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",

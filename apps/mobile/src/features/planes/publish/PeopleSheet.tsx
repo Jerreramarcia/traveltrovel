@@ -153,6 +153,8 @@ export function PeopleSheet({
                 <Button
                   label={t("planes.publish.people.nobody")}
                   variant="secondary"
+                  disabled={withPeople.length > 0}
+                  disabledReason={t("planes.publish.people.someMarked")}
                   onPress={() => {
                     answer({});
                   }}
