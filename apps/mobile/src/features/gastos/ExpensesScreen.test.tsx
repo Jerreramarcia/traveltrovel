@@ -1,3 +1,4 @@
+import { Text } from "react-native";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
@@ -232,5 +233,13 @@ describe("ExpensesScreen", () => {
     await renderApp(<ExpensesScreen tripId={TRIP_ID} />);
     await screen.findByText("148,30 €");
     expect(screen.queryByText(/Cambios por revisar/)).toBeNull();
+  });
+});
+
+describe("ExpensesScreen · «Añadir»", () => {
+  it("shows in its header the button that the route hands in", async () => {
+    serve();
+    await renderApp(<ExpensesScreen tripId={TRIP_ID} addButton={<Text>anadir-aqui</Text>} />);
+    expect(await screen.findByText("anadir-aqui")).toBeTruthy();
   });
 });

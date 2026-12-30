@@ -11,6 +11,8 @@
   },
   "settings": {
     "title": "Settings",
-    "done": "Done"
+    "done": "Done",
+    "signOutUploads_one": "You have {{count}} unfinished upload; signing out will lose it.",
+    "signOutUploads_other": "You have {{count}} unfinished uploads; signing out will lose them."
   }
 }

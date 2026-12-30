@@ -1,0 +1,5 @@
+# Preparación común: la pestaña Perfil.
+appId: com.jerreramarcia.viajes
+---
+- tapOn:
+    id: "tab-perfil"

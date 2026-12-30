@@ -1,12 +1,16 @@
 import { WalletScreen } from "../../../../src/features/cartera";
+import { AddButton } from "../../../../src/features/medios";
 import { PrivateScreen } from "../../../../src/features/perfil";
+import { TripUploads } from "../../../../src/navigation/tripUploads";
 import { useTripTabId } from "../../../../src/navigation/tripTabId";
 
 export default function Route() {
   const tripId = useTripTabId();
   return (
     <PrivateScreen>
-      <WalletScreen tripId={tripId} />
+      <TripUploads tripId={tripId}>
+        <WalletScreen addButton={<AddButton tripId={tripId} />} tripId={tripId} />
+      </TripUploads>
     </PrivateScreen>
   );
 }

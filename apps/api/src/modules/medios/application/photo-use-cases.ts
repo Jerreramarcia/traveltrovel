@@ -5,12 +5,12 @@ import type { ErrorReporter } from "../../../platform/observability.js";
 import {
   checkPlacement,
   checkTakenAt,
-  isValidTakenAt,
   photoKeys,
   type Photo,
   type PhotoPlacement,
 } from "../domain/photo.js";
-import type { PhotoCursor, PhotoRepository } from "./photo-repository.js";
+import { decodeCursor, mediaPage } from "./media-page.js";
+import type { PhotoRepository } from "./photo-repository.js";
 import type { VideoRepository } from "./video-repository.js";
 import type { MemoryRepository } from "./memory-repository.js";
 import type { PlanMediaRepository } from "./plan-media-repository.js";
@@ -18,7 +18,8 @@ import {
   assertMediaVisible,
   assertMemoryAccepts,
   assertOwnMemory,
-  hiddenMemoryIds,
+  isPrivateMedia,
+  privateMemories,
 } from "./memory-access.js";
 import { warnIfStorageHigh } from "./storage-warning.js";
 import {
@@ -65,11 +66,11 @@ export type PhotoView = PhotoPlacement & {
   /** `null`: la subió alguien que ya no está (borró su cuenta). */
   uploadedBy: { name: string } | null;
   mine: boolean;
+  private: boolean;
   createdAt: Date;
 };
 
 const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
-const invalid = () => new DomainError("INVALID_REQUEST", "Petición no válida", 400);
 /** Sin detalles: no se dice nada del registro que ya tiene ese id. */
 const idConflict = () => new DomainError("ID_CONFLICT", "Ese id ya está en uso", 409);
 const tooMany = () =>
@@ -81,7 +82,12 @@ const tooMany = () =>
 const hasMetadata = () =>
   new DomainError("PHOTO_HAS_METADATA", "La foto lleva metadatos: hay que quitarlos antes", 422);
 
-export function toView(p: Photo, profileId: string, names: Map<string, string>): PhotoView {
+export function toView(
+  p: Photo,
+  profileId: string,
+  names: Map<string, string>,
+  privateIds: ReadonlySet<string>,
+): PhotoView {
   return {
     id: p.id,
     tripId: p.tripId,
@@ -92,12 +98,15 @@ export function toView(p: Photo, profileId: string, names: Map<string, string>):
     height: p.height,
     uploadedBy: p.uploadedBy === null ? null : { name: names.get(p.uploadedBy) ?? FORMER_MEMBER },
     mine: p.uploadedBy === profileId,
+    private: p.memoryId !== null && privateIds.has(p.memoryId),
     createdAt: p.createdAt,
   };
 }
 
 async function viewOf(deps: MediosDeps, p: Photo, profileId: string): Promise<PhotoView> {
-  return toView(p, profileId, await deps.members.namesOf(p.tripId));
+  const names = await deps.members.namesOf(p.tripId);
+  const own = (await isPrivateMedia(deps, p)) ? [p.memoryId as string] : [];
+  return toView(p, profileId, names, new Set(own));
 }
 
 /** La colocación contra el viaje tal como está ahora (400 si no encaja). */
@@ -114,33 +123,6 @@ export async function checkPlacementInTrip(
   });
 }
 
-// --- Cursor de la lista: la última foto de la página, opaco para la app. ---
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function encodeCursor(c: PhotoCursor): string {
-  return btoa(JSON.stringify([c.takenAt, c.id]))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-}
-
-function decodeCursor(cursor: string): PhotoCursor {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(atob(cursor.replaceAll("-", "+").replaceAll("_", "/")));
-  } catch {
-    throw invalid();
-  }
-  if (!Array.isArray(parsed) || parsed.length !== 2) throw invalid();
-  const [takenAt, id] = parsed as unknown[];
-  if (typeof id !== "string" || !UUID.test(id)) throw invalid();
-  if (takenAt !== null && (typeof takenAt !== "string" || !isValidTakenAt(takenAt))) {
-    throw invalid();
-  }
-  return { takenAt, id };
-}
-
 /** Las fotos del viaje por `takenAt` (las sin fecha al final) y luego id, de `limit` en `limit`. */
 export async function listPhotos(
   deps: MediosDeps,
@@ -150,23 +132,15 @@ export async function listPhotos(
 ): Promise<{ photos: PhotoView[]; nextCursor: string | null }> {
   await memberRole(deps.members, profileId, tripId);
   const after = options.cursor === undefined ? null : decodeCursor(options.cursor);
-  const [page, names, hidden] = await Promise.all([
+  const [rows, names, memories] = await Promise.all([
     deps.repo.listPage(tripId, { after, limit: options.limit + 1 }),
     deps.members.namesOf(tripId),
-    hiddenMemoryIds(deps, tripId, profileId),
+    privateMemories(deps, tripId, profileId),
   ]);
-  const photos = page.slice(0, options.limit);
-  const last = photos[photos.length - 1];
+  const page = mediaPage(rows, options.limit, memories.hidden);
   return {
-    // Los de un recuerdo private ajeno no existen para esta persona; el cursor sigue al último de
-    // la página sin filtrar, así que una página puede traer menos de `limit`.
-    photos: photos
-      .filter((p) => p.memoryId === null || !hidden.has(p.memoryId))
-      .map((p) => toView(p, profileId, names)),
-    nextCursor:
-      page.length > options.limit && last
-        ? encodeCursor({ takenAt: last.takenAt, id: last.id })
-        : null,
+    photos: page.items.map((p) => toView(p, profileId, names, memories.private)),
+    nextCursor: page.nextCursor,
   };
 }
 

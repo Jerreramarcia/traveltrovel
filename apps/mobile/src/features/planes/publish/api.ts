@@ -1,7 +1,6 @@
 import type { paths } from "@app/contracts/client";
-import { getApiClient, getUploadClient } from "../../../lib/api";
+import { getApiClient } from "../../../lib/api";
 import { guarded } from "../../../lib/apiResult";
-import { localFilePart } from "../../../lib/localFilePart";
 
 // Llamadas de «Mis planes» (con sesión). Ninguna lanza: devuelven `ApiResult`.
 
@@ -16,7 +15,6 @@ const NEW_VERSION = "/v1/mis-planes/{planId}/nueva-version";
 const HIDE = "/v1/mis-planes/{planId}/ocultar";
 const SHOW = "/v1/mis-planes/{planId}/mostrar";
 const ONE_MINE = "/v1/mis-planes/{planId}";
-const PHOTOS = "/v1/mis-planes/{planId}/borrador/fotos";
 
 export type MyPlan = Json<paths[typeof MINE]["get"]["responses"][200]>["plans"][number];
 
@@ -78,42 +76,5 @@ export const showPlan = async (planId: string) =>
 export const deletePlan = async (planId: string) =>
   await guarded<undefined>(async () => await getApiClient().DELETE(ONE_MINE, of(planId)));
 
-type PhotoUploadBody = NonNullable<
-  paths[typeof PHOTOS]["post"]["requestBody"]
->["content"]["multipart/form-data"];
-
 /** Sube la foto difuminada: una foto nueva del plan (la del viaje no cambia). */
-export const uploadDraftPhoto = async (
-  planId: string,
-  photo: {
-    id: string;
-    stopId: string;
-    blurredFrom?: string;
-    width: number;
-    height: number;
-    image: string;
-    thumb: string;
-  },
-) => {
-  const form = new FormData();
-  form.append("id", photo.id);
-  form.append("stopId", photo.stopId);
-  if (photo.blurredFrom !== undefined) form.append("blurredFrom", photo.blurredFrom);
-  form.append("width", String(photo.width));
-  form.append("height", String(photo.height));
-  form.append(
-    "image",
-    localFilePart({ uri: photo.image, name: `${photo.id}.jpg`, type: "image/jpeg" }),
-  );
-  form.append(
-    "thumb",
-    localFilePart({ uri: photo.thumb, name: `${photo.id}-thumb.jpg`, type: "image/jpeg" }),
-  );
-  return await guarded(
-    async () =>
-      await getUploadClient().POST(PHOTOS, {
-        ...of(planId),
-        body: form as unknown as PhotoUploadBody,
-      }),
-  );
-};
+export { uploadDraftPhoto } from "../../medios";

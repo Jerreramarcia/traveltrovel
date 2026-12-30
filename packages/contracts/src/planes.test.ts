@@ -8,6 +8,7 @@ import {
   PLAN_PACES,
   PlanSchema,
   PlanStopSchema,
+  TravelToNextSchema,
   RejectInputSchema,
   UsePlanInputSchema,
   addStopToMyDayRoute,
@@ -106,5 +107,20 @@ describe("planes", () => {
     expect(Object.keys(usePlanRoute.responses)).toEqual(expect.arrayContaining(["201", "422"]));
     expect(Object.keys(getPlanRoute.responses)).toContain("404");
     expect(Object.keys(addStopToMyDayRoute.responses)).toContain("201");
+  });
+});
+
+describe("fase 6c: nota del tramo", () => {
+  it("sin `note` queda en null, se recorta y admite como mucho 200 caracteres", () => {
+    const travel = { mode: "a pie", minutes: 5 };
+    expect(TravelToNextSchema.parse(travel)).toEqual({ ...travel, note: null });
+    expect(TravelToNextSchema.parse({ ...travel, note: "  Bus 205 " }).note).toBe("Bus 205");
+    expect(TravelToNextSchema.safeParse({ ...travel, note: "x".repeat(200) }).success).toBe(true);
+    expect(TravelToNextSchema.safeParse({ ...travel, note: "x".repeat(201) }).success).toBe(false);
+  });
+  it("una nota vacía se guarda como null", () => {
+    const travel = { mode: "a pie", minutes: 5 };
+    expect(TravelToNextSchema.parse({ ...travel, note: "" }).note).toBeNull();
+    expect(TravelToNextSchema.parse({ ...travel, note: "   " }).note).toBeNull();
   });
 });

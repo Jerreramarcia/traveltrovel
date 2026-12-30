@@ -319,6 +319,7 @@ export function createMaquetaServer(
         estimatedCost: input.estimatedCost ?? null,
         notes: input.notes ?? null,
         travelFromPrevious: null,
+        travelNote: null,
         sourcePlan: null,
       };
       const days = trip.days.map((d) => (d === day ? { ...d, stops: [...d.stops, stop] } : d));

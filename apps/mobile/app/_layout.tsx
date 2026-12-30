@@ -20,7 +20,12 @@ import { WalletCacheReset } from "../src/features/cartera";
 import { InvitationMarkersReset } from "../src/features/grupo";
 import { GoogleTermsGate, SessionProvider } from "../src/features/identidad";
 import { GuardadosCacheReset } from "../src/features/guardados";
-import { PhotosCacheReset, setPickedPhotos } from "../src/features/medios";
+import {
+  PhotosCacheReset,
+  seedUploads,
+  setPickedPhotos,
+  UploadsSync,
+} from "../src/features/medios";
 import { NotificationsCacheReset } from "../src/features/notificaciones";
 import { OnboardingGate } from "../src/features/perfil";
 import { PlansCacheReset } from "../src/features/planes";
@@ -30,6 +35,7 @@ import { forceOffline, OfflineProvider } from "../src/features/sinconexion";
 import { ApiStatusBanner, UpdateGate } from "../src/features/sistema";
 import { offlineSources } from "../src/navigation/offlineSources";
 import { restoreLanguage } from "../src/lib/language";
+import { ToastProvider } from "../src/lib/toast";
 import { RootNavigator } from "../src/navigation/RootNavigator";
 import { initSentry } from "../src/lib/sentry";
 
@@ -46,6 +52,9 @@ if (process.env.EXPO_PUBLIC_MAQUETA === "1") {
   // «Elegir fotos» con fotos de ejemplo: en web no hay galería.
   const picked = seed.maquetaPickedPhotos();
   if (picked !== null) setPickedPhotos(picked.tripId, picked.assets);
+  // La hoja de subidas con una cola de ejemplo (boceto ColaSubidas).
+  const queue = seed.maquetaUploads();
+  if (queue !== null) seedUploads(queue.profileId, queue.state);
   // `?red=no`: el estado sin conexión (boceto SinConexion) con los datos de la maqueta.
   if (seed.maquetaOptions().sinRed) forceOffline();
 }
@@ -96,24 +105,27 @@ export default function RootLayout() {
             <>
               <ApiStatusBanner environment={appConfig.value.environment} />
               <UpdateGate currentVersion={currentVersion}>
-                <SessionProvider>
-                  <TripsCacheReset />
-                  <ExpensesCacheReset />
-                  <WalletCacheReset />
-                  <PhotosCacheReset />
-                  <NotificationsCacheReset />
-                  <PlansCacheReset />
-                  <GuardadosCacheReset />
-                  <InvitationMarkersReset />
-                  <OfflineProvider sources={offlineSources}>
-                    <ExpensesOutboxSync />
-                    <GoogleTermsGate>
-                      <OnboardingGate>
-                        <RootNavigator />
-                      </OnboardingGate>
-                    </GoogleTermsGate>
-                  </OfflineProvider>
-                </SessionProvider>
+                <ToastProvider>
+                  <SessionProvider>
+                    <TripsCacheReset />
+                    <ExpensesCacheReset />
+                    <WalletCacheReset />
+                    <PhotosCacheReset />
+                    <NotificationsCacheReset />
+                    <PlansCacheReset />
+                    <GuardadosCacheReset />
+                    <InvitationMarkersReset />
+                    <OfflineProvider sources={offlineSources}>
+                      <ExpensesOutboxSync />
+                      <UploadsSync />
+                      <GoogleTermsGate>
+                        <OnboardingGate>
+                          <RootNavigator />
+                        </OnboardingGate>
+                      </GoogleTermsGate>
+                    </OfflineProvider>
+                  </SessionProvider>
+                </ToastProvider>
               </UpdateGate>
             </>
           ) : (

@@ -116,6 +116,8 @@ export const planStops = planes.table(
     tip: text("tip"),
     // `{ mode, minutes }` o `null`.
     travelToNext: jsonb("travel_to_next"),
+    // «Cómo llegar a la siguiente», del autor.
+    travelNote: text("travel_note"),
     // Se guardan para comprobar el plan; nunca salen en las respuestas públicas.
     sources: jsonb("sources").$type<string[]>().notNull(),
     // Linaje: el id que tuvo la parada al crearse, el mismo en todas las versiones del plan. Las
@@ -180,6 +182,21 @@ export const planUses = planes.table(
     usedAt: timestamp("used_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.planId, t.tripId] })],
+);
+
+/**
+ * Las `Idempotency-Key` de «usar un plan»: repetir una en 24 h devuelve la misma respuesta.
+ * `response` es null mientras la petición que la reservó sigue en marcha.
+ */
+export const useRequests = planes.table(
+  "use_requests",
+  {
+    profileId: uuid("profile_id").notNull(),
+    key: uuid("key").notNull(),
+    response: jsonb("response").$type<{ tripId: string }>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.profileId, t.key] })],
 );
 
 /**

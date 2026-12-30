@@ -1,14 +1,28 @@
 import { createContext, useContext } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
-import { colors, controlHeight, iconSize, layout, radius, shadows, spacing } from "./tokens";
+import {
+  colors,
+  controlHeight,
+  iconSize,
+  layout,
+  radius,
+  shadows,
+  spacing,
+  typography,
+} from "./tokens";
 
-// Hueco que la cápsula flotante deja tapado abajo: su alto, la separación con el borde y el
-// margen del área segura, más un poco de aire. Las pantallas de pestaña lo suman a su final.
-export function tabBarClearance(bottomInset: number): number {
-  return layout.tabCapsule + spacing.sm2 + bottomInset + spacing.lg;
+// Hueco que la barra deja tapado abajo: su alto, la separación con el borde (solo la cápsula) y
+// el margen del área segura, más un poco de aire. Las pantallas de pestaña lo suman a su final.
+export function tabBarClearance(bottomInset: number, variant: TabBarVariant = "capsule"): number {
+  return variant === "docked"
+    ? layout.tabDocked + bottomInset + spacing.lg
+    : layout.tabCapsule + spacing.sm2 + bottomInset + spacing.lg;
 }
+
+/** `capsule` flota con márgenes (la barra principal); `docked` va pegada abajo (la del viaje). */
+export type TabBarVariant = "capsule" | "docked";
 
 const ClearanceContext = createContext(tabBarClearance(0));
 
@@ -36,6 +50,10 @@ export type TabBarProps = {
   icons: Record<string, IconName>;
   // Margen inferior del área segura (`useSafeAreaInsets().bottom`).
   bottomInset: number;
+  // Con texto (las pestañas del viaje): el título bajo el icono y la elegida en `accent`.
+  showLabels?: boolean;
+  // Pegada abajo a todo el ancho, con borde arriba (boceto TimelineFoto): solo las pestañas del viaje.
+  variant?: TabBarVariant;
 };
 
 export function TabBar({
@@ -45,9 +63,25 @@ export function TabBar({
   navigateToTab,
   icons,
   bottomInset,
+  showLabels = false,
+  variant = "capsule",
 }: TabBarProps) {
+  const docked = variant === "docked";
   return (
-    <View accessibilityRole="tablist" style={[styles.bar, { bottom: bottomInset + spacing.sm2 }]}>
+    <View
+      accessibilityRole="tablist"
+      style={
+        docked
+          ? [
+              styles.docked,
+              {
+                minHeight: layout.tabDocked + bottomInset,
+                paddingBottom: spacing.xs2 + bottomInset,
+              },
+            ]
+          : [styles.bar, { bottom: bottomInset + spacing.sm2 }]
+      }
+    >
       {state.routes.map((route, index) => {
         const selected = state.index === index;
         const options = descriptors[route.key]?.options;
@@ -72,9 +106,23 @@ export function TabBar({
             onPress={onPress}
             style={styles.tab}
           >
-            <View style={[styles.pill, selected && styles.pillSelected]}>
-              {icon ? <Icon name={icon} size={iconSize.tabOnly} color={color} /> : null}
-            </View>
+            {showLabels ? (
+              <>
+                {icon ? <Icon name={icon} size={iconSize.tabLabeled} color={color} /> : null}
+                {/* Tope al texto grande: la cápsula tiene el hueco contado (`tabBarClearance`). */}
+                <NativeText
+                  style={[styles.label, { color }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                >
+                  {label}
+                </NativeText>
+              </>
+            ) : (
+              <View style={[styles.pill, selected && styles.pillSelected]}>
+                {icon ? <Icon name={icon} size={iconSize.tabOnly} color={color} /> : null}
+              </View>
+            )}
           </Pressable>
         );
       })}
@@ -96,12 +144,25 @@ export const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     ...shadows.raised,
   },
+  // Barra del viaje: a todo el ancho y pegada abajo, sin sombra, con su borde de arriba.
+  docked: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: "row",
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.white,
+  },
   tab: {
     flex: 1,
     minHeight: layout.tabCapsule,
     alignItems: "center",
     justifyContent: "center",
+    gap: spacing.xxs2,
   },
+  label: typography.tabLabel,
   pill: {
     width: layout.tabPill,
     minHeight: controlHeight.compact,

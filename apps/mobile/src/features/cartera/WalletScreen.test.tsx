@@ -1,3 +1,4 @@
+import { Text } from "react-native";
 import { fireEvent, screen } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { setNetwork } from "../../lib/offlineTesting";
@@ -121,5 +122,13 @@ describe("WalletScreen", () => {
     await renderApp(<WalletScreen tripId={TRIP_ID} />);
     expect(await screen.findByText("No pudimos cargar las reservas.")).toBeTruthy();
     expect(screen.getByText("Reintentar")).toBeTruthy();
+  });
+});
+
+describe("WalletScreen · «Añadir»", () => {
+  it("shows in its header the button that the route hands in", async () => {
+    serve();
+    await renderApp(<WalletScreen tripId={TRIP_ID} addButton={<Text>anadir-aqui</Text>} />);
+    expect(await screen.findByText("anadir-aqui")).toBeTruthy();
   });
 });

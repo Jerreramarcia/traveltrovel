@@ -40,4 +40,23 @@ describe("putFile", () => {
       status: 0,
     });
   });
+
+  it("reports the progress of the file and the Retry-After of a 429", async () => {
+    const progress = jest.fn();
+    upload.mockImplementationOnce((_url, options) => {
+      options?.onProgress?.({ bytesSent: 25, totalBytes: 100 });
+      return Promise.resolve({
+        status: 429,
+        body: JSON.stringify({ error: { code: "RATE_LIMITED" } }),
+        headers: { "retry-after": "45" },
+      });
+    });
+    await expect(putFile("/v1/x", "file:///v.mp4", "video/mp4", 1000, progress)).resolves.toEqual({
+      ok: false,
+      status: 429,
+      code: "RATE_LIMITED",
+      retryAfter: 45,
+    });
+    expect(progress).toHaveBeenCalledWith(0.25);
+  });
 });

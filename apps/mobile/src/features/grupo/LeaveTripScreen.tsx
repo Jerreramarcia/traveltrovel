@@ -102,6 +102,9 @@ function Leave({ trip }: { trip: Trip }) {
             <Button
               label={t("grupo.leave.submit")}
               disabled={busy || (organizer && successor === undefined)}
+              disabledReason={
+                organizer && successor === undefined ? t("grupo.leave.needSuccessor") : undefined
+              }
               onPress={() => {
                 void submit();
               }}

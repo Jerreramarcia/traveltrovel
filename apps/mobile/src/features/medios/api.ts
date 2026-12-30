@@ -144,3 +144,126 @@ export function photoUri(tripId: string, photoId: string, size: "image" | "thumb
   );
   return `${apiBaseUrl()}${path}/${size === "image" ? "imagen" : "miniatura"}`;
 }
+
+const VIDEOS = "/v1/viajes/{tripId}/videos";
+type VideoUploadBody = NonNullable<
+  paths[typeof VIDEOS]["post"]["requestBody"]
+>["content"]["multipart/form-data"];
+
+/** Paso 1 de un vídeo: sus datos y la portada (un JPEG del móvil sin metadatos). */
+export type VideoRecordInput = {
+  id: string;
+  dayNumber: number | null;
+  stopId: string | null;
+  memoryId: string | null;
+  durationSeconds: number;
+  width: number;
+  height: number;
+  poster: string;
+};
+
+/**
+ * Paso 1 de la subida de un vídeo: crea su registro pendiente con el `id` del cliente. Repetirlo
+ * con lo mismo devuelve lo guardado (con `ready: true` si el fichero ya llegó).
+ */
+export const createVideoRecord = async (tripId: string, video: VideoRecordInput) => {
+  const form = new FormData();
+  form.append("id", video.id);
+  if (video.dayNumber !== null) form.append("dayNumber", String(video.dayNumber));
+  if (video.stopId !== null) form.append("stopId", video.stopId);
+  if (video.memoryId !== null) form.append("memoryId", video.memoryId);
+  form.append("durationSeconds", String(video.durationSeconds));
+  form.append("width", String(video.width));
+  form.append("height", String(video.height));
+  form.append(
+    "poster",
+    localFilePart({ uri: video.poster, name: `${video.id}-poster.jpg`, type: "image/jpeg" }),
+  );
+  return await guarded(
+    async () =>
+      await getUploadClient().POST(VIDEOS, {
+        params: { path: { tripId } },
+        body: form as unknown as VideoUploadBody,
+      }),
+  );
+};
+
+const VIDEO = "/v1/viajes/{tripId}/videos/{videoId}";
+
+export type VideoList = Json<paths[typeof VIDEOS]["get"]["responses"][200]>;
+export type Video = VideoList["videos"][number];
+
+const videoParams = (tripId: string, videoId: string) => ({
+  params: { path: { tripId, videoId } },
+});
+
+/** Una página de los vídeos listos del viaje (el mismo orden que las fotos). */
+export const listVideos = async (tripId: string, cursor: string | null) =>
+  await guarded(
+    async () =>
+      await getApiClient().GET(VIDEOS, {
+        params: {
+          path: { tripId },
+          query: { limit: PAGE_LIMIT, ...(cursor === null ? {} : { cursor }) },
+        },
+      }),
+  );
+
+/** Recoloca un vídeo (día y parada). */
+export const updateVideo = async (tripId: string, videoId: string, body: PhotoPlacement) =>
+  await guarded(
+    async () => await getApiClient().PATCH(VIDEO, { ...videoParams(tripId, videoId), body }),
+  );
+
+export const deleteVideo = async (tripId: string, videoId: string) =>
+  await guarded<undefined>(
+    async () => await getApiClient().DELETE(VIDEO, videoParams(tripId, videoId)),
+  );
+
+/** Dirección (sin la base) del paso 2 de un vídeo: el fichero, con `PUT`. */
+export const videoFilePath = (tripId: string, videoId: string) =>
+  `/v1/viajes/${encodeURIComponent(tripId)}/videos/${encodeURIComponent(videoId)}/video`;
+
+const DRAFT_PHOTOS = "/v1/mis-planes/{planId}/borrador/fotos";
+type DraftPhotoBody = NonNullable<
+  paths[typeof DRAFT_PHOTOS]["post"]["requestBody"]
+>["content"]["multipart/form-data"];
+
+/** Una foto nueva del borrador de un plan (p. ej. la copia difuminada). */
+export type DraftPhotoInput = {
+  id: string;
+  stopId: string;
+  blurredFrom?: string;
+  width: number;
+  height: number;
+  image: string;
+  thumb: string;
+};
+
+/**
+ * Sube una foto nueva al álbum de una parada del borrador (la del viaje no cambia) con su `id` del
+ * cliente, que es su `mediaId`: repetirla con lo mismo devuelve la guardada; con otra cosa, 409.
+ */
+export const uploadDraftPhoto = async (planId: string, photo: DraftPhotoInput) => {
+  const form = new FormData();
+  form.append("id", photo.id);
+  form.append("stopId", photo.stopId);
+  if (photo.blurredFrom !== undefined) form.append("blurredFrom", photo.blurredFrom);
+  form.append("width", String(photo.width));
+  form.append("height", String(photo.height));
+  form.append(
+    "image",
+    localFilePart({ uri: photo.image, name: `${photo.id}.jpg`, type: "image/jpeg" }),
+  );
+  form.append(
+    "thumb",
+    localFilePart({ uri: photo.thumb, name: `${photo.id}-thumb.jpg`, type: "image/jpeg" }),
+  );
+  return await guarded(
+    async () =>
+      await getUploadClient().POST(DRAFT_PHOTOS, {
+        params: { path: { planId } },
+        body: form as unknown as DraftPhotoBody,
+      }),
+  );
+};

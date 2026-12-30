@@ -1,0 +1,62 @@
+# Flujo de Maestro de la 6c: el caso del estudio de fricción (spec §5.7), desde «Crear un plan» en
+# Perfil hasta «Plan enviado a revisión». Cada toque de aquí cuenta:
+#   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> -e TRIP=<viaje> apps/mobile/e2e/publicar-caso-estudio.yaml
+#   node apps/mobile/e2e/contar-toques.mjs apps/mobile/e2e/publicar-caso-estudio.yaml --max 20
+# Hoy son 20: ver `docs/fases/fase-6c-checklist.md`.
+# Preparación de los datos: la cuenta no tiene borradores y solo puede publicar `TRIP`, un viaje de
+# 1 día con 3 paradas, cada una con hora, coste estimado (de él sale el precio) y 2 fotos subidas y
+# ningún vídeo, y a 20 minutos a pie o menos una de otra (de ahí sale la categoría). En la primera foto de la 2.ª parada sale una persona. El plan queda en revisión.
+# Sin ejecutar todavía (no hay dispositivo).
+appId: com.jerreramarcia.viajes
+---
+# Preparación (no cuenta): entrar. El inicio de sesión deja en Perfil al tocar la pestaña.
+- runFlow: comun/entrar.yaml
+- runFlow: comun/ir-a-perfil.yaml
+# Perfil y paso 1: el viaje ya viene elegido
+- tapOn: "Crear un plan"
+- assertVisible: "Elige el viaje que quieres publicar"
+- assertVisible: "${TRIP}.*"
+- tapOn: "Continuar"
+# Paso 2: el resumen y la categoría llegan puestos y los consejos son opcionales
+- assertVisible: "Convierte tu viaje en un plan"
+- scrollUntilVisible:
+    element: "3 paradas en .*: .*"
+- scrollUntilVisible:
+    element: "A pie"
+- assertVisible:
+    text: "A pie"
+    selected: true
+- tapOn: "Continuar"
+# Paso 3: hora y precio vienen del viaje; las fotos, parada a parada
+- assertVisible: "Revisa tus paradas"
+- tapOn:
+    text: "Fotos y vídeo de .*"
+    index: 0
+# Parada 1: sin personas
+- tapOn: "Elegir todas"
+- tapOn: "Siguiente parada"
+- tapOn: "No sale nadie"
+# Parada 2: en una foto sale alguien; se difumina (la opción que viene marcada)
+- tapOn: "Elegir todas"
+- tapOn: "Siguiente parada"
+- assertVisible: "¿Sale alguien en estas fotos?"
+- tapOn: "Foto 1: sale alguien"
+- tapOn: "Continuar con 1 marcada"
+- tapOn: "Difuminar"
+- tapOn:
+    id: "blur-area" # pintar: un toque en el centro de la foto
+- tapOn: "Guardar"
+# Parada 3: sin personas
+- assertVisible: "Paso 3 de 4 · Día 1 · Parada 3 de 3"
+- tapOn: "Elegir todas"
+- tapOn: "Listo"
+- tapOn: "No sale nadie"
+- assertVisible: "Revisa tus paradas"
+- tapOn: "Continuar"
+# Paso 4: la casilla y enviar
+- assertVisible: "Así lo verán los viajeros"
+- scrollUntilVisible:
+    element: "Confirmo que he estado.*"
+- tapOn: "Confirmo que he estado.*"
+- tapOn: "Enviar a revisión"
+- assertVisible: "Plan enviado a revisión"

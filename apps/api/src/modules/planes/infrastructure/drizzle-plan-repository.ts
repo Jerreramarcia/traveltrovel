@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import type { PlanRepository } from "../application/plan-repository.js";
+import type { PlanRepository, UseClaim, UseResponse } from "../application/plan-repository.js";
 import type { PlanReview, ReviewDecision, ReviewReason } from "../domain/review.js";
 import type { Draft, DraftDay, DraftDetails, DraftSelection } from "../domain/draft.js";
 import type {
@@ -26,6 +26,7 @@ import {
   planVersions,
   plans,
   reviewers,
+  useRequests,
 } from "./schema.js";
 
 type Db = PostgresJsDatabase | Parameters<Parameters<PostgresJsDatabase["transaction"]>[0]>[0];
@@ -64,7 +65,10 @@ const toStop = (row: StopRow): PlanStop => ({
   isHiddenGem: row.isHiddenGem,
   whatToDo: row.whatToDo,
   tip: row.tip,
-  travelToNext: row.travelToNext as TravelToNext | null,
+  travelToNext:
+    row.travelToNext === null
+      ? null
+      : { ...(row.travelToNext as Omit<TravelToNext, "note">), note: row.travelNote },
   sources: row.sources,
   originStopId: row.originStopId ?? row.id,
 });
@@ -106,13 +110,23 @@ const draftRow = (d: Draft) => ({
   updatedAt: d.updatedAt,
 });
 
+/** Los borradores guardados antes de la fase 6c no llevan `note` en sus tramos. */
+const draftDays = (days: DraftDay[]): DraftDay[] =>
+  days.map((day) => ({
+    ...day,
+    stops: day.stops.map((s) => ({
+      ...s,
+      travelToNext: s.travelToNext && { ...s.travelToNext, note: s.travelToNext.note ?? null },
+    })),
+  }));
+
 const toDraft = (row: DraftRow): Draft => ({
   planId: row.planId,
   version: row.version,
   step: row.step,
   peopleConfirmed: row.peopleConfirmed,
   details: row.details as DraftDetails,
-  itinerary: row.itinerary as DraftDay[],
+  itinerary: draftDays(row.itinerary as DraftDay[]),
   selection: row.selection as DraftSelection[],
   city: row.city,
   country: row.country,
@@ -141,6 +155,12 @@ export class DrizzlePlanRepository implements PlanRepository {
     const stops = itinerary.flatMap((d) =>
       d.stops.map((s, position) => ({
         ...s,
+        // La nota va en su columna; el JSON guarda solo el modo y los minutos.
+        travelToNext: s.travelToNext && {
+          mode: s.travelToNext.mode,
+          minutes: s.travelToNext.minutes,
+        },
+        travelNote: s.travelToNext?.note ?? null,
         originStopId: lineageOf(s),
         planId: v.planId,
         version: v.version,
@@ -277,6 +297,48 @@ export class DrizzlePlanRepository implements PlanRepository {
         .where(eq(plans.id, planId));
       return true;
     });
+  }
+
+  async claimUseRequest(
+    profileId: string,
+    key: string,
+    now: Date,
+    expiredBefore: Date,
+  ): Promise<UseClaim> {
+    // Una sola sentencia: de dos peticiones a la vez solo una inserta (o renueva la caducada).
+    const claimed = await this.db
+      .insert(useRequests)
+      .values({ profileId, key, createdAt: now })
+      .onConflictDoUpdate({
+        target: [useRequests.profileId, useRequests.key],
+        set: { response: null, createdAt: now },
+        setWhere: lt(useRequests.createdAt, expiredBefore),
+      })
+      .returning({ key: useRequests.key });
+    if (claimed.length > 0) return { state: "claimed" };
+    const rows = await this.db
+      .select({ response: useRequests.response })
+      .from(useRequests)
+      .where(and(eq(useRequests.profileId, profileId), eq(useRequests.key, key)));
+    const response = rows[0]?.response;
+    return response ? { state: "done", response } : { state: "pending" };
+  }
+
+  async saveUseResponse(profileId: string, key: string, response: UseResponse): Promise<void> {
+    await this.db
+      .update(useRequests)
+      .set({ response })
+      .where(and(eq(useRequests.profileId, profileId), eq(useRequests.key, key)));
+  }
+
+  async releaseUseRequest(profileId: string, key: string): Promise<void> {
+    await this.db
+      .delete(useRequests)
+      .where(and(eq(useRequests.profileId, profileId), eq(useRequests.key, key)));
+  }
+
+  async deleteUseRequests(profileId: string): Promise<void> {
+    await this.db.delete(useRequests).where(eq(useRequests.profileId, profileId));
   }
 
   async addReviewer(profileId: string): Promise<void> {

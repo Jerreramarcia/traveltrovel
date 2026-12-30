@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import { sessionStore } from "../../lib/session";
+import { ToastProvider } from "../../lib/toast";
 import { sessionFixture } from "../../lib/testing";
 import { SessionProvider } from "../identidad";
 import type { Place, Stop, Trip, TripSummary } from "./api";
@@ -78,6 +79,7 @@ export function stopFixture(overrides: Partial<Stop> = {}): Stop {
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    travelNote: null,
     sourcePlan: null,
     ...overrides,
   };
@@ -109,7 +111,9 @@ export async function renderApp(
   await sessionStore.save(sessionFixture());
   const view = await render(
     <QueryClientProvider client={client}>
-      <SessionProvider>{ui}</SessionProvider>
+      <ToastProvider>
+        <SessionProvider>{ui}</SessionProvider>
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return { ...view, client };

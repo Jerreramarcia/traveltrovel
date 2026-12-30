@@ -3,7 +3,12 @@ export type PlanVersionState = "draft" | "in_review" | "published" | "rejected";
 export type AuthorKind = "app" | "profile";
 export type PlanDurationFilter = "1" | "2" | "3" | "4+";
 
-export type TravelToNext = { mode: string; minutes: number };
+export type TravelToNext = {
+  mode: string;
+  minutes: number;
+  /** «Cómo llegar a la siguiente», escrito por el autor. */
+  note: string | null;
+};
 export type Excursion = { destination: string; mode: string; minutesOneWay: number; why: string };
 
 /** Parada de una versión. `sources` se guarda para comprobar el plan y nunca sale al público. */

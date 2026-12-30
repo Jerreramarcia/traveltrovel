@@ -11,7 +11,14 @@ import {
 import { checkTakenAt, type PhotoPlacement } from "../domain/photo.js";
 import { checkPlacementInTrip, type MediosDeps } from "./photo-use-cases.js";
 import { checkCanChange, checkCanUpload, FORMER_MEMBER, memberRole } from "./trip-members.js";
-import { assertMediaVisible, assertMemoryAccepts, assertOwnMemory } from "./memory-access.js";
+import {
+  assertMediaVisible,
+  assertMemoryAccepts,
+  assertOwnMemory,
+  isPrivateMedia,
+  privateMemories,
+} from "./memory-access.js";
+import { decodeCursor, mediaPage } from "./media-page.js";
 import { warnIfStorageHigh } from "./storage-warning.js";
 
 /** Lo que llega al subir, además de los ficheros. El id (UUID v7) lo elige la app. */
@@ -38,6 +45,7 @@ export type VideoView = PhotoPlacement & {
   /** `null`: lo subió alguien que ya no está (borró su cuenta). */
   uploadedBy: { name: string } | null;
   mine: boolean;
+  private: boolean;
   createdAt: Date;
 };
 
@@ -50,7 +58,12 @@ const tooLong = () => new DomainError("VIDEO_TOO_LONG", "El vídeo dura más de 
 const hasMetadata = () =>
   new DomainError("PHOTO_HAS_METADATA", "La portada lleva metadatos: hay que quitarlos antes", 422);
 
-export function toView(v: Video, profileId: string, names: Map<string, string>): VideoView {
+export function toView(
+  v: Video,
+  profileId: string,
+  names: Map<string, string>,
+  privateIds: ReadonlySet<string>,
+): VideoView {
   return {
     id: v.id,
     tripId: v.tripId,
@@ -64,12 +77,15 @@ export function toView(v: Video, profileId: string, names: Map<string, string>):
     height: v.height,
     uploadedBy: v.uploadedBy === null ? null : { name: names.get(v.uploadedBy) ?? FORMER_MEMBER },
     mine: v.uploadedBy === profileId,
+    private: v.memoryId !== null && privateIds.has(v.memoryId),
     createdAt: v.createdAt,
   };
 }
 
 async function viewOf(deps: MediosDeps, v: Video, profileId: string): Promise<VideoView> {
-  return toView(v, profileId, await deps.members.namesOf(v.tripId));
+  const names = await deps.members.namesOf(v.tripId);
+  const own = (await isPrivateMedia(deps, v)) ? [v.memoryId as string] : [];
+  return toView(v, profileId, names, new Set(own));
 }
 
 /** Compara lo guardado con `bytes` por trozos: no carga el vídeo entero otra vez en memoria. */
@@ -257,6 +273,46 @@ async function loadVideo(deps: MediosDeps, profileId: string, tripId: string, vi
   // Un vídeo de un recuerdo private ajeno no existe para esta persona.
   await assertMediaVisible(deps, profileId, video);
   return { role, video };
+}
+
+/**
+ * Los vídeos del viaje, como `listPhotos`. Solo los listos: una pendiente no sale en ninguna lista,
+ * tampoco a quien la está subiendo.
+ */
+export async function listVideos(
+  deps: MediosDeps,
+  profileId: string,
+  tripId: string,
+  options: { limit: number; cursor?: string },
+): Promise<{ videos: VideoView[]; nextCursor: string | null }> {
+  await memberRole(deps.members, profileId, tripId);
+  const after = options.cursor === undefined ? null : decodeCursor(options.cursor);
+  const [rows, names, memories] = await Promise.all([
+    deps.videos.listPage(tripId, { after, limit: options.limit + 1 }),
+    deps.members.namesOf(tripId),
+    privateMemories(deps, tripId, profileId),
+  ]);
+  const page = mediaPage(rows, options.limit, memories.hidden);
+  return {
+    videos: page.items.map((v) => toView(v, profileId, names, memories.private)),
+    nextCursor: page.nextCursor,
+  };
+}
+
+/** Cambia día y parada, con los permisos y las reglas de `updatePhoto`. */
+export async function updateVideo(
+  deps: MediosDeps,
+  profileId: string,
+  tripId: string,
+  videoId: string,
+  placement: PhotoPlacement,
+): Promise<VideoView> {
+  const { role, video } = await loadVideo(deps, profileId, tripId, videoId);
+  checkCanChange(role, profileId, video);
+  await checkPlacementInTrip(deps, tripId, placement);
+  const updated = await deps.videos.updatePlacement(video.id, placement);
+  if (!updated) throw notFound();
+  return viewOf(deps, updated, profileId);
 }
 
 export type VideoFile =

@@ -72,6 +72,7 @@ describe("createDraft", () => {
   it("copia el viaje: días con paradas seguidos, nivel de precio por coste y nada del grupo", async () => {
     const { deps, plans } = setupDraft();
     const draft = await createDraft(deps, ANA, TRIP);
+    expect(draft.city).toBe("Lisboa");
     expect(draft).toMatchObject({
       version: 1,
       step: 1,
@@ -89,7 +90,7 @@ describe("createDraft", () => {
     expect([a?.time, b?.time, c?.time]).toEqual(["09:00", "10:00", null]);
     // Duración dentro de 10..300 y traslado a la siguiente.
     expect([a?.durationMinutes, b?.durationMinutes, c?.durationMinutes]).toEqual([90, 10, null]);
-    expect(a?.travelToNext).toEqual({ mode: "a pie", minutes: 12 });
+    expect(a?.travelToNext).toEqual({ mode: "a pie", minutes: 12, note: null });
     expect(a?.id).not.toBe(TRIP_STOPS[0]);
     const json = JSON.stringify(draft);
     // Su autor sabe de qué parada del viaje sale cada una.
@@ -241,6 +242,21 @@ describe("el borrador es una copia", () => {
 });
 
 describe("saveDraft", () => {
+  it("conserva la nota del tramo, también al recargar desde el viaje", async () => {
+    const { deps } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    expect(created.itinerary[0]?.stops[0]?.travelToNext?.note).toBeNull();
+    const update = updateOf(created);
+    const travel = update.itinerary[0]?.stops[0]?.travelToNext;
+    if (!travel) throw new Error("sin tramo");
+    travel.note = "Tranvía 28 hasta Graça";
+    await saveDraft(deps, ANA, created.planId, update);
+    const read = await getDraft(deps, ANA, created.planId);
+    expect(read.itinerary[0]?.stops[0]?.travelToNext?.note).toBe("Tranvía 28 hasta Graça");
+    const reloaded = await reloadDraft(deps, ANA, created.planId);
+    expect(reloaded.itinerary[0]?.stops[0]?.travelToNext?.note).toBe("Tranvía 28 hasta Graça");
+  });
+
   it("guarda el paso y los textos; se ordenan y quitan paradas, no se añaden", async () => {
     const { deps } = setupDraft();
     const created = await createDraft(deps, ANA, TRIP);
@@ -450,6 +466,29 @@ describe("uploadDraftPhoto", () => {
   });
 });
 
+describe("uploadDraftPhoto con el id del cliente", () => {
+  const files = () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) });
+
+  it("guarda la foto con ese id; repetirla igual no crea otra ni borra nada, y con otra cosa es 409", async () => {
+    const { deps, media } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    const stopId = stopIdsOf(created)[0] as string;
+    const original = nextTestId();
+    media.addTrip(original);
+    const id = nextTestId();
+    const input = { id, stopId, width: 800, height: 600, blurredFrom: original, files };
+    expect(await uploadDraftPhoto(deps, ANA, created.planId, input)).toEqual({ mediaId: id });
+    // El reintento (la respuesta se perdió): la misma, sin crear otra ni tratarla como copia
+    // anterior de la misma original.
+    expect(await uploadDraftPhoto(deps, ANA, created.planId, input)).toEqual({ mediaId: id });
+    expect(media.rows.map((row) => row.id)).toEqual([id]);
+    expect(
+      await failure(uploadDraftPhoto(deps, ANA, created.planId, { ...input, width: 801 })),
+    ).toMatchObject({ status: 409, code: "ID_CONFLICT" });
+    expect(media.rows.map((row) => row.id)).toEqual([id]);
+  });
+});
+
 describe("original con copia difuminada", () => {
   const files = () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) });
 
@@ -551,11 +590,11 @@ describe("submitDraft", () => {
     const first = await failure(submitDraft(deps, ANA, created.planId, { confirmed: true }));
     expect(first).toMatchObject({ status: 422, code: "PLAN_NOT_SUBMITTABLE" });
     const missing = (first?.details as { missing: string[] }).missing;
+    expect(missing).not.toContain("tips");
     expect(missing).toEqual(
       expect.arrayContaining([
         "summary",
         "categories",
-        "tips",
         `stop:${stopIdsOf(created)[2] as string}:time`,
       ]),
     );

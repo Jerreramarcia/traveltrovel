@@ -139,6 +139,21 @@ describe("Publicar 1: elegir viaje", () => {
     serve();
     await show();
     expect(await screen.findByRole("button", { name: "Continuar" })).toBeEnabled();
+  });
+
+  it("without a trip to choose, «Continuar» says why", async () => {
+    installFakeApi({
+      "GET /v1/viajes": () => reply(200, { trips: [] }),
+      "GET /v1/mis-planes": () => reply(200, { plans: [] }),
+    });
+    await show();
+    expect(await screen.findByText("Elige un viaje")).toBeOnTheScreen();
+  });
+
+  it("offline, «Continuar» is off until the connection is back", async () => {
+    serve();
+    await show();
+    expect(await screen.findByRole("button", { name: "Continuar" })).toBeEnabled();
     await setNetwork({ online: false });
     expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
     expect(screen.getByText("Necesita conexión")).toBeOnTheScreen();
@@ -149,5 +164,29 @@ describe("Publicar 1: elegir viaje", () => {
     await show();
     await press(/¿Un viaje de hace tiempo/);
     expect(mockRouter.push).toHaveBeenCalledWith("/viajes/nuevo");
+  });
+});
+
+describe("Publicar desde un viaje", () => {
+  it("llega con ese viaje elegido", async () => {
+    serve();
+    await renderApp(<ChooseTripScreen tripId={TRIP_LISBOA} />, { signedIn: true });
+    expect(await screen.findByRole("radio", { name: /Lisboa/ })).toBeChecked();
+  });
+});
+
+describe("Publicar desde un viaje con su plan en revisión", () => {
+  it("no elige otro viaje: lo dice y lleva a ese plan", async () => {
+    serve([myPlan({ sourceTripId: TRIP_LISBOA, status: "in_review", draftStep: null })]);
+    await renderApp(<ChooseTripScreen tripId={TRIP_LISBOA} />, { signedIn: true });
+    expect(
+      await screen.findByText(
+        "El plan de «Lisboa» está en revisión: podrás cambiarlo cuando se resuelva.",
+      ),
+    ).toBeOnTheScreen();
+    for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    await press("Ver el plan");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/mis-planes/${PLAN}`);
   });
 });

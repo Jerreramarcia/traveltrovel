@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
-import { borderWidth, colors, controlHeight, radius, spacing, typography } from "./tokens";
+import { borderWidth, colors, controlHeight, opacity, radius, spacing, typography } from "./tokens";
 
 export type SegmentedTabsProps<T extends string> = {
   items: { value: T; label: string }[];
@@ -7,6 +7,9 @@ export type SegmentedTabsProps<T extends string> = {
   onChange: (value: T) => void;
   // "pills": filtro de Mis viajes (boceto 16). "days": días del Timeline (boceto 2), más altos.
   variant?: "pills" | "days";
+  // Apagadas (p. ej. sin red); `hint` dice por qué al lector de pantalla.
+  disabled?: boolean;
+  hint?: string;
 };
 
 export function SegmentedTabs<T extends string>({
@@ -14,6 +17,8 @@ export function SegmentedTabs<T extends string>({
   value,
   onChange,
   variant = "pills",
+  disabled = false,
+  hint,
 }: SegmentedTabsProps<T>) {
   const day = variant === "days";
   return (
@@ -24,11 +29,18 @@ export function SegmentedTabs<T extends string>({
           <Pressable
             key={item.value}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            accessibilityState={{ selected, disabled }}
+            {...(hint === undefined ? {} : { accessibilityHint: hint })}
+            disabled={disabled}
             onPress={() => {
               onChange(item.value);
             }}
-            style={[styles.tab, day ? styles.tabDay : styles.tabPill, selected && styles.tabActive]}
+            style={[
+              styles.tab,
+              day ? styles.tabDay : styles.tabPill,
+              selected && styles.tabActive,
+              disabled && styles.tabDisabled,
+            ]}
           >
             <NativeText style={[styles.label, selected && styles.labelActive]}>
               {item.label}
@@ -59,6 +71,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg3,
     borderRadius: radius.chip + spacing.xxs,
   },
+  tabDisabled: { opacity: opacity.disabled },
   tabActive: { backgroundColor: colors.text, borderColor: colors.text },
   label: { ...typography.label, color: colors.text },
   labelActive: { color: colors.white },

@@ -149,6 +149,38 @@ export function describeVideoRepositoryContract(
       expect((await repo.totalBytes()) - before).toBe(2_001_000_000);
     });
 
+    it("listPage da solo las listas del viaje, por takenAt (sin fecha al final) y luego id", async () => {
+      const repo = await make();
+      const tripId = nextId();
+      const late = newVideo({ tripId, takenAt: "2027-03-12T10:00" });
+      const noDate = newVideo({ tripId, takenAt: null });
+      const early = newVideo({ tripId, takenAt: "2027-03-11T10:00" });
+      const tie = newVideo({ tripId, takenAt: "2027-03-12T10:00" });
+      const pending = newVideo({ tripId, ready: false, storageKey: null });
+      for (const v of [late, noDate, early, tie, pending, newVideo()]) await repo.insert(v);
+
+      const first = await repo.listPage(tripId, { after: null, limit: 2 });
+      expect(first.map((v) => v.id)).toEqual([early.id, late.id]);
+      const next = await repo.listPage(tripId, {
+        after: { takenAt: late.takenAt, id: late.id },
+        limit: 5,
+      });
+      expect(next.map((v) => v.id)).toEqual([tie.id, noDate.id]);
+      expect(
+        await repo.listPage(tripId, { after: { takenAt: null, id: noDate.id }, limit: 5 }),
+      ).toEqual([]);
+    });
+
+    it("updatePlacement cambia día y parada; null si no existe", async () => {
+      const repo = await make();
+      const v = newVideo();
+      await repo.insert(v);
+      const moved = { ...v, dayNumber: null, stopId: null };
+      expect(await repo.updatePlacement(v.id, { dayNumber: null, stopId: null })).toEqual(moved);
+      expect(await repo.find(v.id)).toEqual(moved);
+      expect(await repo.updatePlacement(nextId(), { dayNumber: 1, stopId: null })).toBeNull();
+    });
+
     it("listUploadedBy da solo los de esa cuenta y forgetProfile los deja sin autor", async () => {
       const repo = await make();
       const profile = nextId();

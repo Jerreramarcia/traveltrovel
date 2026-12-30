@@ -1,4 +1,6 @@
+import type { PhotoPlacement } from "../domain/photo.js";
 import type { Video } from "../domain/video.js";
+import type { PhotoCursor } from "./photo-repository.js";
 
 export interface VideoRepository {
   /** Guarda el vídeo y devuelve `true`; si ya hay uno con ese id, no escribe y devuelve `false`. */
@@ -12,6 +14,13 @@ export interface VideoRepository {
     id: string,
     file: { storageKey: string; size: number; durationSeconds: number },
   ): Promise<boolean>;
+  /**
+   * Hasta `limit` vídeos listos del viaje por `takenAt` ascendente (los sin fecha al final) y luego
+   * `id`, a partir del siguiente a `after`.
+   */
+  listPage(tripId: string, options: { after: PhotoCursor | null; limit: number }): Promise<Video[]>;
+  /** Cambia día y parada; `null` si no existe. */
+  updatePlacement(id: string, placement: PhotoPlacement): Promise<Video | null>;
   /** Todos los vídeos del viaje (listos y pendientes), por `createdAt` y luego `id`. */
   listByTrip(tripId: string): Promise<Video[]>;
   /** Las pendientes del viaje creadas antes de `before`. */

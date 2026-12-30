@@ -1530,6 +1530,13 @@
               }
             ]
           },
+          "travelNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
           "sourcePlan": {
             "type": [
               "object",
@@ -1566,6 +1573,7 @@
           "estimatedCost",
           "notes",
           "travelFromPrevious",
+          "travelNote",
           "sourcePlan"
         ]
       },
@@ -4680,6 +4688,9 @@
           "mine": {
             "type": "boolean"
           },
+          "private": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4695,6 +4706,7 @@
           "height",
           "uploadedBy",
           "mine",
+          "private",
           "createdAt"
         ]
       },
@@ -4843,6 +4855,9 @@
           "mine": {
             "type": "boolean"
           },
+          "private": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4861,6 +4876,7 @@
           "height",
           "uploadedBy",
           "mine",
+          "private",
           "createdAt"
         ]
       },
@@ -4916,6 +4932,27 @@
           "width",
           "height",
           "poster"
+        ]
+      },
+      "VideoList": {
+        "type": "object",
+        "properties": {
+          "videos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Video"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "videos",
+          "nextCursor"
         ]
       },
       "Memory": {
@@ -5663,6 +5700,15 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 120
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 0,
+            "maxLength": 200,
+            "default": null
           }
         },
         "required": [
@@ -5831,6 +5877,29 @@
                     "type": "string",
                     "format": "uuid"
                   }
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "mediaId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "stopId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "mediaId",
+                      "stopId"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -5901,6 +5970,9 @@
           },
           "peopleConfirmed": {
             "type": "boolean"
+          },
+          "city": {
+            "type": "string"
           },
           "blurredCopies": {
             "type": "array",
@@ -12992,6 +13064,86 @@
             }
           }
         }
+      },
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vídeos listos por takenAt (nulos al final) y luego id, con cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/viajes/{tripId}/videos/{videoId}/video": {
@@ -13223,8 +13375,8 @@
         }
       }
     },
-    "/v1/viajes/{tripId}/videos/{videoId}/portada": {
-      "get": {
+    "/v1/viajes/{tripId}/videos/{videoId}": {
+      "patch": {
         "security": [
           {
             "bearerAuth": []
@@ -13250,14 +13402,23 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoUpdate"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "La portada. Cache-Control: private, max-age=31536000, immutable; ETag igual al id",
+            "description": "Vídeo recolocado",
             "content": {
-              "image/jpeg": {
+              "application/json": {
                 "schema": {
-                  "type": "string",
-                  "format": "binary"
+                  "$ref": "#/components/schemas/Video"
                 }
               }
             }
@@ -13282,6 +13443,16 @@
               }
             }
           },
+          "403": {
+            "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No existe o no eres miembro",
             "content": {
@@ -13293,9 +13464,7 @@
             }
           }
         }
-      }
-    },
-    "/v1/viajes/{tripId}/videos/{videoId}": {
+      },
       "delete": {
         "security": [
           {
@@ -13348,6 +13517,78 @@
           },
           "403": {
             "description": "Miembro sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no eres miembro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/viajes/{tripId}/videos/{videoId}/portada": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tripId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "videoId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La portada. Cache-Control: private, max-age=31536000, immutable; ETag igual al id",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión válida",
             "content": {
               "application/json": {
                 "schema": {
@@ -15351,6 +15592,15 @@
             "required": true,
             "name": "planId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "idempotency-key",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -15406,6 +15656,16 @@
           },
           "404": {
             "description": "No existe o no puedes verlo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ID_CONFLICT: esa clave aún se está atendiendo",
             "content": {
               "application/json": {
                 "schema": {

@@ -53,6 +53,14 @@ export function describePlanRepositoryContract(
       const day1 = first.itinerary[0];
       if (!day1) throw new Error("sin día");
       const stops = day1.stops;
+      stops[0] = {
+        ...(stops[0] as (typeof stops)[0]),
+        travelToNext: { mode: "a pie", minutes: 5, note: "Sube por la calle de los faroles." },
+      };
+      stops[2] = {
+        ...(stops[2] as (typeof stops)[0]),
+        travelToNext: { mode: "a pie", minutes: 5, note: null },
+      };
       stops[1] = { ...(stops[1] as (typeof stops)[0]), tip: null, travelToNext: null };
       await repo.insert(plan, versions);
       const read = await repo.getVersion(plan.id, 1);
@@ -60,6 +68,10 @@ export function describePlanRepositoryContract(
       expect(read?.itinerary[0]?.stops.map((s) => s.name)).toEqual(["B", "A", "C"]);
       expect(read?.itinerary[0]?.stops[1]?.tip).toBeNull();
       expect(read?.itinerary[0]?.stops[1]?.travelToNext).toBeNull();
+      expect(read?.itinerary[0]?.stops[0]?.travelToNext?.note).toBe(
+        "Sube por la calle de los faroles.",
+      );
+      expect(read?.itinerary[0]?.stops[2]?.travelToNext?.note).toBeNull();
       expect(read?.itinerary[0]?.excursion).toEqual({
         destination: "Sintra",
         mode: "tren",
@@ -306,6 +318,35 @@ export function describePlanRepositoryContract(
         expect(await repo.recordUse(plan.id, trip)).toBe(false);
         expect(await repo.recordUse(plan.id, nextTestId())).toBe(true);
         expect((await repo.findById(plan.id))?.uses).toBe(2);
+      });
+
+      it("claimUseRequest reserva la clave una vez, guarda la respuesta y la suelta", async () => {
+        const repo = await make();
+        const profile = nextTestId();
+        const key = nextTestId();
+        const now = new Date("2026-12-29T12:00:00Z");
+        const before = new Date("2026-12-28T12:00:00Z");
+        const claim = () => repo.claimUseRequest(profile, key, now, before);
+        expect(await claim()).toEqual({ state: "claimed" });
+        expect(await claim()).toEqual({ state: "pending" });
+        await repo.saveUseResponse(profile, key, { tripId: "t1" });
+        expect(await claim()).toEqual({ state: "done", response: { tripId: "t1" } });
+        // Otra cuenta, misma clave: es otra reserva.
+        expect(await repo.claimUseRequest(nextTestId(), key, now, before)).toEqual({
+          state: "claimed",
+        });
+        // Caducada (creada antes del corte), se vuelve a reservar sin la respuesta vieja.
+        const later = new Date("2026-12-31T12:00:00Z");
+        expect(
+          await repo.claimUseRequest(profile, key, later, new Date("2026-12-30T12:00:00Z")),
+        ).toEqual({ state: "claimed" });
+        expect(
+          await repo.claimUseRequest(profile, key, later, new Date("2026-12-30T12:00:00Z")),
+        ).toEqual({ state: "pending" });
+        await repo.releaseUseRequest(profile, key);
+        expect(await claim()).toEqual({ state: "claimed" });
+        await repo.deleteUseRequests(profile);
+        expect(await claim()).toEqual({ state: "claimed" });
       });
 
       it("guarda y quita perfiles revisores", async () => {

@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { Draft } from "./api";
 
 export type Problem = {
@@ -7,7 +8,7 @@ export type Problem = {
   code: string;
 };
 
-const DETAILS = ["title", "summary", "categories", "tips"];
+const DETAILS = ["title", "summary", "categories"];
 
 /** A qué paso lleva cada cosa que la API dice que falta. */
 export const problemsOf = (missing: readonly string[]): Problem[] =>
@@ -31,4 +32,18 @@ export function describeProblem(
     return { kind: "stop", name: stop?.name ?? "", field: field ?? "" };
   }
   return { kind: "field", field: code };
+}
+
+const stopField = (field: string) => field as "name" | "time" | "coordinates" | "priceLevel";
+const planField = (field: string) =>
+  field as "title" | "summary" | "categories" | "stops" | "confirmed";
+
+/** Lo que dice el servidor que falta (`summary`, `stop:<id>:time`…), en palabras. */
+export function problemText(t: TFunction, draft: Draft, code: string): string {
+  const problem = describeProblem(draft, code);
+  if (problem.kind === "day") return t("planes.publish.review.emptyDay", { day: problem.day });
+  if (problem.kind === "stop") {
+    return `${problem.name}: ${t(`planes.publish.review.stopField.${stopField(problem.field)}`)}`;
+  }
+  return t(`planes.publish.review.field.${planField(problem.field)}`);
 }

@@ -67,6 +67,8 @@ export type Stop = {
   estimatedCost: Money | null;
   notes: string | null;
   travelFromPrevious: StopTravel | null;
+  /** «Cómo llegar a la siguiente»: lo trae la parada de un plan. */
+  travelNote: string | null;
   /** De qué parada de un plan se copió, si se copió de uno. */
   sourcePlan: StopSourcePlan | null;
   createdAt: Date;

@@ -1,5 +1,8 @@
+import type { PhotoCursor } from "../application/photo-repository.js";
 import type { VideoRepository } from "../application/video-repository.js";
+import type { PhotoPlacement } from "../domain/photo.js";
 import type { Video } from "../domain/video.js";
+import { byTakenAt } from "./taken-at.js";
 
 export class InMemoryVideoRepository implements VideoRepository {
   private readonly videos = new Map<string, Video>();
@@ -23,6 +26,27 @@ export class InMemoryVideoRepository implements VideoRepository {
     if (!current || current.ready) return Promise.resolve(false);
     this.videos.set(id, { ...current, ...file, ready: true });
     return Promise.resolve(true);
+  }
+
+  listPage(tripId: string, options: { after: PhotoCursor | null; limit: number }) {
+    const { after, limit } = options;
+    return Promise.resolve(
+      [...this.videos.values()]
+        .filter(
+          (v) => v.tripId === tripId && v.ready && (after === null || byTakenAt(v, after) > 0),
+        )
+        .sort(byTakenAt)
+        .slice(0, limit)
+        .map((v) => ({ ...v })),
+    );
+  }
+
+  updatePlacement(id: string, placement: PhotoPlacement): Promise<Video | null> {
+    const current = this.videos.get(id);
+    if (!current) return Promise.resolve(null);
+    const next = { ...current, dayNumber: placement.dayNumber, stopId: placement.stopId };
+    this.videos.set(id, next);
+    return Promise.resolve({ ...next });
   }
 
   listByTrip(tripId: string): Promise<Video[]> {

@@ -1,15 +1,6 @@
 import type { PhotoCursor, PhotoRepository } from "../application/photo-repository.js";
 import type { Photo, PhotoPlacement } from "../domain/photo.js";
-
-/** Por `takenAt` ascendente con las sin fecha al final, y luego `id`. */
-const byTakenAt = (a: Pick<Photo, "takenAt" | "id">, b: Pick<Photo, "takenAt" | "id">) => {
-  if (a.takenAt !== b.takenAt) {
-    if (a.takenAt === null) return 1;
-    if (b.takenAt === null) return -1;
-    return a.takenAt.localeCompare(b.takenAt);
-  }
-  return a.id.localeCompare(b.id);
-};
+import { byTakenAt } from "./taken-at.js";
 
 export class InMemoryPhotoRepository implements PhotoRepository {
   private photos = new Map<string, Photo>();

@@ -118,7 +118,13 @@ describe("Mis planes publicados", () => {
   });
 
   it("offline with nothing saved says so instead of loading for ever", async () => {
-    installFakeApi(serveMine());
+    // Sin red la petición falla: si el falso servidor contestara, el aviso solo se vería hasta que
+    // llegase la respuesta, y con la máquina cargada el test no llegaba a verlo.
+    installFakeApi({
+      "GET /v1/mis-planes": () => {
+        throw new TypeError("Network request failed");
+      },
+    });
     await setNetwork({ online: false });
     await renderApp(<MyPlansScreen />, { signedIn: true });
     expect(await screen.findByText("Sin conexión")).toBeTruthy();

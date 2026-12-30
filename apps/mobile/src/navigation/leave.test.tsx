@@ -75,6 +75,7 @@ const routes = {
   "(tabs)/descubrir": stub("Descubrir"),
   "(tabs)/mis-viajes": stub("Mis viajes", `/viajes/${TRIP_ID}`),
   "viajes/_layout": TripsLayout,
+  "viajes/[tripId]/subidas": () => null,
   "viajes/[tripId]/index": stub("Viaje", `/viajes/${TRIP_ID}/ficha`),
   "viajes/[tripId]/ficha": stub("Ficha", `/viajes/${TRIP_ID}/salir`),
   "viajes/[tripId]/salir": LeaveRoute,

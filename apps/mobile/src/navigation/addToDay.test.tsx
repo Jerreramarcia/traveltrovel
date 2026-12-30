@@ -9,6 +9,7 @@ import { SessionContext, type SessionState } from "../features/identidad/useSess
 import { planDetailFixture, planId, stopId } from "../features/planes/testing";
 import { installFakeApi, reply, sessionFixture } from "../lib/testing";
 import { RootNavigator } from "./RootNavigator";
+import { ToastProvider } from "../lib/toast";
 
 // «Añadir a mi día» con las rutas de verdad: al volver de entrar la tarjeta de la parada abre la
 // hoja encima, y al cerrarla se sigue en la tarjeta.
@@ -28,7 +29,9 @@ function Root() {
   return (
     <QueryClientProvider client={client}>
       <SessionContext.Provider value={session}>
-        <RootNavigator />
+        <ToastProvider>
+          <RootNavigator />
+        </ToastProvider>
       </SessionContext.Provider>
     </QueryClientProvider>
   );

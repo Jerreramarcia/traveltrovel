@@ -1,4 +1,6 @@
 export { Button, type ButtonProps } from "./Button";
+export { DiscardDialog, type DiscardDialogProps } from "./DiscardDialog";
+export { Toast, type ToastProps } from "./Toast";
 export { Banner, type BannerProps } from "./Banner";
 export { CircleIconButton, type CircleIconButtonProps } from "./CircleIconButton";
 export { hitSlopTo44 } from "./hitSlop";
@@ -16,6 +18,7 @@ export {
   tabBarClearance,
   TabBarClearanceProvider,
   type TabBarProps,
+  type TabBarVariant,
   useTabBarClearance,
 } from "./TabBar";
 export { TripCard, type TripCardProps } from "./TripCard";
@@ -34,6 +37,7 @@ export {
   coverScrim,
   fonts,
   heroScrim,
+  photoHeroScrim,
   layout,
   iconSize,
   opacity,

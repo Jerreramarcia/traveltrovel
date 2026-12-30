@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAQUETA_VIDEO_ID } from "./medios";
 import openapi from "../../../../packages/contracts/openapi.json";
 import {
   fixtureProfile,
@@ -789,6 +790,29 @@ describe("maqueta", () => {
     expect((await call(fetch, "DELETE", path)).status).toBe(404);
     const after = (await (await call(fetch, "GET", `${kioto}/fotos`)).json()) as Listed;
     expect(after.photos).toHaveLength(34);
+  });
+
+  it("vídeos: lista, mover y la marca de privado", async () => {
+    const { fetch } = installMaqueta();
+    const kioto = `/v1/viajes/${TRIP_IDS.kioto}`;
+    type Listed = { videos: { id: string; stopId: string | null; private: boolean }[] };
+    const list = async () => (await (await call(fetch, "GET", `${kioto}/videos`)).json()) as Listed;
+    expect((await list()).videos).toMatchObject([{ id: MAQUETA_VIDEO_ID, private: false }]);
+    const path = `${kioto}/videos/${MAQUETA_VIDEO_ID}`;
+    const moved = await call(fetch, "PATCH", path, { dayNumber: 2, stopId: null });
+    expect(await moved.json()).toMatchObject({ dayNumber: 2, stopId: null });
+    expect((await list()).videos[0]?.stopId).toBeNull();
+    const memoryId = "f5000000-0000-4000-8000-0000000000aa";
+    await call(fetch, "POST", `${kioto}/recuerdos`, { id: memoryId, visibility: "private" });
+    const form = new FormData();
+    form.append("id", "f3000000-0000-4000-8000-0000000000ab");
+    form.append("memoryId", memoryId);
+    const created = await fetch(
+      new Request(`${BASE}${kioto}/fotos`, { method: "POST", body: form }),
+    );
+    expect(await created.json()).toMatchObject({ private: true });
+    expect((await call(fetch, "DELETE", path)).status).toBe(204);
+    expect((await list()).videos).toEqual([]);
   });
 
   it("el arranque registra la cadena centinela", () => {

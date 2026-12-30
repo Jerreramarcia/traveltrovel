@@ -20,9 +20,10 @@ export default function TripTabsLayout() {
   // Las pestañas reciben el `tripId` de aquí: ver `useTripTabId`.
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   return (
-    // La barra flota sobre el contenido: las pantallas leen cuánto hueco dejarle abajo.
+    // La barra va pegada abajo, sobre el contenido (boceto TimelineFoto): las pantallas leen cuánto
+    // hueco dejarle abajo.
     <TripTabIdProvider tripId={tripId}>
-      <TabBarClearanceProvider value={tabBarClearance(bottom)}>
+      <TabBarClearanceProvider value={tabBarClearance(bottom, "docked")}>
         <Tabs
           // «Atrás» desde cualquier pestaña sale del viaje: las pestañas no guardan historial.
           backBehavior="none"
@@ -34,6 +35,8 @@ export default function TripTabsLayout() {
               navigateToTab={navigateToTab}
               icons={icons}
               bottomInset={insets.bottom}
+              showLabels
+              variant="docked"
             />
           )}
           screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}

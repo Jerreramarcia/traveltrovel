@@ -21,6 +21,8 @@ export const colors = {
   warning: "#8A5A00",
   warningLight: "#FBEFD0",
   white: "#FFFFFF",
+  // Botón blanco sobre una foto ("Añadir" del Plan del viaje, boceto TimelineFoto).
+  whiteOnPhoto: "rgba(255,255,255,.95)",
   // Botón «Apple» de los bocetos de acceso.
   black: "#000000",
   // Fondo de la etiqueta neutra (boceto 16).

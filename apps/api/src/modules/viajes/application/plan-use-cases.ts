@@ -18,6 +18,7 @@ export type NewStopFromPlan = {
   startTime: string | null;
   durationMinutes: number | null;
   notes: string | null;
+  travelNote: string | null;
   sourcePlan: StopSourcePlan;
 };
 
@@ -38,6 +39,7 @@ const stopOf = (tripId: string, input: NewStopFromPlan, dayNumber: number, at: D
   estimatedCost: null,
   notes: input.notes,
   travelFromPrevious: null,
+  travelNote: input.travelNote,
   sourcePlan: input.sourcePlan,
   createdAt: at,
   updatedAt: at,

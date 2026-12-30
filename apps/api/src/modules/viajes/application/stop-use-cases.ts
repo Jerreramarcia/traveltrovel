@@ -108,6 +108,7 @@ export async function addStop(
         estimatedCost: input.estimatedCost ?? null,
         notes: input.notes ?? null,
         travelFromPrevious: null,
+        travelNote: null,
         sourcePlan: null,
         createdAt: at,
         updatedAt: at,

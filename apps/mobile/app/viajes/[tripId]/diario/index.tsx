@@ -1,12 +1,16 @@
 import { useLocalSearchParams } from "expo-router";
 import { DiaryScreen } from "../../../../src/features/medios";
 import { PrivateScreen } from "../../../../src/features/perfil";
+import { TripUploads } from "../../../../src/navigation/tripUploads";
 
 export default function Route() {
-  const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  // `menu` solo lo usa la maqueta, para el boceto RecuerdoMenu.
+  const { tripId, menu } = useLocalSearchParams<{ tripId: string; menu?: string }>();
   return (
     <PrivateScreen>
-      <DiaryScreen tripId={tripId} />
+      <TripUploads tripId={tripId}>
+        <DiaryScreen tripId={tripId} openMenu={menu} />
+      </TripUploads>
     </PrivateScreen>
   );
 }

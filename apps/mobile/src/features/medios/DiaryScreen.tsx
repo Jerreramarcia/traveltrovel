@@ -3,6 +3,7 @@ import {
   Button,
   colors,
   coverGradientFor,
+  DiscardDialog,
   Icon,
   iconSize,
   radius,
@@ -11,17 +12,22 @@ import {
   typography,
 } from "@app/ui";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useRefetchOnFocus } from "../../lib/refresh";
 import { QueryErrorCard } from "../../ui";
-import { NeedsNetwork, useIsOnline } from "../sinconexion";
+import { useToast } from "../../lib/toast";
+import { useIsOnline } from "../sinconexion";
 import { formatDateRange, type Trip, TripScreen, weekdayShortDate, WithTrip } from "../viajes";
 import { MediaCarousel } from "./MediaCarousel";
-import { type DiaryEntry, useDiary } from "./memories";
+import { type DiaryEntry, type Memory, useDeleteMemory, useDiary } from "./memories";
+import { MemoryMenu } from "./MemoryMenu";
+import { removeUpload } from "./queue/uploadQueue";
+import { useUploadsProfileId } from "./queue/useUploads";
 import { canUploadPhotos } from "./roles";
 import { photoItem, useByline, useMediaHeaders, useMediaViewer, videoItem } from "./tripMedia";
+import { photoMedia, type TripMedia, videoMedia } from "./useTripMedia";
 import { VideoPlayer } from "./VideoPlayer";
 
 // Medidas del boceto DiarioViaje: la foto de cada recuerdo y el círculo de su autor.
@@ -31,9 +37,17 @@ const ALL = "all";
 
 /**
  * «Diario del viaje» (boceto DiarioViaje): las fotos y vídeos del grupo puestos en su parada y por
- * días, con quién los puso, a qué hora y su nota. «Añadir recuerdo» sale para quien puede subir.
+ * días, con quién los puso, a qué hora y su nota. «Añadir recuerdo» sale para quien puede subir
+ * (también sin red: se queda en la cola). Cada recuerdo propio se edita o se borra desde su menú.
  */
-export function DiaryScreen({ tripId }: { tripId: string }) {
+export function DiaryScreen({
+  tripId,
+  openMenu,
+}: {
+  tripId: string;
+  /** Solo maqueta: el recuerdo cuyo menú sale ya abierto (boceto RecuerdoMenu). */
+  openMenu?: string | undefined;
+}) {
   const diary = useDiary(tripId);
   // Se leen aquí y no dentro de `WithTrip`: react-query solo avisa de lo que se ha leído al pintar.
   const { data: entries, isError, isFetchNextPageError, fetchNextPage, refetch } = diary;
@@ -43,7 +57,9 @@ export function DiaryScreen({ tripId }: { tripId: string }) {
   useRefetchOnFocus(() => refetch({ cancelRefetch: false }));
   return (
     <WithTrip tripId={tripId} refreshable alsoRefresh={[refetch]}>
-      {(trip) => <Diary trip={trip} entries={entries} failed={isError} onRetry={retry} />}
+      {(trip) => (
+        <Diary trip={trip} entries={entries} failed={isError} onRetry={retry} openMenu={openMenu} />
+      )}
     </WithTrip>
   );
 }
@@ -53,17 +69,39 @@ function Diary({
   entries,
   failed,
   onRetry,
+  openMenu,
 }: {
   trip: Trip;
   entries: DiaryEntry[] | undefined;
   failed: boolean;
   onRetry: () => void;
+  openMenu: string | undefined;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
   const online = useIsOnline();
   const [filter, setFilter] = useState(ALL);
   const viewer = useMediaViewer(trip.id);
+  const toast = useToast();
+  const profileId = useUploadsProfileId();
+  const deleteMemory = useDeleteMemory(trip.id);
+  const [deleting, setDeleting] = useState<Memory | null>(null);
+  const busy = useRef(false);
+
+  const confirmDelete = async () => {
+    const memory = deleting;
+    setDeleting(null);
+    if (memory === null || busy.current) return;
+    busy.current = true;
+    try {
+      const gone = await deleteMemory(memory.id);
+      // Lo que aún estuviera subiéndose de ese recuerdo ya no tiene dónde ir.
+      if (gone && profileId !== null) await removeUpload(profileId, memory.id);
+      if (!gone) toast.show({ message: t("medios.memoryMenu.deleteError") });
+    } finally {
+      busy.current = false;
+    }
+  };
 
   const shown = (entries ?? []).filter(
     (entry) => filter === ALL || entry.dayNumber === Number(filter),
@@ -99,13 +137,10 @@ function Diary({
                 <View style={styles.footer}>
                   <Button
                     label={t("medios.diary.add")}
-                    disabled={!online}
-                    {...(online ? {} : { hint: t("sinconexion.needsNetwork") })}
                     onPress={() => {
                       router.push(`/viajes/${trip.id}/diario/nuevo`);
                     }}
                   />
-                  <NeedsNetwork />
                 </View>
               ),
             }
@@ -125,40 +160,80 @@ function Diary({
             onChange={setFilter}
           />
         </ScrollView>
-        {failed ? <QueryErrorCard message={t("medios.diary.error")} onRetry={onRetry} /> : null}
+        {/* Con algo ya en pantalla es un aviso de que puede estar viejo (sin red ya lo dice el
+            de arriba); sin nada, que no se pudo cargar. */}
+        {failed && (entries === undefined || online) ? (
+          <QueryErrorCard
+            message={t(entries === undefined ? "medios.diary.error" : "medios.diary.stale")}
+            onRetry={onRetry}
+          />
+        ) : null}
         {entries !== undefined && shown.length === 0 ? (
           <NativeText style={styles.empty}>{t("medios.diary.empty")}</NativeText>
         ) : null}
         {groups.map((group) => (
           <View key={String(group.dayNumber)} style={styles.group}>
-            <NativeText accessibilityRole="header" style={styles.dayTitle}>
+            <NativeText
+              accessibilityRole="header"
+              style={[styles.dayTitle, group.dayNumber === null && styles.noDay]}
+            >
               {title(group.dayNumber)}
             </NativeText>
             {group.entries.map(({ entry, time }) => (
               <Entry
-                key={entry.memory?.id ?? mediaId(entry.media[0]) ?? entry.at}
+                key={entry.memory?.id ?? mediaOf(entry)[0]?.id ?? entry.at}
                 trip={trip}
                 entry={entry}
                 time={time}
                 onOpen={viewer.open}
+                menu={
+                  entry.memory?.mine === true ? (
+                    <MemoryMenu
+                      memory={entry.memory}
+                      initiallyOpen={entry.memory.id === openMenu}
+                      onEdit={(memory) => {
+                        router.push(`/viajes/${trip.id}/diario/${memory.id}`);
+                      }}
+                      onDelete={setDeleting}
+                    />
+                  ) : null
+                }
               />
             ))}
           </View>
         ))}
       </TripScreen>
       {viewer.element}
+      <DiscardDialog
+        visible={deleting !== null}
+        title={t("medios.memoryMenu.deleteTitle")}
+        message={t(
+          deleting?.visibility === "private"
+            ? "medios.memoryMenu.deleteBodyPrivate"
+            : "medios.memoryMenu.deleteBody",
+        )}
+        keepLabel={t("medios.memoryMenu.cancel")}
+        discardLabel={t("medios.memoryMenu.confirm")}
+        onKeep={() => {
+          setDeleting(null);
+        }}
+        onDiscard={() => {
+          void confirmDelete();
+        }}
+      />
     </>
   );
 }
 
-const mediaId = (media: DiaryEntry["media"][number] | undefined) =>
-  media === undefined ? undefined : media.kind === "photo" ? media.photo.id : media.video.id;
+/** Los medios de una entrada con la forma común de la colección del viaje. */
+const mediaOf = (entry: DiaryEntry): TripMedia[] =>
+  entry.media.map((media) =>
+    media.kind === "photo" ? photoMedia(media.photo) : videoMedia(media.video),
+  );
 
 /** `16:02`: la hora de la cámara del primer medio o, sin ella, la de la subida en el destino. */
 function timeOf(entry: DiaryEntry, timeZone: string): string {
-  const first = entry.media[0];
-  const takenAt =
-    first === undefined ? null : first.kind === "photo" ? first.photo.takenAt : first.video.takenAt;
+  const takenAt = mediaOf(entry)[0]?.takenAt ?? null;
   return takenAt === null ? nowInZone(timeZone, new Date(entry.at)).time : takenAt.slice(11, 16);
 }
 
@@ -167,18 +242,18 @@ function Entry({
   entry,
   time,
   onOpen,
+  menu,
 }: {
   trip: Trip;
   entry: DiaryEntry;
   time: string;
   onOpen: ReturnType<typeof useMediaViewer>["open"];
+  menu: ReactNode;
 }) {
   const { t } = useTranslation();
   const headers = useMediaHeaders();
   const byline = useByline();
-  const mine =
-    entry.memory?.mine ??
-    entry.media.some((media) => (media.kind === "photo" ? media.photo.mine : media.video.mine));
+  const mine = entry.memory?.mine ?? mediaOf(entry).some((media) => media.mine);
   const name = entry.author?.name ?? null;
   const author = mine ? t("medios.diary.you") : (name ?? t("medios.diary.gone"));
   const stop = trip.days
@@ -220,6 +295,7 @@ function Entry({
         {entry.memory?.visibility === "private" ? (
           <NativeText style={styles.private}>{t("medios.diary.private")}</NativeText>
         ) : null}
+        {menu}
       </View>
       {note === null ? null : <NativeText style={styles.note}>{note}</NativeText>}
       {photos.length === 0 ? null : (
@@ -258,6 +334,7 @@ const styles = StyleSheet.create({
   footer: { gap: spacing.xs2 },
   group: { gap: spacing.sm2 },
   dayTitle: { ...typography.optionTitle, color: colors.text },
+  noDay: { color: colors.warning },
   empty: { ...typography.secondary, color: colors.textBody },
   card: { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing.md },
   head: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },

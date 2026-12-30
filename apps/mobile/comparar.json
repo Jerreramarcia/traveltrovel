@@ -210,9 +210,9 @@
     "sesion": true
   },
   {
-    "id": "usar-plan",
-    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/usar",
-    "boceto": "AdaptarPlanGratis.dc.html",
+    "id": "UsarPlan",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000002/usar",
+    "boceto": "UsarPlan.dc.html",
     "sesion": true
   },
   {
@@ -288,27 +288,27 @@
     "sesion": true
   },
   {
-    "id": "timeline",
+    "id": "timeline-foto",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001",
-    "boceto": "Timeline.dc.html",
-    "sesion": true
-  },
-  {
-    "id": "timeline-dia-2",
-    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/dia/2",
-    "boceto": "TimelineDia2.dc.html",
-    "sesion": true
-  },
-  {
-    "id": "timeline-dia-3",
-    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/dia/3",
-    "boceto": "TimelineDia3.dc.html",
+    "boceto": "TimelineFoto.dc.html",
     "sesion": true
   },
   {
     "id": "parada",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/parada/c1000000-0000-4000-8000-000000000002",
     "boceto": "Main.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "ParadaFotos",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/parada/c1000000-0000-4000-8000-000000000001",
+    "boceto": "ParadaFotos.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "ParadaFotosB",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/parada/c1000000-0000-4000-8000-000000000002",
+    "boceto": "ParadaFotosB.dc.html",
     "sesion": true
   },
   {
@@ -492,15 +492,45 @@
     "sesion": true
   },
   {
-    "id": "fotos",
+    "id": "FotosViaje",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos",
-    "boceto": "Fotos.dc.html",
+    "boceto": "FotosViaje.dc.html",
     "sesion": true
   },
   {
-    "id": "elegir-fotos",
+    "id": "FotosDia",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/dia/2?seleccionar=1",
+    "boceto": "FotosDia.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "VisorAcciones",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/f3000000-0000-4000-8000-000000000003",
+    "boceto": "VisorAcciones.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "VisorAccionesB",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/f3000000-0000-4000-8000-000000000003?mover=1",
+    "boceto": "VisorAccionesB.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "ColaSubidas",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/subidas",
+    "boceto": "ColaSubidas.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "HojaAnadir",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/anadir",
+    "boceto": "HojaAnadir.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "ElegirFotos2",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/fotos/elegir",
-    "boceto": "ElegirFotos.dc.html",
+    "boceto": "ElegirFotos2.dc.html",
     "sesion": true
   },
   {
@@ -538,6 +568,12 @@
     "ruta": "/necesitas-cuenta?planId=f6a00000-0000-4000-8000-000000000001&accion=guardar",
     "boceto": "NecesitasCuentaGratis.dc.html",
     "sesion": false
+  },
+  {
+    "id": "PlanUsar",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001",
+    "boceto": "PlanUsar.dc.html",
+    "sesion": true
   },
   {
     "id": "plan-gratis",
@@ -588,27 +624,27 @@
     "sesion": true
   },
   {
-    "id": "publicar-3",
-    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/paradas",
-    "boceto": "Publicar3.dc.html",
+    "id": "PublicarFalta",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000002/paradas",
+    "boceto": "PublicarFalta.dc.html",
     "sesion": true
   },
   {
-    "id": "album-parada-creador",
-    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/parada/f6e00000-0003-4000-8000-000000000001",
-    "boceto": "EditarMediaParada.dc.html",
+    "id": "PublicarParada",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/fotos/f6e00000-0003-4000-8000-000000000001",
+    "boceto": "PublicarParada.dc.html",
     "sesion": true
   },
   {
-    "id": "elegir-fotos-publicar",
-    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/elegir/f6e00000-0003-4000-8000-000000000001",
-    "boceto": "ElegirFotosPublicar.dc.html",
+    "id": "PreguntaPersonas",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/fotos/f6e00000-0003-4000-8000-000000000001?pregunta=1",
+    "boceto": "PreguntaPersonas.dc.html",
     "sesion": true
   },
   {
-    "id": "foto-con-personas",
-    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/personas/f3000000-0000-4000-8000-000000000001?parada=f6e00000-0003-4000-8000-000000000001",
-    "boceto": "FotoConPersonas.dc.html",
+    "id": "PreguntaPersonasB",
+    "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/fotos/f6e00000-0003-4000-8000-000000000001?pregunta=2",
+    "boceto": "PreguntaPersonasB.dc.html",
     "sesion": true
   },
   {
@@ -618,9 +654,9 @@
     "sesion": true
   },
   {
-    "id": "publicar-4",
+    "id": "Publicar4Previa",
     "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/revisar",
-    "boceto": "Publicar4.dc.html",
+    "boceto": "Publicar4Previa.dc.html",
     "sesion": true
   },
   {
@@ -642,9 +678,9 @@
     "sesion": true
   },
   {
-    "id": "corregir-plan",
+    "id": "CorregirUnico",
     "ruta": "/mis-planes/f6e00000-0000-4000-8000-000000000002/corregir",
-    "boceto": "CorregirPlan.dc.html",
+    "boceto": "CorregirUnico.dc.html",
     "sesion": true
   },
   {
@@ -660,21 +696,21 @@
     "sesion": true
   },
   {
-    "id": "timeline-con-fotos",
-    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001?vista=fotos",
-    "boceto": "TimelineFotos.dc.html",
-    "sesion": true
-  },
-  {
     "id": "diario-viaje",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario",
     "boceto": "DiarioViaje.dc.html",
     "sesion": true
   },
   {
-    "id": "anadir-recuerdo",
+    "id": "RecuerdoMenu",
+    "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario?menu=f5000000-0000-4000-8000-000000000001",
+    "boceto": "RecuerdoMenu.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "RecuerdoMenuB",
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario/nuevo",
-    "boceto": "AnadirRecuerdo.dc.html",
+    "boceto": "RecuerdoMenuB.dc.html",
     "sesion": true
   }
 ]

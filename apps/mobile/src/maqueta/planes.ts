@@ -138,7 +138,11 @@ function toPlan(source: Source, index: number, uses: number) {
         travelToNext:
           stop.trasladoSiguiente === undefined
             ? null
-            : { mode: stop.trasladoSiguiente.modo, minutes: stop.trasladoSiguiente.minutos },
+            : {
+                mode: stop.trasladoSiguiente.modo,
+                minutes: stop.trasladoSiguiente.minutos,
+                note: null as string | null,
+              },
       })),
     })),
     media: [] as MaquetaMedia[],

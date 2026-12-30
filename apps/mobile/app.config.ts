@@ -62,6 +62,16 @@ const config: ExpoConfig = {
         microphonePermission: false,
       },
     ],
+    // Guardar en el carrete: solo se escribe, la galería no se lee (para elegir ya está el selector,
+    // y el texto de leer las fotos lo pone `expo-image-picker`).
+    [
+      "expo-media-library",
+      {
+        savePhotosPermission:
+          "TravelTrovel guarda en tu galería las fotos que haces y las que eliges guardar.",
+        granularPermissions: [],
+      },
+    ],
     [
       "expo-splash-screen",
       {

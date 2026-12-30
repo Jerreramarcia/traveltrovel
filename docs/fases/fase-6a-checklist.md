@@ -103,7 +103,7 @@ Con el túnel de Expo y una cuenta de prueba. Los criterios 6 y 15 necesitan dos
 
 ## Pendiente / revisar
 
-Puntos menores aplazados durante la ejecución.
+Puntos menores aplazados durante la ejecución. Las marcas «Resuelto (6c)» y «→ 6c, tarea N» son de la fase 6c (ver `fase-6c-checklist.md`).
 
 **Privacidad y datos**
 
@@ -116,12 +116,12 @@ Puntos menores aplazados durante la ejecución.
 
 **Planes y revisión**
 
-- Usar un plan no es idempotente en la API (haría falta `Idempotency-Key`); en la app el botón se bloquea mientras envía.
-- El borrador no tiene revisión entre dos dispositivos. Los guardados en cola no se ven y un fallo al salir se ignora.
+- Usar un plan no es idempotente en la API (haría falta `Idempotency-Key`); en la app el botón se bloquea mientras envía. **Resuelto (6c, tarea 1).**
+- El borrador no tiene revisión entre dos dispositivos. Los guardados en cola no se ven y un fallo al salir se ignora (→ 6c, tarea 12).
 - Descartar una versión nueva ya creada no está resuelto. Versiones sustituidas siguen marcadas como publicadas.
 - Un plan cuyo borrado falla al borrar la cuenta se queda publicado, sin reintento, y el aviso no lleva su identificador.
-- Las fotos rechazadas no dicen su parada. Volver a difuminar en una versión nueva obliga a resubir; el país del plan queda vacío.
-- Reintentar la subida de una foto del borrador la duplica. Recargar desde el viaje reinicia títulos de día y excursiones.
+- Las fotos rechazadas no dicen su parada (**resuelto, 6c, tarea 1**). Volver a difuminar en una versión nueva obliga a resubir; el país del plan queda vacío. Lo demás de la pantalla de corregir → 6c, tarea 15.
+- Reintentar la subida de una foto del borrador la duplica (→ 6c, tareas 4 y 13). Recargar desde el viaje reinicia títulos de día y excursiones.
 - Cursor manipulado vuelve a la primera página; consultas repetidas por tarjeta en las listas de planes y en las listas guardadas.
 - El centro de un plan es un promedio simple (falla en el antimeridiano); un viaje archivado no sale para usar el plan pero la API lo acepta.
 - El límite de lectura por IP se aplica también con sesión.
@@ -129,11 +129,11 @@ Puntos menores aplazados durante la ejecución.
 
 **App**
 
-- Borrar un recuerdo tras salir de la pantalla no captura el error; «Cambiar» y «Hacer foto» no se bloquean mientras se busca la ubicación.
-- El diario muestra el error encima de lo ya guardado. Las fotos hechas con la cámara no van a la galería. Falta el texto del permiso de ubicación para las builds propias.
-- Si «Añadir a un viaje» pierde el foco tras enviar bien, el botón puede quedarse deshabilitado.
+- Borrar un recuerdo tras salir de la pantalla no captura el error (**resuelto, 6c, tarea 1**); «Cambiar» y «Hacer foto» no se bloquean mientras se busca la ubicación (**ya se bloqueaban; 6c añade el test**).
+- El diario muestra el error encima de lo ya guardado (**resuelto, 6c, tarea 1**). Las fotos hechas con la cámara no van a la galería (→ 6c, tarea 7). Falta el texto del permiso de ubicación para las builds propias.
+- Si «Añadir a un viaje» pierde el foco tras enviar bien, el botón puede quedarse deshabilitado. **Resuelto (6c, tarea 1).**
 - La lista de miniaturas guardadas no se actualiza sola; una ficha quitada de guardados se conserva en memoria hasta cambiar de cuenta.
-- «Mover a otro día» sigue activo sin red. La reanudación tras un 429 no comprueba que la cuenta siga activa. La purga de cuentas antiguas no borra una que solo tiene caché.
+- «Mover a otro día» sigue activo sin red (**resuelto, 6c, tarea 1**). La reanudación tras un 429 no comprueba que la cuenta siga activa. La purga de cuentas antiguas no borra una que solo tiene caché.
 - En la maqueta, destacar no cambia la lista de partida.
 - Detalles de código y de tests: helpers repetidos en las rutas, algún test que afirma poco y tokens sueltos.
 - Siguen como estaban los demás pendientes de `docs/fases/fase-5-checklist.md`.

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import { sessionStore } from "../../lib/session";
+import { ToastProvider } from "../../lib/toast";
 import { sessionFixture } from "../../lib/testing";
 import { SessionProvider } from "../identidad";
 import type { Stop, Trip } from "../viajes";
@@ -37,6 +38,7 @@ function stop(
     estimatedCost: null,
     notes: null,
     travelFromPrevious: null,
+    travelNote: null,
     sourcePlan: null,
   };
 }
@@ -97,6 +99,7 @@ export function photoFixture(overrides: Partial<Photo> = {}): Photo {
     height: 1536,
     uploadedBy: { name: "Marta" },
     mine: false,
+    private: false,
     createdAt: "2030-10-20T10:00:00.000Z",
     ...overrides,
   };
@@ -137,6 +140,7 @@ export function videoFixture(overrides: Partial<TripVideo> = {}): TripVideo {
     height: 720,
     uploadedBy: { name: "Ana" },
     mine: false,
+    private: false,
     createdAt: "2030-10-20T10:00:00.000Z",
     ...overrides,
   };
@@ -184,13 +188,16 @@ export function entryFixture({
 }
 
 /** Pinta `ui` con la sesión guardada, `SessionProvider` y react-query (sin reintentos). */
-export async function renderApp(ui: ReactElement) {
+export async function renderApp(ui: ReactElement, seed?: (client: QueryClient) => void) {
   await sessionStore.clear();
   await sessionStore.save(sessionFixture());
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  seed?.(client);
   const view = await render(
     <QueryClientProvider client={client}>
-      <SessionProvider>{ui}</SessionProvider>
+      <ToastProvider>
+        <SessionProvider>{ui}</SessionProvider>
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return { ...view, client };

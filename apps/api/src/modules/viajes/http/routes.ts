@@ -85,6 +85,7 @@ const stopOf = (stop: Stop) => ({
   estimatedCost: stop.estimatedCost,
   notes: stop.notes,
   travelFromPrevious: stop.travelFromPrevious,
+  travelNote: stop.travelNote,
   sourcePlan: stop.sourcePlan,
 });
 

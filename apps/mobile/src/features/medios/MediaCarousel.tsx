@@ -26,7 +26,7 @@ const DOT_DIM = "rgba(255,255,255,.55)";
 export type MediaCarouselProps = {
   media: readonly MediaItem[];
   /** Se pulsó el medio `index`. */
-  onOpen: (item: MediaItem, index: number) => void;
+  onOpen?: (item: MediaItem, index: number) => void;
   /** Alto del carrusel; el ancho es el del contenedor. */
   height: number;
   /** Medio que se ve; si se pasa, el carrusel va a él al cambiar (la tira de miniaturas lo mueve). */
@@ -107,23 +107,39 @@ export function MediaCarousel({
         ref={list}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         onMomentumScrollEnd={onScrollEnd}
-        renderItem={({ item, index: position }) => (
-          <Pressable
-            accessibilityRole="imagebutton"
-            accessibilityLabel={
-              item.kind === "video" ? t("medios.media.video") : t("medios.media.photo")
-            }
-            onPress={() => {
-              onOpen(item, position);
-            }}
-            style={{ width, height }}
-          >
-            <PhotoSlot id={item.id} source={item.source} style={StyleSheet.absoluteFill} />
-            {item.kind === "video" ? (
-              <VideoChip seconds={item.durationSeconds} inset={spacing.sm2} />
-            ) : null}
-          </Pressable>
-        )}
+        renderItem={({ item, index: position }) => {
+          const label = item.kind === "video" ? t("medios.media.video") : t("medios.media.photo");
+          const content = (
+            <>
+              <PhotoSlot id={item.id} source={item.source} style={StyleSheet.absoluteFill} />
+              {item.kind === "video" ? (
+                <VideoChip seconds={item.durationSeconds} inset={spacing.sm2} />
+              ) : null}
+            </>
+          );
+          // Sin nada que abrir es una imagen, no un botón apagado.
+          return onOpen === undefined ? (
+            <View
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={label}
+              style={{ width, height }}
+            >
+              {content}
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="imagebutton"
+              accessibilityLabel={label}
+              onPress={() => {
+                onOpen(item, position);
+              }}
+              style={{ width, height }}
+            >
+              {content}
+            </Pressable>
+          );
+        }}
       />
       {badge === undefined ? null : (
         <View pointerEvents="none" style={styles.badge}>

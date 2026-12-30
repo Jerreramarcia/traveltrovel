@@ -57,6 +57,7 @@ export function DeleteAccountScreen() {
           <Button
             label={t("deleteAccount.submit")}
             disabled={!enabled}
+            disabledReason={busy ? undefined : t("deleteAccount.needConfirm")}
             onPress={() => {
               void remove();
             }}

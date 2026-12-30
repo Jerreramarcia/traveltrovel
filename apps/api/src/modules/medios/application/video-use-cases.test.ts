@@ -11,12 +11,23 @@ import {
   OTHER_STOP_ID,
   OTHER_TRIP_ID,
   setupMedios,
+  STOP_ID,
+  storePhoto,
+  photoInput,
   storeVideo,
   TRIP_ID,
   videoFiles,
   videoInput,
 } from "../testing/use-case-setup.js";
-import { createVideo, deleteVideo, getVideoFile, uploadVideoFile } from "./video-use-cases.js";
+import {
+  createVideo,
+  deleteVideo,
+  getVideoFile,
+  listVideos,
+  updateVideo,
+  uploadVideoFile,
+} from "./video-use-cases.js";
+import { listPhotos, updatePhoto } from "./photo-use-cases.js";
 
 const bytesOf = async (body: ReadableStream) =>
   new Uint8Array(await new Response(body).arrayBuffer());
@@ -450,5 +461,143 @@ describe("deleteVideo", () => {
     const { deps, tom, zed } = setupMedios();
     const { input } = await storeVideo(deps, tom);
     await expect(deleteVideo(deps, zed, TRIP_ID, input.id)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+type Setup = ReturnType<typeof setupMedios>;
+
+async function memoryOf(s: Setup, author: string, visibility: "group" | "private") {
+  const id = `0f000000-0000-4000-8000-${String(++memories).padStart(12, "0")}`;
+  await s.memories.insert({
+    id,
+    tripId: TRIP_ID,
+    authorProfileId: author,
+    note: null,
+    dayNumber: 2,
+    stopId: STOP_ID,
+    visibility,
+    createdAt: s.deps.now(),
+    updatedAt: s.deps.now(),
+  });
+  return id;
+}
+let memories = 0;
+
+describe("listVideos", () => {
+  it("devuelve los vídeos listos del viaje por fecha de toma (sin fecha al final), paginados", async () => {
+    const s = setupMedios();
+    const take = async (takenAt: string | null) =>
+      (await storeVideo(s.deps, s.tom, {}, videoInput({ takenAt }))).input.id;
+    const late = await take("2027-03-12T10:00");
+    const unknown = await take(null);
+    const early = await take("2027-03-11T10:00");
+    // Las pendientes no salen, ni a quien las sube (como en el diario y en medios-por-parada).
+    await createVideo(s.deps, s.tom, TRIP_ID, videoInput(), videoFiles().poster);
+
+    const first = await listVideos(s.deps, s.tom, TRIP_ID, { limit: 2 });
+    expect(first.videos.map((v) => v.id)).toEqual([early, late]);
+    const second = await listVideos(s.deps, s.tom, TRIP_ID, {
+      limit: 2,
+      cursor: first.nextCursor ?? "",
+    });
+    expect(second.videos.map((v) => v.id)).toEqual([unknown]);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it("omite los de un recuerdo private ajeno y marca `private` los de uno propio", async () => {
+    const s = setupMedios();
+    const secret = await memoryOf(s, s.tom, "private");
+    const shared = await memoryOf(s, s.tom, "group");
+    const hidden = await storeVideo(s.deps, s.tom, {}, videoInput({ memoryId: secret }));
+    const open = await storeVideo(s.deps, s.tom, {}, videoInput({ memoryId: shared }));
+    const loose = await storeVideo(s.deps, s.tom);
+
+    const own = await listVideos(s.deps, s.tom, TRIP_ID, { limit: 10 });
+    expect(new Map(own.videos.map((v) => [v.id, v.private]))).toEqual(
+      new Map([
+        [hidden.input.id, true],
+        [open.input.id, false],
+        [loose.input.id, false],
+      ]),
+    );
+    expect(hidden.view.private).toBe(true);
+    expect(open.view.private).toBe(false);
+    const others = await listVideos(s.deps, s.ana, TRIP_ID, { limit: 10 });
+    expect(others.videos.map((v) => v.id)).not.toContain(hidden.input.id);
+    expect(others.videos.every((v) => !v.private)).toBe(true);
+  });
+
+  it("quien no es miembro, 404; un cursor roto, 400", async () => {
+    const s = setupMedios();
+    await expect(listVideos(s.deps, s.zed, TRIP_ID, { limit: 10 })).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(
+      listVideos(s.deps, s.tom, TRIP_ID, { limit: 10, cursor: "roto" }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("listPhotos marca `private` igual", async () => {
+    const s = setupMedios();
+    const secret = await memoryOf(s, s.tom, "private");
+    const hidden = await storePhoto(s.deps, s.tom, photoInput({ memoryId: secret }));
+    const loose = await storePhoto(s.deps, s.tom);
+    expect(hidden.private).toBe(true);
+    const own = await listPhotos(s.deps, s.tom, TRIP_ID, { limit: 10 });
+    expect(new Map(own.photos.map((p) => [p.id, p.private]))).toEqual(
+      new Map([
+        [hidden.id, true],
+        [loose.id, false],
+      ]),
+    );
+    const others = await listPhotos(s.deps, s.ana, TRIP_ID, { limit: 10 });
+    expect(others.photos.map((p) => [p.id, p.private])).toEqual([[loose.id, false]]);
+  });
+});
+
+describe("updateVideo", () => {
+  const nowhere = { dayNumber: null, stopId: null };
+
+  it("lo mueve quien lo subió y también el organizador", async () => {
+    const s = setupMedios();
+    const { input } = await storeVideo(s.deps, s.tom);
+    expect(await updateVideo(s.deps, s.tom, TRIP_ID, input.id, nowhere)).toMatchObject(nowhere);
+    const back = { dayNumber: 2, stopId: STOP_ID };
+    expect(await updateVideo(s.deps, s.ana, TRIP_ID, input.id, back)).toMatchObject(back);
+    expect(await s.videos.find(input.id)).toMatchObject(back);
+  });
+
+  it("otra persona del viaje, 403; quien no es miembro, 404", async () => {
+    const s = setupMedios();
+    const { input } = await storeVideo(s.deps, s.ana);
+    await expect(updateVideo(s.deps, s.tom, TRIP_ID, input.id, nowhere)).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(updateVideo(s.deps, s.zed, TRIP_ID, input.id, nowhere)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it("una colocación que no es del viaje falla igual que en las fotos", async () => {
+    const s = setupMedios();
+    const { input } = await storeVideo(s.deps, s.tom);
+    const bad = { dayNumber: 99, stopId: null };
+    const photo = await storePhoto(s.deps, s.tom);
+    const expected = await updatePhoto(s.deps, s.tom, TRIP_ID, photo.id, bad).catch(
+      (e: unknown) => e as { status: number; code: string },
+    );
+    await expect(updateVideo(s.deps, s.tom, TRIP_ID, input.id, bad)).rejects.toMatchObject({
+      status: (expected as { status: number }).status,
+      code: (expected as { code: string }).code,
+    });
+  });
+
+  it("el de un recuerdo private ajeno no existe, ni para el organizador", async () => {
+    const s = setupMedios();
+    const secret = await memoryOf(s, s.tom, "private");
+    const { input } = await storeVideo(s.deps, s.tom, {}, videoInput({ memoryId: secret }));
+    await expect(updateVideo(s.deps, s.ana, TRIP_ID, input.id, nowhere)).rejects.toMatchObject({
+      status: 404,
+    });
   });
 });

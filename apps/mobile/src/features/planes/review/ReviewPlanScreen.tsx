@@ -206,6 +206,11 @@ function Review({ plan }: { plan: ReviewPlan }) {
                   {stop.tip === null ? null : (
                     <NativeText style={styles.stopTip}>{stop.tip}</NativeText>
                   )}
+                  {stop.travelToNext?.note ? (
+                    <NativeText style={styles.stopText}>
+                      {t("planes.review.travelNote", { note: stop.travelToNext.note })}
+                    </NativeText>
+                  ) : null}
                   <View style={styles.tiles}>
                     {media
                       .filter((item) => item.stop?.id === stop.id)

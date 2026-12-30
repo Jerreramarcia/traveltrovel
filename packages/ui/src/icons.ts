@@ -51,6 +51,10 @@ export const icons = {
   // Vuelo y alojamiento de la Cartera (boceto 7).
   plane: [{ type: "path", d: "M3 13l18-8-7 15-2-6z" }],
   bed: [{ type: "path", d: "M3 18V8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-8v5" }],
+  info: [
+    { type: "circle", cx: 12, cy: 12, r: 9 },
+    { type: "path", d: "M12 11v6M12 7.5v.5" },
+  ],
   "alert-triangle": [
     { type: "path", d: "M12 4l9 16H3z" },
     { type: "path", d: "M12 10v4M12 17.5v.01" },
@@ -173,7 +177,27 @@ export const icons = {
     { type: "circle", cx: 9, cy: 10, r: 1.8 },
     { type: "path", d: "M4 18l5-5 4 4 3-3 4 4" },
   ],
+  // «Diario» sobre la foto del Plan del viaje (boceto TimelineFoto): un cuaderno con dos líneas.
+  notebook: [
+    { type: "path", d: "M5 4h13v16H6a1 1 0 0 1-1-1z" },
+    { type: "path", d: "M9 9h5M9 13h5" },
+  ],
   close: [{ type: "path", d: "M6 6l12 12M18 6L6 18" }],
+  // Los tres puntos del menú de un recuerdo (boceto RecuerdoMenu).
+  more: [
+    { type: "circle", cx: 5, cy: 12, r: 1 },
+    { type: "circle", cx: 12, cy: 12, r: 1 },
+    { type: "circle", cx: 19, cy: 12, r: 1 },
+  ],
+  // «Ampliar» del visor y «Mover» de las fotos y vídeos (bocetos VisorAcciones y FotosDia).
+  "zoom-in": [
+    { type: "circle", cx: 11, cy: 11, r: 6.5 },
+    { type: "path", d: "M16 16l4.5 4.5M11 8.5v5M8.5 11h5" },
+  ],
+  "folder-move": [
+    { type: "path", d: "M3 7h6l2 2h10v10H3z" },
+    { type: "path", d: "M9 14h6M13 11.5l2.5 2.5-2.5 2.5" },
+  ],
   // Triángulo de reproducir (vídeos de los planes); se pinta relleno con `fill`.
   play: [{ type: "path", d: "M8 5l11 7-11 7z" }],
   // «Sin conexión» de Sin resultados (boceto): una nube tachada.

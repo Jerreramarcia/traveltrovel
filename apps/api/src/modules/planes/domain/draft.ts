@@ -13,7 +13,6 @@ export const MAX_VIDEOS_PER_STOP = 1;
 /** Mínimos de enviar a revisión (los topes de texto los pone el contrato). */
 export const MIN_TITLE = 4;
 export const MIN_SUMMARY = 20;
-export const MIN_TIPS = 3;
 /** Duración que se da a una parada que llega sin ella, como el mínimo habitual de una visita. */
 export const DEFAULT_DURATION_MINUTES = 60;
 
@@ -100,7 +99,8 @@ export type TripStopInput = {
   lng: number;
   startTime: string | null;
   durationMinutes: number | null;
-  travelToNext: TravelToNext | null;
+  /** La nota no es del viaje: la escribe el autor en el plan. */
+  travelToNext: Omit<TravelToNext, "note"> | null;
   /** En euros. */
   estimatedCost: number | null;
 };
@@ -108,10 +108,13 @@ export type TripStopInput = {
 const clampDuration = (minutes: number | null): number | null =>
   minutes === null ? null : Math.min(300, Math.max(10, Math.round(minutes)));
 
-const clampTravel = (travel: TravelToNext | null): TravelToNext | null =>
+const clampTravel = (
+  travel: TripStopInput["travelToNext"],
+  note: string | null,
+): TravelToNext | null =>
   travel === null
     ? null
-    : { mode: travel.mode, minutes: Math.min(120, Math.max(1, Math.round(travel.minutes))) };
+    : { mode: travel.mode, minutes: Math.min(120, Math.max(1, Math.round(travel.minutes))), note };
 
 /**
  * Los días del plan a partir de las paradas del viaje: solo los días con paradas, seguidos desde el
@@ -151,7 +154,7 @@ export function itineraryFromTrip(
           isHiddenGem: kept?.isHiddenGem ?? false,
           whatToDo: kept?.whatToDo ?? "",
           tip: kept?.tip ?? null,
-          travelToNext: clampTravel(s.travelToNext),
+          travelToNext: clampTravel(s.travelToNext, kept?.travelToNext?.note ?? null),
           sources: kept?.sources ?? [],
           originStopId: kept?.originStopId ?? null,
         };
@@ -193,7 +196,6 @@ export function submitProblems(draft: Draft, confirmed: boolean): string[] {
   if (details.title.length < MIN_TITLE) missing.push("title");
   if (details.summary.length < MIN_SUMMARY) missing.push("summary");
   if (details.categories.length === 0) missing.push("categories");
-  if (details.tips.length < MIN_TIPS) missing.push("tips");
   const stops = stopsOf(draft.itinerary);
   if (stops.length === 0) missing.push("stops");
   for (const d of draft.itinerary)

@@ -57,3 +57,12 @@ export function exposedOriginal(
   const original = originalOf(draft, item.source.mediaId);
   return copiesOf(draft, original).length > 0 ? original : null;
 }
+
+/**
+ * De dónde sale la tesela de la foto del viaje `mediaId` cuando no hay nada elegido: su difuminada
+ * más reciente (la original no se ofrece aparte), la copia que el plan ya publicó o la del viaje.
+ */
+export const tileSourceOf = (draft: Draft, mediaId: string) => {
+  const copy = copiesOf(draft, mediaId).at(-1) ?? publishedCopyOf(draft, mediaId);
+  return copy === undefined ? sourceOf(draft, mediaId) : { kind: "plan" as const, mediaId: copy };
+};

@@ -54,4 +54,4 @@ export function lineOf(t: TFunction, plan: MyPlan): string {
 export const photoFixHref = (planId: string, stopId?: string) =>
   stopId === undefined
     ? (`/publicar/${planId}/paradas` as const)
-    : (`/publicar/${planId}/parada/${stopId}` as const);
+    : (`/publicar/${planId}/fotos/${stopId}` as const);

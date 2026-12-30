@@ -26,7 +26,7 @@ export type PlanCardProps = {
   onPress: () => void;
   /** Ancho de la ficha (solo `tile`; en una fila de dos son la mitad cada una). */
   width?: number;
-  /** `saved` (Guardados): el corazón rojo que quita el plan de guardados. */
+  /** `saved` (Guardados): el marcador relleno que quita el plan de guardados. */
   onUnsave?: () => void;
   unsaveLabel?: string;
 };
@@ -34,7 +34,7 @@ export type PlanCardProps = {
 // Altura de las portadas de los bocetos: grande de Descubrir (170) y ficha de categoría (120).
 const FEATURED_HEIGHT = 170;
 const SAVED_HEIGHT = 176;
-const HEART = 36;
+const MARK = 36;
 const TILE_HEIGHT = 120;
 const SCRIM_START = { x: 0, y: 0 } as const;
 const SCRIM_END = { x: 0, y: 1 } as const;
@@ -127,14 +127,14 @@ export function PlanCard({ plan, variant, onPress, width, onUnsave, unsaveLabel 
             accessibilityLabel={unsaveLabel ?? label}
             testID={`plan-unsave-${plan.id}`}
             onPress={onUnsave}
-            hitSlop={hitSlopTo44(HEART)}
-            style={styles.heart}
+            hitSlop={hitSlopTo44(MARK)}
+            style={styles.mark}
           >
             <Icon
-              name="heart"
+              name="bookmark"
               size={iconSize.text}
-              color={colors.danger}
-              fill={colors.danger}
+              color={colors.text}
+              fill={colors.text}
               strokeWidth={2}
             />
           </Pressable>
@@ -194,13 +194,13 @@ const styles = StyleSheet.create({
     opacity: 0.92,
     marginTop: spacing.xxs,
   },
-  heart: {
+  mark: {
     position: "absolute",
     top: spacing.sm2,
     right: spacing.sm2,
-    width: HEART,
-    height: HEART,
-    borderRadius: HEART / 2,
+    width: MARK,
+    height: MARK,
+    borderRadius: MARK / 2,
     backgroundColor: colors.white,
     alignItems: "center",
     justifyContent: "center",

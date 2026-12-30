@@ -19,31 +19,39 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../../navigation/useGoBack";
-import { AuthScreen, CheckBoxMark, FieldError } from "../../../ui";
+import { AuthScreen, FieldError, TextAction } from "../../../ui";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
 import { StateScreen } from "../../sistema";
 import { formatDateRange, isOrganizer, type TripSummary, useTrips } from "../../viajes";
 import { createPlan, type MyPlan, startNewVersion } from "./api";
-import { useMyPlans, useStoreDraft } from "./hooks";
+import { isLocked, useMyPlans, useStoreDraft } from "./hooks";
 import { StepProgress } from "./parts";
 import { stepHref } from "./steps";
 
-/** En revisión (o su versión siguiente): no hay nada que editar hasta que se resuelva. */
-const isLocked = (plan: MyPlan) =>
-  plan.draftStep === null && (plan.publishedVersion === null || plan.hasDraftVersion);
+// Lo que el plan toma del viaje: información, no casillas.
+const USED = [
+  ["media", "image"],
+  ["places", "map-pin"],
+  ["expenses", "wallet"],
+] as const;
 
 /**
  * «Publicar 1» (boceto Publicar): los viajes que organizo y tienen paradas; uno que ya dio un plan
  * se edita. El aviso de datos fiscales y las reservas de la Cartera son de otras fases.
  */
-export function ChooseTripScreen() {
+export function ChooseTripScreen({
+  tripId,
+}: {
+  /** El viaje desde el que se llega: aparece ya elegido. */
+  tripId?: string | undefined;
+}) {
   const { t } = useTranslation();
   const online = useIsOnline();
   const trips = useTrips();
   const plans = useMyPlans();
   if (trips.data !== undefined && plans.data !== undefined) {
     const eligible = trips.data.filter((trip) => isOrganizer(trip) && trip.stopCount > 0);
-    return <Choose trips={eligible} plans={plans.data} />;
+    return <Choose trips={eligible} plans={plans.data} initial={tripId} />;
   }
   const retry = {
     label: t("state.retry"),
@@ -57,14 +65,22 @@ export function ChooseTripScreen() {
   return <StateScreen kind="loading" />;
 }
 
-function Choose({ trips, plans }: { trips: TripSummary[]; plans: MyPlan[] }) {
+function Choose({
+  trips,
+  plans,
+  initial,
+}: {
+  trips: TripSummary[];
+  plans: MyPlan[];
+  initial: string | undefined;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const goBack = useGoBack("/perfil");
   const online = useIsOnline();
   const store = useStoreDraft();
   const refetchPlans = useMyPlans().refetch;
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initial ?? null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,7 +89,15 @@ function Choose({ trips, plans }: { trips: TripSummary[]; plans: MyPlan[] }) {
     const plan = planOf(trip.id);
     return plan === undefined || !isLocked(plan);
   });
-  const chosen = open.find((trip) => trip.id === picked) ?? open[0];
+  // Llegando desde un viaje no se elige otro por su cuenta.
+  const chosen =
+    open.find((trip) => trip.id === picked) ?? (initial === undefined ? open[0] : undefined);
+  const asked = trips.find((trip) => trip.id === initial);
+  const askedPlan = asked === undefined ? undefined : planOf(asked.id);
+  const inReview =
+    asked !== undefined && askedPlan !== undefined && isLocked(askedPlan) && chosen === undefined
+      ? { name: asked.name, planId: askedPlan.id }
+      : null;
   const chosenPlan = chosen === undefined ? undefined : planOf(chosen.id);
 
   const fail = () => {
@@ -124,12 +148,31 @@ function Choose({ trips, plans }: { trips: TripSummary[]; plans: MyPlan[] }) {
                 : t("planes.publish.trip.edit")
             }
             disabled={!online || sending || chosen === undefined}
+            // Sin red lo dice la línea de debajo.
+            disabledReason={
+              online && chosen === undefined ? t("planes.publish.trip.chooseOne") : undefined
+            }
             onPress={() => void go()}
           />
           <NeedsNetwork />
         </>
       }
     >
+      {inReview === null ? null : (
+        <View accessibilityLiveRegion="polite">
+          <NativeText style={styles.empty}>
+            {t("planes.publish.trip.inReview", { name: inReview.name })}
+          </NativeText>
+          <TextAction
+            block
+            size="label"
+            label={t("planes.publish.trip.seePlan")}
+            onPress={() => {
+              router.push(`/mis-planes/${inReview.planId}`);
+            }}
+          />
+        </View>
+      )}
       {trips.length === 0 ? (
         <NativeText style={styles.empty}>{t("planes.publish.trip.empty")}</NativeText>
       ) : null}
@@ -178,9 +221,9 @@ function Choose({ trips, plans }: { trips: TripSummary[]; plans: MyPlan[] }) {
         {t("planes.publish.trip.whatWeUse")}
       </NativeText>
       <View style={styles.used}>
-        {(["media", "places", "expenses"] as const).map((key) => (
+        {USED.map(([key, icon]) => (
           <View key={key} style={styles.usedRow}>
-            <CheckBoxMark checked large />
+            <Icon name={icon} size={iconSize.row} color={colors.accent} />
             <NativeText style={styles.usedText}>{t(`planes.publish.trip.used.${key}`)}</NativeText>
           </View>
         ))}
@@ -298,9 +341,7 @@ const styles = StyleSheet.create({
     minHeight: controlHeight.tall,
     paddingHorizontal: spacing.md2,
     borderRadius: radius.sm,
-    borderWidth: borderWidth.thin,
-    borderColor: colors.accent,
-    backgroundColor: colors.accentTint,
+    backgroundColor: colors.white,
   },
   usedText: { ...typography.secondary, color: colors.text },
   privacy: { ...typography.captionSmall, color: colors.textSecondary },

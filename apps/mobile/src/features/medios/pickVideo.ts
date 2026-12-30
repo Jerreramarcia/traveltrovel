@@ -48,7 +48,13 @@ export async function pickVideo(): Promise<PickedVideo | { error: "tooLarge" | "
       ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
   });
   const asset = result.canceled ? undefined : result.assets[0];
-  if (asset === undefined) return null;
+  return asset === undefined ? null : await readVideo(asset);
+}
+
+/** Duración y tamaño de un vídeo ya elegido, dentro de los topes. Lanza si no se puede leer. */
+export async function readVideo(
+  asset: ImagePicker.ImagePickerAsset,
+): Promise<PickedVideo | { error: "tooLarge" | "tooLong" }> {
   // La API admite medio segundo de margen.
   // Algunas galerías no la dicen: se lee del fichero antes que mandar 0.
   const durationSeconds =

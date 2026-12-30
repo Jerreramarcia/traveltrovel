@@ -51,6 +51,7 @@ function Confirm({ trip }: { trip: Trip }) {
           <Button
             label={t("viajes.remove.submit")}
             disabled={!acknowledged || busy}
+            disabledReason={acknowledged ? undefined : t("viajes.remove.needAck")}
             onPress={() => {
               void submit();
             }}

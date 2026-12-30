@@ -618,6 +618,21 @@ describe("vídeos", () => {
     expect(res.status).toBe(429);
   });
 
+  it("mover vídeos comparte con las fotos el límite de 30 por minuto", async () => {
+    const { ana, call, base, uploadedVideo, uploaded } = await videoSetup();
+    const video = await uploadedVideo(ana);
+    const photo = await uploaded(ana);
+    const nowhere = { dayNumber: null, stopId: null };
+    const move = (path: string) => call("PATCH", `${base}/${path}`, ana.token, nowhere);
+    for (let i = 0; i < 15; i += 1) {
+      expect((await move(`videos/${video.id}`)).status).toBe(200);
+      expect((await move(`fotos/${photo.id}`)).status).toBe(200);
+    }
+    const res = await move(`videos/${video.id}`);
+    expect(res.status).toBe(429);
+    expect(await errorCode(res)).toBe("RATE_LIMITED");
+  });
+
   describe("descarga", () => {
     it("Range bytes=0-1023: 206, Content-Range y 1024 bytes; sin Range, 200 entero; fuera, 416", async () => {
       const { ana, tom, vera, call, base, uploadedVideo, mp4 } = await videoSetup();

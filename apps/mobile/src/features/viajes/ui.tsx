@@ -38,6 +38,19 @@ export function useTripRefreshControl() {
  * Marco de las pantallas de un viaje con el aspecto de los bocetos: fila superior con el círculo
  * de volver y su etiqueta, título, contenido y barra inferior.
  */
+const TripBannerContext = createContext<ReactNode>(null);
+
+/**
+ * Aviso fijo de las pantallas del viaje que van dentro. Lo pone quien las compone (la ruta), así
+ * `viajes` no necesita saber qué dice (la cola de subidas es de `medios`).
+ */
+export const TripBannerProvider = TripBannerContext.Provider;
+
+/** El aviso fijo que puso la ruta: lo pintan las pantallas del viaje con marco propio (el Plan). */
+export function useTripBanner(): ReactNode {
+  return useContext(TripBannerContext);
+}
+
 export function TripScreen({
   back = true,
   tabs = false,
@@ -52,6 +65,8 @@ export function TripScreen({
   badgeTone?: "accent" | "danger";
   anchor?: "center" | "top";
   action?: ScreenHeaderProps["action"];
+  /** A la derecha del título. */
+  titleAccessory?: ReactNode;
   footer?: ReactNode;
   gap?: number;
   titleSize?: "title" | "largeTitle" | "headline";
@@ -65,8 +80,20 @@ export function TripScreen({
   const goBack = useGoBack("/mis-viajes");
   const refreshControl = useTripRefreshControl();
   const clearance = useTabBarClearance();
-  const { title, label, subtitle, badge, badgeTone, anchor, action, footer, gap, titleSize } =
-    frame;
+  const pinned = useContext(TripBannerContext);
+  const {
+    title,
+    label,
+    subtitle,
+    badge,
+    badgeTone,
+    anchor,
+    action,
+    titleAccessory,
+    footer,
+    gap,
+    titleSize,
+  } = frame;
   // El pie ya deja `spacing.lg` abajo: se suma lo que falta hasta librar la cápsula.
   const shownFooter =
     tabs && footer !== undefined ? (
@@ -88,11 +115,13 @@ export function TripScreen({
       {...(badgeTone === undefined ? {} : { badgeTone })}
       {...(anchor === undefined ? {} : { anchor })}
       {...(action === undefined ? {} : { action })}
+      {...(titleAccessory === undefined ? {} : { titleAccessory })}
       {...(shownFooter === undefined ? {} : { footer: shownFooter })}
       {...(gap === undefined ? {} : { gap })}
       {...(titleSize === undefined ? {} : { titleSize })}
       {...(refreshControl === undefined ? {} : { refreshControl })}
       notice={<OfflineBanner />}
+      pinned={pinned}
     >
       {children}
       {tabs && footer === undefined ? <View style={{ height: clearance - spacing.xl }} /> : null}

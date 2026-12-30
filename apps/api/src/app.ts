@@ -150,7 +150,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
         origin: deps.config.corsOrigins,
         allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
         // Las que envía apps/mobile/src/lib/api.ts.
-        allowHeaders: ["Authorization", "Content-Type", "X-Refresh-Token"],
+        allowHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-Refresh-Token"],
       }),
     );
   }
@@ -469,6 +469,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       startTime: s.startTime,
       durationMinutes: s.durationMinutes,
       notes: s.notes,
+      travelNote: s.travelNote,
       sourcePlan: { planId: s.source.planId, version: s.source.version, stopId: s.source.stopId },
     })),
   });

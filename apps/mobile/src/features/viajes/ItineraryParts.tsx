@@ -1,5 +1,5 @@
 import { formatMoney } from "@app/shared";
-import { colors, controlHeight, radius, SegmentedTabs, spacing, Text, typography } from "@app/ui";
+import { colors, controlHeight, radius, SegmentedTabs, spacing, typography } from "@app/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
@@ -11,7 +11,7 @@ import { tripPhase } from "./tripDates";
 export const initialDay = (trip: Trip) => tripPhase(trip, new Date()).day ?? 1;
 
 /**
- * Una pestaña por día del viaje. `days` son las píldoras altas del Timeline y de la lectura;
+ * Una pestaña por día del viaje. `days` son las píldoras altas;
  * `pills` las compactas del editor y de los formularios de una parada.
  */
 export function DayTabs({
@@ -19,11 +19,15 @@ export function DayTabs({
   selected,
   onSelect,
   variant = "days",
+  disabled = false,
+  hint,
 }: {
   dayCount: number;
   selected: number;
   onSelect: (day: number) => void;
   variant?: "days" | "pills";
+  disabled?: boolean;
+  hint?: string;
 }) {
   const { t } = useTranslation();
   const items = Array.from({ length: dayCount }, (_, index) => index + 1).map((day) => ({
@@ -40,37 +44,13 @@ export function DayTabs({
         items={items}
         value={String(selected)}
         variant={variant}
+        disabled={disabled}
+        {...(hint === undefined ? {} : { hint })}
         onChange={(value) => {
           onSelect(Number(value));
         }}
       />
     </ScrollView>
-  );
-}
-
-/** «Plan» (esta pantalla) y «Hoy»: solo se ofrece mientras el viaje está en curso. */
-export function PlanTodayTabs({ onToday }: { onToday: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <View accessibilityLabel={t("viajes.itinerary.tabsLabel")} style={styles.tabs}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ selected: true, disabled: true }}
-        style={[styles.tab, styles.tabSelected]}
-      >
-        <NativeText style={[styles.tabLabel, styles.tabLabelSelected]}>
-          {t("viajes.itinerary.tabPlan")}
-        </NativeText>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ selected: false }}
-        onPress={onToday}
-        style={styles.tab}
-      >
-        <NativeText style={styles.tabLabel}>{t("viajes.itinerary.tabToday")}</NativeText>
-      </Pressable>
-    </View>
   );
 }
 
@@ -147,51 +127,12 @@ export function StopRow({
   );
 }
 
-/** Las paradas de un día en orden, o el aviso de que no tiene ninguna. */
-export function StopList({
-  stops,
-  emptyText,
-  onOpen,
-}: {
-  stops: Stop[];
-  emptyText: string;
-  onOpen: (stop: Stop) => void;
-}) {
-  if (stops.length === 0) return <Text variant="secondary">{emptyText}</Text>;
-  return (
-    <View>
-      {stops.map((stop) => (
-        <StopRow
-          key={stop.id}
-          stop={stop}
-          onPress={() => {
-            onOpen(stop);
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
 // Sangría del traslado (46): la línea cae bajo el inicio de la hora, como en los bocetos.
 const TRAVEL_INDENT = 46;
 // Alto del tramo de traslado entre dos filas (26).
 const TRAVEL_HEIGHT = 26;
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: "row", gap: spacing.sm },
-  tab: {
-    minHeight: controlHeight.min,
-    justifyContent: "center",
-    paddingHorizontal: spacing.lg3,
-    borderRadius: radius.chip + spacing.xxs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
-  },
-  tabSelected: { backgroundColor: colors.text, borderColor: colors.text },
-  tabLabel: { ...typography.label, color: colors.text },
-  tabLabelSelected: { color: colors.white },
   // La fila deja su aire de abajo; el traslado lo recupera para pegarse a la fila anterior.
   block: { marginBottom: spacing.sm },
   travel: {

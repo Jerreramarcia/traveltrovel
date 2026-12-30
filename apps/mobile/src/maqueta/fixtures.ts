@@ -126,6 +126,7 @@ function buildStops(dayNumber: number, seeds: StopSeed[]): Stop[] {
         seed.cost == null ? null : { amountMinor: seed.cost, currency: "JPY" as const },
       notes: seed.notes ?? null,
       travelFromPrevious: previous === undefined ? null : travelBetween(previous.place, seed.place),
+      travelNote: null,
       sourcePlan: null,
     };
   });

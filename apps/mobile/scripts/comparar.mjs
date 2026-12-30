@@ -1,5 +1,5 @@
 // Comparador de capturas: para cada entrada de `comparar.json` captura el boceto y la pantalla de
-// la app (maqueta en http://localhost:8081) con Chrome headless y escribe
+// la app (maqueta en http://localhost:8081, o el puerto de `MAQUETA_PORT`) con Chrome headless y escribe
 // `.comparar/index.html` con cada par lado a lado, el boceto a la izquierda.
 // Uso: pnpm --filter @app/mobile comparar [id…]   (sin ids, todas las entradas)
 import { spawnSync } from "node:child_process";
@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const MOBILE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DISENOS = resolve(MOBILE, "../../disenos");
 const OUT = join(MOBILE, ".comparar");
-const APP = "http://localhost:8081";
+const APP = `http://localhost:${process.env.MAQUETA_PORT ?? "8081"}`;
 const CHROME = process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 
 function fail(message) {

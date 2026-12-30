@@ -52,6 +52,7 @@ type Draft = {
   planId: string;
   version: number;
   step: number;
+  city: string;
   details: Record<string, unknown>;
   itinerary: ReturnType<typeof draftItinerary>;
   selection: unknown[];
@@ -72,6 +73,7 @@ export function registerPublicar(deps: PublicarDeps) {
     planId,
     version: 1,
     step,
+    city: base.city,
     details: {
       title,
       summary: base.summary,
@@ -151,7 +153,7 @@ export function registerPublicar(deps: PublicarDeps) {
             { reason: "missing_prices", stopIds: unpriced.map((stop) => stop.id) },
             { reason: "photos_not_own", mediaIds: [photoId(3), photoId(7)] },
           ],
-          note: null,
+          note: "Buen plan. Faltan precios y dos fotos no parecen tuyas.",
           at: new Date().toISOString(),
         },
       },

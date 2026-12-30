@@ -27,10 +27,12 @@ export type StopContext = {
    * que el plan ya tenía (las publicadas y las difuminadas), sin candidatas del viaje ni subidas.
    */
   tripId: string | null;
+  /** El viaje, si se puede leer. */
+  trip: Trip | null;
   /** Dónde subir lo de la galería; `null` si la parada ya no está así en el viaje (o no hay viaje). */
   placement: StopPlacement | null;
   /** Fotos y vídeos ya subidos del viaje colocados en esta parada. */
-  candidates: { id: string; kind: "photo" | "video" }[];
+  candidates: { id: string; kind: "photo" | "video"; private: boolean }[];
   /** Cómo se pinta un elegido (o un candidato). */
   media: (source: Item["source"]) => MediaItem;
 };
@@ -65,13 +67,20 @@ export function WithStopMedia({
           );
         }
         const withoutTrip = () =>
-          children({ draft, tools, ...found, tripId: null, ...planOnly(planId, draft) });
+          children({
+            draft,
+            tools,
+            ...found,
+            tripId: null,
+            trip: null,
+            ...planOnly(planId, draft),
+          });
         if (tripId === null) return withoutTrip();
         return (
           <TripOrGone tripId={tripId} gone={withoutTrip}>
             {(trip) => (
               <Loaded trip={trip} planId={planId} stopId={stopId}>
-                {(extra) => children({ draft, tools, ...found, tripId, ...extra(draft) })}
+                {(extra) => children({ draft, tools, ...found, tripId, trip, ...extra(draft) })}
               </Loaded>
             )}
           </TripOrGone>
@@ -93,6 +102,43 @@ function planMedia(planId: string, draft: Draft, mediaId: string, headers: Recor
   return copy?.kind === "video"
     ? { id: mediaId, kind: "video" as const, durationSeconds: copy.durationSeconds ?? 0, source }
     : { id: mediaId, kind: "photo" as const, source };
+}
+
+/**
+ * Cómo se pinta lo elegido en un borrador, en miniatura o a tamaño de ficha: las del plan desde el
+ * plan y las del viaje desde el viaje (sin él, de estas solo queda el hueco).
+ */
+export function draftMedia(
+  planId: string,
+  draft: Draft,
+  tripId: string | null,
+  stops: StopMedia[],
+  headers: Record<string, string>,
+) {
+  const videos = new Map(stops.flatMap((one) => one.videos).map((v) => [v.id, v]));
+  return ({ kind, mediaId }: Item["source"], size: "thumb" | "full"): MediaItem => {
+    if (kind === "plan") {
+      const thumb = planMedia(planId, draft, mediaId, headers);
+      return size === "thumb" || thumb.kind === "video"
+        ? thumb
+        : { ...thumb, source: { uri: planMediaUri(planId, mediaId, "imagen"), headers } };
+    }
+    const video = videos.get(mediaId);
+    if (video !== undefined) {
+      return {
+        id: mediaId,
+        kind: "video",
+        durationSeconds: video.durationSeconds,
+        source: tripId === null ? null : { uri: videoPosterUri(tripId, mediaId), headers },
+      };
+    }
+    const variant = size === "thumb" ? "thumb" : "image";
+    return {
+      id: mediaId,
+      kind: "photo",
+      source: tripId === null ? null : { uri: photoUri(tripId, mediaId, variant), headers },
+    };
+  };
 }
 
 /** Sin el viaje: solo lo que el plan ya tiene, sin dónde subir ni candidatas. */
@@ -154,25 +200,10 @@ function Loaded({
   }
   const headers = { Authorization: `Bearer ${session?.accessToken ?? ""}` };
   const stops: StopMedia[] = query.data;
-  const videos = new Map(stops.flatMap((one) => one.videos).map((v) => [v.id, v]));
-  const mediaOf =
-    (draft: Draft) =>
-    ({ kind, mediaId }: Item["source"]): MediaItem => {
-      if (kind === "plan") return planMedia(planId, draft, mediaId, headers);
-      const video = videos.get(mediaId);
-      return video === undefined
-        ? {
-            id: mediaId,
-            kind: "photo",
-            source: { uri: photoUri(trip.id, mediaId, "thumb"), headers },
-          }
-        : {
-            id: mediaId,
-            kind: "video",
-            durationSeconds: video.durationSeconds,
-            source: { uri: videoPosterUri(trip.id, mediaId), headers },
-          };
-    };
+  const mediaOf = (draft: Draft) => {
+    const media = draftMedia(planId, draft, trip.id, stops, headers);
+    return (source: Item["source"]) => media(source, "thumb");
+  };
   return (
     <>
       {children((draft) => {
@@ -182,10 +213,14 @@ function Loaded({
           placement,
           media: mediaOf(draft),
           candidates: [
-            ...(own?.photos ?? []).map((p) => ({ id: p.id, kind: "photo" as const })),
+            ...(own?.photos ?? []).map((p) => ({
+              id: p.id,
+              kind: "photo" as const,
+              private: p.private,
+            })),
             ...(own?.videos ?? [])
               .filter((v) => v.ready)
-              .map((v) => ({ id: v.id, kind: "video" as const })),
+              .map((v) => ({ id: v.id, kind: "video" as const, private: v.private })),
           ],
         };
       })}

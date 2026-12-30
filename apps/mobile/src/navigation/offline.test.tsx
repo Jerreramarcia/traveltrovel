@@ -4,6 +4,7 @@ import { File } from "expo-file-system";
 import type { ReactElement } from "react";
 import { apiBaseUrl } from "../lib/api";
 import "../lib/i18n";
+import { ToastProvider } from "../lib/toast";
 import { installFakeApi, pullToRefresh, reply, sessionFixture } from "../lib/testing";
 import { bookingFixture, IMAGE_FILE_ID } from "../features/cartera/testing";
 import { balancesFixture, summaryFixture as expensesFixture } from "../features/gastos/testing";
@@ -31,7 +32,7 @@ import { BalancesScreen, ExpensesScreen } from "../features/gastos";
 import { prefetchOfflineTrips } from "../features/sinconexion";
 import { SavedScreen } from "../features/guardados";
 import { PlanScreen } from "../features/planes";
-import { ItineraryScreen, TodayScreen } from "../features/viajes";
+import { TimelineScreen, TodayScreen } from "../features/viajes";
 import { offlineSources } from "./offlineSources";
 import { todayOffline } from "./offlineToday";
 
@@ -126,6 +127,7 @@ function serveOnline() {
     [`GET ${base}/tipos`]: () =>
       reply(200, { currency: "EUR", date: dayFromToday(0), rates: { JPY: "0.006" } }),
     [`GET ${base}/fotos`]: () => reply(200, { photos: [PHOTO], nextCursor: null }),
+    [`GET ${base}/videos`]: () => reply(200, { videos: [], nextCursor: null }),
   });
 }
 
@@ -170,6 +172,7 @@ describe("descarga por adelantado", () => {
         `GET ${base}/saldos`,
         `GET ${base}/tipos`,
         `GET ${base}/fotos`,
+        `GET ${base}/videos`,
       ]),
     );
     for (const other of [ARCHIVED, ENDED, LATER]) {
@@ -217,7 +220,7 @@ describe("un viaje guardado, con la red cortada", () => {
   }
 
   it("Plan enseña el viaje y sus paradas con el aviso", async () => {
-    await openOffline(<ItineraryScreen tripId={TRIP_ID} />);
+    await openOffline(<TimelineScreen tripId={TRIP_ID} />);
     expect(await screen.findByText("Fushimi Inari")).toBeTruthy();
     expect(screen.getByText(BANNER)).toBeTruthy();
   });
@@ -240,7 +243,7 @@ describe("un viaje guardado, con la red cortada", () => {
   });
 
   it("sin red, deslizar para recargar no se queda girando", async () => {
-    await openOffline(<ItineraryScreen tripId={TRIP_ID} />);
+    await openOffline(<TimelineScreen tripId={TRIP_ID} />);
     expect(await screen.findByText("Fushimi Inari")).toBeTruthy();
     await pullToRefresh();
     await waitFor(() => {
@@ -342,7 +345,12 @@ describe("planes guardados", () => {
     });
     serveOffline();
     await setNetwork({ online: false });
-    await renderWithOffline(<PlanScreen planId={planId(1)} />, { session });
+    await renderWithOffline(
+      <ToastProvider>
+        <PlanScreen planId={planId(1)} onSetSaved={jest.fn()} />
+      </ToastProvider>,
+      { session },
+    );
     expect(await screen.findByText("Lisboa a pie, 1 día")).toBeTruthy();
     expect(screen.getByText("Café en Baixa")).toBeTruthy();
     expect(screen.getByText("Miradouro da Graça")).toBeTruthy();

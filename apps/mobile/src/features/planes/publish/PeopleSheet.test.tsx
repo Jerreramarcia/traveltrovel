@@ -1,0 +1,41 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import "../../../lib/i18n";
+import { PeopleSheet } from "./PeopleSheet";
+
+const photos = ["a", "b"].map((id) => ({ id, kind: "photo" as const, source: null }));
+
+describe("PeopleSheet", () => {
+  it("answers «none» for all with «No sale nadie», and only then", async () => {
+    const onDone = jest.fn();
+    await render(<PeopleSheet photos={photos} onDone={onDone} />);
+    await fireEvent(screen.getByTestId("people-modal"), "requestClose");
+    expect(onDone).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "No sale nadie" }));
+    expect(onDone).toHaveBeenCalledWith({ a: "none", b: "none" });
+  });
+
+  it("«atrás» returns to the previous question and «Difuminar caras» is proposed", async () => {
+    const onDone = jest.fn();
+    await render(<PeopleSheet photos={photos} onDone={onDone} />);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 2: sale alguien" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Continuar con 1 marcada" }));
+    expect(screen.getByRole("radio", { name: /Difuminar caras/ })).toBeChecked();
+    await fireEvent(screen.getByTestId("people-modal"), "requestClose");
+    expect(screen.getByText("¿Sale alguien en estas fotos?")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Continuar con 1 marcada" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Difuminar" }));
+    expect(onDone).toHaveBeenCalledWith({ a: "none", b: "blurred" });
+  });
+});
+
+describe("PeopleSheet · motivo", () => {
+  it("con un vídeo sin decidir, el botón apagado dice por qué", async () => {
+    await render(
+      <PeopleSheet photos={[{ id: "v", kind: "video", source: null }]} onDone={jest.fn()} />,
+    );
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Vídeo 1: sale alguien" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Continuar con 1 marcada" }));
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    expect(screen.getByText("Elige qué hacer con este vídeo")).toBeOnTheScreen();
+  });
+});

@@ -5,16 +5,29 @@ import type { MemoryRepository } from "./memory-repository.js";
 const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
 
 /**
- * Los recuerdos `private` del viaje que no son de `profileId`: sus fotos y vídeos no existen para
- * esa persona (ni en listas, ni en el álbum, ni por su URL).
+ * Los recuerdos `private` del viaje. `hidden`: los que no son de `profileId`, cuyas fotos y vídeos
+ * no existen para esa persona (ni en listas, ni en el álbum, ni por su URL). `private`: todos; lo
+ * que se ve de ellos es propio y sale marcado.
  */
-export async function hiddenMemoryIds(
+export async function privateMemories(
   deps: { memories: Pick<MemoryRepository, "listByTrip"> },
   tripId: string,
   profileId: string,
-): Promise<Set<string>> {
-  const all = await deps.memories.listByTrip(tripId);
-  return new Set(all.filter((m) => !memoryVisibleTo(m, profileId)).map((m) => m.id));
+): Promise<{ private: Set<string>; hidden: Set<string> }> {
+  const all = (await deps.memories.listByTrip(tripId)).filter((m) => m.visibility === "private");
+  return {
+    private: new Set(all.map((m) => m.id)),
+    hidden: new Set(all.filter((m) => !memoryVisibleTo(m, profileId)).map((m) => m.id)),
+  };
+}
+
+/** Si el medio es de un recuerdo `private` (para la marca de una sola foto o vídeo). */
+export async function isPrivateMedia(
+  deps: { memories: Pick<MemoryRepository, "find"> },
+  media: { memoryId: string | null },
+): Promise<boolean> {
+  if (media.memoryId === null) return false;
+  return (await deps.memories.find(media.memoryId))?.visibility === "private";
 }
 
 /** 404 si el medio es de un recuerdo `private` ajeno. Sin recuerdo (o ya borrado), se ve. */

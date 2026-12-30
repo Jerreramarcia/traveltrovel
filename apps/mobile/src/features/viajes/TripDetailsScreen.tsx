@@ -25,18 +25,22 @@ import { useReopenTrip } from "./useTrips";
 
 /**
  * Ficha del viaje: portada, fechas y destino, los viajeros y las acciones de editar, archivar y
- * eliminar. La fila del diario, la sección de viajeros y «Salir del viaje» llegan de la ruta
- * (`viajes` no conoce `medios` ni `grupo`). Lo que tu rol no permite no se enseña.
+ * eliminar. La sección de viajeros y «Salir del viaje» llegan de la ruta (`viajes` no conoce
+ * `grupo`). El diario se abre desde la cabecera del Plan. Lo que tu rol no permite no se enseña.
  */
 export function TripDetailsScreen({
   tripId,
-  diaryRow,
   travelersSection,
   leaveRow,
+  publishEntry,
+  publishInReview = false,
 }: {
   tripId: string;
-  diaryRow?: ReactNode;
   travelersSection?: ReactNode;
+  /** Abre «Publicar» con este viaje; la pone la ruta. Solo la ve quien organiza. */
+  publishEntry?: () => void;
+  /** El plan de este viaje está en revisión: la fila lo dice. */
+  publishInReview?: boolean;
   /** Va entre Archivar y Eliminar, como en el boceto 44; sola si no organizas. */
   leaveRow?: ReactNode;
 }) {
@@ -45,9 +49,10 @@ export function TripDetailsScreen({
       {(trip) => (
         <Details
           trip={trip}
-          diaryRow={diaryRow}
           travelersSection={travelersSection}
           leaveRow={leaveRow}
+          publishEntry={publishEntry}
+          publishInReview={publishInReview}
         />
       )}
     </WithTrip>
@@ -56,14 +61,16 @@ export function TripDetailsScreen({
 
 function Details({
   trip,
-  diaryRow,
   travelersSection,
   leaveRow,
+  publishEntry,
+  publishInReview,
 }: {
   trip: Trip;
-  diaryRow: ReactNode;
   travelersSection: ReactNode;
   leaveRow: ReactNode;
+  publishEntry: (() => void) | undefined;
+  publishInReview: boolean;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -117,7 +124,20 @@ function Details({
           {...(editable && online ? { chevron: true, onPress: edit } : {})}
         />
       </Group>
-      {diaryRow}
+      {publishEntry === undefined || !isOrganizer(trip) || trip.stopCount === 0 ? null : (
+        <Group>
+          <DetailRow
+            chevron
+            icon="list"
+            title={t("viajes.details.publish")}
+            body={t(
+              publishInReview ? "viajes.details.publishInReview" : "viajes.details.publishBody",
+            )}
+            disabled={!online}
+            onPress={publishEntry}
+          />
+        </Group>
+      )}
       {travelersSection}
       {isOrganizer(trip) ? (
         <Group>

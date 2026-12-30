@@ -2,6 +2,10 @@ import type { Draft } from "../domain/draft.js";
 import type { Plan, PlanSummaryRow, PlanVersion } from "../domain/plan.js";
 import type { PlanReview } from "../domain/review.js";
 
+export type UseResponse = { tripId: string };
+export type UseClaim =
+  { state: "claimed" } | { state: "pending" } | { state: "done"; response: UseResponse };
+
 export interface PlanRepository {
   /** Crea el plan con sus versiones, días y paradas, todo o nada. */
   insert(plan: Plan, versions: PlanVersion[]): Promise<void>;
@@ -42,6 +46,21 @@ export interface PlanRepository {
    * viaje ya lo había usado.
    */
   recordUse(planId: string, tripId: string): Promise<boolean>;
+  /**
+   * Reserva la `Idempotency-Key` de esa persona para «usar un plan». `claimed`: es nueva (o la
+   * anterior se creó antes de `expiredBefore`); `pending`: otra petición la está atendiendo;
+   * `done`: ya se atendió y esta es su respuesta.
+   */
+  claimUseRequest(
+    profileId: string,
+    key: string,
+    now: Date,
+    expiredBefore: Date,
+  ): Promise<UseClaim>;
+  saveUseResponse(profileId: string, key: string, response: UseResponse): Promise<void>;
+  /** Suelta una reserva que no llegó a crear nada: reintentarla vuelve a hacerlo. */
+  releaseUseRequest(profileId: string, key: string): Promise<void>;
+  deleteUseRequests(profileId: string): Promise<void>;
   addReviewer(profileId: string): Promise<void>;
   isReviewer(profileId: string): Promise<boolean>;
   deleteReviewer(profileId: string): Promise<void>;

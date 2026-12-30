@@ -104,6 +104,7 @@ export function registerPlanesDraftRoutes(app: OpenAPIHono, deps: PlanesDraftRou
           bodyMaxBytes: UPLOAD_MAX_BYTES,
         });
       const result = await uploadDraftPhoto(deps, profileId, planId, {
+        id: form.id,
         stopId: form.stopId,
         width: form.width,
         height: form.height,

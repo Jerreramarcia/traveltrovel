@@ -76,6 +76,7 @@ async function loadVisible(deps: MediosDeps, profileId: string, tripId: string) 
     photos: photos.filter((p) => visible(p.memoryId)),
     videos: videos.filter((v) => v.ready && visible(v.memoryId)),
     names,
+    privateIds: new Set(memories.filter((m) => m.visibility === "private").map((m) => m.id)),
   };
 }
 
@@ -95,12 +96,16 @@ export async function listDiary(
 ): Promise<{ entries: DiaryEntryView[]; nextCursor: string | null }> {
   await memberRole(deps.members, profileId, tripId);
   const after = options.cursor === undefined ? null : decodeCursor(options.cursor);
-  const { memories, photos, videos, names } = await loadVisible(deps, profileId, tripId);
+  const { memories, photos, videos, names, privateIds } = await loadVisible(
+    deps,
+    profileId,
+    tripId,
+  );
 
   const mediaOf = (p: Photo | Video): DiaryMediaView =>
     "thumbKey" in p
-      ? { kind: "photo", photo: toPhotoView(p, profileId, names) }
-      : { kind: "video", video: toVideoView(p, profileId, names) };
+      ? { kind: "photo", photo: toPhotoView(p, profileId, names, privateIds) }
+      : { kind: "video", video: toVideoView(p, profileId, names, privateIds) };
   const memoryIds = new Set(memories.map((m) => m.id));
   const keyed: Keyed[] = [];
   const entryOfMemory = (m: Memory): Keyed => ({
@@ -168,7 +173,7 @@ export async function mediaByStop(
   await memberRole(deps.members, profileId, tripId);
   const plan = await deps.members.planOf(tripId);
   if (!plan) throw new DomainError("NOT_FOUND", "No encontrado", 404);
-  const { photos, videos, names } = await loadVisible(deps, profileId, tripId);
+  const { photos, videos, names, privateIds } = await loadVisible(deps, profileId, tripId);
   const stops: StopMediaView[] = [];
   for (const stopId of plan.stopIds) {
     const stopPhotos = photos.filter((p) => p.stopId === stopId);
@@ -176,8 +181,8 @@ export async function mediaByStop(
     if (stopPhotos.length === 0 && stopVideos.length === 0) continue;
     stops.push({
       stopId,
-      photos: stopPhotos.map((p) => toPhotoView(p, profileId, names)),
-      videos: stopVideos.map((v) => toVideoView(v, profileId, names)),
+      photos: stopPhotos.map((p) => toPhotoView(p, profileId, names, privateIds)),
+      videos: stopVideos.map((v) => toVideoView(v, profileId, names, privateIds)),
     });
   }
   return { stops };

@@ -43,6 +43,7 @@ export async function deleteAccountPlans(
     }
   }
   await deps.plans.deleteReviewer(profileId);
+  await deps.plans.deleteUseRequests(profileId);
 }
 
 /** Mis planes con su última versión (los datos que la persona escribió; nunca ficheros ni índices). */

@@ -252,6 +252,50 @@ describe("PlanMediaStore: fotos difuminadas, lectura, servir y borrar", () => {
     expect(storage.keys().length).toBe(2);
   });
 
+  it("putBlurredPhoto con el id del cliente: repetir lo mismo devuelve lo guardado; otra cosa, 409", async () => {
+    const { deps, storage, planMedia } = setupMedios();
+    const store = createPlanMediaStore(deps);
+    const id = "01900000-0000-7000-8d00-000000000001";
+    const input = {
+      id,
+      planId: PLAN,
+      version: 2,
+      stopId: PLAN_STOP,
+      position: 0,
+      width: 1000,
+      height: 800,
+      blurredFrom: null,
+      files: files(),
+    };
+    const first = await store.putBlurredPhoto(input);
+    expect(first.id).toBe(id);
+    expect(first.storageKey).toBe(`plans/${PLAN}/2/${id}`);
+    const keys = storage.keys();
+
+    // El reintento (la respuesta se perdió): lo guardado, sin escribir ni crear nada.
+    const again = await store.putBlurredPhoto({ ...input, files: files() });
+    expect(again).toEqual(first);
+    expect(storage.keys()).toEqual(keys);
+    expect(await planMedia.listForPlan(PLAN, 2)).toHaveLength(1);
+
+    // El mismo id con otra cosa: 409, y lo guardado sigue intacto.
+    for (const other of [
+      { ...input, files: files(7) },
+      { ...input, width: 999 },
+      { ...input, stopId: null },
+      { ...input, version: 3 },
+    ]) {
+      await expect(store.putBlurredPhoto(other)).rejects.toMatchObject({
+        code: "ID_CONFLICT",
+        status: 409,
+      });
+    }
+    expect(await planMedia.find(id)).toMatchObject({ width: 1000, version: 2 });
+    const stored = await storage.get(first.storageKey);
+    const bytes = new Uint8Array(await new Response(stored?.body).arrayBuffer());
+    expect(bytes).toEqual(new Uint8Array(files().image));
+  });
+
   it("listForPlan, serve (con rango para vídeo) y borrado por versión y por plan", async () => {
     const { deps, tom, storage } = setupMedios();
     const store = createPlanMediaStore(deps);

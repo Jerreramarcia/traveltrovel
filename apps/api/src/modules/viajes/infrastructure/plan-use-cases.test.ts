@@ -69,6 +69,7 @@ const stop = (n: number): NewStopFromPlan => ({
   startTime: "10:00",
   durationMinutes: 60,
   notes: `Qué hacer ${String(n)}`,
+  travelNote: n === 1 ? "Metro hasta Baixa" : null,
   sourcePlan: {
     planId: PLAN.planId,
     version: 3,
@@ -102,6 +103,7 @@ describe("addStopsFromPlan", () => {
           estimatedCost: null,
           notes: null,
           travelFromPrevious: null,
+          travelNote: null,
           sourcePlan: null,
           createdAt: NOW,
           updatedAt: NOW,

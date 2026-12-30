@@ -11,7 +11,7 @@ import {
   typography,
   opacity,
 } from "@app/ui";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
@@ -19,6 +19,7 @@ import {
   Pressable,
   type RefreshControlProps,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text as NativeText,
   View,
@@ -35,6 +36,8 @@ type AuthScreenProps = {
   /** Etiqueta de la fila superior («Crear cuenta»). Con `onBack` lleva el círculo de volver. */
   label?: string;
   onBack?: () => void;
+  /** La etiqueta en gris pequeño aunque no haya `title` (la pantalla pinta su título abajo). */
+  plainLabel?: boolean;
   /** Barra inferior fija (botón principal): se queda sobre el teclado. */
   footer?: ReactNode;
   /** Icono en círculo sobre el título: pantallas de estado («Revisa tu correo»). */
@@ -45,6 +48,8 @@ type AuthScreenProps = {
   anchor?: "center" | "top";
   /** Acción de la fila superior, a la derecha (Editar). */
   action?: ScreenHeaderProps["action"];
+  /** A la derecha del título (la cámara de «Añadir»). */
+  titleAccessory?: ReactNode;
   /** Tamaño del título: 26 (por defecto), 28 o 30. */
   titleSize?: "title" | "largeTitle" | "display" | "headline";
   /** Separación entre los elementos del contenido. */
@@ -53,6 +58,10 @@ type AuthScreenProps = {
   refreshControl?: ReactElement<RefreshControlProps>;
   /** Aviso bajo la fila superior, antes del título (sin conexión). */
   notice?: ReactNode;
+  /** Aviso fijo bajo la fila superior: no se va al desplazar (la cola de subidas). */
+  pinned?: ReactNode;
+  /** El contenido que se desplaza, para llevar a un campo («Te falta»). */
+  scrollRef?: Ref<ScrollViewInstance>;
 };
 
 /** Marco común de las pantallas de acceso: título, subtítulo y contenido que se desplaza. */
@@ -64,19 +73,45 @@ export function AuthScreen({
   children,
   label,
   onBack,
+  plainLabel = false,
   footer,
   badge,
   badgeTone = "accent",
   anchor = "center",
   action,
+  titleAccessory,
   titleSize = "title",
   gap = spacing.lg,
   refreshControl,
   notice,
+  pinned,
+  scrollRef,
 }: AuthScreenProps) {
   const { t } = useTranslation();
   const centered = badge !== undefined;
   const hasHeader = label !== undefined || onBack !== undefined;
+  const heading =
+    title === undefined ? null : (
+      <View style={[styles.header, centered && styles.headerCentered]}>
+        <NativeText
+          accessibilityRole="header"
+          style={[styles.title, typography[titleSize], centered && styles.textCentered]}
+        >
+          {title}
+        </NativeText>
+        {subtitle !== undefined ? (
+          <NativeText
+            style={[
+              centered ? styles.subtitleCentered : styles.subtitle,
+              subtitleTone === "muted" && styles.subtitleMuted,
+              centered && styles.textCentered,
+            ]}
+          >
+            {subtitle}
+          </NativeText>
+        ) : null}
+      </View>
+    );
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -86,14 +121,16 @@ export function AuthScreen({
         <View style={styles.top}>
           <ScreenHeader
             title={label ?? ""}
-            plainTitle={title !== undefined}
+            plainTitle={plainLabel || title !== undefined}
             backLabel={t("settings.back")}
             {...(action === undefined ? {} : { action })}
             {...(onBack === undefined ? {} : { onBack })}
           />
         </View>
       ) : null}
+      {pinned}
       <ScrollView
+        {...(scrollRef === undefined ? {} : { ref: scrollRef })}
         contentContainerStyle={centered && anchor === "center" ? styles.centered : undefined}
         keyboardShouldPersistTaps="handled"
         {...(refreshControl === undefined ? {} : { refreshControl })}
@@ -107,27 +144,14 @@ export function AuthScreen({
               <IconBadge icon={badge} tone={badgeTone} />
             </View>
           ) : null}
-          {title !== undefined ? (
-            <View style={[styles.header, centered && styles.headerCentered]}>
-              <NativeText
-                accessibilityRole="header"
-                style={[styles.title, typography[titleSize], centered && styles.textCentered]}
-              >
-                {title}
-              </NativeText>
-              {subtitle !== undefined ? (
-                <NativeText
-                  style={[
-                    centered ? styles.subtitleCentered : styles.subtitle,
-                    subtitleTone === "muted" && styles.subtitleMuted,
-                    centered && styles.textCentered,
-                  ]}
-                >
-                  {subtitle}
-                </NativeText>
-              ) : null}
+          {title === undefined ? null : titleAccessory === undefined ? (
+            heading
+          ) : (
+            <View style={styles.titleRow}>
+              <View style={styles.titleText}>{heading}</View>
+              {titleAccessory}
             </View>
-          ) : null}
+          )}
           {children !== undefined ? <View style={{ gap }}>{children}</View> : null}
         </View>
       </ScrollView>
@@ -206,6 +230,8 @@ export function InlinePrompt({ text, action }: { text: string; action: TextActio
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  titleText: { flex: 1 },
   disabled: { opacity: opacity.disabled },
   prompt: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
   promptText: { ...typography.secondary, color: colors.textBody },

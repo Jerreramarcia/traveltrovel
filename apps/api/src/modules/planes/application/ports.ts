@@ -101,6 +101,8 @@ export type StopToCopy = {
   startTime: string;
   durationMinutes: number;
   notes: string;
+  /** «Cómo llegar a la siguiente», si el autor lo escribió. */
+  travelNote: string | null;
   /** De dónde sale: el plan, su versión y la parada. */
   source: { planId: string; version: number; stopId: string };
 };
@@ -213,6 +215,8 @@ export interface PlanMediaWriter {
   /** Borra solo esos medios de esa versión (filas y ficheros); los que no existen se ignoran. */
   removeMany(planId: string, version: number, mediaIds: string[]): Promise<void>;
   putBlurredPhoto(input: {
+    /** Id del cliente: repetir con lo mismo devuelve lo guardado; con otra cosa, 409. */
+    id?: string;
     planId: string;
     version: number;
     stopId: string | null;

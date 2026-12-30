@@ -87,3 +87,14 @@ describe("SettingsScreen", () => {
     });
   });
 });
+
+describe("SettingsScreen · subidas sin terminar", () => {
+  it.each([
+    [1, "Tienes 1 subida sin terminar; si cierras sesión se perderá."],
+    [3, "Tienes 3 subidas sin terminar; si cierras sesión se perderán."],
+  ])("con %i, avisa antes de cerrar sesión", async (count, text) => {
+    await renderApp(<SettingsScreen unsentUploads={count} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Cerrar sesión" }));
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+});

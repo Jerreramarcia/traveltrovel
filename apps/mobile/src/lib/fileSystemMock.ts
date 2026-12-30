@@ -79,6 +79,17 @@ export function fileSystemMock() {
       this.parentDirectory.create();
       files.add(this.uri);
     }
+    /** Como el real: falla si el origen no está o si falta la carpeta de destino. */
+    copy(destination: File): Promise<void> {
+      if (!files.has(this.uri)) return Promise.reject(new Error("el origen no existe"));
+      if (!destination.parentDirectory.exists) {
+        return Promise.reject(new Error("falta la carpeta de destino"));
+      }
+      files.add(destination.uri);
+      const size = sizes.get(this.uri);
+      if (size !== undefined) sizes.set(destination.uri, size);
+      return Promise.resolve();
+    }
     delete(): void {
       files.delete(this.uri);
     }

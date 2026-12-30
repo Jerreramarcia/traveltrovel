@@ -17,17 +17,24 @@ export type UsePlanDeps = {
   tripUse: TripTarget;
   /** Para lo que falla después de guardar las paradas y no debe romper la petición. */
   errorReporter: { capture(error: unknown): void };
+  now(): Date;
 };
+
+/** Lo que dura una `Idempotency-Key`. */
+const KEY_TTL_MS = 24 * 60 * 60 * 1000;
 
 const NOTES_MAX = 1000;
 const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
 const doesNotFit = () => new DomainError("PLAN_DOES_NOT_FIT", "El plan no cabe desde ese día", 422);
 
-/** Las notas de la parada copiada: «qué hacer», el consejo del autor y cómo seguir a la siguiente. */
-function notesOf(stop: PlanStop): string {
+/**
+ * Las notas de la parada copiada: «qué hacer», el consejo del autor y cómo seguir a la siguiente.
+ * Esto último solo tiene sentido con el plan entero: una parada suelta (`alone`) no lo lleva.
+ */
+function notesOf(stop: PlanStop, alone: boolean): string {
   const parts = [stop.whatToDo.trim()];
   if (stop.tip) parts.push(`Consejo: ${stop.tip.trim()}`);
-  if (stop.travelToNext) {
+  if (stop.travelToNext && !alone) {
     parts.push(
       `Después: ${String(stop.travelToNext.minutes)} min (${stop.travelToNext.mode}) hasta la siguiente parada.`,
     );
@@ -38,14 +45,20 @@ function notesOf(stop: PlanStop): string {
     .slice(0, NOTES_MAX);
 }
 
-const copyOf = (planId: string, version: number, stop: PlanStop): StopToCopy => ({
+const copyOf = (
+  planId: string,
+  version: number,
+  stop: PlanStop,
+  { alone = false }: { alone?: boolean } = {},
+): StopToCopy => ({
   name: stop.name,
   address: stop.neighborhood.length > 0 ? stop.neighborhood : null,
   lat: stop.lat,
   lng: stop.lng,
   startTime: stop.time,
   durationMinutes: stop.durationMinutes,
-  notes: notesOf(stop),
+  notes: notesOf(stop, alone),
+  travelNote: alone ? null : stop.travelToNext?.note || null,
   // El linaje, no el id de esta versión: así el viaje sigue encontrando las fotos y el consejo de
   // la parada cuando se aprueba una versión nueva del plan.
   source: { planId, version, stopId: lineageOf(stop) },
@@ -140,6 +153,43 @@ export async function usePlan(
   return { tripId };
 }
 
+/**
+ * `usePlan` con la `Idempotency-Key` de la petición: la misma clave de la misma persona, durante
+ * 24 h, devuelve la primera respuesta sin crear nada. Sin clave, como siempre.
+ */
+export async function usePlanOnce(
+  deps: UsePlanDeps,
+  profileId: string,
+  planId: string,
+  input: UsePlanInput,
+  key: string | undefined,
+): Promise<{ tripId: string }> {
+  if (key === undefined) return usePlan(deps, profileId, planId, input);
+  const now = deps.now();
+  const expiredBefore = new Date(now.getTime() - KEY_TTL_MS);
+  const claim = await deps.plans.claimUseRequest(profileId, key, now, expiredBefore);
+  if (claim.state === "done") return claim.response;
+  if (claim.state === "pending") {
+    throw new DomainError("ID_CONFLICT", "Esa petición aún se está atendiendo", 409);
+  }
+  let result: { tripId: string };
+  try {
+    result = await usePlan(deps, profileId, planId, input);
+  } catch (error) {
+    await deps.plans.releaseUseRequest(profileId, key).catch((e: unknown) => {
+      deps.errorReporter.capture(e);
+    });
+    throw error;
+  }
+  // Las paradas ya están guardadas: si no se puede apuntar la respuesta, se avisa y se devuelve.
+  try {
+    await deps.plans.saveUseResponse(profileId, key, result);
+  } catch (error) {
+    deps.errorReporter.capture(error);
+  }
+  return result;
+}
+
 /** Copia una parada del plan al final de un día de un viaje mío («Añadir a mi día»). No cuenta como uso. */
 export async function addStopToMyDay(
   deps: UsePlanDeps,
@@ -158,6 +208,7 @@ export async function addStopToMyDay(
     throw new DomainError("INVALID_REQUEST", "El día no existe en este viaje", 400);
   }
   await deps.tripUse.addStops(profileId, target.tripId, target.dayNumber, [
-    [copyOf(planId, version.version, stop)],
+    // Lo del tramo es de la secuencia del plan: una parada suelta en otro día no lo lleva.
+    [copyOf(planId, version.version, stop, { alone: true })],
   ]);
 }

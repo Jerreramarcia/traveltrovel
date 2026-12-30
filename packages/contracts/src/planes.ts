@@ -51,7 +51,16 @@ export const PlanStatusSchema = z.enum(PLAN_STATUSES).openapi("PlanStatus");
 export const RejectionReasonSchema = z.enum(REJECTION_REASONS).openapi("RejectionReason");
 
 export const TravelToNextSchema = z
-  .object({ mode: z.enum(TRAVEL_MODES), minutes: z.number().int().min(1).max(120) })
+  .object({
+    mode: z.enum(TRAVEL_MODES),
+    minutes: z.number().int().min(1).max(120),
+    // «Cómo llegar a la siguiente», escrito por el autor. Al guardar puede faltar.
+    // Vacía es lo mismo que sin nota.
+    note: Text(200)
+      .nullable()
+      .default(null)
+      .transform((note) => note || null),
+  })
   .openapi("PlanTravelToNext");
 
 export const PlanExcursionSchema = z
@@ -198,6 +207,8 @@ export const RejectionSchema = z
         reason: RejectionReasonSchema,
         stopIds: z.array(z.uuid()).optional(),
         mediaIds: z.array(z.uuid()).optional(),
+        // La parada de cada medio marcado (null si no tiene o ya no está en la versión).
+        media: z.array(z.object({ mediaId: z.uuid(), stopId: z.uuid().nullable() })).optional(),
       }),
     ),
     note: Text(500).nullable(),
@@ -293,6 +304,8 @@ export const DraftSchema = z
     itinerary: z.array(DraftDaySchema),
     selection: z.array(DraftSelectionSchema),
     peopleConfirmed: z.boolean(),
+    // El destino del viaje. Solo en las respuestas del borrador.
+    city: z.string().optional(),
     // De qué foto del viaje sale cada copia difuminada. Solo en las respuestas del borrador.
     blurredCopies: z.array(z.object({ mediaId: z.uuid(), blurredFrom: z.uuid() })).optional(),
     // Las copias de fotos y vídeos del viaje que el plan ya tiene (las de la versión publicada,
@@ -314,6 +327,7 @@ export type Draft = z.infer<typeof DraftSchema>;
 export const DraftUpdateSchema = DraftSchema.omit({
   planId: true,
   version: true,
+  city: true,
   blurredCopies: true,
   tripCopies: true,
 }).openapi("PlanDraftUpdate");
@@ -446,13 +460,19 @@ export const usePlanRoute = createRoute({
   method: "post",
   path: "/v1/planes/{planId}/usar",
   security: bearer,
-  request: { params: PlanParamsSchema, body: body(UsePlanInputSchema) },
+  request: {
+    params: PlanParamsSchema,
+    body: body(UsePlanInputSchema),
+    // La misma clave en la misma cuenta, durante 24 h, devuelve la primera respuesta sin crear nada.
+    headers: z.object({ "idempotency-key": z.uuid().optional() }),
+  },
   responses: {
     201: { content: json(UsePlanResultSchema), description: "Plan usado en el viaje" },
     400: invalid,
     401: unauthenticated,
     403: forbidden,
     404: notFound,
+    409: { content: errorContent, description: "ID_CONFLICT: esa clave aún se está atendiendo" },
     422: { content: errorContent, description: "PLAN_DOES_NOT_FIT: no cabe desde ese día" },
   },
 });

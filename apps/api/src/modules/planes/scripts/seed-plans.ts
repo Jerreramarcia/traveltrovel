@@ -197,7 +197,7 @@ function versionOf(
         whatToDo: s.queHacer,
         tip: s.consejo ?? null,
         travelToNext: s.trasladoSiguiente
-          ? { mode: s.trasladoSiguiente.modo, minutes: s.trasladoSiguiente.minutos }
+          ? { mode: s.trasladoSiguiente.modo, minutes: s.trasladoSiguiente.minutos, note: null }
           : null,
         sources: s.fuentes,
         originStopId: lineages[i]?.[j] ?? id,

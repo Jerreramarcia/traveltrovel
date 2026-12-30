@@ -100,6 +100,22 @@ jest.mock("expo-image", () => {
   return { Image, __mock: { clearDiskCache, clearMemoryCache } };
 });
 
+// Guardar en el carrete es nativo. Por defecto el permiso ya está dado y se guarda.
+jest.mock("expo-media-library", () => ({
+  Asset: { create: jest.fn(() => Promise.resolve({ id: "1" })) },
+  getPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true, canAskAgain: true })),
+  requestPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true, canAskAgain: true })),
+}));
+
+// Las animaciones (zoom del visor) son nativas: el sustituto de la propia librería.
+jest.mock("react-native-reanimated", () =>
+  jest
+    .requireActual<typeof import("./src/lib/reanimatedMock")>("./src/lib/reanimatedMock")
+    .reanimatedMock(),
+);
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+require("react-native-gesture-handler/jestSetup");
+
 // Selector de documentos, brillo y lector de códigos de la Cartera: nativos. Por defecto no se
 // elige nada, el brillo es 0,5 y ninguna imagen tiene código.
 jest.mock("expo-document-picker", () => ({

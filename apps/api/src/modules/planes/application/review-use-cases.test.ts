@@ -333,6 +333,34 @@ describe("rechazar", () => {
     expect(again[0]).toMatchObject({ status: "in_review", rejection: null });
   });
 
+  it("cada foto rechazada dice su parada", async () => {
+    const { deps, media } = setupReview();
+    const planId = await submitted(deps);
+    const stop = (await getDraft(deps, ANA, planId)).itinerary[0]?.stops[0]?.id as string;
+    const mediaId = "00000000-0000-7000-8d05-0000000000c1";
+    media.rows.push({
+      planId,
+      version: 1,
+      id: mediaId,
+      kind: "photo",
+      stopId: stop,
+      width: 100,
+      height: 100,
+      durationSeconds: null,
+      position: 0,
+      people: "none",
+    } as (typeof media.rows)[number]);
+    await reject(deps, REVIEWER, planId, {
+      reasons: [{ reason: "photos_not_own", mediaIds: [mediaId] }],
+      note: null,
+    });
+    const mine = await listMyPlans(deps, ANA);
+    expect(mine[0]?.rejection?.reasons[0]).toMatchObject({
+      mediaIds: [mediaId],
+      media: [{ mediaId, stopId: stop }],
+    });
+  });
+
   it("una parada que no es del plan da 400", async () => {
     const { deps } = setupReview();
     const planId = await submitted(deps);

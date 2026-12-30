@@ -4,4 +4,4 @@ export { ListScreen } from "./ListScreen";
 export { NewListScreen } from "./NewListScreen";
 export { GuardadosCacheReset } from "./GuardadosCacheReset";
 export { prefetchSavedForOffline } from "./offline";
-export { useLists, useSavedPlaces, useSavedPlans, useToggleSavedPlan } from "./hooks";
+export { useLists, useSavedPlaces, useSavedPlans, useSaveStop, useToggleSavedPlan } from "./hooks";
