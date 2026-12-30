@@ -1,13 +1,15 @@
-// Comprueba que los flujos de Maestro (`e2e/*.yaml`) se leen y que cada uno declara `appId` en su
-// primer documento. Maestro no corre en el CI (no hay dispositivo), así que un YAML roto solo se
-// descubriría a mano. Uso: `node scripts/lint-maestro.mjs [carpeta]` (por defecto `e2e/`).
+// Comprueba que los flujos de Maestro (`e2e/*.yaml` y los de sus subcarpetas, como `e2e/comun/`)
+// se leen y que cada uno declara `appId` en su primer documento. Maestro no corre en el CI (no
+// hay dispositivo), así que un YAML roto solo se descubriría a mano.
+// Uso: `node scripts/lint-maestro.mjs [carpeta]` (por defecto `e2e/`).
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseAllDocuments } from "yaml";
 
 const dir = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), "..", "e2e");
-const files = readdirSync(dir)
+const files = readdirSync(dir, { recursive: true })
+  .map((name) => name.split(sep).join("/"))
   .filter((name) => name.endsWith(".yaml"))
   .sort();
 const errors = [];

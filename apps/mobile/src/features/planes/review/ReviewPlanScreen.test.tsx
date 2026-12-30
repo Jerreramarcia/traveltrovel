@@ -72,6 +72,13 @@ describe("ReviewPlanScreen", () => {
     expect(screen.getByText("Difuminada")).toBeTruthy();
   });
 
+  it("sin consejos no pinta la sección «Consejos»", async () => {
+    serve({ [ONE]: () => reply(200, { ...reviewFixture(), tips: [] }) });
+    await paint();
+    expect(await screen.findByText("Lisboa a pie, 1 día")).toBeTruthy();
+    expect(screen.queryByText("Consejos")).toBeNull();
+  });
+
   it("las fotos van con la sesión (sin aprobar solo las ven su autor y quien revisa)", async () => {
     serve();
     await paint();

@@ -52,7 +52,13 @@ if (path === undefined) fail("uso: node e2e/contar-toques.mjs <flujo.yaml> [--ma
 const max = args.values.max === undefined ? null : Number(args.values.max);
 if (max !== null && !Number.isInteger(max)) fail("--max tiene que ser un número entero");
 
-const documents = parseAllDocuments(readFileSync(path, "utf8"));
+let source;
+try {
+  source = readFileSync(path, "utf8");
+} catch (error) {
+  fail(`${path}: ${error.code === "ENOENT" ? "no existe" : error.message}`);
+}
+const documents = parseAllDocuments(source);
 const broken = documents.flatMap((document) => document.errors);
 if (broken.length > 0) fail(`${path}: ${broken[0].message}`);
 

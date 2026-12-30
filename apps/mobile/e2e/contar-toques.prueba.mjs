@@ -92,6 +92,12 @@ describe("contar-toques", () => {
     assert.equal(run(loop).status, 2);
   });
 
+  it("devuelve 2 y lo dice si falta el archivo", () => {
+    const result = run(join(dir, "no-existe.yaml"));
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /contar-toques: .*no-existe\.yaml/);
+  });
+
   it("el alta desde la parada cuesta 3 toques", () => {
     assert.equal(run(join(here, "anadir-desde-parada.yaml"), "--max", "3").status, 0);
   });

@@ -103,6 +103,23 @@ describe("PlanScreen", () => {
     expect(screen.queryByText(/No hemos podido/)).toBeNull();
   });
 
+  it("sin red, dejar de guardar dice que necesita conexión y el marcador sigue marcado", async () => {
+    // Sin red, la petición no llega: `fetch` falla.
+    installFakeApi({
+      [`GET /v1/planes/${planId(1)}`]: () => reply(200, planDetailFixture({ saved: true })),
+      [`DELETE /v1/guardados/planes/${planId(1)}`]: () => {
+        throw new TypeError("Network request failed");
+      },
+    });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    await screen.findByText("Lisboa a pie, 1 día");
+    await setNetwork({ online: false });
+    await fireEvent.press(marker());
+    expect(await screen.findByText("Necesita conexión")).toBeTruthy();
+    expect(screen.queryByText(/No hemos podido/)).toBeNull();
+    expect(marker().props.accessibilityState).toMatchObject({ selected: true });
+  });
+
   it("un tramo con nota la pinta", async () => {
     const plan = planDetailFixture();
     const first = plan.itinerary[0]?.stops[0];
@@ -177,6 +194,14 @@ describe("PlanScreen", () => {
     expect(screen.getByText("≈ 60 € al día")).toBeTruthy();
     expect(screen.getByText("Consejos")).toBeTruthy();
     expect(screen.getByText("Lleva calzado cómodo.")).toBeTruthy();
+  });
+
+  it("sin consejos no pinta la sección «Consejos»", async () => {
+    serve(planDetailFixture({ tips: [] }));
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    await screen.findByText("Lisboa a pie, 1 día");
+    expect(screen.queryByText("Consejos")).toBeNull();
+    expect(screen.getByText("Itinerario")).toBeTruthy();
   });
 
   it("hides the budget when the plan has none", async () => {

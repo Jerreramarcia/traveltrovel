@@ -2,7 +2,7 @@
 // No se llama `.test.` para que Jest no la recoja.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
@@ -23,6 +23,15 @@ describe("lint:maestro", () => {
 
   it("devuelve 0 con los flujos reales de e2e/", () => {
     assert.equal(run().status, 0);
+  });
+
+  it("revisa también los flujos de comun/", () => {
+    mkdirSync(join(dir, "comun"));
+    writeFileSync(join(dir, "ok.yaml"), "appId: com.ejemplo\n---\n- launchApp\n");
+    writeFileSync(join(dir, "comun", "roto.yaml"), "appId: x\n---\n- tapOn: [sin cerrar\n");
+    const result = run(dir);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /comun\/roto\.yaml/);
   });
 
   it("devuelve 1 con un YAML roto", () => {

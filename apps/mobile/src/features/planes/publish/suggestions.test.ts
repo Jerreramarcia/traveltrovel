@@ -37,7 +37,7 @@ describe("suggestSummary", () => {
     );
   });
 
-  it("delante de «i» o «hi» la «y» pasa a «e», salvo delante de «hie»", () => {
+  it("delante de «i» o «hi» la «y» pasa a «e», salvo delante de «hi» + vocal", () => {
     expect(suggestSummary(named("Gion", "Iglesia"))).toBe("2 paradas en Kioto: Gion e Iglesia.");
     expect(suggestSummary(named("Santuario Yasaka", "hipódromo"))).toBe(
       "2 paradas en Kioto: Santuario Yasaka e hipódromo.",
@@ -45,6 +45,11 @@ describe("suggestSummary", () => {
     expect(suggestSummary(named("Santuario Yasaka", "Hielo Azul"))).toBe(
       "2 paradas en Kioto: Santuario Yasaka y Hielo Azul.",
     );
+    expect(suggestSummary(named("Nishiki", "Hiato"))).toBe("2 paradas en Kioto: Nishiki y Hiato.");
+    expect(suggestSummary(named("Nishiki", "Hioides"))).toBe(
+      "2 paradas en Kioto: Nishiki y Hioides.",
+    );
+    expect(suggestSummary(named("Nishiki", "Hiuma"))).toBe("2 paradas en Kioto: Nishiki y Hiuma.");
   });
 
   it("con muchas nombra tres y cuenta el resto", () => {
