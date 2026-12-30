@@ -168,6 +168,12 @@ export class InMemoryPlanRepository implements PlanRepository {
     return Promise.resolve(found ? structuredClone(found) : null);
   }
 
+  listPlansUsedInTrip(tripId: string): Promise<string[]> {
+    return Promise.resolve(
+      [...this.uses].filter((k) => k.endsWith(`#${tripId}`)).map((k) => k.slice(0, k.indexOf("#"))),
+    );
+  }
+
   deleteTripUses(tripId: string): Promise<void> {
     this.uses = new Set([...this.uses].filter((k) => !k.endsWith(`#${tripId}`)));
     return Promise.resolve();

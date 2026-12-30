@@ -32,6 +32,8 @@ import {
   SavedListSchema,
   SavedPlaceSchema,
   SavedPlanListSchema,
+  ReviewListSchema,
+  ReviewSchema,
 } from "@app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { COPYRIGHT_XYZ, fakeVideo, indexOfText } from "./platform/testing/video-fixtures.js";
@@ -50,6 +52,7 @@ import { ANONYMOUS_MEMBER_NAME, DrizzleGroupRepository } from "./modules/grupo/i
 import { DrizzlePlanRepository, PostgresSearchIndex, reindexPlan } from "./modules/planes/index.js";
 import { buildDraft, buildPlan, nextVersion } from "./modules/planes/testing/fixtures.js";
 import { DrizzleSavedRepository } from "./modules/guardados/index.js";
+import { DrizzleReviewRepository } from "./modules/comunidad/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import { DrizzleBookingRepository } from "./modules/cartera/index.js";
 import {
@@ -165,6 +168,7 @@ async function call(
     planRepository: new DrizzlePlanRepository(database.db),
     searchIndex: new PostgresSearchIndex(database.db),
     savedRepository: new DrizzleSavedRepository(database.db),
+    reviewRepository: new DrizzleReviewRepository(database.db),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -331,6 +335,8 @@ afterAll(async () => {
     }
     if (createdPlans.length > 0) {
       const ids = uuidList(createdPlans);
+      // Las fotos de cada reseña se van en cascada con ella.
+      await cleanup.db.execute(`delete from comunidad.reviews where plan_id in (${ids})`);
       await cleanup.db.execute(`delete from medios.plan_media where plan_id in (${ids})`);
       for (const table of [
         "plan_search",
@@ -359,6 +365,12 @@ afterAll(async () => {
       await cleanup.db.execute(`delete from guardados.saved_places where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from guardados.saved_plans where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from planes.reviewers where profile_id in (${ids})`);
+      await cleanup.db.execute(
+        `delete from comunidad.review_media where uploader_profile_id in (${ids})`,
+      );
+      await cleanup.db.execute(
+        `delete from comunidad.hidden_creators where profile_id in (${ids})`,
+      );
       await cleanup.db.execute(`delete from planes.use_requests where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from perfil.profiles where id in (${ids})`);
     }
@@ -2631,5 +2643,113 @@ describe("the app on one connection per request (max: 1)", () => {
     } finally {
       await check.close();
     }
+  });
+
+  it("reviews a plan used in a trip that started today, with a copied album photo, on one connection", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const leo = await person("leo");
+    const zoe = await person("zoe");
+    const built = buildPlan({
+      title: "Kioto en 3 días",
+      city: "Kioto",
+      country: "JP",
+      days: 3,
+      authorKind: "profile",
+      authorProfileId: zoe.profileId,
+    });
+    createdPlans.push(built.plan.id);
+    const conn = createDb(databaseUrl);
+    try {
+      const repo = new DrizzlePlanRepository(conn.db);
+      await repo.insert(built.plan, built.versions);
+      await reindexPlan({ plans: repo, search: new PostgresSearchIndex(conn.db) }, built.plan.id);
+    } finally {
+      await conn.close();
+    }
+    const planId = built.plan.id;
+    // El viaje empieza hoy en Kioto (Asia/Tokyo), aunque en UTC aún pueda ser ayer.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date());
+    const end = new Date(Date.parse(`${today}T12:00:00Z`) + 2 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const trip = TripSchema.parse(
+      (
+        await ok("POST", "/v1/viajes", ana.token, { ...TRIP, startDate: today, endDate: end })
+      ).json(),
+    );
+    createdTrips.push(trip.id);
+    const base = `/v1/viajes/${trip.id}`;
+    expect(trip.timeZone).toBe("Asia/Tokyo");
+    await join(base, ana.token, tom.token);
+    const viewerLink = (
+      await ok("PUT", `${base}/invitaciones/enlace`, ana.token, { role: "viewer" })
+    ).json() as { url: string };
+    await ok(
+      "POST",
+      `/v1/invitaciones/${viewerLink.url.slice(viewerLink.url.lastIndexOf("/") + 1)}/aceptar`,
+      leo.token,
+    );
+    await ok("POST", `/v1/planes/${planId}/usar`, ana.token, {
+      trip: { tripId: trip.id },
+      startDay: 1,
+    });
+
+    // Tom sube una foto al álbum; Ana la elige para su reseña (se copia).
+    const jpeg = new Uint8Array(64).fill(5);
+    jpeg.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+    const fd = new FormData();
+    fd.append("id", crypto.randomUUID());
+    fd.append("width", "2048");
+    fd.append("height", "1536");
+    fd.append("image", new File([jpeg], "foto.jpg", { type: "image/jpeg" }));
+    fd.append("thumb", new File([jpeg], "mini.jpg", { type: "image/jpeg" }));
+    const photo = PhotoSchema.parse((await ok("POST", `${base}/fotos`, tom.token, fd)).json());
+
+    const reviews = `/v1/planes/${planId}/resenas`;
+    const content = { stars: 4, tags: ["exact_times"], text: "Muy bien", media: [] };
+    const list = ReviewListSchema.parse((await ok("GET", reviews, ana.token)).json());
+    expect(list.permission).toMatchObject({
+      allowed: true,
+      trip: { tripId: trip.id, startDate: today },
+    });
+    const created = await call("POST", reviews, ana.token, {
+      ...content,
+      tripId: trip.id,
+      media: [{ kind: "trip", photoId: photo.id, people: "none" }],
+    });
+    expect(created.status).toBe(201);
+    const review = ReviewSchema.parse(created.json());
+    expect(review.media).toHaveLength(1);
+    const mediaId = review.media[0]?.id ?? "";
+    const served = await call("GET", `/v1/resenas/${review.id}/fotos/${mediaId}/main`);
+    expect(served.status).toBe(200);
+    expect(served.bytes).toEqual(jpeg);
+
+    // «Solo ver» no reseña.
+    const refused = await call("POST", reviews, leo.token, { ...content, tripId: trip.id });
+    expect(refused.status).toBe(403);
+    expect(refused.json()).toMatchObject({ error: { code: "REVIEW_NOT_ALLOWED" } });
+
+    // Dos «Publicar reseña» a la vez dejan una sola fila.
+    const both = await Promise.all([
+      call("POST", reviews, tom.token, { ...content, tripId: trip.id }),
+      call("POST", reviews, tom.token, { ...content, tripId: trip.id }),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(both.find((r) => r.status === 409)?.json()).toMatchObject({
+      error: { code: "ALREADY_REVIEWED" },
+    });
+    const check = createDb(databaseUrl);
+    try {
+      const rows = await check.db.execute(
+        `select id from comunidad.reviews where plan_id = '${planId}' and author_profile_id = '${tom.profileId}'`,
+      );
+      expect(rows.length).toBe(1);
+    } finally {
+      await check.close();
+    }
+    const after = ReviewListSchema.parse((await ok("GET", reviews)).json());
+    expect(after.summary).toMatchObject({ average: 4, count: 2 });
   });
 });

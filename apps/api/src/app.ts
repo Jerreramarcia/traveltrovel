@@ -47,6 +47,7 @@ import {
 import {
   createMediosCleanup,
   createPlanMediaStore,
+  createReviewMediaStore,
   createTripMediaSource,
   registerMediosRoutes,
   type PhotoRepository,
@@ -57,6 +58,8 @@ import {
 } from "./modules/medios/index.js";
 import {
   getPublicPlan,
+  planFacts,
+  plansUsedInTrip,
   registerPlanesRoutes,
   type PublicPlanDeps,
   type PlanRepository,
@@ -74,6 +77,13 @@ import {
   type SavedRepository,
   type TripMembers as SavedTripMembers,
 } from "./modules/guardados/index.js";
+import {
+  registerComunidadRoutes,
+  type EligibleTrip,
+  type ProfileLinks,
+  type ReviewEligibility,
+  type ReviewRepository,
+} from "./modules/comunidad/index.js";
 import {
   registerNotificacionesRoutes,
   type NotificationRepository,
@@ -125,6 +135,7 @@ export type AppDeps = {
   planRepository: PlanRepository;
   searchIndex: SearchIndex;
   savedRepository: SavedRepository;
+  reviewRepository: ReviewRepository;
   /** Solo lo sustituyen los tests de `planes`; por defecto, lo implementa `guardados`. */
   savedPlans?: SavedPlans;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
@@ -611,6 +622,62 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     events: deps.events,
     dataExport,
     logger: deps.logger,
+    auth: deps.auth,
+    profileDeps: {
+      repo: deps.profileRepository,
+      ...(clock ? { now: () => new Date(clock()) } : {}),
+    },
+    newId,
+    now,
+  });
+  // `comunidad` sabe quién viajó con un plan por este puerto: los viajes de la persona (también de
+  // los que salió) que usaron el plan, con sus fechas y su rol. Nunca importa `planes`, `viajes`
+  // ni `grupo`; la regla de quién reseña la aplica `comunidad`.
+  const reviewEligibility: ReviewEligibility = {
+    async tripsFor(profileId, planId) {
+      const out: EligibleTrip[] = [];
+      for (const p of await deps.groupRepository.listParticipationsOf(profileId)) {
+        const used = await plansUsedInTrip({ plans: deps.planRepository }, p.tripId);
+        if (!used.includes(planId)) continue;
+        const trip = await deps.tripRepository.findById(p.tripId);
+        if (!trip) continue;
+        // La versión del plan que copió el viaje: la más alta de sus paradas que salen de él.
+        const versions = (await deps.tripRepository.getStops(trip.id)).flatMap((s) =>
+          s.sourcePlan?.planId === planId ? [s.sourcePlan.version] : [],
+        );
+        out.push({
+          tripId: trip.id,
+          startDate: trip.startDate,
+          endDate: trip.endDate,
+          timeZone: trip.timeZone,
+          role: p.role,
+          leftAt: p.leftAt?.toISOString() ?? null,
+          planVersion: versions.length > 0 ? Math.max(...versions) : null,
+        });
+      }
+      return out;
+    },
+  };
+  // El enlace a la página de una persona: su `@usuario` solo con «Perfil público» encendido.
+  const profileLinks: ProfileLinks = {
+    async linkOf(profileId) {
+      const found = await deps.profileRepository.findById(profileId);
+      if (!found || found.deletedAt) return null;
+      return {
+        username: found.preferences.privacy.publicProfile ? found.username : null,
+        profileId: found.id,
+      };
+    },
+  };
+  registerComunidadRoutes(app, {
+    repo: deps.reviewRepository,
+    eligibility: reviewEligibility,
+    plans: { of: (planId) => planFacts({ plans: deps.planRepository }, planId) },
+    media: createReviewMediaStore(planMediaDeps),
+    authors: authorNames,
+    links: profileLinks,
+    events: deps.events,
+    rateLimiter: deps.rateLimiter,
     auth: deps.auth,
     profileDeps: {
       repo: deps.profileRepository,

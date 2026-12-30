@@ -22,6 +22,7 @@ import {
 } from "./modules/medios/index.js";
 import { DrizzlePlanRepository, PostgresSearchIndex } from "./modules/planes/index.js";
 import { DrizzleSavedRepository } from "./modules/guardados/index.js";
+import { DrizzleReviewRepository } from "./modules/comunidad/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import {
   DrizzleExpenseRepository,
@@ -218,6 +219,7 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           planRepository: new DrizzlePlanRepository(database.db),
           searchIndex: new PostgresSearchIndex(database.db),
           savedRepository: new DrizzleSavedRepository(database.db),
+          reviewRepository: new DrizzleReviewRepository(database.db),
         });
         const serve = () => app.fetch(request, env, ctx);
 

@@ -303,6 +303,14 @@ export class DrizzlePlanRepository implements PlanRepository {
     });
   }
 
+  async listPlansUsedInTrip(tripId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ planId: planUses.planId })
+      .from(planUses)
+      .where(eq(planUses.tripId, tripId));
+    return rows.map((r) => r.planId);
+  }
+
   async deleteTripUses(tripId: string): Promise<void> {
     await this.db.delete(planUses).where(eq(planUses.tripId, tripId));
   }

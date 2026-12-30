@@ -54,6 +54,13 @@ Código:
 - [x] `lint-maestro` revisa también `e2e/comun/`. `scripts/lint-maestro.prueba.mjs`.
 - Los contadores del perfil → **6b, tarea 4**.
 
+### Tarea 2 · Reseñas, nota y creadores ocultos (API)
+
+- [x] Quién reseña (§2.2.1), con la zona horaria del viaje: `comunidad/domain/eligibility.test.ts` (Tokio a las 00:30, «Solo ver» y fichas sin cuenta, «Solo gastos», salir antes o el día de inicio, un viaje que empieza mañana, el autor).
+- [x] Crear guarda la copia del viaje y la versión, y publica `ReviewCreated` y `PlanRatingChanged`; una segunda reseña o dos a la vez dan `ALREADY_REVIEWED`; 7 fotos o 1001 caracteres, 400; editar, borrar, ocultas y su marca; «Con fotos»; creadores ocultos; `no_session`; tope de 20 al día: `review-use-cases.test.ts`, `hidden-creators.test.ts`.
+- [x] Fotos de reseña: del álbum (copiadas, sin las «Solo tú» ajenas ni vídeos) o subidas sin metadatos, pendientes 24 h; se sirven sin sesión mientras la reseña sea visible: `medios/application/review-media.test.ts`, `app.comunidad.test.ts`.
+- [x] Una conexión por petición, foto del álbum copiada, «Solo ver» con 403 y dos `POST` a la vez con una sola fila: `app.int.test.ts` («reviews a plan used in a trip that started today…»). Repositorio contra Postgres: `drizzle-review-repository.int.test.ts`.
+
 ## Pruebas en el móvil
 
 Contra staging, con la API desplegada antes que la app (migración 0028 y el contrato nuevo del borrador).
@@ -78,7 +85,13 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 8. **Tarea 1.** Una foto publicada elegida en dos paradas se resuelve en la API al enviar (una copia por parada de más), no en la app: así vale también para los borradores ya guardados y no hace falta el viaje.
 9. **Tarea 1.** Volver a difuminar sin el viaje vale para lo que la versión publicada enseña, tal cual o solo difuminado. En un plan que nunca se publicó, difuminar una foto sigue pidiendo poder leerla en el viaje.
 
+10. **Tarea 2.** La subida de una foto de reseña lleva `image`, `thumb`, `width` y `height` (como la foto difuminada de un plan), además de `id` y `people`: así hay miniatura y medidas sin decodificar el JPEG en el Worker. Sube quien puede reseñar el plan o quien edita su reseña visible.
+11. **Tarea 2.** Una foto que falta (borrada del álbum, de un recuerdo «Solo tú» ajeno o una subida caducada) da 409 `REVIEW_MEDIA_MISSING` con `details.mediaIds`, como `PLAN_MEDIA_MISSING` al enviar un plan. Al editar, `{ kind: "upload", mediaId }` con el id de una foto que ya tiene la reseña la conserva.
+12. **Tarea 2.** `planVersion` de la reseña es la versión más alta que copiaron las paradas del viaje; si el viaje no tiene paradas del plan, la publicada.
+13. **Tarea 2.** Leer las reseñas cuenta 30 por minuto, por perfil con sesión y por IP sin ella, como leer planes. Las fotos de reseña llevan una hora de caché (no un año): si la reseña se oculta, dejan de servirse pronto.
+
 ## Pendiente
 
+- Borrar un plan aún no borra sus reseñas ni sus fotos (spec §6.2.4, «el borrado de un plan»), y ninguna tarea del plan lo recoge. Pasa al borrar la cuenta de su autor (`deleteAccountPlans` borra sus planes publicados). Las reseñas huérfanas no se ven (sin plan, la lista y las fotos dan 404), pero sus filas y sus ficheros quedan. Encaja en la tarea 7 (cuenta borrada).
 - Volver a difuminar una foto cuyo original se borró del viaje en un plan que nunca se publicó sigue dando 404: ahí la copia difuminada aún no está aprobada y la regla de leer la original en el viaje se mantiene.
 - `check:maqueta` no se ha ejecutado en la tarea 1: pide el build web (`pnpm build`) y la máquina va justa de memoria. Los campos nuevos del borrador son opcionales.

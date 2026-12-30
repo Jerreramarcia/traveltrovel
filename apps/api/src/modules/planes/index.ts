@@ -26,6 +26,7 @@ export type {
 export { APP_AUTHOR_NAME } from "./application/ports.js";
 export type { PlanApproved, PlanEvent, PlanRejected } from "./domain/review.js";
 export { deleteAccountPlans } from "./application/cleanup.js";
+export { planFacts, plansUsedInTrip } from "./application/community-facts.js";
 export { getPublicPlan, type PublicPlanDeps } from "./application/public-use-cases.js";
 export { seedPlans, type PlanFile, type SeedResult } from "./scripts/seed-plans.js";
 export {

@@ -16,6 +16,7 @@ export default defineConfig({
     "medios",
     "planes",
     "guardados",
+    "comunidad",
   ],
   dbCredentials: { url: process.env.DATABASE_URL ?? "" },
 });

@@ -1,0 +1,539 @@
+import type {
+  CreateReviewInput,
+  ProfileLink,
+  Review as ReviewView,
+  ReviewContent,
+  ReviewList,
+  ReviewMediaInput,
+  ReviewPermission,
+} from "@app/contracts";
+import { DomainError } from "@app/shared";
+import type { EventBus } from "../../../platform/events.js";
+import { canReview } from "../domain/eligibility.js";
+import {
+  PENDING_UPLOAD_TTL_MS,
+  decodeCursor,
+  encodeCursor,
+  normalizeContent,
+  summaryOf,
+  tripMonth,
+  type PlanRatingChanged,
+  type RatingSummary,
+  type Review,
+  type ReviewCreated,
+  type ReviewMediaRow,
+  type ReviewPeople,
+} from "../domain/review.js";
+import type {
+  AuthorNames,
+  PlanFacts,
+  PlanFactsResult,
+  ProfileLinks,
+  ReviewEligibility,
+  ReviewMediaKeys,
+  ReviewMediaFile,
+  ReviewMediaStore,
+  ReviewPhotoFiles,
+} from "./ports.js";
+import type { ReviewRepository } from "./review-repository.js";
+
+export type ReviewUseCaseDeps = {
+  repo: ReviewRepository;
+  eligibility: ReviewEligibility;
+  plans: PlanFacts;
+  media: ReviewMediaStore;
+  authors: AuthorNames;
+  links: ProfileLinks;
+  events: Pick<EventBus, "publish">;
+  newId(): string;
+  now(): Date;
+};
+
+/** Tope diario de reseñas por perfil, contado en la base (además del límite por minuto). */
+export const REVIEWS_PER_DAY = 20;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
+const notAllowed = () =>
+  new DomainError("REVIEW_NOT_ALLOWED", "Solo pueden reseñar quienes viajaron con este plan", 403);
+const alreadyReviewed = () => new DomainError("ALREADY_REVIEWED", "Ya has reseñado este plan", 409);
+const mediaMissing = (mediaIds: string[]) =>
+  new DomainError("REVIEW_MEDIA_MISSING", "Alguna foto ya no está", 409, { mediaIds });
+
+/** El plan, si entra en la lectura pública; si no, 404. */
+async function publicPlan(deps: ReviewUseCaseDeps, planId: string): Promise<PlanFactsResult> {
+  const facts = await deps.plans.of(planId);
+  if (!facts?.visible) throw notFound();
+  return facts;
+}
+
+// --- Vista ----------------------------------------------------------------------------------------
+
+type AuthorCache = Map<string, { name: string; profileLink: ProfileLink | null }>;
+
+async function authorOf(deps: ReviewUseCaseDeps, profileId: string, cache: AuthorCache) {
+  const cached = cache.get(profileId);
+  if (cached) return cached;
+  const author = {
+    name: (await deps.authors.nameOf(profileId)) ?? "",
+    profileLink: await deps.links.linkOf(profileId),
+  };
+  cache.set(profileId, author);
+  return author;
+}
+
+async function viewOf(
+  deps: ReviewUseCaseDeps,
+  review: Review,
+  media: ReviewMediaRow[],
+  viewer: string | null,
+  cache: AuthorCache = new Map(),
+): Promise<ReviewView> {
+  return {
+    id: review.id,
+    planId: review.planId,
+    author: await authorOf(deps, review.authorProfileId, cache),
+    stars: review.stars,
+    tags: review.tags,
+    text: review.text,
+    media: media
+      .filter((m) => m.reviewId === review.id)
+      .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+      .map((m) => ({ id: m.id, width: m.width, height: m.height })),
+    tripMonth: tripMonth(review),
+    edited: review.editedAt !== null,
+    mine: viewer === review.authorProfileId,
+    createdAt: review.createdAt.toISOString(),
+  };
+}
+
+// --- Fotos ----------------------------------------------------------------------------------------
+
+/** Las fotos subidas y sin adjuntar de esa persona con más de 24 h: filas y ficheros fuera. */
+async function discardStaleUploads(deps: ReviewUseCaseDeps, profileId: string): Promise<void> {
+  const before = new Date(deps.now().getTime() - PENDING_UPLOAD_TTL_MS);
+  const stale = await deps.repo.listPendingBefore(profileId, before);
+  if (stale.length === 0) return;
+  await deps.repo.deleteMedia(stale.map((m) => m.id));
+  for (const m of stale) await deps.media.discardUpload(profileId, m.id);
+}
+
+/** Lo que cambia en las filas de fotos de una reseña al guardarla. */
+type PreparedMedia = {
+  /** Copias nuevas de fotos del viaje. */
+  inserts: ReviewMediaRow[];
+  /** Subidas pendientes que pasan a la reseña (sus ficheros pendientes se borran después). */
+  attaches: { id: string; position: number; keys: ReviewMediaKeys }[];
+  /** Fotos que la reseña ya tenía y conserva, con su posición nueva. */
+  keeps: { id: string; position: number }[];
+  /** Fotos que la reseña tenía y ya no. */
+  drops: ReviewMediaRow[];
+};
+
+/**
+ * Comprueba y copia a la reseña las fotos que pide quien la escribe. Las subidas tienen que ser
+ * suyas, sin adjuntar y de menos de 24 h; las del viaje, del viaje de la reseña y visibles para
+ * ella. Si falta alguna, borra lo copiado y responde 409 `REVIEW_MEDIA_MISSING` con sus ids.
+ */
+async function prepareMedia(
+  deps: ReviewUseCaseDeps,
+  profileId: string,
+  review: Pick<Review, "id" | "tripId">,
+  items: ReviewMediaInput[],
+  current: ReviewMediaRow[],
+): Promise<PreparedMedia> {
+  const seen = new Set<string>();
+  for (const item of items) {
+    const key = item.kind === "trip" ? `trip:${item.photoId}` : `upload:${item.mediaId}`;
+    if (seen.has(key)) throw new DomainError("INVALID_REQUEST", "Foto repetida", 400);
+    seen.add(key);
+  }
+  const owned = new Map(current.map((m) => [m.id, m]));
+  const cutoff = deps.now().getTime() - PENDING_UPLOAD_TTL_MS;
+  const missing: string[] = [];
+  const pending = new Map<string, ReviewMediaRow>();
+  for (const item of items) {
+    if (item.kind !== "upload" || owned.has(item.mediaId)) continue;
+    const row = await deps.repo.findMedia(item.mediaId);
+    const usable =
+      row !== null &&
+      row.reviewId === null &&
+      row.uploaderProfileId === profileId &&
+      row.createdAt.getTime() >= cutoff;
+    if (usable) pending.set(item.mediaId, row);
+    else missing.push(item.mediaId);
+  }
+  if (missing.length > 0) throw mediaMissing(missing);
+
+  const prepared: PreparedMedia = { inserts: [], attaches: [], keeps: [], drops: [] };
+  const copied: string[] = [];
+  const now = deps.now();
+  for (const [position, item] of items.entries()) {
+    if (item.kind === "upload" && owned.has(item.mediaId)) {
+      prepared.keeps.push({ id: item.mediaId, position });
+    } else if (item.kind === "upload") {
+      const keys = await deps.media.attachUpload(item.mediaId, profileId, review.id);
+      if (!keys) missing.push(item.mediaId);
+      else {
+        copied.push(item.mediaId);
+        prepared.attaches.push({ id: item.mediaId, position, keys });
+      }
+    } else {
+      const id = deps.newId();
+      const copy = await deps.media.copyFromTrip(
+        profileId,
+        review.tripId,
+        item.photoId,
+        review.id,
+        id,
+      );
+      if (!copy) missing.push(item.photoId);
+      else {
+        copied.push(id);
+        prepared.inserts.push({
+          id,
+          reviewId: review.id,
+          uploaderProfileId: profileId,
+          people: item.people satisfies ReviewPeople,
+          mainKey: copy.mainKey,
+          previewKey: copy.previewKey,
+          width: copy.width,
+          height: copy.height,
+          position,
+          createdAt: now,
+        });
+      }
+    }
+  }
+  if (missing.length > 0) {
+    await discardCopies(deps, review.id, copied);
+    throw mediaMissing(missing);
+  }
+  const kept = new Set(prepared.keeps.map((k) => k.id));
+  prepared.drops = current.filter((m) => !kept.has(m.id));
+  return prepared;
+}
+
+/** Borra los ficheros copiados a la reseña sin que un fallo tape el error original. */
+async function discardCopies(deps: ReviewUseCaseDeps, reviewId: string, mediaIds: string[]) {
+  for (const id of mediaIds) await deps.media.remove(reviewId, id).catch(() => undefined);
+}
+
+/** Aplica las fotos preparadas dentro de la transacción. */
+async function writeMedia(repo: ReviewRepository, reviewId: string, prepared: PreparedMedia) {
+  await repo.deleteMedia(prepared.drops.map((m) => m.id));
+  await repo.placeMedia(prepared.keeps);
+  if (prepared.inserts.length > 0) await repo.insertMedia(prepared.inserts);
+  for (const a of prepared.attaches) await repo.attachMedia(a.id, reviewId, a.position, a.keys);
+}
+
+/** Después de confirmar: fuera los ficheros pendientes adjuntados y los de las fotos quitadas. */
+async function settleFiles(
+  deps: ReviewUseCaseDeps,
+  profileId: string,
+  reviewId: string,
+  prepared: PreparedMedia,
+) {
+  for (const a of prepared.attaches) await deps.media.discardUpload(profileId, a.id);
+  for (const m of prepared.drops) await deps.media.remove(reviewId, m.id);
+}
+
+async function publishRating(deps: ReviewUseCaseDeps, planId: string, summary: RatingSummary) {
+  const event: PlanRatingChanged = {
+    type: "comunidad.PlanRatingChanged",
+    occurredAt: deps.now(),
+    planId,
+    average: summary.average,
+    count: summary.count,
+  };
+  await deps.events.publish(event);
+}
+
+// --- Casos de uso ---------------------------------------------------------------------------------
+
+/**
+ * Publica la reseña de quien viajó con el plan. La regla (spec §2.2.1) se comprueba aquí, antes de
+ * la transacción; dentro se inserta confiando en el índice único `(plan_id, author_profile_id)`, y
+ * la nota se recalcula en la misma transacción.
+ */
+export async function createReview(
+  deps: ReviewUseCaseDeps,
+  profileId: string,
+  planId: string,
+  input: CreateReviewInput,
+): Promise<ReviewView> {
+  const content = normalizeContent(input);
+  const facts = await publicPlan(deps, planId);
+  if (facts.authorProfileId === profileId) throw notAllowed();
+  if (await deps.repo.findByAuthor(planId, profileId)) throw alreadyReviewed();
+  const now = deps.now();
+  const since = new Date(now.getTime() - DAY_MS);
+  if ((await deps.repo.countCreatedSince(profileId, since)) >= REVIEWS_PER_DAY) {
+    throw new DomainError("RATE_LIMITED", "Demasiadas reseñas hoy", 429);
+  }
+  const trips = await deps.eligibility.tripsFor(profileId, planId);
+  const trip = trips.find(
+    (t) => t.tripId === input.tripId && canReview([t], now.getTime(), false).allowed,
+  );
+  if (!trip) throw notAllowed();
+
+  await discardStaleUploads(deps, profileId);
+  const review: Review = {
+    id: deps.newId(),
+    planId,
+    authorProfileId: profileId,
+    tripId: trip.tripId,
+    tripStartDate: trip.startDate,
+    tripEndDate: trip.endDate,
+    tripTimeZone: trip.timeZone,
+    planVersion: trip.planVersion ?? facts.publishedVersion,
+    stars: content.stars,
+    tags: content.tags,
+    text: content.text,
+    status: "visible",
+    deletedByAuthor: false,
+    createdAt: now,
+    editedAt: null,
+  };
+  const prepared = await prepareMedia(deps, profileId, review, content.media, []);
+  let summary: RatingSummary;
+  try {
+    summary = await deps.repo.withTransaction(async (tx) => {
+      if (!(await tx.insert(review))) throw alreadyReviewed();
+      await writeMedia(tx, review.id, prepared);
+      return summaryOf(await tx.histogram(planId));
+    });
+  } catch (error) {
+    await deps.media.deleteForReview(review.id).catch(() => undefined);
+    throw error;
+  }
+  await settleFiles(deps, profileId, review.id, prepared);
+  const created: ReviewCreated = {
+    type: "comunidad.ReviewCreated",
+    occurredAt: deps.now(),
+    planId,
+    reviewId: review.id,
+    planAuthorProfileId: facts.authorProfileId,
+    planTitle: facts.title,
+  };
+  await deps.events.publish(created);
+  await publishRating(deps, planId, summary);
+  return viewOf(deps, review, await deps.repo.listMedia([review.id]), profileId);
+}
+
+/** La reseña de su autor, visible; si no, 404 (otra persona, oculta o inexistente). */
+async function myVisibleReview(deps: ReviewUseCaseDeps, profileId: string, reviewId: string) {
+  const review = await deps.repo.findById(reviewId);
+  if (review?.authorProfileId !== profileId || review.status !== "visible") throw notFound();
+  return review;
+}
+
+/**
+ * Su autor la edita cuando quiera y queda «editada». No vuelve a comprobar si puede reseñar. Una
+ * oculta por moderación no se edita (404). Publica la nota si cambian las estrellas.
+ */
+export async function updateReview(
+  deps: ReviewUseCaseDeps,
+  profileId: string,
+  reviewId: string,
+  input: ReviewContent,
+): Promise<ReviewView> {
+  const content = normalizeContent(input);
+  const review = await myVisibleReview(deps, profileId, reviewId);
+  await discardStaleUploads(deps, profileId);
+  const current = await deps.repo.listMedia([review.id]);
+  const prepared = await prepareMedia(deps, profileId, review, content.media, current);
+  const edited: Review = {
+    ...review,
+    stars: content.stars,
+    tags: content.tags,
+    text: content.text,
+    editedAt: deps.now(),
+  };
+  const newIds = [...prepared.inserts.map((m) => m.id), ...prepared.attaches.map((a) => a.id)];
+  let summary: RatingSummary;
+  try {
+    summary = await deps.repo.withTransaction(async (tx) => {
+      await tx.update(edited);
+      await writeMedia(tx, review.id, prepared);
+      return summaryOf(await tx.histogram(review.planId));
+    });
+  } catch (error) {
+    await discardCopies(deps, review.id, newIds);
+    throw error;
+  }
+  await settleFiles(deps, profileId, review.id, prepared);
+  if (edited.stars !== review.stars) await publishRating(deps, review.planId, summary);
+  return viewOf(deps, edited, await deps.repo.listMedia([review.id]), profileId);
+}
+
+/**
+ * Su autor la borra. Una visible se borra entera (con sus fotos) y la nota se recalcula. Una oculta
+ * por moderación se vacía (texto, etiquetas y fotos) y queda con la marca `deletedByAuthor`: así
+ * borrar y volver a escribir no deshace la moderación.
+ */
+export async function deleteReview(
+  deps: ReviewUseCaseDeps,
+  profileId: string,
+  reviewId: string,
+): Promise<void> {
+  const review = await deps.repo.findById(reviewId);
+  if (review?.authorProfileId !== profileId) throw notFound();
+  if (review.status === "visible") {
+    const summary = await deps.repo.withTransaction(async (tx) => {
+      await tx.delete(review.id);
+      return summaryOf(await tx.histogram(review.planId));
+    });
+    await deps.media.deleteForReview(review.id);
+    await publishRating(deps, review.planId, summary);
+    return;
+  }
+  if (review.deletedByAuthor) return;
+  const media = await deps.repo.listMedia([review.id]);
+  await deps.repo.withTransaction(async (tx) => {
+    await tx.update({ ...review, tags: [], text: null, deletedByAuthor: true });
+    await tx.deleteMedia(media.map((m) => m.id));
+  });
+  await deps.media.deleteForReview(review.id);
+}
+
+/** ¿Puede reseñar el plan quien mira? `trip` solo si puede: el primero que vale. */
+async function permissionOf(
+  deps: ReviewUseCaseDeps,
+  viewer: string | null,
+  planId: string,
+  facts: PlanFactsResult,
+): Promise<ReviewPermission> {
+  const denied = (
+    reason: NonNullable<ReviewPermission["reason"]>,
+    myReviewId: string | null = null,
+  ) => ({ allowed: false, reason, trip: null, myReviewId }) satisfies ReviewPermission;
+  if (viewer === null) return denied("no_session");
+  if (facts.authorProfileId === viewer) return denied("author");
+  const mine = await deps.repo.findByAuthor(planId, viewer);
+  if (mine) return denied("already", mine.status === "visible" ? mine.id : null);
+  const result = canReview(
+    await deps.eligibility.tripsFor(viewer, planId),
+    deps.now().getTime(),
+    false,
+  );
+  if (!result.allowed) return denied(result.reason);
+  const { tripId, startDate, endDate } = result.trip;
+  return { allowed: true, reason: null, trip: { tripId, startDate, endDate }, myReviewId: null };
+}
+
+/**
+ * Nota, si quien mira puede reseñar y las reseñas visibles del plan («Más recientes»), sin las de
+ * los creadores que ha ocultado. Se lee sin sesión. Un plan fuera de la lectura pública: 404.
+ */
+export async function listReviews(
+  deps: ReviewUseCaseDeps,
+  viewer: string | null,
+  planId: string,
+  query: { filter: "all" | "photos"; limit: number; cursor?: string },
+): Promise<ReviewList> {
+  const facts = await publicPlan(deps, planId);
+  const after = query.cursor === undefined ? null : decodeCursor(query.cursor);
+  const excludeAuthors = viewer === null ? [] : await hiddenOf(deps, viewer);
+  const rows = await deps.repo.listVisible(planId, {
+    withPhotos: query.filter === "photos",
+    excludeAuthors,
+    limit: query.limit + 1,
+    after,
+  });
+  const page = rows.slice(0, query.limit);
+  const media = await deps.repo.listMedia(page.map((r) => r.id));
+  const cache: AuthorCache = new Map();
+  const reviews: ReviewView[] = [];
+  for (const review of page) reviews.push(await viewOf(deps, review, media, viewer, cache));
+  const last = page[page.length - 1];
+  return {
+    summary: summaryOf(await deps.repo.histogram(planId)),
+    permission: await permissionOf(deps, viewer, planId, facts),
+    reviews,
+    nextCursor:
+      rows.length > query.limit && last
+        ? encodeCursor({ createdAt: last.createdAt, id: last.id })
+        : null,
+  };
+}
+
+const hiddenOf = async (deps: ReviewUseCaseDeps, profileId: string) =>
+  (await deps.repo.listHiddenCreators(profileId)).map((h) => h.profileId);
+
+/**
+ * Sube una foto para una reseña (la difuminada o una de la galería), sin metadatos. Queda pendiente
+ * 24 h, solo para quien la subió. Puede subir quien puede reseñar el plan y quien edita su reseña
+ * visible. Repetir el id devuelve la misma; un id de otra persona o ya adjuntado, 409.
+ */
+export async function uploadReviewPhoto(
+  deps: ReviewUseCaseDeps,
+  profileId: string,
+  planId: string,
+  input: {
+    id: string;
+    width: number;
+    height: number;
+    people: ReviewPeople;
+    files: () => Promise<ReviewPhotoFiles>;
+  },
+): Promise<{ mediaId: string }> {
+  const facts = await publicPlan(deps, planId);
+  const mine = await deps.repo.findByAuthor(planId, profileId);
+  if (mine?.status !== "visible") {
+    const trips = mine ? [] : await deps.eligibility.tripsFor(profileId, planId);
+    const isAuthor = facts.authorProfileId === profileId;
+    if (mine || !canReview(trips, deps.now().getTime(), isAuthor).allowed) throw notAllowed();
+  }
+  const replay = async () => {
+    const existing = await deps.repo.findMedia(input.id);
+    if (!existing) return null;
+    if (existing.reviewId !== null || existing.uploaderProfileId !== profileId) {
+      throw new DomainError("ID_CONFLICT", "Ese id ya está en uso", 409);
+    }
+    return { mediaId: existing.id };
+  };
+  const repeated = await replay();
+  if (repeated) return repeated;
+  await discardStaleUploads(deps, profileId);
+  const keys = await deps.media.putUpload(profileId, input.id, await input.files());
+  try {
+    await deps.repo.insertMedia([
+      {
+        id: input.id,
+        reviewId: null,
+        uploaderProfileId: profileId,
+        people: input.people,
+        ...keys,
+        width: input.width,
+        height: input.height,
+        position: 0,
+        createdAt: deps.now(),
+      },
+    ]);
+  } catch (error) {
+    // Otra petición con el mismo id llegó antes.
+    const winner = await replay();
+    if (winner) return winner;
+    await deps.media.discardUpload(profileId, input.id).catch(() => undefined);
+    throw error;
+  }
+  return { mediaId: input.id };
+}
+
+/** El fichero de una foto de una reseña visible de un plan público; si no, 404. */
+export async function serveReviewMedia(
+  deps: ReviewUseCaseDeps,
+  reviewId: string,
+  mediaId: string,
+  variant: "main" | "preview",
+): Promise<ReviewMediaFile> {
+  const review = await deps.repo.findById(reviewId);
+  if (review?.status !== "visible") throw notFound();
+  const row = await deps.repo.findMedia(mediaId);
+  if (row?.reviewId !== reviewId) throw notFound();
+  if (!(await deps.plans.of(review.planId))?.visible) throw notFound();
+  const file = await deps.media.serve(reviewId, mediaId, variant);
+  if (!file) throw notFound();
+  return file;
+}

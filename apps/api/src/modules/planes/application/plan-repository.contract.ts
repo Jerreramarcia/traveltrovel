@@ -335,6 +335,22 @@ export function describePlanRepositoryContract(
         expect(await repo.recordUse(plan.id, gone)).toBe(true);
       });
 
+      it("listPlansUsedInTrip da los planes que usó un viaje", async () => {
+        const repo = await make();
+        const a = buildPlan({ title: "A", city: "Lisboa" });
+        const b = buildPlan({ title: "B", city: "Oporto" });
+        await repo.insert(a.plan, a.versions);
+        await repo.insert(b.plan, b.versions);
+        const trip = nextTestId();
+        await repo.recordUse(a.plan.id, trip);
+        await repo.recordUse(b.plan.id, trip);
+        await repo.recordUse(a.plan.id, nextTestId());
+        expect((await repo.listPlansUsedInTrip(trip)).sort()).toEqual(
+          [a.plan.id, b.plan.id].sort(),
+        );
+        expect(await repo.listPlansUsedInTrip(nextTestId())).toEqual([]);
+      });
+
       it("claimUseRequest reserva la clave una vez, guarda la respuesta y la suelta", async () => {
         const repo = await make();
         const profile = nextTestId();

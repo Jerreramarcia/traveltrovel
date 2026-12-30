@@ -46,6 +46,8 @@ export interface PlanRepository {
    * viaje ya lo había usado.
    */
   recordUse(planId: string, tripId: string): Promise<boolean>;
+  /** Los planes que ha usado un viaje («Usar este plan»). */
+  listPlansUsedInTrip(tripId: string): Promise<string[]>;
   /** Borra los usos de un viaje borrado. `uses` no baja: cuenta los viajes que lo usaron alguna vez. */
   deleteTripUses(tripId: string): Promise<void>;
   /**

@@ -12,6 +12,12 @@ export {
   type TripMediaForPlan,
   type TripMediaSource,
 } from "./application/plan-media.js";
+export {
+  createReviewMediaStore,
+  type ReviewMediaStore as ReviewPhotoStore,
+  type ReviewPhotoFile,
+  type ReviewPhotoKeys,
+} from "./application/review-media.js";
 export type { PlanMedia, PlanMediaKind, PlanPeople } from "./domain/plan-media.js";
 export { InMemoryMemoryRepository } from "./infrastructure/in-memory-memory-repository.js";
 export { DrizzleMemoryRepository } from "./infrastructure/drizzle-memory-repository.js";

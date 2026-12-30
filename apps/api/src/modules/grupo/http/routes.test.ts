@@ -70,6 +70,7 @@ async function setup() {
     planRepository: identidad.planRepository,
     searchIndex: identidad.searchIndex,
     savedRepository: identidad.savedRepository,
+    reviewRepository: identidad.reviewRepository,
     fileStorage: identidad.fileStorage,
     now: () => identidad.clock.now,
   });

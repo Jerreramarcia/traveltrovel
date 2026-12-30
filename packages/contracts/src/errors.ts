@@ -46,6 +46,9 @@ export const ERROR_CODES = [
   "PLAN_NOT_SUBMITTABLE",
   "PLAN_ORIGINAL_BLURRED",
   "PRECONDITION_FAILED",
+  "REVIEW_NOT_ALLOWED",
+  "ALREADY_REVIEWED",
+  "REVIEW_MEDIA_MISSING",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
