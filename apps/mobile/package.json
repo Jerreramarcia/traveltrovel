@@ -11,7 +11,7 @@
     "web": "expo start --web",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "jest && node --test scripts/lint-maestro.prueba.mjs",
+    "test": "jest && node --test scripts/lint-maestro.prueba.mjs e2e/contar-toques.prueba.mjs",
     "build": "expo export --platform android --output-dir dist",
     "maqueta": "node scripts/maqueta.mjs",
     "check:maqueta": "node scripts/check-maqueta.mjs",

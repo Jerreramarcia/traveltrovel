@@ -1,0 +1,8 @@
+# Cierra el selector de fotos del sistema cuando pide confirmar la elección (con varias, Android
+# enseña «Añadir (1)» o «Add (1)»). No es un toque en la app ni una foto: la regla de la cuenta
+# (spec de la 6c §5.7) no lo cuenta. El texto depende del móvil y de su idioma.
+appId: com.jerreramarcia.viajes
+---
+- tapOn:
+    text: "(Añadir|Agregar|Add)( \\(1\\))?|Listo|Done"
+    optional: true

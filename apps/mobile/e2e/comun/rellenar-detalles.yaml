@@ -1,0 +1,26 @@
+# Preparación común del paso 2 de publicar: lo obligatorio para que «Continuar» se active.
+appId: com.jerreramarcia.viajes
+---
+- scrollUntilVisible:
+    element: "Resumen"
+- tapOn: "Resumen"
+- inputText: "Borrador de prueba hecho con Maestro."
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Gastronomía"
+- tapOn: "Gastronomía"
+- scrollUntilVisible:
+    element: "Consejo 1"
+- tapOn: "Consejo 1"
+- inputText: "Sal temprano."
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Consejo 2"
+- tapOn: "Consejo 2"
+- inputText: "Lleva efectivo."
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Consejo 3"
+- tapOn: "Consejo 3"
+- inputText: "Calzado comodo."
+- hideKeyboard

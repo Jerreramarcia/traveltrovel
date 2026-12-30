@@ -1,0 +1,24 @@
+# Flujo de Maestro de la 6c: añadir una foto desde la parada en 3 toques (spec §8): «Añadir foto
+# aquí», «Elegir fotos y vídeos» y la foto en el selector del sistema.
+#   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> -e TRIP=<viaje> -e STOP=<parada> apps/mobile/e2e/anadir-desde-parada.yaml
+#   node apps/mobile/e2e/contar-toques.mjs apps/mobile/e2e/anadir-desde-parada.yaml --max 3
+# `TRIP` es un viaje de la cuenta en el que puede añadir fotos y `STOP` una parada del día que se
+# abre. La galería del móvil tiene al menos una foto. El selector del sistema no lo controla la app:
+# el punto de la primera foto cambia con el móvil y hay que ajustarlo. Sin ejecutar todavía (no hay
+# dispositivo).
+appId: com.jerreramarcia.viajes
+---
+# Preparación (no cuenta): entrar y abrir la parada.
+- runFlow: comun/entrar.yaml
+- runFlow:
+    file: comun/abrir-parada.yaml
+# Los 3 toques
+- tapOn: "Añadir foto aquí|\\+ Añadir fotos aquí"
+- tapOn: "Elegir fotos y vídeos.*"
+- tapOn:
+    point: "17%,40%" # la primera foto del selector
+- runFlow: comun/confirmar-selector.yaml
+# La hoja se cierra sola y la foto está en la parada (subiendo o ya subida).
+- assertVisible: "Parada"
+- assertVisible:
+    id: "stop-(thumb|pending)-.*"

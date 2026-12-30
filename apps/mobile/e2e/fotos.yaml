@@ -1,6 +1,6 @@
 # Flujo de Maestro de la fase 5 (Fotos): con un usuario de staging ya verificado y un viaje suyo
 # ya creado, entra en las fotos del viaje desde el enlace «N fotos» sobre la foto del Plan, abre
-# «Elegir fotos» y vuelve. Las credenciales y el nombre del viaje llegan por variables, nunca en el
+# el selector con «Añadir» y vuelve. Las credenciales y el nombre del viaje llegan por variables, nunca en el
 # repo:
 #   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> -e TRIP=<nombre del viaje> apps/mobile/e2e/fotos.yaml
 # Se ejecuta a mano contra un build de staging. No corre en el CI (no hay dispositivo en el plan
@@ -47,8 +47,7 @@ appId: com.jerreramarcia.viajes
       - assertVisible: "1 / .*"
       - assertVisible: "Foto de .*"
       - tapOn: "Cerrar"
-# Elegir fotos: la pantalla enseña la cuadrícula o el botón para abrir la galería
+# «Añadir» abre el selector del sistema; se cierra sin elegir y el álbum sigue ahí
 - tapOn: "Añadir"
-- assertVisible: "Elegir fotos"
-- tapOn: "Volver"
+- back
 - assertVisible: "Añadir"

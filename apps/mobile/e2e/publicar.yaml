@@ -1,38 +1,34 @@
-# Flujo de Maestro de la fase 6a (publicar): con un usuario de staging ya verificado, hace el borrador
-# de un plan desde un viaje suyo, recorre los cuatro pasos, lo guarda como borrador y lo elimina.
-# Las credenciales y el nombre del viaje llegan por variables, nunca en el repo:
+# Flujo de Maestro de las fases 6a y 6c (publicar): con un usuario de staging ya verificado, hace el
+# borrador de un plan desde un viaje suyo, recorre los cuatro pasos (con una vuelta por las fotos de
+# una parada), lo guarda como borrador y lo elimina.
 #   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> -e TRIP=<nombre del viaje> apps/mobile/e2e/publicar.yaml
-# `TRIP` debe ser un viaje que la cuenta organiza, con al menos una parada y sin plan; la cuenta no
-# debe tener otros borradores. Se ejecuta a mano contra un build de staging. No corre en el CI (no
-# hay dispositivo en el plan gratuito) y queda aplazado, como `viajes.yaml`, hasta tener un Android.
-# No envía a revisión ni elige fotos: eso, con la herramienta de difuminar, se prueba en el móvil.
+# `TRIP` debe ser un viaje que la cuenta organiza, sin plan, con paradas que tengan hora y coste
+# estimado (sin ellos «Continuar» de Paradas queda apagado); la cuenta no debe tener otros
+# borradores. Se ejecuta a mano contra un build de staging. No corre en el CI (no hay dispositivo en
+# el plan gratuito). No envía a revisión ni elige fotos: eso está en `publicar-caso-estudio.yaml`.
 appId: com.jerreramarcia.viajes
 ---
-- launchApp:
-    clearState: true
-- tapOn:
-    id: "tab-perfil"
-- tapOn: "Entrar o crear cuenta"
-- tapOn: "Correo"
-- inputText: ${EMAIL}
-- tapOn: "Contraseña"
-- inputText: ${PASSWORD}
-- hideKeyboard
-- tapOn:
-    id: "login-submit"
-- tapOn:
-    id: "tab-perfil"
+- runFlow: comun/entrar.yaml
+- runFlow: comun/ir-a-perfil.yaml
 - tapOn: "Crear un plan"
 # Paso 1: elegir el viaje
 - assertVisible: "Elige el viaje que quieres publicar"
 - tapOn: "${TRIP}.*"
 - tapOn: "Continuar"
-# Paso 2: detalles, con el plan siempre gratis
+# Paso 2: detalles, con el plan siempre gratis. «Continuar» no se activa mientras falte algo.
 - assertVisible: "Convierte tu viaje en un plan"
 - assertVisible: "Los planes gratis no generan ingresos."
+- assertVisible:
+    id: "missing-bar"
+- runFlow: comun/rellenar-detalles.yaml
 - tapOn: "Continuar"
-# Paso 3: paradas y consejos
+# Paso 3: paradas, con la pantalla de fotos de la primera
 - assertVisible: "Revisa tus paradas"
+- tapOn:
+    text: "Fotos y vídeo de .*"
+    index: 0
+- assertVisible: "Desde la galería"
+- tapOn: "Volver"
 - tapOn: "Continuar"
 # Paso 4: vista previa; sin enviar, se guarda como borrador
 - assertVisible: "Así lo verán los viajeros"
