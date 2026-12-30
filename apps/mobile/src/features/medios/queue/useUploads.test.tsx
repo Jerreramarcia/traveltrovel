@@ -57,10 +57,14 @@ it("cuenta las subidas de un viaje, y las del borrador de un plan aparte", async
     photo(ids[2] ?? "", OTHER_TRIP),
     {
       target: {
-        kind: "draftPhoto",
+        kind: "tripPhoto",
+        tripId: OTHER_TRIP,
         planId: PLAN,
-        mediaId: "0190a000-0000-7000-8000-0000000000d1",
+        photoId: "0190a000-0000-7000-8000-0000000000d1",
+        dayNumber: 1,
         stopId: STOP_FUSHIMI,
+        memoryId: null,
+        takenAt: null,
         width: 10,
         height: 10,
       },

@@ -5,14 +5,7 @@ import { i18n } from "../../../lib/i18n";
 import { sessionStore } from "../../../lib/session";
 import { getNetwork } from "../../sinconexion";
 import { putFile } from "../../../lib/uploadFile";
-import {
-  createVideoRecord,
-  updatePhoto,
-  updateVideo,
-  uploadDraftPhoto,
-  uploadPhoto,
-  videoFilePath,
-} from "../api";
+import { createVideoRecord, updatePhoto, updateVideo, uploadPhoto, videoFilePath } from "../api";
 import { createMemory } from "../memories";
 import { videoUploadTimeoutMs } from "../stopMedia";
 import { photosKey } from "../usePhotos";
@@ -96,12 +89,21 @@ const exists = (uri: string | null) => {
 
 /**
  * Manda una subida y, si su recuerdo cambió de sitio antes o mientras subía, la mueve después. Si
- * el movimiento no sale, la entrada sigue en la cola y se repite entera.
+ * el movimiento no sale, la entrada sigue en la cola y se repite entera. `refresh` recarga las
+ * consultas antes de que la entrada se dé por hecha: así lo subido no desaparece de la parada ni
+ * del álbum mientras tanto.
  */
-async function send(profileId: string, entry: UploadEntry): Promise<Outcome> {
+async function send(
+  profileId: string,
+  entry: UploadEntry,
+  refresh: () => Promise<void>,
+): Promise<Outcome> {
   const outcome = await upload(profileId, entry);
   const { target } = entry;
-  if (target.kind !== "tripPhoto" && target.kind !== "tripVideo") return outcome;
+  if (target.kind !== "tripPhoto" && target.kind !== "tripVideo") {
+    if (outcome.type === "done") await refresh();
+    return outcome;
+  }
   // Con `from`, un conflicto es que un intento anterior llegó y ya se movió: falta comprobarlo.
   const stored =
     outcome.type === "done" ||
@@ -111,6 +113,8 @@ async function send(profileId: string, entry: UploadEntry): Promise<Outcome> {
   if (!stored) return outcome;
   let at = entry.from ?? { dayNumber: target.dayNumber, stopId: target.stopId };
   for (;;) {
+    // Antes de mirar dónde está: un cambio de sitio hecho durante la recarga también se mueve.
+    await refresh();
     const current = (await listUploads(profileId)).find((item) => item.id === entry.id)?.target;
     if (current?.kind !== "tripPhoto" && current?.kind !== "tripVideo") return { type: "done" };
     const to = { dayNumber: current.dayNumber, stopId: current.stopId };
@@ -181,25 +185,11 @@ async function upload(profileId: string, entry: UploadEntry): Promise<Outcome> {
       if (!stored.ok && stored.code === "ID_CONFLICT") return { type: "done" };
       return classify(stored);
     }
-    case "draftPhoto": {
-      const { planId, mediaId, stopId, width, height, blurredFrom } = target;
-      const uploaded = await uploadDraftPhoto(planId, {
-        id: mediaId,
-        stopId,
-        ...(blurredFrom === undefined ? {} : { blurredFrom }),
-        width,
-        height,
-        image: fileUri,
-        thumb: thumbUri,
-      });
-      // El servidor guarda la foto con el id del móvil: repetirla devuelve la misma.
-      return classify(uploaded);
-    }
   }
 }
 
 /** Lo que se recarga cuando termina una subida. */
-function keysOf(profileId: string, entry: UploadEntry): QueryKey[] {
+function keysOf(entry: UploadEntry): QueryKey[] {
   const { target } = entry;
   switch (target.kind) {
     // El diario, los vídeos y lo de cada parada cuelgan de la clave del álbum.
@@ -207,8 +197,6 @@ function keysOf(profileId: string, entry: UploadEntry): QueryKey[] {
     case "tripPhoto":
     case "tripVideo":
       return [photosKey(target.tripId)];
-    case "draftPhoto":
-      return [["planes", profileId, "borrador", target.planId]];
   }
 }
 
@@ -218,13 +206,13 @@ async function deliver(
   entry: UploadEntry,
   { queryClient, onRateLimited }: SyncUploadsOptions,
 ): Promise<"next" | "stop"> {
-  const outcome = await send(profileId, entry);
+  const outcome = await send(profileId, entry, async () => {
+    if (queryClient === undefined) return;
+    await Promise.all(keysOf(entry).map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  });
   switch (outcome.type) {
     case "done":
       await finishUpload(profileId, entry.id);
-      for (const queryKey of keysOf(profileId, entry)) {
-        void queryClient?.invalidateQueries({ queryKey });
-      }
       return "next";
     case "offline":
       await updateUpload(profileId, entry.id, { status: "queued", progress: 0 });

@@ -36,16 +36,6 @@ export type UploadTarget =
       height: number;
       posterUri: string;
       planId?: string;
-    }
-  | {
-      kind: "draftPhoto";
-      planId: string;
-      mediaId: string;
-      stopId: string;
-      width: number;
-      height: number;
-      /** La foto del viaje de la que sale, si es su copia difuminada. */
-      blurredFrom?: string;
     };
 
 /** Día y parada de un medio. */
@@ -214,8 +204,6 @@ export function targetId(target: UploadTarget): string {
       return target.photoId;
     case "tripVideo":
       return target.videoId;
-    case "draftPhoto":
-      return target.mediaId;
   }
 }
 
@@ -223,8 +211,7 @@ export function targetId(target: UploadTarget): string {
 export const memoryOf = (target: UploadTarget): string | null =>
   target.kind === "tripPhoto" || target.kind === "tripVideo" ? target.memoryId : null;
 
-export const tripOf = (target: UploadTarget): string | null =>
-  target.kind === "draftPhoto" ? null : target.tripId;
+export const tripOf = (target: UploadTarget): string => target.tripId;
 
 /** El plan al que se está añadiendo, si lo hay. */
 const planOf = (target: UploadTarget): string | undefined =>
@@ -238,10 +225,6 @@ export function visibleUploads(entries: UploadEntry[]): UploadEntry[] {
   const withMedia = new Set(entries.map((entry) => memoryOf(entry.target)));
   return entries.filter((entry) => entry.target.kind !== "memory" || !withMedia.has(entry.id));
 }
-
-/** El viaje o el borrador de un destino. */
-const scopeOf = (target: UploadTarget): string =>
-  target.kind === "draftPhoto" ? `plan:${target.planId}` : `viaje:${target.tripId}`;
 
 export const inScope = (entry: UploadEntry, scope: UploadScope): boolean =>
   "tripId" in scope
@@ -316,13 +299,13 @@ export async function enqueueUploads(profileId: string, items: NewUpload[]): Pro
     const ids = new Set(stored.entries.map((entry) => entry.id));
     const added = entries.filter((entry) => !ids.has(entry.id));
     if (added.length === 0) return null;
-    // Una tanda nueva en un viaje o borrador sin nada pendiente empieza su cuenta de cero: sus
+    // Una tanda nueva en un viaje sin nada pendiente empieza su cuenta de cero: sus
     // hechas se sueltan.
-    const scopes = new Set(added.map((entry) => scopeOf(entry.target)));
+    const scopes = new Set(added.map((entry) => entry.target.tripId));
     for (const entry of stored.entries) {
-      if (entry.status !== "done") scopes.delete(scopeOf(entry.target));
+      if (entry.status !== "done") scopes.delete(entry.target.tripId);
     }
-    const old = stored.entries.filter((entry) => scopes.has(scopeOf(entry.target)));
+    const old = stored.entries.filter((entry) => scopes.has(entry.target.tripId));
     dropped = old.filter((entry) => planOf(entry.target) === undefined);
     const kept = stored.entries
       .filter((entry) => !dropped.includes(entry))

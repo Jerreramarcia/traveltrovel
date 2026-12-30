@@ -130,7 +130,7 @@ it("a memory with media is not listed on its own", async () => {
       file: null,
       thumb: null,
     },
-    { ...photo, target: { ...photo.target, memoryId: "m1" } as typeof photo.target },
+    { ...photo, target: { ...photo.target, memoryId: "m1" } },
   ]);
   await renderApp(sheet);
   expect(await screen.findByText("0 de 1 subidas")).toBeTruthy();

@@ -1,5 +1,4 @@
 import "./imageCache";
-export { PhotosEntry } from "./PhotosEntry";
 export { PhotosCacheReset } from "./PhotosCacheReset";
 export { AlbumScreen } from "./AlbumScreen";
 export { DayGridScreen } from "./DayGridScreen";

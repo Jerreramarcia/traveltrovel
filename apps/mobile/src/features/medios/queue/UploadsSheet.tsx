@@ -125,18 +125,8 @@ export function UploadsSheet({ tripId }: { tripId: string }) {
 /** La parada de la entrada, su día o, sin ninguno, lo que es. */
 function nameOf(entry: UploadEntry, trip: Trip | undefined, t: TFunction): string {
   const { target } = entry;
-  const stopId =
-    target.kind === "memory"
-      ? target.input.stopId
-      : target.kind === "draftPhoto"
-        ? target.stopId
-        : target.stopId;
-  const day =
-    target.kind === "memory"
-      ? target.input.dayNumber
-      : target.kind === "draftPhoto"
-        ? null
-        : target.dayNumber;
+  const stopId = target.kind === "memory" ? target.input.stopId : target.stopId;
+  const day = target.kind === "memory" ? target.input.dayNumber : target.dayNumber;
   const stop = trip?.days.flatMap((d) => d.stops).find((s) => s.id === stopId)?.place.name;
   const place = stop ?? (day == null ? null : t("medios.queue.day", { day }));
   const kind =

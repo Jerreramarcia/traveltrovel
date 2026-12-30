@@ -41,13 +41,11 @@ const kv = (): FakeKv => jest.requireMock<{ Storage: FakeKv }>("expo-sqlite/kv-s
 const session = sessionFixture();
 const ME = session.user.id;
 const base = `/v1/viajes/${TRIP_ID}`;
-const PLAN = "0190a000-0000-7000-8000-0000000000b1";
 const MEMORY = "0190a000-0000-7000-8000-0000000000e1";
 const P1 = "0190a000-0000-7000-8000-0000000000f1";
 const P2 = "0190a000-0000-7000-8000-0000000000f2";
 const P3 = "0190a000-0000-7000-8000-0000000000f3";
 const VIDEO = "0190a000-0000-7000-8000-0000000000a1";
-const DRAFT_PHOTO = "0190a000-0000-7000-8000-0000000000d1";
 const UPLOADS = `file:///document/uploads/${ME}`;
 const put = jest.mocked(putFile);
 
@@ -307,34 +305,6 @@ describe("syncUploads", () => {
     expect(await statuses()).toEqual([[VIDEO, "done", undefined]]);
   });
 
-  it("una foto del borrador se sube al plan con su id del móvil", async () => {
-    await enqueueUploads(ME, [
-      {
-        target: {
-          kind: "draftPhoto",
-          planId: PLAN,
-          mediaId: DRAFT_PHOTO,
-          stopId: STOP_FUSHIMI,
-          width: 1600,
-          height: 1200,
-        },
-        file: source("difuminada.jpg"),
-        thumb: source("difuminada-thumb.jpg"),
-      },
-    ]);
-    const calls = installFakeApi({
-      [`POST /v1/mis-planes/${PLAN}/borrador/fotos`]: () => reply(201, { mediaId: DRAFT_PHOTO }),
-    });
-    const queryClient = new QueryClient();
-    const invalidate = jest.spyOn(queryClient, "invalidateQueries");
-    await syncUploads(ME, { queryClient });
-    expect(idIn(calls[0]?.body)).toBe(DRAFT_PHOTO);
-    expect(await listUploads(ME)).toEqual([
-      expect.objectContaining({ id: DRAFT_PHOTO, status: "done" }),
-    ]);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["planes", ME, "borrador", PLAN] });
-  });
-
   it(`con red, una subida que nunca llega cuenta como fallo: a los ${String(MAX_UPLOAD_FAILURES)}, fallada, y la siguiente sube`, async () => {
     await enqueueUploads(ME, [photo(P1), photo(P2)]);
     const calls = installFakeApi({
@@ -494,6 +464,46 @@ describe("un recuerdo que cambia de sitio con fotos en la cola", () => {
     broken = false;
     await syncUploads(ME);
     expect(patches(calls)).toHaveLength(2);
+    expect((await listUploads(ME))[0]?.status).toBe("done");
+  });
+});
+
+describe("syncUploads · al terminar", () => {
+  it("no la da por hecha hasta que las consultas se han recargado", async () => {
+    await enqueueUploads(ME, [photo(P1)]);
+    installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture({ id: P1 })) });
+    const queryClient = new QueryClient();
+    const seen: unknown[] = [];
+    jest.spyOn(queryClient, "invalidateQueries").mockImplementation(async () => {
+      seen.push((await listUploads(ME))[0]?.status);
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 5);
+      });
+      seen.push((await listUploads(ME))[0]?.status);
+    });
+    await syncUploads(ME, { queryClient });
+    expect(seen).toEqual(["uploading", "uploading"]);
+    expect((await listUploads(ME))[0]?.status).toBe("done");
+  });
+
+  it("si su recuerdo cambia de sitio mientras se recarga, también se mueve", async () => {
+    await enqueueUploads(ME, [photo(P1, MEMORY)]);
+    const calls = installFakeApi({
+      [`POST ${base}/fotos`]: () => reply(201, photoFixture({ id: P1 })),
+      [`PATCH ${base}/fotos/${P1}`]: () => reply(200, photoFixture({ id: P1 })),
+    });
+    const queryClient = new QueryClient();
+    let moved = false;
+    jest.spyOn(queryClient, "invalidateQueries").mockImplementation(async () => {
+      if (moved) return;
+      moved = true;
+      await moveMemoryUploads(ME, MEMORY, { dayNumber: 3, stopId: null });
+    });
+    await syncUploads(ME, { queryClient });
+    expect(calls.find((call) => call.key === `PATCH ${base}/fotos/${P1}`)?.body).toEqual({
+      dayNumber: 3,
+      stopId: null,
+    });
     expect((await listUploads(ME))[0]?.status).toBe("done");
   });
 });

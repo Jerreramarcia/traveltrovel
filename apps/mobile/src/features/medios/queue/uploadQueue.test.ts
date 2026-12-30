@@ -139,7 +139,7 @@ describe("retryUpload, removeUpload y cancelAll", () => {
         file: null,
         thumb: null,
       },
-      { ...own, target: { ...own.target, memoryId } as NewUpload["target"] },
+      { ...own, target: { ...own.target, memoryId } },
       photo(PHOTO_B),
     ]);
     await removeUpload(ME, memoryId);
@@ -286,7 +286,7 @@ describe("moveMemoryUploads", () => {
   const memoryId = "0190a000-0000-7000-8000-0000000000e1";
   const of = (id: string): NewUpload => {
     const item = photo(id);
-    return { ...item, target: { ...item.target, memoryId } as NewUpload["target"] };
+    return { ...item, target: { ...item.target, memoryId } };
   };
   const to = { dayNumber: 1, stopId: null };
 
