@@ -1,0 +1,107 @@
+# Flujo de Maestro de la 6c: con cambios sin guardar, volver atrás pregunta antes de descartar en
+# cada pantalla (spec §8): añadir y editar un recuerdo, elegir fotos, el editor de parada al
+# publicar, las fotos marcadas y el difuminado. Se vuelve con la flecha («Volver») y con el atrás de
+# Android (`back`); el gesto de iOS se prueba a mano.
+#   maestro test -e EMAIL=<correo> -e PASSWORD=<contraseña> -e TRIP=<viaje> apps/mobile/e2e/descartar.yaml
+# `TRIP` es un viaje que la cuenta organiza, sin plan, con al menos un recuerdo suyo, paradas con
+# hora y coste y alguna foto subida en la primera parada. La galería del móvil tiene al menos una
+# foto (el punto del selector del sistema hay que ajustarlo al móvil). Deja un borrador sin fotos.
+# Se ejecuta a mano contra un build de staging. Sin ejecutar todavía (no hay dispositivo).
+appId: com.jerreramarcia.viajes
+---
+- runFlow: comun/entrar.yaml
+- tapOn:
+    id: "tab-mis-viajes"
+- tapOn: "${TRIP}.*"
+- tapOn:
+    id: "tab-index"
+# Añadir un recuerdo
+- tapOn:
+    id: "timeline-diary"
+- tapOn: "Añadir recuerdo"
+- tapOn: "Nota \\(opcional\\)"
+- inputText: "Sin guardar."
+- hideKeyboard
+- tapOn: "Volver"
+- assertVisible: "¿Descartar el recuerdo\\?"
+- tapOn: "Seguir editando"
+- back
+- assertVisible: "¿Descartar el recuerdo\\?"
+- tapOn: "Descartar"
+- assertVisible: "Diario del viaje"
+# Editar un recuerdo
+- tapOn:
+    text: "Más acciones del recuerdo"
+    index: 0
+- tapOn: "Editar"
+- tapOn: "Nota \\(opcional\\)"
+- inputText: " Cambio sin guardar."
+- hideKeyboard
+- tapOn: "Volver"
+- assertVisible: "¿Descartar los cambios del recuerdo\\?"
+- tapOn: "Descartar"
+- assertVisible: "Diario del viaje"
+- back
+# Elegir fotos: «Añadir» del álbum abre el selector del sistema
+- tapOn:
+    id: "timeline-photos"
+- tapOn: "Añadir"
+- tapOn:
+    point: "17%,40%" # la primera foto del selector
+- runFlow: comun/confirmar-selector.yaml
+- assertVisible: "Elegir fotos"
+- back
+- assertVisible: "¿Descartar la selección\\?"
+- tapOn: "Seguir editando"
+- tapOn: "Volver"
+- assertVisible: "¿Descartar la selección\\?"
+- tapOn: "Descartar"
+# Publicar: llegar a las paradas (se reabre la app, sin borrar la sesión)
+- launchApp
+- runFlow: comun/ir-a-perfil.yaml
+- tapOn: "Crear un plan"
+- tapOn: "${TRIP}.*"
+- tapOn: "Continuar"
+- runFlow: comun/rellenar-detalles.yaml
+- tapOn: "Continuar"
+- assertVisible: "Revisa tus paradas"
+# Editor de parada
+- tapOn:
+    text: "Editar .*"
+    index: 0
+- scrollUntilVisible:
+    element: "Tu consejo"
+- tapOn: "Tu consejo"
+- inputText: "Sin guardar."
+- hideKeyboard
+- back
+- assertVisible: "¿Descartar los cambios de la parada\\?"
+- tapOn: "Seguir editando"
+- tapOn: "Volver"
+- tapOn: "Descartar"
+- assertVisible: "Revisa tus paradas"
+# Fotos marcadas sin responder
+- tapOn:
+    text: "Fotos y vídeo de .*"
+    index: 0
+- tapOn: "Foto 1"
+- tapOn: "Volver"
+- assertVisible: "¿Descartar las fotos marcadas\\?"
+- tapOn: "Seguir editando"
+# Difuminado: responder «difuminar», pintar y volver
+- tapOn: "Siguiente parada|Listo"
+- tapOn: "Foto 1: sale alguien"
+- tapOn: "Continuar con 1 marcada"
+- tapOn: "Difuminar"
+- tapOn:
+    id: "blur-area"
+- back
+- assertVisible: "¿Descartar el difuminado\\?"
+- tapOn: "Seguir editando"
+- tapOn: "Volver"
+- tapOn: "Descartar"
+# La foto sigue marcada y sin contestar: salir vuelve a preguntar.
+- back
+- assertVisible: "¿Descartar las fotos marcadas\\?"
+- tapOn: "Descartar"
+- assertVisible: "Revisa tus paradas"

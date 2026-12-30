@@ -1,0 +1,12 @@
+# Preparación común: desde Perfil recién entrado, abre el viaje `TRIP` y la parada `STOP`.
+appId: com.jerreramarcia.viajes
+---
+- tapOn:
+    id: "tab-mis-viajes"
+- tapOn: "${TRIP}.*"
+- tapOn:
+    id: "tab-index"
+- scrollUntilVisible:
+    element: "${STOP}.*"
+- tapOn: "${STOP}.*"
+- assertVisible: "Parada"

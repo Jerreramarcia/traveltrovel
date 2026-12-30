@@ -1,0 +1,16 @@
+# Preparación común: abre la app de cero y entra con un usuario de staging ya verificado
+# (`EMAIL`, `PASSWORD`). Se usa con `runFlow`, así que sus toques no cuentan en los flujos de la 6c.
+appId: com.jerreramarcia.viajes
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "tab-perfil"
+- tapOn: "Entrar o crear cuenta"
+- tapOn: "Correo"
+- inputText: ${EMAIL}
+- tapOn: "Contraseña"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "login-submit"
