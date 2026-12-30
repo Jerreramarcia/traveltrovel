@@ -463,7 +463,9 @@
       "notFoundBody": "Puede que lo hayas eliminado.",
       "reopenError": "No hemos podido reabrir el viaje. Inténtalo de nuevo.",
       "back": "Volver",
-      "planBy": "Plan de {{name}}"
+      "planBy": "Plan de {{name}}",
+      "publish": "Publicar como plan",
+      "publishBody": "Para que otros viajeros hagan tu recorrido"
     },
     "archive": {
       "title": "Archivar viaje",
@@ -537,7 +539,9 @@
       "howToGet": "Cómo ir",
       "howToGetTo": "Cómo ir a {{name}}",
       "mapsError": "No hemos podido abrir la app de mapas.",
-      "moreOfDay": "Más fotos de este día"
+      "moreOfDay": "Más fotos de este día",
+      "publishInvite": "¿Lo compartes como plan?",
+      "publish": "Publicar como plan"
     },
     "today": {
       "title": "Hoy",
@@ -1971,16 +1975,14 @@
         "travelBy": "{{minutes}} min · {{mode}}"
       },
       "review": {
-        "step": "Paso 4 de 4 · Revisar y publicar",
+        "step": "Paso 4 de 4 · Revisar y enviar",
         "title": "Así lo verán los viajeros",
-        "subtitle": "Revisa la vista previa y publica cuando estés listo.",
         "you": "Tú",
         "summary": "{{stops}} en {{days}} con horarios",
-        "free": "Plan gratis",
         "withoutTip_one": "{{count}} parada sin consejo: puedes añadirlo después",
         "withoutTip_other": "{{count}} paradas sin consejo: puedes añadirlos después",
         "checkbox": "Confirmo que he estado en estos lugares y que las fotos son mías o de mi grupo de viaje, con su permiso.",
-        "submit": "Publicar plan",
+        "submit": "Enviar a revisión",
         "keepDraft": "Guardar como borrador",
         "missingTitle": "Antes de enviarlo falta:",
         "field": {
@@ -2004,7 +2006,16 @@
         "mediaMissing_other": "{{count}} fotos o vídeos que habías elegido ya no están en el viaje.",
         "dropMedia": "Quitarlas y publicar",
         "rules": "Normas de la comunidad",
-        "dropTripMedia": "Quitar las nuevas y publicar"
+        "dropTripMedia": "Quitar las nuevas y publicar",
+        "summaryPriced": "{{stops}} en {{days}}, todas con precio",
+        "peopleChecked": "Personas revisadas en las fotos elegidas",
+        "needCheckbox": "Marca la casilla para enviar",
+        "by": "Por {{name}}",
+        "full": "Ver completa",
+        "mediaLabel": "fotos y vídeos",
+        "openPreview": "Ver la vista previa completa",
+        "closePreview": "Volver a la revisión",
+        "priceLabel": "orientativo"
       },
       "sent": {
         "label": "Listo",
@@ -2087,7 +2098,9 @@
         "price_one": "precio en {{count}} parada",
         "price_other": "precio en {{count}} paradas",
         "uploading_one": "{{count}} foto subiendo",
-        "uploading_other": "{{count}} fotos subiendo"
+        "uploading_other": "{{count}} fotos subiendo",
+        "unanswered_one": "{{count}} foto sin responder",
+        "unanswered_other": "{{count}} fotos sin responder"
       },
       "people": {
         "title": "¿Sale alguien en estas fotos?",

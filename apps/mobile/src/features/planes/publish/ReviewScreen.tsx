@@ -1,33 +1,40 @@
 import {
   Button,
   colors,
-  coverGradientFor,
-  coverGradientPoints,
-  coverScrim,
   Icon,
   type IconName,
   iconSize,
-  layout,
   radius,
   spacing,
   typography,
 } from "@app/ui";
-import { LinearGradient } from "expo-linear-gradient";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../../navigation/useGoBack";
 import { AuthScreen, Checkbox, FieldError, TextAction } from "../../../ui";
+import { useUploads } from "../../medios";
 import { NeedsNetwork, useIsOnline } from "../../sinconexion";
+import { useTrip } from "../../viajes";
 import { type Draft, submitPlan } from "./api";
-import { useRefreshMyPlans } from "./hooks";
-import { type DraftTools, saveErrorKey, StepProgress, useSaveErrorText, WithDraft } from "./parts";
-import { describeProblem, type Problem, problemsOf } from "./problems";
+import { useMyPlans, useRefreshMyPlans } from "./hooks";
+import { type Missing, missingFor } from "./missing";
+import {
+  type DraftTools,
+  MissingBar,
+  saveErrorKey,
+  StepProgress,
+  useSaveErrorText,
+  WithDraft,
+} from "./parts";
+import { PreviewStep } from "./PreviewStep";
+import { type Problem, problemsOf, problemText } from "./problems";
+import { answerableStops, unanswered, uploadStopOf } from "./unanswered";
 
 /**
- * «Publicar 4» (boceto Publicar4): la vista previa, los avisos y la casilla. «Publicar plan» lo
- * manda a revisión. El precio de pago, «Plan probado» y los enlaces de reserva son de otras fases.
+ * «Publicar 4» (boceto Publicar4Previa): la vista previa, los avisos y la casilla. «Enviar a
+ * revisión» lo manda a revisar. El precio de pago, «Plan probado» y los enlaces de reserva son de otras fases.
  */
 export function ReviewScreen({ planId }: { planId: string }) {
   return (
@@ -60,6 +67,40 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
 
   const stops = draft.itinerary.flatMap((day) => day.stops);
   const withoutTip = stops.filter((stop) => stop.tip === null).length;
+  const priced = stops.every((stop) => stop.priceLevel !== null);
+
+  // El viaje del plan: de él salen las fotos de la vista previa y lo que aún se está subiendo.
+  const plans = useMyPlans();
+  const tripId = plans.data?.find((plan) => plan.id === draft.planId)?.sourceTripId ?? null;
+  const tripQuery = useTrip(tripId);
+  const trip = tripQuery.data ?? null;
+  const uploads = useUploads({ planId: draft.planId }).items;
+  // Con subidas y sin saber aún de qué viaje son, todavía no se sabe si falta algo.
+  const checking =
+    uploads.length > 0 && (plans.isLoading || (tripId !== null && tripQuery.isLoading));
+  // Solo cuenta lo que se puede resolver en alguna parada: lo demás no bloquea el envío.
+  const answerable = answerableStops(draft, trip);
+  const uploading = uploads.filter(
+    (entry) => entry.status !== "done" && answerable.has(uploadStopOf(entry) ?? ""),
+  );
+  const waiting = unanswered(draft, trip, uploads);
+  const lacking = missingFor(4, draft, {
+    uploading: uploading.length,
+    unanswered: waiting.length,
+  });
+
+  const goTo = (target: Missing["target"]) => {
+    const base = `/publicar/${draft.planId}` as const;
+    if ("stopId" in target || target.field === "stops") {
+      router.dismissTo(`${base}/paradas`);
+    } else if (target.field === "uploading" || target.field === "unanswered") {
+      const [first] = target.field === "uploading" ? uploading : waiting;
+      const stopId = first === undefined ? undefined : answerable.get(uploadStopOf(first) ?? "");
+      if (stopId !== undefined) router.push(`${base}/fotos/${stopId}`);
+    } else {
+      router.dismissTo(`${base}/detalles?faltan=${target.field}`);
+    }
+  };
 
   const clear = () => {
     setError(null);
@@ -122,16 +163,6 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
     }
   };
 
-  const textOf = (code: string) => {
-    const problem = describeProblem(draft, code);
-    if (problem.kind === "day") return t("planes.publish.review.emptyDay", { day: problem.day });
-    if (problem.kind === "stop") {
-      return `${problem.name}: ${t(`planes.publish.review.stopField.${problem.field as "name" | "time" | "coordinates" | "priceLevel"}`)}`;
-    }
-    return t(
-      `planes.publish.review.field.${problem.field as "title" | "summary" | "categories" | "tips" | "stops" | "confirmed"}`,
-    );
-  };
   const codesOf = (step: Problem["step"]) =>
     problems.filter((one) => one.step === step).map((one) => one.code);
 
@@ -139,45 +170,37 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
     <AuthScreen
       label={t("planes.publish.review.step")}
       title={t("planes.publish.review.title")}
-      titleSize="largeTitle"
-      subtitle={t("planes.publish.review.subtitle")}
+      titleSize="title"
       onBack={goBack}
       gap={spacing.sm}
       notice={<StepProgress step={4} />}
       footer={
         <>
+          <MissingBar missing={lacking} onGo={goTo} />
           <Button
             label={t("planes.publish.review.submit")}
-            disabled={!online || sending || !confirmed}
+            disabled={!online || sending || checking || !confirmed || lacking.length > 0}
+            // Con faltas ya lo dice la barra de encima.
+            {...(confirmed || lacking.length > 0
+              ? {}
+              : { disabledReason: t("planes.publish.review.needCheckbox") })}
             onPress={() => void send()}
           />
           <NeedsNetwork />
         </>
       }
     >
-      <View style={styles.preview}>
-        <LinearGradient
-          colors={coverGradientFor(draft.planId)}
-          start={coverGradientPoints.start}
-          end={coverGradientPoints.end}
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient colors={coverScrim} style={styles.scrim}>
-          <View style={styles.previewTexts}>
-            <NativeText style={styles.previewTitle}>{draft.details.title}</NativeText>
-            <NativeText style={styles.previewBy}>{t("planes.publish.review.you")}</NativeText>
-          </View>
-          <NativeText style={styles.price}>{t("planes.plan.prices.gratis")}</NativeText>
-        </LinearGradient>
-      </View>
+      <PreviewStep draft={draft} trip={trip} />
       <Notice
         icon="check"
-        text={t("planes.publish.review.summary", {
+        text={t(priced ? "planes.publish.review.summaryPriced" : "planes.publish.review.summary", {
           stops: t("planes.plan.stops", { count: stops.length }),
           days: t("planes.plan.days", { count: draft.itinerary.length }),
         })}
       />
-      <Notice icon="check" text={t("planes.publish.review.free")} />
+      {draft.selection.length === 0 ? null : (
+        <Notice icon="check" text={t("planes.publish.review.peopleChecked")} />
+      )}
       {withoutTip === 0 ? null : (
         <Notice
           icon="alert-triangle"
@@ -206,7 +229,7 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
           </NativeText>
           {problems.map((problem) => (
             <NativeText key={problem.code} style={styles.problem}>
-              {textOf(problem.code)}
+              {problemText(t, draft, problem.code)}
             </NativeText>
           ))}
           {codesOf(2).length === 0 ? null : (
@@ -288,33 +311,6 @@ function Notice({ icon, text, alert = false }: { icon: IconName; text: string; a
 const MARK = 24;
 
 const styles = StyleSheet.create({
-  preview: {
-    minHeight: layout.tripCard,
-    borderRadius: radius.chip,
-    overflow: "hidden",
-    justifyContent: "flex-end",
-    marginBottom: spacing.xs2,
-  },
-  scrim: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: spacing.md,
-    paddingHorizontal: spacing.md2,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.md,
-  },
-  previewTexts: { flex: 1 },
-  previewTitle: { ...typography.heading, color: colors.white },
-  previewBy: { ...typography.captionSmall, color: colors.white },
-  price: {
-    ...typography.label,
-    color: colors.text,
-    backgroundColor: colors.white,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm2,
-    overflow: "hidden",
-  },
   notice: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
   noticeMark: {
     width: MARK,

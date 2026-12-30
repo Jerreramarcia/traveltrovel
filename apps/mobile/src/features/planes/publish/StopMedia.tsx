@@ -104,6 +104,43 @@ function planMedia(planId: string, draft: Draft, mediaId: string, headers: Recor
     : { id: mediaId, kind: "photo" as const, source };
 }
 
+/**
+ * Cómo se pinta lo elegido en un borrador, en miniatura o a tamaño de ficha: las del plan desde el
+ * plan y las del viaje desde el viaje (sin él, de estas solo queda el hueco).
+ */
+export function draftMedia(
+  planId: string,
+  draft: Draft,
+  tripId: string | null,
+  stops: StopMedia[],
+  headers: Record<string, string>,
+) {
+  const videos = new Map(stops.flatMap((one) => one.videos).map((v) => [v.id, v]));
+  return ({ kind, mediaId }: Item["source"], size: "thumb" | "full"): MediaItem => {
+    if (kind === "plan") {
+      const thumb = planMedia(planId, draft, mediaId, headers);
+      return size === "thumb" || thumb.kind === "video"
+        ? thumb
+        : { ...thumb, source: { uri: planMediaUri(planId, mediaId, "imagen"), headers } };
+    }
+    const video = videos.get(mediaId);
+    if (video !== undefined) {
+      return {
+        id: mediaId,
+        kind: "video",
+        durationSeconds: video.durationSeconds,
+        source: tripId === null ? null : { uri: videoPosterUri(tripId, mediaId), headers },
+      };
+    }
+    const variant = size === "thumb" ? "thumb" : "image";
+    return {
+      id: mediaId,
+      kind: "photo",
+      source: tripId === null ? null : { uri: photoUri(tripId, mediaId, variant), headers },
+    };
+  };
+}
+
 /** Sin el viaje: solo lo que el plan ya tiene, sin dónde subir ni candidatas. */
 function usePlanOnly() {
   const { session } = useSession();
@@ -163,25 +200,10 @@ function Loaded({
   }
   const headers = { Authorization: `Bearer ${session?.accessToken ?? ""}` };
   const stops: StopMedia[] = query.data;
-  const videos = new Map(stops.flatMap((one) => one.videos).map((v) => [v.id, v]));
-  const mediaOf =
-    (draft: Draft) =>
-    ({ kind, mediaId }: Item["source"]): MediaItem => {
-      if (kind === "plan") return planMedia(planId, draft, mediaId, headers);
-      const video = videos.get(mediaId);
-      return video === undefined
-        ? {
-            id: mediaId,
-            kind: "photo",
-            source: { uri: photoUri(trip.id, mediaId, "thumb"), headers },
-          }
-        : {
-            id: mediaId,
-            kind: "video",
-            durationSeconds: video.durationSeconds,
-            source: { uri: videoPosterUri(trip.id, mediaId), headers },
-          };
-    };
+  const mediaOf = (draft: Draft) => {
+    const media = draftMedia(planId, draft, trip.id, stops, headers);
+    return (source: Item["source"]) => media(source, "thumb");
+  };
   return (
     <>
       {children((draft) => {

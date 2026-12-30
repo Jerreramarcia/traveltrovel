@@ -37,14 +37,15 @@ export type StopPlacement = { dayNumber: number; stopId: string };
 // Bajo la clave del álbum: lo que invalide las fotos del viaje invalida también esto.
 const stopMediaKey = (tripId: string) => [...photosKey(tripId), "por-parada"] as const;
 
-export function useStopMedia(tripId: string) {
+export function useStopMedia(tripId: string | null) {
   const { status } = useSession();
   return useQuery({
-    queryKey: stopMediaKey(tripId),
-    enabled: status === "signedIn",
+    queryKey: stopMediaKey(tripId ?? ""),
+    enabled: status === "signedIn" && tripId !== null,
     queryFn: async () => {
       const result = await guarded(
-        async () => await getApiClient().GET(BY_STOP, { params: { path: { tripId } } }),
+        async () =>
+          await getApiClient().GET(BY_STOP, { params: { path: { tripId: tripId ?? "" } } }),
       );
       if (!result.ok) throw new ApiFailure(result);
       return result.data.stops;

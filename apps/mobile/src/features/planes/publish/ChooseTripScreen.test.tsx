@@ -151,3 +151,11 @@ describe("Publicar 1: elegir viaje", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/viajes/nuevo");
   });
 });
+
+describe("Publicar desde un viaje", () => {
+  it("llega con ese viaje elegido", async () => {
+    serve();
+    await renderApp(<ChooseTripScreen tripId={TRIP_LISBOA} />, { signedIn: true });
+    expect(await screen.findByRole("radio", { name: /Lisboa/ })).toBeChecked();
+  });
+});

@@ -23,7 +23,8 @@ import { Avatar, ExcursionBox, Fact, Include, StatTile, useAccountAction } from 
 import { FeatureAction } from "./review/FeatureAction";
 import { useSavedThumb } from "./offline";
 import { PlanFooter } from "./PlanFooter";
-import { mediaItem, orderedMedia, planPriceLevel } from "./planMedia";
+import { orderedMedia, planPriceLevel } from "./planMedia";
+import { type PlanView, viewMedia } from "./publish/draftPreview";
 import { useIsGuest } from "./useIsGuest";
 import { WithPlan } from "./WithPlan";
 
@@ -42,11 +43,25 @@ const SHEET_RADIUS = radius.pill;
  * Los precios de pago, «Comprar», reseñas, «Plan probado» y el ajuste a fechas del boceto son de
  * otras fases y no se pintan. Necesita conexión.
  */
-export function PlanScreen({ planId, onSetSaved }: { planId: string; onSetSaved: SetSaved }) {
+export function PlanScreen(props: PlanScreenProps) {
+  if (props.mode === "preview") {
+    return <Plan plan={props.plan} onClose={props.onClose} onSetSaved={nothing} />;
+  }
+  const { planId, onSetSaved } = props;
   return (
     <WithPlan planId={planId}>{(plan) => <Plan plan={plan} onSetSaved={onSetSaved} />}</WithPlan>
   );
 }
+
+/**
+ * `preview` pinta un plan que ya se tiene (el borrador al publicar): sin usarlo ni guardarlo, sin
+ * enlaces a pantallas del plan y sin pedir nada público.
+ */
+type PlanScreenProps =
+  | { mode?: "live"; planId: string; onSetSaved: SetSaved }
+  | { mode: "preview"; plan: PlanView; onClose: () => void };
+
+const nothing: SetSaved = () => Promise.resolve();
 
 /** Guarda o quita el plan de guardados. Lo pone la ruta: `planes` no importa `guardados`. */
 type SetSaved = (saved: boolean) => Promise<unknown>;
@@ -88,11 +103,21 @@ function useToggleSave(plan: PlanDetail, onSetSaved: SetSaved) {
   };
 }
 
-function Plan({ plan, onSetSaved }: { plan: PlanDetail; onSetSaved: SetSaved }) {
+function Plan({
+  plan,
+  onSetSaved,
+  onClose,
+}: {
+  plan: PlanView;
+  onSetSaved: SetSaved;
+  /** Solo en la vista previa: la cierra. */
+  onClose?: () => void;
+}) {
+  const preview = onClose !== undefined;
   const { t } = useTranslation();
   const router = useRouter();
   const goBack = useGoBack("/descubrir");
-  const guest = useIsGuest();
+  const guest = useIsGuest() && !preview;
   const accountAction = useAccountAction(plan.id);
   const savedThumb = useSavedThumb();
   const media = orderedMedia(plan);
@@ -108,6 +133,7 @@ function Plan({ plan, onSetSaved }: { plan: PlanDetail; onSetSaved: SetSaved }) 
         ? t("planes.plan.starter")
         : t("planes.plan.starterTravelers", { travelers });
   const openMedia = (mediaId: string) => {
+    if (preview) return;
     router.push(`/planes/${plan.id}/foto/${mediaId}`);
   };
   const strip = media.slice(0, STRIP_TILES);
@@ -120,7 +146,7 @@ function Plan({ plan, onSetSaved }: { plan: PlanDetail; onSetSaved: SetSaved }) 
           {hasMedia ? (
             <MediaCarousel
               testID="plan-hero"
-              media={media.map((item) => mediaItem(plan.id, item.media, "full"))}
+              media={media.map((item) => viewMedia(plan, item.media, "full"))}
               height={HERO_HEIGHT}
               counter="bottom"
               dots={false}
@@ -143,19 +169,23 @@ function Plan({ plan, onSetSaved }: { plan: PlanDetail; onSetSaved: SetSaved }) 
             <CircleIconButton
               icon="chevron-left"
               variant="onDark"
-              accessibilityLabel={t("planes.plan.back")}
-              onPress={goBack}
+              accessibilityLabel={t(
+                preview ? "planes.publish.review.closePreview" : "planes.plan.back",
+              )}
+              onPress={onClose ?? goBack}
             />
           </View>
-          <View style={styles.bookmark}>
-            <CircleIconButton
-              icon="bookmark"
-              variant="onDark"
-              {...(plan.saved ? { fill: colors.text } : {})}
-              accessibilityLabel={t(plan.saved ? "planes.plan.unsave" : "planes.plan.save")}
-              onPress={toggleSave}
-            />
-          </View>
+          {preview ? null : (
+            <View style={styles.bookmark}>
+              <CircleIconButton
+                icon="bookmark"
+                variant="onDark"
+                {...(plan.saved ? { fill: colors.text } : {})}
+                accessibilityLabel={t(plan.saved ? "planes.plan.unsave" : "planes.plan.save")}
+                onPress={toggleSave}
+              />
+            </View>
+          )}
         </View>
         <View style={styles.sheet}>
           {guest ? (
@@ -183,7 +213,9 @@ function Plan({ plan, onSetSaved }: { plan: PlanDetail; onSetSaved: SetSaved }) 
               <NativeText style={styles.authorBy}>{byline}</NativeText>
             </View>
           </View>
-          {plan.hiddenByAuthor ? null : <FeatureAction planId={plan.id} featured={plan.featured} />}
+          {plan.hiddenByAuthor || preview ? null : (
+            <FeatureAction planId={plan.id} featured={plan.featured} />
+          )}
           <View style={styles.stats}>
             <StatTile
               value={t("planes.plan.days", { count: plan.days })}
@@ -206,16 +238,18 @@ function Plan({ plan, onSetSaved }: { plan: PlanDetail; onSetSaved: SetSaved }) 
                 <NativeText accessibilityRole="header" style={styles.section}>
                   {t("planes.plan.media")}
                 </NativeText>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t("planes.plan.seeAll")}
-                  onPress={() => {
-                    router.push(`/planes/${plan.id}/galeria`);
-                  }}
-                  style={styles.link}
-                >
-                  <NativeText style={styles.linkText}>{t("planes.plan.seeAll")}</NativeText>
-                </Pressable>
+                {preview ? null : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("planes.plan.seeAll")}
+                    onPress={() => {
+                      router.push(`/planes/${plan.id}/galeria`);
+                    }}
+                    style={styles.link}
+                  >
+                    <NativeText style={styles.linkText}>{t("planes.plan.seeAll")}</NativeText>
+                  </Pressable>
+                )}
               </View>
               <ScrollView
                 horizontal
@@ -227,15 +261,15 @@ function Plan({ plan, onSetSaved }: { plan: PlanDetail; onSetSaved: SetSaved }) 
                   return (
                     <MediaTile
                       key={item.media.id}
-                      item={mediaItem(
-                        plan.id,
+                      item={viewMedia(
+                        plan,
                         item.media,
                         "thumb",
                         savedThumb(plan.id, item.media.id),
                       )}
                       style={styles.stripTile}
                       onPress={() => {
-                        if (last) router.push(`/planes/${plan.id}/galeria`);
+                        if (last && !preview) router.push(`/planes/${plan.id}/galeria`);
                         else openMedia(item.media.id);
                       }}
                     >
@@ -250,16 +284,18 @@ function Plan({ plan, onSetSaved }: { plan: PlanDetail; onSetSaved: SetSaved }) 
                   );
                 })}
               </ScrollView>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("planes.plan.withPhotos")}
-                onPress={() => {
-                  router.push(`/planes/${plan.id}/con-fotos`);
-                }}
-                style={styles.link}
-              >
-                <NativeText style={styles.linkText}>{t("planes.plan.withPhotos")}</NativeText>
-              </Pressable>
+              {preview ? null : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("planes.plan.withPhotos")}
+                  onPress={() => {
+                    router.push(`/planes/${plan.id}/con-fotos`);
+                  }}
+                  style={styles.link}
+                >
+                  <NativeText style={styles.linkText}>{t("planes.plan.withPhotos")}</NativeText>
+                </Pressable>
+              )}
             </>
           ) : null}
 
@@ -297,22 +333,24 @@ function Plan({ plan, onSetSaved }: { plan: PlanDetail; onSetSaved: SetSaved }) 
             {t("planes.plan.itinerary")}
           </NativeText>
           {plan.itinerary.map((day) => (
-            <DayBlock key={day.day} plan={plan} day={day} />
+            <DayBlock key={day.day} plan={plan} day={day} preview={preview} />
           ))}
         </View>
       </ScrollView>
-      <PlanFooter
-        saved={plan.saved}
-        onToggleSave={toggleSave}
-        onUse={() => {
-          accountAction("usar", `/planes/${plan.id}/usar`);
-        }}
-      />
+      {preview ? null : (
+        <PlanFooter
+          saved={plan.saved}
+          onToggleSave={toggleSave}
+          onUse={() => {
+            accountAction("usar", `/planes/${plan.id}/usar`);
+          }}
+        />
+      )}
     </View>
   );
 }
 
-function DayBlock({ plan, day }: { plan: PlanDetail; day: PlanDay }) {
+function DayBlock({ plan, day, preview }: { plan: PlanView; day: PlanDay; preview: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
   return (
@@ -325,9 +363,14 @@ function DayBlock({ plan, day }: { plan: PlanDetail; day: PlanDay }) {
         <Fragment key={stop.id}>
           <StopRow
             stop={stop}
-            onPress={() => {
-              router.push(`/planes/${plan.id}/parada/${stop.id}`);
-            }}
+            priced={!plan.unpriced?.includes(stop.id)}
+            {...(preview
+              ? {}
+              : {
+                  onPress: () => {
+                    router.push(`/planes/${plan.id}/parada/${stop.id}`);
+                  },
+                })}
           />
           {!stop.travelToNext?.note ? null : (
             <NativeText style={styles.legNote}>{stop.travelToNext.note}</NativeText>
@@ -338,13 +381,27 @@ function DayBlock({ plan, day }: { plan: PlanDetail; day: PlanDay }) {
   );
 }
 
-function StopRow({ stop, onPress }: { stop: PlanStop; onPress: () => void }) {
+function StopRow({
+  stop,
+  priced,
+  onPress,
+}: {
+  stop: PlanStop;
+  priced: boolean;
+  /** Sin él la fila solo informa (vista previa). */
+  onPress?: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t("planes.plan.openStop", { name: stop.name })}
-      onPress={onPress}
+      {...(onPress === undefined
+        ? {}
+        : {
+            accessibilityRole: "button" as const,
+            accessibilityLabel: t("planes.plan.openStop", { name: stop.name }),
+            onPress,
+          })}
+      disabled={onPress === undefined}
       style={styles.stop}
     >
       <NativeText style={styles.stopTime}>{stop.time}</NativeText>
@@ -354,7 +411,11 @@ function StopRow({ stop, onPress }: { stop: PlanStop; onPress: () => void }) {
           <NativeText style={styles.gem}>{t("planes.plan.gem")}</NativeText>
         ) : null}
       </View>
-      <NativeText style={styles.stopPrice}>{t(`planes.plan.prices.${stop.priceLevel}`)}</NativeText>
+      {priced ? (
+        <NativeText style={styles.stopPrice}>
+          {t(`planes.plan.prices.${stop.priceLevel}`)}
+        </NativeText>
+      ) : null}
     </Pressable>
   );
 }

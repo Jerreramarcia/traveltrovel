@@ -43,14 +43,19 @@ const isLocked = (plan: MyPlan) =>
  * «Publicar 1» (boceto Publicar): los viajes que organizo y tienen paradas; uno que ya dio un plan
  * se edita. El aviso de datos fiscales y las reservas de la Cartera son de otras fases.
  */
-export function ChooseTripScreen() {
+export function ChooseTripScreen({
+  tripId,
+}: {
+  /** El viaje desde el que se llega: aparece ya elegido. */
+  tripId?: string | undefined;
+}) {
   const { t } = useTranslation();
   const online = useIsOnline();
   const trips = useTrips();
   const plans = useMyPlans();
   if (trips.data !== undefined && plans.data !== undefined) {
     const eligible = trips.data.filter((trip) => isOrganizer(trip) && trip.stopCount > 0);
-    return <Choose trips={eligible} plans={plans.data} />;
+    return <Choose trips={eligible} plans={plans.data} initial={tripId} />;
   }
   const retry = {
     label: t("state.retry"),
@@ -64,14 +69,22 @@ export function ChooseTripScreen() {
   return <StateScreen kind="loading" />;
 }
 
-function Choose({ trips, plans }: { trips: TripSummary[]; plans: MyPlan[] }) {
+function Choose({
+  trips,
+  plans,
+  initial,
+}: {
+  trips: TripSummary[];
+  plans: MyPlan[];
+  initial: string | undefined;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const goBack = useGoBack("/perfil");
   const online = useIsOnline();
   const store = useStoreDraft();
   const refetchPlans = useMyPlans().refetch;
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initial ?? null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

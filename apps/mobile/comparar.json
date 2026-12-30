@@ -654,9 +654,9 @@
     "sesion": true
   },
   {
-    "id": "publicar-4",
+    "id": "Publicar4Previa",
     "ruta": "/publicar/f6e00000-0000-4000-8000-000000000001/revisar",
-    "boceto": "Publicar4.dc.html",
+    "boceto": "Publicar4Previa.dc.html",
     "sesion": true
   },
   {

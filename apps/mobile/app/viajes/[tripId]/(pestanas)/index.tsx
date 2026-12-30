@@ -62,6 +62,9 @@ function Plan({ tripId }: { tripId: string }) {
         moreForDay={timeline.moreForDay}
         travelerCount={travelers?.members.length ?? null}
         onRefreshMedia={() => Promise.all([refresh(), timeline.refresh()])}
+        onPublish={() => {
+          router.push(`/publicar?viaje=${tripId}`);
+        }}
         {...(vista === "fotos" ? { initialView: "photos" as const } : {})}
         {...(Number.isInteger(day) && day >= 1 ? { initialDay: day } : {})}
         {...(trip !== undefined && canUploadPhotos(trip)

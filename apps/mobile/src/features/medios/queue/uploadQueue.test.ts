@@ -265,6 +265,14 @@ describe("hechas de un plan sin responder", () => {
     expect(await ids()).toEqual(["p1"]);
   });
 
+  it("«Cancelar todo» no se lleva la recién hecha, aún sin responder", async () => {
+    await enqueueUploads(ME, [forPlan("p1")]);
+    await finishUpload(ME, "p1");
+    await cancelAll(ME, TRIP_ID);
+    expect(await ids()).toEqual(["p1"]);
+    expect(copies()).toEqual([`${UPLOADS}/p1-thumb.jpg`]);
+  });
+
   it("se van al quitarlas", async () => {
     await enqueueUploads(ME, [forPlan("p1")]);
     await finishUpload(ME, "p1");

@@ -1,8 +1,8 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Text } from "react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
-import { apiError, installFakeApi, reply } from "../../../lib/testing";
+import { apiError, installFakeApi, reply, sessionFixture } from "../../../lib/testing";
 import { renderApp, stopId } from "../testing";
 
 jest.mock("../../../lib/api");
@@ -30,10 +30,12 @@ beforeEach(async () => {
 const press = async (name: string | RegExp) => {
   await fireEvent.press(await screen.findByRole("button", { name }));
 };
+import { seedUploads, type UploadEntry } from "../../medios";
+import type { Draft } from "./api";
 import { useMyPlans } from "./hooks";
 import { ReviewScreen } from "./ReviewScreen";
 import { SentScreen } from "./SentScreen";
-import { draftFixture, myPlan, PLAN } from "./testing";
+import { draftFixture, myPlan, PLAN, TRIP_KYOTO, tripSummary } from "./testing";
 
 const BASE = `/v1/mis-planes/${PLAN}/borrador`;
 const SEND = `POST /v1/mis-planes/${PLAN}/enviar`;
@@ -41,12 +43,72 @@ const SEND = `POST /v1/mis-planes/${PLAN}/enviar`;
 const CHECKBOX =
   "Confirmo que he estado en estos lugares y que las fotos son mías o de mi grupo de viaje, con su permiso.";
 
-function serve(send: () => Response = () => reply(200, myPlan({ status: "in_review" }))) {
-  const draft = draftFixture({ step: 4 });
+/** Un borrador al que no le falta nada para enviarse. */
+const complete = (overrides: Partial<Draft> = {}): Draft => {
+  const draft = draftFixture({ step: 4, ...overrides });
+  return {
+    ...draft,
+    details: {
+      ...draft.details,
+      summary: "Tres días tranquilos por Kioto y sus barrios.",
+      categories: ["cultura"],
+      tips: ["Uno", "Dos", "Tres"],
+    },
+  };
+};
+
+function serve(
+  send: () => Response = () => reply(200, myPlan({ status: "in_review" })),
+  draft: Draft = complete(),
+  extra: Parameters<typeof installFakeApi>[0] = {},
+) {
   return installFakeApi({
     [`GET ${BASE}`]: () => reply(200, draft),
     [`PUT ${BASE}`]: () => reply(200, draft),
     [SEND]: send,
+    ...extra,
+  });
+}
+
+const ME = sessionFixture().user.id;
+const source = stopId(50);
+const queued = (id: string, status: UploadEntry["status"], stop = source): UploadEntry => ({
+  id,
+  target: {
+    kind: "tripPhoto",
+    tripId: TRIP_KYOTO,
+    planId: PLAN,
+    dayNumber: 1,
+    stopId: stop,
+    photoId: id,
+    memoryId: null,
+    takenAt: null,
+    width: 10,
+    height: 10,
+  },
+  fileUri: null,
+  thumbUri: null,
+  status,
+  progress: 0,
+  failures: 0,
+  queuedAt: "2026-11-03T12:00:00.000Z",
+});
+
+/** El viaje del plan, con la parada de la que sale la primera del borrador. */
+function serveWithTrip() {
+  const draft = complete();
+  const first = draft.itinerary[0]?.stops[0];
+  if (first !== undefined) first.sourceStopId = source;
+  // De la parada del viaje solo hace falta lo que la empareja con la del borrador.
+  const at = { id: source, place: { name: "Desayuno en Nishiki", lat: 35, lng: 135.7 } };
+  return serve(undefined, draft, {
+    "GET /v1/mis-planes": () => reply(200, { plans: [myPlan()] }),
+    [`GET /v1/viajes/${TRIP_KYOTO}`]: () =>
+      reply(200, {
+        ...tripSummary(TRIP_KYOTO, "Kioto"),
+        days: [{ dayNumber: 1, stops: [at] }],
+      }),
+    [`GET /v1/viajes/${TRIP_KYOTO}/medios-por-parada`]: () => reply(200, { stops: [] }),
   });
 }
 
@@ -60,19 +122,92 @@ describe("Publicar 4: revisar y publicar", () => {
   it("shows the preview, the notices and the checkbox, unchecked", async () => {
     serve();
     await show();
-    expect(await screen.findByText("Kioto en 3 días")).toBeOnTheScreen();
-    expect(screen.getByText("3 paradas en 2 días con horarios")).toBeOnTheScreen();
+    expect(await screen.findByText("Así lo verán los viajeros")).toBeOnTheScreen();
+    expect(screen.getByText("Kioto en 3 días")).toBeOnTheScreen();
+    expect(screen.getByText("Por Tú")).toBeOnTheScreen();
+    expect(screen.getByText("Desayuno en Nishiki")).toBeOnTheScreen();
+    expect(screen.getByText("3 paradas en 2 días, todas con precio")).toBeOnTheScreen();
     expect(screen.getByText("2 paradas sin consejo: puedes añadirlos después")).toBeOnTheScreen();
+    expect(screen.queryByText("Personas revisadas en las fotos elegidas")).toBeNull();
     expect(screen.getByRole("checkbox", { name: CHECKBOX })).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Publicar plan" })).toBeDisabled();
-    expect(screen.queryByText(/comisión|Plan probado|€/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Enviar a revisión" })).toBeDisabled();
+    expect(screen.getByText("Marca la casilla para enviar")).toBeOnTheScreen();
   });
 
-  it("«Publicar plan» sends it and goes to the sent screen", async () => {
+  it("opens the full preview, without use or save and without public reads", async () => {
+    const calls = serve();
+    await show();
+    await press("Ver la vista previa completa");
+    expect(await screen.findByText("Itinerario")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Usar este plan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Guardar|Guardado)$/ })).toBeNull();
+    expect(calls.some((call) => call.key.includes("/v1/planes/"))).toBe(false);
+    await press("Volver a la revisión");
+    expect(screen.queryByText("Itinerario")).toBeNull();
+  });
+
+  it("with 2 photos in the queue says «Te falta: 2 fotos subiendo» and cannot send", async () => {
+    serveWithTrip();
+    await show();
+    await confirm();
+    await act(async () => {
+      seedUploads(ME, {
+        entries: [queued("u1", "queued"), queued("u2", "uploading")],
+        waitUntil: null,
+      });
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole("button", { name: "2 fotos subiendo" })).toBeOnTheScreen();
+    expect(screen.getByText("Te falta: ")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Enviar a revisión" })).toBeDisabled();
+    await press("2 fotos subiendo");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/fotos/${stopId(1)}`);
+  });
+
+  it("an uploaded photo without answer blocks and leads to its stop", async () => {
+    serveWithTrip();
+    await show();
+    await confirm();
+    await act(async () => {
+      seedUploads(ME, { entries: [queued("u1", "done")], waitUntil: null });
+      await Promise.resolve();
+    });
+    await press("1 foto sin responder");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/fotos/${stopId(1)}`);
+  });
+
+  it("never blocks on uploads of stops that are no longer in the plan", async () => {
+    serveWithTrip();
+    await show();
+    await confirm();
+    await act(async () => {
+      seedUploads(ME, {
+        entries: [queued("u1", "done", stopId(77)), queued("u2", "failed", stopId(77))],
+        waitUntil: null,
+      });
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Enviar a revisión" })).toBeEnabled();
+    });
+  });
+
+  it("what the draft lacks is listed and leads to its step", async () => {
+    serve(undefined, draftFixture({ step: 4 }));
+    await show();
+    await confirm();
+    expect(screen.getByRole("button", { name: "Enviar a revisión" })).toBeDisabled();
+    await press("resumen");
+    expect(mockRouter.dismissTo).toHaveBeenLastCalledWith(
+      `/publicar/${PLAN}/detalles?faltan=summary`,
+    );
+  });
+
+  it("«Enviar a revisión» sends it and goes to the sent screen", async () => {
     const calls = serve();
     await show();
     await confirm();
-    await press("Publicar plan");
+    await press("Enviar a revisión");
     await waitFor(() => {
       expect(mockRouter.push).toHaveBeenCalledWith(`/publicar/${PLAN}/enviado`);
     });
@@ -81,12 +216,12 @@ describe("Publicar 4: revisar y publicar", () => {
     expect(calls.find((c) => c.key === `PUT ${BASE}`)?.body).toMatchObject({ step: 4 });
   });
 
-  it("offline, «Publicar plan» waits for the connection", async () => {
+  it("offline, «Enviar a revisión» waits for the connection", async () => {
     serve();
     await show();
     await confirm();
     await setNetwork({ online: false });
-    expect(screen.getByRole("button", { name: "Publicar plan" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Enviar a revisión" })).toBeDisabled();
     expect(screen.getByText("Necesita conexión")).toBeOnTheScreen();
   });
 
@@ -104,7 +239,7 @@ describe("Publicar 4: revisar y publicar", () => {
       { signedIn: true },
     );
     await confirm();
-    await press("Publicar plan");
+    await press("Enviar a revisión");
     await waitFor(() => {
       const keys = calls.map((c) => c.key);
       expect(keys.lastIndexOf("GET /v1/mis-planes")).toBeGreaterThan(keys.indexOf(SEND));
@@ -142,7 +277,7 @@ describe("Publicar 4: revisar y publicar", () => {
     );
     await show();
     await confirm();
-    await press("Publicar plan");
+    await press("Enviar a revisión");
     expect(await screen.findByText("El resumen (mínimo 20 caracteres)")).toBeOnTheScreen();
     expect(screen.getByText("Al menos 3 consejos generales")).toBeOnTheScreen();
     expect(screen.getByText("Desayuno en Nishiki: el nivel de precio")).toBeOnTheScreen();
@@ -158,8 +293,7 @@ describe("Publicar 4: revisar y publicar", () => {
   it("when trip photos are gone, drops them and sends again", async () => {
     let sends = 0;
     const gone = stopId(91);
-    const draft = draftFixture({
-      step: 4,
+    const draft = complete({
       selection: [
         { stopId: stopId(1), source: { kind: "trip", mediaId: gone }, position: 0, people: "none" },
       ],
@@ -176,7 +310,7 @@ describe("Publicar 4: revisar y publicar", () => {
     });
     await show();
     await confirm();
-    await press("Publicar plan");
+    await press("Enviar a revisión");
     await press("Quitarlas y publicar");
     await waitFor(() => {
       expect(mockRouter.push).toHaveBeenCalledWith(`/publicar/${PLAN}/enviado`);
@@ -188,8 +322,7 @@ describe("Publicar 4: revisar y publicar", () => {
   it("someone who no longer organises the trip is told the new trip photos cannot go, and can drop them and send", async () => {
     const PLAN_PHOTO = "f6c00000-0001-4000-8000-0000000000a1";
     const TRIP_PHOTO = "f6c00000-0001-4000-8000-0000000000a2";
-    const draft = draftFixture({
-      step: 4,
+    const draft = complete({
       selection: [
         {
           stopId: stopId(1),
@@ -214,7 +347,7 @@ describe("Publicar 4: revisar y publicar", () => {
     });
     await show();
     await confirm();
-    await press("Publicar plan");
+    await press("Enviar a revisión");
     expect(
       await screen.findByText(
         "Ya no organizas el viaje de este plan: no se pueden publicar sus fotos y vídeos nuevos. Las que el plan ya tenía, sí.",
@@ -234,7 +367,7 @@ describe("Publicar 4: revisar y publicar", () => {
     serve(() => apiError(404, "NOT_FOUND"));
     await show();
     await confirm();
-    await press("Publicar plan");
+    await press("Enviar a revisión");
     expect(
       await screen.findByText(
         "El viaje de este plan ya no existe: no se pueden publicar sus fotos y vídeos nuevos. Las que el plan ya tenía, sí.",

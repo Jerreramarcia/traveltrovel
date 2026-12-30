@@ -584,7 +584,7 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
                       <Icon name="check" size={iconSize.action} color={colors.white} />
                     ) : null}
                   </View>
-                  {tile.upload !== undefined && !savedKeys.includes(tile.key) ? (
+                  {tile.upload?.status === "done" && !savedKeys.includes(tile.key) ? (
                     <View style={styles.unanswered}>
                       <NativeText style={styles.unansweredText}>
                         {t("planes.publish.media.unanswered")}

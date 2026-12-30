@@ -32,15 +32,25 @@ export function TripDetailsScreen({
   tripId,
   travelersSection,
   leaveRow,
+  publishEntry,
 }: {
   tripId: string;
   travelersSection?: ReactNode;
+  /** Abre «Publicar» con este viaje; la pone la ruta. Solo la ve quien organiza. */
+  publishEntry?: () => void;
   /** Va entre Archivar y Eliminar, como en el boceto 44; sola si no organizas. */
   leaveRow?: ReactNode;
 }) {
   return (
     <WithTrip tripId={tripId} refreshable>
-      {(trip) => <Details trip={trip} travelersSection={travelersSection} leaveRow={leaveRow} />}
+      {(trip) => (
+        <Details
+          trip={trip}
+          travelersSection={travelersSection}
+          leaveRow={leaveRow}
+          publishEntry={publishEntry}
+        />
+      )}
     </WithTrip>
   );
 }
@@ -49,10 +59,12 @@ function Details({
   trip,
   travelersSection,
   leaveRow,
+  publishEntry,
 }: {
   trip: Trip;
   travelersSection: ReactNode;
   leaveRow: ReactNode;
+  publishEntry: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -106,6 +118,18 @@ function Details({
           {...(editable && online ? { chevron: true, onPress: edit } : {})}
         />
       </Group>
+      {publishEntry === undefined || !isOrganizer(trip) || trip.stopCount === 0 ? null : (
+        <Group>
+          <DetailRow
+            chevron
+            icon="list"
+            title={t("viajes.details.publish")}
+            body={t("viajes.details.publishBody")}
+            disabled={!online}
+            onPress={publishEntry}
+          />
+        </Group>
+      )}
       {travelersSection}
       {isOrganizer(trip) ? (
         <Group>

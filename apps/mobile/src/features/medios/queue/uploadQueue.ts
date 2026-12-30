@@ -538,7 +538,13 @@ export function removeUpload(profileId: string, id: string): Promise<void> {
 
 /** Quita todas las subidas de un viaje y borra sus copias (lo retenido para un plan, no). */
 export function cancelAll(profileId: string, tripId: string): Promise<void> {
-  return removeWhere(profileId, (entry) => inScope(entry, { tripId }));
+  // Lo ya subido para un plan se queda: falta decir si se publica.
+  return removeWhere(
+    profileId,
+    (entry) =>
+      inScope(entry, { tripId }) &&
+      !(entry.status === "done" && planOf(entry.target) !== undefined),
+  );
 }
 
 /** Tras un 429: hasta cuándo esperar (ms), o null para seguir. */
