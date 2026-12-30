@@ -151,3 +151,27 @@ describe("Publicar 1: elegir viaje", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/viajes/nuevo");
   });
 });
+
+describe("Publicar desde un viaje", () => {
+  it("llega con ese viaje elegido", async () => {
+    serve();
+    await renderApp(<ChooseTripScreen tripId={TRIP_LISBOA} />, { signedIn: true });
+    expect(await screen.findByRole("radio", { name: /Lisboa/ })).toBeChecked();
+  });
+});
+
+describe("Publicar desde un viaje con su plan en revisión", () => {
+  it("no elige otro viaje: lo dice y lleva a ese plan", async () => {
+    serve([myPlan({ sourceTripId: TRIP_LISBOA, status: "in_review", draftStep: null })]);
+    await renderApp(<ChooseTripScreen tripId={TRIP_LISBOA} />, { signedIn: true });
+    expect(
+      await screen.findByText(
+        "El plan de «Lisboa» está en revisión: podrás cambiarlo cuando se resuelva.",
+      ),
+    ).toBeOnTheScreen();
+    for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    await press("Ver el plan");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/mis-planes/${PLAN}`);
+  });
+});

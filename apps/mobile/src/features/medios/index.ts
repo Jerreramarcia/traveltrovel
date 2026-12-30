@@ -31,15 +31,14 @@ export {
 } from "./blurShapes";
 export { photoUri } from "./api";
 export { type PickedVideo, pickVideo } from "./pickVideo";
-export { pickFromGallery } from "./pickedPhotos";
+export { pickMediaFromGallery } from "./pickedPhotos";
 export { preparePhoto } from "./preparePhoto";
 export {
   type StopMedia,
   type StopPlacement,
-  uploadStopPhoto,
-  uploadStopVideo,
   useStopMedia,
   videoPosterUri,
+  videoUri,
 } from "./stopMedia";
 export { type PlanStopMedia, type TripMediaItem, useTripStopMedia } from "./tripMedia";
 export { AddMemoryScreen } from "./AddMemoryScreen";
@@ -78,7 +77,8 @@ export {
 } from "./queue/useUploads";
 export { UploadsBanner } from "./queue/UploadsBanner";
 export { UploadsSheet } from "./queue/UploadsSheet";
-export { enqueuePrepared, preparePickedPhoto, type PreparedUpload } from "./upload";
+export { addMedia, enqueuePrepared, preparePickedPhoto, type PreparedUpload } from "./upload";
+export { mediaError } from "./mediaError";
 export { prepareVideoUpload } from "./stopMedia";
 export { useTimelineMedia } from "./timelineMedia";
 export { canUploadPhotos } from "./roles";

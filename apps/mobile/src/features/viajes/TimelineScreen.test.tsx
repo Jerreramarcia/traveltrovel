@@ -435,3 +435,32 @@ describe("TimelineScreen · recargar", () => {
     });
   });
 });
+
+describe("invitación a publicar el viaje", () => {
+  const show = async (overrides: Parameters<typeof tripWithStops>[1], onPublish = jest.fn()) => {
+    installFakeApi({
+      [`GET /v1/viajes/${TRIP_ID}`]: () => reply(200, tripWithStops([stopFixture()], overrides)),
+    });
+    await renderApp(<TimelineScreen tripId={TRIP_ID} onPublish={onPublish} />);
+    await screen.findByRole("button", { name: /Editar itinerario/ });
+    return onPublish;
+  };
+  const past = { startDate: dayFromToday(-6), endDate: dayFromToday(-3) };
+
+  it("con el viaje terminado invita a quien organiza", async () => {
+    const onPublish = await show(past);
+    expect(screen.getByText("¿Lo compartes como plan?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Publicar como plan" }));
+    expect(onPublish).toHaveBeenCalled();
+  });
+
+  it("no con el viaje en curso", async () => {
+    await show({});
+    expect(screen.queryByText("¿Lo compartes como plan?")).toBeNull();
+  });
+
+  it("ni a un viajero", async () => {
+    await show({ ...past, myRole: "traveler" });
+    expect(screen.queryByText("¿Lo compartes como plan?")).toBeNull();
+  });
+});

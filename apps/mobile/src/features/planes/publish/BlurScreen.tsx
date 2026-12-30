@@ -115,7 +115,7 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
   const { draft, tools, stop, tripId } = context;
   const { t } = useTranslation();
   const router = useRouter();
-  const chooseHref = `/publicar/${draft.planId}/elegir/${stop.id}` as const;
+  const chooseHref = `/publicar/${draft.planId}/fotos/${stop.id}` as const;
   const goBack = useGoBack(chooseHref);
   const online = useIsOnline();
   const saveErrorText = useSaveErrorText();

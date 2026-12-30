@@ -197,7 +197,7 @@ function Stops({ draft, tools }: { draft: Draft; tools: DraftTools }) {
     setError(null);
     const result = await tools.save({ itinerary });
     setSending(false);
-    if (result.ok) router.push(`/publicar/${draft.planId}/parada/${stopId}`);
+    if (result.ok) router.push(`/publicar/${draft.planId}/fotos/${stopId}`);
     else setError(t(saveErrorKey(result.status)));
   };
 

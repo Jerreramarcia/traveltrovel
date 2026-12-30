@@ -1,5 +1,6 @@
 import { formatMoney, sumByCurrency } from "@app/shared";
 import {
+  Button,
   colors,
   controlHeight,
   coverGradientFor,
@@ -25,7 +26,8 @@ import type { Stop, Trip } from "./api";
 import { initialDay as dayToOpen, useStopMeta } from "./ItineraryParts";
 import { LegRow } from "./LegRow";
 import { type MediaByStop, PhotoStopCard } from "./PhotoStops";
-import { canEditPlan } from "./roles";
+import { todayIso } from "./calendar";
+import { canEditPlan, isOrganizer } from "./roles";
 import { type CoverSource, dayCover, TimelineHeader } from "./TimelineHeader";
 import { useTripBanner, useTripRefreshControl, WithTrip } from "./ui";
 
@@ -52,6 +54,8 @@ type TimelineProps = {
   moreForDay?: (dayNumber: number) => ReactNode;
   /** Abre la hoja «Añadir»; sin él no hay «Añadir» (quien solo mira). */
   onAdd?: () => void;
+  /** Abre «Publicar» con este viaje: se ofrece a quien organiza cuando ya ha terminado. */
+  onPublish?: () => void;
 };
 
 /**
@@ -124,6 +128,7 @@ function Timeline({
   mediaByStop,
   moreForDay,
   onAdd,
+  onPublish,
 }: TimelineProps & { trip: Trip }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -179,6 +184,22 @@ function Timeline({
         />
         <View style={[styles.content, { paddingBottom: clearance }]}>
           <OfflineBanner />
+          {onPublish !== undefined &&
+          isOrganizer(trip) &&
+          trip.stopCount > 0 &&
+          trip.endDate < todayIso() ? (
+            <View style={styles.invite}>
+              <NativeText style={styles.inviteText}>
+                {t("viajes.timeline.publishInvite")}
+              </NativeText>
+              <Button
+                variant="secondary"
+                label={t("viajes.timeline.publish")}
+                disabled={!online}
+                onPress={onPublish}
+              />
+            </View>
+          ) : null}
           <View style={styles.summary}>
             <NativeText style={styles.summaryText}>{summary}</NativeText>
             {mediaByStop === undefined ? null : (
@@ -352,6 +373,13 @@ const THUMB = 60;
 const VIEW_BUTTON = controlHeight.compact;
 
 const styles = StyleSheet.create({
+  invite: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.sm,
+    backgroundColor: colors.accentLight,
+  },
+  inviteText: { ...typography.bodyStrong, color: colors.text },
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   content: { paddingHorizontal: spacing.lg3, paddingTop: spacing.md2 },

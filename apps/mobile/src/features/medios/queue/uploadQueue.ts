@@ -20,6 +20,8 @@ export type UploadTarget =
       takenAt: string | null;
       width: number;
       height: number;
+      /** Añadida al publicar ese plan: cuenta también entre las subidas de su borrador. */
+      planId?: string;
     }
   | {
       kind: "tripVideo";
@@ -33,6 +35,7 @@ export type UploadTarget =
       width: number;
       height: number;
       posterUri: string;
+      planId?: string;
     }
   | {
       kind: "draftPhoto";
@@ -69,6 +72,11 @@ export type UploadEntry = {
   /** Fallos pasajeros del servidor seguidos (sin red no cuenta). */
   failures: number;
   queuedAt: string;
+  /**
+   * Hecha y añadida al publicar un plan, ya de otra sesión o de otra tanda: sigue en la cola hasta
+   * que se responda o se quite, pero ya no cuenta entre las del viaje.
+   */
+  held?: true;
 };
 
 /** Lo que se encola: el destino y los ficheros del móvil que se copian a la carpeta de la cola. */
@@ -124,16 +132,20 @@ function parse(raw: string | null): UploadsState {
     const entries = value.entries
       .filter((entry) => STATUSES.has(entry.status))
       // Lo ya subido se enseñó en la sesión anterior: al volver a abrir no cuenta, y su
-      // miniatura se borra.
+      // miniatura se borra. Lo de un plan se queda: aún no se ha dicho si se publica.
       .filter((entry) => {
-        if (entry.status !== "done") return true;
+        if (entry.status !== "done" || planOf(entry.target) !== undefined) return true;
         discardFiles(entry);
         return false;
       })
       // Lo que se subía cuando se cerró la app vuelve a la cola con su id: puede haber llegado, y
       // el servidor responde al reintento con lo guardado.
       .map((entry) =>
-        entry.status === "uploading" ? { ...entry, status: "queued" as const, progress: 0 } : entry,
+        entry.status === "uploading"
+          ? { ...entry, status: "queued" as const, progress: 0 }
+          : entry.status === "done"
+            ? { ...entry, held: true as const }
+            : entry,
       );
     return {
       entries,
@@ -214,6 +226,10 @@ export const memoryOf = (target: UploadTarget): string | null =>
 export const tripOf = (target: UploadTarget): string | null =>
   target.kind === "draftPhoto" ? null : target.tripId;
 
+/** El plan al que se está añadiendo, si lo hay. */
+const planOf = (target: UploadTarget): string | undefined =>
+  target.kind === "memory" ? undefined : target.planId;
+
 /**
  * Lo que se enseña de la cola: un recuerdo con fotos o vídeos en ella no cuenta aparte de ellos;
  * uno sin medios (solo la nota), sí.
@@ -229,8 +245,8 @@ const scopeOf = (target: UploadTarget): string =>
 
 export const inScope = (entry: UploadEntry, scope: UploadScope): boolean =>
   "tripId" in scope
-    ? tripOf(entry.target) === scope.tripId
-    : entry.target.kind === "draftPhoto" && entry.target.planId === scope.planId;
+    ? tripOf(entry.target) === scope.tripId && !entry.held
+    : planOf(entry.target) === scope.planId;
 
 /** La extensión del fichero (`.jpg`, `.mov`…), o `.jpg` si no tiene una razonable. */
 function extensionOf(uri: string): string {
@@ -306,8 +322,11 @@ export async function enqueueUploads(profileId: string, items: NewUpload[]): Pro
     for (const entry of stored.entries) {
       if (entry.status !== "done") scopes.delete(scopeOf(entry.target));
     }
-    dropped = stored.entries.filter((entry) => scopes.has(scopeOf(entry.target)));
-    const kept = stored.entries.filter((entry) => !dropped.includes(entry));
+    const old = stored.entries.filter((entry) => scopes.has(scopeOf(entry.target)));
+    dropped = old.filter((entry) => planOf(entry.target) === undefined);
+    const kept = stored.entries
+      .filter((entry) => !dropped.includes(entry))
+      .map((entry) => (old.includes(entry) ? { ...entry, held: true as const } : entry));
     return { ...stored, entries: [...kept, ...added] };
   });
   dropped.forEach(discardFiles);
@@ -517,9 +536,15 @@ export function removeUpload(profileId: string, id: string): Promise<void> {
   return removeWhere(profileId, (entry) => entry.id === id || memoryOf(entry.target) === id);
 }
 
-/** Quita todas las subidas de un viaje y borra sus copias. */
+/** Quita todas las subidas de un viaje y borra sus copias (lo retenido para un plan, no). */
 export function cancelAll(profileId: string, tripId: string): Promise<void> {
-  return removeWhere(profileId, (entry) => tripOf(entry.target) === tripId);
+  // Lo ya subido para un plan se queda: falta decir si se publica.
+  return removeWhere(
+    profileId,
+    (entry) =>
+      inScope(entry, { tripId }) &&
+      !(entry.status === "done" && planOf(entry.target) !== undefined),
+  );
 }
 
 /** Tras un 429: hasta cuándo esperar (ms), o null para seguir. */

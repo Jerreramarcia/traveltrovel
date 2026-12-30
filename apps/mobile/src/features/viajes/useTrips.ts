@@ -71,12 +71,13 @@ export function useTrips() {
   return useQuery({ queryKey: TRIPS_KEY, enabled: status === "signedIn", queryFn: tripsQueryFn });
 }
 
-export function useTrip(tripId: string) {
+export function useTrip(tripId: string | null) {
   const { status } = useSession();
   return useQuery({
-    queryKey: tripKey(tripId),
-    enabled: status === "signedIn",
-    queryFn: tripQueryFn(tripId),
+    queryKey: tripKey(tripId ?? ""),
+    // Sin viaje (`null`) no se pide nada.
+    enabled: status === "signedIn" && tripId !== null,
+    queryFn: tripQueryFn(tripId ?? ""),
   });
 }
 

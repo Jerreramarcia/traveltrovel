@@ -142,7 +142,13 @@ export async function addMedia(
   {
     onProgress,
     cancelled = () => false,
-  }: { onProgress?: (done: number) => void; cancelled?: () => boolean } = {},
+    planId,
+  }: {
+    onProgress?: (done: number) => void;
+    cancelled?: () => boolean;
+    /** Se añade al publicar ese plan. */
+    planId?: string;
+  } = {},
 ): Promise<Map<string, MediaReason>> {
   const prepared: PreparedUpload[] = [];
   const failed = new Map<string, MediaReason>();
@@ -162,6 +168,12 @@ export async function addMedia(
   if (cancelled()) {
     for (const uri of prepared.flatMap((item) => item.temporary)) discardBlurFile(uri);
     return failed;
+  }
+  if (planId !== undefined) {
+    for (const { upload } of prepared) {
+      const { target } = upload;
+      if (target.kind === "tripPhoto" || target.kind === "tripVideo") target.planId = planId;
+    }
   }
   await enqueuePrepared(profileId, prepared);
   return failed;

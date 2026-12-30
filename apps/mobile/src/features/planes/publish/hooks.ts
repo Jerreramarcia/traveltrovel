@@ -9,6 +9,7 @@ import {
   getDraft,
   getDraftBudget,
   listMyPlans,
+  type MyPlan,
   putDraft,
   reloadDraft,
 } from "./api";
@@ -284,4 +285,14 @@ export function useDraft(planId: string) {
     [queryClient, owner, planId],
   );
   return { query, ...tools, noteBlurredCopy };
+}
+
+/** En revisión (o su versión siguiente): no hay nada que editar hasta que se resuelva. */
+export const isLocked = (plan: MyPlan) =>
+  plan.draftStep === null && (plan.publishedVersion === null || plan.hasDraftVersion);
+
+/** El plan en revisión que ya salió del viaje, o `null`. */
+export function usePlanInReview(tripId: string): string | null {
+  const plans = useMyPlans();
+  return plans.data?.find((plan) => plan.sourceTripId === tripId && isLocked(plan))?.id ?? null;
 }

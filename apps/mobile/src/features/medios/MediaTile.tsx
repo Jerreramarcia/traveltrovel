@@ -56,7 +56,8 @@ export function MediaTile({
   children,
 }: {
   item: MediaItem;
-  onPress: () => void;
+  /** Sin él el cuadro solo enseña: no es un botón. */
+  onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   children?: React.ReactNode;
@@ -64,10 +65,10 @@ export function MediaTile({
   const { t } = useTranslation();
   return (
     <Pressable
-      accessibilityRole="imagebutton"
+      accessibilityRole={onPress === undefined ? "image" : "imagebutton"}
       accessibilityLabel={item.kind === "video" ? t("medios.media.video") : t("medios.media.photo")}
       {...(testID === undefined ? {} : { testID })}
-      onPress={onPress}
+      {...(onPress === undefined ? { disabled: true } : { onPress })}
       style={[styles.tile, style]}
     >
       <PhotoSlot id={item.id} source={item.source} style={StyleSheet.absoluteFill} />

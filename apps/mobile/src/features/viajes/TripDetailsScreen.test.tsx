@@ -194,3 +194,41 @@ describe("TripDetailsScreen · roles y viajeros", () => {
     expect(screen.queryByRole("button", { name: /Archivar viaje|Eliminar viaje/ })).toBeNull();
   });
 });
+
+describe("Publicar como plan", () => {
+  const row = () => screen.queryByRole("button", { name: /Publicar como plan/ });
+
+  it("the organiser sees it and it publishes this trip", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture({ stopCount: 3 })) });
+    const onPublish = jest.fn();
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} publishEntry={onPublish} />);
+    await fireEvent.press(await screen.findByRole("button", { name: /Publicar como plan/ }));
+    expect(onPublish).toHaveBeenCalled();
+  });
+
+  it("a traveller does not", async () => {
+    installFakeApi({
+      [trip]: () => reply(200, tripFixture({ stopCount: 3, myRole: "traveler" })),
+    });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} publishEntry={jest.fn()} />);
+    expect(await screen.findByText("Fechas y destino")).toBeTruthy();
+    expect(row()).toBeNull();
+  });
+
+  it("nor does a trip without stops", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture()) });
+    await renderApp(<TripDetailsScreen tripId={TRIP_ID} publishEntry={jest.fn()} />);
+    expect(await screen.findByText("Fechas y destino")).toBeTruthy();
+    expect(row()).toBeNull();
+  });
+});
+
+describe("Publicar como plan con el plan en revisión", () => {
+  it("la fila lo dice", async () => {
+    installFakeApi({ [trip]: () => reply(200, tripFixture({ stopCount: 3 })) });
+    await renderApp(
+      <TripDetailsScreen tripId={TRIP_ID} publishEntry={jest.fn()} publishInReview />,
+    );
+    expect(await screen.findByText("En revisión")).toBeTruthy();
+  });
+});

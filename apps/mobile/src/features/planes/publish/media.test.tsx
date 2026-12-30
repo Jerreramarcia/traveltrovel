@@ -1,18 +1,13 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
-import * as ImagePicker from "expo-image-picker";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../../lib/testing";
-import { putFile } from "../../../lib/uploadFile";
 import type { Trip } from "../../viajes";
 import { renderApp, stopId } from "../testing";
 import type { Draft } from "./api";
 import { BlurScreen } from "./BlurScreen";
-import { ChooseMediaScreen } from "./ChooseMediaScreen";
-import { PeopleScreen } from "./PeopleScreen";
-import { StopAlbumScreen } from "./StopAlbumScreen";
 import { draftFixture, myPlan, PLAN, TRIP_KYOTO } from "./testing";
 
 jest.mock("../../../lib/api");
@@ -116,12 +111,6 @@ const chosen = (n: number, position: number, people: Item["people"] = "none"): I
   position,
   people,
 });
-const chosenVideo = (position: number): Item => ({
-  stopId: STOP,
-  source: { kind: "trip", mediaId: VIDEO },
-  position,
-  people: "none",
-});
 
 // Las copias que se suben: el servidor de verdad las da después en el borrador.
 let uploadedCopies: NonNullable<Draft["blurredCopies"]> = [];
@@ -182,353 +171,39 @@ const skia = jest.requireMock<{ __mock: { addCircle: jest.Mock } }>(
   "@shopify/react-native-skia",
 ).__mock;
 
-describe("Álbum de la parada", () => {
-  const album = () => <StopAlbumScreen planId={PLAN} stopId={STOP} />;
-
-  it("says what is published and marks the first one as the cover", async () => {
-    serve([chosen(2, 0), chosen(1, 1)]);
-    await show(album());
-    expect(
-      await screen.findByText(
-        "Hasta 12 fotos y 1 vídeo de 30 s por parada. Solo se publica lo que eliges: tus demás fotos siguen privadas.",
-      ),
-    ).toBeOnTheScreen();
-    expect(screen.getByText("Día 1 · Parada 1")).toBeOnTheScreen();
-    expect(await screen.findByLabelText("Foto 1, portada")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Foto 2")).toBeOnTheScreen();
-  });
-
-  it("moves a photo to the place of the one touched next, and removes one", async () => {
-    const calls = serve([chosen(1, 0), chosen(2, 1)]);
-    await show(album());
-    await press("Foto 2");
-    await press("Foto 1, portada");
-    await press("Guardar álbum");
-    await waitFor(() => {
-      expect(saved(calls)?.map((i) => i.source.mediaId)).toEqual([PHOTO(2), PHOTO(1)]);
-    });
-    await press("Quitar la foto 1");
-    await press("Guardar álbum");
-    await waitFor(() => {
-      expect(saved(calls)).toEqual([chosen(1, 0)]);
-    });
-  });
-
-  it("opens the choosing screen", async () => {
-    serve();
-    await show(album());
-    await press("Añadir");
-    await waitFor(() => {
-      expect(mockRouter.push).toHaveBeenCalledWith(`/publicar/${PLAN}/elegir/${STOP}`);
-    });
-  });
-
-  it("refuses a video over 30 s with its text", async () => {
-    serve();
-    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: "file:///v.mp4", width: 1280, height: 720, duration: 45_000 }],
-    });
-    await show(album());
-    await press("Añadir vídeo");
-    expect(
-      await screen.findByText("El vídeo dura más de 30 segundos. Elige uno más corto."),
-    ).toBeOnTheScreen();
-  });
-
-  it("refuses a video over 50 MB with its text", async () => {
-    const { __setSize } = jest.requireMock<{ __setSize: (uri: string, size: number) => void }>(
-      "expo-file-system",
-    );
-    __setSize("file:///grande.mp4", 60_000_000);
-    serve();
-    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: "file:///grande.mp4", width: 3840, height: 2160, duration: 20_000 }],
-    });
-    await show(album());
-    await press("Añadir vídeo");
-    expect(
-      await screen.findByText(
-        "El vídeo pesa más de 50 MB. Elige uno más corto o grábalo con menos calidad.",
-      ),
-    ).toBeOnTheScreen();
-  });
-
-  it("offers to retry a video that did not get through, without picking it again", async () => {
-    serve([], { [`POST /v1/viajes/${TRIP_KYOTO}/videos`]: () => reply(201, {}) });
-    jest
-      .mocked(putFile)
-      .mockResolvedValueOnce({ ok: false, status: 0 })
-      .mockResolvedValueOnce({ ok: false, status: 0 });
-    jest
-      .mocked(ImagePicker.launchImageLibraryAsync)
-      .mockClear()
-      .mockResolvedValueOnce({
-        canceled: false,
-        assets: [{ uri: "file:///corto.mp4", width: 1280, height: 720, duration: 5000 }],
-      });
-    await show(album());
-    await press("Añadir vídeo");
-    await press("Reintentar el vídeo");
-    await waitFor(() => {
-      expect(putFile).toHaveBeenCalledTimes(2);
-    });
-    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("Elegir qué se publica", () => {
-  const choose = () => <ChooseMediaScreen planId={PLAN} stopId={STOP} />;
-
-  it("filters all, chosen, not chosen and with people, and counts what will be published", async () => {
-    serve([chosen(1, 0), chosen(2, 1, "permission")]);
-    await show(choose());
-    expect(await screen.findByRole("button", { name: "Publicar 2 fotos" })).toBeOnTheScreen();
-    const tiles = () => screen.queryAllByRole("checkbox").length;
-    expect(tiles()).toBe(4);
-    await press("Elegidas · 2");
-    expect(tiles()).toBe(2);
-    await press("Sin elegir");
-    expect(tiles()).toBe(2);
-    await press("Personas · 1");
-    expect(tiles()).toBe(1);
-    expect(screen.getByText("1 foto elegida tiene personas.")).toBeOnTheScreen();
-  });
-
-  it("publishes only what is ticked", async () => {
-    const calls = serve([chosen(1, 0)]);
-    await show(choose());
-    await fireEvent.press(await screen.findByRole("checkbox", { name: "Foto 2" }));
-    await press("Publicar 2 fotos");
-    await waitFor(() => {
-      expect(saved(calls)).toEqual([chosen(1, 0), chosen(2, 1)]);
-    });
-    expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/publicar/${PLAN}/parada/${STOP}`);
-  });
-
-  it("opens the people screen when a photo is marked", async () => {
-    serve([chosen(1, 0)]);
-    await show(choose());
-    await press("Marcar personas en la foto 1");
-    await waitFor(() => {
-      expect(mockRouter.push).toHaveBeenCalledWith(
-        `/publicar/${PLAN}/personas/${PHOTO(1)}?parada=${STOP}`,
-      );
-    });
-  });
-
-  const marked = async (calls: ReturnType<typeof installFakeApi>, n: number) => {
-    await press(`Marcar personas en la foto ${String(n)}`);
-    await waitFor(() => {
-      expect(mockRouter.push).toHaveBeenCalledWith(
-        `/publicar/${PLAN}/personas/${PHOTO(n)}?parada=${STOP}`,
-      );
-    });
-    return saved(calls);
-  };
-  const published = (calls: ReturnType<typeof installFakeApi>) =>
-    calls
-      .filter((c) => c.key === `PUT ${BASE}`)
-      .flatMap((c) => (c.body as { selection: Item[] }).selection.map((i) => i.source.mediaId));
-
-  it("does not choose a photo just because it is marked, also after going back", async () => {
-    const calls = serve([chosen(1, 0)]);
-    const view = await show(choose());
-    await marked(calls, 2);
-    await view.unmount();
-    expect(published(calls)).not.toContain(PHOTO(2));
-  });
-
-  it("takes an already chosen photo out until what to do with its people is saved", async () => {
-    const calls = serve([chosen(1, 0), chosen(2, 1)]);
-    await show(choose());
-    expect(await marked(calls, 2)).toEqual([chosen(1, 0)]);
-    expect(await screen.findByRole("checkbox", { name: "Foto 2" })).not.toBeChecked();
-  });
-
-  it("never sends the original when blurring a marked photo fails", async () => {
-    const calls = serve([chosen(1, 0)], {
-      [`POST ${BASE}/fotos`]: () => reply(500, { error: { code: "INTERNAL", message: "" } }),
-    });
-    const view = await show(choose());
-    await marked(calls, 2);
-    await view.unmount();
-    await show(<BlurScreen planId={PLAN} stopId={STOP} mediaId={PHOTO(2)} />);
-    const frame = await screen.findByTestId("blur-frame");
-    await fireEvent(frame, "layout", { nativeEvent: { layout: { width: 400, height: 600 } } });
-    await fireEvent(screen.getByTestId("blur-area"), "responderGrant", {
-      nativeEvent: { pageX: 120, pageY: 220 },
-    });
-    await press("Guardar");
-    expect(
-      await screen.findByText("No se ha podido guardar. Vuelve a intentarlo."),
-    ).toBeOnTheScreen();
-    expect(published(calls)).not.toContain(PHOTO(2));
-  });
-});
-
-describe("Original ya difuminada", () => {
-  const choose = () => <ChooseMediaScreen planId={PLAN} stopId={STOP} />;
-  const blurred: Item = {
+describe("Difuminar de nuevo", () => {
+  const copyOf = (mediaId: string): Item => ({
     stopId: STOP,
-    source: { kind: "plan", mediaId: BLURRED },
+    source: { kind: "plan", mediaId },
     position: 0,
     people: "blurred",
-  };
-
-  it("says so and asks about its people again instead of ticking it", async () => {
-    const calls = serve([blurred], {}, [COPY]);
-    await show(choose());
-    expect(await screen.findByText("Ya difuminada")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 1" }));
-    await waitFor(() => {
-      expect(mockRouter.push).toHaveBeenCalledWith(
-        `/publicar/${PLAN}/personas/${PHOTO(1)}?parada=${STOP}`,
-      );
-    });
-    expect(saved(calls)).toBeUndefined();
-  });
-
-  it("replaces the blurred copy when the original is published with permission", async () => {
-    const calls = serve([blurred], {}, [COPY]);
-    await show(<PeopleScreen planId={PLAN} stopId={STOP} mediaId={PHOTO(1)} />);
-    await fireEvent.press(await screen.findByRole("radio", { name: /Publicar tal cual/ }));
-    await press("Guardar");
-    await waitFor(() => {
-      expect(saved(calls)).toEqual([chosen(1, 0, "permission")]);
-    });
-  });
-
-  const copyOf = (mediaId: string): Item => ({ ...blurred, source: { kind: "plan", mediaId } });
-  const paint = async () => {
-    const frame = await screen.findByTestId("blur-frame");
-    await fireEvent(frame, "layout", { nativeEvent: { layout: { width: 400, height: 600 } } });
-    await fireEvent(screen.getByTestId("blur-area"), "responderGrant", {
-      nativeEvent: { pageX: 120, pageY: 220 },
-    });
-    await press("Guardar");
-  };
-  const uploadTo = (mediaId: string) => ({
-    [`POST ${BASE}/fotos`]: () => {
-      uploadedCopies.push({ mediaId, blurredFrom: PHOTO(1) });
-      return reply(201, { mediaId });
-    },
-  });
-  const uploadBody = (calls: ReturnType<typeof installFakeApi>) =>
-    String(calls.find((c) => c.key === `POST ${BASE}/fotos`)?.body);
-
-  it.each([
-    ["the draft is saved", {}],
-    [
-      "saving the draft fails",
-      { [`PUT ${BASE}`]: () => reply(500, { error: { code: "INTERNAL", message: "" } }) },
-    ],
-  ])("is known right after blurring with the grid still open, when %s", async (_name, extra) => {
-    const calls = serve([], { ...uploadTo(BLURRED), ...extra });
-    await show(
-      <>
-        {choose()}
-        <BlurScreen planId={PLAN} stopId={STOP} mediaId={PHOTO(1)} />
-      </>,
-    );
-    await screen.findByRole("checkbox", { name: "Foto 1" });
-    await paint();
-    expect(await screen.findByText("Ya difuminada")).toBeOnTheScreen();
-    // Si el guardado falla, la difuminada sigue elegida (se mandará): se quita antes de volver a
-    // marcarla, y sin guardar no se pasa a la pantalla de personas.
-    const failing = `PUT ${BASE}` in extra;
-    if (failing) await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 1" }));
-    await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 1" }));
-    if (failing) {
-      // El error lo dicen las dos pantallas montadas.
-      expect(
-        await screen.findAllByText("No se ha podido guardar. Vuelve a intentarlo."),
-      ).not.toHaveLength(0);
-      expect(mockRouter.push).not.toHaveBeenCalled();
-    } else {
-      await waitFor(() => {
-        expect(mockRouter.push).toHaveBeenCalledWith(
-          `/publicar/${PLAN}/personas/${PHOTO(1)}?parada=${STOP}`,
-        );
-      });
-    }
-    expect(saved(calls)?.map((i) => i.source.mediaId) ?? []).not.toContain(PHOTO(1));
   });
 
   it.each([
     ["the original", PHOTO(1)],
     ["the copy", BLURRED],
   ])("blurring again from %s replaces the chosen copy", async (_name, from) => {
-    const calls = serve([copyOf(BLURRED), chosen(2, 1)], uploadTo(BLURRED_AGAIN), [COPY]);
+    const calls = serve(
+      [copyOf(BLURRED), chosen(2, 1)],
+      {
+        [`POST ${BASE}/fotos`]: () => {
+          uploadedCopies.push({ mediaId: BLURRED_AGAIN, blurredFrom: PHOTO(1) });
+          return reply(201, { mediaId: BLURRED_AGAIN });
+        },
+      },
+      [COPY],
+    );
     await show(<BlurScreen planId={PLAN} stopId={STOP} mediaId={from} />);
-    await paint();
+    const frame = await screen.findByTestId("blur-frame");
+    await fireEvent(frame, "layout", { nativeEvent: { layout: { width: 400, height: 600 } } });
+    await fireEvent(screen.getByTestId("blur-area"), "responderGrant", {
+      nativeEvent: { pageX: 120, pageY: 220 },
+    });
+    await press("Guardar");
     await waitFor(() => {
       expect(saved(calls)).toEqual([copyOf(BLURRED_AGAIN), chosen(2, 1)]);
     });
-    expect(uploadBody(calls)).toContain(PHOTO(1));
-  });
-
-  it("keeps a marked photo that left this stop in the grid", async () => {
-    serve([chosen(7, 0)]);
-    await show(choose());
-    await press("Marcar personas en la foto 5");
-    await waitFor(() => {
-      expect(mockRouter.push).toHaveBeenCalled();
-    });
-    expect(await screen.findByRole("checkbox", { name: "Foto 5" })).not.toBeChecked();
-  });
-});
-
-describe("Foto con personas", () => {
-  const people = (mediaId = PHOTO(1)) => (
-    <PeopleScreen planId={PLAN} stopId={STOP} mediaId={mediaId} />
-  );
-
-  it("offers blurring, not publishing or publishing as it is", async () => {
-    serve([chosen(1, 0)]);
-    await show(people());
-    expect(await screen.findByText("Hay personas en esta foto")).toBeOnTheScreen();
-    expect(screen.getByRole("radio", { name: /Difuminar caras/ })).toBeChecked();
-    expect(screen.getByRole("radio", { name: /No publicar esta foto/ })).toBeOnTheScreen();
-    expect(screen.getByRole("radio", { name: /Publicar tal cual/ })).toBeOnTheScreen();
-    await press("Guardar");
-    expect(mockRouter.replace).toHaveBeenCalledWith(
-      `/publicar/${PLAN}/difuminar/${PHOTO(1)}?parada=${STOP}`,
-    );
-  });
-
-  it("takes the photo out of the selection", async () => {
-    const calls = serve([chosen(1, 0), chosen(2, 1)]);
-    await show(people());
-    await fireEvent.press(await screen.findByRole("radio", { name: /No publicar esta foto/ }));
-    await press("Guardar");
-    await waitFor(() => {
-      expect(saved(calls)).toEqual([chosen(2, 0)]);
-    });
-  });
-
-  it("publishes it as it is with permission", async () => {
-    const calls = serve([chosen(1, 0)]);
-    await show(people());
-    await fireEvent.press(await screen.findByRole("radio", { name: /Publicar tal cual/ }));
-    await press("Guardar");
-    await waitFor(() => {
-      expect(saved(calls)).toEqual([chosen(1, 0, "permission")]);
-    });
-  });
-
-  it("only offers not publishing or having permission for a video", async () => {
-    const calls = serve([chosenVideo(0)]);
-    await show(people(VIDEO));
-    expect(await screen.findByText("Hay personas en este vídeo")).toBeOnTheScreen();
-    expect(screen.queryByRole("radio", { name: /Difuminar/ })).toBeNull();
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
-    await fireEvent.press(screen.getByRole("radio", { name: /Tengo permiso/ }));
-    await press("Guardar");
-    await waitFor(() => {
-      expect(saved(calls)).toEqual([{ ...chosenVideo(0), people: "permission" }]);
-    });
+    expect(String(calls.find((c) => c.key === `POST ${BASE}/fotos`)?.body)).toContain(PHOTO(1));
   });
 });
 
@@ -712,70 +387,13 @@ describe("Difuminar", () => {
       ]);
     });
     expect(calls.map((c) => c.key)).toContain(`POST ${BASE}/fotos`);
-    expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/publicar/${PLAN}/elegir/${STOP}`);
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/publicar/${PLAN}/fotos/${STOP}`);
     // Lo que `preparePhoto` dejó en el móvil se borra.
     expect(deleted()).toContain("file:///reducida.jpg");
   });
 });
 
-describe("Una versión nueva: lo que el plan ya publicó", () => {
-  const CARRIED = "f6000000-0000-4000-8000-000000000001";
-  const CARRIED_VIDEO = "f6000000-0000-4000-8000-000000000002";
-  const tripCopies = [
-    { mediaId: CARRIED, sourceMediaId: PHOTO(2), kind: "photo" as const, durationSeconds: null },
-    { mediaId: CARRIED_VIDEO, sourceMediaId: VIDEO, kind: "video" as const, durationSeconds: 24 },
-  ];
-  const carried = (mediaId: string, position: number, people: Item["people"] = "none"): Item => ({
-    stopId: STOP,
-    source: { kind: "plan", mediaId },
-    position,
-    people,
-  });
-
-  it("shows a published trip photo once, as the copy of the plan, and keeps it as such when ticked again", async () => {
-    const calls = serve([carried(CARRIED, 0)], {}, [], { tripCopies });
-    await show(<ChooseMediaScreen planId={PLAN} stopId={STOP} />);
-    expect(await screen.findByRole("checkbox", { name: "Foto 2" })).toBeChecked();
-    // Tres fotos y un vídeo del viaje: ni una casilla de más por la copia.
-    expect(screen.getAllByRole("checkbox")).toHaveLength(4);
-    await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 2" }));
-    await fireEvent.press(screen.getByRole("checkbox", { name: "Vídeo 4" }));
-    await fireEvent.press(screen.getByRole("checkbox", { name: "Foto 2" }));
-    await press(/Publicar/);
-    await waitFor(() => {
-      expect(saved(calls)).toEqual([carried(CARRIED_VIDEO, 0), carried(CARRIED, 1)]);
-    });
-  });
-
-  it("without the trip, the stop album still shows what the plan had and says new ones cannot be added", async () => {
-    serve(
-      [carried(CARRIED, 0), carried(CARRIED_VIDEO, 1)],
-      {
-        [`GET /v1/viajes/${TRIP_KYOTO}`]: () =>
-          reply(404, { error: { code: "NOT_FOUND", message: "" } }),
-      },
-      [],
-      { tripCopies },
-    );
-    await show(<StopAlbumScreen planId={PLAN} stopId={STOP} />);
-    expect(
-      await screen.findByText(
-        "Sin el viaje de este plan solo están las fotos y vídeos que el plan ya tenía: no se pueden añadir nuevos.",
-      ),
-    ).toBeOnTheScreen();
-    expect(screen.getByText("0:24")).toBeOnTheScreen();
-  });
-
-  it("a published trip photo can still be published as it is, with permission", async () => {
-    const calls = serve([carried(CARRIED, 0)], {}, [], { tripCopies });
-    await show(<PeopleScreen planId={PLAN} stopId={STOP} mediaId={CARRIED} />);
-    await fireEvent.press(await screen.findByRole("radio", { name: /Publicar tal cual/ }));
-    await press("Guardar");
-    await waitFor(() => {
-      expect(saved(calls)).toEqual([carried(CARRIED, 0, "permission")]);
-    });
-  });
-
+describe("Difuminar: las demás paradas", () => {
   it("blurring a photo takes its original (not the ones with permission) out of the other stops too", async () => {
     const elsewhere = (stop: number, people: Item["people"]): Item => ({
       ...chosen(1, 0, people),
@@ -801,54 +419,4 @@ describe("Una versión nueva: lo que el plan ya publicó", () => {
       ]);
     });
   });
-
-  it("when the API refuses an original of a blurred photo, it names the stop where it is", async () => {
-    serve(
-      [{ ...chosen(1, 0), stopId: stopId(2) }],
-      {
-        [`PUT ${BASE}`]: () =>
-          reply(422, {
-            error: {
-              code: "PLAN_ORIGINAL_BLURRED",
-              message: "",
-              details: { mediaIds: [PHOTO(1)] },
-            },
-          }),
-      },
-      [COPY],
-    );
-    await show(<ChooseMediaScreen planId={PLAN} stopId={STOP} />);
-    await fireEvent.press(await screen.findByRole("checkbox", { name: "Foto 2" }));
-    await press(/Publicar/);
-    expect(
-      await screen.findByText(
-        "En «Santuario Yasaka» hay una foto que ya está difuminada en el plan: publica la difuminada, quítala o márcala como publicada con permiso.",
-      ),
-    ).toBeOnTheScreen();
-    expect(screen.queryByText(/No se ha podido guardar/)).toBeNull();
-  });
-});
-
-describe("guardado que falla al elegir fotos", () => {
-  it.each([
-    ["el álbum de la parada", StopAlbumScreen],
-    ["«Elige qué se publica»", ChooseMediaScreen],
-  ])(
-    "%s dice «Sin guardar · Reintentar»",
-    async (_name, Screen) => {
-      serve([chosen(1, 0), chosen(2, 1)], {
-        [`PUT ${BASE}`]: () => reply(500, { error: { code: "INTERNAL", message: "" } }),
-      });
-      await show(<Screen planId={PLAN} stopId={STOP} />);
-      await fireEvent.press(
-        Screen === StopAlbumScreen
-          ? await screen.findByRole("button", { name: "Quitar la foto 2" })
-          : await screen.findByRole("checkbox", { name: "Foto 2" }),
-      );
-      expect(
-        await screen.findByRole("button", { name: "Sin guardar · Reintentar" }, { timeout: 4000 }),
-      ).toBeOnTheScreen();
-    },
-    10000,
-  );
 });

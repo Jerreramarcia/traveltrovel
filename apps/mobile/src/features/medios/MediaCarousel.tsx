@@ -26,7 +26,7 @@ const DOT_DIM = "rgba(255,255,255,.55)";
 export type MediaCarouselProps = {
   media: readonly MediaItem[];
   /** Se pulsó el medio `index`. */
-  onOpen: (item: MediaItem, index: number) => void;
+  onOpen?: (item: MediaItem, index: number) => void;
   /** Alto del carrusel; el ancho es el del contenedor. */
   height: number;
   /** Medio que se ve; si se pasa, el carrusel va a él al cambiar (la tira de miniaturas lo mueve). */
@@ -109,12 +109,13 @@ export function MediaCarousel({
         onMomentumScrollEnd={onScrollEnd}
         renderItem={({ item, index: position }) => (
           <Pressable
-            accessibilityRole="imagebutton"
+            accessibilityRole={onOpen === undefined ? "image" : "imagebutton"}
+            disabled={onOpen === undefined}
             accessibilityLabel={
               item.kind === "video" ? t("medios.media.video") : t("medios.media.photo")
             }
             onPress={() => {
-              onOpen(item, position);
+              onOpen?.(item, position);
             }}
             style={{ width, height }}
           >
