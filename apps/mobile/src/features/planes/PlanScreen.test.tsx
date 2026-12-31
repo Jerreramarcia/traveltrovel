@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
 import { resetDisk, setNetwork } from "../../lib/offlineTesting";
+import { PlanRating, PlanReviews } from "../comunidad";
 import { useToggleSavedPlan } from "../guardados";
 import { PlanScreen } from "./PlanScreen";
 import { mediaId, planDetailFixture, planId, renderApp, stopId } from "./testing";
@@ -338,5 +339,91 @@ describe("PlanScreen", () => {
     expect(await screen.findByText("Este plan no está disponible")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Ver planes" }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/descubrir");
+  });
+});
+
+describe("PlanScreen · reseñas", () => {
+  const review = (n: number, name: string, stars: number) => ({
+    id: `f7100000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    planId: planId(1),
+    author: { name, profileLink: null },
+    stars,
+    tags: [],
+    text: `Reseña de ${name}.`,
+    media: [],
+    tripMonth: "2026-10",
+    edited: false,
+    mine: false,
+    createdAt: `2026-10-2${String(n)}T10:00:00.000Z`,
+  });
+  const trip = {
+    tripId: "0190a000-0000-7000-8000-000000000001",
+    startDate: "2026-10-14",
+    endDate: "2026-10-17",
+  };
+  const serveReviews = (permission: Record<string, unknown>) =>
+    installFakeApi({
+      [`GET /v1/planes/${planId(1)}`]: () => reply(200, planDetailFixture()),
+      [`GET /v1/planes/${planId(1)}/resenas`]: () =>
+        reply(200, {
+          summary: {
+            average: 14 / 3,
+            count: 3,
+            histogram: { "1": 0, "2": 0, "3": 0, "4": 1, "5": 2 },
+          },
+          permission: { allowed: false, reason: null, trip: null, myReviewId: null, ...permission },
+          reviews: [review(3, "Lucía P.", 5), review(2, "David R.", 4), review(1, "Carmen S.", 5)],
+          nextCursor: null,
+        }),
+    });
+  /** La ficha como la monta su ruta, con la nota y las reseñas de `comunidad`. */
+  function WithReviews() {
+    const { mutateAsync } = useToggleSavedPlan(planId(1));
+    return (
+      <PlanScreen
+        planId={planId(1)}
+        onSetSaved={mutateAsync}
+        rating={<PlanRating planId={planId(1)} />}
+        reviews={<PlanReviews planId={planId(1)} />}
+      />
+    );
+  }
+
+  it("under the title, the rating opens the reviews; below, the 2 most recent and «Escribir reseña»", async () => {
+    serveReviews({ allowed: true, trip });
+    await renderApp(<WithReviews />, { signedIn: true });
+    await fireEvent.press(
+      await screen.findByRole("button", {
+        name: "Nota media: 4,7 de 5, 3 reseñas. Ver las reseñas",
+      }),
+    );
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/planes/${planId(1)}/resenas`);
+    expect(screen.getByText("4,7 · 3 reseñas")).toBeTruthy();
+    expect(screen.getByText("Lucía P.")).toBeTruthy();
+    expect(screen.getByText("David R.")).toBeTruthy();
+    expect(screen.queryByText("Carmen S.")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Ver las 3 reseñas" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/planes/${planId(1)}/resenas`);
+    await fireEvent.press(screen.getByRole("button", { name: "Escribir reseña" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/planes/${planId(1)}/valorar`);
+    expect(screen.queryByText("Solo pueden reseñar quienes viajaron con este plan")).toBeNull();
+  });
+
+  it("with a trip that has not started, says who can review and has no button", async () => {
+    serveReviews({ reason: "not_started" });
+    await renderApp(<WithReviews />, { signedIn: true });
+    expect(
+      await screen.findByText("Solo pueden reseñar quienes viajaron con este plan"),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Escribir reseña" })).toBeNull();
+  });
+
+  it("with my review, the button edits it", async () => {
+    serveReviews({ reason: "already", myReviewId: "f7100000-0000-4000-8000-000000000009" });
+    await renderApp(<WithReviews />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Editar tu reseña" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith(
+      `/planes/${planId(1)}/valorar?resena=f7100000-0000-4000-8000-000000000009`,
+    );
   });
 });

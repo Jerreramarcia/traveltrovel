@@ -82,4 +82,47 @@ describe("PlanViewerScreen", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Ver las fotos" }));
     expect(mockRouter.back).toHaveBeenCalled();
   });
+
+  it("opens the photos of a review: «Foto de <quien reseña> · <mes del viaje>», without «Ver el lugar»", async () => {
+    serve();
+    const photo = (id: string) => ({
+      id,
+      kind: "photo" as const,
+      source: { uri: `http://api.test/v1/resenas/r1/fotos/${id}/preview` },
+      image: { uri: `http://api.test/v1/resenas/r1/fotos/${id}/main` },
+    });
+    await renderApp(
+      <PlanViewerScreen
+        planId={planId(1)}
+        mediaId="m2"
+        review={{
+          loading: false,
+          author: "Lucía P.",
+          month: "oct 2026",
+          media: [photo("m1"), photo("m2")],
+        }}
+      />,
+    );
+    expect(await screen.findByText("Foto de Lucía P. · oct 2026")).toBeTruthy();
+    expect(screen.getByText("2 / 2")).toBeTruthy();
+    expect(screen.getByTestId("viewer-photo-m2").props.source).toEqual({
+      uri: "http://api.test/v1/resenas/r1/fotos/m2/main",
+    });
+    expect(screen.queryByRole("button", { name: "Ver el lugar" })).toBeNull();
+  });
+
+  it("a review photo that is no longer there says so and goes to the reviews", async () => {
+    serve();
+    await renderApp(
+      <PlanViewerScreen
+        planId={planId(1)}
+        mediaId="m9"
+        review={{ loading: false, author: null, month: null, media: [] }}
+      />,
+    );
+    expect(await screen.findByText("Esta foto ya no está")).toBeTruthy();
+    expect(screen.getByText("Puede que su autor la haya quitado de la reseña.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Ver las reseñas" }));
+    expect(mockRouter.replace).toHaveBeenCalledWith(`/planes/${planId(1)}/resenas`);
+  });
 });

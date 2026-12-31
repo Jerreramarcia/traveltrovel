@@ -31,7 +31,7 @@ export {
 } from "./blurShapes";
 export { photoUri } from "./api";
 export { type PickedVideo, pickVideo } from "./pickVideo";
-export { pickMediaFromGallery } from "./pickedPhotos";
+export { pickFromGallery, pickMediaFromGallery } from "./pickedPhotos";
 export { preparePhoto } from "./preparePhoto";
 export {
   type StopMedia,

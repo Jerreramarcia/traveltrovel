@@ -11,7 +11,7 @@ import {
 } from "@app/ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { Fragment, useRef } from "react";
+import { Fragment, type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useToast } from "../../lib/toast";
@@ -40,16 +40,19 @@ const SHEET_RADIUS = radius.pill;
  * duración, paradas, nivel de precio y ritmo, fotos y vídeos, qué incluye, el itinerario con sus
  * excursiones y consejos. El pie tiene «Usar este plan» y el marcador (boceto PlanUsar). Sin cuenta
  * se lee igual, con el aviso; guardar y usar piden cuenta.
- * Los precios de pago, «Comprar», reseñas, «Plan probado» y el ajuste a fechas del boceto son de
- * otras fases y no se pintan. Necesita conexión.
+ * Bajo el título va la nota y, al final, las reseñas; las dos son de `comunidad` y las pone la ruta.
+ * Los precios de pago, «Comprar», «Plan probado» y el ajuste a fechas del boceto son de otras fases
+ * y no se pintan. Necesita conexión.
  */
 export function PlanScreen(props: PlanScreenProps) {
   if (props.mode === "preview") {
     return <Plan plan={props.plan} onClose={props.onClose} onSetSaved={nothing} />;
   }
-  const { planId, onSetSaved } = props;
+  const { planId, onSetSaved, rating, reviews } = props;
   return (
-    <WithPlan planId={planId}>{(plan) => <Plan plan={plan} onSetSaved={onSetSaved} />}</WithPlan>
+    <WithPlan planId={planId}>
+      {(plan) => <Plan plan={plan} onSetSaved={onSetSaved} rating={rating} reviews={reviews} />}
+    </WithPlan>
   );
 }
 
@@ -58,7 +61,15 @@ export function PlanScreen(props: PlanScreenProps) {
  * enlaces a pantallas del plan y sin pedir nada público.
  */
 type PlanScreenProps =
-  | { mode?: "live"; planId: string; onSetSaved: SetSaved }
+  | {
+      mode?: "live";
+      planId: string;
+      onSetSaved: SetSaved;
+      /** La nota compacta bajo el título, que abre Reseñas (de `comunidad`: `planes` no la importa). */
+      rating?: ReactNode;
+      /** El bloque «Reseñas», al final de la ficha (de `comunidad`). */
+      reviews?: ReactNode;
+    }
   | { mode: "preview"; plan: PlanView; onClose: () => void };
 
 const nothing: SetSaved = () => Promise.resolve();
@@ -107,9 +118,13 @@ function Plan({
   plan,
   onSetSaved,
   onClose,
+  rating,
+  reviews,
 }: {
   plan: PlanView;
   onSetSaved: SetSaved;
+  rating?: ReactNode;
+  reviews?: ReactNode;
   /** Solo en la vista previa: la cierra. */
   onClose?: () => void;
 }) {
@@ -209,6 +224,7 @@ function Plan({
           <NativeText accessibilityRole="header" style={styles.title}>
             {plan.title}
           </NativeText>
+          {rating}
           <View style={styles.author}>
             <Avatar name={plan.author.name} />
             <View style={styles.authorTexts}>
@@ -342,6 +358,7 @@ function Plan({
           {plan.itinerary.map((day) => (
             <DayBlock key={day.day} plan={plan} day={day} preview={preview} />
           ))}
+          {reviews}
         </View>
       </ScrollView>
       {preview ? null : (

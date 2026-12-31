@@ -93,6 +93,14 @@ Código:
 - [x] Revisión de la tarea 7. Las copias de sus fotos del álbum en reseñas de otras personas salen (fila y R2; 404), la reseña sigue con las demás y no se avisa a su autora. `review_media.source_media_id` se rellena al copiar del viaje (migración 0036). `account.test.ts`, `review-repository.contract.ts`, `review-use-cases.test.ts`, `app.cuenta.test.ts` (falla con la suscripción tras `medios`), `app.int.test.ts`.
 - [x] Revisión de la tarea 7. Cada paso de la limpieza de cuenta en `comunidad` va por su cuenta y sale el primer error. Si reabrir las denuncias falla, se registra y sale el error de la acción. `PlanDeleted` se publica nada más borrar las filas del plan, antes que los ficheros. La descarga lleva los avisos de cambio. `account.test.ts`, `moderation-use-cases.test.ts`, `planes/infrastructure/cleanup.test.ts`, `report-repository.contract.ts`.
 
+### Tarea 9 · Reseñas y valorar (app, bocetos 37 y 33)
+
+- [x] La ficha enseña bajo el título la nota compacta («4,7 · 3 reseñas»), que abre Reseñas, y al final el bloque «Reseñas» con las 2 más recientes, «Ver las N reseñas» y «Escribir reseña» o «Editar tu reseña»; con `not_traveled` o `not_started`, «Solo pueden reseñar quienes viajaron con este plan» y sin botón. `planes/PlanScreen.test.tsx`.
+- [x] Reseñas: resumen con barras, «Todas» y «Con fotos» (`filter=photos`), lista por páginas, botón fijo con la misma regla, menú de cada reseña (ajena: «Denunciar reseña» y «Dejar de ver a <nombre>»; propia: «Editar» y «Borrar» con confirmación, que vuelve a pedir la lista). Sin cuenta, escribir y el menú llevan a `necesitas-cuenta`. `comunidad/ReviewsScreen.test.tsx`, `ReviewCard.test.tsx`.
+- [x] Valorar: «Publicar reseña» apagado sin estrellas con su motivo; una foto sin responder «¿Sale alguien?» no se sube ni cuenta en las 6; publicar manda `tripId`, estrellas, etiquetas, texto y `media` en orden y vuelve a la ficha con un aviso; salir con cambios pregunta; editar usa `PATCH` y conserva sus fotos. `comunidad/RateScreen.test.tsx`.
+- [x] Difuminar una foto de la reseña (`valorar-difuminar`): la copia se sube con `people: "blurred"` y solo entonces entra; volver la deja fuera. Las de la galería se difuminan desde el fichero ya preparado sin metadatos (`loadBlurSource` copia los `file:` en vez de bajarlos). `comunidad/RateBlurScreen.test.tsx`, `medios/blur.test.ts`.
+- [x] El visor del plan abre las fotos de una reseña (`/planes/<id>/foto/<mediaId>?resena=<id>`). `planes/PlanViewerScreen.test.tsx`.
+
 ## Pruebas en el móvil
 
 Contra staging, con la API desplegada antes que la app (migración 0028 y el contrato nuevo del borrador).
@@ -104,6 +112,8 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 - [ ] Un recuerdo en cola que no se pudo subir: «Editar» abre su nota y «Quitar» pregunta.
 - [ ] Sin red, en el visor y en los detalles del viaje se lee «Necesita conexión».
 - [ ] Vaciar el resumen y quitar la categoría propuesta, salir y volver: siguen vacíos.
+- [ ] Valorar con una foto de la galería con personas: difuminarla, publicar y verla difuminada en Reseñas y en el visor.
+- [ ] Valorar con dos fotos del álbum que haya que difuminar: al acabar la primera se pasa a la segunda; el «atrás» de Android en la segunda la deja fuera.
 
 ## Decisiones de la ejecución
 
@@ -135,6 +145,9 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 25. **Tarea 5.** Decidir sobre una cosa sin denuncias abiertas da 404; quitar la insignia a un plan que no la tiene, 409 `INVALID_REQUEST`. ~~Primero se actúa sobre la cosa (en su módulo, fuera de cualquier transacción de `comunidad`) y después se cierran sus denuncias con un solo `UPDATE … WHERE status = 'open'`: si dos revisoras deciden a la vez, solo una manda los avisos.~~ Cambiado en la tarea 7: primero se reclaman las denuncias abiertas con ese `UPDATE … RETURNING` y luego se actúa; si la acción falla, se reabren. De dos decisiones a la vez, la que no reclama nada da 404 y no toca la cosa.
 26. **Tarea 5.** Una lista retirada por la moderación se queda en «Solo yo» y, al intentar volver a hacerla pública, da 409 con el código `INVALID_REQUEST` (no hay uno más preciso y no se ha añadido otro). Una de grupo que intenta pasar a pública da 400 `INVALID_REQUEST`; crear una lista directamente pública sigue valiendo.
 27. **Tarea 5.** «Avisar de un cambio» responde 403 `FORBIDDEN` (no `REVIEW_NOT_ALLOWED`, que habla de reseñar). La parada se busca en la versión publicada por su id o por su linaje. El texto va hasta 500 caracteres, como la denuncia.
+28. **Tarea 9.** Las fotos de la reseña que se escribe viven en memoria fuera de las pantallas (`comunidad/reviewDraft.ts`), porque las comparten Valorar y el paso de difuminar. Las del álbum se mandan como `kind: "trip"`; las de la galería se preparan sin metadatos al elegirlas y se suben al publicar (con su id, así reintentar no duplica); las difuminadas se suben al acabar de difuminar.
+29. **Tarea 9.** `planes` no importa `comunidad` (sería un ciclo): la nota y el bloque de reseñas de la ficha, y las fotos de una reseña en el visor, se los pasa la ruta, como el guardar de `guardados`.
+30. **Tarea 9.** `necesitas-cuenta` gana las acciones `valorar` (al entrar vuelve a Reseñas), `denunciar` y `ocultar` (no vuelven a su acción: se vuelve a pedir).
 
 ## Pendiente
 
@@ -158,3 +171,7 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 - `check:maqueta` no se ha ejecutado en la tarea 6 (pide el build web y la máquina va justa de memoria). Los avisos de ejemplo solo ganan `planId: null` y `kind`/`stopId` a null.
 - La maqueta (tarea 8) no sirve las imágenes de las fotos de reseñas (`GET /v1/resenas/{id}/fotos/{mediaId}/{variant}`): como el resto de imágenes de la maqueta, se verán vacías. Tampoco comprueba `If-Match` del borrador (no recibe cabeceras), así que el 412 solo se prueba con la API.
 - En la maqueta, «Ocultar» una foto de un plan desde la bandeja cierra la denuncia pero no quita la foto del plan.
+- Al editar una reseña solo se añaden fotos de la galería: la lista no dice con qué viaje se escribió, y las del álbum tienen que ser de ese viaje (`kind: "trip"`).
+- Reseñas: «Más recientes» del boceto es el único orden y sale como texto, no como ficha (una ficha que no hace nada parecería tocable).
+- El campo «Tu opinión» de Valorar es el `TextField` multilínea de `@app/ui`, algo más alto que las 3 líneas del boceto; «Añadir fotos» queda bajo el pliegue en 390×844.
+- La comparación con el boceto Resenas usa Lisboa (la única con reseñas en la maqueta), que es de Marta: no tiene el botón fijo «Escribir reseña».

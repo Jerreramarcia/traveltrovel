@@ -46,6 +46,10 @@ const SHARED_LITERALS = new Set([
   "GET /v1/sistema/estado",
   // Nombre de campo de la respuesta de paradas, que lee el código de viajes.
   "travelFromPrevious",
+  // Códigos de error del contrato que Valorar traduce a su texto (comunidad/RateScreen).
+  "REVIEW_MEDIA_MISSING",
+  "REVIEW_NOT_ALLOWED",
+  "ALREADY_REVIEWED",
 ]);
 const dir = resolve(process.argv[2] ?? "dist");
 

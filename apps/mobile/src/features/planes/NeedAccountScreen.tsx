@@ -8,15 +8,25 @@ import { setPostLoginTarget } from "../identidad";
 import { usePlan } from "./hooks";
 import { PlanThumb } from "./parts";
 
-export type NeedAccountAction = "guardar" | "usar" | "lugar" | "publicar";
+export type NeedAccountAction =
+  "guardar" | "usar" | "lugar" | "publicar" | "valorar" | "denunciar" | "ocultar";
 const HERO_TOP = 171;
-const ACTIONS: readonly NeedAccountAction[] = ["guardar", "usar", "lugar", "publicar"];
+const ACTIONS: readonly NeedAccountAction[] = [
+  "guardar",
+  "usar",
+  "lugar",
+  "publicar",
+  "valorar",
+  "denunciar",
+  "ocultar",
+];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * A donde volver tras entrar o crear la cuenta: la pantalla que guarda el plan (o la parada como
- * lugar) la que lo usa en un viaje o la tarjeta de la parada (que abre «Añadir a mi día»). Publicar no vuelve a su acción:
+ * lugar) la que lo usa en un viaje, la tarjeta de la parada (que abre «Añadir a mi día») o las
+ * reseñas del plan (para escribir una). Publicar, denunciar y dejar de ver no vuelven a su acción:
  * la persona la vuelve a pedir. Los ids
  * vienen de la dirección: solo se aceptan con forma de UUID, para no armar rutas con otra cosa.
  */
@@ -27,6 +37,8 @@ function resumeHref(
 ): Href | null {
   if (planId === undefined || !UUID.test(planId)) return null;
   if (action === "guardar") return `/planes/${planId}/guardado`;
+  // Tras entrar se vuelve a las reseñas: la API dirá entonces si se puede escribir una.
+  if (action === "valorar") return `/planes/${planId}/resenas` as Href;
   const stop = stopId !== undefined && UUID.test(stopId) ? stopId : undefined;
   if (action === "lugar" && stop !== undefined) {
     return `/planes/${planId}/guardado?parada=${stop}` as Href;
@@ -42,8 +54,9 @@ function resumeHref(
 
 /**
  * «Cuenta para guardar» (boceto NecesitasCuentaGratis): leer los planes es libre, pero guardarlos,
- * usarlos en un viaje o publicar necesita cuenta. `action` es lo que se quería hacer (`guardar`,
- * `usar`, `lugar` o `publicar`; otra cosa cuenta como `guardar`), `planId`, el plan que se miraba y
+ * usarlos en un viaje, publicar, reseñar, denunciar o dejar de ver a alguien necesita cuenta.
+ * `action` es lo que se quería hacer (`guardar`, `usar`, `lugar`, `publicar`, `valorar`, `denunciar` u
+ * `ocultar`; otra cosa cuenta como `guardar`), `planId`, el plan que se miraba y
  * `stopId`, la parada de la que se pedía. Al entrar o crear la cuenta se vuelve a lo que se quería
  * hacer (`setPostLoginTarget`).
  * El «Gratis» del boceto es de otra fase y no se pinta.

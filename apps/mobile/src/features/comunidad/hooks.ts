@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect } from "react";
 import type { ApiResult } from "../../lib/apiResult";
 import { useSession } from "../identidad";
 import { planKey } from "../planes";
@@ -105,6 +106,22 @@ export function useReviews(planId: string, filter: ReviewFilter = "all") {
     summary: first?.summary,
     permission: first?.permission,
   };
+}
+
+/**
+ * Una reseña del plan por su id (la mía al editarla, la de unas fotos en el visor): no hay ruta de
+ * una sola, así que se buscan en las páginas de «Todas» y se piden las siguientes hasta dar con ella.
+ * `searching` mientras puede estar en una página que aún no ha llegado.
+ */
+export function useReview(planId: string, reviewId: string) {
+  const query = useReviews(planId);
+  const review = query.reviews?.find((one) => one.id === reviewId);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const more = review === undefined && query.data !== undefined && hasNextPage;
+  useEffect(() => {
+    if (more && !isFetchingNextPage) void fetchNextPage();
+  }, [more, isFetchingNextPage, fetchNextPage]);
+  return { ...query, review, searching: review === undefined && (query.isPending || more) };
 }
 
 /** Publica mi reseña del plan (con el viaje con el que lo usé). */

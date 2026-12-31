@@ -1678,6 +1678,21 @@
           "label": "Publicar",
           "title": "Crea tu cuenta para publicar",
           "body": "Leer los planes gratis es libre. Para publicar un plan necesitas una cuenta."
+        },
+        "valorar": {
+          "label": "Escribir reseña",
+          "title": "Crea tu cuenta para escribir una reseña",
+          "body": "Leer las reseñas es libre. Para escribirlas necesitas una cuenta."
+        },
+        "denunciar": {
+          "label": "Denunciar",
+          "title": "Crea tu cuenta para denunciar",
+          "body": "Leer los planes y las reseñas es libre. Para denunciar necesitas una cuenta."
+        },
+        "ocultar": {
+          "label": "Dejar de ver",
+          "title": "Crea tu cuenta para dejar de ver a alguien",
+          "body": "Leer los planes y las reseñas es libre. Para dejar de ver a alguien necesitas una cuenta."
         }
       },
       "planBy": "Plan de {{name}}",
@@ -1811,7 +1826,9 @@
       "positionDay": "{{index}} / {{total}} · Día {{day}}",
       "goneTitle": "Esta foto ya no está",
       "goneBody": "Puede que el autor la haya quitado del plan.",
-      "toGallery": "Ver las fotos"
+      "toGallery": "Ver las fotos",
+      "reviewGoneBody": "Puede que su autor la haya quitado de la reseña.",
+      "toReviews": "Ver las reseñas"
     },
     "withPhotos": {
       "by": "Plan de {{name}}",
@@ -2478,6 +2495,10 @@
     "memoryEdit": {
       "title": "¿Descartar los cambios del recuerdo?",
       "body": "Perderás los cambios que has hecho."
+    },
+    "review": {
+      "title": "¿Descartar la reseña?",
+      "body": "Perderás lo que has escrito y las fotos elegidas."
     }
   },
   "comunidad": {
@@ -2508,6 +2529,92 @@
     "verified": {
       "tag": "Plan probado",
       "open": "Plan probado. Qué significa"
+    },
+    "reviews": {
+      "screen": "Reseñas",
+      "back": "Volver",
+      "section": "Reseñas",
+      "all": "Todas",
+      "photos": "Con fotos",
+      "recent": "Más recientes",
+      "empty": "Aún no hay reseñas.",
+      "emptyPhotos": "Ninguna reseña tiene fotos todavía.",
+      "write": "Escribir reseña",
+      "edit": "Editar tu reseña",
+      "onlyTravelers": "Solo pueden reseñar quienes viajaron con este plan",
+      "seeAll_one": "Ver la reseña",
+      "seeAll_other": "Ver las {{count}} reseñas",
+      "compact": "{{average}} · {{count}}",
+      "open": "Ver las reseñas",
+      "deleteTitle": "¿Borrar tu reseña?",
+      "deleteBody": "Se borrarán también sus fotos. No se puede deshacer.",
+      "deleteCancel": "Cancelar",
+      "deleteConfirm": "Borrar",
+      "deleted": "Reseña borrada",
+      "deleteError": "No se ha podido borrar la reseña. Vuelve a intentarlo.",
+      "hidden": "Ya no verás planes ni reseñas de {{name}}",
+      "hideError": "No se ha podido. Vuelve a intentarlo."
+    },
+    "card": {
+      "traveled": "{{month}} · viajó con este plan",
+      "edited": "editada",
+      "photo": "Foto {{number}} de la reseña de {{name}}",
+      "menu": "Más opciones de la reseña de {{name}}",
+      "close": "Cerrar el menú",
+      "report": "Denunciar reseña",
+      "hide": "Dejar de ver a {{name}}",
+      "edit": "Editar",
+      "delete": "Borrar"
+    },
+    "rate": {
+      "screen": "Valorar plan",
+      "screenEdit": "Editar reseña",
+      "title": "¿Qué tal fue {{plan}}?",
+      "trip": "{{author}} · viaje del {{range}}",
+      "tripMonth": "{{author}} · viaje de {{month}}",
+      "tripRange": "{{start}} al {{end}}",
+      "starsHint": "Toca una estrella para valorar",
+      "highlight": "¿Qué destacarías?",
+      "opinion": "Tu opinión",
+      "placeholder": "Qué te gustó y qué cambiarías",
+      "counter": "{{count}} de {{max}}",
+      "addPhotos": "Añadir fotos",
+      "photosCount": "{{count}} de {{max}} fotos",
+      "removePhoto": "Quitar la foto {{number}}",
+      "sourceTitle": "Añadir fotos",
+      "fromAlbum": "Del álbum del viaje",
+      "fromAlbumHint": "Se copia: si la borras del viaje, sigue en la reseña.",
+      "fromGallery": "De la galería",
+      "fromGalleryHint": "Se sube sin la ubicación ni otros datos del móvil.",
+      "cancel": "Cancelar",
+      "album": "Fotos del viaje",
+      "albumEmpty": "Este viaje aún no tiene fotos.",
+      "albumLeft_one": "Puedes añadir {{count}} más",
+      "albumLeft_other": "Puedes añadir {{count}} más",
+      "albumAdd_one": "Añadir {{count}} foto",
+      "albumAdd_other": "Añadir {{count}} fotos",
+      "albumChoose": "Elige alguna foto",
+      "albumPhoto": "Foto {{number}} del viaje",
+      "close": "Cerrar",
+      "prepareFailed": "No se ha podido preparar alguna foto. Prueba con otra.",
+      "publish": "Publicar reseña",
+      "save": "Guardar cambios",
+      "needStars": "Elige cuántas estrellas le das",
+      "published": "Reseña publicada",
+      "saved": "Reseña guardada",
+      "cannotTitle": "No puedes valorar este plan",
+      "goneTitle": "Esta reseña ya no se puede editar",
+      "goneBody": "Puede que la hayas borrado o que la haya ocultado el equipo.",
+      "toPlan": "Volver al plan",
+      "errors": {
+        "already": "Ya has escrito una reseña de este plan.",
+        "notAllowed": "Solo pueden reseñar quienes viajaron con este plan",
+        "rateLimited": "Has escrito muchas reseñas hoy. Prueba mañana.",
+        "missing": "Alguna foto del viaje ya no está. Quítala y vuelve a publicar.",
+        "photo": "No se ha podido subir una foto. Vuelve a intentarlo.",
+        "generic": "No se ha podido publicar la reseña. Vuelve a intentarlo.",
+        "gone": "Esta reseña ya no se puede editar."
+      }
     }
   }
 }

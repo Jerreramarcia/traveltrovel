@@ -1,5 +1,6 @@
 import { stripJpegMetadata } from "@app/shared";
-import { renderBlurred } from "./blur";
+import { File } from "expo-file-system";
+import { loadBlurSource, renderBlurred } from "./blur";
 import { blurSize, circlesAlong } from "./blurShapes";
 
 jest.mock("@app/shared", () => ({
@@ -10,6 +11,16 @@ jest.mock("@app/shared", () => ({
 
 type Mock = { addCircle: jest.Mock; MakeOffscreen: jest.Mock; clipPath: jest.Mock };
 const skia = jest.requireMock<{ __mock: Mock }>("@shopify/react-native-skia").__mock;
+
+describe("loadBlurSource", () => {
+  it("a photo already on the phone (from the gallery, without metadata) is copied, not downloaded", async () => {
+    new File("file:///cache/preparada.jpg").create();
+    const source = await loadBlurSource("perfil", "f1", "file:///cache/preparada.jpg");
+    expect(File.downloadFileAsync).not.toHaveBeenCalled();
+    expect(source.uri).toBe("file:///cache/blur-source-f1.jpg");
+    expect(new File(source.uri).exists).toBe(true);
+  });
+});
 
 describe("renderBlurred", () => {
   it("draws at the photo's size, capped at 2048 px, with the circles scaled to it", async () => {

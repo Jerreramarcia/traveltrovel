@@ -9,7 +9,8 @@ const QUALITY = 85;
 
 /**
  * Deja en el móvil (en la caché, se borra con `discardBlurFile`) la foto que se va a difuminar, que
- * Skia no sabe pedir con la sesión, y dice sus medidas. `id` solo nombra el fichero.
+ * Skia no sabe pedir con la sesión, y dice sus medidas. `id` solo nombra el fichero. Si ya está en
+ * el móvil (`file:`, una de la galería ya preparada sin metadatos), se copia en vez de bajarla.
  */
 export async function loadBlurSource(
   profileId: string,
@@ -17,7 +18,12 @@ export async function loadBlurSource(
   url: string,
 ): Promise<{ uri: string; width: number; height: number }> {
   const file = new File(Paths.cache, `blur-source-${id}.jpg`);
-  await downloadWithSession(profileId, url)(file);
+  if (url.startsWith("file:")) {
+    if (file.exists) file.delete();
+    await new File(url).copy(file);
+  } else {
+    await downloadWithSession(profileId, url)(file);
+  }
   const image = await decode(file.uri);
   const size = { width: image.width(), height: image.height() };
   image.dispose();

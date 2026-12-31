@@ -712,5 +712,17 @@
     "ruta": "/viajes/b1000000-0000-4000-8000-000000000001/diario/nuevo",
     "boceto": "RecuerdoMenuB.dc.html",
     "sesion": true
+  },
+  {
+    "id": "Resenas",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000001/resenas",
+    "boceto": "Resenas.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "Valorar",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000002/valorar",
+    "boceto": "Valorar.dc.html",
+    "sesion": true
   }
 ]
