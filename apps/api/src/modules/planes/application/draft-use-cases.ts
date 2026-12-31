@@ -14,6 +14,8 @@ import {
   type DraftDay,
   type DraftSelection,
 } from "../domain/draft.js";
+import type { EventBus } from "../../../platform/events.js";
+import type { PlanDeleted } from "../domain/events.js";
 import { ratingOf, type Plan } from "../domain/plan.js";
 import {
   type AuthorNames,
@@ -1026,9 +1028,12 @@ export async function showPlan(
   });
 }
 
-/** Borra un plan que nunca se publicó, con sus fotos; uno que ya salió solo se oculta. */
+/**
+ * Borra un plan que nunca se publicó, con sus fotos; uno que ya salió solo se oculta. Lo anuncia con
+ * `planes.PlanDeleted`, como el borrado de cuenta.
+ */
 export async function deleteNeverPublished(
-  deps: DraftDeps,
+  deps: DraftDeps & { events: Pick<EventBus, "publish"> },
   profileId: string,
   planId: string,
 ): Promise<void> {
@@ -1036,4 +1041,6 @@ export async function deleteNeverPublished(
   if (plan.publishedVersion !== null) throw conflict("El plan ya se publicó alguna vez");
   await deps.plans.deletePlan(planId);
   await deps.media.deletePlan(planId);
+  const deleted: PlanDeleted = { type: "planes.PlanDeleted", occurredAt: deps.now(), planId };
+  await deps.events.publish(deleted);
 }

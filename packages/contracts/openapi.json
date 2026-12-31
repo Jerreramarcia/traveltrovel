@@ -941,6 +941,37 @@
               "places",
               "lists"
             ]
+          },
+          "comunidad": {
+            "type": "object",
+            "properties": {
+              "reviews": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              },
+              "reports": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              },
+              "hiddenCreators": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            },
+            "required": [
+              "reviews",
+              "reports",
+              "hiddenCreators"
+            ]
           }
         },
         "required": [

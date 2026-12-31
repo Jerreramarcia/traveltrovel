@@ -100,6 +100,53 @@ export class InMemoryReviewRepository implements ReviewRepository {
     return Promise.resolve(true);
   }
 
+  deleteAny(id: string): Promise<Review | null> {
+    const found = this.state.reviews.get(id);
+    if (!found) return Promise.resolve(null);
+    this.state.reviews.delete(id);
+    for (const [mediaId, m] of this.state.media) {
+      if (m.reviewId === id) this.state.media.delete(mediaId);
+    }
+    return Promise.resolve(structuredClone(found));
+  }
+
+  listByAuthor(authorProfileId: string): Promise<Review[]> {
+    const rows = [...this.state.reviews.values()]
+      .filter((r) => r.authorProfileId === authorProfileId)
+      .sort(newer);
+    return Promise.resolve(structuredClone(rows));
+  }
+
+  deletePlan(planId: string): Promise<string[]> {
+    const ids = [...this.state.reviews.values()]
+      .filter((r) => r.planId === planId)
+      .map((r) => r.id);
+    for (const id of ids) this.state.reviews.delete(id);
+    const gone = new Set(ids);
+    for (const [mediaId, m] of this.state.media) {
+      if (m.reviewId !== null && gone.has(m.reviewId)) this.state.media.delete(mediaId);
+    }
+    for (const key of [...this.state.prompts.keys()]) {
+      if (key.split("#")[1] === planId) this.state.prompts.delete(key);
+    }
+    return Promise.resolve(ids);
+  }
+
+  forgetProfile(profileId: string): Promise<void> {
+    this.state.creations = this.state.creations.filter((c) => c.profileId !== profileId);
+    for (const key of [...this.state.prompts.keys()]) {
+      if (key.split("#")[2] === profileId) this.state.prompts.delete(key);
+    }
+    for (const [mediaId, m] of this.state.media) {
+      if (m.reviewId === null && m.uploaderProfileId === profileId)
+        this.state.media.delete(mediaId);
+    }
+    for (const key of [...this.state.hidden.keys()]) {
+      if (key.split("#").includes(profileId)) this.state.hidden.delete(key);
+    }
+    return Promise.resolve();
+  }
+
   emptyByAuthor(id: string): Promise<void> {
     const current = this.state.reviews.get(id);
     if (current?.status === "hidden") {

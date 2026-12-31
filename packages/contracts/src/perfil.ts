@@ -139,6 +139,15 @@ export const DataExportSchema = z
         lists: z.array(z.record(z.string(), z.unknown())),
       })
       .optional(),
+    // Mis reseñas, mis denuncias (motivo, cosa y fecha) y los creadores que oculté (objetos
+    // abiertos). Desde la fase 6b; una descarga anterior no lo lleva.
+    comunidad: z
+      .object({
+        reviews: z.array(z.record(z.string(), z.unknown())),
+        reports: z.array(z.record(z.string(), z.unknown())),
+        hiddenCreators: z.array(z.record(z.string(), z.unknown())),
+      })
+      .optional(),
   })
   .openapi("DataExport");
 export type DataExport = z.infer<typeof DataExportSchema>;

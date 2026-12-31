@@ -302,7 +302,11 @@ export async function updateList(
     visibility: input.visibility,
     tripId: input.tripId,
   };
-  await deps.repo.updateList(updated);
+  // La moderación pudo retirarla entre la lectura y la escritura: el guardado no la deshace.
+  if (!(await deps.repo.updateList(updated))) {
+    if ((await deps.repo.findList(listId))?.moderatedAt) throw moderated();
+    throw notFound();
+  }
   return fullView(deps, profileId, updated);
 }
 

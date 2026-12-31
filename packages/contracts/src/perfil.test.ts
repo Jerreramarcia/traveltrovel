@@ -85,6 +85,7 @@ describe("DataExportSchema", () => {
       "acceptances",
       "account",
       "cartera",
+      "comunidad",
       "gastos",
       "generatedAt",
       "grupo",

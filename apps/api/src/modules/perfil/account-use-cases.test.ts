@@ -86,6 +86,26 @@ describe("exportData", () => {
     expect(result.ok && result.value.guardados).toEqual(guardados);
   });
 
+  it("includes my reviews, my reports and the creators I hid when comunidad registers it", async () => {
+    const { registry } = await setup();
+    const comunidad = {
+      reviews: [{ id: "00000000-0000-7000-8000-0000000000c1", stars: 4 }],
+      reports: [{ targetType: "plan", reason: "spam" }],
+      hiddenCreators: [{ profileId: "00000000-0000-7000-8000-0000000000d1" }],
+    };
+    registry.register("comunidad", () => Promise.resolve(comunidad));
+    const result = await exportData(
+      {
+        registry,
+        getAccount: () =>
+          Promise.resolve(ok({ email: "ana@example.test", loginMethods: ["password" as const] })),
+        now: () => NOW,
+      },
+      { profileId: ID, authId: "auth-1" },
+    );
+    expect(result.ok && result.value.comunidad).toEqual(comunidad);
+  });
+
   it("fails with the provider error and does not export when the account cannot be read", async () => {
     const { registry } = await setup();
     const result = await exportData(

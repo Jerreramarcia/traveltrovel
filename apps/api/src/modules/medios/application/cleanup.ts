@@ -30,6 +30,23 @@ export function createMediosCleanup(deps: {
   };
 }
 
+/**
+ * Los ids de las fotos y los vídeos que subió una cuenta. `planes` lo pregunta al borrar la cuenta,
+ * antes de que `handleAccountDeleted` olvide quién los subió (lo garantiza el orden en `app.ts`).
+ */
+export function createUploadedMedia(deps: {
+  repo: Pick<PhotoRepository, "listUploadedBy">;
+  videos: Pick<VideoRepository, "listUploadedBy">;
+}): { idsOf(profileId: string): Promise<string[]> } {
+  return {
+    async idsOf(profileId) {
+      const photos = await deps.repo.listUploadedBy(profileId);
+      const videos = await deps.videos.listUploadedBy(profileId);
+      return [...photos.map((p) => p.id), ...videos.map((v) => v.id)];
+    },
+  };
+}
+
 /** Lo que `medios` necesita de `viajes.TripDeleted` (`medios` no importa `viajes`). */
 export type TripDeletedEvent = DomainEvent & { type: "viajes.TripDeleted"; tripId: string };
 

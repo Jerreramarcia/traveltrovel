@@ -1,6 +1,8 @@
-import { and, asc, count, eq, gte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, ne, notExists, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type {
+  ClaimedReport,
   OpenGroup,
   ReportDecision,
   ReportRepository,
@@ -39,14 +41,16 @@ export class DrizzleReportRepository implements ReportRepository {
     const inserted = await this.db
       .insert(reports)
       .values(report)
+      // El índice único es parcial: una abierta por persona y cosa.
       .onConflictDoNothing({
         target: [reports.reporterProfileId, reports.targetType, reports.targetId],
+        where: sql`status = 'open'`,
       })
       .returning({ id: reports.id });
     return inserted.length > 0;
   }
 
-  async findByReporter(
+  async findOpenByReporter(
     reporterProfileId: string,
     targetType: ReportTargetType,
     targetId: string,
@@ -55,9 +59,22 @@ export class DrizzleReportRepository implements ReportRepository {
       .select()
       .from(reports)
       .where(
-        and(eq(reports.reporterProfileId, reporterProfileId), matches({ targetType, targetId })),
+        and(
+          eq(reports.status, "open"),
+          eq(reports.reporterProfileId, reporterProfileId),
+          matches({ targetType, targetId }),
+        ),
       );
     return row ? toReport(row) : null;
+  }
+
+  async listByReporter(reporterProfileId: string): Promise<Report[]> {
+    const rows = await this.db
+      .select()
+      .from(reports)
+      .where(eq(reports.reporterProfileId, reporterProfileId))
+      .orderBy(desc(reports.createdAt), desc(reports.id));
+    return rows.map(toReport);
   }
 
   async countSince(reporterProfileId: string, since: Date): Promise<number> {
@@ -101,14 +118,47 @@ export class DrizzleReportRepository implements ReportRepository {
     return rows.map(toReport);
   }
 
-  async close(target: ReportTargetRef, decision: ReportDecision): Promise<string[]> {
+  async close(target: ReportTargetRef, decision: ReportDecision): Promise<ClaimedReport[]> {
     // Con dos revisoras a la vez, la segunda espera a la primera y ya no ve filas abiertas.
-    const closed = await this.db
+    return this.db
       .update(reports)
       .set(decision)
       .where(and(eq(reports.status, "open"), matches(target)))
-      .returning({ reporter: reports.reporterProfileId });
-    return closed.map((c) => c.reporter);
+      .returning({
+        id: reports.id,
+        reporterProfileId: reports.reporterProfileId,
+        planId: reports.planId,
+      });
+  }
+
+  async reopen(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const open = alias(reports, "open_report");
+    // Vuelven a abrirse salvo las que ya tienen otra abierta de la misma persona y cosa (el índice
+    // único lo impediría): esas sobran y se borran.
+    await this.db
+      .update(reports)
+      .set({ status: "open", decidedBy: null, action: null, decisionReason: null, decidedAt: null })
+      .where(
+        and(
+          inArray(reports.id, ids),
+          ne(reports.status, "open"),
+          notExists(
+            this.db
+              .select({ one: sql`1` })
+              .from(open)
+              .where(
+                and(
+                  eq(open.status, "open"),
+                  eq(open.reporterProfileId, reports.reporterProfileId),
+                  eq(open.targetType, reports.targetType),
+                  eq(open.targetId, reports.targetId),
+                ),
+              ),
+          ),
+        ),
+      );
+    await this.db.delete(reports).where(and(inArray(reports.id, ids), ne(reports.status, "open")));
   }
 
   async insertStopNotice(notice: StopNotice): Promise<void> {
@@ -121,5 +171,10 @@ export class DrizzleReportRepository implements ReportRepository {
       .from(stopNotices)
       .where(and(eq(stopNotices.profileId, profileId), gte(stopNotices.createdAt, since)));
     return row?.n ?? 0;
+  }
+
+  async forgetProfile(profileId: string): Promise<void> {
+    await this.db.delete(reports).where(eq(reports.reporterProfileId, profileId));
+    await this.db.delete(stopNotices).where(eq(stopNotices.profileId, profileId));
   }
 }

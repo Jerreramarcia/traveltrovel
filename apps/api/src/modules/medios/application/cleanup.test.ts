@@ -7,7 +7,7 @@ import {
   storeVideo,
   videoInput,
 } from "../testing/use-case-setup.js";
-import { createMediosCleanup, handleAccountDeleted } from "./cleanup.js";
+import { createMediosCleanup, createUploadedMedia, handleAccountDeleted } from "./cleanup.js";
 import type { MemoryRepository } from "./memory-repository.js";
 import { createMemory } from "./memory-use-cases.js";
 import { listPhotos, uploadPhoto } from "./photo-use-cases.js";
@@ -146,5 +146,18 @@ describe("handleAccountDeleted", () => {
     expect(await memories.find(OTHER)).toBeNull();
     expect((await memories.find(GROUP))?.authorProfileId).toBeNull();
     expect((await repo.find(kept.id))?.uploadedBy).toBeNull();
+  });
+});
+
+describe("createUploadedMedia", () => {
+  it("da los ids de las fotos y los vídeos que subió una cuenta, y nada tras olvidarla", async () => {
+    const { deps, ana, tom, repo, videos, memories, storage } = setupMedios();
+    const p = await uploadPhoto(deps, tom, TRIP_ID, photoInput(), files());
+    const { view: v } = await storeVideo(deps, tom);
+    await uploadPhoto(deps, ana, TRIP_ID, photoInput(), files());
+    const uploaded = createUploadedMedia({ repo, videos });
+    expect((await uploaded.idsOf(tom)).sort()).toEqual([p.id, v.id].sort());
+    await handleAccountDeleted({ repo, videos, memories, storage }, { profileId: tom });
+    expect(await uploaded.idsOf(tom)).toEqual([]);
   });
 });

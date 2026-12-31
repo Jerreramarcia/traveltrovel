@@ -115,6 +115,44 @@ export class DrizzleReviewRepository implements ReviewRepository {
     return deleted.length > 0;
   }
 
+  async deleteAny(id: string): Promise<Review | null> {
+    // Las filas de sus fotos se van en cascada.
+    const [row] = await this.db.delete(reviews).where(eq(reviews.id, id)).returning();
+    return row ? toReview(row) : null;
+  }
+
+  async listByAuthor(authorProfileId: string): Promise<Review[]> {
+    const rows = await this.db
+      .select()
+      .from(reviews)
+      .where(eq(reviews.authorProfileId, authorProfileId))
+      .orderBy(desc(reviews.createdAt), desc(reviews.id));
+    return rows.map(toReview);
+  }
+
+  async deletePlan(planId: string): Promise<string[]> {
+    // Las filas de sus fotos se van en cascada.
+    const deleted = await this.db
+      .delete(reviews)
+      .where(eq(reviews.planId, planId))
+      .returning({ id: reviews.id });
+    await this.db.delete(reviewPrompts).where(eq(reviewPrompts.planId, planId));
+    return deleted.map((d) => d.id);
+  }
+
+  async forgetProfile(profileId: string): Promise<void> {
+    await this.db.delete(reviewCreations).where(eq(reviewCreations.profileId, profileId));
+    await this.db.delete(reviewPrompts).where(eq(reviewPrompts.profileId, profileId));
+    await this.db
+      .delete(reviewMedia)
+      .where(and(isNull(reviewMedia.reviewId), eq(reviewMedia.uploaderProfileId, profileId)));
+    await this.db
+      .delete(hiddenCreators)
+      .where(
+        or(eq(hiddenCreators.profileId, profileId), eq(hiddenCreators.hiddenProfileId, profileId)),
+      );
+  }
+
   async emptyByAuthor(id: string): Promise<void> {
     await this.db
       .update(reviews)

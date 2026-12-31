@@ -17,6 +17,7 @@ import {
 import { DomainError } from "@app/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { requireAuth, verify } from "../../../platform/auth-middleware.js";
+import type { EventBus } from "../../../platform/events.js";
 import type { RateLimiter } from "../../../platform/rate-limit.js";
 import { readUpload, uploadBodyLimit } from "../../../platform/upload.js";
 import type { AuthProvider } from "../../identidad/index.js";
@@ -38,6 +39,7 @@ import {
 } from "../application/draft-use-cases.js";
 
 export type PlanesDraftRoutesDeps = DraftDeps & {
+  events: EventBus;
   rateLimiter: RateLimiter;
   auth: AuthProvider;
   profileDeps: EnsureProfileDeps;

@@ -19,7 +19,12 @@ export interface SavedRepository {
 
   insertList(list: SavedList): Promise<void>;
   findList(listId: string): Promise<SavedList | null>;
-  updateList(list: SavedList): Promise<void>;
+  /**
+   * Escribe nombre, visibilidad y viaje. `false` (sin tocar nada) si no existe o si la dejaría
+   * pública estando retirada por la moderación (`moderatedAt`): un guardado que llega tarde no deshace
+   * la retirada. Nunca cambia la marca.
+   */
+  updateList(list: SavedList): Promise<boolean>;
   /** Con sus elementos. */
   deleteList(listId: string): Promise<void>;
   /**

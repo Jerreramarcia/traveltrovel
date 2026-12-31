@@ -69,6 +69,9 @@ async function complete(
 
 const stopIdsOf = (draft: Draft) => draft.itinerary.flatMap((d) => d.stops.map((s) => s.id));
 
+/** Para los casos que no miran los eventos. */
+const noEvents = { publish: () => Promise.resolve() };
+
 describe("createDraft", () => {
   it("copia el viaje: días con paradas seguidos, nivel de precio por coste y nada del grupo", async () => {
     const { deps, plans } = setupDraft();
@@ -302,7 +305,9 @@ describe("saveDraft", () => {
       expect(
         await failure(submitDraft(deps, who, created.planId, { confirmed: true })),
       ).toMatchObject({ status: 404 });
-      expect(await failure(deleteNeverPublished(deps, who, created.planId))).toMatchObject({
+      expect(
+        await failure(deleteNeverPublished({ ...deps, events: noEvents }, who, created.planId)),
+      ).toMatchObject({
         status: 404,
       });
     }
@@ -1399,7 +1404,9 @@ describe("planes publicados", () => {
 
   it("un plan publicado no se borra", async () => {
     const { deps, plan } = await published();
-    expect(await failure(deleteNeverPublished(deps, ANA, plan.id))).toMatchObject({ status: 409 });
+    expect(
+      await failure(deleteNeverPublished({ ...deps, events: noEvents }, ANA, plan.id)),
+    ).toMatchObject({ status: 409 });
   });
 });
 
@@ -1414,7 +1421,17 @@ describe("deleteNeverPublished", () => {
       height: 6,
       files: () => Promise.resolve({ image: new ArrayBuffer(8), thumb: new ArrayBuffer(4) }),
     });
-    await deleteNeverPublished(deps, ANA, created.planId);
+    const published: unknown[] = [];
+    const events = {
+      publish: (e: unknown) => {
+        published.push(e);
+        return Promise.resolve();
+      },
+    };
+    await deleteNeverPublished({ ...deps, events }, ANA, created.planId);
+    expect(published).toEqual([
+      expect.objectContaining({ type: "planes.PlanDeleted", planId: created.planId }),
+    ]);
     expect(await plans.findById(created.planId)).toBeNull();
     expect(await plans.getDraft(created.planId, 1)).toBeNull();
     expect(media.rows).toEqual([]);

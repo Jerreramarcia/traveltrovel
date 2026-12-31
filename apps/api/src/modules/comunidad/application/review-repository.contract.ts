@@ -281,6 +281,89 @@ export function describeReviewRepositoryContract(name: string, make: () => Promi
       expect(await r.listPrompted(tripId, nextId())).toEqual([]);
     });
 
+    it("deleteAny removes a review whatever its status, with its media, and returns it", async () => {
+      const r = await repo();
+      const hidden = review({ status: "hidden" });
+      const visible = review();
+      await r.insert(hidden);
+      await r.insert(visible);
+      const photo = media({ reviewId: hidden.id });
+      await r.insertMedia([photo]);
+      expect(await r.deleteAny(hidden.id)).toEqual(hidden);
+      expect(await r.findById(hidden.id)).toBeNull();
+      expect(await r.findMedia(photo.id)).toBeNull();
+      expect(await r.deleteAny(visible.id)).toEqual(visible);
+      expect(await r.deleteAny(visible.id)).toBeNull();
+    });
+
+    it("lists every review of a person, hidden too, newest first", async () => {
+      const r = await repo();
+      const ana = nextId();
+      const old = review({ authorProfileId: ana, createdAt: at(1) });
+      const hidden = review({ authorProfileId: ana, status: "hidden", createdAt: at(5) });
+      await r.insert(old);
+      await r.insert(hidden);
+      await r.insert(review());
+      expect(await r.listByAuthor(ana)).toEqual([hidden, old]);
+      expect(await r.listByAuthor(nextId())).toEqual([]);
+    });
+
+    it("deletePlan removes the plan's reviews with their media and its prompts, and returns their ids", async () => {
+      const r = await repo();
+      const planId = nextId();
+      const one = review({ planId });
+      const two = review({ planId, status: "hidden" });
+      const other = review();
+      for (const x of [one, two, other]) await r.insert(x);
+      const photo = media({ reviewId: one.id });
+      const kept = media({ reviewId: other.id });
+      await r.insertMedia([photo, kept]);
+      const tripId = nextId();
+      await r.claimReviewPrompt({ tripId, planId, profileId: nextId(), sentAt: at(1) });
+      await r.claimReviewPrompt({
+        tripId,
+        planId: other.planId,
+        profileId: nextId(),
+        sentAt: at(1),
+      });
+      expect((await r.deletePlan(planId)).sort()).toEqual([one.id, two.id].sort());
+      expect(await r.findById(one.id)).toBeNull();
+      expect(await r.findById(two.id)).toBeNull();
+      expect(await r.findMedia(photo.id)).toBeNull();
+      expect(await r.listPrompted(tripId, planId)).toEqual([]);
+      expect(await r.findById(other.id)).toEqual(other);
+      expect(await r.findMedia(kept.id)).toEqual(kept);
+      expect(await r.listPrompted(tripId, other.planId)).toHaveLength(1);
+      expect(await r.deletePlan(planId)).toEqual([]);
+    });
+
+    it("forgetProfile deletes its creations, prompts, pending uploads and hidden creators both ways", async () => {
+      const r = await repo();
+      const ana = nextId();
+      const zoe = nextId();
+      const leo = nextId();
+      const planId = nextId();
+      await r.logCreation(ana, planId, at(1));
+      await r.logCreation(zoe, planId, at(1));
+      const tripId = nextId();
+      await r.claimReviewPrompt({ tripId, planId, profileId: ana, sentAt: at(1) });
+      await r.claimReviewPrompt({ tripId, planId, profileId: zoe, sentAt: at(1) });
+      const pending = media({ uploaderProfileId: ana });
+      const others = media({ uploaderProfileId: zoe });
+      await r.insertMedia([pending, others]);
+      await r.hideCreator(ana, zoe, at(1));
+      await r.hideCreator(zoe, ana, at(1));
+      await r.hideCreator(zoe, leo, at(2));
+      await r.forgetProfile(ana);
+      expect(await r.hasCreated(ana, planId)).toBe(false);
+      expect(await r.hasCreated(zoe, planId)).toBe(true);
+      expect(await r.listPrompted(tripId, planId)).toEqual([zoe]);
+      expect(await r.findMedia(pending.id)).toBeNull();
+      expect(await r.findMedia(others.id)).toEqual(others);
+      expect(await r.listHiddenCreators(ana)).toEqual([]);
+      expect(await r.listHiddenCreators(zoe)).toEqual([{ profileId: leo, createdAt: at(2) }]);
+    });
+
     it("withTransaction commits when fn ends and undoes everything when it throws", async () => {
       const r = await repo();
       const kept = review();

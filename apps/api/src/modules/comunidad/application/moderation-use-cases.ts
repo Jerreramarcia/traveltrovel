@@ -97,20 +97,21 @@ async function itemOf(
 
 /**
  * Oculta una reseña: estado `hidden` por el camino de escritura completa del repositorio, con el
- * plan reservado, y la nota recalculada en la misma transacción (su hora ordena las notas).
+ * plan reservado, y la nota recalculada en la misma transacción (su hora ordena las notas). `null`
+ * si ya no está visible (su autora la borró, o ya está oculta): no queda nada que ocultar.
  */
 async function hideReview(
   deps: ModerationUseCaseDeps,
   reviewId: string,
 ): Promise<{ moderated: ModeratedTarget; planId: string; rating: TimedRating } | null> {
   const found = await deps.reviews.findById(reviewId);
-  if (!found) return null;
+  if (found?.status !== "visible") return null;
   // Lo de `planes` se pide antes de la transacción (`createDb` va con `max: 1`).
   const title = (await deps.plans.of(found.planId))?.title ?? "";
   return deps.reviews.withTransaction(async (tx) => {
     await tx.lockPlan(found.planId);
     const review = await tx.findById(reviewId);
-    if (!review) return null;
+    if (review?.status !== "visible") return null;
     await tx.update({ ...review, status: "hidden" });
     return {
       moderated: { authorProfileId: review.authorProfileId, title },
@@ -120,12 +121,20 @@ async function hideReview(
   });
 }
 
-/** Hace la acción de «Ocultar» en el módulo dueño de la cosa. `null`: ya no existe. */
+/**
+ * Hace la acción de «Ocultar» en el módulo dueño de la cosa y devuelve a quién avisar. Una reseña
+ * que ya no está visible no se toca y no se avisa a nadie (`null`). Un plan, una foto o una lista que
+ * ya no existen: 404.
+ */
 async function hide(
   deps: ModerationUseCaseDeps,
   target: { targetType: ReportTargetType; targetId: string; planId: string | null },
   reason: CommunityRule,
 ): Promise<ModeratedTarget | null> {
+  const found = (moderated: ModeratedTarget | null) => {
+    if (!moderated) throw notFound();
+    return moderated;
+  };
   switch (target.targetType) {
     case "review": {
       const hidden = await hideReview(deps, target.targetId);
@@ -134,14 +143,34 @@ async function hide(
       return hidden.moderated;
     }
     case "plan":
-      return deps.targets.hidePlan(target.targetId, reason);
+      return found(await deps.targets.hidePlan(target.targetId, reason));
     case "plan_media":
-      return target.planId === null
-        ? null
-        : deps.targets.hidePlanMedia(target.planId, target.targetId, reason);
+      return found(
+        target.planId === null
+          ? null
+          : await deps.targets.hidePlanMedia(target.planId, target.targetId, reason),
+      );
     case "list":
-      return deps.targets.hideList(target.targetId);
+      return found(await deps.targets.hideList(target.targetId));
   }
+}
+
+/** Hace la acción de la decisión y devuelve a quién avisar de lo retirado (`null`: a nadie). */
+async function act(
+  deps: ModerationUseCaseDeps,
+  target: { targetType: ReportTargetType; targetId: string; planId: string | null },
+  input: { action: ModerationAction; reason?: string | undefined },
+): Promise<ModeratedTarget | null> {
+  if (input.action === "hide") return hide(deps, target, input.reason as CommunityRule);
+  if (input.action === "revoke_badge") {
+    const plan = await deps.targets.describe({ ...target, targetType: "plan" });
+    if (!plan) throw notFound();
+    if (!(await deps.targets.revokeBadge(target.targetId))) {
+      throw new DomainError("INVALID_REQUEST", "El plan no tiene la insignia", 409);
+    }
+    return { authorProfileId: plan.authorProfileId, title: plan.title };
+  }
+  return null;
 }
 
 /**
@@ -152,6 +181,10 @@ async function hide(
  *
  * En los tres casos se avisa una vez a todas las personas que la denunciaron. Sin denuncias
  * abiertas, 404.
+ *
+ * Primero se reclaman las denuncias abiertas (se cierran con la decisión) y después se hace la
+ * acción: de dos decisiones a la vez solo sigue la que reclamó, y la otra recibe un 404. Si la acción
+ * falla, las denuncias se vuelven a abrir y el error sigue.
  */
 export async function moderate(
   deps: ModerationUseCaseDeps,
@@ -163,33 +196,26 @@ export async function moderate(
   const { targetType, targetId } = parseTargetKey(targetKey);
   checkModeration(input.action, input.reason, targetType);
   const ref = { targetType, targetId };
-  const open = await deps.reports.listOpenFor([ref]);
-  const first = open[0];
-  if (!first) throw notFound();
-  const target = { ...ref, planId: first.planId };
-
-  let moderated: ModeratedTarget | null = null;
-  if (input.action === "hide") {
-    moderated = await hide(deps, target, input.reason as CommunityRule);
-    if (!moderated) throw notFound();
-  } else if (input.action === "revoke_badge") {
-    const plan = await deps.targets.describe({ ...target, targetType: "plan" });
-    if (!plan) throw notFound();
-    if (!(await deps.targets.revokeBadge(targetId))) {
-      throw new DomainError("INVALID_REQUEST", "El plan no tiene la insignia", 409);
-    }
-    moderated = { authorProfileId: plan.authorProfileId, title: plan.title };
-  }
-
-  const reporters = await deps.reports.close(ref, {
+  const claimed = await deps.reports.close(ref, {
     status: input.action === "dismiss" ? "dismissed" : "actioned",
     decidedBy: profileId,
     action: input.action,
     decisionReason: input.reason ?? null,
     decidedAt: deps.now(),
   });
-  // Otra revisora lo decidió a la vez: sus avisos ya salieron.
-  if (reporters.length === 0) return;
+  // Nada abierto: ya decidido (también por otra revisora a la vez) o nunca denunciado.
+  if (claimed.length === 0) throw notFound();
+  // Todas las de una cosa llevan el mismo plan.
+  const target = { ...ref, planId: claimed.find((c) => c.planId !== null)?.planId ?? null };
+
+  let moderated: ModeratedTarget | null;
+  try {
+    moderated = await act(deps, target, input);
+  } catch (error) {
+    await deps.reports.reopen(claimed.map((c) => c.id));
+    throw error;
+  }
+
   if (moderated?.authorProfileId) {
     const event: ContentModerated = {
       type: "comunidad.ContentModerated",
@@ -206,7 +232,7 @@ export async function moderate(
   const resolved: ReportResolved = {
     type: "comunidad.ReportResolved",
     occurredAt: deps.now(),
-    reporterProfileIds: reporters,
+    reporterProfileIds: claimed.map((c) => c.reporterProfileId),
   };
   await deps.events.publish(resolved);
 }

@@ -52,8 +52,8 @@ export function describeReportRepositoryContract(name: string, make: () => Promi
       const r = await repo();
       const one = report({ text: "Copiado de una web" });
       expect(await r.insert(one)).toBe(true);
-      expect(await r.findByReporter(one.reporterProfileId, "plan", one.targetId)).toEqual(one);
-      expect(await r.findByReporter(nextId(), "plan", one.targetId)).toBeNull();
+      expect(await r.findOpenByReporter(one.reporterProfileId, "plan", one.targetId)).toEqual(one);
+      expect(await r.findOpenByReporter(nextId(), "plan", one.targetId)).toBeNull();
       expect(
         await r.insert(
           report({ reporterProfileId: one.reporterProfileId, targetId: one.targetId }),
@@ -71,6 +71,106 @@ export function describeReportRepositoryContract(name: string, make: () => Promi
           report({ reporterProfileId: reporter, targetId, targetType: "review", planId: null }),
         ),
       ).toBe(true);
+    });
+
+    it("once decided, the same person can report the same thing again (one open at a time)", async () => {
+      const r = await repo();
+      const one = report();
+      await r.insert(one);
+      const decision = {
+        status: "actioned" as const,
+        decidedBy: nextId(),
+        action: "hide" as const,
+        decisionReason: "photos",
+        decidedAt: at(9),
+      };
+      await r.close({ targetType: "plan", targetId: one.targetId }, decision);
+      expect(await r.findOpenByReporter(one.reporterProfileId, "plan", one.targetId)).toBeNull();
+      const again = report({
+        reporterProfileId: one.reporterProfileId,
+        targetId: one.targetId,
+        createdAt: at(20),
+      });
+      expect(await r.insert(again)).toBe(true);
+      expect(await r.findOpenByReporter(one.reporterProfileId, "plan", one.targetId)).toEqual(
+        again,
+      );
+      expect(
+        await r.insert(
+          report({ reporterProfileId: one.reporterProfileId, targetId: one.targetId }),
+        ),
+      ).toBe(false);
+    });
+
+    it("reopen undoes a close: open again, without the decision", async () => {
+      const r = await repo();
+      const target = nextId();
+      const one = report({ targetId: target, planId: target });
+      const two = report({ targetId: target, planId: target, createdAt: at(3) });
+      await r.insert(one);
+      await r.insert(two);
+      const claimed = await r.close(
+        { targetType: "plan", targetId: target },
+        {
+          status: "dismissed",
+          decidedBy: nextId(),
+          action: "dismiss",
+          decisionReason: null,
+          decidedAt: at(9),
+        },
+      );
+      expect(claimed.map((c) => c.id).sort()).toEqual([one.id, two.id].sort());
+      // Mientras tanto, quien hizo la primera la vuelve a denunciar: queda la nueva, abierta.
+      const again = report({
+        reporterProfileId: one.reporterProfileId,
+        targetId: target,
+        planId: target,
+        createdAt: at(10),
+      });
+      expect(await r.insert(again)).toBe(true);
+      await r.reopen(claimed.map((c) => c.id));
+      expect(await r.listOpenFor([{ targetType: "plan", targetId: target }])).toEqual([two, again]);
+      expect(await r.listByReporter(one.reporterProfileId)).toEqual([again]);
+    });
+
+    it("lists a person's reports, decided too, and forgets them with their stop notices", async () => {
+      const r = await repo();
+      const ana = nextId();
+      const old = report({ reporterProfileId: ana, createdAt: at(1) });
+      const recent = report({ reporterProfileId: ana, createdAt: at(5) });
+      const theirs = report();
+      for (const x of [old, recent, theirs]) await r.insert(x);
+      await r.close(
+        { targetType: "plan", targetId: old.targetId },
+        {
+          status: "actioned",
+          decidedBy: nextId(),
+          action: "hide",
+          decisionReason: "own",
+          decidedAt: at(2),
+        },
+      );
+      expect((await r.listByReporter(ana)).map((x) => [x.id, x.status])).toEqual([
+        [recent.id, "open"],
+        [old.id, "actioned"],
+      ]);
+      const notice = (profileId: string): StopNotice => ({
+        id: nextId(),
+        planId: nextId(),
+        stopId: nextId(),
+        profileId,
+        kind: "closed",
+        text: null,
+        createdAt: at(1),
+      });
+      const other = nextId();
+      await r.insertStopNotice(notice(ana));
+      await r.insertStopNotice(notice(other));
+      await r.forgetProfile(ana);
+      expect(await r.listByReporter(ana)).toEqual([]);
+      expect(await r.countStopNoticesSince(ana, at(0))).toBe(0);
+      expect(await r.listByReporter(theirs.reporterProfileId)).toEqual([theirs]);
+      expect(await r.countStopNoticesSince(other, at(0))).toBe(1);
     });
 
     it("counts a person's reports since a time", async () => {
@@ -160,17 +260,20 @@ export function describeReportRepositoryContract(name: string, make: () => Promi
         r.close({ targetType: "plan", targetId: target }, decision),
         r.close({ targetType: "plan", targetId: target }, decision),
       ]);
-      expect([...first, ...second].sort()).toEqual(
+      expect([...first, ...second].map((c) => c.reporterProfileId).sort()).toEqual(
         [one.reporterProfileId, two.reporterProfileId].sort(),
       );
-      expect(await r.findByReporter(one.reporterProfileId, "plan", target)).toEqual({
-        ...one,
-        status: "actioned",
-        decidedBy: reviewer,
-        action: "hide",
-        decisionReason: "photos",
-        decidedAt: at(9),
-      });
+      expect([...first, ...second].map((c) => c.id).sort()).toEqual([one.id, two.id].sort());
+      expect(await r.listByReporter(one.reporterProfileId)).toEqual([
+        {
+          ...one,
+          status: "actioned",
+          decidedBy: reviewer,
+          action: "hide",
+          decisionReason: "photos",
+          decidedAt: at(9),
+        },
+      ]);
       expect(await r.listOpenFor([{ targetType: "plan", targetId: target }])).toEqual([]);
       expect(await r.listOpenFor([{ targetType: "plan", targetId: other.targetId }])).toHaveLength(
         1,

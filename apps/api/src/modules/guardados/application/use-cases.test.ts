@@ -426,4 +426,28 @@ describe("listas retiradas por moderación (fase 6b)", () => {
     expect(await hideList(deps, "50000000-0000-4000-8000-0000000000ff")).toBeNull();
     expect(await listFacts(deps, "50000000-0000-4000-8000-0000000000ff")).toBeNull();
   });
+
+  it("un guardado de su dueña que llega después de la retirada no la vuelve a hacer pública: 409", async () => {
+    const { deps, repo } = setupGuardados();
+    const list = await createList(deps, ANA, { name: "Portugal", ...PUBLIC });
+    // La dueña ya la leyó pública; la moderación la retira justo antes de que se escriba el cambio.
+    const findList = repo.findList.bind(repo);
+    let raced = false;
+    repo.findList = async (id) => {
+      const found = await findList(id);
+      if (!raced) {
+        raced = true;
+        await hideList(deps, list.id);
+      }
+      return found;
+    };
+    expect(await code(updateList(deps, ANA, list.id, { name: "Lisboa", ...PUBLIC }))).toBe(
+      "INVALID_REQUEST:409",
+    );
+    repo.findList = findList;
+    expect(await getList(deps, ANA, list.id)).toMatchObject({
+      name: "Portugal",
+      visibility: "private",
+    });
+  });
 });

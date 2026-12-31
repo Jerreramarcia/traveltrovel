@@ -41,6 +41,24 @@ export interface ReviewRepository {
   /** Borra la reseña, con las filas de sus fotos, solo si sigue visible. `false` si no. */
   deleteVisible(id: string): Promise<boolean>;
   /**
+   * Borra la reseña esté como esté (visible u oculta), con las filas de sus fotos: es para el borrado
+   * de la cuenta de su autora. Devuelve la reseña borrada, o `null` si ya no estaba.
+   */
+  deleteAny(id: string): Promise<Review | null>;
+  /** Todas las reseñas de esa persona (también las ocultas), la más reciente primero. */
+  listByAuthor(authorProfileId: string): Promise<Review[]>;
+  /**
+   * Borra las reseñas de un plan borrado (con las filas de sus fotos) y sus «¿Qué tal fue?».
+   * Devuelve los ids de las reseñas borradas, para borrar sus ficheros.
+   */
+  deletePlan(planId: string): Promise<string[]>;
+  /**
+   * Olvida una cuenta borrada: su registro de reseñas creadas, sus «¿Qué tal fue?», sus fotos
+   * subidas sin usar (las filas; los ficheros los borra quien llama) y los creadores ocultos en los
+   * dos sentidos (a quién ocultó y quién la ocultó).
+   */
+  forgetProfile(profileId: string): Promise<void>;
+  /**
    * Su autor borra una oculta: se vacía (texto y etiquetas) y queda la fila con la marca. Solo si
    * sigue oculta: una visible nunca queda vacía.
    */

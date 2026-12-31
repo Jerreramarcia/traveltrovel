@@ -28,7 +28,11 @@ export type {
   TripPlan,
   TripRole as MediosTripRole,
 } from "./application/trip-members.js";
-export { createMediosCleanup, type MediosCleanup } from "./application/cleanup.js";
+export {
+  createMediosCleanup,
+  createUploadedMedia,
+  type MediosCleanup,
+} from "./application/cleanup.js";
 export {
   MEDIOS_RATE_POLICIES,
   registerMediosRoutes,

@@ -82,9 +82,11 @@ const viewOf = (r: Report): ReportView => ({
 });
 
 /**
- * Denuncia una cosa que se ve públicamente (plan, foto o vídeo de un plan, reseña o lista). Una por
- * persona y cosa: repetirla devuelve la que ya hay (`created: false`), también si llegan dos a la
- * vez (lo garantiza el índice único). Nada se oculta solo.
+ * Denuncia una cosa que se ve públicamente (plan, foto o vídeo de un plan, reseña o lista). Una
+ * abierta por persona y cosa: repetirla mientras sigue abierta devuelve la que ya hay
+ * (`created: false`), también si llegan dos a la vez (lo garantiza el índice único parcial). Una vez
+ * decidida, se puede volver a denunciar: la cosa puede haber vuelto tras una retirada. Nada se oculta
+ * solo.
  */
 export async function createReport(
   deps: Pick<ModerationUseCaseDeps, "reports" | "reviews" | "plans" | "targets" | "newId" | "now">,
@@ -93,7 +95,7 @@ export async function createReport(
 ): Promise<{ report: ReportView; created: boolean }> {
   const clean = normalizeReport(input);
   const existing = async () =>
-    deps.reports.findByReporter(profileId, clean.targetType, clean.targetId);
+    deps.reports.findOpenByReporter(profileId, clean.targetType, clean.targetId);
   const before = await existing();
   if (before) return { report: viewOf(before), created: false };
   const target = await resolveTarget(deps, clean);

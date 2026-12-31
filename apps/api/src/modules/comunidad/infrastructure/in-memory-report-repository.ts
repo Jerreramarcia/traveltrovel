@@ -1,4 +1,5 @@
 import type {
+  ClaimedReport,
   OpenGroup,
   ReportDecision,
   ReportRepository,
@@ -31,24 +32,39 @@ export class InMemoryReportRepository implements ReportRepository {
   private reports: Report[] = [];
   private notices: StopNotice[] = [];
 
-  insert(report: Report): Promise<boolean> {
-    const taken = this.reports.some(
-      (r) => r.reporterProfileId === report.reporterProfileId && sameTarget(r, report),
+  /** Como el índice único parcial: una abierta por persona y cosa. */
+  private openOf(reporterProfileId: string, target: ReportTargetRef): Report | undefined {
+    return this.reports.find(
+      (r) =>
+        r.status === "open" && r.reporterProfileId === reporterProfileId && sameTarget(r, target),
     );
-    if (taken) return Promise.resolve(false);
+  }
+
+  insert(report: Report): Promise<boolean> {
+    if (report.status === "open" && this.openOf(report.reporterProfileId, report)) {
+      return Promise.resolve(false);
+    }
     this.reports.push(structuredClone(report));
     return Promise.resolve(true);
   }
 
-  findByReporter(
+  findOpenByReporter(
     reporterProfileId: string,
     targetType: ReportTargetType,
     targetId: string,
   ): Promise<Report | null> {
-    const found = this.reports.find(
-      (r) => r.reporterProfileId === reporterProfileId && sameTarget(r, { targetType, targetId }),
-    );
+    const found = this.openOf(reporterProfileId, { targetType, targetId });
     return Promise.resolve(found ? structuredClone(found) : null);
+  }
+
+  listByReporter(reporterProfileId: string): Promise<Report[]> {
+    return Promise.resolve(
+      this.reports
+        .map((r, order) => ({ r, order }))
+        .filter(({ r }) => r.reporterProfileId === reporterProfileId)
+        .sort((a, b) => b.r.createdAt.getTime() - a.r.createdAt.getTime() || b.order - a.order)
+        .map(({ r }) => structuredClone(r)),
+    );
   }
 
   countSince(reporterProfileId: string, since: Date): Promise<number> {
@@ -113,14 +129,36 @@ export class InMemoryReportRepository implements ReportRepository {
     );
   }
 
-  close(target: ReportTargetRef, decision: ReportDecision): Promise<string[]> {
-    const reporters: string[] = [];
+  close(target: ReportTargetRef, decision: ReportDecision): Promise<ClaimedReport[]> {
+    const claimed: ClaimedReport[] = [];
     this.reports = this.reports.map((r) => {
       if (r.status !== "open" || !sameTarget(r, target)) return r;
-      reporters.push(r.reporterProfileId);
+      claimed.push({ id: r.id, reporterProfileId: r.reporterProfileId, planId: r.planId });
       return { ...r, ...decision };
     });
-    return Promise.resolve(reporters);
+    return Promise.resolve(claimed);
+  }
+
+  reopen(ids: string[]): Promise<void> {
+    const wanted = new Set(ids);
+    const stale = new Set<string>();
+    this.reports = this.reports.map((r) => {
+      if (!wanted.has(r.id) || r.status === "open") return r;
+      if (this.openOf(r.reporterProfileId, r)) {
+        stale.add(r.id);
+        return r;
+      }
+      return {
+        ...r,
+        status: "open",
+        decidedBy: null,
+        action: null,
+        decisionReason: null,
+        decidedAt: null,
+      };
+    });
+    this.reports = this.reports.filter((r) => !stale.has(r.id));
+    return Promise.resolve();
   }
 
   insertStopNotice(notice: StopNotice): Promise<void> {
@@ -132,5 +170,11 @@ export class InMemoryReportRepository implements ReportRepository {
     return Promise.resolve(
       this.notices.filter((n) => n.profileId === profileId && n.createdAt >= since).length,
     );
+  }
+
+  forgetProfile(profileId: string): Promise<void> {
+    this.reports = this.reports.filter((r) => r.reporterProfileId !== profileId);
+    this.notices = this.notices.filter((n) => n.profileId !== profileId);
+    return Promise.resolve();
   }
 }

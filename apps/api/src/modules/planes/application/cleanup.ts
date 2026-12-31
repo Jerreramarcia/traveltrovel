@@ -3,8 +3,10 @@ import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
 import type { DomainEvent } from "@app/shared";
 import type { AccountDeleted } from "../../identidad/index.js";
+import type { MediaRemovedAccountDeleted, PlanDeleted } from "../domain/events.js";
+import { removeMediaBySource, type ModerationDeps } from "./moderation.js";
 import type { PlanRepository } from "./plan-repository.js";
-import type { PlanMediaWriter } from "./ports.js";
+import type { PlanMediaWriter, UploadedMedia } from "./ports.js";
 import type { SearchIndex } from "./search-index.js";
 
 /** Lo que `planes` necesita de `viajes.TripDeleted` (`planes` no importa `viajes`). */
@@ -29,7 +31,9 @@ export type PlanesAccountDeps = {
  * personas copiaron a sus viajes se quedan: son suyas y solo guardan de dónde salieron.
  */
 export async function deleteAccountPlans(
-  deps: Pick<PlanesAccountDeps, "plans" | "search" | "media" | "tripAuthors" | "errorReporter">,
+  deps: Pick<PlanesAccountDeps, "plans" | "search" | "media" | "tripAuthors" | "errorReporter"> & {
+    events: Pick<EventBus, "publish">;
+  },
   profileId: string,
 ): Promise<void> {
   const mine = await deps.plans.listByAuthor(profileId);
@@ -42,12 +46,70 @@ export async function deleteAccountPlans(
       await deps.search.remove(plan.id);
       await deps.plans.deletePlan(plan.id);
       await deps.media.deletePlan(plan.id);
+      // `comunidad` borra sus reseñas, con sus fotos, y sus «¿Qué tal fue?».
+      const deleted: PlanDeleted = {
+        type: "planes.PlanDeleted",
+        occurredAt: new Date(),
+        planId: plan.id,
+      };
+      await deps.events.publish(deleted);
     } catch (error) {
       deps.errorReporter.capture(error);
     }
   }
   await deps.plans.deleteReviewer(profileId);
   await deps.plans.deleteUseRequests(profileId);
+}
+
+export type AccountMediaDeps = ModerationDeps & {
+  uploaded: UploadedMedia;
+  events: Pick<EventBus, "publish">;
+};
+
+/**
+ * Quita de todos los planes (también de sus versiones aprobadas, filas y ficheros) las copias de las
+ * fotos y los vídeos que subió la cuenta, y avisa al autor de cada plan de otra persona con cuántas
+ * fueron. El plan sigue publicado y no vuelve a revisión. En los planes de la propia cuenta no se
+ * avisa: se borran después con ella.
+ */
+export async function removeAccountMedia(deps: AccountMediaDeps, profileId: string): Promise<void> {
+  const ids = await deps.uploaded.idsOf(profileId);
+  for (const touched of await removeMediaBySource(deps, ids)) {
+    if (touched.removed === 0) continue;
+    if (touched.authorProfileId === null || touched.authorProfileId === profileId) continue;
+    const event: MediaRemovedAccountDeleted = {
+      type: "planes.MediaRemovedAccountDeleted",
+      occurredAt: deps.now(),
+      planId: touched.planId,
+      planTitle: touched.title,
+      authorProfileId: touched.authorProfileId,
+      removed: touched.removed,
+    };
+    await deps.events.publish(event);
+  }
+}
+
+/**
+ * Engancha `removeAccountMedia` al borrado de cuenta. Tiene que suscribirse antes que `medios` (que
+ * olvida quién subió cada foto) y que `grupo` (que borra los viajes que se quedan sin nadie, con sus
+ * fotos): el bus es síncrono y llama en orden de suscripción. Lo fija `app.ts`.
+ */
+export function registerPlanesAccountMedia(
+  deps: AccountMediaDeps & { events: EventBus; logger: Pick<Logger, "error"> },
+): void {
+  deps.events.subscribe<AccountDeleted>("identidad.AccountDeleted", async (event) => {
+    try {
+      await removeAccountMedia(deps, event.profileId);
+    } catch (error) {
+      // El bus es síncrono y un error convertiría en un 500 un borrado ya confirmado.
+      deps.logger.error(
+        "planes: identidad.AccountDeleted (fotos en planes de otros) handler failed",
+        {
+          name: error instanceof Error ? error.name : typeof error,
+        },
+      );
+    }
+  });
 }
 
 /** Mis planes con su última versión (los datos que la persona escribió; nunca ficheros ni índices). */

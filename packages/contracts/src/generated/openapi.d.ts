@@ -10107,6 +10107,17 @@ export interface components {
                     [key: string]: unknown;
                 }[];
             };
+            comunidad?: {
+                reviews: {
+                    [key: string]: unknown;
+                }[];
+                reports: {
+                    [key: string]: unknown;
+                }[];
+                hiddenCreators: {
+                    [key: string]: unknown;
+                }[];
+            };
         };
         DeleteAccountRequest: {
             /** @enum {string} */

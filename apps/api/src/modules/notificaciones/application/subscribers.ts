@@ -20,7 +20,13 @@ import type {
 } from "../../comunidad/index.js";
 import type { ExpenseAdded, PaymentReminded } from "../../gastos/index.js";
 import type { AccountDeleted } from "../../identidad/index.js";
-import type { BadgeDenied, BadgeGranted, PlanApproved, PlanRejected } from "../../planes/index.js";
+import type {
+  BadgeDenied,
+  BadgeGranted,
+  MediaRemovedAccountDeleted,
+  PlanApproved,
+  PlanRejected,
+} from "../../planes/index.js";
 import type { TripDeleted, TripPlanChanged } from "../../viajes/index.js";
 import {
   PLAN_CHANGED_WINDOW_MINUTES,
@@ -283,6 +289,14 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
       ...ofPlan(e, e.planTitle),
       tripId: e.tripId,
       type: "review_prompt",
+    }),
+  );
+  // «Se han quitado N fotos de <plan> porque su autora borró su cuenta» (spec §2.7.2).
+  safely<MediaRemovedAccountDeleted>("planes.MediaRemovedAccountDeleted", (e) =>
+    notify([e.authorProfileId], {
+      ...ofPlan(e, e.planTitle),
+      type: "media_removed_account_deleted",
+      detail: detailOf({ count: e.removed }),
     }),
   );
   safely<AccountDeleted>("identidad.AccountDeleted", async (e) => {

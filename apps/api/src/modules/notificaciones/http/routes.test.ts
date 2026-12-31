@@ -19,7 +19,13 @@ import type {
   StopNoticeCreated,
 } from "../../comunidad/index.js";
 import type { AccountDeleted } from "../../identidad/index.js";
-import type { BadgeDenied, BadgeGranted, PlanApproved, PlanRejected } from "../../planes/index.js";
+import type {
+  BadgeDenied,
+  BadgeGranted,
+  MediaRemovedAccountDeleted,
+  PlanApproved,
+  PlanRejected,
+} from "../../planes/index.js";
 import { InMemorySettingsRepository } from "../../sistema/index.js";
 import type { Notification } from "../domain/notification.js";
 
@@ -731,6 +737,32 @@ describe("notificaciones: avisos de planes y comunidad", () => {
       },
     ]);
     expect(await seen(ctx, ctx.ana)).toEqual([]);
+  });
+
+  it("photos removed from a plan because their author deleted her account tell the plan creator how many", async () => {
+    const ctx = await setup();
+    const event: MediaRemovedAccountDeleted = {
+      type: "planes.MediaRemovedAccountDeleted",
+      occurredAt: at(ctx),
+      planId: PLAN,
+      planTitle: TITLE,
+      authorProfileId: ctx.ana.profileId,
+      removed: 3,
+    };
+    await ctx.events.publish(event);
+    expect(await seen(ctx, ctx.ana)).toEqual([
+      {
+        type: "media_removed_account_deleted",
+        tripId: null,
+        planId: PLAN,
+        tripName: TITLE,
+        actorName: null,
+        role: null,
+        detail: { ...none, count: 3 },
+        read: false,
+      },
+    ]);
+    expect(await seen(ctx, ctx.tom)).toEqual([]);
   });
 });
 

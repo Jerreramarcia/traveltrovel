@@ -13,10 +13,12 @@ import {
   LIST,
   MEDIA,
   PLAN,
+  REVIEWER,
   TOM,
   TRIP,
   setupModeracion,
 } from "../testing/setup.js";
+import { moderate } from "./moderation-use-cases.js";
 import { REPORTS_PER_DAY, createReport } from "./report-use-cases.js";
 import { createReview } from "./review-use-cases.js";
 
@@ -73,6 +75,19 @@ describe("denuncias", () => {
     const again = await createReport(deps, LEO, { ...input, reason: "spam" });
     expect(again).toEqual({ created: false, report: first.report });
     expect(await reports.listOpenFor([{ targetType: "plan", targetId: PLAN }])).toHaveLength(1);
+  });
+
+  it("once decided, reporting the same thing again opens a new one (it came back after a removal)", async () => {
+    const { deps, reports } = setupModeracion();
+    const input = { targetType: "plan", targetId: PLAN, reason: "false_info" } as const;
+    const first = await createReport(deps, LEO, input);
+    await moderate(deps, REVIEWER, `plan:${PLAN}`, { action: "dismiss" });
+    const again = await createReport(deps, LEO, input);
+    expect(again.created).toBe(true);
+    expect(again.report.id).not.toBe(first.report.id);
+    expect(await reports.listOpenFor([{ targetType: "plan", targetId: PLAN }])).toHaveLength(1);
+    // Con esa abierta, repetirla devuelve la abierta.
+    expect(await createReport(deps, LEO, input)).toEqual({ created: false, report: again.report });
   });
 
   it("two identical reports at once leave one row", async () => {

@@ -46,6 +46,7 @@ import {
 } from "./modules/cartera/index.js";
 import {
   createMediosCleanup,
+  createUploadedMedia,
   createPlanMediaStore,
   createReviewMediaStore,
   createTripMediaSource,
@@ -65,6 +66,7 @@ import {
   planHasMedia,
   planStopName,
   plansUsedInTrip,
+  registerPlanesAccountMedia,
   registerPlanesRoutes,
   removePlan,
   removePlanMedia,
@@ -278,6 +280,56 @@ export function createApi(deps: AppDeps): { app: OpenAPIHono; jobs: Jobs } {
     memories: deps.memoryRepository,
     storage,
   });
+  // `cartera` pregunta por las personas por este puerto; nunca importa `grupo` ni `viajes`.
+  const tripMembers: TripMembers = {
+    roleOf: (tripId, profileId) => membership.roleOf(tripId, profileId),
+    namesOf: async (tripId) => {
+      const names = new Map<string, string>();
+      for (const p of await membership.participantsOf(tripId)) {
+        if (p.profileId !== null) names.set(p.profileId, p.displayName);
+      }
+      return names;
+    },
+  };
+  // `medios` pregunta por las personas y el plan por este puerto; nunca importa `grupo` ni `viajes`.
+  const photoTripMembers: PhotoTripMembers = {
+    roleOf: (tripId, profileId) => tripMembers.roleOf(tripId, profileId),
+    namesOf: (tripId) => tripMembers.namesOf(tripId),
+    planOf: async (tripId) => {
+      const trip = await deps.tripRepository.findById(tripId);
+      if (!trip) return null;
+      const stops = await deps.tripRepository.getStops(tripId);
+      return { startDate: trip.startDate, endDate: trip.endDate, stopIds: stops.map((s) => s.id) };
+    },
+  };
+  // `planes` lee los ficheros de los planes y los nombres de los autores por puertos; nunca importa
+  // `medios` ni `perfil`. La lectura pública no pasa por el middleware de `/v1/viajes/*`.
+  const planMediaDeps = {
+    repo: deps.photoRepository,
+    videos: deps.videoRepository,
+    memories: deps.memoryRepository,
+    planMedia: deps.planMediaRepository,
+    members: photoTripMembers,
+    storage,
+    errorReporter: deps.errorReporter,
+    newId,
+    now,
+  };
+  const planMediaStore = createPlanMediaStore(planMediaDeps);
+  // Borrar una cuenta quita sus fotos y vídeos de los planes de otras personas (spec §2.7.2). Va
+  // antes que nadie escuche `AccountDeleted`: `planes` pregunta a `medios` qué subió la cuenta antes
+  // de que `grupo` borre los viajes que se quedan sin nadie (con sus fotos) y de que `medios` olvide
+  // quién subió cada una. El bus llama en orden de suscripción.
+  registerPlanesAccountMedia({
+    plans: deps.planRepository,
+    search: deps.searchIndex,
+    media: planMediaStore,
+    uploaded: createUploadedMedia({ repo: deps.photoRepository, videos: deps.videoRepository }),
+    errorReporter: deps.errorReporter,
+    events: deps.events,
+    logger: deps.logger,
+    now,
+  });
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
     membership,
@@ -357,17 +409,6 @@ export function createApi(deps: AppDeps): { app: OpenAPIHono; jobs: Jobs } {
     newId,
     now,
   });
-  // `cartera` pregunta por las personas por este puerto; nunca importa `grupo` ni `viajes`.
-  const tripMembers: TripMembers = {
-    roleOf: (tripId, profileId) => membership.roleOf(tripId, profileId),
-    namesOf: async (tripId) => {
-      const names = new Map<string, string>();
-      for (const p of await membership.participantsOf(tripId)) {
-        if (p.profileId !== null) names.set(p.profileId, p.displayName);
-      }
-      return names;
-    },
-  };
   // Después de `viajes`: sus rutas cuelgan de su middleware de sesión y perfil.
   registerCarteraRoutes(app, {
     repo: deps.bookingRepository,
@@ -381,17 +422,6 @@ export function createApi(deps: AppDeps): { app: OpenAPIHono; jobs: Jobs } {
     newId,
     now,
   });
-  // `medios` pregunta por las personas y el plan por este puerto; nunca importa `grupo` ni `viajes`.
-  const photoTripMembers: PhotoTripMembers = {
-    roleOf: (tripId, profileId) => tripMembers.roleOf(tripId, profileId),
-    namesOf: (tripId) => tripMembers.namesOf(tripId),
-    planOf: async (tripId) => {
-      const trip = await deps.tripRepository.findById(tripId);
-      if (!trip) return null;
-      const stops = await deps.tripRepository.getStops(tripId);
-      return { startDate: trip.startDate, endDate: trip.endDate, stopIds: stops.map((s) => s.id) };
-    },
-  };
   // Después de `viajes`: sus rutas cuelgan de su middleware de sesión y perfil.
   registerMediosRoutes(app, {
     repo: deps.photoRepository,
@@ -409,20 +439,6 @@ export function createApi(deps: AppDeps): { app: OpenAPIHono; jobs: Jobs } {
     newId,
     now,
   });
-  // `planes` lee los ficheros de los planes y los nombres de los autores por puertos; nunca importa
-  // `medios` ni `perfil`. La lectura pública no pasa por el middleware de `/v1/viajes/*`.
-  const planMediaDeps = {
-    repo: deps.photoRepository,
-    videos: deps.videoRepository,
-    memories: deps.memoryRepository,
-    planMedia: deps.planMediaRepository,
-    members: photoTripMembers,
-    storage,
-    errorReporter: deps.errorReporter,
-    newId,
-    now,
-  };
-  const planMediaStore = createPlanMediaStore(planMediaDeps);
   // `planes` lee el itinerario de un viaje mío por este puerto; nunca importa `viajes` ni `grupo`.
   // Del viaje solo sale lo que el plan copia: nada de notas, reservas, gastos ni nombres del grupo.
   const tripSource: TripSource = {
@@ -796,6 +812,8 @@ export function createApi(deps: AppDeps): { app: OpenAPIHono; jobs: Jobs } {
     authors: authorNames,
     links: profileLinks,
     events: deps.events,
+    dataExport,
+    logger: deps.logger,
     rateLimiter: deps.rateLimiter,
     auth: deps.auth,
     profileDeps: {

@@ -85,15 +85,20 @@ export class InMemorySavedRepository implements SavedRepository {
     return Promise.resolve(found ? { ...found } : null);
   }
 
-  updateList(list: SavedList): Promise<void> {
-    // Como en Postgres: la marca de la moderación no la cambia quien edita.
+  updateList(list: SavedList): Promise<boolean> {
+    const current = this.lists.find((l) => l.id === list.id);
+    // Como en Postgres: una retirada por la moderación no vuelve a ser pública.
+    if (!current || (list.visibility === "public" && current.moderatedAt)) {
+      return Promise.resolve(false);
+    }
+    // La marca de la moderación no la cambia quien edita.
     this.lists = this.lists.map((l) => {
       if (l.id !== list.id) return l;
       const next: SavedList = { ...list };
       delete next.moderatedAt;
       return l.moderatedAt ? { ...next, moderatedAt: l.moderatedAt } : next;
     });
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   deleteList(listId: string): Promise<void> {

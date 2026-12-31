@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   date,
@@ -103,8 +104,9 @@ export const reviewCreations = comunidad.table(
 );
 
 /**
- * Denuncias. Una por persona y cosa: el índice único deja entrar solo una de dos peticiones a la
- * vez. `plan_id` es el plan de la cosa (`null` en una lista). Quién denunció solo se usa para
+ * Denuncias. Una abierta por persona y cosa: el índice único (parcial, solo las abiertas) deja
+ * entrar solo una de dos peticiones a la vez, y algo que vuelve tras una retirada se puede denunciar
+ * otra vez. `plan_id` es el plan de la cosa (`null` en una lista). Quién denunció solo se usa para
  * agrupar y para el aviso «Hemos revisado tu denuncia»: ninguna respuesta lo lleva.
  */
 export const reports = comunidad.table(
@@ -128,7 +130,9 @@ export const reports = comunidad.table(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("reports_reporter_target_uq").on(t.reporterProfileId, t.targetType, t.targetId),
+    uniqueIndex("reports_open_reporter_target_uq")
+      .on(t.reporterProfileId, t.targetType, t.targetId)
+      .where(sql`${t.status} = 'open'`),
     index("reports_status_target_idx").on(t.status, t.targetType, t.targetId),
     index("reports_reporter_created_idx").on(t.reporterProfileId, t.createdAt),
   ],
@@ -168,5 +172,7 @@ export const reviewPrompts = comunidad.table(
   (t) => [
     primaryKey({ columns: [t.tripId, t.planId, t.profileId] }),
     index("review_prompts_profile_idx").on(t.profileId),
+    // Para borrarlos con su plan.
+    index("review_prompts_plan_idx").on(t.planId),
   ],
 );

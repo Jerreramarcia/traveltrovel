@@ -25,6 +25,14 @@ export interface HiddenCreators {
   of(profileId: string): Promise<string[]>;
 }
 
+/**
+ * Puerto de `medios`: los ids de las fotos y los vídeos que subió una cuenta. Se pregunta al borrar
+ * la cuenta, antes de que `medios` olvide quién los subió.
+ */
+export interface UploadedMedia {
+  idsOf(profileId: string): Promise<string[]>;
+}
+
 /** Cómo se colocó una foto en su parada; `null` en las de antes de la 6b (cuenta como a mano). */
 export type PlacedBy = "gps" | "time" | "manual";
 

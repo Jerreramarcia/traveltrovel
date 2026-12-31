@@ -207,7 +207,7 @@ export function describeSavedRepositoryContract(name: string, create: () => Prom
       expect(await repo.listPublicListsBy(nextId())).toEqual([]);
     });
 
-    it("moderateList la pasa a «Solo yo» con la marca, y editarla después no la borra", async () => {
+    it("moderateList la pasa a «Solo yo» con la marca; un guardado que la haría pública no entra", async () => {
       const repo = await make();
       const me = nextId();
       const pub = list(me, { visibility: "public", name: "Lisboa" });
@@ -216,12 +216,13 @@ export function describeSavedRepositoryContract(name: string, create: () => Prom
       const moderated = { ...pub, visibility: "private" as const, moderatedAt: at(9) };
       expect(await repo.moderateList(pub.id, at(9))).toEqual(moderated);
       expect(await repo.findList(pub.id)).toEqual(moderated);
-      await repo.updateList({ ...pub, name: "Otra" });
-      expect(await repo.findList(pub.id)).toEqual({
-        ...moderated,
-        name: "Otra",
-        visibility: "public",
-      });
+      // Su dueña guarda con lo que leyó antes de la retirada (pública): no deshace la moderación.
+      expect(await repo.updateList({ ...pub, name: "Otra" })).toBe(false);
+      expect(await repo.findList(pub.id)).toEqual(moderated);
+      // Renombrarla como «Solo yo» sí, y la marca se queda.
+      expect(await repo.updateList({ ...pub, name: "Otra", visibility: "private" })).toBe(true);
+      expect(await repo.findList(pub.id)).toEqual({ ...moderated, name: "Otra" });
+      expect(await repo.updateList({ ...list(me), name: "No existe" })).toBe(false);
       expect(await repo.moderateList(nextId(), at(9))).toBeNull();
     });
 

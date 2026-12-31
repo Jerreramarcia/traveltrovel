@@ -13,7 +13,7 @@ import {
 } from "../testing/setup.js";
 import { MODERATION_PAGE_SIZE, moderate, moderationQueue } from "./moderation-use-cases.js";
 import { createReport } from "./report-use-cases.js";
-import { createReview } from "./review-use-cases.js";
+import { createReview, deleteReview } from "./review-use-cases.js";
 
 const code = (p: Promise<unknown>) =>
   p.then(
@@ -136,13 +136,15 @@ describe("bandeja de moderación", () => {
       expect.objectContaining({ type: "comunidad.ReportResolved", reporterProfileIds: [TOM, LEO] }),
     ]);
     expect(JSON.stringify(events[1])).not.toContain(TOM);
-    expect(await reports.findByReporter(TOM, "review", review.id)).toMatchObject({
-      status: "actioned",
-      decidedBy: REVIEWER,
-      action: "hide",
-      decisionReason: "personal",
-    });
-    expect((await reports.findByReporter(LEO, "review", review.id))?.status).toBe("actioned");
+    expect(await reports.listByReporter(TOM)).toEqual([
+      expect.objectContaining({
+        status: "actioned",
+        decidedBy: REVIEWER,
+        action: "hide",
+        decisionReason: "personal",
+      }),
+    ]);
+    expect((await reports.listByReporter(LEO))[0]?.status).toBe("actioned");
     expect((await moderationQueue(deps, REVIEWER, {})).items).toEqual([]);
     // Ya decidido: no queda nada que decidir.
     expect(await code(moderate(deps, REVIEWER, key, { action: "dismiss" }))).toBe("NOT_FOUND:404");
@@ -204,14 +206,72 @@ describe("bandeja de moderación", () => {
     expect((await repo.findById(review.id))?.status).toBe("visible");
     expect(typesOf(events)).toEqual(["comunidad.ReportResolved"]);
     expect(events[0]).toMatchObject({ reporterProfileIds: [TOM, LEO] });
-    expect(await reports.findByReporter(LEO, "review", review.id)).toMatchObject({
-      status: "dismissed",
-      action: "dismiss",
+    expect(await reports.listByReporter(LEO)).toEqual([
+      expect.objectContaining({ status: "dismissed", action: "dismiss" }),
+    ]);
+  });
+
+  it("if the action fails, its reports are opened again and the error goes on", async () => {
+    const { deps, targets, events, reports } = setupModeracion();
+    await createReport(deps, TOM, { targetType: "plan", targetId: PLAN, reason: "false_info" });
+    events.length = 0;
+    targets.hidePlan = () => Promise.reject(new Error("base caída"));
+    await expect(
+      moderate(deps, REVIEWER, `plan:${PLAN}`, { action: "hide", reason: "own" }),
+    ).rejects.toThrow("base caída");
+    expect(await reports.listByReporter(TOM)).toEqual([
+      expect.objectContaining({
+        status: "open",
+        decidedBy: null,
+        action: null,
+        decisionReason: null,
+        decidedAt: null,
+      }),
+    ]);
+    expect((await moderationQueue(deps, REVIEWER, {})).items).toHaveLength(1);
+    expect(events).toEqual([]);
+  });
+
+  it("two decisions at once: the reports are claimed first, so only one acts and the other is a 404", async () => {
+    const { deps, targets, events } = setupModeracion();
+    await createReport(deps, TOM, { targetType: "plan", targetId: PLAN, reason: "false_info" });
+    events.length = 0;
+    const results = await Promise.all([
+      code(moderate(deps, REVIEWER, `plan:${PLAN}`, { action: "dismiss" })),
+      code(moderate(deps, REVIEWER, `plan:${PLAN}`, { action: "hide", reason: "own" })),
+    ]);
+    expect(results).toEqual(["ok", "NOT_FOUND:404"]);
+    // Ganó «Descartar»: el plan no se tocó y nadie recibe «Hemos retirado…».
+    expect(targets.calls).toEqual([]);
+    expect(typesOf(events)).toEqual(["comunidad.ReportResolved"]);
+  });
+
+  it("hiding a review its author already deleted closes its reports without telling the author", async () => {
+    const { deps, reviewDeps, review, key, events, reports } = await reportedReview();
+    await deleteReview(reviewDeps, ANA, review.id);
+    events.length = 0;
+    await moderate(deps, REVIEWER, key, { action: "hide", reason: "personal" });
+    expect(typesOf(events)).toEqual(["comunidad.ReportResolved"]);
+    expect((await reports.listByReporter(TOM))[0]?.status).toBe("actioned");
+    expect((await moderationQueue(deps, REVIEWER, {})).items).toEqual([]);
+  });
+
+  it("hiding a review that is no longer visible closes its reports without telling the author", async () => {
+    const { deps, review, key, repo, events } = await reportedReview();
+    // Su autora la borró después de que otra decisión la ocultara: queda vacía, con la marca.
+    const stored = await repo.findById(review.id);
+    if (!stored) throw new Error("sin reseña");
+    await repo.update({ ...stored, status: "hidden", deletedByAuthor: true, text: null });
+    await moderate(deps, REVIEWER, key, { action: "hide", reason: "personal" });
+    expect(typesOf(events)).toEqual(["comunidad.ReportResolved"]);
+    expect(await repo.findById(review.id)).toMatchObject({
+      status: "hidden",
+      deletedByAuthor: true,
     });
   });
 
   it("revoke_badge needs a rule and a plan (400); on a plan it removes the badge and tells its author", async () => {
-    const { deps, key, targets, events } = await reportedReview();
+    const { deps, key, targets, events, reports } = await reportedReview();
     const revoke = { action: "revoke_badge", reason: "photos" } as const;
     expect(await code(moderate(deps, REVIEWER, key, revoke))).toBe("INVALID_REQUEST:400");
     await createReport(deps, TOM, { targetType: "plan", targetId: PLAN, reason: "not_own_photos" });
@@ -240,6 +300,8 @@ describe("bandeja de moderación", () => {
     expect(await code(moderate(deps, REVIEWER, `plan:${PLAN}`, revoke))).toBe(
       "INVALID_REQUEST:409",
     );
+    // La denuncia de Leo vuelve a estar abierta: aún se puede decidir otra cosa.
+    expect((await reports.listByReporter(LEO))[0]?.status).toBe("open");
   });
 
   it("a key with no open reports, or malformed, is a 404 or a 400", async () => {

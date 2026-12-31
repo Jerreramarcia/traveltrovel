@@ -53,6 +53,12 @@ export type DataExportResult = {
     places: Record<string, unknown>[];
     lists: Record<string, unknown>[];
   };
+  /** Sección de `comunidad` (reseñas, denuncias y creadores ocultos), si el módulo está montado. */
+  comunidad?: {
+    reviews: Record<string, unknown>[];
+    reports: Record<string, unknown>[];
+    hiddenCreators: Record<string, unknown>[];
+  };
 };
 
 export type ExportDataDeps = {
@@ -106,6 +112,7 @@ export async function exportData(
   const medios = sections["medios"] as DataExportResult["medios"];
   const planes = sections["planes"] as DataExportResult["planes"];
   const guardados = sections["guardados"] as DataExportResult["guardados"];
+  const comunidad = sections["comunidad"] as DataExportResult["comunidad"];
   if (!perfil || !legal) throw new Error("data export: missing section");
   return ok({
     generatedAt: (deps.now ?? (() => new Date()))().toISOString(),
@@ -121,5 +128,6 @@ export async function exportData(
     ...(medios && { medios }),
     ...(planes && { planes }),
     ...(guardados && { guardados }),
+    ...(comunidad && { comunidad }),
   });
 }

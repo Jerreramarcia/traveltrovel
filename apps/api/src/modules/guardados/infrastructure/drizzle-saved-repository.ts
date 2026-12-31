@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { SavedRepository } from "../application/saved-repository.js";
 import type { ListItem, ListVisibility, SavedList, SavedPlace } from "../domain/saved.js";
@@ -103,11 +103,19 @@ export class DrizzleSavedRepository implements SavedRepository {
     return row ? toList(row) : null;
   }
 
-  async updateList(list: SavedList): Promise<void> {
-    await this.db
+  async updateList(list: SavedList): Promise<boolean> {
+    const updated = await this.db
       .update(lists)
       .set({ name: list.name, visibility: list.visibility, tripId: list.tripId })
-      .where(eq(lists.id, list.id));
+      .where(
+        and(
+          eq(lists.id, list.id),
+          // Una retirada por la moderación no vuelve a ser pública.
+          list.visibility === "public" ? isNull(lists.moderatedAt) : undefined,
+        ),
+      )
+      .returning({ id: lists.id });
+    return updated.length > 0;
   }
 
   async deleteList(listId: string): Promise<void> {

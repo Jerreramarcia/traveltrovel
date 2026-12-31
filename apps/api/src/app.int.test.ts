@@ -3237,4 +3237,186 @@ describe("the app on one connection per request (max: 1)", () => {
     }
     expect(await promptsOf(zoe.token)).toEqual([]);
   });
+
+  it("deletes an account with its reviews, reports and the photos copied in another person's plan (R2 too), after exporting comunidad, on one connection", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const zoe = await person("zoe");
+    const rev = await person("rev");
+    const kioto = buildPlan({
+      title: "Kioto en 3 días",
+      city: "Kioto",
+      country: "JP",
+      authorKind: "profile",
+      authorProfileId: zoe.profileId,
+    });
+    const planId = kioto.plan.id;
+    createdPlans.push(planId);
+    const seed = createDb(databaseUrl);
+    try {
+      const repo = new DrizzlePlanRepository(seed.db);
+      await repo.insert(kioto.plan, kioto.versions);
+      await reindexPlan({ plans: repo, search: new PostgresSearchIndex(seed.db) }, planId);
+      await repo.addReviewer(rev.profileId);
+    } finally {
+      await seed.close();
+    }
+
+    // Ana usa el plan en un viaje que empieza hoy en Kioto; Tom se une y sube una foto al álbum.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date());
+    const end = new Date(Date.parse(`${today}T12:00:00Z`) + 2 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const trip = TripSchema.parse(
+      (
+        await ok("POST", "/v1/viajes", ana.token, { ...TRIP, startDate: today, endDate: end })
+      ).json(),
+    );
+    createdTrips.push(trip.id);
+    const base = `/v1/viajes/${trip.id}`;
+    await join(base, ana.token, tom.token);
+    await ok("POST", `/v1/planes/${planId}/usar`, ana.token, {
+      trip: { tripId: trip.id },
+      startDay: 1,
+    });
+    const jpeg = new Uint8Array(64).fill(7);
+    jpeg.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+    const fd = new FormData();
+    fd.append("id", crypto.randomUUID());
+    fd.append("width", "2048");
+    fd.append("height", "1536");
+    fd.append("image", new File([jpeg], "foto.jpg", { type: "image/jpeg" }));
+    fd.append("thumb", new File([jpeg], "mini.jpg", { type: "image/jpeg" }));
+    const photo = PhotoSchema.parse((await ok("POST", `${base}/fotos`, tom.token, fd)).json());
+
+    // Su foto está copiada en la versión publicada del plan de Zoe, con sus ficheros.
+    const copyId = crypto.randomUUID();
+    const storageKey = `plans/${planId}/1/${copyId}`;
+    const copy = {
+      id: copyId,
+      planId,
+      version: 1,
+      stopId: null,
+      kind: "photo" as const,
+      storageKey,
+      thumbOrPosterKey: `${storageKey}-thumb`,
+      width: 2048,
+      height: 1536,
+      durationSeconds: null,
+      size: jpeg.byteLength,
+      position: 0,
+      sourceMediaId: photo.id,
+      blurredFrom: null,
+      people: "none" as const,
+      createdAt: new Date(),
+    };
+    const media = createDb(databaseUrl);
+    try {
+      await new DrizzlePlanMediaRepository(media.db).insertMany([copy]);
+    } finally {
+      await media.close();
+    }
+    for (const key of [copy.storageKey, copy.thumbOrPosterKey]) {
+      await fileStorage.put(key, jpeg.slice().buffer, {
+        contentType: "image/jpeg",
+        size: jpeg.byteLength,
+      });
+    }
+
+    // Los dos reseñan; Tom denuncia el plan, la revisora lo descarta y Tom lo vuelve a denunciar.
+    const reviews = `/v1/planes/${planId}/resenas`;
+    const content = (stars: number) => ({
+      tripId: trip.id,
+      stars,
+      tags: [],
+      text: "Bien",
+      media: [],
+    });
+    await ok("POST", reviews, ana.token, content(2));
+    const tomReview = ReviewSchema.parse((await ok("POST", reviews, tom.token, content(4))).json());
+    const report = { targetType: "plan", targetId: planId, reason: "false_info" };
+    const first = ReportSchema.parse((await ok("POST", "/v1/denuncias", tom.token, report)).json());
+    await ok("POST", `/v1/revision/denuncias/plan:${planId}`, rev.token, { action: "dismiss" });
+    const again = await call("POST", "/v1/denuncias", tom.token, report);
+    expect(again.status).toBe(201);
+    expect(ReportSchema.parse(again.json()).id).not.toBe(first.id);
+    expect((await call("POST", "/v1/denuncias", tom.token, report)).status).toBe(200);
+    await ok("PUT", `/v1/creadores-ocultos/${zoe.profileId}`, tom.token);
+    // Y deja una foto de reseña subida sin usar.
+    const pending = new FormData();
+    pending.append("id", crypto.randomUUID());
+    pending.append("width", "800");
+    pending.append("height", "600");
+    pending.append("people", "none");
+    pending.append("image", new File([jpeg], "foto.jpg", { type: "image/jpeg" }));
+    pending.append("thumb", new File([jpeg], "mini.jpg", { type: "image/jpeg" }));
+    await ok("POST", `${reviews}/fotos`, tom.token, pending);
+    const pendingKeys = () =>
+      fileStorage.keys().filter((k) => k.startsWith(`reviews/pending/${tom.profileId}/`));
+    expect(pendingKeys()).toHaveLength(2);
+
+    const exported = DataExportSchema.parse(
+      (await ok("GET", "/v1/perfil/yo/datos", tom.token)).json(),
+    );
+    expect(exported.comunidad).toMatchObject({
+      reviews: [{ id: tomReview.id, planId, stars: 4 }],
+      reports: [
+        { targetType: "plan", targetId: planId, status: "open" },
+        { targetType: "plan", targetId: planId, status: "dismissed" },
+      ],
+      hiddenCreators: [{ profileId: zoe.profileId }],
+    });
+
+    const deleted = await call("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" });
+    expect(deleted.status).toBe(204);
+
+    // La nota queda con la de Ana y su denuncia sale de la bandeja.
+    const list = ReviewListSchema.parse((await ok("GET", reviews)).json());
+    expect(list.summary).toMatchObject({ average: 2, count: 1 });
+    const queue = ModerationQueueSchema.parse(
+      (await ok("GET", "/v1/revision/denuncias", rev.token)).json(),
+    );
+    expect(queue.items.map((i) => i.targetKey)).not.toContain(`plan:${planId}`);
+
+    // Su foto sale del plan de Zoe (fila y ficheros); el plan sigue publicado, con su nota.
+    const ficha = PlanSchema.parse((await ok("GET", `/v1/planes/${planId}`)).json());
+    expect(ficha.media).toEqual([]);
+    expect(ficha.rating).toEqual({ average: 2, count: 1 });
+    expect(fileStorage.keys()).not.toContain(copy.storageKey);
+    expect(fileStorage.keys()).not.toContain(copy.thumbOrPosterKey);
+    expect(pendingKeys()).toEqual([]);
+    const check = createDb(databaseUrl);
+    try {
+      const count = async (query: string) =>
+        Number(((await check.db.execute(query)) as unknown as { n: string }[])[0]?.n);
+      expect(
+        await count(`select count(*) as n from medios.plan_media where plan_id = '${planId}'`),
+      ).toBe(0);
+      expect(
+        await count(
+          `select count(*) as n from planes.plans where id = '${planId}' and status = 'published'`,
+        ),
+      ).toBe(1);
+      for (const [table, column] of [
+        ["comunidad.reviews", "author_profile_id"],
+        ["comunidad.reports", "reporter_profile_id"],
+        ["comunidad.hidden_creators", "profile_id"],
+        ["comunidad.review_creations", "profile_id"],
+        ["comunidad.review_media", "uploader_profile_id"],
+      ] as const) {
+        expect(
+          await count(`select count(*) as n from ${table} where ${column} = '${tom.profileId}'`),
+        ).toBe(0);
+      }
+    } finally {
+      await check.close();
+    }
+    expect(await noticesOf(zoe.token, "media_removed_account_deleted")).toEqual([
+      expect.objectContaining({
+        planId,
+        tripName: "Kioto en 3 días",
+        detail: expect.objectContaining({ count: 1 }) as unknown,
+      }),
+    ]);
+  });
 });

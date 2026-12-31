@@ -27,8 +27,10 @@ export type {
   TripMediaPicker,
   TripSource,
   TripTarget,
+  UploadedMedia,
 } from "./application/ports.js";
 export { APP_AUTHOR_NAME } from "./application/ports.js";
+export type { MediaRemovedAccountDeleted, PlanDeleted } from "./domain/events.js";
 export type {
   BadgeDenied,
   BadgeGranted,
@@ -45,7 +47,12 @@ export {
   type ModerationDeps,
   type TouchedPlan,
 } from "./application/moderation.js";
-export { deleteAccountPlans } from "./application/cleanup.js";
+export {
+  deleteAccountPlans,
+  registerPlanesAccountMedia,
+  removeAccountMedia,
+  type AccountMediaDeps,
+} from "./application/cleanup.js";
 export {
   isReviewer,
   planFacts,

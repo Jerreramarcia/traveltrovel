@@ -19,6 +19,9 @@ import { DomainError } from "@app/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { optionalUser, requireAuth, verify } from "../../../platform/auth-middleware.js";
+import type { DataExportRegistry } from "../../../platform/data-export.js";
+import type { EventBus } from "../../../platform/events.js";
+import type { Logger } from "../../../platform/observability.js";
 import type { RateLimiter } from "../../../platform/rate-limit.js";
 import { readUpload, uploadBodyLimit } from "../../../platform/upload.js";
 import type { AuthProvider } from "../../identidad/index.js";
@@ -28,6 +31,7 @@ import {
   requireProfile,
   type EnsureProfileDeps,
 } from "../../perfil/index.js";
+import { registerComunidadAccount } from "../application/account.js";
 import { hideCreator, listHiddenCreators, unhideCreator } from "../application/hidden-creators.js";
 import { moderate, moderationQueue } from "../application/moderation-use-cases.js";
 import type { ModerationTargets, PlanStops, ReviewerCheck } from "../application/ports.js";
@@ -65,6 +69,10 @@ export const COMUNIDAD_RATE_POLICIES = {
 } as const;
 
 export type ComunidadRoutesDeps = ReviewUseCaseDeps & {
+  /** Con `subscribe`: escucha el borrado de cuenta y el de un plan. */
+  events: EventBus;
+  dataExport: DataExportRegistry;
+  logger: Pick<Logger, "error">;
   reports: ReportRepository;
   targets: ModerationTargets;
   reviewers: ReviewerCheck;
@@ -88,9 +96,11 @@ const clientIp = (c: Context) => c.req.header("cf-connecting-ip") ?? "unknown";
 /**
  * Rutas de `comunidad`: reseñas (leer sin sesión, escribir con ella), sus fotos (sin sesión
  * mientras la reseña sea visible), «Creadores ocultos», denuncias, la bandeja de moderación (solo
- * revisoras; al resto, 404) y «Avisar de un cambio».
+ * revisoras; al resto, 404) y «Avisar de un cambio». Engancha también el borrado de cuenta, el de un
+ * plan y la sección `comunidad` de la descarga de datos.
  */
 export function registerComunidadRoutes(app: OpenAPIHono, deps: ComunidadRoutesDeps): void {
+  registerComunidadAccount(deps);
   const verifier = verify(deps.auth);
   const auth = requireAuth(verifier);
   const profile = requireProfile(deps.profileDeps);
