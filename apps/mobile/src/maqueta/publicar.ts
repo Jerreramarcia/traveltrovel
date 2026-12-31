@@ -336,7 +336,12 @@ export function registerPublicar(deps: PublicarDeps) {
   );
   route("POST /v1/mis-planes/:planId/enviar", ({ params }) =>
     withPlan(params["planId"], (found) => {
-      found.status = "in_review";
+      // Un retirado con versión publicada sigue «Retirado» (como la API, que deja el estado de un
+      // plan publicado): la app enseña «retirado + Revisar». La maqueta no sigue el estado de cada
+      // versión, así que los demás pasan a la cola de revisión.
+      if (found.status !== "removed" || found.publishedVersion === undefined) {
+        found.status = "in_review";
+      }
       return reply(200, myPlan(found));
     }),
   );

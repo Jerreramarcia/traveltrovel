@@ -412,6 +412,8 @@ export function registerComunidad(deps: ComunidadDeps) {
 
   // --- Creadores ocultos y página del creador ----------------------------------------------------
   const personOf = (id: string | undefined) => PEOPLE.find((person) => person.profileId === id);
+  // Desde cuándo oculto a cada creador, para «Descargar mis datos» (como la API).
+  const hiddenSince = new Map<string, string>();
   route("GET /v1/creadores-ocultos", () =>
     reply(200, {
       creators: [...hidden].flatMap((id) => {
@@ -426,10 +428,12 @@ export function registerComunidad(deps: ComunidadDeps) {
     const person = personOf(params["profileId"]);
     if (person === undefined) return fail(404, "NOT_FOUND");
     hidden.add(person.profileId);
+    if (!hiddenSince.has(person.profileId)) hiddenSince.set(person.profileId, now.toISOString());
     return reply(204);
   });
   route("DELETE /v1/creadores-ocultos/:profileId", ({ params }) => {
     hidden.delete(params["profileId"] ?? "");
+    hiddenSince.delete(params["profileId"] ?? "");
     return reply(204);
   });
 
@@ -702,7 +706,7 @@ export function registerComunidad(deps: ComunidadDeps) {
       reports: [...myReports.values()],
       hiddenCreators: [...hidden].map((profileId) => ({
         profileId,
-        name: personOf(profileId)?.name ?? null,
+        createdAt: hiddenSince.get(profileId) ?? now.toISOString(),
       })),
       stopNotices: notices,
     }),

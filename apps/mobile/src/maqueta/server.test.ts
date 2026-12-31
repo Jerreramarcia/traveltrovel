@@ -931,6 +931,14 @@ describe("maqueta", () => {
     const removedId = removed?.id ?? "";
     expect((await call(fetch, "POST", `/v1/mis-planes/${removedId}/mostrar`)).status).toBe(409);
     expect((await call(fetch, "POST", `/v1/mis-planes/${removedId}/ocultar`)).status).toBe(409);
+    // Enviar su versión nueva no le quita «Retirado» (como la API, porque tiene versión publicada):
+    // sigue «retirado + Revisar» hasta que se apruebe.
+    contract("PlanDraft").parse(await json("POST", `/v1/mis-planes/${removedId}/nueva-version`));
+    await json("POST", `/v1/mis-planes/${removedId}/enviar`, { confirmed: true });
+    expect((await list()).find((plan) => plan.id === removedId)).toMatchObject({
+      status: "removed",
+      removal: { reason: "photos" },
+    });
     const published = mine.find((plan) => plan.status === "published")?.id ?? "";
     expect((await call(fetch, "GET", `/v1/planes/${published}`)).status).toBe(200);
     await json("POST", `/v1/mis-planes/${published}/ocultar`);
@@ -1585,6 +1593,9 @@ describe("maqueta · comunidad", () => {
     const data = contract("DataExport").parse(
       await (await call(fetch, "GET", "/v1/perfil/yo/datos")).json(),
     ) as { comunidad?: { hiddenCreators: unknown[] } };
-    expect(data.comunidad?.hiddenCreators).toHaveLength(1);
+    // Con la forma de la API: quién y desde cuándo, sin el nombre.
+    expect(data.comunidad?.hiddenCreators).toEqual([
+      { profileId: LUCIA_ID, createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) as unknown },
+    ]);
   });
 });
