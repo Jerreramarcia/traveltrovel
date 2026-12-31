@@ -58,6 +58,8 @@ export const lists = guardados.table(
     visibility: text("visibility").notNull(),
     tripId: uuid("trip_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // La retiró la moderación: ya no vuelve a ser pública (fase 6b).
+    moderatedAt: timestamp("moderated_at", { withTimezone: true }),
   },
   (t) => [index("lists_profile_idx").on(t.profileId), index("lists_trip_idx").on(t.tripId)],
 );

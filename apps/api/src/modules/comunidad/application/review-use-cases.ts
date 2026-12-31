@@ -254,22 +254,26 @@ async function settleFiles(
 }
 
 /** La nota de un plan y cuándo se calculó. */
-type TimedRating = { summary: RatingSummary; at: Date };
+export type TimedRating = { summary: RatingSummary; at: Date };
 
 /**
  * La nota recalculada dentro de la transacción, con el plan reservado: su hora ordena las notas del
  * plan (las transacciones van de una en una), aunque después se publiquen al revés. `planes` usa
  * esa hora (`occurredAt`) para no dejar que una nota vieja pise la última.
  */
-async function ratingIn(
-  deps: ReviewUseCaseDeps,
+export async function ratingIn(
+  deps: Pick<ReviewUseCaseDeps, "now">,
   tx: ReviewRepository,
   planId: string,
 ): Promise<TimedRating> {
   return { summary: summaryOf(await tx.histogram(planId)), at: deps.now() };
 }
 
-async function publishRating(deps: ReviewUseCaseDeps, planId: string, rating: TimedRating) {
+export async function publishRating(
+  deps: Pick<ReviewUseCaseDeps, "events">,
+  planId: string,
+  rating: TimedRating,
+) {
   const event: PlanRatingChanged = {
     type: "comunidad.PlanRatingChanged",
     occurredAt: rating.at,

@@ -207,6 +207,24 @@ export function describeSavedRepositoryContract(name: string, create: () => Prom
       expect(await repo.listPublicListsBy(nextId())).toEqual([]);
     });
 
+    it("moderateList la pasa a «Solo yo» con la marca, y editarla después no la borra", async () => {
+      const repo = await make();
+      const me = nextId();
+      const pub = list(me, { visibility: "public", name: "Lisboa" });
+      await repo.insertList(pub);
+      expect(await repo.findList(pub.id)).toEqual(pub);
+      const moderated = { ...pub, visibility: "private" as const, moderatedAt: at(9) };
+      expect(await repo.moderateList(pub.id, at(9))).toEqual(moderated);
+      expect(await repo.findList(pub.id)).toEqual(moderated);
+      await repo.updateList({ ...pub, name: "Otra" });
+      expect(await repo.findList(pub.id)).toEqual({
+        ...moderated,
+        name: "Otra",
+        visibility: "public",
+      });
+      expect(await repo.moderateList(nextId(), at(9))).toBeNull();
+    });
+
     it("makePublicListsPrivate pasa a «Solo yo» solo las públicas de esa persona, con sus elementos", async () => {
       const repo = await make();
       const [me, other, trip] = [nextId(), nextId(), nextId()];

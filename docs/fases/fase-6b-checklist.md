@@ -72,6 +72,15 @@ Código:
 - [x] Listas `public`: crear o pasar a pública sin «Perfil público» da 409 `PROFILE_NOT_PUBLIC`; `GET /v1/listas/{listId}` sin sesión no enseña los planes retirados ni ocultos, y la portada es la foto del primer plan con foto que sale; apagar el perfil (`perfil.PublicProfileTurnedOff`) las pasa a «Solo yo». `guardados/application/use-cases.test.ts`, `saved-repository.contract.ts` (memoria e int), `perfil/use-cases.test.ts`, `app.perfil.test.ts`.
 - [x] Una conexión por petición: la nota tras una reseña, `hiddenByMe`, la lista pública sin el plan retirado y apagar el perfil. `app.int.test.ts` («shows the creator page with the rating after a review…»).
 
+### Tarea 5 · Denuncias, moderación y avisos de cambio (API)
+
+- [x] Denunciar: solo con cuenta (401), un motivo de su tipo (400), con una foto su plan (400), solo lo que se ve públicamente (404); repetirla da 200 con la misma; dos a la vez, una sola fila; la 31 del día, 429; 5 por minuto. `contracts/src/denuncias.test.ts`, `comunidad/domain/report.test.ts`, `report-use-cases.test.ts`, `report-repository.contract.ts` (memoria e int), `app.moderacion.test.ts`.
+- [x] La bandeja agrupa por cosa (`<tipo>:<id>`), de lo más denunciado a lo menos y luego lo más antiguo, con cursor; nunca lleva quién denunció (se comprueba en el JSON); quien no es revisora recibe 404. `moderation-use-cases.test.ts`, `app.moderacion.test.ts`, `app.int.test.ts`.
+- [x] Ocultar una reseña (con el plan reservado, la nota recalculada y `PlanRatingChanged`), un plan (`removePlan`), una foto (`removePlanMedia`) o una lista (`hideList`), con una norma; avisa al autor (`ContentModerated`) y una vez a todas las personas que denunciaron (`ReportResolved`). Descartar solo avisa a quienes denunciaron. Quitar la insignia, solo en un plan. `moderation-use-cases.test.ts`, `app.moderacion.test.ts`.
+- [x] Un plan retirado desde la bandeja sale de `GET /v1/planes` y «Mostrar» da 409; Mis planes no lleva a quien denunció. `app.moderacion.test.ts`, `app.int.test.ts` («reports, moderates from the queue…»).
+- [x] Avisar de un cambio: solo quien puede reseñar el plan (también si ya lo reseñó), 403 al resto; parada desconocida, 404; avisa al creador (`StopNoticeCreated`); 30 al día. `stop-notice-use-cases.test.ts`, `app.moderacion.test.ts`, `app.int.test.ts`.
+- [x] Listas: una de grupo no pasa a pública (400); una retirada por la moderación queda en «Solo yo» con `moderated_at` y su dueña no la vuelve a hacer pública (409); un lugar cuyo plan ya no se ve sale con `planId` y `planTitle` a `null`. `guardados/application/use-cases.test.ts`, `saved-repository.contract.ts`, `app.moderacion.test.ts`.
+
 ## Pruebas en el móvil
 
 Contra staging, con la API desplegada antes que la app (migración 0028 y el contrato nuevo del borrador).
@@ -108,6 +117,12 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 19. **Tarea 4.** `GET /v1/listas/{listId}` da 404 también si la dueña ya no tiene «Perfil público» o borró la cuenta, aunque la lista siga `public` (por si se perdiera el evento). Volver a encender el perfil no vuelve a hacer públicas las listas.
 20. **Tarea 4.** Las dos rutas de la página del creador y la lista pública cuentan 30 por minuto (por IP sin sesión y por perfil con ella; la lista, por IP), como leer planes y reseñas. `PERFIL_RATE_POLICIES` y `GUARDADOS_RATE_POLICIES` están en `rate-limit-policies.test.ts`.
 21. **Tarea 4.** Visibilidad `public` sin migración: `guardados.lists.visibility` es texto y la valida la capa de aplicación.
+22. **Tarea 5.** Las normas (motivo de «Ocultar») son las claves de `planes.mine.rules.items` de `es.json`: `COMMUNITY_RULES = ["own", "photos", "prices", "personal", "affiliate"]` en los contratos, con su copia en `comunidad/domain/report.ts`.
+23. **Tarea 5.** Solo se denuncia lo que se ve públicamente (plan publicado y visible, foto que enseña su versión publicada, reseña visible de un plan visible, lista `public`): lo demás, 404. Una denuncia repetida devuelve la que ya hay también si ya se decidió: una por persona y cosa, para siempre.
+24. **Tarea 5.** La vista previa de la bandeja sale solo de la cosa: el título del plan, los 140 primeros caracteres de la reseña (o «Reseña de <plan>» sin texto), el nombre de la lista o «Foto de <plan>». La bandeja va de 20 en 20, con un cursor sobre `(count, firstAt, <tipo>:<id>)`; responde `{ items, nextCursor }`.
+25. **Tarea 5.** Decidir sobre una cosa sin denuncias abiertas da 404; quitar la insignia a un plan que no la tiene, 409 `INVALID_REQUEST`. Primero se actúa sobre la cosa (en su módulo, fuera de cualquier transacción de `comunidad`) y después se cierran sus denuncias con un solo `UPDATE … WHERE status = 'open'`: si dos revisoras deciden a la vez, solo una manda los avisos.
+26. **Tarea 5.** Una lista retirada por la moderación se queda en «Solo yo» y, al intentar volver a hacerla pública, da 409 con el código `INVALID_REQUEST` (no hay uno más preciso y no se ha añadido otro). Una de grupo que intenta pasar a pública da 400 `INVALID_REQUEST`; crear una lista directamente pública sigue valiendo.
+27. **Tarea 5.** «Avisar de un cambio» responde 403 `FORBIDDEN` (no `REVIEW_NOT_ALLOWED`, que habla de reseñar). La parada se busca en la versión publicada por su id o por su linaje. El texto va hasta 500 caracteres, como la denuncia.
 
 ## Pendiente
 
@@ -117,3 +132,6 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 - Si el proceso se cae entre las copias en R2 de una foto del álbum y la confirmación, quedan ficheros en `reviews/<id>/` sin fila. Haría falta un barrido.
 - Volver a difuminar una foto cuyo original se borró del viaje en un plan que nunca se publicó sigue dando 404: ahí la copia difuminada aún no está aprobada y la regla de leer la original en el viaje se mantiene.
 - `check:maqueta` no se ha ejecutado en la tarea 1: pide el build web (`pnpm build`) y la máquina va justa de memoria. Los campos nuevos del borrador son opcionales.
+- Quitar la insignia desde la bandeja no avisa al creador: `ContentModerated` solo sale con «Ocultar» (su texto es «Hemos retirado…»). Si se quiere avisar, hace falta un tipo de aviso más (tarea 6).
+- Si «Ocultar» y «Descartar» llegan a la vez sobre la misma cosa y gana «Descartar» al cerrar, la cosa queda oculta con sus denuncias como descartadas y sin aviso al autor. Con dos revisoras es muy improbable.
+- Al borrar la cuenta hay que borrar sus denuncias y sus avisos de cambio (`comunidad.reports`, `comunidad.stop_notices`) e incluirlos en «Descargar mis datos» (tarea 7).

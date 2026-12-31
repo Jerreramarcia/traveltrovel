@@ -1,10 +1,15 @@
 import type { DomainEvent } from "@app/shared";
 import type { EligibleTrip } from "../application/ports.js";
+import type { ModerationUseCaseDeps } from "../application/moderation-use-cases.js";
 import type { ReviewUseCaseDeps } from "../application/review-use-cases.js";
+import { InMemoryReportRepository } from "../infrastructure/in-memory-report-repository.js";
 import { InMemoryReviewRepository } from "../infrastructure/in-memory-review-repository.js";
 import {
   FakeAuthorNames,
   FakeEligibility,
+  FakeModerationTargets,
+  FakePlanStops,
+  FakeReviewerCheck,
   FakePlanFacts,
   FakeProfileLinks,
   FakeReviewMediaStore,
@@ -83,4 +88,44 @@ export function setupComunidad() {
     now: () => new Date(clock.now),
   };
   return { deps, repo, eligibility, plans, media, authors, links, events, clock };
+}
+
+export const REVIEWER = "10000000-0000-4000-8000-0000000000aa";
+export const LIST = "60000000-0000-4000-8000-000000000001";
+export const MEDIA = "70000000-0000-4000-8000-000000000001";
+export const STOP = "80000000-0000-4000-8000-000000000001";
+
+/**
+ * Lo de `setupComunidad` más denuncias: `PLAN` de Zoe (con la foto `MEDIA` y la insignia), la lista
+ * pública `LIST` de Tom, la revisora `REVIEWER` y la parada `STOP` («Fushimi Inari») de `PLAN`.
+ */
+export function setupModeracion() {
+  const base = setupComunidad();
+  const reports = new InMemoryReportRepository();
+  const targets = new FakeModerationTargets();
+  const reviewers = new FakeReviewerCheck();
+  const stops = new FakePlanStops();
+  targets.addPlan(PLAN, {
+    authorProfileId: ZOE,
+    title: "Kioto en 3 días",
+    verified: true,
+    media: new Set([MEDIA]),
+  });
+  targets.addPlan(HIDDEN_PLAN, { authorProfileId: ZOE, title: "Oculto", visible: false });
+  targets.addList(LIST, { ownerProfileId: TOM, name: "Japón", visible: true });
+  reviewers.reviewers.add(REVIEWER);
+  stops.set(PLAN, STOP, "Fushimi Inari");
+  const deps: ModerationUseCaseDeps = {
+    reports,
+    reviews: base.repo,
+    plans: base.plans,
+    targets,
+    reviewers,
+    eligibility: base.eligibility,
+    stops,
+    events: base.deps.events,
+    newId: () => base.deps.newId(),
+    now: () => base.deps.now(),
+  };
+  return { ...base, reviewDeps: base.deps, deps, reports, targets, reviewers, stops };
 }

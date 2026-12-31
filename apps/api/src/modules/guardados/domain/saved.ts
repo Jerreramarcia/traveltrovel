@@ -27,6 +27,11 @@ export type SavedList = {
   visibility: ListVisibility;
   tripId: string | null;
   createdAt: Date;
+  /**
+   * Cuándo la retiró la moderación (pasó a «Solo yo»). Una lista retirada no vuelve a ser pública.
+   * Sin la clave, nunca se retiró.
+   */
+  moderatedAt?: Date | null;
 };
 
 /** Un elemento de una lista: o un plan o un lugar guardado. */

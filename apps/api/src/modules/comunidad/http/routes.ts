@@ -1,12 +1,16 @@
 import {
   PHOTO_MAX_BYTES,
   THUMB_MAX_BYTES,
+  createReportRoute,
   createReviewRoute,
+  createStopNoticeRoute,
   deleteReviewRoute,
   getReviewMediaRoute,
   hideCreatorRoute,
   listHiddenCreatorsRoute,
   listReviewsRoute,
+  moderateRoute,
+  moderationQueueRoute,
   unhideCreatorRoute,
   updateReviewRoute,
   uploadReviewPhotoRoute,
@@ -25,6 +29,11 @@ import {
   type EnsureProfileDeps,
 } from "../../perfil/index.js";
 import { hideCreator, listHiddenCreators, unhideCreator } from "../application/hidden-creators.js";
+import { moderate, moderationQueue } from "../application/moderation-use-cases.js";
+import type { ModerationTargets, PlanStops, ReviewerCheck } from "../application/ports.js";
+import type { ReportRepository } from "../application/report-repository.js";
+import { createReport, type ModerationUseCaseDeps } from "../application/report-use-cases.js";
+import { createStopNotice } from "../application/stop-notice-use-cases.js";
 import {
   createReview,
   deleteReview,
@@ -42,6 +51,8 @@ import {
  * - `reviewPhotoUploadPerProfile`: subir fotos de reseña.
  * - `reviewReadPerIp` / `reviewReadPerProfile`: leer las reseñas de un plan, sin y con sesión. Las
  *   fotos no cuentan, como las de los planes.
+ * - `reportCreatePerProfile` / `stopNoticeCreatePerProfile`: denunciar y avisar de un cambio
+ *   (además del tope diario de cada uno, contado en la base).
  */
 export const COMUNIDAD_RATE_POLICIES = {
   reviewCreatePerProfile: { limit: 5, windowSeconds: 60 },
@@ -49,9 +60,15 @@ export const COMUNIDAD_RATE_POLICIES = {
   reviewPhotoUploadPerProfile: { limit: 30, windowSeconds: 60 },
   reviewReadPerIp: { limit: 30, windowSeconds: 60 },
   reviewReadPerProfile: { limit: 30, windowSeconds: 60 },
+  reportCreatePerProfile: { limit: 5, windowSeconds: 60 },
+  stopNoticeCreatePerProfile: { limit: 5, windowSeconds: 60 },
 } as const;
 
 export type ComunidadRoutesDeps = ReviewUseCaseDeps & {
+  reports: ReportRepository;
+  targets: ModerationTargets;
+  reviewers: ReviewerCheck;
+  stops: PlanStops;
   rateLimiter: RateLimiter;
   auth: AuthProvider;
   profileDeps: EnsureProfileDeps;
@@ -70,7 +87,8 @@ const clientIp = (c: Context) => c.req.header("cf-connecting-ip") ?? "unknown";
 
 /**
  * Rutas de `comunidad`: reseñas (leer sin sesión, escribir con ella), sus fotos (sin sesión
- * mientras la reseña sea visible) y «Creadores ocultos».
+ * mientras la reseña sea visible), «Creadores ocultos», denuncias, la bandeja de moderación (solo
+ * revisoras; al resto, 404) y «Avisar de un cambio».
  */
 export function registerComunidadRoutes(app: OpenAPIHono, deps: ComunidadRoutesDeps): void {
   const verifier = verify(deps.auth);
@@ -79,6 +97,7 @@ export function registerComunidadRoutes(app: OpenAPIHono, deps: ComunidadRoutesD
   // Solo escribir pide sesión, en cada ruta: la lista y las fotos cuelgan de los mismos caminos y
   // son públicas.
   const session = [auth, profile];
+  const moderation: ModerationUseCaseDeps = { ...deps, reviews: deps.repo };
   app.use("/v1/creadores-ocultos", auth, profile);
   app.use("/v1/creadores-ocultos/*", auth, profile);
 
@@ -168,6 +187,46 @@ export function registerComunidadRoutes(app: OpenAPIHono, deps: ComunidadRoutesD
       "X-Content-Type-Options": "nosniff",
       "Content-Disposition": "inline",
     });
+  });
+
+  app.openapi({ ...createReportRoute, middleware: session }, async (c) => {
+    const profileId = currentProfile(c).id;
+    await allow(`comunidad:denunciar:${profileId}`, COMUNIDAD_RATE_POLICIES.reportCreatePerProfile);
+    const { report, created } = await createReport(moderation, profileId, c.req.valid("json"));
+    return created ? c.json(report, 201) : c.json(report, 200);
+  });
+
+  app.openapi({ ...moderationQueueRoute, middleware: session }, async (c) => {
+    const { cursor } = c.req.valid("query");
+    const queue = await moderationQueue(
+      moderation,
+      currentProfile(c).id,
+      cursor === undefined ? {} : { cursor },
+    );
+    return c.json(queue, 200);
+  });
+
+  app.openapi({ ...moderateRoute, middleware: session }, async (c) => {
+    const { targetKey } = c.req.valid("param");
+    await moderate(moderation, currentProfile(c).id, targetKey, c.req.valid("json"));
+    return c.body(null, 204);
+  });
+
+  app.openapi({ ...createStopNoticeRoute, middleware: session }, async (c) => {
+    const profileId = currentProfile(c).id;
+    await allow(
+      `comunidad:avisar:${profileId}`,
+      COMUNIDAD_RATE_POLICIES.stopNoticeCreatePerProfile,
+    );
+    const { planId, stopId } = c.req.valid("param");
+    const notice = await createStopNotice(
+      moderation,
+      profileId,
+      planId,
+      stopId,
+      c.req.valid("json"),
+    );
+    return c.json(notice, 201);
   });
 
   app.openapi(listHiddenCreatorsRoute, async (c) =>

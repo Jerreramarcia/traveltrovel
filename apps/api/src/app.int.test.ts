@@ -37,6 +37,9 @@ import {
   ReviewSchema,
   CreatorPageSchema,
   PublicListSchema,
+  ModerationQueueSchema,
+  ReportSchema,
+  StopNoticeSchema,
 } from "@app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { COPYRIGHT_XYZ, fakeVideo, indexOfText } from "./platform/testing/video-fixtures.js";
@@ -55,7 +58,7 @@ import { ANONYMOUS_MEMBER_NAME, DrizzleGroupRepository } from "./modules/grupo/i
 import { DrizzlePlanRepository, PostgresSearchIndex, reindexPlan } from "./modules/planes/index.js";
 import { buildDraft, buildPlan, nextVersion } from "./modules/planes/testing/fixtures.js";
 import { DrizzleSavedRepository } from "./modules/guardados/index.js";
-import { DrizzleReviewRepository } from "./modules/comunidad/index.js";
+import { DrizzleReportRepository, DrizzleReviewRepository } from "./modules/comunidad/index.js";
 import { DrizzleNotificationRepository } from "./modules/notificaciones/index.js";
 import { DrizzleBookingRepository } from "./modules/cartera/index.js";
 import {
@@ -172,6 +175,7 @@ async function call(
     searchIndex: new PostgresSearchIndex(database.db),
     savedRepository: new DrizzleSavedRepository(database.db),
     reviewRepository: new DrizzleReviewRepository(database.db),
+    reportRepository: new DrizzleReportRepository(database.db),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -379,6 +383,10 @@ afterAll(async () => {
         `delete from comunidad.review_creations where profile_id in (${ids})`,
       );
       await cleanup.db.execute(`delete from planes.use_requests where profile_id in (${ids})`);
+      await cleanup.db.execute(
+        `delete from comunidad.reports where reporter_profile_id in (${ids})`,
+      );
+      await cleanup.db.execute(`delete from comunidad.stop_notices where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from perfil.profiles where id in (${ids})`);
     }
   } finally {
@@ -2997,5 +3005,127 @@ describe("the app on one connection per request (max: 1)", () => {
     );
     expect(await idsOf("q=templos", tom.token)).not.toContain(draft.planId);
     expect(await idsOf("q=templos")).toContain(draft.planId);
+  });
+
+  it("reports, moderates from the queue and sends a stop notice, on one connection", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const zoe = await person("zoe");
+    const rev = await person("rev");
+    const kioto = buildPlan({
+      title: "Kioto en 3 días",
+      city: "Kioto",
+      country: "JP",
+      authorKind: "profile",
+      authorProfileId: zoe.profileId,
+      stopNames: ["Fushimi Inari"],
+    });
+    const conn = createDb(databaseUrl);
+    try {
+      const repo = new DrizzlePlanRepository(conn.db);
+      createdPlans.push(kioto.plan.id);
+      await repo.insert(kioto.plan, kioto.versions);
+      await reindexPlan({ plans: repo, search: new PostgresSearchIndex(conn.db) }, kioto.plan.id);
+      await repo.addReviewer(rev.profileId);
+    } finally {
+      await conn.close();
+    }
+    const planId = kioto.plan.id;
+    const stopId = kioto.versions[0]?.itinerary[0]?.stops[0]?.id ?? "";
+
+    // Ana usa el plan en un viaje que empieza hoy, lo reseña y avisa de un cambio en una parada.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date());
+    const end = new Date(Date.parse(`${today}T12:00:00Z`) + 2 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const trip = TripSchema.parse(
+      (
+        await ok("POST", "/v1/viajes", ana.token, { ...TRIP, startDate: today, endDate: end })
+      ).json(),
+    );
+    createdTrips.push(trip.id);
+    await ok("POST", `/v1/planes/${planId}/usar`, ana.token, {
+      trip: { tripId: trip.id },
+      startDay: 1,
+    });
+    const review = ReviewSchema.parse(
+      (
+        await ok("POST", `/v1/planes/${planId}/resenas`, ana.token, {
+          tripId: trip.id,
+          stars: 1,
+          tags: [],
+          text: "No vayáis",
+          media: [],
+        })
+      ).json(),
+    );
+    const notice = await call("POST", `/v1/planes/${planId}/paradas/${stopId}/aviso`, ana.token, {
+      kind: "hours",
+      text: "Cierra a las 17",
+    });
+    expect(notice.status).toBe(201);
+    expect(StopNoticeSchema.parse(notice.json())).toMatchObject({ planId, stopId, kind: "hours" });
+    const stranger = await call("POST", `/v1/planes/${planId}/paradas/${stopId}/aviso`, tom.token, {
+      kind: "hours",
+    });
+    expect(stranger.status).toBe(403);
+
+    // Tom y Zoe denuncian la reseña; Tom, también el plan, y dos veces a la vez: una sola fila.
+    for (const who of [tom, zoe]) {
+      const res = await call("POST", "/v1/denuncias", who.token, {
+        targetType: "review",
+        targetId: review.id,
+        reason: "offensive",
+      });
+      expect(res.status).toBe(201);
+    }
+    const planReport = { targetType: "plan", targetId: planId, reason: "false_info" };
+    const both = await Promise.all([
+      call("POST", "/v1/denuncias", tom.token, planReport),
+      call("POST", "/v1/denuncias", tom.token, planReport),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 201]);
+    expect(ReportSchema.parse(both[0].json()).id).toBe(ReportSchema.parse(both[1].json()).id);
+
+    // La bandeja agrupa y cuenta, sin quién denunció; a quien no es revisora, 404.
+    expect((await call("GET", "/v1/revision/denuncias", zoe.token)).status).toBe(404);
+    const res = await ok("GET", "/v1/revision/denuncias", rev.token);
+    expect(res.text).not.toContain(tom.profileId);
+    expect(res.text).not.toContain(zoe.profileId);
+    const mine = ModerationQueueSchema.parse(res.json()).items.filter((i) => i.planId === planId);
+    expect(mine.map((i) => [i.targetKey, i.count, i.preview])).toEqual([
+      [`review:${review.id}`, 2, "No vayáis"],
+      [`plan:${planId}`, 1, "Kioto en 3 días"],
+    ]);
+
+    // Ocultar la reseña: deja de contar en la nota.
+    await ok("POST", `/v1/revision/denuncias/review:${review.id}`, rev.token, {
+      action: "hide",
+      reason: "personal",
+    });
+    const reviews = ReviewListSchema.parse(
+      (await ok("GET", `/v1/planes/${planId}/resenas`)).json(),
+    );
+    expect(reviews.summary).toMatchObject({ average: null, count: 0 });
+
+    // Retirar el plan: fuera de /v1/planes, y «Mostrar» da 409.
+    await ok("POST", `/v1/revision/denuncias/plan:${planId}`, rev.token, {
+      action: "hide",
+      reason: "own",
+    });
+    expect(
+      PlanListSchema.parse((await ok("GET", "/v1/planes?q=kioto")).json()).plans.map((p) => p.id),
+    ).not.toContain(planId);
+    expect((await call("POST", `/v1/mis-planes/${planId}/mostrar`, zoe.token)).status).toBe(409);
+    const zoePlans = MyPlanListSchema.parse((await ok("GET", "/v1/mis-planes", zoe.token)).json());
+    expect(zoePlans.plans.find((p) => p.id === planId)).toMatchObject({
+      status: "removed",
+      removal: { reason: "own" },
+    });
+    expect(JSON.stringify(zoePlans)).not.toContain(tom.profileId);
+    const after = ModerationQueueSchema.parse(
+      (await ok("GET", "/v1/revision/denuncias", rev.token)).json(),
+    ).items.filter((i) => i.planId === planId);
+    expect(after).toEqual([]);
   });
 });

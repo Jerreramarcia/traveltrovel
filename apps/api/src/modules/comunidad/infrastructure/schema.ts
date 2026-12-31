@@ -101,3 +101,54 @@ export const reviewCreations = comunidad.table(
   },
   (t) => [index("review_creations_profile_created_idx").on(t.profileId, t.createdAt)],
 );
+
+/**
+ * Denuncias. Una por persona y cosa: el índice único deja entrar solo una de dos peticiones a la
+ * vez. `plan_id` es el plan de la cosa (`null` en una lista). Quién denunció solo se usa para
+ * agrupar y para el aviso «Hemos revisado tu denuncia»: ninguna respuesta lo lleva.
+ */
+export const reports = comunidad.table(
+  "reports",
+  {
+    id: uuid("id").primaryKey(),
+    reporterProfileId: uuid("reporter_profile_id").notNull(),
+    // plan | plan_media | review | list: lo valida la capa de aplicación.
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    planId: uuid("plan_id"),
+    reason: text("reason").notNull(),
+    text: text("text"),
+    // open | actioned | dismissed.
+    status: text("status").notNull().default("open"),
+    decidedBy: uuid("decided_by"),
+    // hide | dismiss | revoke_badge.
+    action: text("action"),
+    decisionReason: text("decision_reason"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("reports_reporter_target_uq").on(t.reporterProfileId, t.targetType, t.targetId),
+    index("reports_status_target_idx").on(t.status, t.targetType, t.targetId),
+    index("reports_reporter_created_idx").on(t.reporterProfileId, t.createdAt),
+  ],
+);
+
+/** «Avisar de un cambio» en una parada de un plan, de quien viajó con él. */
+export const stopNotices = comunidad.table(
+  "stop_notices",
+  {
+    id: uuid("id").primaryKey(),
+    planId: uuid("plan_id").notNull(),
+    stopId: uuid("stop_id").notNull(),
+    profileId: uuid("profile_id").notNull(),
+    // closed | hours | price | other.
+    kind: text("kind").notNull(),
+    text: text("text"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("stop_notices_profile_created_idx").on(t.profileId, t.createdAt),
+    index("stop_notices_plan_idx").on(t.planId),
+  ],
+);

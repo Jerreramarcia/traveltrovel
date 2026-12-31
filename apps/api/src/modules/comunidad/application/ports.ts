@@ -88,3 +88,50 @@ export interface AuthorNames {
 export interface ProfileLinks {
   linkOf(profileId: string): Promise<ProfileLink | null>;
 }
+
+/** Lo que sale de la cosa denunciada para el aviso y la bandeja; lo compone `app.ts`. */
+export type TargetFacts = {
+  /** `null` en los planes de la app y si la cuenta se borró: nadie a quien avisar. */
+  authorProfileId: string | null;
+  /** El título del plan (también para una foto) o el nombre de la lista. */
+  title: string;
+  /** Si se ve públicamente ahora (plan publicado y visible, foto en él, lista pública). */
+  visible: boolean;
+};
+
+/** Lo que devuelve una acción de la moderación: a quién avisar y de qué. `null`: ya no existe. */
+export type ModeratedTarget = { authorProfileId: string | null; title: string };
+
+/** Las cosas denunciables que no son de `comunidad` (las reseñas sí lo son). */
+export type ForeignTarget = {
+  targetType: "plan" | "plan_media" | "list";
+  targetId: string;
+  /** El plan de una foto (de la denuncia); en los demás tipos, sin uso. */
+  planId: string | null;
+};
+
+/**
+ * Las acciones de la bandeja sobre lo que no es de `comunidad`: cada una la hace su módulo dueño
+ * (`planes` y `guardados`). Lo cablea `app.ts`.
+ */
+export interface ModerationTargets {
+  describe(target: ForeignTarget): Promise<TargetFacts | null>;
+  /** Retira el plan (`removed`) con la norma como motivo. */
+  hidePlan(planId: string, reason: string): Promise<ModeratedTarget | null>;
+  /** Quita la foto o el vídeo del plan, en todas sus versiones, y la bloquea. */
+  hidePlanMedia(planId: string, mediaId: string, reason: string): Promise<ModeratedTarget | null>;
+  /** Quita «Plan probado». `false` si el plan no la tenía. */
+  revokeBadge(planId: string): Promise<boolean>;
+  /** La lista pasa a «Solo yo» y queda marcada: su dueña ya no puede volver a hacerla pública. */
+  hideList(listId: string): Promise<ModeratedTarget | null>;
+}
+
+/** ¿Es revisora esta cuenta? El papel sigue en `planes.reviewers`. */
+export interface ReviewerCheck {
+  isReviewer(profileId: string): Promise<boolean>;
+}
+
+/** El nombre de una parada de la versión publicada de un plan (por su id o su linaje), o `null`. */
+export interface PlanStops {
+  nameOf(planId: string, stopId: string): Promise<string | null>;
+}

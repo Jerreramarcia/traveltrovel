@@ -41,6 +41,11 @@ export interface SavedRepository {
 
   /** Sus listas públicas, la más antigua primero. */
   listPublicListsBy(profileId: string): Promise<SavedList[]>;
+  /**
+   * La moderación la retira: pasa a «Solo yo» y queda marcada (`moderatedAt`). Devuelve la lista
+   * ya retirada, o `null` si no existe. `updateList` nunca borra la marca.
+   */
+  moderateList(listId: string, at: Date): Promise<SavedList | null>;
   /** Sus listas públicas pasan a «Solo yo», con sus elementos (apagó «Perfil público»). */
   makePublicListsPrivate(profileId: string): Promise<void>;
 

@@ -27,7 +27,7 @@ import {
   InMemoryReceiptOcr,
 } from "../modules/gastos/index.js";
 import { InMemorySavedRepository } from "../modules/guardados/index.js";
-import { InMemoryReviewRepository } from "../modules/comunidad/index.js";
+import { InMemoryReportRepository, InMemoryReviewRepository } from "../modules/comunidad/index.js";
 import { InMemoryProfileRepository } from "../modules/perfil/index.js";
 import { InMemoryAcceptanceRepository } from "../modules/soporte-legal/index.js";
 import { InMemorySettingsRepository } from "../modules/sistema/index.js";
@@ -95,6 +95,7 @@ const app = createApp({
   searchIndex: new InMemorySearchIndex(),
   savedRepository: new InMemorySavedRepository(),
   reviewRepository: new InMemoryReviewRepository(),
+  reportRepository: new InMemoryReportRepository(),
 });
 
 const document = app.getOpenAPI31Document({

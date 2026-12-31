@@ -46,7 +46,13 @@ export {
   type TouchedPlan,
 } from "./application/moderation.js";
 export { deleteAccountPlans } from "./application/cleanup.js";
-export { planFacts, plansUsedInTrip } from "./application/community-facts.js";
+export {
+  isReviewer,
+  planFacts,
+  planHasMedia,
+  planStopName,
+  plansUsedInTrip,
+} from "./application/community-facts.js";
 export {
   creatorStats,
   getPublicPlan,

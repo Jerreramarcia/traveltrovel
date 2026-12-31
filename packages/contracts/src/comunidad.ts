@@ -342,3 +342,227 @@ export const hiddenCreatorsRoutes = {
   hide: hideCreatorRoute,
   unhide: unhideCreatorRoute,
 } as const;
+
+// --- Denuncias, moderación y avisos de cambio ------------------------------------------------------
+
+/** Qué se denuncia: un plan, una foto o un vídeo de un plan, una reseña y una lista pública. */
+export const REPORT_TARGETS = ["plan", "plan_media", "review", "list"] as const;
+export type ReportTarget = (typeof REPORT_TARGETS)[number];
+
+/** Los motivos de cada tipo (spec §2.5.3), en el orden del formulario. */
+export const REPORT_REASONS = {
+  plan: ["false_info", "not_own_photos", "offensive", "spam", "other"],
+  plan_media: ["unwanted_person", "not_own_photo", "offensive", "other"],
+  review: ["not_traveled", "offensive", "spam", "other"],
+  list: ["offensive", "spam", "other"],
+} as const;
+export type ReportReason = (typeof REPORT_REASONS)[ReportTarget][number];
+
+/** «Cuéntanos más (opcional)». */
+export const REPORT_TEXT_MAX = 500;
+
+/**
+ * Las normas de la comunidad (boceto 63): el motivo de «Ocultar». Son las claves de
+ * `planes.mine.rules.items` en `apps/mobile/src/locales/es.json`.
+ */
+export const COMMUNITY_RULES = ["own", "photos", "prices", "personal", "affiliate"] as const;
+export type CommunityRule = (typeof COMMUNITY_RULES)[number];
+
+export const MODERATION_ACTIONS = ["hide", "dismiss", "revoke_badge"] as const;
+export type ModerationAction = (typeof MODERATION_ACTIONS)[number];
+
+/** «Avisar de un cambio» en una parada: «Ha cerrado», «Ha cambiado el horario», «… el precio», «Otro». */
+export const STOP_NOTICE_KINDS = ["closed", "hours", "price", "other"] as const;
+export type StopNoticeKind = (typeof STOP_NOTICE_KINDS)[number];
+export const STOP_NOTICE_TEXT_MAX = 500;
+
+// Se mide sin los espacios de los lados, como lo guarda la API; vacío es `null`.
+const reportText = z.string().trim().max(REPORT_TEXT_MAX).nullable().optional();
+
+/**
+ * Una denuncia. `planId` es obligatorio con `plan_media` (el plan de la foto); en los demás tipos
+ * se ignora. Solo con cuenta; repetirla devuelve la que ya hay.
+ */
+export const CreateReportInputSchema = z
+  .discriminatedUnion("targetType", [
+    z.object({
+      targetType: z.literal("plan"),
+      targetId: z.uuid(),
+      planId: z.uuid().optional(),
+      reason: z.enum(REPORT_REASONS.plan),
+      text: reportText,
+    }),
+    z.object({
+      targetType: z.literal("plan_media"),
+      targetId: z.uuid(),
+      planId: z.uuid(),
+      reason: z.enum(REPORT_REASONS.plan_media),
+      text: reportText,
+    }),
+    z.object({
+      targetType: z.literal("review"),
+      targetId: z.uuid(),
+      planId: z.uuid().optional(),
+      reason: z.enum(REPORT_REASONS.review),
+      text: reportText,
+    }),
+    z.object({
+      targetType: z.literal("list"),
+      targetId: z.uuid(),
+      planId: z.uuid().optional(),
+      reason: z.enum(REPORT_REASONS.list),
+      text: reportText,
+    }),
+  ])
+  .openapi("CreateReportInput");
+export type CreateReportInput = z.infer<typeof CreateReportInputSchema>;
+
+/** Mi denuncia, tal como la guardó la API. Nunca lleva a quién se denunció ni quién lo hizo. */
+export const ReportSchema = z
+  .object({
+    id: z.uuid(),
+    targetType: z.enum(REPORT_TARGETS),
+    targetId: z.uuid(),
+    planId: z.uuid().nullable(),
+    reason: z.string(),
+    text: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .openapi("Report");
+export type Report = z.infer<typeof ReportSchema>;
+
+/** `<tipo>:<id>`: lo denunciado, como lo agrupa la bandeja. */
+export const TARGET_KEY_PATTERN = /^(plan|plan_media|review|list):[0-9a-f-]{36}$/;
+
+/**
+ * Una cosa denunciada y abierta, con todas sus denuncias juntas. Nunca lleva quién denunció: solo
+ * cuántas, por qué motivos y los textos.
+ */
+export const ModerationItemSchema = z
+  .object({
+    targetKey: z.string().regex(TARGET_KEY_PATTERN),
+    targetType: z.enum(REPORT_TARGETS),
+    targetId: z.uuid(),
+    /** El plan de la cosa (el propio plan, el de la foto o el de la reseña); `null` en una lista. */
+    planId: z.uuid().nullable(),
+    /** Un texto corto de la cosa: título del plan, inicio de la reseña, nombre de la lista o «Foto de …». */
+    preview: z.string(),
+    count: z.number().int().min(1),
+    reasons: z.array(z.object({ reason: z.string(), count: z.number().int().min(1) })),
+    texts: z.array(z.string()),
+    firstAt: z.iso.datetime(),
+  })
+  .openapi("ModerationItem");
+export type ModerationItem = z.infer<typeof ModerationItemSchema>;
+
+export const ModerationQueueSchema = z
+  .object({ items: z.array(ModerationItemSchema), nextCursor: z.string().nullable() })
+  .openapi("ModerationQueue");
+export type ModerationQueue = z.infer<typeof ModerationQueueSchema>;
+
+export const ModerationQueueQuerySchema = z.object({
+  cursor: z.string().min(1).max(300).optional(),
+});
+
+/** «Ocultar» pide una norma; «Descartar» y «Quitar la insignia», no. */
+export const ModerateInputSchema = z
+  .object({
+    action: z.enum(MODERATION_ACTIONS),
+    reason: z.enum(COMMUNITY_RULES).optional(),
+  })
+  .refine((v) => v.action !== "hide" || v.reason !== undefined, {
+    error: "Ocultar necesita una norma",
+    path: ["reason"],
+  })
+  .openapi("ModerateInput");
+export type ModerateInput = z.infer<typeof ModerateInputSchema>;
+
+export const StopNoticeInputSchema = z
+  .object({
+    kind: z.enum(STOP_NOTICE_KINDS),
+    text: z.string().trim().max(STOP_NOTICE_TEXT_MAX).nullable().optional(),
+  })
+  .openapi("StopNoticeInput");
+export type StopNoticeInput = z.infer<typeof StopNoticeInputSchema>;
+
+export const StopNoticeSchema = z
+  .object({
+    id: z.uuid(),
+    planId: z.uuid(),
+    stopId: z.uuid(),
+    kind: z.enum(STOP_NOTICE_KINDS),
+    text: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .openapi("StopNotice");
+export type StopNotice = z.infer<typeof StopNoticeSchema>;
+
+export const createReportRoute = createRoute({
+  method: "post",
+  path: "/v1/denuncias",
+  security: bearer,
+  request: { body: body(CreateReportInputSchema) },
+  responses: {
+    200: { content: json(ReportSchema), description: "Ya la habías denunciado: la misma denuncia" },
+    201: { content: json(ReportSchema), description: "Denuncia enviada" },
+    400: invalid,
+    401: unauthenticated,
+    404: { content: errorContent, description: "No existe o no se ve públicamente" },
+    429: rateLimited,
+  },
+});
+
+// Solo revisoras: a cualquier otra cuenta, 404, como el resto de `/v1/revision/*`.
+export const moderationQueueRoute = createRoute({
+  method: "get",
+  path: "/v1/revision/denuncias",
+  security: bearer,
+  request: { query: ModerationQueueQuerySchema },
+  responses: {
+    200: {
+      content: json(ModerationQueueSchema),
+      description: "Lo denunciado y abierto, agrupado, de lo más denunciado a lo menos",
+    },
+    400: invalid,
+    401: unauthenticated,
+    404: notFound,
+  },
+});
+
+export const moderateRoute = createRoute({
+  method: "post",
+  path: "/v1/revision/denuncias/{targetKey}",
+  security: bearer,
+  request: {
+    params: z.object({ targetKey: z.string().regex(TARGET_KEY_PATTERN) }),
+    body: body(ModerateInputSchema),
+  },
+  responses: {
+    204: { description: "Decidido: las denuncias abiertas de la cosa quedan cerradas" },
+    400: {
+      content: errorContent,
+      description: "Petición inválida (también revoke_badge sin plan)",
+    },
+    401: unauthenticated,
+    404: { content: errorContent, description: "No hay denuncias abiertas o la cosa ya no existe" },
+    409: { content: errorContent, description: "INVALID_REQUEST: el plan no tiene la insignia" },
+  },
+});
+
+export const createStopNoticeRoute = createRoute({
+  method: "post",
+  path: "/v1/planes/{planId}/paradas/{stopId}/aviso",
+  security: bearer,
+  request: {
+    params: z.object({ planId: z.uuid(), stopId: z.uuid() }),
+    body: body(StopNoticeInputSchema),
+  },
+  responses: {
+    201: { content: json(StopNoticeSchema), description: "Aviso enviado al creador" },
+    400: invalid,
+    401: unauthenticated,
+    403: { content: errorContent, description: "FORBIDDEN: solo quien viajó con el plan" },
+    404: notFound,
+    429: rateLimited,
+  },
+});

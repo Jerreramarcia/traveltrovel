@@ -1,4 +1,5 @@
 import { DomainError, type DomainEvent } from "@app/shared";
+import type { ContentModerated, ReportResolved, StopNoticeCreated } from "./report.js";
 
 /** Etiquetas de «¿Qué destacarías?» (las mismas que `REVIEW_TAGS` de los contratos). */
 export const REVIEW_TAG_VALUES = [
@@ -155,4 +156,5 @@ export type PlanRatingChanged = DomainEvent & {
   count: number;
 };
 
-export type ComunidadEvent = ReviewCreated | PlanRatingChanged;
+export type ComunidadEvent =
+  ReviewCreated | PlanRatingChanged | ContentModerated | ReportResolved | StopNoticeCreated;

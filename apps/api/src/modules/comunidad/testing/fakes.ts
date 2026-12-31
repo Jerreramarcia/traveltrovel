@@ -2,6 +2,12 @@ import type { ProfileLink } from "@app/contracts";
 import type {
   AuthorNames,
   EligibleTrip,
+  ForeignTarget,
+  ModeratedTarget,
+  ModerationTargets,
+  PlanStops,
+  ReviewerCheck,
+  TargetFacts,
   PlanFacts,
   PlanFactsResult,
   ProfileLinks,
@@ -145,5 +151,100 @@ export class FakeReviewMediaStore implements ReviewMediaStore {
   /** Las claves de esa reseña. */
   keysOf(reviewId: string): string[] {
     return [...this.files].filter((k) => k.startsWith(`reviews/${reviewId}/`)).sort();
+  }
+}
+
+type FakePlanTarget = {
+  authorProfileId: string | null;
+  title: string;
+  visible: boolean;
+  verified: boolean;
+  media: Set<string>;
+};
+type FakeListTarget = { ownerProfileId: string; name: string; visible: boolean };
+
+/** Planes, fotos y listas como los ven `planes` y `guardados`; apunta cada acción. */
+export class FakeModerationTargets implements ModerationTargets {
+  readonly plans = new Map<string, FakePlanTarget>();
+  readonly lists = new Map<string, FakeListTarget>();
+  readonly calls: string[] = [];
+
+  addPlan(planId: string, plan: Partial<FakePlanTarget> & { title: string }): void {
+    this.plans.set(planId, {
+      authorProfileId: null,
+      visible: true,
+      verified: false,
+      media: new Set(),
+      ...plan,
+    });
+  }
+
+  addList(listId: string, list: FakeListTarget): void {
+    this.lists.set(listId, list);
+  }
+
+  describe(target: ForeignTarget): Promise<TargetFacts | null> {
+    if (target.targetType === "list") {
+      const list = this.lists.get(target.targetId);
+      return Promise.resolve(
+        list
+          ? { authorProfileId: list.ownerProfileId, title: list.name, visible: list.visible }
+          : null,
+      );
+    }
+    const planId = target.targetType === "plan" ? target.targetId : target.planId;
+    const plan = planId ? this.plans.get(planId) : undefined;
+    if (!plan) return Promise.resolve(null);
+    const visible =
+      plan.visible && (target.targetType === "plan" || plan.media.has(target.targetId));
+    return Promise.resolve({ authorProfileId: plan.authorProfileId, title: plan.title, visible });
+  }
+
+  hidePlan(planId: string, reason: string): Promise<ModeratedTarget | null> {
+    this.calls.push(`hidePlan:${planId}:${reason}`);
+    const plan = this.plans.get(planId);
+    if (!plan) return Promise.resolve(null);
+    plan.visible = false;
+    return Promise.resolve({ authorProfileId: plan.authorProfileId, title: plan.title });
+  }
+
+  hidePlanMedia(planId: string, mediaId: string, reason: string): Promise<ModeratedTarget | null> {
+    this.calls.push(`hidePlanMedia:${planId}:${mediaId}:${reason}`);
+    const plan = this.plans.get(planId);
+    if (!plan?.media.delete(mediaId)) return Promise.resolve(null);
+    return Promise.resolve({ authorProfileId: plan.authorProfileId, title: plan.title });
+  }
+
+  revokeBadge(planId: string): Promise<boolean> {
+    this.calls.push(`revokeBadge:${planId}`);
+    const plan = this.plans.get(planId);
+    if (!plan?.verified) return Promise.resolve(false);
+    plan.verified = false;
+    return Promise.resolve(true);
+  }
+
+  hideList(listId: string): Promise<ModeratedTarget | null> {
+    this.calls.push(`hideList:${listId}`);
+    const list = this.lists.get(listId);
+    if (!list) return Promise.resolve(null);
+    list.visible = false;
+    return Promise.resolve({ authorProfileId: list.ownerProfileId, title: list.name });
+  }
+}
+
+export class FakeReviewerCheck implements ReviewerCheck {
+  readonly reviewers = new Set<string>();
+  isReviewer(profileId: string): Promise<boolean> {
+    return Promise.resolve(this.reviewers.has(profileId));
+  }
+}
+
+export class FakePlanStops implements PlanStops {
+  private readonly names = new Map<string, string>();
+  set(planId: string, stopId: string, name: string): void {
+    this.names.set(`${planId}#${stopId}`, name);
+  }
+  nameOf(planId: string, stopId: string): Promise<string | null> {
+    return Promise.resolve(this.names.get(`${planId}#${stopId}`) ?? null);
   }
 }

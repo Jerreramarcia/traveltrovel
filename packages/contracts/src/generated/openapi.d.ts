@@ -8404,7 +8404,7 @@ export interface paths {
                         "application/json": components["schemas"]["SavedList"];
                     };
                 };
-                /** @description Petición inválida */
+                /** @description Petición inválida (también: una de grupo no pasa a pública) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -8440,7 +8440,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description PROFILE_NOT_PUBLIC: una lista pública necesita «Perfil público» encendido */
+                /** @description PROFILE_NOT_PUBLIC, o INVALID_REQUEST si la retiró la moderación (no vuelve a ser pública) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9096,6 +9096,316 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/denuncias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateReportInput"];
+                };
+            };
+            responses: {
+                /** @description Ya la habías denunciado: la misma denuncia */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Report"];
+                    };
+                };
+                /** @description Denuncia enviada */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Report"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no se ve públicamente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/revision/denuncias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lo denunciado y abierto, agrupado, de lo más denunciado a lo menos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModerationQueue"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no puedes verlo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/revision/denuncias/{targetKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    targetKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ModerateInput"];
+                };
+            };
+            responses: {
+                /** @description Decidido: las denuncias abiertas de la cosa quedan cerradas */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Petición inválida (también revoke_badge sin plan) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No hay denuncias abiertas o la cosa ya no existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description INVALID_REQUEST: el plan no tiene la insignia */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planes/{planId}/paradas/{stopId}/aviso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    planId: string;
+                    stopId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StopNoticeInput"];
+                };
+            };
+            responses: {
+                /** @description Aviso enviado al creador */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StopNotice"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description FORBIDDEN: solo quien viajó con el plan */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no puedes verlo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -11059,7 +11369,24 @@ export interface components {
             type: "place";
             place: components["schemas"]["PublicPlace"];
         };
-        PublicPlace: components["schemas"]["SavedPlace"] & Record<string, never>;
+        PublicPlace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: string;
+            neighborhood: string;
+            lat: number;
+            lng: number;
+            /** Format: uuid */
+            planId: string | null;
+            planTitle: string | null;
+        };
+        SavedPlanList: {
+            plans: components["schemas"]["PlanSummary"][];
+        };
+        SavedPlaceList: {
+            places: components["schemas"]["SavedPlace"][];
+        };
         SavedPlace: {
             /** Format: uuid */
             id: string;
@@ -11071,12 +11398,6 @@ export interface components {
             /** Format: uuid */
             planId: string;
             planTitle: string;
-        };
-        SavedPlanList: {
-            plans: components["schemas"]["PlanSummary"][];
-        };
-        SavedPlaceList: {
-            places: components["schemas"]["SavedPlace"][];
         };
         SavePlaceInput: {
             /** Format: uuid */
@@ -11253,6 +11574,107 @@ export interface components {
             tags: components["schemas"]["ReviewTag"][];
             text: string | null;
             media: components["schemas"]["ReviewMediaInput"][];
+        };
+        Report: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            targetType: "plan" | "plan_media" | "review" | "list";
+            /** Format: uuid */
+            targetId: string;
+            /** Format: uuid */
+            planId: string | null;
+            reason: string;
+            text: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateReportInput: {
+            /** @enum {string} */
+            targetType: "plan";
+            /** Format: uuid */
+            targetId: string;
+            /** Format: uuid */
+            planId?: string;
+            /** @enum {string} */
+            reason: "false_info" | "not_own_photos" | "offensive" | "spam" | "other";
+            text?: string | null;
+        } | {
+            /** @enum {string} */
+            targetType: "plan_media";
+            /** Format: uuid */
+            targetId: string;
+            /** Format: uuid */
+            planId: string;
+            /** @enum {string} */
+            reason: "unwanted_person" | "not_own_photo" | "offensive" | "other";
+            text?: string | null;
+        } | {
+            /** @enum {string} */
+            targetType: "review";
+            /** Format: uuid */
+            targetId: string;
+            /** Format: uuid */
+            planId?: string;
+            /** @enum {string} */
+            reason: "not_traveled" | "offensive" | "spam" | "other";
+            text?: string | null;
+        } | {
+            /** @enum {string} */
+            targetType: "list";
+            /** Format: uuid */
+            targetId: string;
+            /** Format: uuid */
+            planId?: string;
+            /** @enum {string} */
+            reason: "offensive" | "spam" | "other";
+            text?: string | null;
+        };
+        ModerationQueue: {
+            items: components["schemas"]["ModerationItem"][];
+            nextCursor: string | null;
+        };
+        ModerationItem: {
+            targetKey: string;
+            /** @enum {string} */
+            targetType: "plan" | "plan_media" | "review" | "list";
+            /** Format: uuid */
+            targetId: string;
+            /** Format: uuid */
+            planId: string | null;
+            preview: string;
+            count: number;
+            reasons: {
+                reason: string;
+                count: number;
+            }[];
+            texts: string[];
+            /** Format: date-time */
+            firstAt: string;
+        };
+        ModerateInput: {
+            /** @enum {string} */
+            action: "hide" | "dismiss" | "revoke_badge";
+            /** @enum {string} */
+            reason?: "own" | "photos" | "prices" | "personal" | "affiliate";
+        };
+        StopNotice: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            planId: string;
+            /** Format: uuid */
+            stopId: string;
+            /** @enum {string} */
+            kind: "closed" | "hours" | "price" | "other";
+            text: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StopNoticeInput: {
+            /** @enum {string} */
+            kind: "closed" | "hours" | "price" | "other";
+            text?: string | null;
         };
         HiddenCreatorList: {
             creators: {

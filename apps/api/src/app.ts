@@ -60,10 +60,17 @@ import {
   creatorRating,
   creatorStats,
   getPublicPlan,
+  isReviewer,
   planFacts,
+  planHasMedia,
+  planStopName,
   plansUsedInTrip,
   registerPlanesRoutes,
+  removePlan,
+  removePlanMedia,
+  revokeBadge,
   type HiddenCreators,
+  type ModerationDeps as PlanModerationDeps,
   type PublicPlanDeps,
   type PlanRepository,
   type SavedPlans,
@@ -74,6 +81,7 @@ import {
   type TripTarget,
 } from "./modules/planes/index.js";
 import {
+  createListModeration,
   createPublicLists,
   createSavedPlans,
   registerGuardadosRoutes,
@@ -86,7 +94,9 @@ import {
   hiddenCreatorsOf,
   registerComunidadRoutes,
   type EligibleTrip,
+  type ModerationTargets,
   type ProfileLinks,
+  type ReportRepository,
   type ReviewEligibility,
   type ReviewRepository,
 } from "./modules/comunidad/index.js";
@@ -146,6 +156,7 @@ export type AppDeps = {
   searchIndex: SearchIndex;
   savedRepository: SavedRepository;
   reviewRepository: ReviewRepository;
+  reportRepository: ReportRepository;
   /** Solo lo sustituyen los tests de `planes`; por defecto, lo implementa `guardados`. */
   savedPlans?: SavedPlans;
   /** Solo lo sustituyen los tests de `viajes`; por defecto, lo implementa `gastos` (`createTripExpenses`). */
@@ -716,8 +727,51 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       return out;
     },
   };
+  // La bandeja de moderación de `comunidad` actúa sobre planes y listas por este puerto: cada
+  // acción la hace su módulo dueño (`planes` retira planes, fotos e insignias; `guardados`, listas).
+  const planModeration: PlanModerationDeps = {
+    plans: deps.planRepository,
+    search: deps.searchIndex,
+    media: planMediaStore,
+    errorReporter: deps.errorReporter,
+    now,
+  };
+  const listModeration = createListModeration({ repo: deps.savedRepository, now });
+  const moderationTargets: ModerationTargets = {
+    async describe(target) {
+      if (target.targetType === "list") {
+        const list = await listModeration.facts(target.targetId);
+        return list
+          ? { authorProfileId: list.ownerProfileId, title: list.name, visible: list.visible }
+          : null;
+      }
+      const planId = target.targetType === "plan" ? target.targetId : target.planId;
+      if (planId === null) return null;
+      const facts = await planFacts({ plans: deps.planRepository }, planId);
+      if (!facts) return null;
+      const visible =
+        facts.visible &&
+        (target.targetType === "plan" ||
+          (await planHasMedia(publicPlanDeps, planId, target.targetId)));
+      return { authorProfileId: facts.authorProfileId, title: facts.title, visible };
+    },
+    hidePlan: (planId, reason) => removePlan(planModeration, planId, reason),
+    hidePlanMedia: (planId, mediaId, reason) =>
+      removePlanMedia(planModeration, planId, mediaId, reason),
+    revokeBadge: (planId) => revokeBadge(planModeration, planId),
+    async hideList(listId) {
+      const list = await listModeration.hide(listId);
+      return list ? { authorProfileId: list.ownerProfileId, title: list.name } : null;
+    },
+  };
   registerComunidadRoutes(app, {
     repo: deps.reviewRepository,
+    reports: deps.reportRepository,
+    targets: moderationTargets,
+    reviewers: { isReviewer: (profileId) => isReviewer({ plans: deps.planRepository }, profileId) },
+    stops: {
+      nameOf: (planId, stopId) => planStopName({ plans: deps.planRepository }, planId, stopId),
+    },
     eligibility: reviewEligibility,
     plans: { of: (planId) => planFacts({ plans: deps.planRepository }, planId) },
     media: createReviewMediaStore(planMediaDeps),

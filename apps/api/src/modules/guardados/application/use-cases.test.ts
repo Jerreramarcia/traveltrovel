@@ -20,7 +20,9 @@ import {
   exportSaved,
   getList,
   getPublicList,
+  hideList,
   isSaved,
+  listFacts,
   listLists,
   listSavedPlaces,
   listSavedPlans,
@@ -323,12 +325,18 @@ describe("listas públicas (fase 6b)", () => {
       "PROFILE_NOT_PUBLIC:409",
     );
     expect((await getList(deps, TOM, list.id)).visibility).toBe("private");
-    // Con el perfil público sí; una de grupo también puede pasar a pública (solo su creadora).
+    // Con el perfil público, una privada sí; una de grupo nunca pasa a pública (400), ni siquiera
+    // su creadora: es de todo el grupo.
     const shared = await createList(deps, ANA, { name: "Grupo", visibility: "trip", tripId: TRIP });
     expect(await code(updateList(deps, TOM, shared.id, { name: "Grupo", ...PUBLIC }))).toBe(
       "FORBIDDEN:403",
     );
-    expect((await updateList(deps, ANA, shared.id, { name: "Grupo", ...PUBLIC })).visibility).toBe(
+    expect(await code(updateList(deps, ANA, shared.id, { name: "Grupo", ...PUBLIC }))).toBe(
+      "INVALID_REQUEST:400",
+    );
+    expect((await getList(deps, ANA, shared.id)).visibility).toBe("trip");
+    const own = await createList(deps, ANA, { name: "Mía", visibility: "private", tripId: null });
+    expect((await updateList(deps, ANA, own.id, { name: "Mía", ...PUBLIC })).visibility).toBe(
       "public",
     );
   });
@@ -370,5 +378,52 @@ describe("listas públicas (fase 6b)", () => {
     expect(await code(getPublicList(deps, pub.id))).toBe("NOT_FOUND:404");
     owners.set(ANA, null);
     expect(await code(getPublicList(deps, pub.id))).toBe("NOT_FOUND:404");
+  });
+
+  it("un lugar cuyo plan ya no se ve sale sin plan (planId y planTitle a null)", async () => {
+    const { deps, plans } = setupGuardados();
+    const list = await createList(deps, ANA, { name: "Portugal", ...PUBLIC });
+    const place = await savePlace(deps, ANA, { planId: PLAN, stopId: STOP });
+    await addListItem(deps, ANA, list.id, { placeId: place.id });
+    plans.hideFrom(null, PLAN);
+    expect((await getPublicList(deps, list.id)).items).toEqual([
+      { type: "place", place: { ...place, planId: null, planTitle: null } },
+    ]);
+    // Su dueña lo sigue viendo con su plan en Guardados.
+    expect((await getList(deps, ANA, list.id)).items[0]?.place?.planId).toBe(PLAN);
+  });
+});
+
+describe("listas retiradas por moderación (fase 6b)", () => {
+  const PUBLIC = { visibility: "public", tripId: null } as const;
+
+  it("hideList la pasa a «Solo yo», la marca y su dueña ya no puede volver a hacerla pública", async () => {
+    const { deps } = setupGuardados();
+    const list = await createList(deps, ANA, { name: "Portugal", ...PUBLIC });
+    expect(await listFacts(deps, list.id)).toEqual({
+      ownerProfileId: ANA,
+      name: "Portugal",
+      visible: true,
+    });
+    expect(await hideList(deps, list.id)).toEqual({ ownerProfileId: ANA, name: "Portugal" });
+    expect(await listFacts(deps, list.id)).toEqual({
+      ownerProfileId: ANA,
+      name: "Portugal",
+      visible: false,
+    });
+    expect((await getList(deps, ANA, list.id)).visibility).toBe("private");
+    expect(await code(getPublicList(deps, list.id))).toBe("NOT_FOUND:404");
+    expect(await code(updateList(deps, ANA, list.id, { name: "Portugal", ...PUBLIC }))).toBe(
+      "INVALID_REQUEST:409",
+    );
+    // Renombrarla sí.
+    const renamed = await updateList(deps, ANA, list.id, {
+      name: "Otra",
+      visibility: "private",
+      tripId: null,
+    });
+    expect(renamed.name).toBe("Otra");
+    expect(await hideList(deps, "50000000-0000-4000-8000-0000000000ff")).toBeNull();
+    expect(await listFacts(deps, "50000000-0000-4000-8000-0000000000ff")).toBeNull();
   });
 });

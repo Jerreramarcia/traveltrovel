@@ -30,6 +30,14 @@ const profileNotPublic = () =>
     409,
   );
 
+const invalid = (message: string) => new DomainError("INVALID_REQUEST", message, 400);
+const moderated = () =>
+  new DomainError(
+    "INVALID_REQUEST",
+    "Esta lista se retiró por moderación: no puede ser pública",
+    409,
+  );
+
 const placeView = (p: SavedPlace): SavedPlaceView => ({
   id: p.id,
   name: p.name,
@@ -280,6 +288,12 @@ export async function updateList(
   const sameTarget = list.visibility === input.visibility && list.tripId === input.tripId;
   if (!sameTarget) {
     if (list.profileId !== profileId) throw forbidden();
+    if (input.visibility === "public") {
+      // Solo una «Solo yo» pasa a pública: una de grupo es de todo el grupo, y una retirada por la
+      // moderación no vuelve.
+      if (list.visibility === "trip") throw invalid("Una lista de grupo no puede ser pública");
+      if (list.moderatedAt) throw moderated();
+    }
     await checkTarget(deps, profileId, input);
   }
   const updated: SavedList = {
@@ -345,9 +359,20 @@ async function publicContentOf(
   list: SavedList,
 ): Promise<{ cover: PlanMediaRef | null; items: PublicListItem[] }> {
   const items: PublicListItem[] = [];
+  // Un lugar sigue aunque su plan ya no se vea, pero sin enlace a él (ni su título).
+  const seen = new Map<string, boolean>();
+  const planSeen = async (planId: string) => {
+    if (!seen.has(planId)) seen.set(planId, (await deps.plans.get(null, planId)) !== null);
+    return seen.get(planId) === true;
+  };
   for (const view of await itemsOf(deps, null, await deps.repo.listItems(list.id))) {
     if (view.plan) items.push({ type: "plan", plan: view.plan });
-    else if (view.place) items.push({ type: "place", place: view.place });
+    else if (view.place) {
+      const place = (await planSeen(view.place.planId))
+        ? view.place
+        : { ...view.place, planId: null, planTitle: null };
+      items.push({ type: "place", place });
+    }
   }
   const withPhoto = items.find((i) => i.type === "plan" && i.plan.cover?.kind === "photo");
   const cover =
@@ -394,6 +419,28 @@ export async function publicListsOf(
     out.push({ id: list.id, name: list.name, cover, itemCount: items.length });
   }
   return out;
+}
+
+/**
+ * La moderación retira una lista (`ModerationTargets.hideList`): pasa a «Solo yo» y queda marcada,
+ * así que su dueña ya no puede volver a hacerla pública. `null` si no existe.
+ */
+export async function hideList(
+  deps: Pick<SavedUseCaseDeps, "repo" | "now">,
+  listId: string,
+): Promise<{ ownerProfileId: string; name: string } | null> {
+  const list = await deps.repo.moderateList(listId, deps.now());
+  return list ? { ownerProfileId: list.profileId, name: list.name } : null;
+}
+
+/** Lo que la bandeja de moderación necesita de una lista: dueña, nombre y si es pública. */
+export async function listFacts(
+  deps: Pick<SavedUseCaseDeps, "repo">,
+  listId: string,
+): Promise<{ ownerProfileId: string; name: string; visible: boolean } | null> {
+  const list = await deps.repo.findList(listId);
+  if (!list) return null;
+  return { ownerProfileId: list.profileId, name: list.name, visible: list.visibility === "public" };
 }
 
 /** Al apagar «Perfil público» (`perfil.PublicProfileTurnedOff`), sus listas públicas pasan a «Solo yo». */

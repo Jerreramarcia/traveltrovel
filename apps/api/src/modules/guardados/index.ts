@@ -1,5 +1,11 @@
 import type { PublicListSummary } from "@app/contracts";
-import { isSaved, publicListsOf, type SavedUseCaseDeps } from "./application/use-cases.js";
+import {
+  hideList,
+  isSaved,
+  listFacts,
+  publicListsOf,
+  type SavedUseCaseDeps,
+} from "./application/use-cases.js";
 
 export type { SavedRepository } from "./application/saved-repository.js";
 export type {
@@ -30,4 +36,15 @@ export function createPublicLists(deps: Pick<SavedUseCaseDeps, "repo" | "plans">
   of(profileId: string): Promise<PublicListSummary[]>;
 } {
   return { of: (profileId) => publicListsOf(deps, profileId) };
+}
+
+/**
+ * Lo que la moderación de `comunidad` hace con las listas (sin importarlo): saber de quién es, cómo
+ * se llama y si es pública, y retirarla («Solo yo» con la marca `moderated_at`).
+ */
+export function createListModeration(deps: Pick<SavedUseCaseDeps, "repo" | "now">): {
+  facts(listId: string): Promise<{ ownerProfileId: string; name: string; visible: boolean } | null>;
+  hide(listId: string): Promise<{ ownerProfileId: string; name: string } | null>;
+} {
+  return { facts: (listId) => listFacts(deps, listId), hide: (listId) => hideList(deps, listId) };
 }

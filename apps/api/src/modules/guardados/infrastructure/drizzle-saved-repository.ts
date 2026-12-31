@@ -5,9 +5,11 @@ import type { ListItem, ListVisibility, SavedList, SavedPlace } from "../domain/
 import { listItems, lists, savedPlaces, savedPlans } from "./schema.js";
 
 const toPlace = (r: typeof savedPlaces.$inferSelect): SavedPlace => ({ ...r });
-const toList = (r: typeof lists.$inferSelect): SavedList => ({
+// Sin la clave `moderatedAt` si nunca se retiró: igual que la lista que se insertó.
+const toList = ({ moderatedAt, ...r }: typeof lists.$inferSelect): SavedList => ({
   ...r,
   visibility: r.visibility as ListVisibility,
+  ...(moderatedAt ? { moderatedAt } : {}),
 });
 const toItem = (r: typeof listItems.$inferSelect): ListItem => ({ ...r });
 
@@ -188,6 +190,15 @@ export class DrizzleSavedRepository implements SavedRepository {
         .where(and(eq(lists.visibility, "public"), eq(lists.profileId, profileId)))
         .orderBy(asc(lists.createdAt), asc(lists.id))
     ).map(toList);
+  }
+
+  async moderateList(listId: string, at: Date): Promise<SavedList | null> {
+    const [row] = await this.db
+      .update(lists)
+      .set({ visibility: "private", moderatedAt: at })
+      .where(eq(lists.id, listId))
+      .returning();
+    return row ? toList(row) : null;
   }
 
   async makePublicListsPrivate(profileId: string): Promise<void> {

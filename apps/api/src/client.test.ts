@@ -36,6 +36,7 @@ function setup() {
     searchIndex: identidad.searchIndex,
     savedRepository: identidad.savedRepository,
     reviewRepository: identidad.reviewRepository,
+    reportRepository: identidad.reportRepository,
     fileStorage: identidad.fileStorage,
   });
 }

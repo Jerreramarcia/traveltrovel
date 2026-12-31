@@ -86,7 +86,13 @@ export class InMemorySavedRepository implements SavedRepository {
   }
 
   updateList(list: SavedList): Promise<void> {
-    this.lists = this.lists.map((l) => (l.id === list.id ? { ...list } : l));
+    // Como en Postgres: la marca de la moderación no la cambia quien edita.
+    this.lists = this.lists.map((l) => {
+      if (l.id !== list.id) return l;
+      const next: SavedList = { ...list };
+      delete next.moderatedAt;
+      return l.moderatedAt ? { ...next, moderatedAt: l.moderatedAt } : next;
+    });
     return Promise.resolve();
   }
 
@@ -148,6 +154,14 @@ export class InMemorySavedRepository implements SavedRepository {
         .sort((a, b) => a.l.createdAt.getTime() - b.l.createdAt.getTime() || a.order - b.order)
         .map(({ l }) => ({ ...l })),
     );
+  }
+
+  moderateList(listId: string, at: Date): Promise<SavedList | null> {
+    const found = this.lists.find((l) => l.id === listId);
+    if (!found) return Promise.resolve(null);
+    found.visibility = "private";
+    found.moderatedAt = at;
+    return Promise.resolve({ ...found });
   }
 
   makePublicListsPrivate(profileId: string): Promise<void> {

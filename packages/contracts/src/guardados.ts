@@ -83,8 +83,25 @@ export const PlanMediaRefSchema = PlanMediaSchema.extend({ planId: z.uuid() }).o
 );
 export type PlanMediaRef = z.infer<typeof PlanMediaRefSchema>;
 
-/** Un lugar de una lista pública: la copia de la parada (nombre, tipo, barrio, coordenadas y plan). */
-export const PublicPlaceSchema = SavedPlaceSchema.extend({}).openapi("PublicPlace");
+/**
+ * Un lugar de una lista pública: la copia de la parada (nombre, tipo, barrio, coordenadas y plan).
+ * `planId` y `planTitle` van a `null` si su plan ya no se ve públicamente (oculto, retirado o
+ * borrado): el lugar sigue, sin enlace a un plan que no se puede abrir.
+ */
+// Sin `extend` de `SavedPlace`: el documento lo pintaría como `allOf` y el `planId` de `SavedPlace`
+// (no nulo) seguiría mandando.
+export const PublicPlaceSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    kind: z.string(),
+    neighborhood: z.string(),
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    planId: z.uuid().nullable(),
+    planTitle: z.string().nullable(),
+  })
+  .openapi("PublicPlace");
 export type PublicPlace = z.infer<typeof PublicPlaceSchema>;
 
 // Con nombre propio: sin él el cliente generado pinta `PlanMediaRef & (Record<string, never> | null)`.
@@ -257,11 +274,18 @@ export const updateSavedListRoute = createRoute({
   request: { params: ListParamsSchema, body: body(ListInputSchema) },
   responses: {
     200: { content: json(SavedListSchema), description: "Lista actualizada" },
-    400: invalid,
+    400: {
+      content: errorContent,
+      description: "Petición inválida (también: una de grupo no pasa a pública)",
+    },
     401: unauthenticated,
     403: { content: errorContent, description: "Solo quien la creó puede hacerlo" },
     404: notFound,
-    409: profileNotPublic,
+    409: {
+      content: errorContent,
+      description:
+        "PROFILE_NOT_PUBLIC, o INVALID_REQUEST si la retiró la moderación (no vuelve a ser pública)",
+    },
   },
 });
 

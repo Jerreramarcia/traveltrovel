@@ -103,6 +103,12 @@ describe("listas públicas (fase 6b)", () => {
       PublicListSchema.safeParse({ ...list, items: [{ type: "place", place: card }] }).success,
     ).toBe(false);
     expect(
+      PublicListSchema.safeParse({
+        ...list,
+        items: [{ type: "place", place: { ...place, planId: null, planTitle: null } }],
+      }).success,
+    ).toBe(true);
+    expect(
       PublicListSummarySchema.safeParse({ id: tripId, name: "Lisboa", cover: null, itemCount: 2 })
         .success,
     ).toBe(true);
