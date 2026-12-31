@@ -441,4 +441,92 @@ describe("NotificationsScreen · avisos de gastos y fichas", () => {
       await screen.findByText("Tu plan «Lisboa» necesita cambios antes de publicarse"),
     ).toBeTruthy();
   });
+
+  const PLAN = "f6a00000-0000-4000-8000-000000000001";
+  const STOP = "f6b00000-0001-4000-8000-000000000101";
+  const community = (over: Partial<AppNotification>) =>
+    notificationFixture({
+      tripId: null,
+      planId: PLAN,
+      tripName: "Kioto en 3 días",
+      actorName: null,
+      ...over,
+    });
+  const openOne = async (notification: AppNotification, text: string) => {
+    serveOne(notification);
+    await renderApp(<NotificationsScreen />);
+    expect(await screen.findByText(text)).toBeTruthy();
+    const row = screen.queryByRole("button", {
+      name: new RegExp(`^${text.replace(/[()?¿]/g, ".")}`),
+    });
+    if (row !== null) await fireEvent.press(row);
+    return row;
+  };
+
+  it("review_prompt asks how it went and opens Valorar", async () => {
+    await openOne(
+      community({ type: "review_prompt", tripId: KIOTO_ID }),
+      "¿Qué tal fue Kioto en 3 días?",
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${PLAN}/valorar`);
+  });
+
+  it("review_created opens the plan's reviews", async () => {
+    await openOne(community({ type: "review_created" }), "Nueva reseña en Kioto en 3 días");
+    expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${PLAN}/resenas`);
+  });
+
+  it("content_moderated names the thing and the rule, and opens the rules", async () => {
+    await openOne(
+      community({
+        type: "content_moderated",
+        detail: detail({ kind: "review", text: "personal" }),
+      }),
+      "Hemos retirado tu reseña de «Kioto en 3 días» por datos personales o contenido ofensivo",
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith("/mis-planes/normas");
+  });
+
+  it("content_moderated of the badge says it was taken away", async () => {
+    await openOne(
+      community({ type: "content_moderated", detail: detail({ kind: "badge", text: "photos" }) }),
+      "Hemos quitado la insignia «Plan probado» de «Kioto en 3 días» por usar fotos que no son tuyas",
+    );
+  });
+
+  it("badge_granted and badge_denied open my plans; the denial carries its reason", async () => {
+    await openOne(
+      community({ type: "badge_denied", detail: detail({ text: "Faltan fotos del día 2" }) }),
+      "Tu plan «Kioto en 3 días» no tiene la insignia «Plan probado»: Faltan fotos del día 2",
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith("/mis-planes");
+  });
+
+  it("stop_notice names the stop and the change, never who, and opens the stop", async () => {
+    await openOne(
+      community({
+        type: "stop_notice",
+        detail: detail({ kind: "hours", text: "Café en Baixa", stopId: STOP }),
+      }),
+      "Aviso de cambio en Café en Baixa (Kioto en 3 días): ha cambiado el horario",
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${PLAN}/parada/${STOP}`);
+  });
+
+  it("report_resolved says it was reviewed and opens nothing", async () => {
+    const row = await openOne(
+      community({ type: "report_resolved", planId: null, tripName: "" }),
+      "Hemos revisado tu denuncia",
+    );
+    expect(row).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it("media_removed_account_deleted says how many photos and opens the plan", async () => {
+    await openOne(
+      community({ type: "media_removed_account_deleted", detail: detail({ count: 3 }) }),
+      "Se han quitado 3 fotos de Kioto en 3 días porque su autora borró su cuenta",
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${PLAN}`);
+  });
 });

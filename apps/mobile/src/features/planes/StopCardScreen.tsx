@@ -15,7 +15,7 @@ import {
 } from "@app/ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { type Href, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useToast } from "../../lib/toast";
@@ -43,14 +43,16 @@ const ICON_CIRCLE = controlHeight.compact;
 /**
  * Tarjeta de una parada de un plan (boceto Main): su portada con las fotos y vídeos de esa
  * parada, horario, duración y precio, el consejo de quien hizo el plan, qué hacer y cómo llegar.
- * Se puede añadir al día de un viaje y abrir en Mapas. «Reservar», el aviso de afiliación y
- * «Plan probado» del boceto son de otra fase y no se pintan.
+ * Se puede añadir al día de un viaje y abrir en Mapas. Al final, «Avisar de un cambio», que pone la
+ * ruta (es de `comunidad`). «Reservar», el aviso de afiliación y «Plan probado» del boceto son de
+ * otra fase y no se pintan.
  */
 export function StopCardScreen({
   planId,
   stopId,
   addToDay = false,
   onSaveStop,
+  notice,
 }: {
   planId: string;
   stopId: string;
@@ -58,10 +60,20 @@ export function StopCardScreen({
   onSaveStop: () => Promise<unknown>;
   /** Se vuelve de entrar para añadirla a un día: abre la hoja sobre la tarjeta. */
   addToDay?: boolean;
+  /** «Avisar de un cambio» de esta parada, con su nombre (de `comunidad`: `planes` no la importa). */
+  notice?: (stopName: string) => ReactNode;
 }) {
   return (
     <WithPlan planId={planId}>
-      {(plan) => <Card plan={plan} stopId={stopId} addToDay={addToDay} onSaveStop={onSaveStop} />}
+      {(plan) => (
+        <Card
+          plan={plan}
+          stopId={stopId}
+          addToDay={addToDay}
+          onSaveStop={onSaveStop}
+          notice={notice}
+        />
+      )}
     </WithPlan>
   );
 }
@@ -83,11 +95,13 @@ function Card({
   stopId,
   addToDay,
   onSaveStop,
+  notice,
 }: {
   plan: PlanDetail;
   stopId: string;
   addToDay: boolean;
   onSaveStop: () => Promise<unknown>;
+  notice: ((stopName: string) => ReactNode) | undefined;
 }) {
   const { t } = useTranslation();
   useOpenAddToDay(plan.id, stopId, addToDay);
@@ -113,6 +127,7 @@ function Card({
       index={index}
       total={day.stops.length}
       previous={index === 0 ? null : (day.stops[index - 1] ?? null)}
+      notice={notice?.(stop.name)}
     />
   );
 }
@@ -125,8 +140,10 @@ function Details({
   total,
   previous,
   onSaveStop,
+  notice,
 }: {
   onSaveStop: () => Promise<unknown>;
+  notice: ReactNode;
   plan: PlanDetail;
   stop: PlanStop;
   dayNumber: number;
@@ -293,6 +310,7 @@ function Details({
               {t("planes.stop.openError")}
             </NativeText>
           ) : null}
+          {notice}
         </View>
       </ScrollView>
       <View style={styles.footer}>

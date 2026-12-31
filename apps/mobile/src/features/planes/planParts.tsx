@@ -78,6 +78,13 @@ export function ExcursionBox({ excursion }: { excursion: NonNullable<PlanDay["ex
 export const needAccountHref = (planId: string, action: NeedAccountAction, stopId?: string): Href =>
   `/necesitas-cuenta?planId=${planId}&accion=${action}${stopId === undefined ? "" : `&parada=${stopId}`}` as Href;
 
+/** Denunciar algo del plan: el plan, una de sus fotos o una reseña (con cuenta). */
+export const reportHref = (
+  planId: string,
+  target: "plan" | "plan_media" | "review",
+  id: string,
+): Href => `/planes/${planId}/denunciar?target=${target}&id=${id}` as Href;
+
 /** El enlace a la página del autor de un plan (`null` en los planes de la app y si se borró la cuenta). */
 export type CreatorLink = NonNullable<PlanSummary["author"]["profileLink"]>;
 

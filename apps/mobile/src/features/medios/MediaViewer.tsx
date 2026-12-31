@@ -49,6 +49,8 @@ export type MediaViewerProps = {
   isPrivate?: (index: number) => boolean;
   /** «Ver el lugar»: si falta, no se pinta. */
   onViewPlace?: (index: number) => void;
+  /** «Denunciar foto», abajo a la izquierda (boceto VisorFoto): si falta, no se pinta. */
+  report?: { label: string; onPress: (index: number) => void };
   /** Otro botón redondo arriba a la derecha (borrar). */
   topAction?: ReactNode;
   /** Cambia el medio visible. */
@@ -71,7 +73,7 @@ export type MediaViewerProps = {
  * Visor a pantalla completa de fotos y vídeos (bocetos VisorFoto y VisorAcciones): se desliza de uno
  * a otro, con la posición, la parada, el autor y «Ver el lugar». Sirve al álbum y a los medios de un
  * plan; los vídeos se reproducen en su sitio y las fotos se amplían (pellizco, doble toque o
- * «Ampliar»). «Denunciar foto» y «Compartir» del boceto son de otra fase.
+ * «Ampliar»). «Denunciar foto» lo pone quien lo usa (`report`); «Compartir» del boceto es de otra fase.
  */
 export function MediaViewer({
   media,
@@ -82,6 +84,7 @@ export function MediaViewer({
   byline,
   isPrivate,
   onViewPlace,
+  report,
   topAction,
   onIndexChange,
   footer,
@@ -240,6 +243,20 @@ export function MediaViewer({
       </View>
       {footer ?? actions ?? (
         <View style={styles.bottom}>
+          {report === undefined ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={report.label}
+              onPress={() => {
+                report.onPress(shown);
+              }}
+              style={styles.report}
+            >
+              <Icon name="alert-triangle" size={iconSize.text} color={colors.white} />
+              <NativeText style={styles.reportText}>{report.label}</NativeText>
+            </Pressable>
+          )}
+          <View style={styles.flex} />
           {onViewPlace === undefined || heading === undefined ? null : (
             <Pressable
               accessibilityRole="button"
@@ -315,4 +332,14 @@ const styles = StyleSheet.create({
     minHeight: controlHeight.min,
   },
   viewPlaceText: { ...typography.label, color: colors.white },
+  flex: { flex: 1 },
+  // Como en el boceto: más discreto que «Ver el lugar».
+  report: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs2,
+    minHeight: controlHeight.min,
+    opacity: 0.85,
+  },
+  reportText: { ...typography.caption, color: colors.white },
 });

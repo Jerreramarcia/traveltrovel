@@ -124,6 +124,16 @@ Código:
 - [x] Una lista pública dice «Pública» (no «Solo yo») en su pantalla y en la pestaña Listas. `guardados/ListScreen.test.tsx`, `guardados/SavedScreen.test.tsx`.
 - [x] `comparar PerfilPublico` (nuevo en `comparar.json`) y `comparar nueva-lista` (el id que ya tenía el boceto NuevaLista): «boceto ok, app ok».
 
+### Tarea 12 · Denunciar, avisar de un cambio y bandeja de moderación (app, bocetos 61 y 62)
+
+- [x] Denunciar (`planes/[planId]/denunciar?target=plan|plan_media|review&id=` y `listas/[listId]/denunciar`): el título según la cosa, la línea con la cosa y su autor, los motivos de su tipo como opciones de radio, «Cuéntanos más (opcional)» con 500 caracteres, el texto del spec y «Enviar denuncia», apagado sin motivo. Salir con algo elegido o escrito pregunta antes. Sin cuenta lleva a «Crea tu cuenta». `comunidad/ReportScreen.test.tsx`.
+- [x] Denuncia enviada (en el sitio de Denunciar): «Dejar de ver planes de <nombre>» (o «las reseñas de <nombre>»), que oculta al autor y sigue en pie aunque su reseña deje de verse; «Volver al plan» (o «a la lista») e «Ir al inicio». `comunidad/ReportSentScreen.test.tsx`.
+- [x] «Denunciar este plan» al final de la ficha, «Denunciar foto» en el visor de las fotos del plan y «Denunciar lista» en el menú de una lista pública; nunca en lo mío; sin cuenta, a «Crea tu cuenta». `planes/PlanScreen.test.tsx`, `planes/PlanViewerScreen.test.tsx`, `guardados/PublicListScreen.test.tsx`.
+- [x] «Avisar de un cambio» en la tarjeta de una parada, solo si la ficha dice que viajé con el plan (`permission.trip`, o `reason: "already"` si ya reseñé): «Ha cerrado», «Ha cambiado el horario», «Ha cambiado el precio» y «Otro», con texto opcional. `comunidad/StopNoticeSheet.test.tsx`, `planes/StopCardScreen.test.tsx`.
+- [x] Bandeja (`revision/denuncias`, solo revisoras; la entrada «Revisar denuncias» va en Perfil junto a «Revisar planes»): vista previa, número de denuncias y motivos, «Ver más» con el cursor; el detalle (`revision/denuncias/<tipo>:<id>`) con los textos, «Ver en su sitio», «Ocultar» (apagado sin norma), «Descartar» y, en planes con la insignia, «Quitar la insignia» (también con norma, Ruling 9). Nunca quién denunció. `comunidad/moderation/*.test.tsx`, `perfil/MyProfileScreen.test.tsx`.
+- [x] Avisos: textos del spec con su detalle y su destino (`review_prompt` → Valorar, `review_created` → Reseñas, `content_moderated` → normas, `badge_*` → Mis planes, `stop_notice` → la parada, `media_removed_account_deleted` → el plan, `report_resolved` → ninguno). `notificaciones/NotificationsScreen.test.tsx`.
+- [x] `comparar Denunciar` y `comparar DenunciaEnviada` (nuevos en `comparar.json`, con el plan de Roma de Lucía).
+
 ## Pruebas en el móvil
 
 Contra staging, con la API desplegada antes que la app (migración 0028 y el contrato nuevo del borrador).
@@ -183,6 +193,11 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 39. **Tarea 11.** En la página del creador, el botón «Compartir» del boceto pasa a ser el menú («Más opciones»), y el mapa de «Dónde ha estado» no se pinta: la API da los números, no los sitios. Las listas públicas van como portadas de 64 con su nombre, dos por fila.
 40. **Tarea 11.** «Editar» de una lista (en su pantalla y en la lista pública, solo para quien la creó) abre el mismo formulario de Nueva lista con el nombre y quién la ve. Una lista pública suma en su pantalla «Ver cómo la ven», que abre `listas/<id>`.
 
+41. **Tarea 12.** Las listas se denuncian desde su propia ruta (`listas/[listId]/denunciar` y `denuncia-enviada`): no tienen plan para `planes/[planId]/…`. La de planes acepta también `target=list`, sin plan.
+42. **Tarea 12.** «Avisar de un cambio» sale también a quien ya reseñó (`permission.reason === "already"`): la API solo da `permission.trip` a quien aún puede reseñar. Si el aviso da 403, la hoja lo dice.
+43. **Tarea 12.** En el visor de las fotos de una reseña no sale «Denunciar foto»: la reseña, con sus fotos, se denuncia desde su menú (spec §2.5.1). En el de las fotos del plan, sí (`plan_media`).
+44. **Tarea 12.** La norma de «Ocultar» y de «Quitar la insignia» se elige en el detalle de la bandeja con el texto de las normas (boceto 63); el aviso al autor la dice corta («por usar fotos que no son tuyas»), con `comunidad.rules.*`.
+
 ## Pendiente
 
 - ~~Borrar un plan aún no borra sus reseñas ni sus fotos (spec §6.2.4, «el borrado de un plan»), y ninguna tarea del plan lo recoge. Pasa al borrar la cuenta de su autor (`deleteAccountPlans` borra sus planes publicados). Las reseñas huérfanas no se ven (sin plan, la lista y las fotos dan 404), pero sus filas y sus ficheros quedan. Encaja en la tarea 7 (cuenta borrada).~~ Resuelto en la tarea 7 con `planes.PlanDeleted`.
@@ -214,3 +229,5 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 - ~~Apagar «Perfil público» en Privacidad no vuelve a pedir la pestaña Listas: las listas públicas, que la API pasa a «Solo yo», siguen diciendo «Pública» hasta refrescar. `perfil` no puede importar `guardados` (ciclo: `guardados` usa `useSaveProfile`).~~ Resuelto en la revisión de la tarea 11: Privacidad vuelve a pedir `["guardados", dueño]` y `["comunidad", dueño]` por prefijo literal, sin importar esas features.
 - El autor de una reseña aún no lleva a su página (spec §2.3.4): la tarea 11 solo pedía la ficha.
 - En la comparación con el boceto Descubrir (Chrome a 390 de la maqueta web), la ficha destacada y las de las filas parecen más anchas que la pantalla y se cortan a la derecha. La tarea 10 no toca ese cálculo del ancho (`DiscoverScreen`, `onLayout`); falta mirarlo en un móvil.
+- Tarea 12: la maqueta no trae avisos de ejemplo de los tipos de comunidad (solo los del grupo), para no cambiar la comparación del boceto 39 ni sumar literales a `check:maqueta`; se prueban en `NotificationsScreen.test.tsx`.
+- Tarea 12: el detalle de la bandeja busca la cosa en las páginas ya pedidas y pide las siguientes; con muchas páginas tarda. No hay ruta de una sola cosa.

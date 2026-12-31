@@ -57,6 +57,17 @@ describe("MyProfileScreen", () => {
     expect(onReview).toHaveBeenCalled();
   });
 
+  it("«Revisar denuncias» (la bandeja) solo sale a quien la ruta da a dónde ir, junto a «Revisar planes»", async () => {
+    const first = await renderApp(<MyProfileScreen />);
+    await screen.findByText("Juanma");
+    expect(screen.queryByRole("button", { name: "Revisar denuncias" })).toBeNull();
+    await first.unmount();
+    const onModerate = jest.fn();
+    await renderApp(<MyProfileScreen onReview={jest.fn()} onModerate={onModerate} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Revisar denuncias" }));
+    expect(onModerate).toHaveBeenCalled();
+  });
+
   it("deja libre abajo el hueco de la barra flotante", async () => {
     await renderApp(
       <TabBarClearanceProvider value={tabBarClearance(34)}>

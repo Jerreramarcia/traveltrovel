@@ -736,5 +736,17 @@
     "ruta": "/perfil/lucia.viaja",
     "boceto": "PerfilPublico.dc.html",
     "sesion": true
+  },
+  {
+    "id": "Denunciar",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000003/denunciar?target=plan&id=f6a00000-0000-4000-8000-000000000003",
+    "boceto": "Denunciar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "DenunciaEnviada",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000003/denuncia-enviada?target=plan&id=f6a00000-0000-4000-8000-000000000003",
+    "boceto": "DenunciaEnviada.dc.html",
+    "sesion": true
   }
 ]

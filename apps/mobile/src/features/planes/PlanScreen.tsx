@@ -16,7 +16,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useToast } from "../../lib/toast";
 import { useGoBack } from "../../navigation/useGoBack";
-import { VerifiedTag } from "../../ui";
+import { TextAction, VerifiedTag } from "../../ui";
 import { MediaCarousel, MediaTile } from "../medios";
 import { getNetwork } from "../sinconexion";
 import type { PlanDay, PlanDetail, PlanStop } from "./api";
@@ -26,6 +26,8 @@ import {
   ExcursionBox,
   Fact,
   Include,
+  needAccountHref,
+  reportHref,
   StatTile,
   useAccountAction,
 } from "./planParts";
@@ -35,6 +37,7 @@ import { PlanFooter } from "./PlanFooter";
 import { orderedMedia, planPriceLevel } from "./planMedia";
 import { type PlanView, viewMedia } from "./publish/draftPreview";
 import { useIsGuest } from "./useIsGuest";
+import { useIsMine } from "./useIsMine";
 import { WithPlan } from "./WithPlan";
 
 // Medidas del boceto PlanGratis: portada de 210 que la hoja tapa 24 por abajo; tiras de 82.
@@ -51,8 +54,9 @@ const SHEET_RADIUS = radius.pill;
  * se lee igual, con el aviso; guardar y usar piden cuenta.
  * Bajo el título va la nota y, al final, las reseñas; las dos son de `comunidad` y las pone la ruta.
  * Junto al autor, «Plan probado» si lo tiene (boceto Plan), que abre su explicación. Los precios de
- * pago, «Comprar» y el ajuste a fechas del boceto son de otras fases y no se pintan. Necesita
- * conexión.
+ * pago, «Comprar» y el ajuste a fechas del boceto son de otras fases y no se pintan. Al final,
+ * «Denunciar este plan» (boceto Plan), salvo en los míos; sin cuenta lleva a «Crea tu cuenta».
+ * Necesita conexión.
  */
 export function PlanScreen(props: PlanScreenProps) {
   if (props.mode === "preview") {
@@ -161,6 +165,7 @@ function Plan({
     router.push(`/planes/${plan.id}/foto/${mediaId}`);
   };
   const authorLink = preview ? null : plan.author.profileLink;
+  const mine = useIsMine(plan.author.profileLink?.profileId);
   const strip = media.slice(0, STRIP_TILES);
   const hiddenCount = media.length - STRIP_TILES + 1;
 
@@ -395,6 +400,22 @@ function Plan({
             <DayBlock key={day.day} plan={plan} day={day} preview={preview} />
           ))}
           {reviews}
+          {preview || mine ? null : (
+            <View style={styles.report}>
+              <TextAction
+                label={t("planes.plan.report")}
+                size="small"
+                tone="muted"
+                onPress={() => {
+                  router.push(
+                    guest
+                      ? needAccountHref(plan.id, "denunciar")
+                      : reportHref(plan.id, "plan", plan.id),
+                  );
+                }}
+              />
+            </View>
+          )}
         </View>
       </ScrollView>
       {preview ? null : (
@@ -562,5 +583,6 @@ const styles = StyleSheet.create({
     marginBottom: -spacing.xs,
   },
   freeText: { ...typography.captionStrong, color: colors.accentDark },
+  report: { alignSelf: "flex-start", marginTop: spacing.xs },
   legNote: { ...typography.caption, color: colors.textSecondary, paddingLeft: spacing.sm2 },
 });

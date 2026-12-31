@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { Image, Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
 import { TextAction } from "../../ui";
-import { type PublicList, usePublicList } from "../comunidad";
+import { type PublicList, ReviewMenu, usePublicList } from "../comunidad";
 import { useSession } from "../identidad";
 import { useProfile } from "../perfil";
 import { creatorHref, planMediaUri } from "../planes";
@@ -28,7 +28,8 @@ const OWNER_LINE = 20;
 /**
  * Una lista pública por su enlace (spec §2.6, sin boceto propio: las piezas de Guardados): su
  * nombre, la portada (la foto del primer plan con foto), su dueña (lleva a su página) y lo que
- * lleva. Se ve sin cuenta. A su dueña le sale «Editar»; a nadie, «Seguir» ni «Guardar lista».
+ * lleva. Se ve sin cuenta. A su dueña le sale «Editar»; a las demás, el menú con «Denunciar lista»
+ * (sin cuenta lleva a «Crea tu cuenta»); a nadie, «Seguir» ni «Guardar lista».
  */
 export function PublicListScreen({ listId }: { listId: string }) {
   const { t } = useTranslation();
@@ -81,6 +82,7 @@ function Content({ list, onBack }: { list: PublicList; onBack: () => void }) {
   const { t } = useTranslation();
   const router = useRouter();
   const mine = useIsOwner(list);
+  const { status } = useSession();
   const ownerSlop = hitSlopTo44(OWNER_LINE);
   const ownerLink = list.owner.profileLink;
   const by = (
@@ -105,7 +107,24 @@ function Content({ list, onBack }: { list: PublicList; onBack: () => void }) {
               router.push(`/guardados/listas/${list.id}/editar` as Href);
             }}
           />
-        ) : null}
+        ) : (
+          <ReviewMenu
+            label={t("guardados.publicList.menu")}
+            items={[
+              {
+                icon: "alert-triangle",
+                label: t("guardados.publicList.report"),
+                onPress: () => {
+                  router.push(
+                    status === "signedOut"
+                      ? "/necesitas-cuenta?accion=denunciar"
+                      : `/listas/${list.id}/denunciar`,
+                  );
+                },
+              },
+            ]}
+          />
+        )}
       </View>
       <View style={styles.cover}>
         <LinearGradient

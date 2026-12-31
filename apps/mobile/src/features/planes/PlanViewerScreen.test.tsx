@@ -35,13 +35,13 @@ function serve(plan = planDetailFixture()) {
 }
 
 describe("PlanViewerScreen", () => {
-  it("says «Foto de <autor del plan> · <mes>», the place and the position, with no report button", async () => {
+  it("says «Foto de <autor del plan> · <mes>», the place and the position, and «Denunciar foto»", async () => {
     serve();
     await renderApp(<PlanViewerScreen planId={planId(1)} mediaId={mediaId(1)} />);
     expect(await screen.findByText("Foto de Rui P. · octubre")).toBeTruthy();
     expect(screen.getByText("1 / 6 · Día 1")).toBeTruthy();
     expect(screen.getByText("Café en Baixa")).toBeTruthy();
-    expect(screen.queryByText(/Denunciar/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Denunciar foto" })).toBeTruthy();
     expect(screen.queryByLabelText(/Compartir/)).toBeNull();
     const image = screen.getByTestId(`viewer-photo-${mediaId(1)}`);
     expect(image.props.source).toEqual({
@@ -124,5 +124,45 @@ describe("PlanViewerScreen", () => {
     expect(screen.getByText("Puede que su autor la haya quitado de la reseña.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Ver las reseñas" }));
     expect(mockRouter.replace).toHaveBeenCalledWith(`/planes/${planId(1)}/resenas`);
+  });
+});
+
+describe("PlanViewerScreen · denunciar foto", () => {
+  it("«Denunciar foto» opens Denunciar with the photo shown and its plan", async () => {
+    serve();
+    await renderApp(<PlanViewerScreen planId={planId(1)} mediaId={mediaId(2)} />, {
+      signedIn: true,
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Denunciar foto" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      `/planes/${planId(1)}/denunciar?target=plan_media&id=${mediaId(2)}`,
+    );
+  });
+
+  it("without a session it leads to «Crea tu cuenta»", async () => {
+    serve();
+    await renderApp(<PlanViewerScreen planId={planId(1)} mediaId={mediaId(1)} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Denunciar foto" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      `/necesitas-cuenta?planId=${planId(1)}&accion=denunciar`,
+    );
+  });
+
+  it("the photos of a review have no «Denunciar foto»: the review is reported from its menu", async () => {
+    serve();
+    await renderApp(
+      <PlanViewerScreen
+        planId={planId(1)}
+        mediaId="m1"
+        review={{
+          loading: false,
+          author: "Lucía P.",
+          month: null,
+          media: [{ id: "m1", kind: "photo", source: { uri: "x" }, image: { uri: "x" } }],
+        }}
+      />,
+    );
+    await screen.findByText("Foto de Lucía P.");
+    expect(screen.queryByRole("button", { name: "Denunciar foto" })).toBeNull();
   });
 });

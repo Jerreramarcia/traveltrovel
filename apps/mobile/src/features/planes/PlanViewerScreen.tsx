@@ -5,14 +5,18 @@ import { MediaViewer, type ViewerMedia } from "../medios";
 import { StateScreen } from "../sistema";
 import type { PlanDetail } from "./api";
 import { monthName, orderedMedia, viewerMedia } from "./planMedia";
+import { needAccountHref, reportHref } from "./planParts";
+import { useIsGuest } from "./useIsGuest";
+import { useIsMine } from "./useIsMine";
 import { WithPlan } from "./WithPlan";
 
 /**
  * Visor de las fotos y vídeos de un plan (boceto VisorFoto): pantalla completa, de uno a otro en el
  * orden del itinerario, con la posición («3 / 14 · Día 1»), la parada, «Foto de <autor del plan> ·
- * <mes>» y «Ver el lugar». Con `review`, las fotos de una reseña del plan: «Foto de <quien la
- * escribió> · <mes del viaje>», sin parada. «Denunciar foto» y «Compartir» del boceto son de otra
- * fase. Pública.
+ * <mes>», «Ver el lugar» y «Denunciar foto» (no en mis planes; sin cuenta, lleva a «Crea tu cuenta»).
+ * Con `review`, las fotos de una reseña del plan: «Foto de <quien la escribió> · <mes del viaje>»,
+ * sin parada ni «Denunciar foto» (la reseña, con sus fotos, se denuncia desde su menú). «Compartir»
+ * del boceto es de otra fase. Pública.
  */
 export function PlanViewerScreen({
   planId,
@@ -97,6 +101,8 @@ function ReviewViewer({
 function Viewer({ plan, mediaId }: { plan: PlanDetail; mediaId: string }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const guest = useIsGuest();
+  const mine = useIsMine(plan.author.profileLink?.profileId);
   const goBack = useGoBack(`/planes/${plan.id}/galeria`);
   const items = orderedMedia(plan);
   const start = items.findIndex((item) => item.media.id === mediaId);
@@ -134,6 +140,22 @@ function Viewer({ plan, mediaId }: { plan: PlanDetail; mediaId: string }) {
           ? t("planes.viewer.by", { name })
           : t("planes.viewer.byMonth", { name, month });
       }}
+      {...(mine
+        ? {}
+        : {
+            report: {
+              label: t("planes.viewer.report"),
+              onPress: (index: number) => {
+                const shown = items[index]?.media.id;
+                if (shown === undefined) return;
+                router.push(
+                  guest
+                    ? needAccountHref(plan.id, "denunciar")
+                    : reportHref(plan.id, "plan_media", shown),
+                );
+              },
+            },
+          })}
       onViewPlace={(index) => {
         const stop = items[index]?.stop;
         if (stop !== null && stop !== undefined)

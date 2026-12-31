@@ -33,6 +33,9 @@ export default function ProfileScreen() {
                 onReview: () => {
                   router.push("/revision");
                 },
+                onModerate: () => {
+                  router.push("/revision/denuncias");
+                },
               }
             : {})}
         />

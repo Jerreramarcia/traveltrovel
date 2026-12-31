@@ -133,3 +133,35 @@ describe("PublicListScreen", () => {
     expect(await screen.findByText("Esta lista ya no está")).toBeTruthy();
   });
 });
+
+describe("PublicListScreen · denunciar lista", () => {
+  it("someone else's list has «Denunciar lista» in its menu", async () => {
+    installFakeApi({
+      [LIST]: () => reply(200, publicList()),
+      "GET /v1/perfil/yo": () =>
+        reply(200, { id: "5b0f2a0e-0000-4000-8000-000000000001", preferences: {} }),
+    });
+    await renderApp(<PublicListScreen listId={listId(1)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Más opciones de la lista" }));
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Denunciar lista" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/listas/${listId(1)}/denunciar`);
+  });
+
+  it("without a session it leads to «Crea tu cuenta»", async () => {
+    installFakeApi({ [LIST]: () => reply(200, publicList()) });
+    await renderApp(<PublicListScreen listId={listId(1)} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Más opciones de la lista" }));
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Denunciar lista" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/necesitas-cuenta?accion=denunciar");
+  });
+
+  it("my own list has no menu to report it", async () => {
+    installFakeApi({
+      [LIST]: () => reply(200, publicList()),
+      "GET /v1/perfil/yo": () => reply(200, { id: OWNER_ID, preferences: {} }),
+    });
+    await renderApp(<PublicListScreen listId={listId(1)} />, { signedIn: true });
+    await screen.findByRole("button", { name: "Editar" });
+    expect(screen.queryByRole("button", { name: "Más opciones de la lista" })).toBeNull();
+  });
+});

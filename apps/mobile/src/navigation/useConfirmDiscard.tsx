@@ -3,7 +3,8 @@ import { usePreventRemove } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-export type DiscardKind = "stop" | "blur" | "memory" | "memoryEdit" | "pick" | "marks" | "review";
+export type DiscardKind =
+  "stop" | "blur" | "memory" | "memoryEdit" | "pick" | "marks" | "review" | "report";
 
 /**
  * Pregunta antes de salir de una pantalla con cambios sin guardar. Engancha la retirada de la ruta,

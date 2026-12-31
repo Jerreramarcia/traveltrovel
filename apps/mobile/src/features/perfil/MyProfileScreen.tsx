@@ -17,19 +17,34 @@ import { WithProfile } from "./ui";
 
 /**
  * Pestaña Perfil con sesión. El panel del creador, los planes comprados y las listas de planes,
- * viajes y guardados llegan en otras fases. `onReview` llega solo a las cuentas revisoras, desde la
- * ruta: `perfil` no importa `planes`.
+ * viajes y guardados llegan en otras fases. `onReview` («Revisar planes») y `onModerate` (la
+ * bandeja de denuncias) llegan solo a las cuentas revisoras, desde la ruta: `perfil` no importa
+ * `planes` ni `comunidad`.
  */
-export function MyProfileScreen({ onReview }: { onReview?: () => void }) {
+export function MyProfileScreen({
+  onReview,
+  onModerate,
+}: {
+  onReview?: () => void;
+  onModerate?: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <WithProfile title={t("profile.title")} back={false}>
-      {(profile) => <Content profile={profile} onReview={onReview} />}
+      {(profile) => <Content profile={profile} onReview={onReview} onModerate={onModerate} />}
     </WithProfile>
   );
 }
 
-function Content({ profile, onReview }: { profile: Profile; onReview: (() => void) | undefined }) {
+function Content({
+  profile,
+  onReview,
+  onModerate,
+}: {
+  profile: Profile;
+  onReview: (() => void) | undefined;
+  onModerate: (() => void) | undefined;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const clearance = useTabBarClearance();
@@ -103,6 +118,14 @@ function Content({ profile, onReview }: { profile: Profile; onReview: (() => voi
               icon="check"
               trailing="chevron"
               onPress={onReview}
+            />
+          )}
+          {onModerate === undefined ? null : (
+            <ListRow
+              label={t("profile.moderate")}
+              icon="alert-triangle"
+              trailing="chevron"
+              onPress={onModerate}
             />
           )}
         </ListSection>

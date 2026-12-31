@@ -195,7 +195,8 @@
     "avatarLabel": "Tu inicial",
     "createPlan": "Crear un plan",
     "myPlans": "Mis planes publicados",
-    "review": "Revisar planes"
+    "review": "Revisar planes",
+    "moderate": "Revisar denuncias"
   },
   "editProfile": {
     "title": "Editar perfil",
@@ -1166,7 +1167,24 @@
       "body": "Aquí verás quién se une a tus viajes, quién sale y quién cambia el plan."
     },
     "error": "No hemos podido cargar los avisos.",
-    "moreError": "No hemos podido cargar más avisos."
+    "moreError": "No hemos podido cargar más avisos.",
+    "badgeDeniedReason": "Tu plan «{{trip}}» no tiene la insignia «Plan probado»: {{reason}}",
+    "moderated": {
+      "plan": "Hemos retirado tu plan «{{trip}}» por {{reason}}",
+      "plan_media": "Hemos retirado una foto de «{{trip}}» por {{reason}}",
+      "review": "Hemos retirado tu reseña de «{{trip}}» por {{reason}}",
+      "list": "Hemos retirado tu lista «{{trip}}» por {{reason}}",
+      "badge": "Hemos quitado la insignia «Plan probado» de «{{trip}}» por {{reason}}"
+    },
+    "stopNotice": "Aviso de cambio en {{stop}} ({{trip}}): {{change}}",
+    "stopChanges": {
+      "closed": "ha cerrado",
+      "hours": "ha cambiado el horario",
+      "price": "ha cambiado el precio",
+      "other": "otro cambio"
+    },
+    "mediaRemoved_one": "Se ha quitado {{count}} foto de {{trip}} porque su autora borró su cuenta",
+    "mediaRemoved_other": "Se han quitado {{count}} fotos de {{trip}} porque su autora borró su cuenta"
   },
   "cartera": {
     "title": "Cartera",
@@ -1775,7 +1793,8 @@
       "savedToast": "Plan guardado",
       "addToList": "Añadir a lista",
       "saveError": "No hemos podido guardarlo. Inténtalo de nuevo.",
-      "unsaveError": "No hemos podido quitarlo de guardados. Inténtalo de nuevo."
+      "unsaveError": "No hemos podido quitarlo de guardados. Inténtalo de nuevo.",
+      "report": "Denunciar este plan"
     },
     "stop": {
       "back": "Volver",
@@ -1839,7 +1858,8 @@
       "goneBody": "Puede que el autor la haya quitado del plan.",
       "toGallery": "Ver las fotos",
       "reviewGoneBody": "Puede que su autor la haya quitado de la reseña.",
-      "toReviews": "Ver las reseñas"
+      "toReviews": "Ver las reseñas",
+      "report": "Denunciar foto"
     },
     "withPhotos": {
       "by": "Plan de {{name}}",
@@ -2549,7 +2569,9 @@
       "notFoundTitle": "Esta lista ya no está",
       "notFoundBody": "Puede que su dueña la haya hecho privada o la haya borrado.",
       "toDiscover": "Ir a Descubrir",
-      "loadError": "No hemos podido cargar la lista."
+      "loadError": "No hemos podido cargar la lista.",
+      "menu": "Más opciones de la lista",
+      "report": "Denunciar lista"
     }
   },
   "descartar": {
@@ -2582,6 +2604,10 @@
     "review": {
       "title": "¿Descartar la reseña?",
       "body": "Perderás lo que has escrito y las fotos elegidas."
+    },
+    "report": {
+      "title": "¿Descartar la denuncia?",
+      "body": "Perderás el motivo y lo que has escrito."
     }
   },
   "comunidad": {
@@ -2767,6 +2793,155 @@
       "shown": "Vuelves a ver los planes de {{name}}",
       "error": "No se ha podido. Vuelve a intentarlo.",
       "loadError": "No hemos podido cargar la lista."
+    },
+    "report": {
+      "label": "Denunciar",
+      "back": "Volver",
+      "titles": {
+        "plan": "Denunciar este plan",
+        "plan_media": "Denunciar foto",
+        "review": "Denunciar reseña",
+        "list": "Denunciar lista"
+      },
+      "lines": {
+        "plan": "{{title}}, de {{author}}",
+        "plan_media": "Una foto de {{title}}, de {{author}}",
+        "review": "La reseña de {{author}} sobre {{title}}",
+        "list": "{{title}}, de {{author}}"
+      },
+      "reasons": {
+        "plan": {
+          "false_info": "Información falsa o engañosa",
+          "not_own_photos": "Fotos que no son suyas",
+          "offensive": "Contenido ofensivo o peligroso",
+          "spam": "Spam o publicidad",
+          "other": "Otro motivo"
+        },
+        "plan_media": {
+          "unwanted_person": "Sale alguien que no quiere salir",
+          "not_own_photo": "Foto que no es suya",
+          "offensive": "Contenido ofensivo",
+          "other": "Otro motivo"
+        },
+        "review": {
+          "not_traveled": "No viajó con este plan",
+          "offensive": "Contenido ofensivo",
+          "spam": "Spam o publicidad",
+          "other": "Otro motivo"
+        },
+        "list": {
+          "offensive": "Contenido ofensivo",
+          "spam": "Spam o publicidad",
+          "other": "Otro motivo"
+        }
+      },
+      "more": "Cuéntanos más (opcional)",
+      "placeholder": "Qué has visto y dónde",
+      "anonymous": "Una persona del equipo lo revisará. El creador no sabrá quién ha denunciado.",
+      "send": "Enviar denuncia",
+      "needReason": "Elige un motivo",
+      "errors": {
+        "rateLimited": "Has enviado muchas denuncias seguidas. Prueba dentro de un rato.",
+        "gone": "Ya no se puede denunciar: no está publicado.",
+        "generic": "No se ha podido enviar la denuncia. Vuelve a intentarlo."
+      },
+      "goneTitle": "Ya no está",
+      "goneBody": "Puede que su autor lo haya quitado.",
+      "toDiscover": "Ir a Descubrir",
+      "questions": {
+        "plan": "¿Qué pasa con él?",
+        "plan_media": "¿Qué pasa con ella?",
+        "review": "¿Qué pasa con ella?",
+        "list": "¿Qué pasa con ella?"
+      }
+    },
+    "reportSent": {
+      "label": "Denuncia",
+      "title": "Gracias por avisarnos",
+      "body": "Hemos recibido tu denuncia y la revisaremos. Te escribiremos si necesitamos algo más.",
+      "hidePlans": "Dejar de ver planes de {{name}}",
+      "hideReviews": "Dejar de ver las reseñas de {{name}}",
+      "hidden": "Ya no verás planes ni reseñas de {{name}}",
+      "hideError": "No se ha podido. Vuelve a intentarlo.",
+      "backToPlan": "Volver al plan",
+      "backToList": "Volver a la lista",
+      "home": "Ir al inicio"
+    },
+    "stopNotice": {
+      "open": "Avisar de un cambio",
+      "openHint": "¿Ha cerrado o ha cambiado algo? Avisamos al creador.",
+      "title": "Avisar de un cambio",
+      "subtitle": "Avisamos al creador de {{stop}} para que lo corrija.",
+      "kinds": {
+        "closed": "Ha cerrado",
+        "hours": "Ha cambiado el horario",
+        "price": "Ha cambiado el precio",
+        "other": "Otro"
+      },
+      "more": "Cuéntanos más (opcional)",
+      "placeholder": "Qué ha cambiado",
+      "send": "Enviar aviso",
+      "needKind": "Elige qué ha cambiado",
+      "cancel": "Cancelar",
+      "sent": "Gracias. Avisaremos al creador.",
+      "errors": {
+        "forbidden": "Solo pueden avisar quienes viajaron con este plan.",
+        "gone": "Esta parada ya no está en el plan.",
+        "rateLimited": "Has enviado muchos avisos seguidos. Prueba dentro de un rato.",
+        "generic": "No se ha podido enviar el aviso. Vuelve a intentarlo."
+      }
+    },
+    "rules": {
+      "own": "copiar contenido de otros",
+      "photos": "usar fotos que no son tuyas",
+      "prices": "precios u horarios que no son reales",
+      "personal": "datos personales o contenido ofensivo",
+      "affiliate": "enlaces de afiliados sin avisar"
+    },
+    "moderation": {
+      "label": "Revisión",
+      "title": "Denuncias",
+      "subtitle": "Lo denunciado y sin decidir, de lo más denunciado a lo menos.",
+      "empty": "No hay denuncias por revisar.",
+      "open": "Revisar {{preview}}",
+      "noPreview": "Ya no existe",
+      "kinds": {
+        "plan": "Plan",
+        "plan_media": "Foto de un plan",
+        "review": "Reseña",
+        "list": "Lista"
+      },
+      "count_one": "{{count}} denuncia",
+      "count_other": "{{count}} denuncias",
+      "reason": "{{reason}} ({{count}})",
+      "more": "Ver más",
+      "moreError": "No hemos podido cargar más denuncias.",
+      "noAccessTitle": "Esta página no existe",
+      "noAccessBody": "No hay nada que ver aquí.",
+      "toProfile": "Ir a Perfil",
+      "goneTitle": "Ya se ha decidido",
+      "goneBody": "Estas denuncias ya no están abiertas.",
+      "toQueue": "Volver a la bandeja",
+      "reasons": "Motivos",
+      "texts": "Lo que cuentan",
+      "noTexts": "Nadie ha añadido nada.",
+      "viewInPlace": "Ver en su sitio",
+      "rule": "Norma que incumple",
+      "ruleHint": "Ocultar y quitar la insignia piden una norma: es lo que leerá el autor.",
+      "hide": "Ocultar",
+      "dismiss": "Descartar",
+      "revokeBadge": "Quitar la insignia",
+      "needRule": "Elige la norma que incumple",
+      "done": {
+        "hide": "Oculto. Avisamos al autor y a quien lo denunció.",
+        "dismiss": "Descartado. Avisamos a quien lo denunció.",
+        "revoke_badge": "Insignia quitada. Avisamos al autor."
+      },
+      "errors": {
+        "gone": "Otra persona ya lo ha decidido.",
+        "noBadge": "El plan ya no tiene la insignia.",
+        "generic": "No se ha podido. Vuelve a intentarlo."
+      }
     }
   }
 }

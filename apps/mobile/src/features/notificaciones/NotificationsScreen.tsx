@@ -19,6 +19,7 @@ import { FlatList, Pressable, StyleSheet, Text as NativeText, View } from "react
 import { usePullToRefresh, useRefetchOnFocus } from "../../lib/refresh";
 import { useGoBack } from "../../navigation/useGoBack";
 import { AppRefreshControl, QueryErrorCard } from "../../ui";
+import { isCommunityRule, isReportTarget, isStopNoticeKind, type ReportTarget } from "../comunidad";
 import { StateScreen } from "../sistema";
 import type { AppNotification, NotificationType } from "./api";
 import { timeAgo } from "./timeAgo";
@@ -186,10 +187,50 @@ function targetScreen(notification: AppNotification): string {
   }
 }
 
-/** A dónde lleva el aviso, o a ningún sitio. Los de la revisión no traen el plan: a «Mis planes». */
+/**
+ * Pantalla de un plan a la que lleva cada aviso de planes y comunidad: «¿Qué tal fue?» a Valorar,
+ * una reseña nueva a Reseñas, un aviso de cambio a la parada y las fotos quitadas al plan. Sin plan
+ * (no debería pasar), a ninguna.
+ */
+function planTarget(notification: AppNotification): Href | null {
+  const { planId } = notification;
+  if (planId === null) return null;
+  switch (notification.type) {
+    case "review_prompt":
+      return `/planes/${planId}/valorar` as Href;
+    case "review_created":
+      return `/planes/${planId}/resenas` as Href;
+    case "stop_notice": {
+      const stopId = notification.detail?.stopId ?? null;
+      return stopId === null ? `/planes/${planId}` : `/planes/${planId}/parada/${stopId}`;
+    }
+    default:
+      return `/planes/${planId}` as Href;
+  }
+}
+
+/**
+ * A dónde lleva el aviso, o a ningún sitio. Los de la revisión y la insignia, a «Mis planes»; lo
+ * retirado por moderación, a las normas; «Hemos revisado tu denuncia», a ninguno.
+ */
 function targetOf(notification: AppNotification): Href | null {
-  if (notification.type === "plan_approved" || notification.type === "plan_rejected") {
-    return "/mis-planes";
+  switch (notification.type) {
+    case "plan_approved":
+    case "plan_rejected":
+    case "badge_granted":
+    case "badge_denied":
+      return "/mis-planes";
+    case "content_moderated":
+      return "/mis-planes/normas";
+    case "report_resolved":
+      return null;
+    case "review_prompt":
+    case "review_created":
+    case "stop_notice":
+    case "media_removed_account_deleted":
+      return planTarget(notification);
+    default:
+      break;
   }
   const tripId = targetTrip(notification);
   return tripId === null ? null : (`/viajes/${tripId}${targetScreen(notification)}` as Href);
@@ -232,8 +273,57 @@ export function notificationText(t: TFunction, notification: AppNotification): s
   if (notification.type === "guest_claimed" && detail?.subjectName != null) {
     return t("notificaciones.guestClaimed", { ...values, guest: detail.subjectName });
   }
-  return t(`notificaciones.items.${notification.type}`, values);
+  return (
+    communityText(t, notification, values) ?? t(`notificaciones.items.${notification.type}`, values)
+  );
 }
+
+/**
+ * Los avisos de comunidad con su detalle: la cosa retirada y la norma, el motivo de la insignia
+ * negada, la parada y el cambio (nunca quién avisó) y cuántas fotos se quitaron. Sin detalle, el
+ * texto corto del tipo (`null`).
+ */
+function communityText(
+  t: TFunction,
+  notification: AppNotification,
+  values: { actor: string; trip: string },
+): string | null {
+  const { detail } = notification;
+  switch (notification.type) {
+    case "content_moderated": {
+      const kind = detail?.kind;
+      const rule = detail?.text;
+      if (!isModeratedKind(kind) || !isCommunityRule(rule)) return null;
+      return t(`notificaciones.moderated.${kind}`, {
+        ...values,
+        reason: t(`comunidad.rules.${rule}`),
+      });
+    }
+    case "badge_denied":
+      return detail?.text == null
+        ? null
+        : t("notificaciones.badgeDeniedReason", { ...values, reason: detail.text });
+    case "stop_notice": {
+      const kind = detail?.kind;
+      if (detail?.text == null || !isStopNoticeKind(kind)) return null;
+      return t("notificaciones.stopNotice", {
+        ...values,
+        stop: detail.text,
+        change: t(`notificaciones.stopChanges.${kind}`),
+      });
+    }
+    case "media_removed_account_deleted":
+      return detail?.count == null
+        ? null
+        : t("notificaciones.mediaRemoved", { ...values, count: detail.count });
+    default:
+      return null;
+  }
+}
+
+/** Lo retirado: algo denunciable o la insignia «Plan probado» (Ruling 9). */
+const isModeratedKind = (kind: string | null | undefined): kind is ReportTarget | "badge" =>
+  kind === "badge" || isReportTarget(kind);
 
 type Tone = "accent" | "danger" | "neutral";
 
@@ -251,7 +341,7 @@ const LOOK: Record<NotificationType, { icon: IconName; tone: Tone }> = {
   guest_claimed: { icon: "user-plus", tone: "accent" },
   plan_approved: { icon: "star", tone: "accent" },
   plan_rejected: { icon: "pencil", tone: "danger" },
-  // Tipos de la 6b: la tarea 12 les da su texto completo y su destino.
+  // Avisos de planes y comunidad (6b).
   review_created: { icon: "star", tone: "accent" },
   badge_granted: { icon: "shield", tone: "accent" },
   badge_denied: { icon: "shield", tone: "neutral" },

@@ -455,3 +455,53 @@ describe("PlanScreen · reseñas", () => {
     );
   });
 });
+
+describe("PlanScreen · denunciar", () => {
+  const RUI = "a3000000-0000-4000-8000-000000000077";
+  const byRui = planDetailFixture({
+    author: { kind: "profile", name: "Rui P.", profileLink: { username: null, profileId: RUI } },
+  });
+  const servePlan = (profileId: string | null) =>
+    installFakeApi({
+      [`GET /v1/planes/${planId(1)}`]: () => reply(200, byRui),
+      ...(profileId === null
+        ? {}
+        : {
+            "GET /v1/perfil/yo": () =>
+              reply(200, {
+                id: profileId,
+                name: "Rui P.",
+                username: "rui",
+                city: null,
+                bio: null,
+              }),
+          }),
+    });
+
+  it("«Denunciar este plan» opens Denunciar with the plan", async () => {
+    servePlan(null);
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Denunciar este plan" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      `/planes/${planId(1)}/denunciar?target=plan&id=${planId(1)}`,
+    );
+  });
+
+  it("without a session it leads to «Crea tu cuenta»", async () => {
+    servePlan(null);
+    await renderApp(<Screen planId={planId(1)} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Denunciar este plan" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      `/necesitas-cuenta?planId=${planId(1)}&accion=denunciar`,
+    );
+  });
+
+  it("my own plan is not offered for reporting", async () => {
+    servePlan(RUI);
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    await screen.findByText("Lisboa a pie, 1 día");
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Denunciar este plan" })).toBeNull();
+    });
+  });
+});

@@ -226,3 +226,20 @@ describe("StopCardScreen (de un plan)", () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
 });
+
+describe("StopCardScreen · avisar de un cambio", () => {
+  it("paints what the route gives for «Avisar de un cambio», with the stop's name", async () => {
+    serve();
+    const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+    await renderApp(
+      <StopCardScreen
+        planId={planId(1)}
+        stopId={stopId(1)}
+        onSaveStop={saveStop}
+        notice={(name) => <Text>{`Aviso de ${name}`}</Text>}
+      />,
+      { signedIn: true },
+    );
+    expect(await screen.findByText("Aviso de Café en Baixa")).toBeTruthy();
+  });
+});
