@@ -39,10 +39,17 @@ export const tripQueryKey = tripKey;
 export class ApiFailure extends Error {
   readonly status: number;
   readonly code: string | undefined;
-  constructor(failure: { status: number; code?: string | undefined }) {
+  /** Los `details` del error de la API, si los trae (p. ej. los `mediaIds` que faltan). */
+  readonly details: Record<string, unknown> | undefined;
+  constructor(failure: {
+    status: number;
+    code?: string | undefined;
+    details?: Record<string, unknown> | undefined;
+  }) {
     super(`api: ${String(failure.status)}`);
     this.status = failure.status;
     this.code = failure.code;
+    this.details = failure.details;
   }
 }
 

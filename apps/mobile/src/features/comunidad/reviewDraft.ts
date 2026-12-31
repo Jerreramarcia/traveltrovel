@@ -31,6 +31,11 @@ export type DraftPhoto = {
   private: boolean;
   /** Ya subida (la difuminada, o la de la galería al publicar): el id que le da la API. */
   uploaded: string | null;
+  /**
+   * La API dijo que ya no la tiene (`REVIEW_MEDIA_MISSING`) y no hay con qué volver a mandarla: hay
+   * que quitarla o elegirla otra vez.
+   */
+  missing?: boolean;
 };
 
 const EMPTY: DraftPhoto[] = [];

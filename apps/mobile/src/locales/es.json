@@ -2581,6 +2581,9 @@
       "addPhotos": "Añadir fotos",
       "photosCount": "{{count}} de {{max}} fotos",
       "removePhoto": "Quitar la foto {{number}}",
+      "missingPhoto": "Foto {{number}}: ya no está disponible",
+      "leftOut_one": "Se ha quedado fuera {{count}} foto: caben {{max}} por reseña.",
+      "leftOut_other": "Se han quedado fuera {{count}} fotos: caben {{max}} por reseña.",
       "sourceTitle": "Añadir fotos",
       "fromAlbum": "Del álbum del viaje",
       "fromAlbumHint": "Se copia: si la borras del viaje, sigue en la reseña.",
@@ -2609,8 +2612,8 @@
       "errors": {
         "already": "Ya has escrito una reseña de este plan.",
         "notAllowed": "Solo pueden reseñar quienes viajaron con este plan",
-        "rateLimited": "Has escrito muchas reseñas hoy. Prueba mañana.",
-        "missing": "Alguna foto del viaje ya no está. Quítala y vuelve a publicar.",
+        "rateLimited": "Has hecho muchas reseñas seguidas. Prueba más tarde.",
+        "missing": "Alguna foto ya no está disponible; quítala o vuelve a elegirla",
         "photo": "No se ha podido subir una foto. Vuelve a intentarlo.",
         "generic": "No se ha podido publicar la reseña. Vuelve a intentarlo.",
         "gone": "Esta reseña ya no se puede editar."

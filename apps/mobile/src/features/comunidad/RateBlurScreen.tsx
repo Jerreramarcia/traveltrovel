@@ -3,21 +3,34 @@ import { type Href, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { type BlurredPhoto, BlurScreen, photoUri } from "../medios";
-import { getNetwork } from "../sinconexion";
 import { uploadReviewPhoto } from "./api";
 import { draftPhotos, setDraftPhotos, updateDraftPhoto, useDraftPhotos } from "./reviewDraft";
+import { uploadFailureKey } from "./uploadFailure";
 
 /**
  * Difuminar una foto de la reseña que se escribe en Valorar: la herramienta de `medios`. La copia
  * difuminada se sube como foto de la reseña (`people: "blurred"`; la del viaje o la de la galería no
  * cambian) y solo entonces la foto entra. Volver sin guardar la deja fuera. Si hay más fotos que
- * difuminar, se sigue con la siguiente.
+ * difuminar, se sigue con la siguiente. Al editar una reseña, `reviewId` viaja de una foto a otra y
+ * de vuelta a Valorar: sin él, Valorar sería la de una reseña nueva y se perdería lo editado.
  */
-export function RateBlurScreen({ planId, photoKey }: { planId: string; photoKey: string }) {
+export function RateBlurScreen({
+  planId,
+  photoKey,
+  reviewId,
+}: {
+  planId: string;
+  photoKey: string;
+  reviewId?: string | undefined;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const photo = useDraftPhotos(planId).find((one) => one.key === photoKey);
-  const rateHref = `/planes/${planId}/valorar` as Href;
+  // Al editar, la reseña va en las dos direcciones: a la siguiente foto y de vuelta a Valorar.
+  const editing = reviewId === undefined ? "" : `resena=${reviewId}`;
+  const rateHref = `/planes/${planId}/valorar${editing === "" ? "" : `?${editing}`}` as Href;
+  const blurHref = (key: string) =>
+    `/planes/${planId}/valorar-difuminar?foto=${key}${editing === "" ? "" : `&${editing}`}` as Href;
   // Se pasa a la siguiente con `replace`: esta pantalla se desmonta sin que se haya salido.
   const moving = useRef(false);
   // Ya se ha difuminado o se ha vuelto: lo que pase con la foto lo decide esta pantalla.
@@ -57,7 +70,7 @@ export function RateBlurScreen({ planId, photoKey }: { planId: string; photoKey:
       return;
     }
     moving.current = true;
-    router.replace(`/planes/${planId}/valorar-difuminar?foto=${waiting.key}` as Href);
+    router.replace(blurHref(waiting.key));
   };
 
   const onBlurred = async (blurred: BlurredPhoto): Promise<string | null> => {
@@ -69,9 +82,7 @@ export function RateBlurScreen({ planId, photoKey }: { planId: string; photoKey:
       image: blurred.image.uri,
       thumb: blurred.thumb.uri,
     });
-    if (!result.ok) {
-      return t(getNetwork().online ? "comunidad.rate.errors.photo" : "sinconexion.needsNetwork");
-    }
+    if (!result.ok) return t(uploadFailureKey(result));
     settled.current = true;
     // La miniatura de la copia, para verla en Valorar: la herramienta borra la suya al acabar.
     let preview: string | null = null;

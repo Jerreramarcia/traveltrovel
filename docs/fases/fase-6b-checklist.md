@@ -99,6 +99,7 @@ Código:
 - [x] Reseñas: resumen con barras, «Todas» y «Con fotos» (`filter=photos`), lista por páginas, botón fijo con la misma regla, menú de cada reseña (ajena: «Denunciar reseña» y «Dejar de ver a <nombre>»; propia: «Editar» y «Borrar» con confirmación, que vuelve a pedir la lista). Sin cuenta, escribir y el menú llevan a `necesitas-cuenta`. `comunidad/ReviewsScreen.test.tsx`, `ReviewCard.test.tsx`.
 - [x] Valorar: «Publicar reseña» apagado sin estrellas con su motivo; una foto sin responder «¿Sale alguien?» no se sube ni cuenta en las 6; publicar manda `tripId`, estrellas, etiquetas, texto y `media` en orden y vuelve a la ficha con un aviso; salir con cambios pregunta; editar usa `PATCH` y conserva sus fotos. `comunidad/RateScreen.test.tsx`.
 - [x] Difuminar una foto de la reseña (`valorar-difuminar`): la copia se sube con `people: "blurred"` y solo entonces entra; volver la deja fuera. Las de la galería se difuminan desde el fichero ya preparado sin metadatos (`loadBlurSource` copia los `file:` en vez de bajarlos). `comunidad/RateBlurScreen.test.tsx`, `medios/blur.test.ts`.
+- [x] Al editar, el paso de difuminar lleva la reseña (`valorar-difuminar?foto=…&resena=…`) y vuelve a ella sin perder lo editado. `REVIEW_MEDIA_MISSING` marca las fotos de `details.mediaIds` (la de la galería sin difuminar se vuelve a subir con otro id); el tope de reseñas (también al subir una foto) se dice sin prometer cuándo; de la galería no entra más de lo que cabe y se avisa de lo que queda fuera. `comunidad/RateScreen.test.tsx`, `RateBlurScreen.test.tsx`.
 - [x] El visor del plan abre las fotos de una reseña (`/planes/<id>/foto/<mediaId>?resena=<id>`). `planes/PlanViewerScreen.test.tsx`.
 
 ## Pruebas en el móvil
@@ -148,6 +149,7 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 28. **Tarea 9.** Las fotos de la reseña que se escribe viven en memoria fuera de las pantallas (`comunidad/reviewDraft.ts`), porque las comparten Valorar y el paso de difuminar. Las del álbum se mandan como `kind: "trip"`; las de la galería se preparan sin metadatos al elegirlas y se suben al publicar (con su id, así reintentar no duplica); las difuminadas se suben al acabar de difuminar.
 29. **Tarea 9.** `planes` no importa `comunidad` (sería un ciclo): la nota y el bloque de reseñas de la ficha, y las fotos de una reseña en el visor, se los pasa la ruta, como el guardar de `guardados`.
 30. **Tarea 9.** `necesitas-cuenta` gana las acciones `valorar` (al entrar vuelve a Reseñas), `denunciar` y `ocultar` (no vuelven a su acción: se vuelve a pedir).
+31. **Tarea 9 (revisión).** Una foto que la API ya no tiene se marca en Valorar y no se vuelve a mandar hasta quitarla. La única que se rehace sola es la de la galería sin difuminar: se sube otra vez con un id nuevo, porque repetir el de antes devolvería la misma subida caducada. La difuminada no se rehace: el original de la galería no se sube nunca.
 
 ## Pendiente
 

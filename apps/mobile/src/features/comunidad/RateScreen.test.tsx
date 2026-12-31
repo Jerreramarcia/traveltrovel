@@ -305,4 +305,137 @@ describe("RateScreen", () => {
     expect(await screen.findByText("Ya has escrito una reseña de este plan.")).toBeTruthy();
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
   });
+
+  it("editing my review, the blur step carries the review so that it comes back to it", async () => {
+    const mine = reviewFixture(4, { mine: true, stars: 4 });
+    serve({
+      [`GET ${REVIEWS}`]: () =>
+        reply(
+          200,
+          reviewListFixture([mine], {
+            permission: permissionFixture({ reason: "already", myReviewId: mine.id }),
+          }),
+        ),
+    });
+    await renderApp(<RateScreen planId={PLAN_ID} reviewId={mine.id} />, { signedIn: true });
+    galleryReturns(1);
+    await press("Añadir fotos");
+    await press(/De la galería/);
+    await fireEvent.press(await screen.findByRole("checkbox", { name: /Foto 1: sale alguien/ }));
+    await press("Continuar con 1 marcada");
+    await press("Difuminar");
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith(
+        expect.stringMatching(
+          new RegExp(`^/planes/${PLAN_ID}/valorar-difuminar\\?foto=[^&]+&resena=${mine.id}$`),
+        ),
+      );
+    });
+  });
+
+  it("a photo the API no longer has is marked; the gallery one goes up again on the next try", async () => {
+    let uploads = 0;
+    let posts = 0;
+    const calls = serve({
+      [`POST ${REVIEWS}/fotos`]: () => {
+        uploads += 1;
+        return reply(201, { mediaId: reviewId(79 + uploads) });
+      },
+      [`POST ${REVIEWS}`]: () => {
+        posts += 1;
+        return posts === 1
+          ? reply(409, {
+              error: {
+                code: "REVIEW_MEDIA_MISSING",
+                message: "",
+                details: { mediaIds: [tripPhotoId(1), reviewId(80)] },
+              },
+            })
+          : reply(201, reviewFixture(9, { mine: true }));
+      },
+    });
+    await renderApp(<RateScreen planId={PLAN_ID} />, { signedIn: true });
+    await press("4 estrellas, Muy bueno");
+    await press("Añadir fotos");
+    await press(/Del álbum del viaje/);
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Foto 1 del viaje" }));
+    await press("Añadir 1 foto");
+    await press("No sale nadie");
+    galleryReturns(1);
+    await press("Añadir fotos");
+    await press(/De la galería/);
+    await press("No sale nadie");
+    expect(await screen.findByText("2 de 6 fotos")).toBeTruthy();
+
+    await fireEvent.press(publishButton());
+    const missing = "Alguna foto ya no está disponible; quítala o vuelve a elegirla";
+    expect(await screen.findByText(missing)).toBeTruthy();
+    expect(screen.getByLabelText("Foto 1: ya no está disponible")).toBeTruthy();
+    expect(screen.queryByLabelText("Foto 2: ya no está disponible")).toBeNull();
+
+    // Con la marcada dentro no se vuelve a mandar: fallaría otra vez.
+    await fireEvent.press(publishButton());
+    await waitFor(() => {
+      expect(screen.getByText(missing)).toBeTruthy();
+    });
+    expect(posts).toBe(1);
+
+    await press("Quitar la foto 1");
+    await fireEvent.press(publishButton());
+    await waitFor(() => {
+      expect(posts).toBe(2);
+    });
+    const sent = calls.filter((call) => call.key === `POST ${REVIEWS}`);
+    expect(sent[1]?.body).toMatchObject({ media: [{ kind: "upload", mediaId: reviewId(81) }] });
+    const bodies = calls
+      .filter((call) => call.key === `POST ${REVIEWS}/fotos`)
+      .map((call) => String(call.body));
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).not.toBe(bodies[1]);
+  });
+
+  it("too many reviews in a row, or a photo upload refused for it: the same neutral text", async () => {
+    let posts = 0;
+    serve({
+      [`POST ${REVIEWS}/fotos`]: () => reply(429, { error: { code: "RATE_LIMITED", message: "" } }),
+      [`POST ${REVIEWS}`]: () => {
+        posts += 1;
+        return reply(429, { error: { code: "RATE_LIMITED", message: "" } });
+      },
+    });
+    const limited = "Has hecho muchas reseñas seguidas. Prueba más tarde.";
+    await renderApp(<RateScreen planId={PLAN_ID} />, { signedIn: true });
+    await press("4 estrellas, Muy bueno");
+    await fireEvent.press(publishButton());
+    expect(await screen.findByText(limited)).toBeTruthy();
+    expect(posts).toBe(1);
+
+    galleryReturns(1);
+    await press("Añadir fotos");
+    await press(/De la galería/);
+    await press("No sale nadie");
+    expect(await screen.findByText("1 de 6 fotos")).toBeTruthy();
+    await fireEvent.press(publishButton());
+    await waitFor(() => {
+      expect(screen.getByText(limited)).toBeTruthy();
+    });
+    expect(screen.queryByText("No se ha podido subir una foto. Vuelve a intentarlo.")).toBeNull();
+    expect(posts).toBe(1);
+  });
+
+  it("from the gallery, no more than what is left: the picker is told, and what stays out is said", async () => {
+    serve();
+    await renderApp(<RateScreen planId={PLAN_ID} />, { signedIn: true });
+    galleryReturns(8);
+    await press("Añadir fotos");
+    await press(/De la galería/);
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ selectionLimit: 6 }),
+    );
+    expect(
+      await screen.findByText("Se han quedado fuera 2 fotos: caben 6 por reseña."),
+    ).toBeTruthy();
+    await press("No sale nadie");
+    expect(await screen.findByText("6 de 6 fotos")).toBeTruthy();
+  });
 });

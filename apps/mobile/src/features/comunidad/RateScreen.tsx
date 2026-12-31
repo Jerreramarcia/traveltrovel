@@ -33,7 +33,6 @@ import {
   usePhotos,
 } from "../medios";
 import { type PlanDetail, WithPlan } from "../planes";
-import { getNetwork } from "../sinconexion";
 import { StateScreen } from "../sistema";
 import { ApiFailure, uuidv7 } from "../viajes";
 import {
@@ -55,6 +54,7 @@ import {
   useDraftPhotos,
 } from "./reviewDraft";
 import { type StarCount, Stars } from "./Stars";
+import { uploadFailureKey } from "./uploadFailure";
 
 // Las etiquetas de «¿Qué destacarías?», en el orden de la API (`REVIEW_TAGS`). Si la API añade una,
 // esto deja de compilar hasta que se añada aquí.
@@ -174,6 +174,19 @@ const keptPhotos = (review: Review | null): DraftPhoto[] =>
     uploaded: null,
   }));
 
+/** El id con el que la foto va en `media`, si ya lo tiene. */
+const sentId = (photo: DraftPhoto): string | null => {
+  const source = photo.source;
+  if (source.kind === "kept") return source.mediaId;
+  return photo.uploaded ?? (source.kind === "trip" ? source.photoId : null);
+};
+
+/** Los ids que la API dice que ya no tiene (`REVIEW_MEDIA_MISSING`, en `details.mediaIds`). */
+const missingIds = (failure: ApiFailure): string[] => {
+  const ids = failure.details?.mediaIds;
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+};
+
 /** El texto de un fallo al publicar. */
 function errorKey(failure: unknown, editing: boolean) {
   if (!(failure instanceof ApiFailure)) return "comunidad.rate.errors.generic" as const;
@@ -287,8 +300,13 @@ function Rate({
   const addFromGallery = async () => {
     setChoosing(false);
     setError(null);
-    const assets = await pickFromGallery();
+    const assets = await pickFromGallery(left);
     if (assets === null) return;
+    // No todas las galerías respetan el tope: lo que sobra no entra, y se dice.
+    const out = assets.length - left;
+    if (out > 0) {
+      toast.show({ message: t("comunidad.rate.leftOut", { count: out, max: REVIEW_MAX_PHOTOS }) });
+    }
     const chosen: DraftPhoto[] = [];
     let failed = false;
     // El recorrido de la fase 5: recodificada sin EXIF ni ubicación; el original no se sube.
@@ -324,7 +342,9 @@ function Rate({
     // Las que hay que difuminar, una tras otra: entran al acabar cada una.
     const blur = next.find((photo) => photo.stage === "blur");
     if (blur !== undefined) {
-      router.push(`/planes/${planId}/valorar-difuminar?foto=${blur.key}` as Href);
+      // Al editar, la reseña va con ella: el paso de difuminar vuelve a esta misma pantalla.
+      const editing = review === null ? "" : `&resena=${review.id}`;
+      router.push(`/planes/${planId}/valorar-difuminar?foto=${blur.key}${editing}` as Href);
     }
   };
 
@@ -332,16 +352,36 @@ function Rate({
     setDraftPhotos(planId, (all) => all.filter((photo) => photo.key !== key));
   };
 
+  /** Las que la API ya no tiene: la de la galería sin difuminar se sube de nuevo; otras, se marcan. */
+  const markMissing = (ids: string[]) => {
+    setDraftPhotos(planId, (all) =>
+      all.map((photo) => {
+        const id = sentId(photo);
+        if (photo.stage !== "ready" || id === null || !ids.includes(id)) return photo;
+        // Con otro id: el de antes está gastado (repetirlo devolvería la misma subida caducada).
+        if (photo.source.kind === "gallery" && photo.people !== "blurred") {
+          return { ...photo, key: uuidv7(), uploaded: null };
+        }
+        // La difuminada no se puede rehacer desde aquí (el original de la galería no se sube).
+        return { ...photo, uploaded: null, missing: true };
+      }),
+    );
+  };
+
   /** Lo que la API recibe de una foto; la de la galería se sube antes (con su id: no se duplica). */
-  const mediaOf = async (photo: DraftPhoto): Promise<ReviewMediaInput | null> => {
+  const mediaOf = async (
+    photo: DraftPhoto,
+  ): Promise<{ input: ReviewMediaInput } | { failure: ReturnType<typeof uploadFailureKey> }> => {
     const source = photo.source;
-    if (source.kind === "kept") return { kind: "upload", mediaId: source.mediaId };
-    if (photo.uploaded !== null) return { kind: "upload", mediaId: photo.uploaded };
+    if (source.kind === "kept") return { input: { kind: "upload", mediaId: source.mediaId } };
+    if (photo.uploaded !== null) return { input: { kind: "upload", mediaId: photo.uploaded } };
     if (source.kind === "trip") {
       return {
-        kind: "trip",
-        photoId: source.photoId,
-        people: photo.people === "permission" ? "permission" : "none",
+        input: {
+          kind: "trip",
+          photoId: source.photoId,
+          people: photo.people === "permission" ? "permission" : "none",
+        },
       };
     }
     const result = await uploadReviewPhoto(planId, {
@@ -352,12 +392,12 @@ function Rate({
       image: source.image.uri,
       thumb: source.thumb,
     });
-    if (!result.ok) return null;
+    if (!result.ok) return { failure: uploadFailureKey(result) };
     const mediaId = result.data.mediaId;
     setDraftPhotos(planId, (all) =>
       all.map((one) => (one.key === photo.key ? { ...one, uploaded: mediaId } : one)),
     );
-    return { kind: "upload", mediaId };
+    return { input: { kind: "upload", mediaId } };
   };
 
   const publish = async () => {
@@ -365,16 +405,19 @@ function Rate({
     setSending(true);
     setError(null);
     try {
+      // Con una que la API ya no tiene, fallaría otra vez: primero hay que quitarla o elegirla.
+      if (ready.some((photo) => photo.missing === true)) {
+        setError(t("comunidad.rate.errors.missing"));
+        return;
+      }
       const media: ReviewMediaInput[] = [];
       for (const photo of ready) {
-        const input = await mediaOf(photo);
-        if (input === null) {
-          setError(
-            t(getNetwork().online ? "comunidad.rate.errors.photo" : "sinconexion.needsNetwork"),
-          );
+        const sent = await mediaOf(photo);
+        if ("failure" in sent) {
+          setError(t(sent.failure));
           return;
         }
-        media.push(input);
+        media.push(sent.input);
       }
       const trimmed = text.trim();
       const content = {
@@ -395,6 +438,9 @@ function Rate({
       });
       router.dismissTo(`/planes/${planId}` as Href);
     } catch (failure) {
+      if (failure instanceof ApiFailure && failure.code === "REVIEW_MEDIA_MISSING") {
+        markMissing(missingIds(failure));
+      }
       setError(t(errorKey(failure, review !== null)));
     } finally {
       setSending(false);
@@ -487,6 +533,15 @@ function Rate({
               <View key={photo.key} style={styles.photo}>
                 <MediaTile item={viewOf(photo)} style={styles.fill} />
                 {photo.private ? <PrivateTag /> : null}
+                {photo.missing === true ? (
+                  <View
+                    accessible
+                    accessibilityLabel={t("comunidad.rate.missingPhoto", { number: index + 1 })}
+                    style={styles.missing}
+                  >
+                    <Icon name="alert-triangle" size={iconSize.action} color={colors.white} />
+                  </View>
+                ) : null}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t("comunidad.rate.removePhoto", { number: index + 1 })}
@@ -757,6 +812,12 @@ const styles = StyleSheet.create({
   photos: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm2 },
   photo: { width: PHOTO, height: PHOTO, borderRadius: radius.input - 2, overflow: "hidden" },
   fill: { flex: 1 },
+  missing: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.overlay,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   remove: {
     position: "absolute",
     top: spacing.xxs,

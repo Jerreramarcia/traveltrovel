@@ -126,4 +126,82 @@ describe("RateBlurScreen", () => {
     });
     expect(mockBlur.props).toBeNull();
   });
+
+  it("editing my review: the next photo and the way back keep the review, and its draft stays", async () => {
+    const mine = reviewId(4);
+    const kept: DraftPhoto = {
+      key: reviewId(60),
+      stage: "ready",
+      source: { kind: "kept", reviewId: mine, mediaId: reviewId(60) },
+      people: null,
+      preview: null,
+      private: false,
+      uploaded: null,
+    };
+    setDraftPhotos(PLAN_ID, [kept, tripPhoto("a", 1), tripPhoto("b", 2)]);
+    installFakeApi({
+      [`POST /v1/planes/${PLAN_ID}/resenas/fotos`]: () => reply(201, { mediaId: reviewId(81) }),
+    });
+    const view = await renderApp(<RateBlurScreen planId={PLAN_ID} photoKey="a" reviewId={mine} />, {
+      signedIn: true,
+    });
+    await waitFor(() => {
+      expect(mockBlur.props).not.toBeNull();
+    });
+    await act(async () => {
+      await mockBlur.props?.onBlurred(blurred);
+    });
+    await act(() => {
+      mockBlur.props?.onDone();
+    });
+    expect(mockRouter.replace).toHaveBeenCalledWith(
+      `/planes/${PLAN_ID}/valorar-difuminar?foto=b&resena=${mine}`,
+    );
+    await view.unmount();
+
+    mockBlur.props = null;
+    await renderApp(<RateBlurScreen planId={PLAN_ID} photoKey="b" reviewId={mine} />, {
+      signedIn: true,
+    });
+    await waitFor(() => {
+      expect(mockBlur.props).not.toBeNull();
+    });
+    await act(() => {
+      mockBlur.props?.onBack();
+    });
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/planes/${PLAN_ID}/valorar?resena=${mine}`);
+    expect(draftPhotos(PLAN_ID).map((one) => [one.key, one.stage])).toEqual([
+      [reviewId(60), "ready"],
+      ["a", "ready"],
+    ]);
+  });
+
+  it("a reload while editing goes back to the review being edited", async () => {
+    installFakeApi({});
+    await renderApp(<RateBlurScreen planId={PLAN_ID} photoKey="x" reviewId={reviewId(4)} />, {
+      signedIn: true,
+    });
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(
+        `/planes/${PLAN_ID}/valorar?resena=${reviewId(4)}`,
+      );
+    });
+  });
+
+  it("too many uploads in a row: the text of the limit, not the one of a failed photo", async () => {
+    setDraftPhotos(PLAN_ID, [tripPhoto("a", 1)]);
+    installFakeApi({
+      [`POST /v1/planes/${PLAN_ID}/resenas/fotos`]: () =>
+        reply(429, { error: { code: "RATE_LIMITED", message: "" } }),
+    });
+    await renderApp(<RateBlurScreen planId={PLAN_ID} photoKey="a" />, { signedIn: true });
+    await waitFor(() => {
+      expect(mockBlur.props).not.toBeNull();
+    });
+    let failure: string | null = null;
+    await act(async () => {
+      failure = (await mockBlur.props?.onBlurred(blurred)) ?? null;
+    });
+    expect(failure).toBe("Has hecho muchas reseñas seguidas. Prueba más tarde.");
+  });
 });

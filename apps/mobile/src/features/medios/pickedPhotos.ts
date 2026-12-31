@@ -24,14 +24,15 @@ export function clearPickedPhotos(): void {
 
 /**
  * Abre la galería del móvil para elegir varias fotos, con su EXIF (fecha y ubicación para
- * colocarlas). `null` si se cancela.
+ * colocarlas). `null` si se cancela. Con `limit`, la galería no deja marcar más (0: sin tope; no
+ * todas lo respetan, así que quien llama recorta igualmente).
  */
-export async function pickFromGallery(): Promise<ImagePickerAsset[] | null> {
+export async function pickFromGallery(limit = 0): Promise<ImagePickerAsset[] | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     allowsMultipleSelection: true,
     orderedSelection: true,
-    selectionLimit: 0,
+    selectionLimit: limit,
     exif: true,
     quality: 1,
   });
