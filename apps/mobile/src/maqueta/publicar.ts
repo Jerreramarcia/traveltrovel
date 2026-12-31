@@ -22,6 +22,8 @@ export type PublicarDeps = {
   /** La cuenta es revisora (`?revisor=si`); sin ella, la revisión responde 404. */
   reviewer: boolean;
   setFeatured: (planId: string, featured: boolean) => void;
+  /** Conceder o quitar «Plan probado» al aprobar (lo lee la comunidad: tarjetas y fichas). */
+  setVerified: (planId: string, verified: boolean) => void;
 };
 
 export const MAQUETA_DRAFT_ID = "f6e00000-0000-4000-8000-000000000001";
@@ -72,7 +74,7 @@ type Record_ = {
 };
 
 export function registerPublicar(deps: PublicarDeps) {
-  const { route, reply, fail, newId, trips, reviewer, setFeatured } = deps;
+  const { route, reply, fail, newId, trips, reviewer, setFeatured, setVerified } = deps;
   const base = fixturePlans()[1] as Plan;
   const createdAt = new Date().toISOString();
   /** El borrador con lo que la API siempre devuelve (la insignia sin pedir, la fecha de guardado). */
@@ -154,7 +156,12 @@ export function registerPublicar(deps: PublicarDeps) {
     ],
     [
       IN_REVIEW_ID,
-      { draft: makeDraft(IN_REVIEW_ID, 4, "Lisboa en 4 días"), tripId: null, status: "in_review" },
+      {
+        // Pide «Plan probado»: la revisión enseña sus pruebas y exige decidirla.
+        draft: { ...makeDraft(IN_REVIEW_ID, 4, "Lisboa en 4 días"), badgeRequested: true },
+        tripId: null,
+        status: "in_review",
+      },
     ],
     [
       MAQUETA_REJECTED_ID,
@@ -371,7 +378,40 @@ export function registerPublicar(deps: PublicarDeps) {
         hiddenByAuthor: false,
         saved: false,
         selection: [],
-        badge: { requested: draft.badgeRequested === true, current: false, evidence: null },
+        badge: {
+          requested: draft.badgeRequested === true,
+          current: false,
+          evidence: draft.badgeRequested === true ? evidenceOf(draft) : null,
+        },
+      };
+    };
+    // Pruebas de ejemplo: cada tercera parada sin fotos del viaje y cada cuarta colocada a mano; el
+    // último día va justo de tiempo (más de 16 h).
+    const evidenceOf = (draft: Draft) => {
+      const stops = draft.itinerary
+        .flatMap((day) => day.stops)
+        .map((stop, index) => {
+          const tripPhotos = index % 3 === 2 ? 0 : 2 + (index % 2);
+          return {
+            stopId: stop.id,
+            name: stop.name,
+            tripPhotos,
+            datedInTrip: tripPhotos === 0 ? 0 : tripPhotos - (index % 2),
+            placedByGps: tripPhotos === 0 || index % 4 === 3 ? 0 : 1,
+          };
+        });
+      return {
+        stops,
+        days: draft.itinerary.map((day, index, all) => ({
+          dayNumber: day.day,
+          plannedMinutes: index === all.length - 1 ? 1020 : 480 + 60 * day.stops.length,
+          availableMinutes: 960,
+        })),
+        summary: {
+          stopsWithEvidence: stops.filter((stop) => stop.datedInTrip >= 1 && stop.placedByGps >= 1)
+            .length,
+          totalStops: stops.length,
+        },
       };
     };
     const waiting = (planId: string | undefined, then: (found: Record_) => Response) =>
@@ -395,10 +435,24 @@ export function registerPublicar(deps: PublicarDeps) {
         ),
       ),
     );
+    // Como la API: con la insignia pedida, `badge` es obligatorio y negarla pide un motivo.
     route(
       "POST /v1/revision/planes/:planId/aprobar",
-      asReviewer(({ params }) =>
-        waiting(params["planId"], () => setStatus(params["planId"], "published")),
+      asReviewer(({ params, body }) =>
+        waiting(params["planId"], (found) => {
+          const badge = body["badge"] as { grant?: unknown; reason?: unknown } | undefined;
+          if (found.draft.badgeRequested === true) {
+            if (badge === undefined || typeof badge.grant !== "boolean") {
+              return fail(400, "INVALID_REQUEST");
+            }
+            const reason = typeof badge.reason === "string" ? badge.reason.trim() : "";
+            if (!badge.grant && reason === "") return fail(400, "INVALID_REQUEST");
+            setVerified(found.draft.planId, badge.grant);
+          } else if (badge?.grant === true) {
+            return fail(400, "INVALID_REQUEST");
+          }
+          return setStatus(params["planId"], "published");
+        }),
       ),
     );
     route(

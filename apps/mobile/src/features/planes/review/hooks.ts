@@ -6,6 +6,7 @@ import { ApiFailure } from "../../viajes";
 import { unwrapPlan } from "../hooks";
 import type { MyPlan } from "../publish/api";
 import {
+  type ApproveInput,
   approvePlan,
   featurePlan,
   getReviewPlan,
@@ -114,7 +115,7 @@ export function useReviewActions(planId: string) {
   return {
     busy,
     failed,
-    approve: () => run(() => approvePlan(planId), true),
+    approve: (input?: ApproveInput) => run(() => approvePlan(planId, input), true),
     reject: (input: RejectInput) => run(() => rejectPlan(planId, input), true),
     feature: (featured: boolean) => run(() => featurePlan(planId, featured), false),
   };

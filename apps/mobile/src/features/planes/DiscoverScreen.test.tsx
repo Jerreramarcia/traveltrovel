@@ -50,7 +50,53 @@ describe("DiscoverScreen", () => {
     expect(calls.some((call) => call.search.includes("destacados=true"))).toBe(true);
     expect(screen.queryByText(/€/)).toBeNull();
     expect(screen.queryByText(/Planifica/)).toBeNull();
-    expect(screen.queryByText("Mejor valorados")).toBeNull();
+    // El orden de siempre, con «Mejor valorados» al lado.
+    expect(screen.getByRole("radio", { name: "Recomendados", checked: true })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Mejor valorados", checked: false })).toBeTruthy();
+  });
+
+  it("«Mejor valorados» orders the rows and a category by rating (not the featured ones)", async () => {
+    const calls = serve();
+    await renderApp(<DiscoverScreen header={null} />);
+    await screen.findByText("Planes destacados");
+    await fireEvent.press(screen.getByRole("radio", { name: "Mejor valorados" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.search.includes("order=best_rated"))).toBe(true);
+    });
+    expect(
+      calls.some(
+        (call) => call.search.includes("destacados=true") && call.search.includes("order"),
+      ),
+    ).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "A pie" }));
+    await waitFor(() => {
+      expect(
+        calls.some(
+          (call) =>
+            call.search.includes("categoria=a-pie") && call.search.includes("order=best_rated"),
+        ),
+      ).toBe(true);
+    });
+    expect(screen.getByRole("radio", { name: "Mejor valorados" }).props).toMatchObject({
+      accessibilityState: { checked: true },
+    });
+  });
+
+  it("the cards show the rating and «Plan probado»", async () => {
+    const [lisboa, ...rest] = plansFixture();
+    installFakeApi({
+      "GET /v1/planes": () =>
+        reply(200, {
+          plans: [{ ...lisboa, verified: true, rating: { average: 4.86, count: 12 } }, ...rest],
+          nextCursor: null,
+        }),
+    });
+    await renderApp(<DiscoverScreen header={null} />);
+    expect((await screen.findAllByText("Marta R. · 4,9 · 126 viajeros")).length).toBeGreaterThan(0);
+    await fireEvent.press(
+      screen.getAllByRole("button", { name: "Plan probado. Qué significa" })[0] as never,
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith("/plan-probado");
   });
 
   it("the search bar opens Buscar", async () => {

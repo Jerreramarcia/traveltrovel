@@ -25,9 +25,10 @@ import {
 import { QueryErrorCard } from "../../ui";
 import { useIsOnline } from "../sinconexion";
 import { StateScreen } from "../sistema";
-import type { PlanCategory, PlanSummary } from "./api";
+import type { PlanCategory, PlanOrder, PlanSummary } from "./api";
 import { CATEGORIES } from "./categories";
 import { usePlans } from "./hooks";
+import { OrderToggle } from "./OrderToggle";
 import { PlanCard } from "./PlanCard";
 import { FilterChip, nearEnd } from "./parts";
 import { resetSearch } from "./searchFilters";
@@ -38,9 +39,10 @@ const TILE_GAP = spacing.md;
 
 /**
  * Descubrir (boceto Descubrir): la cabecera de la ruta, «¿A dónde vas?», las fichas de categoría,
- * los planes destacados y una fila por categoría. Sin sesión se ve igual. Lo de otras fases del
- * boceto (precios, «Gratis», «Plan probado», «Planifica tu viaje por presupuesto») no se pinta.
- * Necesita conexión.
+ * el orden («Recomendados» o «Mejor valorados», que ordena las filas y la categoría, no los
+ * destacados), los planes destacados y una fila por categoría. Las tarjetas llevan su nota y
+ * «Plan probado». Sin sesión se ve igual. Lo de otras fases del boceto (precios, «Gratis»,
+ * «Planifica tu viaje por presupuesto») no se pinta. Necesita conexión.
  */
 export function DiscoverScreen({ header }: { header: ReactNode }) {
   const { t } = useTranslation();
@@ -48,11 +50,13 @@ export function DiscoverScreen({ header }: { header: ReactNode }) {
   const clearance = useTabBarClearance();
   const online = useIsOnline();
   const [category, setCategory] = useState<PlanCategory | null>(null);
+  const [order, setOrder] = useState<PlanOrder>("relevance");
   // Ancho de la pantalla (no el de la ventana: en la maqueta web la app es más estrecha que ella).
   const [width, setWidth] = useState(useWindowDimensions().width);
   const featured = usePlans({ destacados: true });
-  const everything = usePlans({});
-  const inCategory = usePlans(category === null ? {} : { categoria: category });
+  const ordered = order === "relevance" ? {} : { order };
+  const everything = usePlans(ordered);
+  const inCategory = usePlans(category === null ? ordered : { categoria: category, ...ordered });
 
   const top = (
     <>
@@ -93,6 +97,9 @@ export function DiscoverScreen({ header }: { header: ReactNode }) {
           />
         ))}
       </ScrollView>
+      <View style={styles.order}>
+        <OrderToggle order={order} onChange={setOrder} />
+      </View>
     </>
   );
 
@@ -282,6 +289,7 @@ const styles = StyleSheet.create({
   searchText: { ...typography.body, flex: 1, color: colors.textSecondary },
   chipsScroll: { flexGrow: 0, marginBottom: spacing.lg, marginHorizontal: -SIDE },
   chips: { gap: spacing.sm, paddingHorizontal: SIDE },
+  order: { alignItems: "flex-end", marginTop: -spacing.xs, marginBottom: spacing.md },
   sectionTitle: { ...typography.stat, color: colors.text, marginBottom: spacing.sm2 },
   rowScroll: { flexGrow: 0, marginHorizontal: -SIDE, marginBottom: spacing.lg2 },
   rowContent: { gap: TILE_GAP, paddingHorizontal: SIDE },

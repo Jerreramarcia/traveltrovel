@@ -6,9 +6,15 @@ import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 const TAG_HEIGHT = 24;
 const SLOP = hitSlopTo44(TAG_HEIGHT);
 
+/** La nota con un decimal y coma: 4,86 es «4,9» (la API la da sin redondear). */
+export function formatRating(average: number): string {
+  return average.toFixed(1).replace(".", ",");
+}
+
 /**
  * La etiqueta «Plan probado» (bocetos Buscar y Plan): verde claro con letra verde. Con `onPress`
- * es un botón que abre «Qué significa "Plan probado"»; sin él, solo texto.
+ * es un botón que abre «Qué significa "Plan probado"»; sin él, solo texto. Vive en src/ui porque la
+ * pintan las tarjetas y la ficha de `planes` (que no puede importar `comunidad`) y `comunidad`.
  */
 export function VerifiedTag({ onPress }: { onPress?: () => void }) {
   const { t } = useTranslation();

@@ -1,16 +1,12 @@
 import { colors, fonts, radius, spacing, typography } from "@app/ui";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
+import { formatRating } from "../../ui";
 import type { RatingSummary as Summary } from "./api";
 import { Stars } from "./Stars";
 
 const BARS = [5, 4, 3, 2, 1] as const;
 const BAR_HEIGHT = 6;
-
-/** La nota con un decimal y coma: 4,86 es «4,9» (la API la da sin redondear). */
-export function formatRating(average: number): string {
-  return average.toFixed(1).replace(".", ",");
-}
 
 /**
  * La nota de un plan (boceto Resenas): la media con un decimal, sus estrellas, el número de

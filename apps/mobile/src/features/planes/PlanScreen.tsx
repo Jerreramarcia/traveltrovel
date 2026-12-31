@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useToast } from "../../lib/toast";
 import { useGoBack } from "../../navigation/useGoBack";
+import { VerifiedTag } from "../../ui";
 import { MediaCarousel, MediaTile } from "../medios";
 import { getNetwork } from "../sinconexion";
 import type { PlanDay, PlanDetail, PlanStop } from "./api";
@@ -41,8 +42,9 @@ const SHEET_RADIUS = radius.pill;
  * excursiones y consejos. El pie tiene «Usar este plan» y el marcador (boceto PlanUsar). Sin cuenta
  * se lee igual, con el aviso; guardar y usar piden cuenta.
  * Bajo el título va la nota y, al final, las reseñas; las dos son de `comunidad` y las pone la ruta.
- * Los precios de pago, «Comprar», «Plan probado» y el ajuste a fechas del boceto son de otras fases
- * y no se pintan. Necesita conexión.
+ * Junto al autor, «Plan probado» si lo tiene (boceto Plan), que abre su explicación. Los precios de
+ * pago, «Comprar» y el ajuste a fechas del boceto son de otras fases y no se pintan. Necesita
+ * conexión.
  */
 export function PlanScreen(props: PlanScreenProps) {
   if (props.mode === "preview") {
@@ -231,6 +233,16 @@ function Plan({
               <NativeText style={styles.authorName}>{plan.author.name}</NativeText>
               <NativeText style={styles.authorBy}>{byline}</NativeText>
             </View>
+            {plan.verified ? (
+              // En una vista: la etiqueta se alinea arriba y aquí va centrada con el autor.
+              <View>
+                <VerifiedTag
+                  onPress={() => {
+                    router.push("/plan-probado");
+                  }}
+                />
+              </View>
+            ) : null}
           </View>
           {plan.hiddenByAuthor || preview ? null : (
             <FeatureAction planId={plan.id} featured={plan.featured} />

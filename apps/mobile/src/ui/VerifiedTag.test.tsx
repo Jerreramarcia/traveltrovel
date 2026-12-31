@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import "../../lib/i18n";
+import "../lib/i18n";
 import { VerifiedTag } from "./VerifiedTag";
 
 describe("VerifiedTag", () => {

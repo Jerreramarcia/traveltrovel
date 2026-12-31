@@ -60,6 +60,11 @@ function compose(inCache: Draft, pending: DraftUpdate | null, patch: DraftPatch)
   const current: Draft = { ...inCache, ...pending };
   const next: DraftUpdate = {
     ...updateOf(current),
+    // `updateOf` solo lleva la insignia pedida; quitarla se manda, o el servidor conservaría la que
+    // tenía (si no llega, la deja como estaba).
+    ...(current.badgeRequested === false && inCache.badgeRequested === true
+      ? { badgeRequested: false }
+      : {}),
     ...(typeof patch === "function" ? patch(current) : patch),
   };
   // Las fotos de una parada que se ha quitado no tienen dónde ir.

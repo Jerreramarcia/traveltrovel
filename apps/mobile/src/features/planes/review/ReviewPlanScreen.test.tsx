@@ -5,6 +5,7 @@ import { resetDisk, setNetwork } from "../../../lib/offlineTesting";
 import { apiError, installFakeApi, reply } from "../../../lib/testing";
 import { mediaId, planId, renderApp, stopId } from "../testing";
 import { ReviewPlanScreen } from "./ReviewPlanScreen";
+import type { ReviewPlan } from "./api";
 import { queued, reviewFixture } from "./testing";
 
 jest.mock("../../../lib/api");
@@ -179,9 +180,127 @@ describe("ReviewPlanScreen", () => {
     }
   });
 
+  it("sin la insignia pedida no hay sección «Plan probado» y «Aprobar» va sin cuerpo", async () => {
+    const calls = serve({ [APPROVE]: () => reply(200, queued(1, { status: "published" })) });
+    await paint();
+    await screen.findByText("Café en Baixa");
+    expect(screen.queryByText("Plan probado")).toBeNull();
+    await press("Aprobar");
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith("/revision");
+    });
+    expect(calls.find((call) => call.key === APPROVE)?.body).toBeUndefined();
+  });
+
   it("un plan que no se puede revisar se dice", async () => {
     installFakeApi({ [ONE]: () => apiError(404, "NOT_FOUND") });
     await paint();
     expect(await screen.findByText("Este plan no está disponible")).toBeTruthy();
+  });
+});
+
+describe("ReviewPlanScreen · «Plan probado»", () => {
+  const withBadge = (evidence: ReviewPlan["badge"]["evidence"] = EVIDENCE) => ({
+    ...reviewFixture(),
+    badge: { requested: true, current: false, evidence },
+  });
+  const EVIDENCE: NonNullable<ReviewPlan["badge"]["evidence"]> = {
+    stops: [
+      { stopId: stopId(1), name: "Café en Baixa", tripPhotos: 3, datedInTrip: 3, placedByGps: 2 },
+      {
+        stopId: stopId(2),
+        name: "Miradouro da Graça",
+        tripPhotos: 1,
+        datedInTrip: 0,
+        placedByGps: 0,
+      },
+    ],
+    days: [{ dayNumber: 1, plannedMinutes: 1050, availableMinutes: 960 }],
+    summary: { stopsWithEvidence: 1, totalStops: 2 },
+  };
+  const serveBadge = (plan = withBadge()) =>
+    installFakeApi({
+      [ONE]: () => reply(200, plan),
+      [APPROVE]: () => reply(200, queued(1, { status: "published" })),
+    });
+
+  it("enseña el resumen, la tabla por parada y la tabla por día", async () => {
+    serveBadge();
+    await paint();
+    expect(await screen.findByText("Plan probado")).toBeTruthy();
+    expect(screen.getByText("1 de 2 paradas con fotos del viaje con fecha y lugar")).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        "Café en Baixa: 3 fotos del viaje, 3 con fecha del viaje, 2 colocadas por la ubicación",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        "Miradouro da Graça: 1 foto del viaje, 0 con fecha del viaje, 0 colocadas por la ubicación",
+      ),
+    ).toBeTruthy();
+    // El día 1 no cabe: 17 h 30 planeadas en 16 h.
+    expect(screen.getByLabelText("Día 1: 17 h 30 planeadas de 16 h, no cabe")).toBeTruthy();
+  });
+
+  it("no deja aprobar sin decidir la insignia y, concedida, la manda", async () => {
+    const calls = serveBadge();
+    await paint();
+    await screen.findByText("1 de 2 paradas con fotos del viaje con fecha y lugar");
+    const approve = () => screen.getByRole("button", { name: "Aprobar" });
+    expect(approve().props["accessibilityState"]).toMatchObject({ disabled: true });
+    expect(screen.getByText("Decide antes la insignia «Plan probado»")).toBeTruthy();
+    // Rechazar el plan no depende de la insignia.
+    expect(
+      screen.getByRole("button", { name: "Rechazar" }).props["accessibilityState"],
+    ).toMatchObject({ disabled: false });
+    await fireEvent.press(screen.getByRole("radio", { name: "Conceder" }));
+    expect(approve().props["accessibilityState"]).toMatchObject({ disabled: false });
+    await press("Aprobar");
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith("/revision");
+    });
+    expect(calls.find((call) => call.key === APPROVE)?.body).toEqual({
+      badge: { grant: true, reason: null },
+    });
+  });
+
+  it("«No conceder» pide un motivo y lo manda con la decisión", async () => {
+    const calls = serveBadge();
+    await paint();
+    await screen.findByText("1 de 2 paradas con fotos del viaje con fecha y lugar");
+    await fireEvent.press(screen.getByRole("radio", { name: "No conceder" }));
+    const approve = () => screen.getByRole("button", { name: "Aprobar" });
+    expect(approve().props["accessibilityState"]).toMatchObject({ disabled: true });
+    expect(screen.getByText("Escribe por qué no concedes la insignia")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Motivo para el autor"), "   ");
+    expect(approve().props["accessibilityState"]).toMatchObject({ disabled: true });
+    await fireEvent.changeText(
+      screen.getByLabelText("Motivo para el autor"),
+      "  Las fotos de Graça no son del viaje. ",
+    );
+    expect(approve().props["accessibilityState"]).toMatchObject({ disabled: false });
+    await press("Aprobar");
+    await waitFor(() => {
+      expect(calls.find((call) => call.key === APPROVE)?.body).toEqual({
+        badge: { grant: false, reason: "Las fotos de Graça no son del viaje." },
+      });
+    });
+  });
+
+  it("sin pruebas (el viaje ya no existe) lo dice y se puede decidir igual", async () => {
+    const calls = serveBadge(withBadge(null));
+    await paint();
+    expect(
+      await screen.findByText("No hay pruebas: el viaje del que sale el plan ya no existe."),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole("radio", { name: "No conceder" }));
+    await fireEvent.changeText(screen.getByLabelText("Motivo para el autor"), "Sin pruebas.");
+    await press("Aprobar");
+    await waitFor(() => {
+      expect(calls.find((call) => call.key === APPROVE)?.body).toEqual({
+        badge: { grant: false, reason: "Sin pruebas." },
+      });
+    });
   });
 });

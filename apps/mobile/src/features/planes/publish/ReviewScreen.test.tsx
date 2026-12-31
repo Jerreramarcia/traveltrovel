@@ -153,6 +153,18 @@ describe("Publicar 4: revisar y publicar", () => {
     expect(screen.getByRole("checkbox", { name: CHECKBOX })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Enviar a revisión" })).toBeDisabled();
     expect(screen.getByText("Marca la casilla para enviar")).toBeOnTheScreen();
+    // Sin pedir la insignia, el resumen no la nombra.
+    expect(screen.queryByText(/Plan probado/)).toBeNull();
+  });
+
+  it("recuerda en el resumen que se ha pedido «Plan probado»", async () => {
+    serve(undefined, complete({ badgeRequested: true }));
+    await show();
+    expect(
+      await screen.findByText(
+        "Has pedido la insignia «Plan probado»: la revisión la decide aparte del plan.",
+      ),
+    ).toBeOnTheScreen();
   });
 
   it("opens the full preview, without use or save and without public reads", async () => {

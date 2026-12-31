@@ -22,15 +22,17 @@ export {
   useToggleHiddenCreator,
   useUpdateReview,
 } from "./hooks";
-export { formatRating, RatingSummary } from "./RatingSummary";
+export { RatingSummary } from "./RatingSummary";
+// Viven en src/ui porque también las pintan las tarjetas de planes (planes no importa comunidad).
+export { formatRating, VerifiedTag } from "../../ui";
 export { type StarCount, Stars, useStarLabel } from "./Stars";
-export { VerifiedTag } from "./VerifiedTag";
 export { PlanRating, PlanReviews } from "./PlanReviews";
 export { RateBlurScreen } from "./RateBlurScreen";
 export { RateScreen } from "./RateScreen";
 export { ReviewCard } from "./ReviewCard";
 export { useReviewPhotos } from "./reviewPhotos";
 export { ReviewsScreen } from "./ReviewsScreen";
+export { VerifiedScreen } from "./VerifiedScreen";
 export { reviewPhotoUri, uploadReviewPhoto, type ReviewPhotoInput } from "./api";
 export type {
   CreateReportInput,

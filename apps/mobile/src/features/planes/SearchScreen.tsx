@@ -21,6 +21,7 @@ import { QueryErrorCard } from "../../ui";
 import { useIsOnline } from "../sinconexion";
 import { StateScreen } from "../sistema";
 import { usePlans } from "./hooks";
+import { OrderToggle } from "./OrderToggle";
 import { FilterChip, nearEnd } from "./parts";
 import { PlanCard } from "./PlanCard";
 import {
@@ -36,10 +37,11 @@ import {
 const TYPING_DELAY_MS = 300;
 
 /**
- * Buscar (bocetos Buscar y SinResultados): el campo, las fichas de filtro activas, cuántos planes
- * hay y una fila por plan; sin resultados, «Quitar filtros» y «Crear mi propio itinerario». Los
- * filtros de precio, «Plan probado», «Mejor valorados» y «Encaja» son de otras fases y no se
- * pintan. Necesita conexión.
+ * Buscar (bocetos Buscar y SinResultados): el campo, las fichas de filtro activas (también «Plan
+ * probado» y la nota), cuántos planes hay con el orden al lado («Recomendados» o «Mejor
+ * valorados») y una fila por plan; sin resultados, «Quitar filtros» y «Crear mi propio
+ * itinerario». Los filtros de precio y «Encaja» son de otras fases y no se pintan. Necesita
+ * conexión.
  */
 export function SearchScreen({ initial }: { initial?: Partial<SearchState> }) {
   const { t } = useTranslation();
@@ -198,10 +200,36 @@ export function SearchScreen({ initial }: { initial?: Partial<SearchState> }) {
                 }}
               />
             )}
+            {search.verified ? (
+              <FilterChip
+                selected
+                label={t("comunidad.verified.tag")}
+                onPress={() => {
+                  setSearch({ verified: false });
+                }}
+              />
+            ) : null}
+            {search.minRating ? (
+              <FilterChip
+                selected
+                label={t("planes.filters.minRating")}
+                onPress={() => {
+                  setSearch({ minRating: false });
+                }}
+              />
+            ) : null}
           </ScrollView>
-          <NativeText style={styles.count}>
-            {t("planes.search.count", { count: plans.length })}
-          </NativeText>
+          <View style={styles.countRow}>
+            <NativeText style={styles.count}>
+              {t("planes.search.count", { count: plans.length })}
+            </NativeText>
+            <OrderToggle
+              order={search.order}
+              onChange={(order) => {
+                setSearch({ order });
+              }}
+            />
+          </View>
           <View style={styles.list}>
             {plans.map((plan) => (
               <PlanCard
@@ -250,7 +278,13 @@ const styles = StyleSheet.create({
   input: { ...typography.body, flex: 1, minWidth: 0, color: colors.text, padding: 0 },
   chipsScroll: { flexGrow: 0, marginHorizontal: -spacing.lg3 },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg3 },
-  count: { ...typography.caption, color: colors.textSecondary },
+  countRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  count: { ...typography.caption, flexShrink: 1, color: colors.textSecondary },
   list: { gap: spacing.sm2 - 1 },
   empty: { alignItems: "center", marginTop: spacing.xl * 2 + spacing.sm },
   emptyBadge: {

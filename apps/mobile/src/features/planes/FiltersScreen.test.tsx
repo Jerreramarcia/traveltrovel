@@ -36,7 +36,7 @@ function serve() {
 }
 
 describe("FiltersScreen", () => {
-  it("offers duration and style, and only those (price and trust filters are other phases)", async () => {
+  it("offers duration, style and trust (price and «Encaja con mis fechas» are other phases)", async () => {
     serve();
     await renderApp(<FiltersScreen />);
     for (const label of [
@@ -52,9 +52,37 @@ describe("FiltersScreen", () => {
     ]) {
       expect(screen.getByRole("button", { name: label })).toBeTruthy();
     }
+    expect(screen.getByText("Confianza")).toBeOnTheScreen();
+    expect(screen.getByRole("checkbox", { name: "Solo Plan probado" })).toBeOnTheScreen();
+    expect(screen.getByRole("checkbox", { name: "Valoración de 4,5 o más" })).toBeOnTheScreen();
     expect(screen.queryByText("Precio")).toBeNull();
-    expect(screen.queryByText("Confianza")).toBeNull();
-    expect(screen.queryByText(/Plan probado/)).toBeNull();
+    expect(screen.queryByText(/Encaja/)).toBeNull();
+  });
+
+  it("«Solo Plan probado» asks for verified=true and «Valoración de 4,5 o más» for minRating=4.5", async () => {
+    const calls = serve();
+    await renderApp(<FiltersScreen />);
+    const verified = screen.getByRole("checkbox", { name: "Solo Plan probado" });
+    expect(verified.props).toMatchObject({ accessibilityState: { checked: false } });
+    await fireEvent.press(verified);
+    await waitFor(() => {
+      expect(calls.at(-1)?.search).toContain("verified=true");
+    });
+    expect(calls.at(-1)?.search).not.toContain("minRating");
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Valoración de 4,5 o más" }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.search).toContain("minRating=4.5");
+    });
+    expect(calls.at(-1)?.search).toContain("verified=true");
+    expect(getSearch()).toMatchObject({ verified: true, minRating: true });
+    expect(screen.getByRole("checkbox", { name: "Solo Plan probado" }).props).toMatchObject({
+      accessibilityState: { checked: true },
+    });
+    // Volver a tocarla la quita.
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Solo Plan probado" }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.search).not.toContain("verified");
+    });
   });
 
   it("choosing a duration and a style changes the search and the query", async () => {
@@ -85,10 +113,25 @@ describe("FiltersScreen", () => {
 
   it("«Borrar todo» clears the filters and keeps the text", async () => {
     serve();
-    setSearch({ q: "lisboa", duracion: "2", categoria: "cultura" });
+    setSearch({
+      q: "lisboa",
+      duracion: "2",
+      categoria: "cultura",
+      verified: true,
+      minRating: true,
+      order: "best_rated",
+    });
     await renderApp(<FiltersScreen />);
     await fireEvent.press(screen.getByRole("button", { name: "Borrar todo" }));
-    expect(getSearch()).toEqual({ q: "lisboa", duracion: null, categoria: null });
+    // El orden no es un filtro: se queda.
+    expect(getSearch()).toEqual({
+      q: "lisboa",
+      duracion: null,
+      categoria: null,
+      verified: false,
+      minRating: false,
+      order: "best_rated",
+    });
   });
 
   it("«Ver N planes» shows the count and goes back to the results", async () => {

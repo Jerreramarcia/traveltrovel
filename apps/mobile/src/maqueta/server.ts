@@ -559,6 +559,10 @@ export function createMaquetaServer(
     trips: () => [...trips.values()],
     reviewer: options.revisor === true,
     setFeatured: (planId, value) => featured.set(planId, value),
+    setVerified: (planId, value) => {
+      if (value) community.verified.add(planId);
+      else community.verified.delete(planId);
+    },
   });
   registerUsePlan({
     route,

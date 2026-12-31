@@ -17,6 +17,8 @@ const FEATURE = "/v1/revision/planes/{planId}/destacar";
 // vienen (la API no deja enviar sin ellos).
 export type ReviewPlan = Json<paths[typeof ONE]["get"]["responses"][200]>;
 export type RejectInput = Json<NonNullable<paths[typeof REJECT]["post"]["requestBody"]>>;
+export type ApproveInput = Json<NonNullable<paths[typeof APPROVE]["post"]["requestBody"]>>;
+export type BadgeEvidence = NonNullable<ReviewPlan["badge"]["evidence"]>;
 
 const of = (planId: string) => ({ params: { path: { planId } } });
 
@@ -27,8 +29,15 @@ export const listReviewQueue = async () =>
 export const getReviewPlan = async (planId: string) =>
   await guarded(async () => await getApiClient().GET(ONE, of(planId)));
 
-export const approvePlan = async (planId: string) =>
-  await guarded(async () => await getApiClient().POST(APPROVE, of(planId)));
+/** Sin `input`, sin cuerpo; con la insignia pedida, `input.badge` es obligatorio. */
+export const approvePlan = async (planId: string, input?: ApproveInput) =>
+  await guarded(
+    async () =>
+      await getApiClient().POST(APPROVE, {
+        ...of(planId),
+        ...(input === undefined ? {} : { body: input }),
+      }),
+  );
 
 export const rejectPlan = async (planId: string, body: RejectInput) =>
   await guarded(async () => await getApiClient().POST(REJECT, { ...of(planId), body }));

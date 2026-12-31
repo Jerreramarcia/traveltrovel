@@ -333,6 +333,14 @@ describe("PlanScreen", () => {
     expect(screen.getByText("Conéctate para ver el plan.")).toBeTruthy();
   });
 
+  it("con la insignia, «Plan probado» va junto al autor y abre su explicación", async () => {
+    serve(planDetailFixture({ verified: true }));
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    await screen.findByText("Rui P.");
+    await fireEvent.press(screen.getByRole("button", { name: "Plan probado. Qué significa" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/plan-probado");
+  });
+
   it("a plan that does not exist says so and goes back to Descubrir", async () => {
     installFakeApi({});
     await renderApp(<Screen planId={planId(1)} />, { signedIn: true });

@@ -949,13 +949,24 @@ describe("maqueta", () => {
       queue.parse(await (await ask("GET", "/v1/revision/planes")).json()).plans;
     const [first] = await list();
     const id = first?.id ?? "";
-    const plan = (contract("ReviewPlan") as z.ZodType<{ media: { people: string }[] }>).parse(
-      await (await ask("GET", `/v1/revision/planes/${id}`)).json(),
-    );
+    type Badge = {
+      requested: boolean;
+      evidence: { summary: { stopsWithEvidence: number; totalStops: number } } | null;
+    };
+    const plan = (
+      contract("ReviewPlan") as z.ZodType<{ media: { people: string }[]; badge: Badge }>
+    ).parse(await (await ask("GET", `/v1/revision/planes/${id}`)).json());
     expect(plan.media.map((media) => media.people)).toEqual(
       expect.arrayContaining(["permission", "blurred"]),
     );
-    expect((await ask("POST", `/v1/revision/planes/${id}/aprobar`)).status).toBe(200);
+    // El enviado pide la insignia: trae sus pruebas y aprobar exige decidirla (y negarla, un motivo).
+    expect(plan.badge.requested).toBe(true);
+    expect(plan.badge.evidence?.summary.totalStops).toBeGreaterThan(0);
+    const approve = `/v1/revision/planes/${id}/aprobar`;
+    expect((await ask("POST", approve)).status).toBe(400);
+    expect((await ask("POST", approve, {})).status).toBe(400);
+    expect((await ask("POST", approve, { badge: { grant: false, reason: " " } })).status).toBe(400);
+    expect((await ask("POST", approve, { badge: { grant: true, reason: null } })).status).toBe(200);
     expect(await list()).toEqual([]);
     expect((await ask("GET", `/v1/revision/planes/${id}`)).status).toBe(404);
     expect((await ask("POST", `/v1/revision/planes/${id}/rechazar`)).status).toBe(409);

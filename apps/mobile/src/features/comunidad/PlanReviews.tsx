@@ -3,7 +3,7 @@ import { type Href, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useReviews } from "./hooks";
-import { formatRating } from "./RatingSummary";
+import { formatRating } from "../../ui";
 import { useReviewActions, useWriteAction } from "./reviewActions";
 import { ReviewCard } from "./ReviewCard";
 import { Stars } from "./Stars";

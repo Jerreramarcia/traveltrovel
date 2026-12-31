@@ -547,13 +547,13 @@
   },
   {
     "id": "buscar",
-    "ruta": "/buscar?q=Lisboa&duracion=3&categoria=gastronomia",
+    "ruta": "/buscar?q=Lisboa&duracion=3&categoria=gastronomia&probado=si",
     "boceto": "Buscar.dc.html",
     "sesion": true
   },
   {
     "id": "filtros",
-    "ruta": "/filtros?duracion=3&categoria=gastronomia",
+    "ruta": "/filtros?duracion=3&categoria=gastronomia&probado=si",
     "boceto": "Filtros.dc.html",
     "sesion": true
   },
@@ -723,6 +723,12 @@
     "id": "Valorar",
     "ruta": "/planes/f6a00000-0000-4000-8000-000000000002/valorar",
     "boceto": "Valorar.dc.html",
+    "sesion": true
+  },
+  {
+    "id": "PlanProbado",
+    "ruta": "/plan-probado",
+    "boceto": "PlanProbado.dc.html",
     "sesion": true
   }
 ]

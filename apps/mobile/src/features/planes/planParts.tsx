@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
 import { useIsGuest } from "./useIsGuest";
 import type { NeedAccountAction } from "./NeedAccountScreen";
-import type { PlanDay } from "./api";
+import type { PlanDay, PlanSummary } from "./api";
 
 const AVATAR = 40;
 
@@ -77,6 +77,18 @@ export function ExcursionBox({ excursion }: { excursion: NonNullable<PlanDay["ex
  */
 export const needAccountHref = (planId: string, action: NeedAccountAction, stopId?: string): Href =>
   `/necesitas-cuenta?planId=${planId}&accion=${action}${stopId === undefined ? "" : `&parada=${stopId}`}` as Href;
+
+/** El enlace a la página del autor de un plan (`null` en los planes de la app y si se borró la cuenta). */
+export type CreatorLink = NonNullable<PlanSummary["author"]["profileLink"]>;
+
+/**
+ * La página del autor: `/perfil/<usuario>` si tiene «Perfil público» (la API solo da el
+ * `@usuario` entonces) y, si no, `/creadores/<profileId>`.
+ */
+export const creatorHref = (link: CreatorLink): Href =>
+  link.username === null
+    ? `/creadores/${link.profileId}`
+    : `/perfil/${encodeURIComponent(link.username)}`;
 
 /**
  * Acciones que necesitan cuenta (guardar, usar en un viaje): sin sesión llevan a «Crea tu cuenta» y

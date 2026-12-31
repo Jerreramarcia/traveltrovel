@@ -44,13 +44,51 @@ function serve(plans = plansFixture()) {
 }
 
 describe("SearchScreen", () => {
-  it("lists the plans with their count, with no price or review pieces", async () => {
+  it("lists the plans with their count and the two orders, with no price pieces", async () => {
     serve();
     await renderApp(<SearchScreen />);
     expect(await screen.findByText("3 planes")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Lisboa en 3 días, 3 días" })).toBeTruthy();
-    expect(screen.queryByText("Mejor valorados")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Recomendados", checked: true })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Mejor valorados", checked: false })).toBeTruthy();
     expect(screen.queryByText(/€/)).toBeNull();
+    expect(screen.queryByText(/Encaja/)).toBeNull();
+  });
+
+  it("«Mejor valorados» asks for order=best_rated and «Recomendados» goes back", async () => {
+    const calls = serve();
+    await renderApp(<SearchScreen />);
+    await screen.findByText("3 planes");
+    expect(calls.at(-1)?.search).not.toContain("order");
+    await fireEvent.press(screen.getByRole("radio", { name: "Mejor valorados" }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.search).toContain("order=best_rated");
+    });
+    expect(screen.getByRole("radio", { name: "Mejor valorados" }).props).toMatchObject({
+      accessibilityState: { checked: true },
+    });
+    await fireEvent.press(screen.getByRole("radio", { name: "Recomendados" }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.search).not.toContain("order");
+    });
+  });
+
+  it("the trust filters are chips that remove themselves", async () => {
+    const calls = serve();
+    setSearch({ verified: true, minRating: true });
+    await renderApp(<SearchScreen />);
+    await waitFor(() => {
+      expect(calls.at(-1)?.search).toContain("verified=true");
+    });
+    expect(calls.at(-1)?.search).toContain("minRating=4.5");
+    await fireEvent.press(await screen.findByRole("button", { name: "Plan probado" }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.search).not.toContain("verified");
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Valoración de 4,5 o más" }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.search).not.toContain("minRating");
+    });
   });
 
   it("typing searches by text (without waiting for a second request per key)", async () => {

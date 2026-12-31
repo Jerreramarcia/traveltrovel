@@ -10,7 +10,7 @@ export { FilterChip } from "./parts";
 export { searchFromParams } from "./searchParams";
 export { resetSearch } from "./searchFilters";
 export { useIsGuest } from "./useIsGuest";
-export { needAccountHref } from "./planParts";
+export { creatorHref, type CreatorLink, needAccountHref } from "./planParts";
 export { PlanThumb } from "./parts";
 export { WithPlan } from "./WithPlan";
 export type { PlanCategory, PlanDetail, PlanQuery, PlanSummary } from "./api";

@@ -105,4 +105,77 @@ describe("guardado del borrador", () => {
     expect(sent[1]?.itinerary[0]?.stops.map((s) => s.id)).toEqual([stopId(2), stopId(1)]);
     expect(sent[1]?.step).toBe(3);
   });
+
+  it("quitar la insignia la quita en el servidor aunque falle el primer guardado", async () => {
+    const base = draftFixture({ step: 2, badgeRequested: true });
+    const draft = {
+      ...base,
+      details: {
+        ...base.details,
+        summary: "Tres días andando por Kioto, sin prisa.",
+        categories: ["cultura" as const],
+        tips: ["Uno.", "Dos.", "Tres."],
+      },
+    };
+    const sent: Record<string, unknown>[] = [];
+    let calls: ReturnType<typeof installFakeApi> = [];
+    // Como la API: lo que no llega en el cuerpo se queda como estaba.
+    let stored = draft;
+    calls = installFakeApi({
+      [`GET ${BASE}`]: () => reply(200, stored),
+      [`GET ${BASE}/presupuesto`]: () => reply(200, { perPersonPerDayEur: null }),
+      // El primer guardado (el de la casilla) no llega: queda en la copia del móvil.
+      [`PUT ${BASE}`]: () => {
+        const body = calls.at(-1)?.body as Record<string, unknown>;
+        sent.push(body);
+        if (sent.length === 1) return reply(503, {});
+        stored = { ...stored, ...body };
+        return reply(200, stored);
+      },
+    });
+    function Steps() {
+      const [step, setStep] = useState(2);
+      return step === 2 ? (
+        <>
+          <DetailsScreen planId={PLAN} missing={undefined} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setStep(3);
+            }}
+          >
+            <Text>adelante</Text>
+          </Pressable>
+        </>
+      ) : step === 3 ? (
+        <>
+          <StopsScreen planId={PLAN} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setStep(4);
+            }}
+          >
+            <Text>fuera</Text>
+          </Pressable>
+        </>
+      ) : null;
+    }
+    await renderApp(<Steps />, { signedIn: true });
+    await fireEvent.press(
+      await screen.findByRole("checkbox", { name: 'Solicitar la insignia "Plan probado"' }),
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "adelante" }));
+    await waitFor(() => {
+      expect(sent.length).toBeGreaterThanOrEqual(1);
+    });
+    expect(sent[0]).toMatchObject({ badgeRequested: false });
+    await fireEvent(await screen.findByTestId("draggable-list"), "dragEnd", { from: 1, to: 0 });
+    await fireEvent.press(screen.getByRole("button", { name: "fuera" }));
+    // Lo que queda en el servidor tras guardar las paradas: sin la insignia.
+    await waitFor(() => {
+      expect(stored.itinerary[0]?.stops[0]?.id).toBe(stopId(2));
+    });
+    expect(stored.badgeRequested).toBe(false);
+  });
 });

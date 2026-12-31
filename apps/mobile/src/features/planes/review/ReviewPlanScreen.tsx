@@ -31,6 +31,7 @@ import {
 import { Avatar, ExcursionBox, Fact, Include, StatTile } from "../planParts";
 import type { PlanDetail } from "../api";
 import type { ReviewPlan } from "./api";
+import { approveInput, badgeBlockKey, type BadgeDecision, BadgeSection } from "./BadgeSection";
 import { useReviewActions, useReviewPlan } from "./hooks";
 import { RejectSheet } from "./RejectSheet";
 import { ReviewError } from "./ReviewError";
@@ -42,8 +43,10 @@ const TILE = 82;
 
 /**
  * Un plan enviado, como lo verá el viajero (la ficha del plan, con las paradas desplegadas y sus
- * fotos marcadas «con permiso» o «difuminada»), y «Aprobar» o «Rechazar». No hay boceto. Las fotos
- * van con la sesión: sin aprobar solo las ven su autor y quien revisa. Necesita conexión.
+ * fotos marcadas «con permiso» o «difuminada»), y «Aprobar» o «Rechazar». Si el autor pide «Plan
+ * probado», al final van sus pruebas y la decisión de la insignia, que se toma aparte del plan:
+ * sin ella no se puede aprobar. No hay boceto. Las fotos van con la sesión: sin aprobar solo las
+ * ven su autor y quien revisa. Necesita conexión.
  */
 export function ReviewPlanScreen({ planId }: { planId: string }) {
   const { t } = useTranslation();
@@ -84,6 +87,8 @@ function Review({ plan }: { plan: ReviewPlan }) {
   const actions = useReviewActions(plan.id);
   const [rejecting, setRejecting] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
+  const [badge, setBadge] = useState<BadgeDecision>({ grant: null, reason: "" });
+  const badgeBlock = badgeBlockKey(plan.badge, badge);
   const headers = { Authorization: `Bearer ${session?.accessToken ?? ""}` };
   // En un plan enviado el ritmo y los niveles de precio vienen siempre.
   const detail = plan as unknown as PlanDetail;
@@ -236,6 +241,7 @@ function Review({ plan }: { plan: ReviewPlan }) {
               ))}
             </View>
           ))}
+          <BadgeSection badge={plan.badge} decision={badge} onChange={setBadge} />
         </View>
       </ScrollView>
       <View style={styles.footer}>
@@ -254,8 +260,9 @@ function Review({ plan }: { plan: ReviewPlan }) {
           <View style={styles.flex}>
             <Button
               label={t("planes.review.approve")}
-              disabled={!online || actions.busy}
-              onPress={() => void leave(actions.approve)}
+              disabled={!online || actions.busy || badgeBlock !== null}
+              disabledReason={badgeBlock === null ? undefined : t(badgeBlock)}
+              onPress={() => void leave(() => actions.approve(approveInput(plan.badge, badge)))}
             />
           </View>
         </View>

@@ -168,8 +168,44 @@ describe("Publicar 2: detalles", () => {
     expect(screen.queryByText(/4,90/)).toBeNull();
     expect(screen.queryByText(/reseñas|reservas y|y reservas/)).toBeNull();
     expect(screen.getByText(/a partir de las paradas y ubicaciones de tu viaje/)).toBeOnTheScreen();
-    expect(screen.queryByText(/Plan probado/)).toBeNull();
     expect(screen.getByText(/3 paradas en 2 días · horarios reales/)).toBeOnTheScreen();
+  });
+
+  it('«Solicitar la insignia "Plan probado"» se guarda en badgeRequested al continuar', async () => {
+    const calls = serve(62, draftFixture({ details: COMPLETE, badgeRequested: false }));
+    await show();
+    const badge = await screen.findByRole("checkbox", {
+      name: 'Solicitar la insignia "Plan probado"',
+    });
+    expect(badge.props).toMatchObject({ accessibilityState: { checked: false } });
+    await fireEvent.press(badge);
+    expect(badge.props).toMatchObject({ accessibilityState: { checked: true } });
+    await press("Continuar");
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith(`/publicar/${PLAN}/paradas`);
+    });
+    expect(lastSaved(calls)).toMatchObject({ step: 3, badgeRequested: true });
+  });
+
+  it("la insignia pedida se autoguarda y quitarla también se guarda", async () => {
+    const calls = serve(62, draftFixture({ details: COMPLETE, badgeRequested: true }));
+    const view = await show();
+    const badge = await screen.findByRole("checkbox", {
+      name: 'Solicitar la insignia "Plan probado"',
+    });
+    expect(badge.props).toMatchObject({ accessibilityState: { checked: true } });
+    await fireEvent.press(badge);
+    await view.unmount();
+    await waitFor(() => {
+      expect(lastSaved(calls)).toMatchObject({ badgeRequested: false });
+    });
+  });
+
+  it("«Qué significa «Plan probado»» abre la explicación", async () => {
+    serve(62, draftFixture({ details: COMPLETE }));
+    await show();
+    await press("Qué significa «Plan probado»");
+    expect(mockRouter.push).toHaveBeenCalledWith("/plan-probado");
   });
 
   it("«Mostrar mi gasto real como presupuesto» shows the figure and saves it", async () => {

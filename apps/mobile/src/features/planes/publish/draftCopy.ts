@@ -21,6 +21,7 @@ export const updateOf = (draft: Draft): DraftUpdate => ({
   // Solo si están: así una copia guardada antes de que existieran sigue casando con el servidor.
   ...(draft.summaryTouched === true ? { summaryTouched: true } : {}),
   ...(draft.categoriesTouched === true ? { categoriesTouched: true } : {}),
+  ...(draft.badgeRequested === true ? { badgeRequested: true } : {}),
 });
 
 /** Texto comparable de un valor: con las claves ordenadas. */

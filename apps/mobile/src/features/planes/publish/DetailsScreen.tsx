@@ -57,9 +57,10 @@ const cleaned = (details: DraftDetails): DraftDetails => ({
 
 /**
  * «Publicar 2», «Detalles» (boceto Publicar2Gratis, con el aviso de Publicar2): los textos del
- * plan. El precio es «Gratis»; los de pago y «Plan probado» son de otras fases. `missing` son los campos que al
- * enviar faltaban (`summary,categories`…). Con `fixing` se ha abierto desde «Corregir»: se guarda y se
- * vuelve allí, sin mover el paso.
+ * plan y la casilla «Solicitar la insignia "Plan probado"» (`badgeRequested`, con el
+ * autoguardado), con su «Qué significa». El precio es «Gratis»; los de pago son de otras fases.
+ * `missing` son los campos que al enviar faltaban (`summary,categories`…). Con `fixing` se ha
+ * abierto desde «Corregir»: se guarda y se vuelve allí, sin mover el paso.
  */
 export function DetailsScreen({
   planId,
@@ -94,6 +95,7 @@ function Details({
   const online = useIsOnline();
   const budget = useDraftBudget(draft.planId);
   const [details, setDetails] = useState(() => padded(draft.details));
+  const [badgeRequested, setBadgeRequested] = useState(draft.badgeRequested === true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Los campos con su error a la vista: los que faltaron al enviar y los que se han ido a ver.
@@ -110,7 +112,7 @@ function Details({
     ...(touched.summary ? { summaryTouched: true } : {}),
     ...(touched.categories ? { categoriesTouched: true } : {}),
   };
-  const current = { ...draft, details: cleaned(details), ...touchedFields };
+  const current = { ...draft, details: cleaned(details), badgeRequested, ...touchedFields };
   const autosave = useDraftAutosave(draft.planId, current);
   const lacking = missingFor(2, current);
 
@@ -167,6 +169,7 @@ function Details({
     const result = await tools.save({
       ...(fixing ? {} : { step: 3 }),
       details: cleaned(details),
+      badgeRequested,
       ...touchedFields,
     });
     setSending(false);
@@ -266,6 +269,22 @@ function Details({
             {t("planes.publish.details.budgetValue", { amount: details.budgetPerDayEur })}
           </NativeText>
         )}
+      </View>
+      <View style={styles.group}>
+        <Checkbox
+          panel
+          label={t("planes.publish.details.badge")}
+          description={t("planes.publish.details.badgeHelp")}
+          checked={badgeRequested}
+          onChange={setBadgeRequested}
+        />
+        <TextAction
+          size="label"
+          label={t("planes.publish.details.badgeWhat")}
+          onPress={() => {
+            router.push("/plan-probado");
+          }}
+        />
       </View>
       <View {...placeOf("summary")}>
         <TextField

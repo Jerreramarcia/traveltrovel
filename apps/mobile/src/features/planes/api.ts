@@ -27,12 +27,23 @@ export type UseOptions = Json<paths[typeof USE_OPTIONS]["get"]["responses"][200]
 export type UseOption = UseOptions["trips"][number];
 export type UsePlanInput = Json<NonNullable<paths[typeof USE]["post"]["requestBody"]>>;
 
-/** Lo que se pregunta a la lista: texto, estilo (categoría), duración y «destacados». */
+/** El orden de la lista: el de siempre (relevancia o, sin texto, usos) o «Mejor valorados». */
+export type PlanOrder = NonNullable<
+  NonNullable<paths[typeof LIST]["get"]["parameters"]["query"]>["order"]
+>;
+
+/**
+ * Lo que se pregunta a la lista: texto, estilo (categoría), duración, «destacados», «Solo Plan
+ * probado», la nota mínima y el orden.
+ */
 export type PlanQuery = {
   q?: string;
   categoria?: PlanCategory;
   duracion?: PlanDuration;
   destacados?: boolean;
+  verified?: boolean;
+  minRating?: number;
+  order?: PlanOrder;
 };
 
 /** Planes por página: el máximo de la API (los planes de partida caben de sobra). */
@@ -52,6 +63,12 @@ export const listPlans = async (query: PlanQuery, cursor: string | null) =>
             ...(query.destacados === undefined
               ? {}
               : { destacados: query.destacados ? ("true" as const) : ("false" as const) }),
+            // Solo `true` filtra (`false` no quiere decir «sin insignia»): no se manda.
+            ...(query.verified === true ? { verified: "true" as const } : {}),
+            ...(query.minRating === undefined ? {} : { minRating: query.minRating }),
+            ...(query.order === undefined || query.order === "relevance"
+              ? {}
+              : { order: query.order }),
             ...(cursor === null ? {} : { cursor }),
           },
         },

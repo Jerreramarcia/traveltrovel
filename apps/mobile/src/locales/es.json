@@ -1599,7 +1599,9 @@
       "days_other": "{{count}} días",
       "travelers_one": "{{count}} viajero",
       "travelers_other": "{{count}} viajeros",
-      "label": "{{title}}, {{days}}"
+      "label": "{{title}}, {{days}}",
+      "author": "Ver el perfil de {{name}}",
+      "labelRating": "valoración {{rating}}"
     },
     "discover": {
       "search": "¿A dónde vas?",
@@ -1634,7 +1636,12 @@
       "clearFilters": "Quitar filtros",
       "createOwn": "Crear mi propio itinerario",
       "offlineTipTitle": "¿Sin conexión en el viaje?",
-      "offlineTipBody": "Tus planes y reservas guardados se pueden ver sin internet."
+      "offlineTipBody": "Tus planes y reservas guardados se pueden ver sin internet.",
+      "order": "Orden",
+      "orders": {
+        "relevance": "Recomendados",
+        "best_rated": "Mejor valorados"
+      }
     },
     "filters": {
       "title": "Filtros",
@@ -1650,7 +1657,10 @@
       "style": "Estilo de viaje",
       "show_one": "Ver {{count}} plan",
       "show_other": "Ver {{count}} planes",
-      "showAny": "Ver los planes"
+      "showAny": "Ver los planes",
+      "trust": "Confianza",
+      "verified": "Solo Plan probado",
+      "minRating": "Valoración de 4,5 o más"
     },
     "guest": {
       "discover": "Descubrir",
@@ -1979,7 +1989,10 @@
           "title": "Escribe un título de al menos 4 caracteres.",
           "summary": "Escribe un resumen de al menos 20 caracteres.",
           "categories": "Elige al menos una categoría."
-        }
+        },
+        "badge": "Solicitar la insignia \"Plan probado\"",
+        "badgeWhat": "Qué significa «Plan probado»",
+        "badgeHelp": "La revisión mira las fotos de tu viaje: su fecha y dónde se colocaron."
       },
       "stops": {
         "step": "Paso 3 de 4 · Paradas y consejos",
@@ -2066,7 +2079,8 @@
         "priceLabel": "orientativo",
         "tripLoading": "Cargando las fotos del viaje…",
         "tripFailed": "No se han podido cargar las fotos del viaje.",
-        "tripMediaGone": "Las fotos de este viaje ya no están disponibles: la vista previa no las enseña."
+        "tripMediaGone": "Las fotos de este viaje ya no están disponibles: la vista previa no las enseña.",
+        "badgeRequested": "Has pedido la insignia «Plan probado»: la revisión la decide aparte del plan."
       },
       "sent": {
         "label": "Listo",
@@ -2367,7 +2381,39 @@
         "blurred": "Difuminada"
       },
       "travelNote": "Cómo llegar a la siguiente: {{note}}",
-      "needReason": "Elige al menos un motivo"
+      "needReason": "Elige al menos un motivo",
+      "badge": {
+        "title": "Plan probado",
+        "requested": "El autor pide la insignia con esta versión.",
+        "current": "El plan ya tiene la insignia.",
+        "summary_one": "{{stops}} de {{count}} parada con fotos del viaje con fecha y lugar",
+        "summary_other": "{{stops}} de {{count}} paradas con fotos del viaje con fecha y lugar",
+        "noEvidence": "No hay pruebas: el viaje del que sale el plan ya no existe.",
+        "byStop": "Por parada",
+        "byDay": "Por día",
+        "columns": {
+          "stop": "Parada",
+          "photos": "Fotos",
+          "dated": "Con fecha",
+          "gps": "Ubicación",
+          "day": "Día",
+          "planned": "Planeado",
+          "available": "Disponible"
+        },
+        "tripPhotos_one": "{{count}} foto del viaje",
+        "tripPhotos_other": "{{count}} fotos del viaje",
+        "stopRow": "{{name}}: {{photos}}, {{dated}} con fecha del viaje, {{gps}} colocadas por la ubicación",
+        "day": "Día {{day}}",
+        "dayRow": "Día {{day}}: {{planned}} planeadas de {{available}}",
+        "dayRowOver": "Día {{day}}: {{planned}} planeadas de {{available}}, no cabe",
+        "over": "No cabe",
+        "decision": "La insignia",
+        "grant": "Conceder",
+        "deny": "No conceder",
+        "reason": "Motivo para el autor",
+        "needDecision": "Decide antes la insignia «Plan probado»",
+        "needReason": "Escribe por qué no concedes la insignia"
+      }
     }
   },
   "guardados": {
@@ -2528,7 +2574,28 @@
     },
     "verified": {
       "tag": "Plan probado",
-      "open": "Plan probado. Qué significa"
+      "open": "Plan probado. Qué significa",
+      "screen": {
+        "label": "Plan probado",
+        "title": "Qué significa «Plan probado»",
+        "subtitle": "Sabes que el creador hizo el viaje de verdad, no que lo copió de una guía.",
+        "points": {
+          "photos": {
+            "title": "Fotos con fecha y lugar",
+            "body": "Comparamos las fotos que sube el creador con las paradas del plan."
+          },
+          "route": {
+            "title": "Fechas y rutas coherentes",
+            "body": "Comprobamos que el recorrido es posible en el tiempo que dice el plan."
+          },
+          "updated": {
+            "title": "Se mantiene al día",
+            "body": "Si una parada cierra o cambia, avisamos al creador."
+          }
+        },
+        "notGuaranteedTitle": "Lo que no garantiza.",
+        "notGuaranteedBody": "Precios y horarios pueden cambiar. No es una opinión nuestra sobre si el viaje te gustará."
+      }
     },
     "reviews": {
       "screen": "Reseñas",

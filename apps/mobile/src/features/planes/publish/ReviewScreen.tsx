@@ -34,8 +34,9 @@ import { answerableStops, unanswered, unconfirmedSecrets, uploadStopOf } from ".
 import { usePlanTrip } from "./usePlanTrip";
 
 /**
- * «Publicar 4» (boceto Publicar4Previa): la vista previa, los avisos y la casilla. «Enviar a
- * revisión» lo manda a revisar. El precio de pago, «Plan probado» y los enlaces de reserva son de otras fases.
+ * «Publicar 4» (boceto Publicar4Previa): la vista previa, los avisos (con el recordatorio de
+ * «Plan probado» si se ha pedido en el paso 2) y la casilla. «Enviar a revisión» lo manda a
+ * revisar. El precio de pago y los enlaces de reserva son de otras fases.
  */
 export function ReviewScreen({ planId }: { planId: string }) {
   return (
@@ -258,6 +259,9 @@ function Review({ draft, tools }: { draft: Draft; tools: DraftTools }) {
         {draft.selection.length === 0 ? null : (
           <Notice icon="check" text={t("planes.publish.review.peopleChecked")} />
         )}
+        {draft.badgeRequested === true ? (
+          <Notice icon="shield" text={t("planes.publish.review.badgeRequested")} />
+        ) : null}
         {withoutTip === 0 ? null : (
           <Notice
             icon="alert-triangle"

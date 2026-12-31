@@ -15,6 +15,7 @@ const edited = (draft: Draft) => ({
   selection: draft.selection,
   summaryTouched: draft.summaryTouched,
   categoriesTouched: draft.categoriesTouched,
+  badgeRequested: draft.badgeRequested,
 });
 
 type Name = keyof ReturnType<typeof edited>;

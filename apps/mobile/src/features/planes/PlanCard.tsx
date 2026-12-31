@@ -12,10 +12,20 @@ import {
   typography,
 } from "@app/ui";
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Image, Pressable, StyleSheet, Text as NativeText, View } from "react-native";
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text as NativeText,
+  type TextStyle,
+  View,
+} from "react-native";
+import { formatRating, VerifiedTag } from "../../ui";
 import { type PlanSummary, planMediaUri } from "./api";
 import { useSavedThumb } from "./offline";
+import { creatorHref } from "./planParts";
 
 export type PlanCardVariant = "featured" | "row" | "tile" | "saved";
 
@@ -38,6 +48,8 @@ const MARK = 36;
 const TILE_HEIGHT = 120;
 const SCRIM_START = { x: 0, y: 0 } as const;
 const SCRIM_END = { x: 0, y: 1 } as const;
+// Sitio que deja el texto de la fila a la etiqueta «Plan probado» de abajo a la derecha.
+const TAG_ROOM = 120;
 
 /** Portada: la foto del plan si la tiene o, si no, el degradado de siempre para ese plan. */
 function Cover({ plan }: { plan: PlanSummary }) {
@@ -64,63 +76,155 @@ function Cover({ plan }: { plan: PlanSummary }) {
   );
 }
 
-/** Tarjeta de un plan en Descubrir y en Buscar (bocetos Descubrir y Buscar, sin precios). */
-export function PlanCard({ plan, variant, onPress, width, onUnsave, unsaveLabel }: PlanCardProps) {
-  const { t } = useTranslation();
-  const days = t("planes.card.days", { count: plan.days });
-  // Autor y viajeros («Marta R. · 126 viajeros»); sin usos, solo el autor.
-  const byline =
-    plan.uses === 0
-      ? plan.author.name
-      : `${plan.author.name} · ${t("planes.card.travelers", { count: plan.uses })}`;
-  const label = t("planes.card.label", { title: plan.title, days });
-  if (variant === "tile") {
+/**
+ * Autor, nota y viajeros («Marta R. · 4,9 · 126 viajeros»); la nota, desde la primera reseña, y
+ * sin usos no se dicen los viajeros. Con enlace, el nombre lleva a la página del autor; el resto
+ * deja pasar el toque a la tarjeta.
+ */
+function Byline({
+  name,
+  rest,
+  onAuthor,
+  authorLabel,
+  style,
+}: {
+  name: string;
+  rest: string[];
+  onAuthor: (() => void) | undefined;
+  authorLabel: string;
+  style: TextStyle;
+}) {
+  const tail = rest.map((part) => ` · ${part}`).join("");
+  if (onAuthor === undefined) {
     return (
+      <NativeText numberOfLines={1} style={[style, styles.passive]}>
+        {name + tail}
+      </NativeText>
+    );
+  }
+  const { marginTop, ...text } = style;
+  const slop = hitSlopTo44(text.lineHeight ?? iconSize.text);
+  return (
+    <View style={[styles.byline, { marginTop }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label}
-        testID={`plan-card-${plan.id}`}
-        onPress={onPress}
-        style={[styles.tile, width === undefined ? styles.tileFlex : { width }]}
+        accessibilityLabel={authorLabel}
+        hitSlop={{ top: slop, bottom: slop }}
+        onPress={onAuthor}
+        style={styles.author}
       >
-        <View style={styles.tileCover}>
-          <Cover plan={plan} />
-        </View>
-        <NativeText numberOfLines={2} style={styles.tileTitle}>
-          {plan.title}
-        </NativeText>
-        <NativeText numberOfLines={1} style={styles.tileByline}>
-          {byline}
+        <NativeText numberOfLines={1} style={text}>
+          {name}
         </NativeText>
       </Pressable>
+      {tail === "" ? null : (
+        // El espacio del principio, duro: si no, la web lo come al partir la línea en dos textos.
+        <NativeText numberOfLines={1} style={[text, styles.tail, styles.passive]}>
+          {tail.replace(/^ /, "\u00a0")}
+        </NativeText>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Tarjeta de un plan en Descubrir, Buscar y Guardados (bocetos Descubrir y Buscar, sin precios):
+ * con la nota desde la primera reseña y la etiqueta «Plan probado», que abre su explicación. El
+ * autor con página es pulsable. Un botón no puede ir dentro de otro (la web no lo deja y el
+ * lector de pantalla no entra): la tarjeta es un botón que lo cubre todo por debajo, y encima van
+ * los textos, que dejan pasar el toque, y los botones del autor y de la etiqueta.
+ */
+export function PlanCard({ plan, variant, onPress, width, onUnsave, unsaveLabel }: PlanCardProps) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const days = t("planes.card.days", { count: plan.days });
+  const rating =
+    plan.rating.count >= 1 && plan.rating.average !== null
+      ? formatRating(plan.rating.average)
+      : null;
+  const rest = [
+    ...(rating === null ? [] : [rating]),
+    ...(plan.uses === 0 ? [] : [t("planes.card.travelers", { count: plan.uses })]),
+  ];
+  const link = plan.author.profileLink;
+  const label = [
+    t("planes.card.label", { title: plan.title, days }),
+    ...(rating === null ? [] : [t("planes.card.labelRating", { rating })]),
+    ...(plan.verified ? [t("comunidad.verified.tag")] : []),
+  ].join(", ");
+  const card = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={`plan-card-${plan.id}`}
+      onPress={onPress}
+      style={StyleSheet.absoluteFill}
+    />
+  );
+  const byline = (style: TextStyle) => (
+    <Byline
+      name={plan.author.name}
+      rest={rest}
+      onAuthor={
+        link === null
+          ? undefined
+          : () => {
+              router.push(creatorHref(link));
+            }
+      }
+      authorLabel={t("planes.card.author", { name: plan.author.name })}
+      style={style}
+    />
+  );
+  const tag = plan.verified ? (
+    <VerifiedTag
+      onPress={() => {
+        router.push("/plan-probado");
+      }}
+    />
+  ) : null;
+  const title = (style: TextStyle) => (
+    <NativeText numberOfLines={2} style={[style, styles.passive]}>
+      {plan.title}
+    </NativeText>
+  );
+  const scrim = (style: object) => (
+    <LinearGradient
+      colors={coverScrim}
+      start={SCRIM_START}
+      end={SCRIM_END}
+      style={[style, styles.passive]}
+    />
+  );
+
+  if (variant === "tile") {
+    return (
+      <View style={[styles.tile, width === undefined ? styles.tileFlex : { width }]}>
+        {card}
+        <View style={[styles.tileCover, styles.passive]}>
+          <Cover plan={plan} />
+        </View>
+        {title(styles.tileTitle)}
+        {byline(styles.tileByline)}
+        {tag === null ? null : <View style={styles.tileTag}>{tag}</View>}
+      </View>
     );
   }
   if (variant === "saved") {
     return (
       <View style={styles.savedBox}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          testID={`plan-card-${plan.id}`}
-          onPress={onPress}
-          style={styles.saved}
-        >
-          <Cover plan={plan} />
-          <LinearGradient
-            colors={coverScrim}
-            start={SCRIM_START}
-            end={SCRIM_END}
-            style={styles.scrimSaved}
-          />
-          <View style={styles.textsSaved}>
-            <NativeText numberOfLines={2} style={styles.titleSaved}>
-              {plan.title}
-            </NativeText>
-            <NativeText numberOfLines={1} style={styles.detailSaved}>
-              {byline}
-            </NativeText>
+        <View style={styles.saved}>
+          <View style={[StyleSheet.absoluteFill, styles.passive]}>
+            <Cover plan={plan} />
           </View>
-        </Pressable>
+          {scrim(styles.scrimSaved)}
+          {card}
+          <View style={[styles.textsSaved, styles.through]}>
+            {title(styles.titleSaved)}
+            {byline(styles.detailSaved)}
+          </View>
+          {tag === null ? null : <View style={styles.savedTag}>{tag}</View>}
+        </View>
         {onUnsave === undefined ? null : (
           <Pressable
             accessibilityRole="button"
@@ -144,38 +248,46 @@ export function PlanCard({ plan, variant, onPress, width, onUnsave, unsaveLabel 
   }
   const featured = variant === "featured";
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      testID={`plan-card-${plan.id}`}
-      onPress={onPress}
-      style={[styles.card, featured ? styles.featured : styles.row]}
-    >
-      <Cover plan={plan} />
-      <LinearGradient
-        colors={coverScrim}
-        start={SCRIM_START}
-        end={SCRIM_END}
-        style={featured ? styles.scrimFeatured : styles.scrimRow}
-      />
-      <View style={featured ? styles.textsFeatured : styles.textsRow}>
-        <NativeText numberOfLines={2} style={featured ? styles.titleFeatured : styles.titleRow}>
-          {plan.title}
-        </NativeText>
-        <NativeText numberOfLines={1} style={featured ? styles.detailFeatured : styles.detailRow}>
-          {byline}
-        </NativeText>
+    <View style={[styles.card, featured ? styles.featured : styles.row]}>
+      <View style={[StyleSheet.absoluteFill, styles.passive]}>
+        <Cover plan={plan} />
+      </View>
+      {scrim(featured ? styles.scrimFeatured : styles.scrimRow)}
+      {card}
+      <View
+        style={[
+          featured ? styles.textsFeatured : styles.textsRow,
+          tag === null ? null : styles.textsTagged,
+          styles.through,
+        ]}
+      >
+        {title(featured ? styles.titleFeatured : styles.titleRow)}
+        {byline(featured ? styles.detailFeatured : styles.detailRow)}
       </View>
       {featured ? null : (
-        <View style={styles.pill}>
+        <View style={[styles.pill, styles.passive]}>
           <NativeText style={styles.pillText}>{days}</NativeText>
         </View>
       )}
-    </Pressable>
+      {tag === null ? null : (
+        <View style={featured ? styles.tagFeatured : styles.tagRow}>{tag}</View>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Lo que deja pasar el toque al botón de la tarjeta, que va debajo.
+  passive: { pointerEvents: "none" },
+  through: { pointerEvents: "box-none" },
+  byline: { flexDirection: "row", alignItems: "center" },
+  author: { flexShrink: 1 },
+  tail: { flexShrink: 1 },
+  textsTagged: { paddingRight: TAG_ROOM },
+  tagRow: { position: "absolute", right: spacing.md, bottom: spacing.sm2 },
+  tagFeatured: { position: "absolute", right: spacing.lg, bottom: spacing.md2 },
+  tileTag: { marginTop: spacing.xxs },
+  savedTag: { position: "absolute", top: spacing.sm2, left: spacing.sm2 },
   savedBox: { flex: 1, minHeight: SAVED_HEIGHT },
   saved: {
     flex: 1,

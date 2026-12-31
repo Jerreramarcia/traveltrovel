@@ -2,6 +2,7 @@ import { borderWidth, Button, CircleIconButton, colors, spacing, typography } fr
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
+import { Checkbox } from "../../ui";
 import type { PlanCategory, PlanDuration } from "./api";
 import { usePlans } from "./hooks";
 import { FilterChip } from "./parts";
@@ -20,9 +21,10 @@ const STYLES: readonly PlanCategory[] = [
 ];
 
 /**
- * Filtros (boceto Filtros): duración y estilo de viaje; tocar una ficha marcada la quita. Los de
- * precio, «Plan probado», valoración y «Encaja con mis fechas» son de otras fases y no se pintan.
- * Los cambios valen al momento y «Ver N planes» vuelve a los resultados.
+ * Filtros (boceto Filtros): duración, estilo de viaje y «Confianza» («Solo Plan probado» y
+ * «Valoración de 4,5 o más»); tocar una ficha o casilla marcada la quita. Los de precio y «Encaja
+ * con mis fechas» son de otras fases y no se pintan. Los cambios valen al momento y «Ver N planes»
+ * vuelve a los resultados.
  */
 export function FiltersScreen({ initial }: { initial?: Partial<SearchState> }) {
   const { t } = useTranslation();
@@ -90,6 +92,26 @@ export function FiltersScreen({ initial }: { initial?: Partial<SearchState> }) {
             />
           ))}
         </View>
+
+        <NativeText style={styles.section}>{t("planes.filters.trust")}</NativeText>
+        <View style={styles.checks}>
+          <Checkbox
+            panel
+            label={t("planes.filters.verified")}
+            checked={search.verified}
+            onChange={(verified) => {
+              setSearch({ verified });
+            }}
+          />
+          <Checkbox
+            panel
+            label={t("planes.filters.minRating")}
+            checked={search.minRating}
+            onChange={(minRating) => {
+              setSearch({ minRating });
+            }}
+          />
+        </View>
       </ScrollView>
       <View style={styles.footer}>
         <Button variant="accent" label={show} onPress={goBack} />
@@ -107,6 +129,7 @@ const styles = StyleSheet.create({
   clearText: { ...typography.label, color: colors.accent },
   section: { ...typography.labelSmall, color: colors.text, marginBottom: spacing.sm },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.lg2 },
+  checks: { gap: spacing.sm },
   footer: {
     backgroundColor: colors.white,
     borderTopColor: colors.border,
