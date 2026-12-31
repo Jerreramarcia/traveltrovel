@@ -47,32 +47,30 @@ const STAT_MIN = 52;
  */
 export function CreatorScreen({ creator }: { creator: CreatorRef }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const goBack = useGoBack("/descubrir");
   const query = useCreatorPage(creator);
   if (query.data === undefined) {
     if (query.isError) {
+      // Sin página (no publica planes ni tiene «Perfil público», como quien solo reseña): un texto
+      // amable y «Volver», sin reintentar.
       const gone = query.error instanceof ApiFailure && query.error.status === 404;
-      return (
+      return gone ? (
         <StateScreen
           kind="error"
-          title={gone ? t("comunidad.creator.notFoundTitle") : undefined}
-          message={gone ? t("comunidad.creator.notFoundBody") : t("state.errorBody")}
-          primary={
-            gone
-              ? {
-                  label: t("comunidad.creator.toDiscover"),
-                  onPress: () => {
-                    router.dismissTo("/descubrir");
-                  },
-                }
-              : {
-                  label: t("state.retry"),
-                  onPress: () => {
-                    void query.refetch();
-                  },
-                }
-          }
+          title={t("comunidad.creator.notFoundTitle")}
+          message={t("comunidad.creator.notFoundBody")}
+          primary={{ label: t("comunidad.creator.back"), onPress: goBack }}
+        />
+      ) : (
+        <StateScreen
+          kind="error"
+          message={t("state.errorBody")}
+          primary={{
+            label: t("state.retry"),
+            onPress: () => {
+              void query.refetch();
+            },
+          }}
           secondary={{ label: t("comunidad.creator.back"), onPress: goBack }}
         />
       );

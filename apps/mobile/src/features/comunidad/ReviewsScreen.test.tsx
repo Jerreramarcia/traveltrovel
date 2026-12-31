@@ -182,6 +182,30 @@ describe("ReviewsScreen", () => {
     expect(await screen.findByText("Ya no verás planes ni reseñas de Ana G.")).toBeTruthy();
   });
 
+  it("the author of a review opens their creator page", async () => {
+    installFakeApi({
+      [PLAN]: plan,
+      [REVIEWS]: () =>
+        reply(
+          200,
+          reviewListFixture([
+            reviewFixture(1),
+            reviewFixture(2, {
+              author: {
+                name: "Lucía F.",
+                profileLink: { username: "lucia.viaja", profileId: CREATOR_ID },
+              },
+            }),
+          ]),
+        ),
+    });
+    await renderApp(<ReviewsScreen planId={PLAN_ID} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Ver el perfil de Ana G." }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/creadores/${CREATOR_ID}`);
+    await fireEvent.press(screen.getByRole("button", { name: "Ver el perfil de Lucía F." }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/perfil/lucia.viaja");
+  });
+
   it("deleting my review asks first, and then asks for the list again", async () => {
     let reviews = [
       reviewFixture(1, { mine: true, author: { name: "Marta R.", profileLink: null } }),

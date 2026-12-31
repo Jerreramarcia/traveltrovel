@@ -3,14 +3,14 @@ import { type Href, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../lib/toast";
-import { needAccountHref, useIsGuest } from "../planes";
+import { creatorHref, needAccountHref, useIsGuest } from "../planes";
 import { getNetwork } from "../sinconexion";
 import type { Review, ReviewPermission } from "./api";
 import { useDeleteReview, useToggleHiddenCreator } from "./hooks";
 
 /**
- * Lo que hacen las tarjetas de reseña de un plan (en Reseñas y en la ficha): abrir sus fotos,
- * denunciar, dejar de ver a quien la escribió, editar y borrar la propia (con confirmación). Sin
+ * Lo que hacen las tarjetas de reseña de un plan (en Reseñas y en la ficha): abrir sus fotos y la
+ * página de su autor, denunciar, dejar de ver a quien la escribió, editar y borrar la propia (con confirmación). Sin
  * cuenta, denunciar y dejar de ver llevan a «Crea tu cuenta». `dialog` es la confirmación de
  * borrar: quien lo usa lo pinta.
  */
@@ -21,6 +21,7 @@ export function useReviewActions(planId: string): {
     onHide: () => void;
     onEdit: () => void;
     onDelete: () => void;
+    onOpenAuthor: () => void;
   };
   dialog: ReactNode;
 } {
@@ -75,6 +76,11 @@ export function useReviewActions(planId: string): {
     },
     onDelete: () => {
       setDeleting(review);
+    },
+    // La página de quien la escribió (spec §2.3.4); sin enlace (cuenta borrada), nada.
+    onOpenAuthor: () => {
+      const link = review.author.profileLink;
+      if (link !== null) router.push(creatorHref(link));
     },
   });
 

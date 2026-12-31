@@ -133,10 +133,13 @@ describe("CreatorScreen", () => {
     expect(calls.map((call) => call.key)).toContain("GET /v1/perfil/lucia.viaja");
   });
 
-  it("a page that does not exist says so", async () => {
+  it("someone without a page (a reviewer, say) gets a friendly text and «Volver»", async () => {
     installFakeApi({ [BY_ID]: () => apiError(404, "NOT_FOUND") });
     await renderApp(<CreatorScreen creator={{ profileId: CREATOR_ID }} />);
-    expect(await screen.findByText("Este perfil no está disponible")).toBeTruthy();
+    expect(await screen.findByText("Esta persona no tiene página pública")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Volver" }));
+    expect(mockRouter.back).toHaveBeenCalled();
   });
 
   it("«Dejar de ver sus planes» hides them and refreshes Descubrir; «Volver a ver sus planes» undoes it", async () => {

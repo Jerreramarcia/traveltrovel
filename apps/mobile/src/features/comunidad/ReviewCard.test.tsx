@@ -16,6 +16,7 @@ const actions = () => ({
   onHide: jest.fn(),
   onEdit: jest.fn(),
   onDelete: jest.fn(),
+  onOpenAuthor: jest.fn(),
 });
 
 describe("ReviewCard", () => {
@@ -78,6 +79,13 @@ describe("ReviewCard", () => {
     expect(mine.onDelete).toHaveBeenCalled();
   });
 
+  it("the author opens their creator page (spec §2.3.4)", async () => {
+    const handlers = actions();
+    await renderApp(<ReviewCard review={reviewFixture(1)} {...handlers} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Ver el perfil de Ana G." }));
+    expect(handlers.onOpenAuthor).toHaveBeenCalled();
+  });
+
   it("without the author's page (deleted account) there is no «Dejar de ver»", async () => {
     await renderApp(
       <ReviewCard
@@ -90,5 +98,7 @@ describe("ReviewCard", () => {
     );
     expect(screen.getByRole("menuitem", { name: "Denunciar reseña" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: /Dejar de ver/ })).toBeNull();
+    // Ni enlace a una página que no hay.
+    expect(screen.queryByRole("button", { name: /Ver el perfil de/ })).toBeNull();
   });
 });

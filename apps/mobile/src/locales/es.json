@@ -2694,6 +2694,7 @@
     },
     "card": {
       "traveled": "{{month}} · viajó con este plan",
+      "author": "Ver el perfil de {{name}}",
       "edited": "editada",
       "photo": "Foto {{number}} de la reseña de {{name}}",
       "menu": "Más opciones de la reseña de {{name}}",
@@ -2786,9 +2787,8 @@
       "listItems_one": "{{count}} elemento",
       "listItems_other": "{{count}} elementos",
       "listEmpty": "Vacía",
-      "notFoundTitle": "Este perfil no está disponible",
-      "notFoundBody": "Puede que ya no tenga planes publicados o que haya cerrado su perfil.",
-      "toDiscover": "Ir a Descubrir"
+      "notFoundTitle": "Esta persona no tiene página pública",
+      "notFoundBody": "Puede que aún no haya publicado planes o que haya cerrado su perfil."
     },
     "hiddenCreators": {
       "title": "Creadores ocultos",

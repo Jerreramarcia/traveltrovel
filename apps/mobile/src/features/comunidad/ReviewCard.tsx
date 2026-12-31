@@ -15,7 +15,8 @@ const PHOTO = 56;
  * Una reseña (boceto Resenas): la inicial, el nombre, mes y año del viaje con «viajó con este
  * plan», las estrellas, las etiquetas, el texto, «editada» y las fotos, que abren el visor. El «…»
  * de la propia tiene «Editar» y «Borrar»; el de la ajena, «Denunciar reseña» y «Dejar de ver a
- * <nombre>» (este, solo si su autor tiene página: el de una cuenta borrada, no).
+ * <nombre>» (este, solo si su autor tiene página: el de una cuenta borrada, no). La inicial y el
+ * nombre llevan a la página de su autor (spec §2.3.4), si tiene enlace.
  */
 export function ReviewCard({
   review,
@@ -24,6 +25,7 @@ export function ReviewCard({
   onHide,
   onEdit,
   onDelete,
+  onOpenAuthor,
 }: {
   review: Review;
   onOpenPhoto: (mediaId: string) => void;
@@ -31,6 +33,7 @@ export function ReviewCard({
   onHide: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onOpenAuthor: () => void;
 }) {
   const { t } = useTranslation();
   const name = review.author.name;
@@ -54,15 +57,25 @@ export function ReviewCard({
   return (
     <View style={styles.card}>
       <View style={styles.head}>
-        <View style={styles.avatar}>
-          <NativeText style={styles.initial}>{name.trim().charAt(0).toUpperCase()}</NativeText>
-        </View>
-        <View style={styles.who}>
-          <NativeText style={styles.name}>{name}</NativeText>
-          <NativeText style={styles.meta}>
-            {t("comunidad.card.traveled", { month: reviewMonth(review.tripMonth) })}
-          </NativeText>
-        </View>
+        <Pressable
+          accessibilityRole={review.author.profileLink === null ? undefined : "button"}
+          accessibilityLabel={
+            review.author.profileLink === null ? undefined : t("comunidad.card.author", { name })
+          }
+          disabled={review.author.profileLink === null}
+          onPress={onOpenAuthor}
+          style={styles.author}
+        >
+          <View style={styles.avatar}>
+            <NativeText style={styles.initial}>{name.trim().charAt(0).toUpperCase()}</NativeText>
+          </View>
+          <View style={styles.who}>
+            <NativeText style={styles.name}>{name}</NativeText>
+            <NativeText style={styles.meta}>
+              {t("comunidad.card.traveled", { month: reviewMonth(review.tripMonth) })}
+            </NativeText>
+          </View>
+        </Pressable>
         <View style={styles.side}>
           <Stars value={review.stars} size={14} />
           <ReviewMenu label={t("comunidad.card.menu", { name })} items={items} />
@@ -119,6 +132,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs2,
   },
   head: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
+  author: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm2, minHeight: 44 },
   avatar: {
     width: AVATAR,
     minHeight: AVATAR,
