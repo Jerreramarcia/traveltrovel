@@ -118,6 +118,15 @@ describe("PublicListScreen", () => {
     expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
   });
 
+  it("when loading fails it offers to retry and to go back", async () => {
+    installFakeApi({ [LIST]: () => apiError(500, "INTERNAL") });
+    await renderApp(<PublicListScreen listId={listId(1)} />);
+    expect(await screen.findByText("No hemos podido cargar la lista.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Volver" }));
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+
   it("a list that is not public (or no longer exists) says so", async () => {
     installFakeApi({ [LIST]: () => apiError(404, "NOT_FOUND") });
     await renderApp(<PublicListScreen listId={listId(1)} />);

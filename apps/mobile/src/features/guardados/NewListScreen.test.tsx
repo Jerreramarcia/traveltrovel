@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
-import { installFakeApi, reply } from "../../lib/testing";
+import { apiError, installFakeApi, reply } from "../../lib/testing";
 import { resetDisk, setNetwork } from "../../lib/offlineTesting";
 import { NewListScreen } from "./NewListScreen";
 import { listFixture, listId, TRIP_ID, renderApp, tripSummaryFixture } from "./testing";
@@ -188,6 +188,31 @@ describe("NewListScreen", () => {
   });
 });
 
+describe("NewListScreen · perfil sin cargar", () => {
+  it("without knowing the profile it does not ask: it saves, and asks only if the API says the profile is private", async () => {
+    let profileNotPublic = false;
+    const calls = serve({
+      "GET /v1/perfil/yo": () => apiError(500, "INTERNAL"),
+      "POST /v1/guardados/listas": () =>
+        profileNotPublic
+          ? apiError(409, "PROFILE_NOT_PUBLIC")
+          : reply(201, listFixture(1, [], { visibility: "public" })),
+    });
+    await renderApp(<NewListScreen />, { signedIn: true });
+    await waitFor(() => {
+      expect(calls.some((call) => call.key === "GET /v1/perfil/yo")).toBe(true);
+    });
+    await fireEvent.changeText(screen.getByLabelText("Nombre"), "Roma");
+    await fireEvent.press(screen.getByRole("radio", { name: /Pública en mi perfil/ }));
+    profileNotPublic = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Crear lista" }));
+    expect(await screen.findByText("Tu perfil pasará a ser público")).toBeTruthy();
+    // Antes de preguntar intentó guardarla: no pidió encender un perfil que quizá ya era público.
+    expect(calls.some((call) => call.key === "POST /v1/guardados/listas")).toBe(true);
+    expect(calls.some((call) => call.key === "PATCH /v1/perfil/yo")).toBe(false);
+  });
+});
+
 describe("NewListScreen · editar", () => {
   const LIST = `/v1/guardados/listas/${listId(1)}`;
 
@@ -211,6 +236,38 @@ describe("NewListScreen · editar", () => {
       visibility: "public",
       tripId: null,
     });
+  });
+
+  it("a list retired by moderation does not offer «Pública» and says why", async () => {
+    serve({
+      [`GET ${LIST}`]: () => reply(200, listFixture(1, [], { name: "Portugal", moderated: true })),
+    });
+    await renderApp(<NewListScreen listId={listId(1)} />, { signedIn: true });
+    expect(await screen.findByText("Editar lista")).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: /Pública en mi perfil/ })).toBeNull();
+    expect(
+      screen.getByText("Esta lista se retiró por moderación y no puede ser pública"),
+    ).toBeTruthy();
+  });
+
+  it("a 409 that is not about the profile says the list was retired, not «inténtalo de nuevo»", async () => {
+    const calls = serve({
+      [`GET ${LIST}`]: () => reply(200, listFixture(1, [], { name: "Portugal" })),
+      "GET /v1/perfil/yo": () => reply(200, myProfile(true)),
+      [`PUT ${LIST}`]: () => apiError(409, "INVALID_REQUEST"),
+    });
+    await renderApp(<NewListScreen listId={listId(1)} />, { signedIn: true });
+    expect(await screen.findByText("Editar lista")).toBeTruthy();
+    await waitFor(() => {
+      expect(calls.some((call) => call.key === "GET /v1/perfil/yo")).toBe(true);
+    });
+    await fireEvent.press(screen.getByRole("radio", { name: /Pública en mi perfil/ }));
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(
+      await screen.findByText("Esta lista se retiró por moderación y no puede ser pública"),
+    ).toBeTruthy();
+    expect(screen.queryByText("No hemos podido guardar la lista. Inténtalo de nuevo.")).toBeNull();
+    expect(mockRouter.back).not.toHaveBeenCalled();
   });
 
   it("a group list cannot become public", async () => {

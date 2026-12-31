@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../lib/i18n";
-import { apiError, installFakeApi, reply } from "../../lib/testing";
+import { apiError, installFakeApi, reply, sessionFixture } from "../../lib/testing";
 import { ConnectedAccountsScreen } from "./ConnectedAccountsScreen";
 import { NotificationsScreen } from "./NotificationsScreen";
 import { PrivacyScreen } from "./PrivacyScreen";
@@ -67,6 +67,31 @@ describe("PrivacyScreen", () => {
     expect(screen.getByText("Otros ven tu perfil y tus planes")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Descargar mis datos" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Eliminar mi cuenta" })).toBeTruthy();
+  });
+
+  it("turning «Perfil público» off refreshes my lists and the creator and public-list pages", async () => {
+    const publicOn = profileFixture({
+      preferences: {
+        ...profileFixture().preferences,
+        privacy: { ...profileFixture().preferences.privacy, publicProfile: true },
+      },
+    });
+    installFakeApi({
+      "GET /v1/perfil/yo": () => reply(200, publicOn),
+      "PATCH /v1/perfil/yo": () => reply(200, profileFixture()),
+    });
+    const { client } = await renderApp(<PrivacyScreen />);
+    const owner = sessionFixture().user.id;
+    const lists = ["guardados", owner, "listas"];
+    const creator = ["comunidad", owner, "creador", "@juanma"];
+    const other = ["planes", owner, "lista", {}];
+    for (const key of [lists, creator, other]) client.setQueryData(key, { cached: true });
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Perfil público" }));
+    await waitFor(() => {
+      expect(client.getQueryState(lists)?.isInvalidated).toBe(true);
+    });
+    expect(client.getQueryState(creator)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(other)?.isInvalidated).toBe(false);
   });
 
   it("«Creadores ocultos» opens the list of creators I stopped seeing", async () => {

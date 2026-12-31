@@ -11444,6 +11444,7 @@ export interface components {
             itemCount: number;
         };
         SavedList: components["schemas"]["SavedListSummary"] & {
+            moderated: boolean;
             items: components["schemas"]["ListItem"][];
         };
         ListItem: {

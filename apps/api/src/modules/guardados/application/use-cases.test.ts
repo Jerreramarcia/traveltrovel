@@ -412,6 +412,9 @@ describe("listas retiradas por moderación (fase 6b)", () => {
       visible: false,
     });
     expect((await getList(deps, ANA, list.id)).visibility).toBe("private");
+    // La app lo sabe para no ofrecer «Pública» (`moderated`).
+    expect((await getList(deps, ANA, list.id)).moderated).toBe(true);
+    expect(list.moderated).toBe(false);
     expect(await code(getPublicList(deps, list.id))).toBe("NOT_FOUND:404");
     expect(await code(updateList(deps, ANA, list.id, { name: "Portugal", ...PUBLIC }))).toBe(
       "INVALID_REQUEST:409",
@@ -423,6 +426,7 @@ describe("listas retiradas por moderación (fase 6b)", () => {
       tripId: null,
     });
     expect(renamed.name).toBe("Otra");
+    expect(renamed.moderated).toBe(true);
     expect(await hideList(deps, "50000000-0000-4000-8000-0000000000ff")).toBeNull();
     expect(await listFacts(deps, "50000000-0000-4000-8000-0000000000ff")).toBeNull();
   });

@@ -7,6 +7,7 @@ import {
   listSavedPlansRoute,
   PublicListSchema,
   PublicListSummarySchema,
+  SavedListSchema,
   savePlaceRoute,
   updateSavedListRoute,
 } from "./index.js";
@@ -67,6 +68,20 @@ describe("listas públicas (fase 6b)", () => {
     planId,
     planTitle: "Lisboa en 3 días",
   };
+
+  it("a list says whether moderation retired it (it can no longer be public)", () => {
+    const list = {
+      id: planId,
+      name: "Lisboa",
+      visibility: "private",
+      tripId: null,
+      mine: true,
+      itemCount: 0,
+      items: [],
+    };
+    expect(SavedListSchema.safeParse(list).success).toBe(false);
+    expect(SavedListSchema.safeParse({ ...list, moderated: true }).success).toBe(true);
+  });
 
   it("a public list has no trip", () => {
     expect(

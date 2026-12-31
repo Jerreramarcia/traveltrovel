@@ -52,9 +52,10 @@ export async function renderApp(
   if (options.signedIn !== false) await sessionStore.save(sessionFixture());
   if (options.termsPending === true) await termsMarker.set();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return await render(
+  const view = await render(
     <QueryClientProvider client={client}>
       <SessionProvider>{ui}</SessionProvider>
     </QueryClientProvider>,
   );
+  return { ...view, client };
 }

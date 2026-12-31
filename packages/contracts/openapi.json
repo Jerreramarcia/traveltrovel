@@ -7424,6 +7424,9 @@
           {
             "type": "object",
             "properties": {
+              "moderated": {
+                "type": "boolean"
+              },
               "items": {
                 "type": "array",
                 "items": {
@@ -7432,6 +7435,7 @@
               }
             },
             "required": [
+              "moderated",
               "items"
             ]
           }

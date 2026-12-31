@@ -60,6 +60,7 @@ export function PublicListScreen({ listId }: { listId: string }) {
                   },
                 }
           }
+          secondary={{ label: t("guardados.publicList.back"), onPress: goBack }}
         />
       );
     }

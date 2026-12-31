@@ -150,10 +150,11 @@ export function listSummaryFixture(
 export function listFixture(
   n: number,
   items: { plan?: PlanSummary; place?: SavedPlace }[] = [],
-  overrides: Partial<SavedListSummary> = {},
+  { moderated = false, ...overrides }: Partial<Omit<SavedList, "items">> = {},
 ): SavedList {
   return {
     ...listSummaryFixture(n, { itemCount: items.length, ...overrides }),
+    moderated,
     items: items.map((item, index) => ({
       id: itemId(index + 1),
       plan: item.plan ?? null,

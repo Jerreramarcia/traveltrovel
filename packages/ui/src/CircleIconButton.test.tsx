@@ -27,6 +27,18 @@ describe("CircleIconButton", () => {
     expect(button().props.hitSlop).toEqual({ top: 6, bottom: 6, left: 6, right: 6 });
   });
 
+  it("con expanded dice si abre algo desplegado (un menú)", async () => {
+    await render(
+      <CircleIconButton
+        icon="chevron-left"
+        accessibilityLabel="Volver"
+        onPress={() => {}}
+        expanded={false}
+      />,
+    );
+    expect(button().props.accessibilityState).toEqual({ disabled: false, expanded: false });
+  });
+
   it("con 44 no lleva hitSlop", async () => {
     await render(
       <CircleIconButton icon="chevron-left" accessibilityLabel="Volver" onPress={() => {}} />,

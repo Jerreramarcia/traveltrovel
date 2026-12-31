@@ -78,7 +78,13 @@ export function ReviewMenu({
   return (
     <View ref={button} collapsable={false}>
       {circle ? (
-        <CircleIconButton icon="more" variant="onDark" accessibilityLabel={label} onPress={show} />
+        <CircleIconButton
+          icon="more"
+          variant="onDark"
+          accessibilityLabel={label}
+          expanded={open}
+          onPress={show}
+        />
       ) : (
         <Pressable
           accessibilityRole="button"

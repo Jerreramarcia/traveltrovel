@@ -172,7 +172,11 @@ export function registerGuardados({
       place: placeOf(item.placeId),
     };
   };
-  const detailOf = (list: ListRecord) => ({ ...summaryOf(list), items: list.items.map(itemOf) });
+  const detailOf = (list: ListRecord) => ({
+    ...summaryOf(list),
+    moderated: list.moderated,
+    items: list.items.map(itemOf),
+  });
   const listOr404 = (id: string | undefined, then: (list: ListRecord) => Response) => {
     const list = id === undefined ? undefined : lists.get(id);
     return list === undefined || list.ownerId !== USER_ID ? fail(404, "NOT_FOUND") : then(list);

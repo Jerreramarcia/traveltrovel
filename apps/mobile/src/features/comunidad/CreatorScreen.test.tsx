@@ -185,7 +185,12 @@ describe("CreatorScreen", () => {
   it("without an account the page is seen, and hiding asks for one", async () => {
     const calls = installFakeApi({ [BY_ID]: () => reply(200, creatorFixture()) });
     await renderApp(<CreatorScreen creator={{ profileId: CREATOR_ID }} />);
-    await fireEvent.press(await screen.findByRole("button", { name: "Más opciones" }));
+    const menu = await screen.findByRole("button", { name: "Más opciones" });
+    expect(menu.props.accessibilityState).toMatchObject({ expanded: false });
+    await fireEvent.press(menu);
+    expect(
+      screen.getByRole("button", { name: "Más opciones" }).props.accessibilityState,
+    ).toMatchObject({ expanded: true });
     await fireEvent.press(screen.getByRole("menuitem", { name: "Dejar de ver sus planes" }));
     expect(mockRouter.push).toHaveBeenCalledWith("/necesitas-cuenta?accion=ocultar");
     expect(calls.some((call) => call.key === HIDE)).toBe(false);

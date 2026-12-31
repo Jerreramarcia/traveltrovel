@@ -67,6 +67,8 @@ export const SavedListSummarySchema = z
   .openapi("SavedListSummary");
 
 export const SavedListSchema = SavedListSummarySchema.extend({
+  /** `true` si la moderación la retiró: pasó a «Solo yo» y ya no puede volver a ser pública. */
+  moderated: z.boolean(),
   items: z.array(ListItemSchema),
 }).openapi("SavedList");
 export type SavedList = z.infer<typeof SavedListSchema>;

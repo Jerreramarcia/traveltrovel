@@ -232,7 +232,12 @@ async function itemsOf(
   return out;
 }
 
-export type SavedListView = ListView & { itemCount: number; items: ListItemView[] };
+export type SavedListView = ListView & {
+  itemCount: number;
+  /** Retirada por la moderación (`moderatedAt`): ya no puede volver a ser pública. */
+  moderated: boolean;
+  items: ListItemView[];
+};
 
 async function fullView(
   deps: SavedUseCaseDeps,
@@ -240,7 +245,11 @@ async function fullView(
   list: SavedList,
 ): Promise<SavedListView> {
   const items = await itemsOf(deps, profileId, await deps.repo.listItems(list.id));
-  return { ...summaryOf(list, items.length, profileId), items };
+  return {
+    ...summaryOf(list, items.length, profileId),
+    moderated: Boolean(list.moderatedAt),
+    items,
+  };
 }
 
 export async function createList(
@@ -258,7 +267,7 @@ export async function createList(
     createdAt: deps.now(),
   };
   await deps.repo.insertList(list);
-  return { ...summaryOf(list, 0, profileId), items: [] };
+  return { ...summaryOf(list, 0, profileId), moderated: false, items: [] };
 }
 
 export async function listLists(

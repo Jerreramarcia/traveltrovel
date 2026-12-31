@@ -1,9 +1,10 @@
 import { Button, colors, radius, spacing, typography } from "@app/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import { authErrorKey } from "../identidad";
+import { authErrorKey, useSession } from "../identidad";
 import { Checkbox, FieldError } from "../../ui";
 import type { Profile } from "./api";
 import { SubScreen, WithProfile } from "./ui";
@@ -61,10 +62,18 @@ export function PrivacyScreen() {
   );
 }
 
-/** Cada casilla se guarda al momento (PATCH parcial); si falla, vuelve a su valor. */
+/**
+ * Cada casilla se guarda al momento (PATCH parcial); si falla, vuelve a su valor. Cambiar «Perfil
+ * público» cambia lo que enseñan mi página de creador y mis listas (al apagarlo, la API pasa las
+ * públicas a «Solo yo»): se vuelven a pedir. Por prefijo literal: `perfil` no importa `guardados`
+ * ni `comunidad`, que importan `perfil`.
+ */
 function Toggles({ initial }: { initial: Privacy }) {
   const { t } = useTranslation();
   const save = useSaveProfile();
+  const queryClient = useQueryClient();
+  const { session } = useSession();
+  const owner = session?.user.id;
   const [values, setValues] = useState<Privacy>(initial);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,7 +81,13 @@ function Toggles({ initial }: { initial: Privacy }) {
     setError(null);
     setValues((previous) => ({ ...previous, [key]: checked }));
     void save({ preferences: { privacy: { [key]: checked } } }).then((result) => {
-      if (result.ok) return;
+      if (result.ok) {
+        if (key === "publicProfile" && owner !== undefined) {
+          void queryClient.invalidateQueries({ queryKey: ["guardados", owner] });
+          void queryClient.invalidateQueries({ queryKey: ["comunidad", owner] });
+        }
+        return;
+      }
       setValues((previous) => ({ ...previous, [key]: !checked }));
       setError(t(authErrorKey(result)));
     });

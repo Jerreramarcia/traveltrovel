@@ -77,15 +77,19 @@ function ListForm({ initial }: { initial: SavedList | null }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [visibility, setVisibility] = useState<ListVisibility>(initial?.visibility ?? "private");
   const [tripId, setTripId] = useState<string | null>(initial?.tripId ?? null);
-  const [failed, setFailed] = useState<"error" | "trip" | "profile" | null>(null);
+  const [failed, setFailed] = useState<"error" | "trip" | "profile" | "moderated" | null>(null);
   const [asking, setAsking] = useState(false);
   const [turningOn, setTurningOn] = useState(false);
   const clean = name.trim();
   const ready = clean !== "" && (visibility !== "trip" || tripId !== null);
   const openTrips = (trips.data ?? []).filter((trip) => !trip.archived);
-  // Una lista de grupo sigue siéndolo o pasa a «Solo yo»: a pública, no.
-  const canBePublic = initial?.visibility !== "trip";
-  const publicProfile = profile.data?.preferences.privacy.publicProfile === true;
+  // Una lista de grupo sigue siéndolo o pasa a «Solo yo»: a pública, no. Tampoco una que la
+  // moderación retiró (la API da 409): así nunca se pide encender el perfil para nada.
+  const moderated = initial?.moderated === true;
+  const canBePublic = initial?.visibility !== "trip" && !moderated;
+  // Solo se pregunta si se sabe que el perfil es privado. Sin saberlo (cargando o con error) se
+  // intenta guardar y, si la API dice `PROFILE_NOT_PUBLIC`, se pregunta entonces.
+  const privateProfile = profile.data?.preferences.privacy.publicProfile === false;
 
   const send = () => {
     save.mutate(
@@ -96,8 +100,10 @@ function ListForm({ initial }: { initial: SavedList | null }) {
           else goBack();
         },
         onError: (error) => {
-          // El perfil se apagó en otro sitio entre medias: se vuelve a preguntar.
+          // El perfil está apagado (o se apagó en otro sitio entre medias): se pregunta.
           if (error.status === 409 && error.code === "PROFILE_NOT_PUBLIC") setAsking(true);
+          // Otro 409: la moderación retiró la lista y no puede ser pública; reintentar no sirve.
+          else if (error.status === 409) setFailed("moderated");
           else setFailed(error.status === 404 && visibility === "trip" ? "trip" : "error");
         },
       },
@@ -106,7 +112,7 @@ function ListForm({ initial }: { initial: SavedList | null }) {
   const submit = () => {
     if (!ready || save.isPending || turningOn) return;
     setFailed(null);
-    if (visibility === "public" && !publicProfile) setAsking(true);
+    if (visibility === "public" && privateProfile) setAsking(true);
     else send();
   };
   /** «Sí»: primero enciende «Perfil público» y, si va bien, guarda la lista. */
@@ -176,6 +182,11 @@ function ListForm({ initial }: { initial: SavedList | null }) {
             />
           ) : null}
         </View>
+        {moderated ? (
+          <NativeText style={[styles.note, styles.moderated]}>
+            {t("guardados.newListScreen.moderated")}
+          </NativeText>
+        ) : null}
         {visibility === "trip" ? (
           <View style={styles.trips}>
             <NativeText style={styles.label}>{t("guardados.newListScreen.pickTrip")}</NativeText>
@@ -206,9 +217,11 @@ function ListForm({ initial }: { initial: SavedList | null }) {
                 ? "guardados.newListScreen.tripNotFound"
                 : failed === "profile"
                   ? "guardados.newListScreen.profileError"
-                  : initial === null
-                    ? "guardados.newListScreen.error"
-                    : "guardados.newListScreen.saveError",
+                  : failed === "moderated"
+                    ? "guardados.newListScreen.moderated"
+                    : initial === null
+                      ? "guardados.newListScreen.error"
+                      : "guardados.newListScreen.saveError",
             )}
           </NativeText>
         )}
@@ -347,6 +360,7 @@ const styles = StyleSheet.create({
   trips: { marginTop: spacing.lg },
   tripList: { gap: spacing.sm },
   note: { ...typography.caption, color: colors.textSecondary },
+  moderated: { marginTop: spacing.sm },
   error: { ...typography.caption, color: colors.danger, marginTop: spacing.md },
   overlay: {
     flex: 1,

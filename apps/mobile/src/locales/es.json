@@ -2508,7 +2508,8 @@
         "body": "Para que se vea la lista, tu perfil enseñará tu @usuario, tu ciudad, tu bio y tus listas públicas.",
         "yes": "Sí",
         "no": "No"
-      }
+      },
+      "moderated": "Esta lista se retiró por moderación y no puede ser pública"
     },
     "list": {
       "back": "Volver",

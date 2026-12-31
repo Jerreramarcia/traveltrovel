@@ -106,6 +106,8 @@ const SavedListsSchema = contract("SavedLists") as z.ZodType<{
 }>;
 const SavedListSchema = contract("SavedList") as z.ZodType<{
   id: string;
+  visibility: string;
+  moderated: boolean;
   items: { id: string }[];
 }>;
 const PlanListSchema = contract("PlanList") as z.ZodType<{
@@ -1344,6 +1346,32 @@ describe("maqueta · comunidad", () => {
       preferences: { privacy: { publicProfile: false } },
     });
     expect((await call(fetch, "GET", `/v1/listas/${id}`)).status).toBe(404);
+  });
+
+  it("listas: una retirada por moderación lo dice (`moderated`) y ya no pasa a pública", async () => {
+    const server = createMaquetaServer(new Date(), { revisor: true });
+    const ask = (method: string, path: string, body?: unknown) =>
+      call(async (input, init) => await server(new Request(input, init)), method, path, body);
+    await ask("PATCH", "/v1/perfil/yo", { preferences: { privacy: { publicProfile: true } } });
+    const body = { name: "Lo mejor de Lisboa", visibility: "public", tripId: null };
+    const created = SavedListSchema.parse(
+      await (await ask("POST", "/v1/guardados/listas", body)).json(),
+    );
+    const path = `/v1/guardados/listas/${created.id}`;
+    expect(SavedListSchema.parse(await (await ask("GET", path)).json()).moderated).toBe(false);
+    await ask("POST", "/v1/denuncias", {
+      targetType: "list",
+      targetId: created.id,
+      reason: "spam",
+    });
+    const key = encodeURIComponent(`list:${created.id}`);
+    expect(
+      (await ask("POST", `/v1/revision/denuncias/${key}`, { action: "hide", reason: "own" }))
+        .status,
+    ).toBe(204);
+    const hidden = SavedListSchema.parse(await (await ask("GET", path)).json());
+    expect(hidden).toMatchObject({ moderated: true, visibility: "private" });
+    expect((await ask("PUT", path, body)).status).toBe(409);
   });
 
   it("denuncias: la primera es 201 y repetirla devuelve la misma con 200", async () => {

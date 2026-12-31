@@ -21,6 +21,8 @@ export type CircleIconButtonProps = {
   testID?: string;
   // Relleno del glifo (el marcador de un plan ya guardado).
   fill?: string;
+  // Si abre algo desplegable (un menú): el lector de pantalla dice si está abierto.
+  expanded?: boolean;
 };
 
 export function CircleIconButton({
@@ -34,13 +36,14 @@ export function CircleIconButton({
   glyphSize = iconSize.back,
   testID,
   fill,
+  expanded,
 }: CircleIconButtonProps) {
   const slop = noHitSlop ? 0 : hitSlopTo44(size);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
+      accessibilityState={expanded === undefined ? { disabled } : { disabled, expanded }}
       {...(testID === undefined ? {} : { testID })}
       disabled={disabled}
       onPress={onPress}
