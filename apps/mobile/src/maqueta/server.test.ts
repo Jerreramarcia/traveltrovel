@@ -1567,8 +1567,16 @@ describe("maqueta · comunidad", () => {
     const { fetch } = installMaqueta();
     const page = contract("NotificationPage").parse(
       await (await call(fetch, "GET", "/v1/notificaciones")).json(),
-    ) as { items: { type: string; planId: string | null }[] };
+    ) as {
+      items: { type: string; planId: string | null; detail: { note: string | null } | null }[];
+    };
     expect(page.items.find((item) => item.type === "review_prompt")?.planId).toBe(KIOTO_PLAN);
+    // El aviso de cambio lleva lo que escribió quien avisó (nunca quién).
+    expect(page.items.find((item) => item.type === "stop_notice")).toMatchObject({
+      planId: LISBOA_PLAN,
+      actorName: null,
+      detail: { note: "Ahora abre a las 10" },
+    });
     expect(page.items.find((item) => item.type === "review_created")?.planId).toBe(LISBOA_PLAN);
     await call(fetch, "PUT", `/v1/creadores-ocultos/${LUCIA_ID}`);
     const data = contract("DataExport").parse(

@@ -67,6 +67,7 @@ describe("avisar de un cambio", () => {
         planTitle: "Kioto en 3 días",
         stopName: "Fushimi Inari",
         kind: "hours",
+        text: "Ahora cierra a las 17",
       }),
     ]);
     expect(JSON.stringify(events)).not.toContain(ANA);

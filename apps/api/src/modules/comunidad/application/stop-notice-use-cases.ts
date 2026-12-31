@@ -56,6 +56,7 @@ export async function createStopNotice(
       planTitle: facts.title,
       stopName,
       kind: clean.kind,
+      text: clean.text,
     };
     await deps.events.publish(event);
   }

@@ -356,6 +356,7 @@ describe("NotificationsScreen · avisos de gastos y fichas", () => {
     subjectName: null,
     kind: null,
     stopId: null,
+    note: null,
     ...over,
   });
   const serveOne = (notification: AppNotification) =>
@@ -511,6 +512,21 @@ describe("NotificationsScreen · avisos de gastos y fichas", () => {
       "Aviso de cambio en Café en Baixa (Kioto en 3 días): ha cambiado el horario",
     );
     expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${PLAN}/parada/${STOP}`);
+  });
+
+  it("stop_notice shows what the traveller wrote, still without who", async () => {
+    await openOne(
+      community({
+        type: "stop_notice",
+        detail: detail({
+          kind: "other",
+          text: "Café en Baixa",
+          stopId: STOP,
+          note: "Ahora abre de 10 a 14",
+        }),
+      }),
+      "Aviso de cambio en Café en Baixa (Kioto en 3 días): otro cambio. «Ahora abre de 10 a 14»",
+    );
   });
 
   it("report_resolved says it was reviewed and opens nothing", async () => {

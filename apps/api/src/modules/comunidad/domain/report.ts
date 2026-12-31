@@ -223,7 +223,10 @@ export type ReportResolved = DomainEvent & {
   reporterProfileIds: string[];
 };
 
-/** Se publica tras «Avisar de un cambio»: `notificaciones` avisa al creador del plan. */
+/**
+ * Se publica tras «Avisar de un cambio»: `notificaciones` avisa al creador del plan. `text`: lo
+ * que escribió quien avisó (o null), para que el creador sepa qué arreglar. Nunca lleva quién avisó.
+ */
 export type StopNoticeCreated = DomainEvent & {
   type: "comunidad.StopNoticeCreated";
   planId: string;
@@ -232,4 +235,5 @@ export type StopNoticeCreated = DomainEvent & {
   planTitle: string;
   stopName: string;
   kind: StopNoticeKind;
+  text: string | null;
 };

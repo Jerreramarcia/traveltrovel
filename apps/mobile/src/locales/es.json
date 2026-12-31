@@ -1177,6 +1177,7 @@
       "badge": "Hemos quitado la insignia «Plan probado» de «{{trip}}» por {{reason}}"
     },
     "stopNotice": "Aviso de cambio en {{stop}} ({{trip}}): {{change}}",
+    "stopNoticeNote": "Aviso de cambio en {{stop}} ({{trip}}): {{change}}. «{{note}}»",
     "stopChanges": {
       "closed": "ha cerrado",
       "hours": "ha cambiado el horario",

@@ -275,12 +275,13 @@ export function registerNotificationSubscribers(events: EventBus, deps: Subscrib
       type: "report_resolved",
     }),
   );
-  // «Aviso de cambio en <parada> de <plan>: <qué cambió>». Nunca dice quién avisó.
+  // «Aviso de cambio en <parada> de <plan>: <qué cambió>», con lo que escribió quien avisó. Nunca
+  // dice quién avisó.
   safely<StopNoticeCreated>("comunidad.StopNoticeCreated", (e) =>
     notify([e.planAuthorProfileId], {
       ...ofPlan(e, e.planTitle),
       type: "stop_notice",
-      detail: detailOf({ text: e.stopName, kind: e.kind, stopId: e.stopId }),
+      detail: detailOf({ text: e.stopName, kind: e.kind, stopId: e.stopId, note: e.text }),
     }),
   );
   // «¿Qué tal fue <plan>?» (spec §2.2.2): lleva el viaje, para reseñar con él.

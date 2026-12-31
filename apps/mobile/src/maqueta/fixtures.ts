@@ -506,6 +506,7 @@ export function fixtureNotifications(now: Date = new Date()): AppNotification[] 
         subjectName: null,
         kind: null,
         stopId: null,
+        note: null,
       },
       createdAt: ago(DAY_MS + 2 * 60_000),
       read: true,
@@ -522,6 +523,7 @@ export function fixtureNotifications(now: Date = new Date()): AppNotification[] 
         subjectName: "Luis",
         kind: null,
         stopId: null,
+        note: null,
       },
       createdAt: ago(DAY_MS + 30 * 60_000),
       read: true,
@@ -538,6 +540,7 @@ export function fixtureNotifications(now: Date = new Date()): AppNotification[] 
         subjectName: "Luis",
         kind: null,
         stopId: null,
+        note: null,
       },
       createdAt: ago(DAY_MS + 45 * 60_000),
       read: true,
@@ -572,7 +575,8 @@ export function fixtureNotifications(now: Date = new Date()): AppNotification[] 
       createdAt: ago(3 * DAY_MS),
       read: true,
     },
-    // Comunidad (6b): una reseña nueva en mi plan de Lisboa y «¿Qué tal fue?» de Kioto.
+    // Comunidad (6b): una reseña nueva y un aviso de cambio en mi plan de Lisboa, y «¿Qué tal fue?»
+    // de Kioto.
     {
       ...base,
       id: id(10),
@@ -582,6 +586,26 @@ export function fixtureNotifications(now: Date = new Date()): AppNotification[] 
       tripName: "Lisboa",
       actorName: "Lucía F.",
       createdAt: ago(3 * DAY_MS + HOUR_MS),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(12),
+      type: "stop_notice",
+      tripId: null,
+      planId: "f6a00000-0000-4000-8000-000000000001",
+      tripName: "Lisboa",
+      actorName: null,
+      detail: {
+        text: "Mosteiro dos Jerónimos",
+        amount: null,
+        count: null,
+        subjectName: null,
+        kind: "hours",
+        stopId: "f6b00000-0001-4000-8000-000000000101",
+        note: "Ahora abre a las 10",
+      },
+      createdAt: ago(3 * DAY_MS + 2 * HOUR_MS),
       read: true,
     },
     {

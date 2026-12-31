@@ -263,6 +263,7 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
           subjectName: null,
           kind: null,
           stopId: null,
+          note: null,
         },
       }),
     ]);
@@ -284,6 +285,7 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
       subjectName: null,
       kind: null,
       stopId: null,
+      note: null,
     });
     expect(notices[0]?.createdAt.getTime()).toBe(ctx.clock.now - 3 * MINUTE);
   });
@@ -339,6 +341,7 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
           subjectName: "Ana",
           kind: null,
           stopId: null,
+          note: null,
         },
       }),
     ]);
@@ -376,6 +379,7 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
             subjectName: "Luis",
             kind: null,
             stopId: null,
+            note: null,
           },
         }),
       ]);
@@ -501,6 +505,7 @@ describe("notificaciones: avisos de planes y comunidad", () => {
     subjectName: null,
     kind: null,
     stopId: null,
+    note: null,
   };
   /** Lo que ve en la API quien lo recibe, sin el id ni la fecha. */
   const seen = async (ctx: Ctx, who: { token: string }) =>
@@ -697,6 +702,7 @@ describe("notificaciones: avisos de planes y comunidad", () => {
       planTitle: TITLE,
       stopName: "Fushimi Inari",
       kind: "closed",
+      text: "Cerrado por obras hasta marzo",
     };
     await ctx.events.publish(event);
     expect(await seen(ctx, ctx.ana)).toEqual([
@@ -707,7 +713,13 @@ describe("notificaciones: avisos de planes y comunidad", () => {
         tripName: TITLE,
         actorName: null,
         role: null,
-        detail: { ...none, text: "Fushimi Inari", kind: "closed", stopId: STOP },
+        detail: {
+          ...none,
+          text: "Fushimi Inari",
+          kind: "closed",
+          stopId: STOP,
+          note: "Cerrado por obras hasta marzo",
+        },
         read: false,
       },
     ]);

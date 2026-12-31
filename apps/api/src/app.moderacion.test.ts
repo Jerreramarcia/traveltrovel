@@ -360,6 +360,7 @@ describe("denuncias y moderación en la app", () => {
         planTitle: "Kioto en 3 días",
         stopName: "Fushimi Inari",
         kind: "closed",
+        text: "Cerrado por obras",
       }),
     ]);
     const unknownStop = `/v1/planes/${planId}/paradas/${planId}/aviso`;

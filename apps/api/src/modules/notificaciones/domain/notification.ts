@@ -33,6 +33,8 @@ export type NotificationDetail = {
   subjectName: string | null;
   kind: string | null;
   stopId: string | null;
+  /** `stop_notice`: lo que escribió quien avisó, sin decir quién. */
+  note: string | null;
 };
 
 /** Un detalle con solo lo dado; el resto, `null`. */
@@ -43,6 +45,7 @@ export const detailOf = (fields: Partial<NotificationDetail>): NotificationDetai
   subjectName: null,
   kind: null,
   stopId: null,
+  note: null,
   ...fields,
 });
 

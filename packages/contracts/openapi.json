@@ -8861,6 +8861,12 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -8869,7 +8875,8 @@
           "count",
           "subjectName",
           "kind",
-          "stopId"
+          "stopId",
+          "note"
         ]
       },
       "UnreadCount": {

@@ -533,6 +533,7 @@ describe("the app on one connection per request (max: 1)", () => {
           subjectName: "Pepa",
           kind: null,
           stopId: null,
+          note: null,
         },
       }),
     ]);
@@ -612,6 +613,7 @@ describe("the app on one connection per request (max: 1)", () => {
           subjectName: null,
           kind: null,
           stopId: null,
+          note: null,
         },
       }),
     ]);
@@ -3156,17 +3158,22 @@ describe("the app on one connection per request (max: 1)", () => {
     // Los avisos: la creadora sabe de la reseña, del cambio y de la retirada; cada autora, por qué
     // se retiró lo suyo; quien denunció, que se revisó. Nadie sabe quién denunció.
     expect((await noticesOf(zoe.token, "review_created")).map((n) => n.planId)).toEqual([planId]);
-    expect(await noticesOf(zoe.token, "stop_notice")).toEqual([
+    // El aviso de cambio lleva lo que Ana escribió, pero nunca quién lo mandó.
+    const stopNotices = await noticesOf(zoe.token, "stop_notice");
+    expect(stopNotices).toEqual([
       expect.objectContaining({
         planId,
         tripName: "Kioto en 3 días",
+        actorName: null,
         detail: expect.objectContaining({
           text: "Fushimi Inari",
           kind: "hours",
           stopId,
+          note: "Cierra a las 17",
         }) as unknown,
       }),
     ]);
+    expect(JSON.stringify(stopNotices)).not.toContain(ana.profileId);
     const moderatedFor = async (token: string) =>
       (await noticesOf(token, "content_moderated")).map((n) => [
         n.planId,

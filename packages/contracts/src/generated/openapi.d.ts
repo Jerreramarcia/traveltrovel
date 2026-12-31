@@ -11772,6 +11772,7 @@ export interface components {
             kind: string | null;
             /** Format: uuid */
             stopId: string | null;
+            note: string | null;
         };
         UnreadCount: {
             count: number;

@@ -131,6 +131,7 @@ export function describeNotificationRepositoryContract(
           subjectName: null,
           kind: null,
           stopId: null,
+          note: null,
         },
       });
       await repo.insertMany([original]);
@@ -142,6 +143,7 @@ export function describeNotificationRepositoryContract(
         subjectName: null,
         kind: null,
         stopId: null,
+        note: null,
       };
       await repo.regroup(original.id, detail, later);
       expect(await repo.listReceivedBy(me)).toEqual([
@@ -181,6 +183,7 @@ export function describeNotificationRepositoryContract(
             subjectName,
             kind: null,
             stopId: null,
+            note: null,
           },
         });
       const hers = reminder(ana, "Ana");
@@ -220,6 +223,7 @@ export function describeNotificationRepositoryContract(
           subjectName: "Ana",
           kind: null,
           stopId: null,
+          note: null,
         },
       });
       await repo.insertMany([withDetail]);
@@ -242,6 +246,7 @@ export function describeNotificationRepositoryContract(
           subjectName: null,
           kind: "closed",
           stopId: nextId(),
+          note: "Cerrado por obras",
         },
       });
       await repo.insertMany([ofPlan]);

@@ -280,8 +280,8 @@ export function notificationText(t: TFunction, notification: AppNotification): s
 
 /**
  * Los avisos de comunidad con su detalle: la cosa retirada y la norma, el motivo de la insignia
- * negada, la parada y el cambio (nunca quién avisó) y cuántas fotos se quitaron. Sin detalle, el
- * texto corto del tipo (`null`).
+ * negada, la parada, el cambio y lo que escribió quien avisó (nunca quién) y cuántas fotos se
+ * quitaron. Sin detalle, el texto corto del tipo (`null`).
  */
 function communityText(
   t: TFunction,
@@ -306,11 +306,15 @@ function communityText(
     case "stop_notice": {
       const kind = detail?.kind;
       if (detail?.text == null || !isStopNoticeKind(kind)) return null;
-      return t("notificaciones.stopNotice", {
+      const notice = {
         ...values,
         stop: detail.text,
         change: t(`notificaciones.stopChanges.${kind}`),
-      });
+      };
+      // Lo que escribió quien avisó, si escribió algo; nunca quién fue.
+      return detail.note == null
+        ? t("notificaciones.stopNotice", notice)
+        : t("notificaciones.stopNoticeNote", { ...notice, note: detail.note });
     }
     case "media_removed_account_deleted":
       return detail?.count == null

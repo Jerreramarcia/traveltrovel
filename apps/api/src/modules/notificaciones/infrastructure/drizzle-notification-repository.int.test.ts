@@ -31,7 +31,7 @@ describeNotificationRepositoryContract("postgres", () => {
 });
 
 describe("avisos de antes de la 6b (postgres)", () => {
-  it("reads a detail without kind and stopId, and a row without plan, with both as null", async () => {
+  it("reads a detail without kind, stopId and note, and a row without plan, with all as null", async () => {
     const conn = createDb(databaseUrl);
     const id = `${TEST_ID_PREFIX}999999999901`;
     const me = `${TEST_ID_PREFIX}999999999902`;
@@ -54,6 +54,7 @@ describe("avisos de antes de la 6b (postgres)", () => {
           subjectName: null,
           kind: null,
           stopId: null,
+          note: null,
         },
       });
     } finally {

@@ -34,8 +34,8 @@ export const NOTIFICATION_PAGE_SIZE = 30;
  * - `badge_denied`: `text`, el motivo (o null);
  * - `content_moderated`: `kind`, lo retirado (`plan`, `plan_media`, `review`, `list` o
  *   `badge`), y `text`, la norma (`COMMUNITY_RULES`);
- * - `stop_notice`: `kind`, qué cambió (`STOP_NOTICE_KINDS`), `text`, el nombre de la parada, y
- *   `stopId`;
+ * - `stop_notice`: `kind`, qué cambió (`STOP_NOTICE_KINDS`), `text`, el nombre de la parada,
+ *   `stopId` y `note`, lo que escribió quien avisó (o null; nunca quién fue);
  * - `media_removed_account_deleted`: `count`, cuántas fotos se quitaron.
  */
 export const NotificationDetailSchema = z
@@ -47,6 +47,7 @@ export const NotificationDetailSchema = z
     subjectName: z.string().nullable(),
     kind: z.string().nullable(),
     stopId: z.uuid().nullable(),
+    note: z.string().nullable(),
   })
   .openapi("NotificationDetail");
 
