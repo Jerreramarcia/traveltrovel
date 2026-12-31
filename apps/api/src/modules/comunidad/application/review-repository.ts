@@ -12,6 +12,9 @@ export type ReviewPageQuery = {
 
 export type HiddenCreator = { profileId: string; createdAt: Date };
 
+/** Un «¿Qué tal fue?» enviado a una persona por un plan usado en un viaje. */
+export type ReviewPrompt = { tripId: string; planId: string; profileId: string; sentAt: Date };
+
 export interface ReviewRepository {
   /**
    * Crea la reseña. `false` (sin crear nada) si esa persona ya tiene una de ese plan, también si
@@ -82,6 +85,14 @@ export interface ReviewRepository {
   deleteMedia(ids: string[]): Promise<void>;
   /** Las fotos pendientes de esa persona subidas antes de `before`. */
   listPendingBefore(uploaderProfileId: string, before: Date): Promise<ReviewMediaRow[]>;
+
+  /**
+   * Apunta que a esa persona se le preguntó «¿Qué tal fue?» por ese plan y ese viaje. `false` (sin
+   * tocar nada) si ya se le había preguntado, también si otra ejecución lo apuntó a la vez.
+   */
+  claimReviewPrompt(prompt: ReviewPrompt): Promise<boolean>;
+  /** A quiénes se les preguntó ya por ese plan y ese viaje. */
+  listPrompted(tripId: string, planId: string): Promise<string[]>;
 
   /** Idempotente. */
   hideCreator(profileId: string, hiddenProfileId: string, at: Date): Promise<void>;

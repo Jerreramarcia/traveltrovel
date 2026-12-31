@@ -1,6 +1,7 @@
 import type {
   HiddenCreator,
   ReviewPageQuery,
+  ReviewPrompt,
   ReviewRepository,
 } from "../application/review-repository.js";
 import {
@@ -16,6 +17,8 @@ type State = {
   /** `profileId#hiddenProfileId` → fecha. */
   hidden: Map<string, Date>;
   creations: { profileId: string; planId: string; createdAt: Date }[];
+  /** `tripId#planId#profileId` → fecha. */
+  prompts: Map<string, Date>;
 };
 
 const newer = (a: Review, b: Review) =>
@@ -28,6 +31,7 @@ export class InMemoryReviewRepository implements ReviewRepository {
     media: new Map(),
     hidden: new Map(),
     creations: [],
+    prompts: new Map(),
   };
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -159,6 +163,22 @@ export class InMemoryReviewRepository implements ReviewRepository {
     );
   }
 
+  claimReviewPrompt(prompt: ReviewPrompt): Promise<boolean> {
+    const key = `${prompt.tripId}#${prompt.planId}#${prompt.profileId}`;
+    if (this.state.prompts.has(key)) return Promise.resolve(false);
+    this.state.prompts.set(key, new Date(prompt.sentAt));
+    return Promise.resolve(true);
+  }
+
+  listPrompted(tripId: string, planId: string): Promise<string[]> {
+    const prefix = `${tripId}#${planId}#`;
+    return Promise.resolve(
+      [...this.state.prompts.keys()]
+        .filter((k) => k.startsWith(prefix))
+        .map((k) => k.slice(prefix.length)),
+    );
+  }
+
   insertMedia(rows: ReviewMediaRow[]): Promise<void> {
     const ids = new Set(rows.map((r) => r.id));
     if (ids.size !== rows.length || rows.some((r) => this.state.media.has(r.id))) {
@@ -256,6 +276,7 @@ export class InMemoryReviewRepository implements ReviewRepository {
         media: new Map(this.state.media),
         hidden: new Map(this.state.hidden),
         creations: [...this.state.creations],
+        prompts: new Map(this.state.prompts),
       };
       const tx = Object.create(this) as InMemoryReviewRepository;
       tx.withTransaction = (inner) => inner(tx);

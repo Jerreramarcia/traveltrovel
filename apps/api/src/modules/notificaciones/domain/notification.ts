@@ -12,15 +12,39 @@ export type NotificationType =
   | "payment_reminder"
   | "guest_claimed"
   | "plan_approved"
-  | "plan_rejected";
+  | "plan_rejected"
+  | "review_created"
+  | "badge_granted"
+  | "badge_denied"
+  | "content_moderated"
+  | "report_resolved"
+  | "stop_notice"
+  | "review_prompt"
+  | "media_removed_account_deleted";
 
-/** Datos extra de los avisos de gastos y de unir fichas. `amount` es una suma: sin tope de entrada. */
+/**
+ * Datos extra de algunos avisos (lo que lleva cada tipo, en `@app/contracts`). `amount` es una
+ * suma: sin tope de entrada. `kind` es el subtipo (qué se retiró o qué cambió en una parada).
+ */
 export type NotificationDetail = {
   text: string | null;
   amount: Money | null;
   count: number | null;
   subjectName: string | null;
+  kind: string | null;
+  stopId: string | null;
 };
+
+/** Un detalle con solo lo dado; el resto, `null`. */
+export const detailOf = (fields: Partial<NotificationDetail>): NotificationDetail => ({
+  text: null,
+  amount: null,
+  count: null,
+  subjectName: null,
+  kind: null,
+  stopId: null,
+  ...fields,
+});
 
 /** Un aviso dentro de la app para una persona con cuenta. */
 export type Notification = {
@@ -28,6 +52,9 @@ export type Notification = {
   recipientProfileId: string;
   type: NotificationType;
   tripId: string | null;
+  /** El plan de los avisos de planes y de comunidad. */
+  planId: string | null;
+  /** El nombre del viaje o, en los avisos de planes y de comunidad, el título del plan o la lista. */
   tripName: string;
   actorProfileId: string | null;
   /** Se guarda tal cual al crear el aviso: no cambia si la persona cambia de nombre. */

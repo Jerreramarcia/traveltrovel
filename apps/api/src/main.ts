@@ -1,4 +1,4 @@
-import { createApp } from "./app.js";
+import { createApi, createApp, type AppDeps, type Jobs } from "./app.js";
 import {
   LinkMapResolver,
   LocalTimeZoneLookup,
@@ -32,7 +32,7 @@ import {
 } from "./modules/gastos/index.js";
 import { DrizzleAcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { DrizzleSettingsRepository } from "./modules/sistema/index.js";
-import { loadConfig, type AuthConfig } from "./platform/config.js";
+import { loadConfig, type AuthConfig, type Config } from "./platform/config.js";
 import { createEventBus } from "./platform/events.js";
 import { R2FileStorage, type R2BucketLike } from "./platform/r2-file-storage.js";
 import {
@@ -65,6 +65,12 @@ const searchMemory = new LruGeocodingCache(200, 24 * 60 * 60);
 
 type Handler = {
   fetch(request: Request, env: Record<string, unknown>, ctx: ExecutionContext): Promise<Response>;
+  /** Cron Triggers (`triggers.crons` de wrangler.jsonc): cada hora, «¿Qué tal fue?». */
+  scheduled(
+    controller: ScheduledController,
+    env: Record<string, unknown>,
+    ctx: ExecutionContext,
+  ): Promise<void>;
 };
 
 const internalError = () =>
@@ -126,13 +132,101 @@ export type HandlerOverrides = {
   logger?: Logger;
   createDb?: typeof createDb;
   createApp?: typeof createApp;
+  createJobs?: (deps: AppDeps) => Jobs;
 };
+
+/** Sin DSN los errores quedan al menos en los logs; con DSN van a los logs y a Sentry. */
+function errorReporterFor(config: Config, logger: Logger): ErrorReporter {
+  const loggingReporter = createLoggingErrorReporter(logger);
+  return config.sentryDsn
+    ? composeErrorReporters(loggingReporter, createSentryErrorReporter(config.environment))
+    : loggingReporter;
+}
+
+/**
+ * Las dependencias de la app sobre la conexión de esta invocación (en Workers no se comparte entre
+ * peticiones): las mismas para `fetch` y para `scheduled`.
+ */
+function buildAppDeps(
+  env: Record<string, unknown>,
+  config: Config,
+  database: Db,
+  logger: Logger,
+  errorReporter: ErrorReporter,
+): AppDeps {
+  // El resolvedor no guarda nada: se arma con el repositorio de esta conexión, no por isolate.
+  const profileRepository = new DrizzleProfileRepository(database.db);
+  const geocoderBinding = env["RATE_LIMIT_GEOCODER"] as RateLimitBinding | undefined;
+  // Sin el límite global no se llama a Nominatim: es un error de configuración.
+  if (!geocoderBinding) throw new Error("Falta el binding RATE_LIMIT_GEOCODER");
+  const cache = createWorkersGeocodingCache();
+  const geocoding = new NominatimGeocoding({
+    baseUrl: config.geocoderUrl,
+    fetch: (input, init) => fetch(input, init),
+    userAgent: GEOCODER_USER_AGENT,
+    timeoutMs: GEOCODER_TIMEOUT_MS,
+    gate: createWorkersRequestGate(geocoderBinding),
+    memory: searchMemory,
+    ...(cache ? { cache } : {}),
+  });
+  // Sin el bucket no se sirven ni se guardan ficheros: es un error de configuración.
+  const filesBucket = env["FILES"] as R2BucketLike | undefined;
+  if (!filesBucket) throw new Error("Falta el binding FILES");
+  const expenseRepository = new DrizzleExpenseRepository(database.db);
+  return {
+    config,
+    settings: new DrizzleSettingsRepository(database.db),
+    errorReporter,
+    logger,
+    auth: authProviderFor(config.auth),
+    events: createEventBus(),
+    rateLimiter: rateLimiterFor(env),
+    profiles: createProfileIdResolver({ repo: profileRepository }),
+    profileRepository,
+    acceptanceRepository: new DrizzleAcceptanceRepository(database.db),
+    geocoding,
+    mapLinks: new LinkMapResolver({ fetch: (input, init) => fetch(input, init), geocoding }),
+    travelEstimator: new StraightLineEstimator(),
+    tripRepository: new DrizzleTripRepository(database.db),
+    groupRepository: new DrizzleGroupRepository(database.db),
+    notificationRepository: new DrizzleNotificationRepository(database.db),
+    expenseRepository,
+    exchangeRates: new FrankfurterExchangeRates({
+      baseUrl: config.ratesUrl,
+      fetch: (input, init) => fetch(input, init),
+      repo: expenseRepository,
+      // «Hoy» en UTC: el BCE publica a media tarde y un tipo de hoy no se guarda.
+      today: () => new Date().toISOString().slice(0, 10),
+      timeoutMs: RATES_TIMEOUT_MS,
+    }),
+    receiptOcr: new WorkersAiReceiptOcr({
+      ai: env["AI"] as AiBinding | undefined,
+      model: config.receiptModel,
+      timeoutMs: RECEIPT_TIMEOUT_MS,
+      logger,
+    }),
+    timeZones: new LocalTimeZoneLookup(),
+    fileStorage: new R2FileStorage(filesBucket),
+    pendingDeletions: new DrizzlePendingDeletions(database.db),
+    bookingRepository: new DrizzleBookingRepository(database.db),
+    photoRepository: new DrizzlePhotoRepository(database.db),
+    videoRepository: new DrizzleVideoRepository(database.db),
+    memoryRepository: new DrizzleMemoryRepository(database.db),
+    planMediaRepository: new DrizzlePlanMediaRepository(database.db),
+    planRepository: new DrizzlePlanRepository(database.db),
+    searchIndex: new PostgresSearchIndex(database.db),
+    savedRepository: new DrizzleSavedRepository(database.db),
+    reviewRepository: new DrizzleReviewRepository(database.db),
+    reportRepository: new DrizzleReportRepository(database.db),
+  };
+}
 
 /** Raíz de composición: en cada petición carga la config y arma las dependencias. */
 export function createHandler(overrides: HandlerOverrides = {}): Handler {
   const logger = overrides.logger ?? createConsoleLogger();
   const openDb = overrides.createDb ?? createDb;
   const buildApp = overrides.createApp ?? createApp;
+  const buildJobs = overrides.createJobs ?? ((deps: AppDeps) => createApi(deps).jobs);
 
   return {
     async fetch(request, env, ctx) {
@@ -151,77 +245,9 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
       let database: Db | undefined;
       try {
         database = openDb(config.databaseUrl);
-        // Sin DSN los errores quedan al menos en los logs; con DSN van a los logs y a Sentry.
-        const loggingReporter = createLoggingErrorReporter(logger);
-        const errorReporter: ErrorReporter = config.sentryDsn
-          ? composeErrorReporters(loggingReporter, createSentryErrorReporter(config.environment))
-          : loggingReporter;
-        // El repositorio usa la conexión de esta petición (en Workers no se comparte entre
-        // peticiones), así que el resolvedor, que no guarda nada, se arma aquí y no por isolate.
-        const profileRepository = new DrizzleProfileRepository(database.db);
-        const geocoderBinding = env["RATE_LIMIT_GEOCODER"] as RateLimitBinding | undefined;
-        // Sin el límite global no se llama a Nominatim: es un error de configuración.
-        if (!geocoderBinding) throw new Error("Falta el binding RATE_LIMIT_GEOCODER");
-        const cache = createWorkersGeocodingCache();
-        const geocoding = new NominatimGeocoding({
-          baseUrl: config.geocoderUrl,
-          fetch: (input, init) => fetch(input, init),
-          userAgent: GEOCODER_USER_AGENT,
-          timeoutMs: GEOCODER_TIMEOUT_MS,
-          gate: createWorkersRequestGate(geocoderBinding),
-          memory: searchMemory,
-          ...(cache ? { cache } : {}),
-        });
-        // Sin el bucket no se sirven ni se guardan ficheros: es un error de configuración.
-        const filesBucket = env["FILES"] as R2BucketLike | undefined;
-        if (!filesBucket) throw new Error("Falta el binding FILES");
-        const expenseRepository = new DrizzleExpenseRepository(database.db);
-        const app = buildApp({
-          config,
-          settings: new DrizzleSettingsRepository(database.db),
-          errorReporter,
-          logger,
-          auth: authProviderFor(config.auth),
-          events: createEventBus(),
-          rateLimiter: rateLimiterFor(env),
-          profiles: createProfileIdResolver({ repo: profileRepository }),
-          profileRepository,
-          acceptanceRepository: new DrizzleAcceptanceRepository(database.db),
-          geocoding,
-          mapLinks: new LinkMapResolver({ fetch: (input, init) => fetch(input, init), geocoding }),
-          travelEstimator: new StraightLineEstimator(),
-          tripRepository: new DrizzleTripRepository(database.db),
-          groupRepository: new DrizzleGroupRepository(database.db),
-          notificationRepository: new DrizzleNotificationRepository(database.db),
-          expenseRepository,
-          exchangeRates: new FrankfurterExchangeRates({
-            baseUrl: config.ratesUrl,
-            fetch: (input, init) => fetch(input, init),
-            repo: expenseRepository,
-            // «Hoy» en UTC: el BCE publica a media tarde y un tipo de hoy no se guarda.
-            today: () => new Date().toISOString().slice(0, 10),
-            timeoutMs: RATES_TIMEOUT_MS,
-          }),
-          receiptOcr: new WorkersAiReceiptOcr({
-            ai: env["AI"] as AiBinding | undefined,
-            model: config.receiptModel,
-            timeoutMs: RECEIPT_TIMEOUT_MS,
-            logger,
-          }),
-          timeZones: new LocalTimeZoneLookup(),
-          fileStorage: new R2FileStorage(filesBucket),
-          pendingDeletions: new DrizzlePendingDeletions(database.db),
-          bookingRepository: new DrizzleBookingRepository(database.db),
-          photoRepository: new DrizzlePhotoRepository(database.db),
-          videoRepository: new DrizzleVideoRepository(database.db),
-          memoryRepository: new DrizzleMemoryRepository(database.db),
-          planMediaRepository: new DrizzlePlanMediaRepository(database.db),
-          planRepository: new DrizzlePlanRepository(database.db),
-          searchIndex: new PostgresSearchIndex(database.db),
-          savedRepository: new DrizzleSavedRepository(database.db),
-          reviewRepository: new DrizzleReviewRepository(database.db),
-          reportRepository: new DrizzleReportRepository(database.db),
-        });
+        const app = buildApp(
+          buildAppDeps(env, config, database, logger, errorReporterFor(config, logger)),
+        );
         const serve = () => app.fetch(request, env, ctx);
 
         return config.sentryDsn
@@ -238,6 +264,38 @@ export function createHandler(overrides: HandlerOverrides = {}): Handler {
           message: error instanceof Error ? error.message : String(error),
         });
         return internalError();
+      } finally {
+        if (database) ctx.waitUntil(database.close());
+      }
+    },
+
+    // Monta las dependencias igual que `fetch`. Nunca lanza: los fallos van a `errorReporter` (o, si
+    // no se llega a montar, a los logs) y el siguiente disparo vuelve a intentarlo.
+    async scheduled(controller, env, ctx) {
+      let config;
+      try {
+        config = loadConfig(env);
+      } catch (error) {
+        logger.error("invalid config", {
+          message: error instanceof Error ? error.message : String(error),
+        });
+        return;
+      }
+      let database: Db | undefined;
+      try {
+        database = openDb(config.databaseUrl);
+        const errorReporter = errorReporterFor(config, logger);
+        const jobs = buildJobs(buildAppDeps(env, config, database, logger, errorReporter));
+        try {
+          await jobs.sendReviewPrompts(new Date(controller.scheduledTime));
+        } catch (error) {
+          errorReporter.capture(error, { job: "sendReviewPrompts" });
+        }
+      } catch (error) {
+        logger.error("scheduled setup failed", {
+          name: error instanceof Error ? error.name : typeof error,
+          message: error instanceof Error ? error.message : String(error),
+        });
       } finally {
         if (database) ctx.waitUntil(database.close());
       }

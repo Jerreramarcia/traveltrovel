@@ -52,13 +52,14 @@ describe("denuncias y moderación (fase 6b)", () => {
     expect(ok({ targetType: "user", targetId: id, reason: "spam" })).toBe(false);
   });
 
-  it("hide needs a rule; dismiss and revoke_badge do not", () => {
+  it("hide and revoke_badge need a rule; dismiss does not", () => {
     const ok = (v: unknown) => ModerateInputSchema.safeParse(v).success;
     expect(ok({ action: "hide", reason: "photos" })).toBe(true);
     expect(ok({ action: "hide" })).toBe(false);
     expect(ok({ action: "hide", reason: "rude" })).toBe(false);
     expect(ok({ action: "dismiss" })).toBe(true);
-    expect(ok({ action: "revoke_badge" })).toBe(true);
+    expect(ok({ action: "revoke_badge" })).toBe(false);
+    expect(ok({ action: "revoke_badge", reason: "photos" })).toBe(true);
     expect(ok({ action: "delete" })).toBe(false);
   });
 

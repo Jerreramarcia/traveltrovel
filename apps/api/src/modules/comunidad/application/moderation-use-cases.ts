@@ -148,7 +148,7 @@ async function hide(
  * Decide sobre una cosa denunciada (`<tipo>:<id>`) y cierra todas sus denuncias abiertas:
  * - `hide` (con una norma) la oculta en su módulo y avisa a su autor;
  * - `dismiss` no toca nada;
- * - `revoke_badge` quita «Plan probado» (solo un plan).
+ * - `revoke_badge` (con una norma) quita «Plan probado» (solo un plan) y avisa a su autor.
  *
  * En los tres casos se avisa una vez a todas las personas que la denunciaron. Sin denuncias
  * abiertas, 404.
@@ -173,10 +173,12 @@ export async function moderate(
     moderated = await hide(deps, target, input.reason as CommunityRule);
     if (!moderated) throw notFound();
   } else if (input.action === "revoke_badge") {
-    if (!(await deps.targets.describe({ ...target, targetType: "plan" }))) throw notFound();
+    const plan = await deps.targets.describe({ ...target, targetType: "plan" });
+    if (!plan) throw notFound();
     if (!(await deps.targets.revokeBadge(targetId))) {
       throw new DomainError("INVALID_REQUEST", "El plan no tiene la insignia", 409);
     }
+    moderated = { authorProfileId: plan.authorProfileId, title: plan.title };
   }
 
   const reporters = await deps.reports.close(ref, {
@@ -193,7 +195,9 @@ export async function moderate(
       type: "comunidad.ContentModerated",
       occurredAt: deps.now(),
       authorProfileId: moderated.authorProfileId,
-      targetType,
+      targetType: input.action === "revoke_badge" ? "badge" : targetType,
+      // El plan de la cosa: el propio plan, el de la foto o el de la reseña; ninguno en una lista.
+      planId: targetType === "plan" ? targetId : target.planId,
       title: moderated.title,
       reason: input.reason as CommunityRule,
     };

@@ -464,14 +464,14 @@ export const ModerationQueueQuerySchema = z.object({
   cursor: z.string().min(1).max(300).optional(),
 });
 
-/** «Ocultar» pide una norma; «Descartar» y «Quitar la insignia», no. */
+/** «Ocultar» y «Quitar la insignia» piden una norma (la lee el creador en su aviso); «Descartar», no. */
 export const ModerateInputSchema = z
   .object({
     action: z.enum(MODERATION_ACTIONS),
     reason: z.enum(COMMUNITY_RULES).optional(),
   })
-  .refine((v) => v.action !== "hide" || v.reason !== undefined, {
-    error: "Ocultar necesita una norma",
+  .refine((v) => v.action === "dismiss" || v.reason !== undefined, {
+    error: "Ocultar y quitar la insignia necesitan una norma",
     path: ["reason"],
   })
   .openapi("ModerateInput");
@@ -541,7 +541,8 @@ export const moderateRoute = createRoute({
     204: { description: "Decidido: las denuncias abiertas de la cosa quedan cerradas" },
     400: {
       content: errorContent,
-      description: "Petición inválida (también revoke_badge sin plan)",
+      description:
+        "Petición inválida (también ocultar o revoke_badge sin norma, y revoke_badge sin plan)",
     },
     401: unauthenticated,
     404: { content: errorContent, description: "No hay denuncias abiertas o la cosa ya no existe" },

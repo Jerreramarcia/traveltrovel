@@ -16,10 +16,21 @@ export type {
   TargetFacts,
   TripRole as ReviewTripRole,
 } from "./application/ports.js";
-export type { ComunidadEvent, PlanRatingChanged, ReviewCreated } from "./domain/review.js";
+export type {
+  ComunidadEvent,
+  PlanRatingChanged,
+  ReviewCreated,
+  ReviewPromptDue,
+} from "./domain/review.js";
 export type { ContentModerated, ReportResolved, StopNoticeCreated } from "./domain/report.js";
 export { canReview, localDate } from "./domain/eligibility.js";
 export { hiddenCreatorsOf } from "./application/hidden-creators.js";
+export {
+  REVIEW_PROMPT_WINDOW_DAYS,
+  sendReviewPrompts,
+  type EndedPlanTrip,
+  type EndedPlanTrips,
+} from "./application/review-prompts.js";
 export { REVIEWS_PER_DAY } from "./application/review-use-cases.js";
 export { REPORTS_PER_DAY } from "./application/report-use-cases.js";
 export { STOP_NOTICES_PER_DAY } from "./application/stop-notice-use-cases.js";

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, between, eq, inArray } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { Currency } from "@app/shared";
 import type { TripRepository } from "../application/trip-repository.js";
@@ -162,6 +162,15 @@ export class DrizzleTripRepository implements TripRepository {
       .from(trips)
       .where(inArray(trips.id, ids))
       .orderBy(asc(trips.startDate), asc(trips.id));
+    return rows.map(toTrip);
+  }
+
+  async listEndingBetween(from: string, to: string): Promise<Trip[]> {
+    const rows = await this.db
+      .select()
+      .from(trips)
+      .where(between(trips.endDate, from, to))
+      .orderBy(asc(trips.endDate), asc(trips.id));
     return rows.map(toTrip);
   }
 

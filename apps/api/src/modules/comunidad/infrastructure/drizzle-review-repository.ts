@@ -18,6 +18,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type {
   HiddenCreator,
   ReviewPageQuery,
+  ReviewPrompt,
   ReviewRepository,
 } from "../application/review-repository.js";
 import {
@@ -28,7 +29,7 @@ import {
   type ReviewPeople,
   type ReviewStatus,
 } from "../domain/review.js";
-import { hiddenCreators, reviewCreations, reviewMedia, reviews } from "./schema.js";
+import { hiddenCreators, reviewCreations, reviewMedia, reviewPrompts, reviews } from "./schema.js";
 
 /** La base o una transacción de ella: comparten la API. */
 type Database =
@@ -193,6 +194,23 @@ export class DrizzleReviewRepository implements ReviewRepository {
       .where(and(eq(reviewCreations.profileId, profileId), eq(reviewCreations.planId, planId)))
       .limit(1);
     return row !== undefined;
+  }
+
+  async claimReviewPrompt(prompt: ReviewPrompt): Promise<boolean> {
+    const inserted = await this.db
+      .insert(reviewPrompts)
+      .values(prompt)
+      .onConflictDoNothing()
+      .returning({ profileId: reviewPrompts.profileId });
+    return inserted.length > 0;
+  }
+
+  async listPrompted(tripId: string, planId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ profileId: reviewPrompts.profileId })
+      .from(reviewPrompts)
+      .where(and(eq(reviewPrompts.tripId, tripId), eq(reviewPrompts.planId, planId)));
+    return rows.map((r) => r.profileId);
   }
 
   async insertMedia(rows: ReviewMediaRow[]): Promise<void> {

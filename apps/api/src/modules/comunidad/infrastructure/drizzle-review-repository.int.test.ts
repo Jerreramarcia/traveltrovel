@@ -5,7 +5,7 @@ import {
 } from "../application/review-repository.contract.js";
 import { createDb } from "../../../platform/db.js";
 import { DrizzleReviewRepository } from "./drizzle-review-repository.js";
-import { hiddenCreators, reviewCreations, reviewMedia, reviews } from "./schema.js";
+import { hiddenCreators, reviewCreations, reviewMedia, reviewPrompts, reviews } from "./schema.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL es obligatoria para test:int");
@@ -23,6 +23,7 @@ describeReviewRepositoryContract("postgres", () => {
         await db.delete(reviews).where(like(reviews.authorProfileId));
         await db.delete(hiddenCreators).where(like(hiddenCreators.profileId));
         await db.delete(reviewCreations).where(like(reviewCreations.profileId));
+        await db.delete(reviewPrompts).where(like(reviewPrompts.profileId));
       } finally {
         await conn.close();
       }

@@ -62,6 +62,7 @@ describe("avisar de un cambio", () => {
       expect.objectContaining({
         type: "comunidad.StopNoticeCreated",
         planId: PLAN,
+        stopId: STOP,
         planAuthorProfileId: ZOE,
         planTitle: "Kioto en 3 días",
         stopName: "Fushimi Inari",

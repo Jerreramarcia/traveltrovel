@@ -18,6 +18,7 @@ function notice(overrides: Partial<Notification> = {}): Notification {
     recipientProfileId: nextId(),
     type: "member_joined",
     tripId: nextId(),
+    planId: null,
     tripName: "Japón",
     actorProfileId: nextId(),
     actorName: "Ana",
@@ -128,11 +129,20 @@ export function describeNotificationRepositoryContract(
           amount: { amountMinor: 1000, currency: "EUR" },
           count: 1,
           subjectName: null,
+          kind: null,
+          stopId: null,
         },
       });
       await repo.insertMany([original]);
       const later = new Date(BASE.getTime() + 60_000);
-      const detail = { text: null, amount: null, count: 2, subjectName: null };
+      const detail = {
+        text: null,
+        amount: null,
+        count: 2,
+        subjectName: null,
+        kind: null,
+        stopId: null,
+      };
       await repo.regroup(original.id, detail, later);
       expect(await repo.listReceivedBy(me)).toEqual([
         { ...original, detail, createdAt: later, readAt: null },
@@ -169,6 +179,8 @@ export function describeNotificationRepositoryContract(
             amount: { amountMinor: 500, currency: "EUR" },
             count: null,
             subjectName,
+            kind: null,
+            stopId: null,
           },
         });
       const hers = reminder(ana, "Ana");
@@ -206,6 +218,8 @@ export function describeNotificationRepositoryContract(
           amount: { amountMinor: 9_007_199_254_740_000, currency: "JPY" },
           count: null,
           subjectName: "Ana",
+          kind: null,
+          stopId: null,
         },
       });
       await repo.insertMany([withDetail]);
@@ -213,6 +227,25 @@ export function describeNotificationRepositoryContract(
       const withSubject = notice({ recipientProfileId: me, subjectProfileId: nextId() });
       await repo.insertMany([withSubject]);
       expect(await repo.listReceivedBy(me)).toContainEqual(withSubject);
+      const ofPlan = notice({
+        recipientProfileId: me,
+        type: "stop_notice",
+        tripId: null,
+        planId: nextId(),
+        tripName: "Kioto en 3 días",
+        actorProfileId: null,
+        actorName: null,
+        detail: {
+          text: "Fushimi Inari",
+          amount: null,
+          count: null,
+          subjectName: null,
+          kind: "closed",
+          stopId: nextId(),
+        },
+      });
+      await repo.insertMany([ofPlan]);
+      expect(await repo.listReceivedBy(me)).toContainEqual(ofPlan);
     });
   });
 }

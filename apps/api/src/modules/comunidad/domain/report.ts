@@ -138,16 +138,16 @@ export function parseTargetKey(key: string): {
 }
 
 /**
- * Comprueba una decisión de la bandeja: «Ocultar» pide una norma; «Quitar la insignia» solo vale
- * para un plan. «Descartar» siempre.
+ * Comprueba una decisión de la bandeja: «Ocultar» y «Quitar la insignia» piden una norma (va en el
+ * aviso al creador); «Quitar la insignia» solo vale para un plan. «Descartar» siempre.
  */
 export function checkModeration(
   action: ModerationAction,
   reason: string | undefined,
   targetType: ReportTargetType,
 ): void {
-  if (action === "hide") {
-    if (reason === undefined) throw invalid("Ocultar necesita una norma");
+  if (action !== "dismiss") {
+    if (reason === undefined) throw invalid("Ocultar y quitar la insignia necesitan una norma");
     if (!(COMMUNITY_RULE_VALUES as readonly string[]).includes(reason)) {
       throw invalid("Norma desconocida");
     }
@@ -203,14 +203,16 @@ export function decodeGroupCursor(value: string): GroupCursor {
 }
 
 /**
- * Se publica al ocultar algo desde la bandeja: `notificaciones` avisa a su autor («Hemos retirado
- * <cosa> por <motivo>»). `title`: el plan (también de una foto o una reseña) o el nombre de la
- * lista. `reason`: la norma. Nunca lleva quién denunció.
+ * Se publica al ocultar algo o quitar «Plan probado» desde la bandeja: `notificaciones` avisa a su
+ * autor («Hemos retirado <cosa> por <motivo>»; con `badge`, «Hemos quitado la insignia…»).
+ * `title`: el plan (también de una foto o una reseña) o el nombre de la lista; `planId`, el plan
+ * (`null` en una lista). `reason`: la norma. Nunca lleva quién denunció.
  */
 export type ContentModerated = DomainEvent & {
   type: "comunidad.ContentModerated";
   authorProfileId: string;
-  targetType: ReportTargetType;
+  targetType: ReportTargetType | "badge";
+  planId: string | null;
   title: string;
   reason: CommunityRule;
 };
@@ -225,6 +227,7 @@ export type ReportResolved = DomainEvent & {
 export type StopNoticeCreated = DomainEvent & {
   type: "comunidad.StopNoticeCreated";
   planId: string;
+  stopId: string;
   planAuthorProfileId: string;
   planTitle: string;
   stopName: string;

@@ -251,6 +251,15 @@ const LOOK: Record<NotificationType, { icon: IconName; tone: Tone }> = {
   guest_claimed: { icon: "user-plus", tone: "accent" },
   plan_approved: { icon: "star", tone: "accent" },
   plan_rejected: { icon: "pencil", tone: "danger" },
+  // Tipos de la 6b: la tarea 12 les da su texto completo y su destino.
+  review_created: { icon: "star", tone: "accent" },
+  badge_granted: { icon: "shield", tone: "accent" },
+  badge_denied: { icon: "shield", tone: "neutral" },
+  content_moderated: { icon: "alert-triangle", tone: "danger" },
+  report_resolved: { icon: "check", tone: "neutral" },
+  stop_notice: { icon: "map-pin", tone: "accent" },
+  review_prompt: { icon: "star", tone: "accent" },
+  media_removed_account_deleted: { icon: "image", tone: "neutral" },
 };
 
 const TONES: Record<Tone, { background: string; icon: string }> = {

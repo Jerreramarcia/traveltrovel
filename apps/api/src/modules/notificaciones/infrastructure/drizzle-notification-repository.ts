@@ -1,11 +1,12 @@
 import { and, desc, eq, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { NotificationRepository } from "../application/notification-repository.js";
-import type {
-  Cursor,
-  Notification,
-  NotificationDetail,
-  NotificationType,
+import {
+  detailOf,
+  type Cursor,
+  type Notification,
+  type NotificationDetail,
+  type NotificationType,
 } from "../domain/notification.js";
 import { notifications } from "./schema.js";
 
@@ -17,11 +18,13 @@ const toNotification = (row: Row): Notification => ({
   recipientProfileId: row.recipientProfileId,
   type: row.type as Notification["type"],
   tripId: row.tripId,
+  planId: row.planId,
   tripName: row.tripName,
   actorProfileId: row.actorProfileId,
   actorName: row.actorName,
   role: row.role as Notification["role"],
-  detail: row.detail as Notification["detail"],
+  // Los de antes de la 6b no llevan `kind` ni `stopId`.
+  detail: row.detail === null ? null : detailOf(row.detail as Partial<NotificationDetail>),
   subjectProfileId: row.subjectProfileId,
   createdAt: row.createdAt,
   readAt: row.readAt,

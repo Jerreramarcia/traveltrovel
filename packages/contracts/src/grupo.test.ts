@@ -70,6 +70,7 @@ describe("NotificationSchema", () => {
     const base = {
       id: "8f14e45f-ceea-4e67-a1b4-0d7b7f0c3a11",
       tripId: null,
+      planId: null,
       tripName: "París",
       actorName: null,
       role: null,
@@ -79,6 +80,49 @@ describe("NotificationSchema", () => {
     };
     expect(NotificationSchema.safeParse({ ...base, type: "plan_changed" }).success).toBe(true);
     expect(NotificationSchema.safeParse({ ...base, type: "otra" }).success).toBe(false);
+  });
+
+  it("knows the community types, carries the plan and the subtype and stop in its detail", () => {
+    const base = {
+      id: "8f14e45f-ceea-4e67-a1b4-0d7b7f0c3a11",
+      tripId: null,
+      planId: "8f14e45f-ceea-4e67-a1b4-0d7b7f0c3a12",
+      tripName: "Kioto en 3 días",
+      actorName: null,
+      role: null,
+      createdAt: "2026-12-22T10:00:00.000Z",
+      read: false,
+    };
+    const detail = {
+      text: "Fushimi Inari",
+      amount: null,
+      count: null,
+      subjectName: null,
+      kind: "closed",
+      stopId: "8f14e45f-ceea-4e67-a1b4-0d7b7f0c3a13",
+    };
+    for (const type of [
+      "review_created",
+      "badge_granted",
+      "badge_denied",
+      "content_moderated",
+      "report_resolved",
+      "stop_notice",
+      "review_prompt",
+      "media_removed_account_deleted",
+    ]) {
+      expect(NotificationSchema.safeParse({ ...base, type, detail }).success).toBe(true);
+    }
+    const withoutPlan: Record<string, unknown> = { ...base };
+    delete withoutPlan["planId"];
+    expect(
+      NotificationSchema.safeParse({ ...withoutPlan, type: "stop_notice", detail }).success,
+    ).toBe(false);
+    const withoutKind: Record<string, unknown> = { ...detail };
+    delete withoutKind["kind"];
+    expect(
+      NotificationSchema.safeParse({ ...base, type: "stop_notice", detail: withoutKind }).success,
+    ).toBe(false);
   });
 });
 

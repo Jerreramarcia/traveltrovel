@@ -152,3 +152,21 @@ export const stopNotices = comunidad.table(
     index("stop_notices_plan_idx").on(t.planId),
   ],
 );
+
+/**
+ * Los «¿Qué tal fue?» ya enviados: uno por viaje, plan y persona. La clave primaria deja entrar solo
+ * uno aunque dos ejecuciones del cron coincidan.
+ */
+export const reviewPrompts = comunidad.table(
+  "review_prompts",
+  {
+    tripId: uuid("trip_id").notNull(),
+    planId: uuid("plan_id").notNull(),
+    profileId: uuid("profile_id").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tripId, t.planId, t.profileId] }),
+    index("review_prompts_profile_idx").on(t.profileId),
+  ],
+);

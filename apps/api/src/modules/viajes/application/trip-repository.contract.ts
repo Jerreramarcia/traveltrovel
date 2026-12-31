@@ -167,6 +167,21 @@ export function describeTripRepositoryContract(
       expect(await repo.listByIds([])).toEqual([]);
     });
 
+    it("lists the trips that end between two dates, both included, by end date", async () => {
+      const { repo } = await create();
+      // Fechas de 2031: la base real se comparte y así no se cruzan con las de otros tests.
+      const before = newTrip({ startDate: "2031-03-01", endDate: "2031-03-09" });
+      const first = newTrip({ startDate: "2031-03-05", endDate: "2031-03-10", archivedAt: NOW });
+      const last = newTrip({ startDate: "2031-03-12", endDate: "2031-03-18" });
+      const after = newTrip({ startDate: "2031-03-15", endDate: "2031-03-19" });
+      for (const t of [last, after, before, first]) await repo.insert(t);
+      const mine = new Set([before.id, first.id, last.id, after.id]);
+      const found = (await repo.listEndingBetween("2031-03-10", "2031-03-18")).filter((t) =>
+        mine.has(t.id),
+      );
+      expect(found).toEqual([first, last]);
+    });
+
     it("updates every field of a trip, including archivedAt", async () => {
       const { repo } = await create();
       const trip = newTrip();

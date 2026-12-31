@@ -126,6 +126,56 @@ describe("Workers entry point", () => {
     expect(line).toContain('"message"');
   });
 
+  it("scheduled sends the review prompts at the trigger's time and closes the database", async () => {
+    const { logger, ctx, waitUntil } = setup();
+    const closing = Promise.resolve();
+    const calls: Date[] = [];
+    const main = createHandler({
+      logger,
+      createDb: () => ({ db: {} as never, close: () => closing }),
+      createJobs: () => ({
+        sendReviewPrompts: (now) => {
+          calls.push(now);
+          return Promise.resolve(2);
+        },
+      }),
+    });
+    const scheduledTime = Date.parse("2026-12-23T15:00:00Z");
+
+    await main.scheduled({ scheduledTime, cron: "0 * * * *" } as ScheduledController, env, ctx);
+
+    expect(calls).toEqual([new Date(scheduledTime)]);
+    expect(waitUntil).toEqual([closing]);
+  });
+
+  it("scheduled does not throw when the prompts fail: the error goes to the reporter", async () => {
+    const { logged, logger, ctx, waitUntil } = setup();
+    const main = createHandler({
+      logger,
+      createDb: () => ({ db: {} as never, close: () => Promise.resolve() }),
+      createJobs: () => ({ sendReviewPrompts: () => Promise.reject(new Error("neon caído")) }),
+    });
+    const controller = { scheduledTime: Date.now(), cron: "0 * * * *" } as ScheduledController;
+
+    await expect(main.scheduled(controller, env, ctx)).resolves.toBeUndefined();
+
+    const line = logged.find((l) => l.startsWith("captured error"));
+    expect(line).toContain("neon caído");
+    expect(waitUntil).toHaveLength(1);
+  });
+
+  it("scheduled with a bad config logs it and does not throw", async () => {
+    const { logged, logger, ctx } = setup();
+    const main = createHandler({ logger });
+    const controller = { scheduledTime: Date.now(), cron: "0 * * * *" } as ScheduledController;
+
+    await expect(
+      main.scheduled(controller, { ENVIRONMENT: "staging" }, ctx),
+    ).resolves.toBeUndefined();
+
+    expect(logged.join("\n")).toContain("DATABASE_URL");
+  });
+
   it("logs the message of an unhandled error but never returns it", async () => {
     const { logged, logger, ctx } = setup();
     const main = createHandler({

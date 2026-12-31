@@ -93,7 +93,10 @@ import {
 import {
   hiddenCreatorsOf,
   registerComunidadRoutes,
+  sendReviewPrompts,
   type EligibleTrip,
+  type EndedPlanTrip,
+  type EndedPlanTrips,
   type ModerationTargets,
   type ProfileLinks,
   type ReportRepository,
@@ -102,6 +105,7 @@ import {
 } from "./modules/comunidad/index.js";
 import {
   registerNotificacionesRoutes,
+  type NotificationPreferences,
   type NotificationRepository,
 } from "./modules/notificaciones/index.js";
 import {
@@ -165,7 +169,21 @@ export type AppDeps = {
   now?: () => number;
 };
 
+/** Lo que hace el Worker sin petición, desde el handler `scheduled` (Cron Triggers). */
+export type Jobs = {
+  /** «¿Qué tal fue?»: devuelve cuántos avisos salieron. */
+  sendReviewPrompts(now: Date): Promise<number>;
+};
+
 export function createApp(deps: AppDeps): OpenAPIHono {
+  return createApi(deps).app;
+}
+
+/**
+ * Raíz de composición: las rutas y los trabajos del cron comparten los mismos puertos y el mismo bus
+ * (los suscriptores de `notificaciones` se registran una sola vez).
+ */
+export function createApi(deps: AppDeps): { app: OpenAPIHono; jobs: Jobs } {
   const clock = deps.now;
   const dataExport = createDataExportRegistry();
   const app = new OpenAPIHono({ defaultHook });
@@ -799,8 +817,16 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     rateLimiter: deps.rateLimiter,
     ...(deps.now ? { now: deps.now } : {}),
   });
+  // `notificaciones` consulta por este puerto si alguien quiere un tipo de aviso; nunca lee `perfil`.
+  const notificationPreferences: NotificationPreferences = {
+    async allows(profileId, preference) {
+      const found = await deps.profileRepository.findById(profileId);
+      return found !== null && !found.deletedAt && found.preferences.notifications[preference];
+    },
+  };
   // Después de `grupo` y `viajes`: sus suscriptores van detrás de los de borrado de cuenta y viaje.
   registerNotificacionesRoutes(app, {
+    preferences: notificationPreferences,
     repo: deps.notificationRepository,
     activeMembers: async (tripId) =>
       (await deps.groupRepository.listActiveParticipants(tripId))
@@ -818,5 +844,45 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     newId,
     now,
   });
-  return app;
+  // «¿Qué tal fue?» sabe por este puerto qué viajes con plan acabaron: `viajes` da las fechas y la zona,
+  // `planes` los planes usados (`plan_uses`) y `grupo` los miembros con cuenta, también los que
+  // salieron. Quién recibe el aviso lo decide `comunidad` con `canReview`.
+  const endedPlanTrips: EndedPlanTrips = {
+    async since(fromDate, untilDate) {
+      const out: EndedPlanTrip[] = [];
+      for (const trip of await deps.tripRepository.listEndingBetween(fromDate, untilDate)) {
+        const planIds = await plansUsedInTrip({ plans: deps.planRepository }, trip.id);
+        if (planIds.length === 0) continue;
+        const members = (await deps.groupRepository.listParticipants(trip.id)).flatMap((p) =>
+          p.profileId === null
+            ? []
+            : [{ profileId: p.profileId, role: p.role, leftAt: p.leftAt?.toISOString() ?? null }],
+        );
+        for (const planId of planIds) {
+          out.push({
+            tripId: trip.id,
+            planId,
+            startDate: trip.startDate,
+            endDate: trip.endDate,
+            timeZone: trip.timeZone,
+            members,
+          });
+        }
+      }
+      return out;
+    },
+  };
+  const jobs: Jobs = {
+    sendReviewPrompts: (at) =>
+      sendReviewPrompts(
+        {
+          endedTrips: endedPlanTrips,
+          plans: { of: (planId) => planFacts({ plans: deps.planRepository }, planId) },
+          repo: deps.reviewRepository,
+          events: deps.events,
+        },
+        at,
+      ),
+  };
+  return { app, jobs };
 }

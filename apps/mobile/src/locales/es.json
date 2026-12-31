@@ -1130,7 +1130,15 @@
       "payment_reminder": "{{actor}} te recuerda un pago en {{trip}}",
       "guest_claimed": "{{actor}} ha ocupado una ficha en {{trip}}",
       "plan_approved": "Tu plan «{{trip}}» se ha publicado",
-      "plan_rejected": "Tu plan «{{trip}}» necesita cambios antes de publicarse"
+      "plan_rejected": "Tu plan «{{trip}}» necesita cambios antes de publicarse",
+      "review_created": "Nueva reseña en {{trip}}",
+      "badge_granted": "Tu plan «{{trip}}» ya tiene la insignia «Plan probado»",
+      "badge_denied": "Tu plan «{{trip}}» no tiene la insignia «Plan probado»",
+      "content_moderated": "Hemos retirado contenido de «{{trip}}»",
+      "report_resolved": "Hemos revisado tu denuncia",
+      "stop_notice": "Han avisado de un cambio en «{{trip}}»",
+      "review_prompt": "¿Qué tal fue {{trip}}?",
+      "media_removed_account_deleted": "Se han quitado fotos de «{{trip}}» porque su autora borró su cuenta"
     },
     "expenseOne": "{{actor}} añadió un gasto: {{text}} · {{amount}}",
     "expenseOneBare": "{{actor}} añadió un gasto",

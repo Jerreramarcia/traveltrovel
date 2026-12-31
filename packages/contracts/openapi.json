@@ -8617,10 +8617,25 @@
               "payment_reminder",
               "guest_claimed",
               "plan_approved",
-              "plan_rejected"
+              "plan_rejected",
+              "review_created",
+              "badge_granted",
+              "badge_denied",
+              "content_moderated",
+              "report_resolved",
+              "stop_notice",
+              "review_prompt",
+              "media_removed_account_deleted"
             ]
           },
           "tripId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "planId": {
             "type": [
               "string",
               "null"
@@ -8668,6 +8683,7 @@
           "id",
           "type",
           "tripId",
+          "planId",
           "tripName",
           "actorName",
           "role",
@@ -8752,13 +8768,28 @@
               "string",
               "null"
             ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stopId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [
           "text",
           "amount",
           "count",
-          "subjectName"
+          "subjectName",
+          "kind",
+          "stopId"
         ]
       },
       "UnreadCount": {
@@ -18663,7 +18694,7 @@
             "description": "Decidido: las denuncias abiertas de la cosa quedan cerradas"
           },
           "400": {
-            "description": "Petición inválida (también revoke_badge sin plan)",
+            "description": "Petición inválida (también ocultar o revoke_badge sin norma, y revoke_badge sin plan)",
             "content": {
               "application/json": {
                 "schema": {

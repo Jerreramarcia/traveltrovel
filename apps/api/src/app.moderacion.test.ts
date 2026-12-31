@@ -1,6 +1,7 @@
 import {
   ModerationQueueSchema,
   MyPlanListSchema,
+  NotificationPageSchema,
   PlanListSchema,
   ReportSchema,
   ReviewSchema,
@@ -32,7 +33,7 @@ const TRIP = {
   endDate: "2026-12-23",
 };
 
-async function setup() {
+async function setup(options: { verified?: boolean } = {}) {
   const identidad = testIdentidad();
   // 12:00 UTC del 20 de diciembre: el viaje a Kioto ya ha empezado.
   identidad.clock.now = Date.parse("2026-12-20T12:00:00Z");
@@ -94,6 +95,7 @@ async function setup() {
     authorKind: "profile",
     authorProfileId: zoe.profileId,
     stopNames: ["Fushimi Inari", "Kinkaku-ji"],
+    ...(options.verified ? { verified: true } : {}),
   });
   await identidad.planRepository.insert(built.plan, built.versions);
   await reindexPlan(
@@ -297,6 +299,41 @@ describe("denuncias y moderación en la app", () => {
     expect(res.status).toBe(400);
   });
 
+  it("revoke_badge needs a rule; with it the creator is told and each reporter is told once, never who", async () => {
+    const { call, ana, tom, zoe, rev, planId } = await setup({ verified: true });
+    for (const who of [ana, tom]) {
+      await call("POST", "/v1/denuncias", who.token, {
+        targetType: "plan",
+        targetId: planId,
+        reason: "not_own_photos",
+      });
+    }
+    const key = `/v1/revision/denuncias/plan:${planId}`;
+    expect((await call("POST", key, rev.token, { action: "revoke_badge" })).status).toBe(400);
+    const res = await call("POST", key, rev.token, { action: "revoke_badge", reason: "photos" });
+    expect(res.status).toBe(204);
+    const feed = async (who: { token: string }) => {
+      const raw = await (await call("GET", "/v1/notificaciones", who.token)).text();
+      return { raw, page: NotificationPageSchema.parse(JSON.parse(raw)) };
+    };
+    const forZoe = await feed(zoe);
+    expect(forZoe.page.items).toEqual([
+      expect.objectContaining({
+        type: "content_moderated",
+        planId,
+        tripName: "Kioto en 3 días",
+        detail: expect.objectContaining({ kind: "badge", text: "photos" }) as unknown,
+      }),
+    ]);
+    expect(forZoe.raw).not.toContain(ana.profileId);
+    expect(forZoe.raw).not.toContain(tom.profileId);
+    for (const who of [ana, tom]) {
+      const mine = (await feed(who)).page.items.filter((n) => n.type === "report_resolved");
+      expect(mine).toHaveLength(1);
+      expect(mine[0]).toMatchObject({ planId: null, tripName: "", detail: null });
+    }
+  });
+
   it("only someone who used the plan sends a stop notice, and the creator is told", async () => {
     const { call, events, ana, tom, zoe, planId, stopId } = await setup();
     const path = `/v1/planes/${planId}/paradas/${stopId}/aviso`;
@@ -317,6 +354,8 @@ describe("denuncias y moderación en la app", () => {
     expect(events).toEqual([
       expect.objectContaining({
         type: "comunidad.StopNoticeCreated",
+        planId,
+        stopId,
         planAuthorProfileId: zoe.profileId,
         planTitle: "Kioto en 3 días",
         stopName: "Fushimi Inari",

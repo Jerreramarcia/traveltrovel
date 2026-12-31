@@ -11,7 +11,15 @@ import { createApp } from "../../../app.js";
 import { testConfig, testIdentidad } from "../../../test-support.js";
 import type { ExpenseAdded, PaymentReminded } from "../../gastos/index.js";
 import type { GuestClaimed } from "../../grupo/index.js";
+import type {
+  ContentModerated,
+  ReportResolved,
+  ReviewCreated,
+  ReviewPromptDue,
+  StopNoticeCreated,
+} from "../../comunidad/index.js";
 import type { AccountDeleted } from "../../identidad/index.js";
+import type { BadgeDenied, BadgeGranted, PlanApproved, PlanRejected } from "../../planes/index.js";
 import { InMemorySettingsRepository } from "../../sistema/index.js";
 import type { Notification } from "../domain/notification.js";
 
@@ -113,6 +121,7 @@ const sample = (
   recipientProfileId: recipient,
   type: "member_joined",
   tripId: null,
+  planId: null,
   tripName: "Japón",
   actorProfileId: null,
   actorName: "Ana",
@@ -246,6 +255,8 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
           amount: { amountMinor: 4200, currency: "EUR" },
           count: 1,
           subjectName: null,
+          kind: null,
+          stopId: null,
         },
       }),
     ]);
@@ -260,7 +271,14 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
     }
     const notices = await mine(ctx, ctx.ana, "expense_added");
     expect(notices).toHaveLength(1);
-    expect(notices[0]?.detail).toEqual({ text: null, amount: null, count: 3, subjectName: null });
+    expect(notices[0]?.detail).toEqual({
+      text: null,
+      amount: null,
+      count: 3,
+      subjectName: null,
+      kind: null,
+      stopId: null,
+    });
     expect(notices[0]?.createdAt.getTime()).toBe(ctx.clock.now - 3 * MINUTE);
   });
 
@@ -313,6 +331,8 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
           amount: { amountMinor: 1800, currency: "EUR" },
           count: null,
           subjectName: "Ana",
+          kind: null,
+          stopId: null,
         },
       }),
     ]);
@@ -343,7 +363,14 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
       expect(forAna).toEqual([
         expect.objectContaining({
           actorName: "Lía",
-          detail: { text: null, amount: null, count: null, subjectName: "Luis" },
+          detail: {
+            text: null,
+            amount: null,
+            count: null,
+            subjectName: "Luis",
+            kind: null,
+            stopId: null,
+          },
         }),
       ]);
       // El organizador no recibe además el «se unió»; el resto del grupo sí.
@@ -452,6 +479,258 @@ describe("notificaciones: gastos y fichas reclamadas", () => {
     const claimed = stored.find((n) => n.type === "guest_claimed");
     expect(claimed?.detail?.subjectName).toBe("Antiguo miembro");
     expect(JSON.stringify(stored)).not.toContain("Luis");
+  });
+});
+
+describe("notificaciones: avisos de planes y comunidad", () => {
+  type Ctx = Awaited<ReturnType<typeof setup>>;
+  const PLAN = "00000000-0000-7000-8000-0000000000b1";
+  const STOP = "00000000-0000-7000-8000-0000000000b2";
+  const TITLE = "Kioto en 3 días";
+  const at = (ctx: Ctx) => new Date(ctx.clock.now);
+  const none = {
+    text: null,
+    amount: null,
+    count: null,
+    subjectName: null,
+    kind: null,
+    stopId: null,
+  };
+  /** Lo que ve en la API quien lo recibe, sin el id ni la fecha. */
+  const seen = async (ctx: Ctx, who: { token: string }) =>
+    (await ctx.feed(who)).items.map((n) => {
+      const rest: Partial<typeof n> = { ...n };
+      delete rest.id;
+      delete rest.createdAt;
+      return rest;
+    });
+
+  it("a new review tells the plan creator «Nueva reseña en <plan>», with the plan", async () => {
+    const ctx = await setup();
+    const event: ReviewCreated = {
+      type: "comunidad.ReviewCreated",
+      occurredAt: at(ctx),
+      planId: PLAN,
+      reviewId: "00000000-0000-7000-8000-0000000000b3",
+      planAuthorProfileId: ctx.ana.profileId,
+      planTitle: TITLE,
+    };
+    await ctx.events.publish(event);
+    // Un plan de la app no tiene a quién avisar.
+    const ofTheApp: ReviewCreated = { ...event, planAuthorProfileId: null };
+    await ctx.events.publish(ofTheApp);
+    expect(await seen(ctx, ctx.ana)).toEqual([
+      {
+        type: "review_created",
+        tripId: null,
+        planId: PLAN,
+        tripName: TITLE,
+        actorName: null,
+        role: null,
+        detail: null,
+        read: false,
+      },
+    ]);
+  });
+
+  it("with salesAndReviews off, a new review is not told", async () => {
+    const ctx = await setup();
+    const off = await ctx.call("PATCH", "/v1/perfil/yo", ctx.ana.token, {
+      preferences: { notifications: { salesAndReviews: false } },
+    });
+    expect(off.status).toBe(200);
+    const event: ReviewCreated = {
+      type: "comunidad.ReviewCreated",
+      occurredAt: at(ctx),
+      planId: PLAN,
+      reviewId: "00000000-0000-7000-8000-0000000000b3",
+      planAuthorProfileId: ctx.ana.profileId,
+      planTitle: TITLE,
+    };
+    await ctx.events.publish(event);
+    expect(await seen(ctx, ctx.ana)).toEqual([]);
+  });
+
+  it("approving, rejecting and the badge decisions tell the author, with the plan", async () => {
+    const ctx = await setup();
+    const base = { occurredAt: at(ctx), planId: PLAN, planTitle: TITLE };
+    const author = { authorProfileId: ctx.ana.profileId };
+    const approved: PlanApproved = { type: "planes.PlanApproved", ...base, ...author };
+    const rejected: PlanRejected = { type: "planes.PlanRejected", ...base, ...author };
+    const granted: BadgeGranted = { type: "planes.BadgeGranted", ...base, ...author };
+    const denied: BadgeDenied = {
+      type: "planes.BadgeDenied",
+      ...base,
+      ...author,
+      reason: "Pocas fotos del viaje",
+    };
+    for (const e of [approved, rejected, granted, denied]) await ctx.events.publish(e);
+    const bare: BadgeDenied = { ...denied, reason: null };
+    await ctx.events.publish(bare);
+    const ofPlan = { tripId: null, planId: PLAN, tripName: TITLE, actorName: null, role: null };
+    const items = await seen(ctx, ctx.ana);
+    expect(items).toHaveLength(5);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        { ...ofPlan, type: "plan_approved", detail: null, read: false },
+        { ...ofPlan, type: "plan_rejected", detail: null, read: false },
+        { ...ofPlan, type: "badge_granted", detail: null, read: false },
+        {
+          ...ofPlan,
+          type: "badge_denied",
+          detail: { ...none, text: "Pocas fotos del viaje" },
+          read: false,
+        },
+        { ...ofPlan, type: "badge_denied", detail: none, read: false },
+      ]),
+    );
+  });
+
+  it("content moderated tells its author what was removed and why; a list has no plan", async () => {
+    const ctx = await setup();
+    const moderated = (over: Partial<ContentModerated>): ContentModerated => ({
+      type: "comunidad.ContentModerated",
+      occurredAt: at(ctx),
+      authorProfileId: ctx.ana.profileId,
+      targetType: "plan",
+      planId: PLAN,
+      title: TITLE,
+      reason: "photos",
+      ...over,
+    });
+    await ctx.events.publish(moderated({}));
+    await ctx.events.publish(moderated({ targetType: "review", reason: "personal" }));
+    await ctx.events.publish(moderated({ targetType: "badge", reason: "own" }));
+    await ctx.events.publish(
+      moderated({ targetType: "list", planId: null, title: "Japón", reason: "affiliate" }),
+    );
+    const items = await seen(ctx, ctx.ana);
+    const common = { type: "content_moderated", tripId: null, actorName: null, role: null };
+    expect(items).toHaveLength(4);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        {
+          ...common,
+          planId: PLAN,
+          tripName: TITLE,
+          read: false,
+          detail: { ...none, text: "photos", kind: "plan" },
+        },
+        {
+          ...common,
+          planId: PLAN,
+          tripName: TITLE,
+          read: false,
+          detail: { ...none, text: "personal", kind: "review" },
+        },
+        {
+          ...common,
+          planId: PLAN,
+          tripName: TITLE,
+          read: false,
+          detail: { ...none, text: "own", kind: "badge" },
+        },
+        {
+          ...common,
+          planId: null,
+          tripName: "Japón",
+          read: false,
+          detail: { ...none, text: "affiliate", kind: "list" },
+        },
+      ]),
+    );
+  });
+
+  it("a resolved report tells each reporter once «Hemos revisado tu denuncia», and nothing reaches the author", async () => {
+    const ctx = await setup();
+    const resolved: ReportResolved = {
+      type: "comunidad.ReportResolved",
+      occurredAt: at(ctx),
+      reporterProfileIds: [ctx.tom.profileId, ctx.lia.profileId, ctx.tom.profileId],
+    };
+    const moderated: ContentModerated = {
+      type: "comunidad.ContentModerated",
+      occurredAt: at(ctx),
+      authorProfileId: ctx.ana.profileId,
+      targetType: "plan",
+      planId: PLAN,
+      title: TITLE,
+      reason: "photos",
+    };
+    await ctx.events.publish(moderated);
+    await ctx.events.publish(resolved);
+    for (const who of [ctx.tom, ctx.lia]) {
+      expect(await seen(ctx, who)).toEqual([
+        {
+          type: "report_resolved",
+          tripId: null,
+          planId: null,
+          tripName: "",
+          actorName: null,
+          role: null,
+          detail: null,
+          read: false,
+        },
+      ]);
+    }
+    const forAuthor = await ctx.notificationRepository.listReceivedBy(ctx.ana.profileId);
+    expect(forAuthor.map((n) => n.type)).toEqual(["content_moderated"]);
+    const text = JSON.stringify(forAuthor) + JSON.stringify(await ctx.feed(ctx.ana));
+    expect(text).not.toContain(ctx.tom.profileId);
+    expect(text).not.toContain(ctx.lia.profileId);
+  });
+
+  it("a stop notice tells the creator which stop of which plan and what changed", async () => {
+    const ctx = await setup();
+    const event: StopNoticeCreated = {
+      type: "comunidad.StopNoticeCreated",
+      occurredAt: at(ctx),
+      planId: PLAN,
+      stopId: STOP,
+      planAuthorProfileId: ctx.ana.profileId,
+      planTitle: TITLE,
+      stopName: "Fushimi Inari",
+      kind: "closed",
+    };
+    await ctx.events.publish(event);
+    expect(await seen(ctx, ctx.ana)).toEqual([
+      {
+        type: "stop_notice",
+        tripId: null,
+        planId: PLAN,
+        tripName: TITLE,
+        actorName: null,
+        role: null,
+        detail: { ...none, text: "Fushimi Inari", kind: "closed", stopId: STOP },
+        read: false,
+      },
+    ]);
+  });
+
+  it("a review prompt asks «¿Qué tal fue <plan>?» with the plan and the trip", async () => {
+    const ctx = await setup();
+    const event: ReviewPromptDue = {
+      type: "comunidad.ReviewPromptDue",
+      occurredAt: at(ctx),
+      profileId: ctx.tom.profileId,
+      planId: PLAN,
+      planTitle: TITLE,
+      tripId: ctx.trip.id,
+    };
+    await ctx.events.publish(event);
+    expect(await seen(ctx, ctx.tom)).toEqual([
+      {
+        type: "review_prompt",
+        tripId: ctx.trip.id,
+        planId: PLAN,
+        tripName: TITLE,
+        actorName: null,
+        role: null,
+        detail: null,
+        read: false,
+      },
+    ]);
+    expect(await seen(ctx, ctx.ana)).toEqual([]);
   });
 });
 

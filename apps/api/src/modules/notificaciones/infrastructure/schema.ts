@@ -12,12 +12,15 @@ export const notifications = notificaciones.table(
     // member_joined | member_left | ...: lo valida la capa de aplicación.
     type: text("type").notNull(),
     tripId: uuid("trip_id"),
+    // El plan de los avisos de planes y de comunidad (desde la 6b); nulo en el resto.
+    planId: uuid("plan_id"),
     tripName: text("trip_name").notNull(),
     actorProfileId: uuid("actor_profile_id"),
     actorName: text("actor_name"),
     // traveler | spender | viewer
     role: text("role"),
-    // { text, amount, count, subjectName } de los avisos de gastos y fichas; nulo en el resto.
+    // { text, amount, count, subjectName, kind, stopId } de algunos avisos; nulo en el resto. Los de
+    // antes de la 6b no llevan `kind` ni `stopId`: el repositorio los lee como nulos.
     detail: jsonb("detail"),
     // La cuenta cuyo nombre va en `detail.subjectName`; solo para anonimizarlo al borrarla.
     subjectProfileId: uuid("subject_profile_id"),

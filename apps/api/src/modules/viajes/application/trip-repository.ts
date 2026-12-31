@@ -9,6 +9,8 @@ export interface TripRepository {
   findByIdForUpdate(id: string): Promise<Trip | null>;
   /** Los viajes con esos ids, incluidos los archivados, por fecha de inicio ascendente. Ignora los que no existen. */
   listByIds(ids: string[]): Promise<Trip[]>;
+  /** Los viajes cuyo `endDate` está entre `from` y `to` (`YYYY-MM-DD`, incluidos), archivados también, por `endDate` e id. */
+  listEndingBetween(from: string, to: string): Promise<Trip[]>;
   insert(trip: Trip): Promise<void>;
   /** Sustituye todos los campos del viaje. `false` si no existe. */
   update(trip: Trip): Promise<boolean>;

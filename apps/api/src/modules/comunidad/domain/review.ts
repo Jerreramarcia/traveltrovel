@@ -156,5 +156,22 @@ export type PlanRatingChanged = DomainEvent & {
   count: number;
 };
 
+/**
+ * Se publica una vez por persona, plan y viaje, al día siguiente del último día del viaje (en su zona
+ * horaria): `notificaciones` le pregunta «¿Qué tal fue <plan>?».
+ */
+export type ReviewPromptDue = DomainEvent & {
+  type: "comunidad.ReviewPromptDue";
+  profileId: string;
+  planId: string;
+  planTitle: string;
+  tripId: string;
+};
+
 export type ComunidadEvent =
-  ReviewCreated | PlanRatingChanged | ContentModerated | ReportResolved | StopNoticeCreated;
+  | ReviewCreated
+  | PlanRatingChanged
+  | ContentModerated
+  | ReportResolved
+  | StopNoticeCreated
+  | ReviewPromptDue;

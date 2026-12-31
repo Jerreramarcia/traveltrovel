@@ -45,6 +45,8 @@
     "staging": {
       "name": "app-api-staging",
       "ai": { "binding": "AI" },
+      // Cron Triggers (gratis): cada hora, el handler `scheduled` manda los «¿Qué tal fue?».
+      "triggers": { "crons": ["0 * * * *"] },
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "traveltrovel-files-staging" }],
       "vars": {
         "ENVIRONMENT": "staging",
@@ -80,6 +82,8 @@
     "production": {
       "name": "app-api-production",
       "ai": { "binding": "AI" },
+      // Cron Triggers (gratis): cada hora, el handler `scheduled` manda los «¿Qué tal fue?».
+      "triggers": { "crons": ["0 * * * *"] },
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "traveltrovel-files-production" }],
       "vars": {
         "ENVIRONMENT": "production",

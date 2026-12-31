@@ -265,6 +265,22 @@ export function describeReviewRepositoryContract(name: string, make: () => Promi
       expect(await r.listHiddenCreators(zoe)).toEqual([]);
     });
 
+    it("claims a «¿Qué tal fue?» once per trip, plan and person, and lists who was asked", async () => {
+      const r = await repo();
+      const tripId = nextId();
+      const planId = nextId();
+      const ana = nextId();
+      const tom = nextId();
+      const prompt = { tripId, planId, profileId: ana, sentAt: at(1) };
+      expect(await r.claimReviewPrompt(prompt)).toBe(true);
+      expect(await r.claimReviewPrompt({ ...prompt, sentAt: at(2) })).toBe(false);
+      expect(await r.claimReviewPrompt({ ...prompt, profileId: tom })).toBe(true);
+      // Otro viaje con el mismo plan es otro aviso.
+      expect(await r.claimReviewPrompt({ ...prompt, tripId: nextId() })).toBe(true);
+      expect((await r.listPrompted(tripId, planId)).sort()).toEqual([ana, tom].sort());
+      expect(await r.listPrompted(tripId, nextId())).toEqual([]);
+    });
+
     it("withTransaction commits when fn ends and undoes everything when it throws", async () => {
       const r = await repo();
       const kept = review();

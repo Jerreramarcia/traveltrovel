@@ -22,6 +22,7 @@ export function notificationFixture(overrides: Partial<AppNotification> = {}): A
     id: `0190b000-0000-7000-8000-${String(counter).padStart(12, "0")}`,
     type: "member_joined",
     tripId: KIOTO_ID,
+    planId: null,
     tripName: "Kioto",
     actorName: "Ana",
     role: null,

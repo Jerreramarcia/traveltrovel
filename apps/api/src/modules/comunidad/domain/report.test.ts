@@ -72,7 +72,7 @@ describe("denuncias: dominio", () => {
     expect(code(() => parseTargetKey("review:nope"))).toBe("INVALID_REQUEST:400");
   });
 
-  it("hide needs a rule; revoke_badge only on a plan; dismiss always", () => {
+  it("hide and revoke_badge need a rule; revoke_badge only on a plan; dismiss always", () => {
     expect(
       code(() => {
         checkModeration("hide", undefined, "review");
@@ -90,12 +90,22 @@ describe("denuncias: dominio", () => {
     ).toBe("ok");
     expect(
       code(() => {
-        checkModeration("revoke_badge", undefined, "review");
+        checkModeration("revoke_badge", "photos", "review");
       }),
     ).toBe("INVALID_REQUEST:400");
     expect(
       code(() => {
         checkModeration("revoke_badge", undefined, "plan");
+      }),
+    ).toBe("INVALID_REQUEST:400");
+    expect(
+      code(() => {
+        checkModeration("revoke_badge", "rude", "plan");
+      }),
+    ).toBe("INVALID_REQUEST:400");
+    expect(
+      code(() => {
+        checkModeration("revoke_badge", "photos", "plan");
       }),
     ).toBe("ok");
     expect(

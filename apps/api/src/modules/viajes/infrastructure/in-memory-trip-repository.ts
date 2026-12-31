@@ -23,6 +23,13 @@ export class InMemoryTripRepository implements TripRepository {
     return Promise.resolve(trips);
   }
 
+  listEndingBetween(from: string, to: string): Promise<Trip[]> {
+    const trips = [...this.state.trips.values()]
+      .filter((t) => t.endDate >= from && t.endDate <= to)
+      .sort((a, b) => a.endDate.localeCompare(b.endDate) || a.id.localeCompare(b.id));
+    return Promise.resolve(trips);
+  }
+
   insert(trip: Trip): Promise<void> {
     if (this.state.trips.has(trip.id)) return Promise.reject(new Error("Trip id already exists"));
     this.state.trips.set(trip.id, trip);

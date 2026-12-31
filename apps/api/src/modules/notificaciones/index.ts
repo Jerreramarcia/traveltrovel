@@ -1,7 +1,15 @@
 export type { Notification, NotificationDetail, NotificationType } from "./domain/notification.js";
-export { PLAN_CHANGED_WINDOW_MINUTES, decodeCursor, encodeCursor } from "./domain/notification.js";
+export {
+  PLAN_CHANGED_WINDOW_MINUTES,
+  decodeCursor,
+  detailOf,
+  encodeCursor,
+} from "./domain/notification.js";
 export type { NotificationRepository } from "./application/notification-repository.js";
-export { registerNotificationSubscribers } from "./application/subscribers.js";
+export {
+  registerNotificationSubscribers,
+  type NotificationPreferences,
+} from "./application/subscribers.js";
 export {
   listNotifications,
   markAllRead,

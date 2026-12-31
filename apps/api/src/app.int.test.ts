@@ -43,7 +43,7 @@ import {
 } from "@app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { COPYRIGHT_XYZ, fakeVideo, indexOfText } from "./platform/testing/video-fixtures.js";
-import { createApp } from "./app.js";
+import { createApi, createApp, type AppDeps } from "./app.js";
 import { InMemoryFileStorage } from "./platform/in-memory-file-storage.js";
 import { InMemoryAuthProvider } from "./modules/identidad/testing.js";
 import {
@@ -129,17 +129,10 @@ const createdTrips: string[] = [];
 const createdPlans: string[] = [];
 let people = 0;
 
-/** Una petición con su propio cliente de base, como hace `main.ts` en cada `fetch`. */
-async function call(
-  method: string,
-  path: string,
-  token?: string,
-  body?: unknown,
-  extraHeaders: Record<string, string> = {},
-) {
-  const database = createDb(databaseUrl as string);
+/** Las dependencias de la app sobre una conexión, como las monta `main.ts` en cada invocación. */
+function depsOn(database: ReturnType<typeof createDb>): AppDeps {
   const profileRepository = new DrizzleProfileRepository(database.db);
-  const app = createApp({
+  return {
     config: testConfig({ databaseUrl: databaseUrl as string }),
     settings: new DrizzleSettingsRepository(database.db),
     errorReporter: { capture() {} },
@@ -176,7 +169,29 @@ async function call(
     savedRepository: new DrizzleSavedRepository(database.db),
     reviewRepository: new DrizzleReviewRepository(database.db),
     reportRepository: new DrizzleReportRepository(database.db),
-  });
+  };
+}
+
+/** El handler `scheduled`: «¿Qué tal fue?» con `now`, con su propia conexión. */
+async function sendReviewPromptsAt(now: Date): Promise<number> {
+  const database = createDb(databaseUrl as string);
+  try {
+    return await createApi(depsOn(database)).jobs.sendReviewPrompts(now);
+  } finally {
+    await database.close();
+  }
+}
+
+/** Una petición con su propio cliente de base, como hace `main.ts` en cada `fetch`. */
+async function call(
+  method: string,
+  path: string,
+  token?: string,
+  body?: unknown,
+  extraHeaders: Record<string, string> = {},
+) {
+  const database = createDb(databaseUrl as string);
+  const app = createApp(depsOn(database));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -387,6 +402,7 @@ afterAll(async () => {
         `delete from comunidad.reports where reporter_profile_id in (${ids})`,
       );
       await cleanup.db.execute(`delete from comunidad.stop_notices where profile_id in (${ids})`);
+      await cleanup.db.execute(`delete from comunidad.review_prompts where profile_id in (${ids})`);
       await cleanup.db.execute(`delete from perfil.profiles where id in (${ids})`);
     }
   } finally {
@@ -510,7 +526,14 @@ describe("the app on one connection per request (max: 1)", () => {
     expect(await noticesOf(ana.token, "guest_claimed")).toEqual([
       expect.objectContaining({
         actorName: "tom",
-        detail: { text: null, amount: null, count: null, subjectName: "Pepa" },
+        detail: {
+          text: null,
+          amount: null,
+          count: null,
+          subjectName: "Pepa",
+          kind: null,
+          stopId: null,
+        },
       }),
     ]);
     const claimed = TravelersSchema.parse((await ok("GET", `${base}/viajeros`, ana.token)).json());
@@ -587,6 +610,8 @@ describe("the app on one connection per request (max: 1)", () => {
           amount: { amountMinor: 3000, currency: "EUR" },
           count: 1,
           subjectName: null,
+          kind: null,
+          stopId: null,
         },
       }),
     ]);
@@ -3127,5 +3152,89 @@ describe("the app on one connection per request (max: 1)", () => {
       (await ok("GET", "/v1/revision/denuncias", rev.token)).json(),
     ).items.filter((i) => i.planId === planId);
     expect(after).toEqual([]);
+
+    // Los avisos: la creadora sabe de la reseña, del cambio y de la retirada; cada autora, por qué
+    // se retiró lo suyo; quien denunció, que se revisó. Nadie sabe quién denunció.
+    expect((await noticesOf(zoe.token, "review_created")).map((n) => n.planId)).toEqual([planId]);
+    expect(await noticesOf(zoe.token, "stop_notice")).toEqual([
+      expect.objectContaining({
+        planId,
+        tripName: "Kioto en 3 días",
+        detail: expect.objectContaining({
+          text: "Fushimi Inari",
+          kind: "hours",
+          stopId,
+        }) as unknown,
+      }),
+    ]);
+    const moderatedFor = async (token: string) =>
+      (await noticesOf(token, "content_moderated")).map((n) => [
+        n.planId,
+        n.detail?.kind,
+        n.detail?.text,
+      ]);
+    expect(await moderatedFor(zoe.token)).toEqual([[planId, "plan", "own"]]);
+    expect(await moderatedFor(ana.token)).toEqual([[planId, "review", "personal"]]);
+    // Tom denunció dos cosas y Zoe una: un aviso por cosa decidida.
+    expect(await noticesOf(tom.token, "report_resolved")).toHaveLength(2);
+    expect(await noticesOf(zoe.token, "report_resolved")).toHaveLength(1);
+    for (const who of [zoe, ana]) {
+      const feed = (await ok("GET", "/v1/notificaciones", who.token)).text;
+      expect(feed).not.toContain(tom.profileId);
+    }
+  });
+
+  it("asks «¿Qué tal fue?» the day after a trip with a plan ends in Tokyo, once, on one connection", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const zoe = await person("zoe");
+    const built = buildPlan({
+      title: "Nara en un día",
+      city: "Nara",
+      country: "JP",
+      authorKind: "profile",
+      authorProfileId: zoe.profileId,
+    });
+    createdPlans.push(built.plan.id);
+    const conn = createDb(databaseUrl);
+    try {
+      const repo = new DrizzlePlanRepository(conn.db);
+      await repo.insert(built.plan, built.versions);
+      await reindexPlan({ plans: repo, search: new PostgresSearchIndex(conn.db) }, built.plan.id);
+    } finally {
+      await conn.close();
+    }
+    const planId = built.plan.id;
+    const day = (offset: number, from: string) =>
+      new Date(Date.parse(`${from}T12:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date());
+    const end = day(2, today);
+    const trip = TripSchema.parse(
+      (
+        await ok("POST", "/v1/viajes", ana.token, { ...TRIP, startDate: today, endDate: end })
+      ).json(),
+    );
+    createdTrips.push(trip.id);
+    expect(trip.timeZone).toBe("Asia/Tokyo");
+    await join(`/v1/viajes/${trip.id}`, ana.token, tom.token);
+    await ok("POST", `/v1/planes/${planId}/usar`, ana.token, {
+      trip: { tripId: trip.id },
+      startDay: 1,
+    });
+    const inTokyo = (date: string, time: string) => new Date(`${date}T${time}+09:00`);
+    const promptsOf = async (token: string) =>
+      (await noticesOf(token, "review_prompt")).filter((n) => n.planId === planId);
+
+    // 23:50 del último día en Tokio: aún no. 00:10 del día siguiente: sí, y una sola vez.
+    await sendReviewPromptsAt(inTokyo(end, "23:50:00"));
+    expect(await promptsOf(ana.token)).toEqual([]);
+    await sendReviewPromptsAt(inTokyo(day(1, end), "00:10:00"));
+    await sendReviewPromptsAt(inTokyo(day(1, end), "01:00:00"));
+    for (const who of [ana, tom]) {
+      expect(await promptsOf(who.token)).toEqual([
+        expect.objectContaining({ tripId: trip.id, planId, tripName: "Nara en un día" }),
+      ]);
+    }
+    expect(await promptsOf(zoe.token)).toEqual([]);
   });
 });

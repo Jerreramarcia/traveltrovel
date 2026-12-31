@@ -354,6 +354,8 @@ describe("NotificationsScreen · avisos de gastos y fichas", () => {
     amount: null,
     count: null,
     subjectName: null,
+    kind: null,
+    stopId: null,
     ...over,
   });
   const serveOne = (notification: AppNotification) =>

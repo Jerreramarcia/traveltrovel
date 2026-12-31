@@ -43,6 +43,8 @@ export const trips = viajes.table(
   },
   (t) => [
     index("trips_owner_profile_id_idx").on(t.ownerProfileId),
+    // Para el cron de «¿Qué tal fue?»: los viajes que acabaron en los últimos días.
+    index("trips_end_date_idx").on(t.endDate),
     check(
       "trips_source_plan_all_or_none",
       sql`(${t.sourcePlanId} is null) = (${t.sourcePlanTitle} is null) and (${t.sourcePlanTitle} is null) = (${t.sourcePlanAuthor} is null)`,

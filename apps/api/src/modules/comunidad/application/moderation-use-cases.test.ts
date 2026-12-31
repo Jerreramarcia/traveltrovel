@@ -129,6 +129,7 @@ describe("bandeja de moderación", () => {
         type: "comunidad.ContentModerated",
         authorProfileId: ANA,
         targetType: "review",
+        planId: PLAN,
         title: "Kioto en 3 días",
         reason: "personal",
       }),
@@ -170,10 +171,21 @@ describe("bandeja de moderación", () => {
       expect.objectContaining({
         authorProfileId: ZOE,
         targetType: "plan_media",
+        planId: PLAN,
         title: "Kioto en 3 días",
       }),
-      expect.objectContaining({ authorProfileId: ZOE, targetType: "plan", reason: "own" }),
-      expect.objectContaining({ authorProfileId: TOM, targetType: "list", title: "Japón" }),
+      expect.objectContaining({
+        authorProfileId: ZOE,
+        targetType: "plan",
+        planId: PLAN,
+        reason: "own",
+      }),
+      expect.objectContaining({
+        authorProfileId: TOM,
+        targetType: "list",
+        planId: null,
+        title: "Japón",
+      }),
     ]);
   });
 
@@ -198,20 +210,34 @@ describe("bandeja de moderación", () => {
     });
   });
 
-  it("revoke_badge on something that is not a plan is a 400; on a plan it removes the badge", async () => {
+  it("revoke_badge needs a rule and a plan (400); on a plan it removes the badge and tells its author", async () => {
     const { deps, key, targets, events } = await reportedReview();
-    expect(await code(moderate(deps, REVIEWER, key, { action: "revoke_badge" }))).toBe(
-      "INVALID_REQUEST:400",
-    );
+    const revoke = { action: "revoke_badge", reason: "photos" } as const;
+    expect(await code(moderate(deps, REVIEWER, key, revoke))).toBe("INVALID_REQUEST:400");
     await createReport(deps, TOM, { targetType: "plan", targetId: PLAN, reason: "not_own_photos" });
     events.length = 0;
-    await moderate(deps, REVIEWER, `plan:${PLAN}`, { action: "revoke_badge" });
+    expect(await code(moderate(deps, REVIEWER, `plan:${PLAN}`, { action: "revoke_badge" }))).toBe(
+      "INVALID_REQUEST:400",
+    );
+    expect(targets.calls).toEqual([]);
+    await moderate(deps, REVIEWER, `plan:${PLAN}`, revoke);
     expect(targets.calls).toEqual([`revokeBadge:${PLAN}`]);
     expect(targets.plans.get(PLAN)?.verified).toBe(false);
-    expect(typesOf(events)).toEqual(["comunidad.ReportResolved"]);
+    expect(events).toEqual([
+      expect.objectContaining({
+        type: "comunidad.ContentModerated",
+        authorProfileId: ZOE,
+        targetType: "badge",
+        planId: PLAN,
+        title: "Kioto en 3 días",
+        reason: "photos",
+      }),
+      expect.objectContaining({ type: "comunidad.ReportResolved", reporterProfileIds: [TOM] }),
+    ]);
+    expect(JSON.stringify(events[0])).not.toContain(TOM);
     // Sin insignia ya no hay nada que quitar.
     await createReport(deps, LEO, { targetType: "plan", targetId: PLAN, reason: "not_own_photos" });
-    expect(await code(moderate(deps, REVIEWER, `plan:${PLAN}`, { action: "revoke_badge" }))).toBe(
+    expect(await code(moderate(deps, REVIEWER, `plan:${PLAN}`, revoke))).toBe(
       "INVALID_REQUEST:409",
     );
   });

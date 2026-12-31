@@ -14,7 +14,10 @@ import {
 } from "../../perfil/index.js";
 import { registerNotificationsExport } from "../application/export.js";
 import type { NotificationRepository } from "../application/notification-repository.js";
-import { registerNotificationSubscribers } from "../application/subscribers.js";
+import {
+  registerNotificationSubscribers,
+  type NotificationPreferences,
+} from "../application/subscribers.js";
 import { listNotifications, markAllRead, unreadCount } from "../application/use-cases.js";
 import type { Notification } from "../domain/notification.js";
 
@@ -24,6 +27,8 @@ export type NotificacionesRoutesDeps = {
   activeMembers(tripId: string): Promise<string[]>;
   /** El nombre de una persona con cuenta (sale de `perfil`). */
   profileName(profileId: string): Promise<string>;
+  /** Las preferencias de avisos de una persona (sale de `perfil`). */
+  preferences: NotificationPreferences;
   events: EventBus;
   /** Aquí registra `notificaciones` su sección de la descarga de datos. */
   dataExport: DataExportRegistry;
@@ -63,6 +68,7 @@ export function registerNotificacionesRoutes(
     id: n.id,
     type: n.type,
     tripId: n.tripId,
+    planId: n.planId,
     tripName: n.tripName,
     actorName: n.actorName,
     role: n.role,

@@ -9281,7 +9281,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Petición inválida (también revoke_badge sin plan) */
+                /** @description Petición inválida (también ocultar o revoke_badge sin norma, y revoke_badge sin plan) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -11722,9 +11722,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            type: "member_joined" | "member_left" | "organizer_changed" | "role_changed" | "plan_changed" | "trip_deleted" | "invitation_declined" | "expense_added" | "payment_reminder" | "guest_claimed" | "plan_approved" | "plan_rejected";
+            type: "member_joined" | "member_left" | "organizer_changed" | "role_changed" | "plan_changed" | "trip_deleted" | "invitation_declined" | "expense_added" | "payment_reminder" | "guest_claimed" | "plan_approved" | "plan_rejected" | "review_created" | "badge_granted" | "badge_denied" | "content_moderated" | "report_resolved" | "stop_notice" | "review_prompt" | "media_removed_account_deleted";
             /** Format: uuid */
             tripId: string | null;
+            /** Format: uuid */
+            planId: string | null;
             tripName: string;
             actorName: string | null;
             role: components["schemas"]["InvitableRole"] | null;
@@ -11742,6 +11744,9 @@ export interface components {
             } | null;
             count: number | null;
             subjectName: string | null;
+            kind: string | null;
+            /** Format: uuid */
+            stopId: string | null;
         };
         UnreadCount: {
             count: number;

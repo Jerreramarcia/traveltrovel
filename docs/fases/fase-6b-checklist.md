@@ -132,6 +132,10 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 - Si el proceso se cae entre las copias en R2 de una foto del álbum y la confirmación, quedan ficheros en `reviews/<id>/` sin fila. Haría falta un barrido.
 - Volver a difuminar una foto cuyo original se borró del viaje en un plan que nunca se publicó sigue dando 404: ahí la copia difuminada aún no está aprobada y la regla de leer la original en el viaje se mantiene.
 - `check:maqueta` no se ha ejecutado en la tarea 1: pide el build web (`pnpm build`) y la máquina va justa de memoria. Los campos nuevos del borrador son opcionales.
-- Quitar la insignia desde la bandeja no avisa al creador: `ContentModerated` solo sale con «Ocultar» (su texto es «Hemos retirado…»). Si se quiere avisar, hace falta un tipo de aviso más (tarea 6).
+- ~~Quitar la insignia desde la bandeja no avisa al creador.~~ Resuelto en la tarea 6: `revoke_badge` pide una norma y publica `ContentModerated` con `targetType: "badge"`.
 - Si «Ocultar» y «Descartar» llegan a la vez sobre la misma cosa y gana «Descartar» al cerrar, la cosa queda oculta con sus denuncias como descartadas y sin aviso al autor. Con dos revisoras es muy improbable.
 - Al borrar la cuenta hay que borrar sus denuncias y sus avisos de cambio (`comunidad.reports`, `comunidad.stop_notices`) e incluirlos en «Descargar mis datos» (tarea 7).
+- Al borrar la cuenta hay que borrar sus filas de `comunidad.review_prompts` (tarea 7, con el resto de `comunidad`).
+- El handler `scheduled` no inicializa Sentry (lo hace `withSentryRequest`, que es por petición): sus errores quedan en los logs de Workers. Haría falta envolverlo con el SDK de Sentry para el cron.
+- «¿Qué tal fue?» (`EndedPlanTrips` en `app.ts`) hace 1 + 2N consultas por los viajes que acabaron en los últimos 8 días, cada hora; y por cada miembro que puede reseñar y aún no recibió el aviso, 2 más. Va bien con pocos viajes; si crece, haría falta pedir los `plan_uses` y los participantes en lote.
+- `check:maqueta` no se ha ejecutado en la tarea 6 (pide el build web y la máquina va justa de memoria). Los avisos de ejemplo solo ganan `planId: null` y `kind`/`stopId` a null.

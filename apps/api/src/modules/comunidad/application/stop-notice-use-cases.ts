@@ -51,6 +51,7 @@ export async function createStopNotice(
       type: "comunidad.StopNoticeCreated",
       occurredAt: deps.now(),
       planId,
+      stopId,
       planAuthorProfileId: facts.authorProfileId,
       planTitle: facts.title,
       stopName,

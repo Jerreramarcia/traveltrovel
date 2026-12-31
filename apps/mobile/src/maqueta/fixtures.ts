@@ -462,7 +462,13 @@ const HOUR_MS = 3_600_000;
 export function fixtureNotifications(now: Date = new Date()): AppNotification[] {
   const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
   const id = (n: number) => `a2000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-  const base = { tripId: TRIP_IDS.kioto, tripName: "Kioto", role: null, detail: null };
+  const base = {
+    tripId: TRIP_IDS.kioto,
+    planId: null,
+    tripName: "Kioto",
+    role: null,
+    detail: null,
+  };
   return [
     {
       ...base,
@@ -498,6 +504,8 @@ export function fixtureNotifications(now: Date = new Date()): AppNotification[] 
         amount: { amountMinor: 3500, currency: "EUR" },
         count: 1,
         subjectName: null,
+        kind: null,
+        stopId: null,
       },
       createdAt: ago(DAY_MS + 2 * 60_000),
       read: true,
@@ -512,6 +520,8 @@ export function fixtureNotifications(now: Date = new Date()): AppNotification[] 
         amount: { amountMinor: 913, currency: "EUR" },
         count: null,
         subjectName: "Luis",
+        kind: null,
+        stopId: null,
       },
       createdAt: ago(DAY_MS + 30 * 60_000),
       read: true,
@@ -521,7 +531,14 @@ export function fixtureNotifications(now: Date = new Date()): AppNotification[] 
       id: id(9),
       type: "guest_claimed",
       actorName: "Marta",
-      detail: { text: null, amount: null, count: null, subjectName: "Luis" },
+      detail: {
+        text: null,
+        amount: null,
+        count: null,
+        subjectName: "Luis",
+        kind: null,
+        stopId: null,
+      },
       createdAt: ago(DAY_MS + 45 * 60_000),
       read: true,
     },

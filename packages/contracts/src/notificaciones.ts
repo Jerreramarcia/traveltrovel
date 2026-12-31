@@ -16,11 +16,28 @@ export const NOTIFICATION_TYPES = [
   "guest_claimed",
   "plan_approved",
   "plan_rejected",
+  "review_created",
+  "badge_granted",
+  "badge_denied",
+  "content_moderated",
+  "report_resolved",
+  "stop_notice",
+  "review_prompt",
+  "media_removed_account_deleted",
 ] as const;
 
 export const NOTIFICATION_PAGE_SIZE = 30;
 
-/** Datos extra de los avisos de gastos y de unir fichas; null en el resto. */
+/**
+ * Datos extra de algunos avisos; null en el resto:
+ * - gastos y fichas: `text` (el gasto), `amount`, `count` y `subjectName`;
+ * - `badge_denied`: `text`, el motivo (o null);
+ * - `content_moderated`: `kind`, lo retirado (`plan`, `plan_media`, `review`, `list` o
+ *   `badge`), y `text`, la norma (`COMMUNITY_RULES`);
+ * - `stop_notice`: `kind`, qué cambió (`STOP_NOTICE_KINDS`), `text`, el nombre de la parada, y
+ *   `stopId`;
+ * - `media_removed_account_deleted`: `count`, cuántas fotos se quitaron.
+ */
 export const NotificationDetailSchema = z
   .object({
     text: z.string().nullable(),
@@ -28,6 +45,8 @@ export const NotificationDetailSchema = z
     amount: z.union([AggregateMoneySchema, z.null()]),
     count: z.number().int().nullable(),
     subjectName: z.string().nullable(),
+    kind: z.string().nullable(),
+    stopId: z.uuid().nullable(),
   })
   .openapi("NotificationDetail");
 
@@ -36,6 +55,9 @@ export const NotificationSchema = z
     id: z.uuid(),
     type: z.enum(NOTIFICATION_TYPES),
     tripId: z.uuid().nullable(),
+    /** El plan de los avisos de planes y de comunidad; null en el resto. */
+    planId: z.uuid().nullable(),
+    /** El nombre del viaje o, en los avisos de planes y de comunidad, el título del plan o de la lista. */
     tripName: z.string(),
     actorName: z.string().nullable(),
     // Unión y no `.nullable()`: con `.nullable()` sobre el componente `InvitableRole` sale
