@@ -147,6 +147,7 @@ describe("preparePickedPhoto", () => {
             takenAt: "2030-10-15T09:30",
             dayNumber: 2,
             stopId: STOP_FUSHIMI,
+            placedBy: "gps",
             memoryId: null,
             width: 2048,
             height: 1536,
@@ -163,7 +164,7 @@ describe("preparePickedPhoto", () => {
     expect(queued).not.toContain("34.96");
     expect(queued).not.toContain("135.77");
     expect(queued).not.toContain("IMG_0001");
-    expect(queued).not.toMatch(/GPS|lat|lng/i);
+    expect(queued).not.toMatch(/GPSL|latitude|longitude|"lat"|"lng"|coords/i);
   });
 
   it("a photo of a memory goes with the memory and its placement", async () => {
@@ -178,6 +179,30 @@ describe("preparePickedPhoto", () => {
       dayNumber: 2,
       stopId: null,
     });
+  });
+
+  const placedByOfUpload = async (
+    source: ImagePickerAsset,
+    chosen?: Parameters<typeof preparePickedPhoto>[3],
+  ) => {
+    saveAsync
+      .mockResolvedValueOnce({ uri: "file:///grande.jpg", width: 2048, height: 1536 })
+      .mockResolvedValueOnce({ uri: "file:///mini.jpg", width: 400, height: 300 });
+    const result = await preparePickedPhoto(tripFixture(), pickedPhoto(source), PHOTO_A, chosen);
+    const target = result.ok ? result.prepared.upload.target : null;
+    return target?.kind === "tripPhoto" ? target.placedBy : undefined;
+  };
+
+  it("with a date and no coordinates it is placed by time; without a date, by hand", async () => {
+    const dated = { ...asset, exif: { DateTimeOriginal: "2030:10:15 09:30:00" } };
+    expect(await placedByOfUpload(dated)).toBe("time");
+    expect(await placedByOfUpload({ uri: "file:///a.jpg", width: 10, height: 10 })).toBe("manual");
+  });
+
+  it("a place chosen from a stop is by hand even if the location agrees", async () => {
+    const chosen = { dayNumber: 2, stopId: STOP_FUSHIMI };
+    expect(await placedByOfUpload(asset, chosen)).toBe("manual");
+    expect(await placedByOfUpload(asset, { ...chosen, placedBy: "gps" })).toBe("gps");
   });
 
   it("says why when the photo cannot be re-encoded", async () => {

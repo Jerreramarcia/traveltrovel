@@ -2,6 +2,7 @@ import type { paths } from "@app/contracts/client";
 import { apiBaseUrl, getApiClient, getUploadClient } from "../../lib/api";
 import { acceptIfAlreadyDone, guarded } from "../../lib/apiResult";
 import { localFilePart } from "../../lib/localFilePart";
+import type { PlacedBy } from "./placePhoto";
 
 // Llamadas del álbum de fotos de un viaje. Ninguna lanza: devuelven `ApiResult`. Nunca se registra
 // lo que viaja. Los tipos salen del cliente generado.
@@ -39,6 +40,8 @@ export type PhotoUploadInput = PhotoPlacement & {
   thumb: string;
   /** Recuerdo del diario al que pertenece. */
   memoryId?: string;
+  /** Cómo se colocó (spec 6b §2.4.3). Las coordenadas nunca se mandan. */
+  placedBy?: PlacedBy;
 };
 type PhotoUploadBody = NonNullable<
   paths[typeof LIST]["post"]["requestBody"]
@@ -68,6 +71,7 @@ export function photoForm(upload: PhotoUploadInput): FormData {
   if (upload.dayNumber !== null) form.append("dayNumber", String(upload.dayNumber));
   if (upload.stopId !== null) form.append("stopId", upload.stopId);
   if (upload.memoryId !== undefined) form.append("memoryId", upload.memoryId);
+  if (upload.placedBy !== undefined) form.append("placedBy", upload.placedBy);
   form.append("width", String(upload.width));
   form.append("height", String(upload.height));
   // Cada fichero se lee del disco al enviar (`localFilePart`, lo que entiende el `fetch` de Expo).

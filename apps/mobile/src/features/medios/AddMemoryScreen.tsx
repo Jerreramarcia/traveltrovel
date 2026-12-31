@@ -39,6 +39,7 @@ import { prepareVideoUpload } from "./stopMedia";
 import { StopPicker } from "./StopPicker";
 import {
   enqueuePrepared,
+  placedByAt,
   type PickedPhoto,
   pickedPhoto,
   placePicked,
@@ -383,11 +384,11 @@ function Form({
     const prepared: PreparedUpload[] = [];
     const video = media.video;
     const items = [
-      ...media.photos.map(
-        ({ photo }) =>
-          () =>
-            preparePickedPhoto(trip, photo, uuidv7(), target),
-      ),
+      ...media.photos.map(({ photo }) => () => {
+        // Abierto desde un día o una parada, el sitio venía puesto: es a mano.
+        const placedBy = initialPlace === undefined ? placedByAt(trip, photo, placement) : "manual";
+        return preparePickedPhoto(trip, photo, uuidv7(), { ...target, placedBy });
+      }),
       ...(video === null ? [] : [() => prepareVideoUpload(trip.id, video, uuidv7(), target)]),
     ];
     for (const prepare of items) {

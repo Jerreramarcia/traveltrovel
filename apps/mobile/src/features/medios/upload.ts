@@ -2,7 +2,7 @@ import type { ImagePickerAsset } from "expo-image-picker";
 import type { Trip } from "../viajes";
 import { discardBlurFile } from "./blur";
 import { type Coords, coordsFromExif, takenAtFromExif } from "./exif";
-import { placePhoto } from "./placePhoto";
+import { type PlacedBy, placePhoto } from "./placePhoto";
 import { readVideo } from "./pickVideo";
 import { preparePhoto } from "./preparePhoto";
 import { enqueueUploads, type NewUpload } from "./queue/uploadQueue";
@@ -33,14 +33,36 @@ const stopsOf = (trip: Trip) =>
   );
 
 /** El recuerdo al que va una foto, con el día y la parada que eligió su autor. */
-export type MemoryPlacement = { memoryId: string; dayNumber: number; stopId: string | null };
+export type MemoryPlacement = {
+  memoryId: string;
+  dayNumber: number;
+  stopId: string | null;
+  placedBy?: PlacedBy;
+};
 
-/** Día y parada de un medio suelto; sin día, `null`. */
-export type MediaPlacement = { dayNumber: number | null; stopId: string | null };
+/** Día y parada de un medio suelto; sin día, `null`. Sin `placedBy`, los eligió la persona. */
+export type MediaPlacement = {
+  dayNumber: number | null;
+  stopId: string | null;
+  placedBy?: PlacedBy;
+};
 
 /** El día y la parada que le tocan a una foto por su fecha y su ubicación. */
 export const placePicked = (trip: Trip, photo: Pick<PickedPhoto, "takenAt" | "coords">) =>
   placePhoto(photo, trip, stopsOf(trip));
+
+/**
+ * El `placedBy` de una foto que va a un sitio que no es el suyo por fuerza (el de su recuerdo):
+ * el de su propia propuesta si coincide con él; si no, `manual`.
+ */
+export function placedByAt(
+  trip: Trip,
+  photo: Pick<PickedPhoto, "takenAt" | "coords">,
+  place: { dayNumber: number | null; stopId: string | null },
+): PlacedBy {
+  const own = placePicked(trip, photo);
+  return own.dayNumber === place.dayNumber && own.stopId === place.stopId ? own.placedBy : "manual";
+}
 
 /** Una subida lista para la cola y los ficheros temporales que se borran al encolarla. */
 export type PreparedUpload = { upload: NewUpload; temporary: string[] };
@@ -84,6 +106,7 @@ export async function preparePickedPhoto(
           takenAt: photo.takenAt,
           dayNumber: placement.dayNumber,
           stopId: placement.stopId,
+          placedBy: placement.placedBy ?? "manual",
           memoryId: chosen !== undefined && "memoryId" in chosen ? chosen.memoryId : null,
           width: prepared.image.width,
           height: prepared.image.height,

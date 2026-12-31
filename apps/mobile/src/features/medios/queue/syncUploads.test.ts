@@ -409,6 +409,29 @@ describe("syncUploads", () => {
   });
 });
 
+describe("cómo se colocó la foto (placedBy)", () => {
+  const fotos = () => installFakeApi({ [`POST ${base}/fotos`]: () => reply(201, photoFixture()) });
+  const field = 'name="placedBy"';
+
+  it("se guarda con la entrada y se manda al subir, también tras reabrir la app", async () => {
+    const upload = photo(P1);
+    if (upload.target.kind === "tripPhoto") upload.target.placedBy = "gps";
+    await enqueueUploads(ME, [upload]);
+    forgetUploadsMemory();
+    const calls = fotos();
+    await syncUploads(ME);
+    expect(String(calls[0]?.body)).toContain(`${field}\r\n\r\ngps\r\n`);
+  });
+
+  it("una entrada encolada antes, sin placedBy, sube sin el campo", async () => {
+    await enqueueUploads(ME, [photo(P1)]);
+    const calls = fotos();
+    await syncUploads(ME);
+    expect(calls).toHaveLength(1);
+    expect(String(calls[0]?.body)).not.toContain("placedBy");
+  });
+});
+
 describe("límite de subidas (429)", () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date("2030-10-15T10:00:00.000Z") });

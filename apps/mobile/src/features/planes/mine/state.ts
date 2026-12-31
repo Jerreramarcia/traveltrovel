@@ -29,8 +29,15 @@ export function badgeOf(t: TFunction, plan: MyPlan): { label: string; tone: Stat
   return { label: t(`planes.publish.status.${plan.status}`), tone: tones[plan.status] };
 }
 
+/** Por qué se retiró: el motivo es una norma de la comunidad; uno desconocido sale tal cual. */
+export function removedLine(t: TFunction, reason: string): string {
+  const rule = t(`comunidad.rules.${reason}` as never, { defaultValue: reason });
+  return t("planes.mine.removed.reason", { reason: rule });
+}
+
 /** La línea de debajo del título en «Mis planes». */
 export function lineOf(t: TFunction, plan: MyPlan): string {
+  if (plan.removal !== null) return removedLine(t, plan.removal.reason);
   if (plan.rejection !== null) {
     return t("planes.mine.toFix", { count: plan.rejection.reasons.length });
   }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../../navigation/useGoBack";
-import { AuthScreen } from "../../../ui";
+import { AuthScreen, TextAction } from "../../../ui";
 import { NeedsNetwork, OfflineBanner, useIsOnline } from "../../sinconexion";
 import { StateScreen } from "../../sistema";
 import type { MyPlan } from "../publish/api";
@@ -97,6 +97,16 @@ function Entry({ plan }: { plan: MyPlan }) {
           />
         ) : null}
       </View>
+      {plan.status === "removed" ? (
+        <TextAction
+          block
+          size="label"
+          label={t("planes.mine.rejected.rules")}
+          onPress={() => {
+            router.push("/mis-planes/normas");
+          }}
+        />
+      ) : null}
       {deleting ? (
         <>
           <Confirm

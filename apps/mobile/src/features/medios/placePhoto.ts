@@ -8,7 +8,13 @@ const MAX_DISTANCE_METERS = 1000;
 const EARTH_RADIUS_METERS = 6_371_000;
 const DAY_MS = 86_400_000;
 
-export type Placement = { dayNumber: number | null; stopId: string | null };
+/**
+ * Cómo se colocó una foto (spec 6b §2.4.3): `gps` si la parada salió por las coordenadas, `time`
+ * si la hora solo fijó el día y `manual` si no, o si lo eligió la persona.
+ */
+export type PlacedBy = "gps" | "time" | "manual";
+
+export type Placement = { dayNumber: number | null; stopId: string | null; placedBy: PlacedBy };
 
 /** Distancia por haversine en metros. */
 export function distanceMeters(a: Coords, b: Coords): number {
@@ -37,19 +43,19 @@ export function tripDayOf(
 }
 
 /**
- * Día y parada de una foto. Sin fecha o fuera del viaje, `{ null, null }`; con fecha pero sin
- * ubicación o sin parada cercana, su día sin parada.
+ * Día y parada de una foto, y cómo se han sacado. Sin fecha o fuera del viaje, `{ null, null }`;
+ * con fecha pero sin ubicación o sin parada cercana, su día sin parada.
  */
 export function placePhoto(
   photo: { takenAt: string | null; coords: Coords | null },
   trip: { startDate: string; endDate: string },
   stops: { id: string; dayNumber: number; lat: number; lng: number }[],
 ): Placement {
-  if (photo.takenAt === null) return { dayNumber: null, stopId: null };
+  if (photo.takenAt === null) return { dayNumber: null, stopId: null, placedBy: "manual" };
   const dayNumber = tripDayOf(photo.takenAt.slice(0, 10), trip);
-  if (dayNumber === null) return { dayNumber: null, stopId: null };
+  if (dayNumber === null) return { dayNumber: null, stopId: null, placedBy: "manual" };
   const { coords } = photo;
-  if (coords === null) return { dayNumber, stopId: null };
+  if (coords === null) return { dayNumber, stopId: null, placedBy: "time" };
   let nearest: { id: string; distance: number } | null = null;
   for (const stop of stops) {
     if (stop.dayNumber !== dayNumber) continue;
@@ -58,5 +64,7 @@ export function placePhoto(
       nearest = { id: stop.id, distance };
     }
   }
-  return { dayNumber, stopId: nearest?.id ?? null };
+  return nearest === null
+    ? { dayNumber, stopId: null, placedBy: "time" }
+    : { dayNumber, stopId: nearest.id, placedBy: "gps" };
 }

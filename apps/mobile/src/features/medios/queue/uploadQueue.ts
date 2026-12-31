@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { addAccountDataCleaner, kvStore } from "../../sinconexion";
 import type { MemoryInput } from "../memories";
+import type { PlacedBy } from "../placePhoto";
 
 // Cola de subidas de fotos, vídeos y recuerdos, una por cuenta: `uploads.<profileId>.v1` en el
 // almacén clave-valor del móvil (SQLite), con una copia de cada fichero en
@@ -18,6 +19,8 @@ export type UploadTarget =
       stopId: string | null;
       memoryId: string | null;
       takenAt: string | null;
+      /** Cómo se colocó. Falta en lo encolado antes de la 6b: se sube sin él. */
+      placedBy?: PlacedBy;
       width: number;
       height: number;
       /** Añadida al publicar ese plan: cuenta también entre las subidas de su borrador. */

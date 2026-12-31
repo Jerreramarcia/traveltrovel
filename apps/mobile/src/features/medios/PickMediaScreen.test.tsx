@@ -316,6 +316,35 @@ describe("PickMediaScreen", () => {
     });
   });
 
+  const placedBy = async () =>
+    (await listUploads(ME)).map((entry) =>
+      entry.target.kind === "tripPhoto" ? entry.target.placedBy : null,
+    );
+
+  it("each photo says how it was placed; changing its stop makes it «manual»", async () => {
+    serve();
+    setPickedPhotos(TRIP_ID, assets.slice(0, 3));
+    await open();
+    await press("Cambiar día o parada");
+    await fireEvent.press(screen.getByRole("radio", { name: "Día 2 · 15 oct" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Kinkaku-ji" }));
+    await press("Poner aquí");
+    await press("Añadir 3 fotos");
+    await waitFor(async () => {
+      expect(await placedBy()).toEqual(["manual", "manual", "manual"]);
+    });
+  });
+
+  it("an untouched proposal keeps «time» for a photo with date and no location", async () => {
+    serve();
+    setPickedPhotos(TRIP_ID, assets.slice(0, 1));
+    await open();
+    await press("Añadir 1 foto");
+    await waitFor(async () => {
+      expect(await placedBy()).toEqual(["time"]);
+    });
+  });
+
   it("with nothing chosen the button is off and says why", async () => {
     serve();
     setPickedPhotos(TRIP_ID, assets.slice(0, 1));

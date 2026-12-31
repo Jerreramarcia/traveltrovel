@@ -11,12 +11,14 @@ import { stepHref } from "../publish/steps";
 import { DeletePlan } from "./DeletePlan";
 import { usePlanActions } from "./hooks";
 import { ActionError } from "./parts";
+import { RemovalNotice } from "./RemovalNotice";
 import { VisibilityAction } from "./VisibilityAction";
 
 /**
  * «Revisar plan» (boceto EditarPlan): ocultar o mostrar un plan publicado y preparar su versión
  * siguiente. Los avisos de visitantes son de otra fase. Un plan que nunca se publicó solo espera
- * (o se retoma) y se puede eliminar.
+ * (o se retoma) y se puede eliminar. Uno retirado por moderación dice por qué y solo vuelve con
+ * una versión nueva aprobada.
  */
 export function NewVersionScreen({ plan }: { plan: MyPlan }) {
   const { t } = useTranslation();
@@ -26,6 +28,7 @@ export function NewVersionScreen({ plan }: { plan: MyPlan }) {
   const actions = usePlanActions(plan.id);
   const published = plan.publishedVersion;
   const hidden = plan.status === "hidden";
+  const removed = plan.status === "removed";
   const next = (published ?? 0) + 1;
   // La versión siguiente está enviada: no se toca hasta que se revise.
   const waiting = plan.hasDraftVersion && plan.draftStep === null;
@@ -48,11 +51,15 @@ export function NewVersionScreen({ plan }: { plan: MyPlan }) {
             ? "planes.mine.version.inReview"
             : "planes.mine.version.unfinished",
         )
-      : waiting
-        ? t(hidden ? "planes.mine.version.waitingHidden" : "planes.mine.version.waiting", {
-            version: next,
-          })
-        : t(hidden ? "planes.mine.version.staysHidden" : "planes.mine.version.stays");
+      : removed
+        ? waiting
+          ? t("planes.mine.removed.waiting", { version: next })
+          : t("planes.mine.removed.stays")
+        : waiting
+          ? t(hidden ? "planes.mine.version.waitingHidden" : "planes.mine.version.waiting", {
+              version: next,
+            })
+          : t(hidden ? "planes.mine.version.staysHidden" : "planes.mine.version.stays");
 
   return (
     <AuthScreen
@@ -70,7 +77,11 @@ export function NewVersionScreen({ plan }: { plan: MyPlan }) {
         editable ? (
           <>
             <Button
-              label={t("planes.mine.version.publish", { version: next })}
+              label={
+                removed
+                  ? t("planes.mine.removed.send")
+                  : t("planes.mine.version.publish", { version: next })
+              }
               disabled={!online || actions.busy}
               onPress={() => void edit("revisar")}
             />
@@ -87,6 +98,7 @@ export function NewVersionScreen({ plan }: { plan: MyPlan }) {
       }
     >
       {hidden ? <NativeText style={styles.body}>{t("planes.mine.hiddenNote")}</NativeText> : null}
+      <RemovalNotice removal={plan.removal} />
       <View style={styles.card} accessibilityLiveRegion="polite">
         <Icon name="clock" size={iconSize.action} color={colors.accent} />
         <NativeText style={styles.notice}>{notice}</NativeText>

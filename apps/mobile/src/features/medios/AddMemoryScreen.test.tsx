@@ -249,7 +249,12 @@ describe("AddMemoryScreen", () => {
     const memoryId = memory?.kind === "memory" ? memory.memoryId : "";
     expect(memoryId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
     expect(prepare.mock.calls[0]?.[1].asset.uri).toBe("file:///a.jpg");
-    expect(prepare.mock.calls[0]?.[3]).toEqual({ memoryId, dayNumber: 1, stopId: STOP_GION });
+    expect(prepare.mock.calls[0]?.[3]).toEqual({
+      memoryId,
+      dayNumber: 1,
+      stopId: STOP_GION,
+      placedBy: "gps",
+    });
     expect(photo).toMatchObject({ kind: "tripPhoto", memoryId });
   });
 
@@ -267,6 +272,25 @@ describe("AddMemoryScreen", () => {
     expect((await queued())[0]).toMatchObject({
       input: { note: null, stopId: STOP_NISHIKI, visibility: "private" },
     });
+    expect(prepare.mock.calls[0]?.[3]).toMatchObject({ placedBy: "manual" });
+  });
+
+  it("opened from a stop, its photos are «manual» even if the location agrees", async () => {
+    serve();
+    await renderApp(
+      <AddMemoryScreen
+        tripId={TRIP_ID}
+        travelerCount={3}
+        initialPlace={{ dayNumber: 1, stopId: STOP_GION }}
+      />,
+    );
+    await fireEvent.press(await screen.findByRole("button", { name: "Elegir fotos" }));
+    await screen.findByText("Gion · 16:02");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(prepare).toHaveBeenCalled();
+    });
+    expect(prepare.mock.calls[0]?.[3]).toMatchObject({ stopId: STOP_GION, placedBy: "manual" });
   });
 
   it("takes a photo with the camera and places it with the device location", async () => {

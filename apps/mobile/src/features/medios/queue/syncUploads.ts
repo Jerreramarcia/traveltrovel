@@ -166,6 +166,7 @@ async function upload(profileId: string, entry: UploadEntry): Promise<Outcome> {
     }
     case "tripPhoto": {
       const { tripId, photoId, takenAt, dayNumber, stopId, memoryId, width, height } = target;
+      const { placedBy } = target;
       return classify(
         await uploadPhoto(tripId, {
           id: photoId,
@@ -173,6 +174,7 @@ async function upload(profileId: string, entry: UploadEntry): Promise<Outcome> {
           dayNumber,
           stopId,
           ...(memoryId === null ? {} : { memoryId }),
+          ...(placedBy === undefined ? {} : { placedBy }),
           width,
           height,
           image: fileUri,

@@ -2229,6 +2229,12 @@
       "unfinished": "Sin terminar · paso {{step}} de 4",
       "waiting": "Esperando la revisión",
       "hiddenNote": "Un plan oculto no sale en Descubrir ni en Buscar, pero quien lo guardó sigue viéndolo.",
+      "removed": {
+        "reason": "Lo retiramos por {{reason}}",
+        "stays": "No sale en Descubrir ni en Buscar. Vuelve cuando aprobemos una versión nueva.",
+        "waiting": "La versión {{version}} está en revisión. El plan volverá a estar a la vista cuando la aprobemos.",
+        "send": "Enviar una versión nueva"
+      },
       "deleteDraft": "Eliminar el borrador {{title}}",
       "delete": "Eliminar plan",
       "deleteTitle": "¿Eliminar este plan?",

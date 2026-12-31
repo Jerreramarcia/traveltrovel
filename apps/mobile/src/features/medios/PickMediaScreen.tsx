@@ -299,7 +299,13 @@ function Pick({ trip, travelerCount }: { trip: Trip; travelerCount: number | nul
           onConfirm={(place) => {
             const ids = new Set(moving.items.map((item) => item.id));
             setItems((current) =>
-              current.map((item) => (ids.has(item.id) ? { ...item, place } : item)),
+              current.map((item) =>
+                // Si no cambia nada, la propuesta (y cómo salió) sigue; si cambia, es a mano.
+                !ids.has(item.id) ||
+                (item.place.dayNumber === place.dayNumber && item.place.stopId === place.stopId)
+                  ? item
+                  : { ...item, place },
+              ),
             );
             setMoving(null);
           }}

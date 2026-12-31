@@ -19,6 +19,7 @@ describe("placePhoto", () => {
     expect(placePhoto({ takenAt: "2026-10-15T09:30", coords }, trip, stops)).toEqual({
       dayNumber: 2,
       stopId: STOP_DAY2,
+      placedBy: "gps",
     });
   });
 
@@ -27,6 +28,7 @@ describe("placePhoto", () => {
     expect(placePhoto({ takenAt: "2026-10-15T09:30", coords }, trip, stops)).toEqual({
       dayNumber: 2,
       stopId: null,
+      placedBy: "time",
     });
   });
 
@@ -38,23 +40,25 @@ describe("placePhoto", () => {
     );
     expect(
       placePhoto({ takenAt: "2026-10-16T10:00", coords: { lat: 35, lng: 135.77 } }, trip, stops),
-    ).toEqual({ dayNumber: 3, stopId: null });
+    ).toEqual({ dayNumber: 3, stopId: null, placedBy: "time" });
   });
 
   it("a photo from the 13th (before the trip) is all null", () => {
     expect(
       placePhoto({ takenAt: "2026-10-13T20:00", coords: { lat: 35, lng: 135.77 } }, trip, stops),
-    ).toEqual({ dayNumber: null, stopId: null });
+    ).toEqual({ dayNumber: null, stopId: null, placedBy: "manual" });
   });
 
   it("a photo after the trip is all null; the last day still counts", () => {
     expect(placePhoto({ takenAt: "2026-10-18T08:00", coords: null }, trip, stops)).toEqual({
       dayNumber: null,
       stopId: null,
+      placedBy: "manual",
     });
     expect(placePhoto({ takenAt: "2026-10-17T23:59", coords: null }, trip, stops)).toEqual({
       dayNumber: 4,
       stopId: null,
+      placedBy: "time",
     });
   });
 
@@ -62,6 +66,7 @@ describe("placePhoto", () => {
     expect(placePhoto({ takenAt: null, coords: { lat: 35, lng: 135.77 } }, trip, stops)).toEqual({
       dayNumber: null,
       stopId: null,
+      placedBy: "manual",
     });
   });
 
@@ -69,6 +74,7 @@ describe("placePhoto", () => {
     expect(placePhoto({ takenAt: "2026-10-14T12:00", coords: null }, trip, stops)).toEqual({
       dayNumber: 1,
       stopId: null,
+      placedBy: "time",
     });
   });
 });

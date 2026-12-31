@@ -68,6 +68,27 @@ describe("Mis planes publicados", () => {
     ).toBeTruthy();
   });
 
+  it("a removed plan says why and links to the rules", async () => {
+    installFakeApi(
+      serveMine(
+        published({
+          id: planId(6),
+          title: "Oporto",
+          status: "removed",
+          removal: { reason: "photos", at: "2026-11-03T12:00:00.000Z" },
+        }),
+      ),
+    );
+    await renderApp(<MyPlansScreen />, { signedIn: true });
+    expect(
+      await screen.findByRole("button", {
+        name: "Oporto, Lo retiramos por usar fotos que no son tuyas, Retirado",
+      }),
+    ).toBeTruthy();
+    await press("Ver las normas de la comunidad");
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/mis-planes/normas");
+  });
+
   it("says what happens to the new version of a published plan", async () => {
     installFakeApi(
       serveMine(

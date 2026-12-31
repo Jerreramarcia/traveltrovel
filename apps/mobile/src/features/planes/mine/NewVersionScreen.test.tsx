@@ -6,7 +6,7 @@ import type { MyPlan } from "../publish/api";
 import { draftFixture, myPlan, PLAN } from "../publish/testing";
 import { planDetailFixture, renderApp } from "../testing";
 import { PlanStatusScreen } from "./PlanStatusScreen";
-import { published, serveMine } from "./testing";
+import { published, rejected, serveMine } from "./testing";
 
 jest.mock("../../../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -135,5 +135,49 @@ describe("Revisar plan", () => {
     expect(await screen.findByText("Estamos revisando este plan.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Eliminar plan" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ocultar" })).toBeNull();
+  });
+});
+
+describe("Un plan retirado", () => {
+  const removed = (overrides: Partial<MyPlan> = {}) =>
+    published({
+      id: PLAN,
+      status: "removed",
+      removal: { reason: "photos", at: "2026-11-03T12:00:00.000Z" },
+      ...overrides,
+    });
+
+  it("says why, has no «Mostrar» and offers to send a new version", async () => {
+    const calls = serve(removed());
+    await show();
+    expect(screen.getByText("Lo retiramos por usar fotos que no son tuyas")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mostrar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ocultar" })).toBeNull();
+    expect(screen.queryByText(WARNING)).toBeNull();
+    await press("Ver las normas de la comunidad");
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/mis-planes/normas");
+    await press("Enviar una versión nueva");
+    expect(calls.map((call) => call.key)).toContain(`POST /v1/mis-planes/${PLAN}/nueva-version`);
+    expect(mockRouter.push).toHaveBeenLastCalledWith(`/publicar/${PLAN}/revisar`);
+  });
+
+  it("with the new version in review it only waits", async () => {
+    serve(removed({ hasDraftVersion: true }));
+    await show();
+    expect(
+      screen.getByText(
+        "La versión 2 está en revisión. El plan volverá a estar a la vista cuando la aprobemos.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Enviar una versión nueva" })).toBeNull();
+  });
+
+  it("with its new version rejected it has no «Ocultar» nor says it is still visible", async () => {
+    const { rejection } = rejected();
+    serve(removed({ hasDraftVersion: true, draftStep: 4, rejection }));
+    await renderApp(<PlanStatusScreen planId={PLAN} />, { signedIn: true });
+    expect(await screen.findByText("Lo retiramos por usar fotos que no son tuyas")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ocultar" })).toBeNull();
+    expect(screen.queryByText(/La versión publicada sigue a la vista/)).toBeNull();
   });
 });

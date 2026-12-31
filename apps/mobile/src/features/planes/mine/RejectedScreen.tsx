@@ -10,6 +10,7 @@ import { REASON_ICONS } from "../reasons";
 import { useDraft } from "../publish/hooks";
 import { DeletePlan } from "./DeletePlan";
 import { PlanImage, PlanRow } from "./parts";
+import { RemovalNotice } from "./RemovalNotice";
 import { dayOf } from "./state";
 import { VisibilityAction } from "./VisibilityAction";
 
@@ -45,6 +46,7 @@ export function RejectedScreen({ plan }: { plan: MyPlan }) {
       <View style={styles.card}>
         <PlanRow plan={plan} line={reviewed} size={THUMB} />
       </View>
+      <RemovalNotice removal={plan.removal} />
       <NativeText accessibilityRole="header" style={styles.heading}>
         {t("planes.mine.rejected.heading")}
       </NativeText>
@@ -113,16 +115,20 @@ export function RejectedScreen({ plan }: { plan: MyPlan }) {
       )}
       <NativeText style={styles.after}>
         {t("planes.mine.rejected.after")}
-        {plan.publishedVersion === null ? "" : ` ${t("planes.mine.rejected.stillPublished")}`}
+        {plan.publishedVersion === null || plan.status === "removed"
+          ? ""
+          : ` ${t("planes.mine.rejected.stillPublished")}`}
       </NativeText>
-      <TextAction
-        block
-        size="label"
-        label={t("planes.mine.rejected.rules")}
-        onPress={() => {
-          router.push("/mis-planes/normas");
-        }}
-      />
+      {plan.removal === null ? (
+        <TextAction
+          block
+          size="label"
+          label={t("planes.mine.rejected.rules")}
+          onPress={() => {
+            router.push("/mis-planes/normas");
+          }}
+        />
+      ) : null}
       {plan.publishedVersion === null ? (
         <DeletePlan planId={plan.id} />
       ) : (
