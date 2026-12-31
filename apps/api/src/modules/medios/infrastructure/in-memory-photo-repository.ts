@@ -1,5 +1,5 @@
 import type { PhotoCursor, PhotoRepository } from "../application/photo-repository.js";
-import type { Photo, PhotoPlacement } from "../domain/photo.js";
+import type { PlacedBy, Photo, PhotoPlacement } from "../domain/photo.js";
 import { byTakenAt } from "./taken-at.js";
 
 export class InMemoryPhotoRepository implements PhotoRepository {
@@ -17,10 +17,19 @@ export class InMemoryPhotoRepository implements PhotoRepository {
     return Promise.resolve(found ? { ...found } : null);
   }
 
-  updatePlacement(id: string, placement: PhotoPlacement): Promise<Photo | null> {
+  updatePlacement(
+    id: string,
+    placement: PhotoPlacement,
+    placedBy?: PlacedBy,
+  ): Promise<Photo | null> {
     const current = this.photos.get(id);
     if (!current) return Promise.resolve(null);
-    const next = { ...current, dayNumber: placement.dayNumber, stopId: placement.stopId };
+    const next = {
+      ...current,
+      dayNumber: placement.dayNumber,
+      stopId: placement.stopId,
+      ...(placedBy ? { placedBy } : {}),
+    };
     this.photos.set(id, next);
     return Promise.resolve({ ...next });
   }

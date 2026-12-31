@@ -751,7 +751,7 @@ export async function submitDraft(
     }
   }
   if (lostOwn.length + lostTrip.length > 0) throw gone([...lostOwn, ...lostTrip]);
-  await assertNotBlocked(deps, plan.id, tripItems, planItems, own);
+  await assertNotBlocked(deps.plans, plan.id, tripItems, planItems, own);
   assertCaps(draft.selection, kinds);
   await assertOriginalsNotExposed(deps, plan, draft.version, draft.selection);
 
@@ -822,6 +822,9 @@ export async function submitDraft(
       if (!locked) throw notFound();
       const existing = await tx.getVersion(planId, draft.version);
       if (existing?.state === "in_review") throw conflict("El plan está en revisión");
+      // Otra vez con el plan reservado: una foto que la moderación bloqueó mientras se copiaba no
+      // entra en la versión en revisión (el `undo` de abajo borra lo copiado).
+      await assertNotBlocked(tx, planId, tripItems, planItems, own);
       const updated: Plan = {
         ...locked,
         // Un plan que ya se publicó sigue publicado mientras se revisa su versión siguiente.
@@ -860,13 +863,13 @@ export async function submitDraft(
  * como copia o difuminada de esa foto. Si no, 422 `PLAN_MEDIA_BLOCKED` con los ids del viaje.
  */
 async function assertNotBlocked(
-  deps: DraftDeps,
+  plans: Pick<DraftDeps["plans"], "listBlockedMedia">,
   planId: string,
   tripItems: DraftSelection[],
   planItems: DraftSelection[],
   own: Map<string, PlanMediaRow>,
 ): Promise<void> {
-  const blocked = new Set(await deps.plans.listBlockedMedia(planId));
+  const blocked = new Set(await plans.listBlockedMedia(planId));
   if (blocked.size === 0) return;
   const hits = new Set<string>();
   for (const s of tripItems) if (blocked.has(s.source.mediaId)) hits.add(s.source.mediaId);

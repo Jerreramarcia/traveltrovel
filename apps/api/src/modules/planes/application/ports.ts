@@ -11,11 +11,13 @@ export interface SavedPlans {
  */
 export type ProfileLink = { username: string | null; profileId: string };
 
-/** Nombres de los autores y el enlace a su página (los implementa `app.ts` sobre `perfil`). */
+/** El nombre de cada autor y el enlace a su página (lo implementa `app.ts` sobre `perfil`). */
 export interface AuthorNames {
-  nameOf(profileId: string): Promise<string | null>;
-  /** `null` si la cuenta no existe o se borró. */
-  linkOf(profileId: string): Promise<ProfileLink | null>;
+  /**
+   * Nombre y enlace en una sola lectura del perfil (una por tarjeta). `link` es `null` si la
+   * cuenta se borró; todo, `null` si no existe.
+   */
+  profileOf(profileId: string): Promise<{ name: string; link: ProfileLink | null } | null>;
 }
 
 /** Puerto de `comunidad`: los creadores que una persona ha ocultado (sus perfiles). */
@@ -182,15 +184,19 @@ export interface TripMediaPicker {
     mediaIds: string[],
   ): Promise<{ id: string; kind: "photo" | "video"; visibleToProfile: boolean }[]>;
   /**
-   * Fecha, día y cómo se colocó cada foto de ese viaje (las pruebas de «Plan probado»). Sin pedir
-   * que sea miembro: lo usa la revisora. Los ids que no son fotos del viaje no salen. Nunca da
-   * coordenadas: no se guardan.
+   * Parada, fecha, día y cómo se colocó cada foto de ese viaje (las pruebas de «Plan probado»): todas,
+   * se copiaran o no al plan. Sin pedir que sea miembro: lo usa la revisora. Nunca da coordenadas:
+   * no se guardan.
    */
-  photoEvidence(
-    tripId: string,
-    photoIds: string[],
-  ): Promise<
-    { id: string; takenAt: string | null; dayNumber: number | null; placedBy: PlacedBy | null }[]
+  photoEvidence(tripId: string): Promise<
+    {
+      id: string;
+      /** La parada del viaje donde está colocada. */
+      stopId: string | null;
+      takenAt: string | null;
+      dayNumber: number | null;
+      placedBy: PlacedBy | null;
+    }[]
   >;
 }
 

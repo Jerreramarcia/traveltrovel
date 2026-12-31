@@ -253,13 +253,29 @@ async function settleFiles(
   for (const m of prepared.drops) await deps.media.remove(reviewId, m.id);
 }
 
-async function publishRating(deps: ReviewUseCaseDeps, planId: string, summary: RatingSummary) {
+/** La nota de un plan y cuándo se calculó. */
+type TimedRating = { summary: RatingSummary; at: Date };
+
+/**
+ * La nota recalculada dentro de la transacción, con el plan reservado: su hora ordena las notas del
+ * plan (las transacciones van de una en una), aunque después se publiquen al revés. `planes` usa
+ * esa hora (`occurredAt`) para no dejar que una nota vieja pise la última.
+ */
+async function ratingIn(
+  deps: ReviewUseCaseDeps,
+  tx: ReviewRepository,
+  planId: string,
+): Promise<TimedRating> {
+  return { summary: summaryOf(await tx.histogram(planId)), at: deps.now() };
+}
+
+async function publishRating(deps: ReviewUseCaseDeps, planId: string, rating: TimedRating) {
   const event: PlanRatingChanged = {
     type: "comunidad.PlanRatingChanged",
-    occurredAt: deps.now(),
+    occurredAt: rating.at,
     planId,
-    average: summary.average,
-    count: summary.count,
+    average: rating.summary.average,
+    count: rating.summary.count,
   };
   await deps.events.publish(event);
 }
@@ -311,7 +327,7 @@ export async function createReview(
     editedAt: null,
   };
   const prepared = await prepareMedia(deps, profileId, review, content.media, []);
-  let result: { summary: RatingSummary; firstTime: boolean };
+  let result: { rating: TimedRating; firstTime: boolean };
   try {
     result = await deps.repo.withTransaction(async (tx) => {
       // Con el plan reservado, la nota que se recalcula ve las reseñas de otros que acaban de entrar.
@@ -320,7 +336,7 @@ export async function createReview(
       if (!(await tx.insert(review))) throw alreadyReviewed();
       await tx.logCreation(profileId, planId, now);
       await writeMedia(tx, review.id, prepared);
-      return { summary: summaryOf(await tx.histogram(planId)), firstTime };
+      return { rating: await ratingIn(deps, tx, planId), firstTime };
     });
   } catch (error) {
     await deps.media.deleteForReview(review.id).catch(() => undefined);
@@ -339,7 +355,7 @@ export async function createReview(
     };
     await deps.events.publish(created);
   }
-  await publishRating(deps, planId, result.summary);
+  await publishRating(deps, planId, result.rating);
   return viewOf(deps, review, await deps.repo.listMedia([review.id]), profileId);
 }
 
@@ -372,22 +388,22 @@ export async function updateReview(
     text: content.text,
     editedAt: deps.now(),
   };
-  let summary: RatingSummary;
+  let rating: TimedRating;
   try {
-    summary = await deps.repo.withTransaction(async (tx) => {
+    rating = await deps.repo.withTransaction(async (tx) => {
       await tx.lockPlan(review.planId);
       // Solo si sigue visible: si la moderación la ocultó entre medias, sigue oculta y es un 404.
       const { stars, tags, text, editedAt } = edited;
       if (!(await tx.editVisible(review.id, { stars, tags, text, editedAt }))) throw notFound();
       await writeMedia(tx, review.id, prepared);
-      return summaryOf(await tx.histogram(review.planId));
+      return await ratingIn(deps, tx, review.planId);
     });
   } catch (error) {
     await discardCopies(deps, prepared);
     throw error;
   }
   await settleFiles(deps, profileId, review.id, prepared);
-  if (edited.stars !== review.stars) await publishRating(deps, review.planId, summary);
+  if (edited.stars !== review.stars) await publishRating(deps, review.planId, rating);
   return viewOf(deps, edited, await deps.repo.listMedia([review.id]), profileId);
 }
 
@@ -409,7 +425,7 @@ export async function deleteReview(
     // Se decide con lo que hay ahora, no con lo leído: visible, se borra entera; oculta (también si
     // la ocultaron entre medias), se vacía con la marca; si ya no está, no queda nada que hacer.
     if (await tx.deleteVisible(review.id)) {
-      return { kind: "deleted" as const, summary: summaryOf(await tx.histogram(review.planId)) };
+      return { kind: "deleted" as const, rating: await ratingIn(deps, tx, review.planId) };
     }
     if ((await tx.findById(review.id))?.status !== "hidden") return { kind: "gone" as const };
     await tx.emptyByAuthor(review.id);
@@ -418,7 +434,7 @@ export async function deleteReview(
   });
   if (outcome.kind === "gone") return;
   await deps.media.deleteForReview(review.id);
-  if (outcome.kind === "deleted") await publishRating(deps, review.planId, outcome.summary);
+  if (outcome.kind === "deleted") await publishRating(deps, review.planId, outcome.rating);
 }
 
 /** ¿Puede reseñar el plan quien mira? `trip` solo si puede: el primero que vale. */

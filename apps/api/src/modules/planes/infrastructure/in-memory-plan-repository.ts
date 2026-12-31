@@ -35,6 +35,8 @@ export class InMemoryPlanRepository implements PlanRepository {
   private reviewers = new Set<string>();
   private useRequests = new Map<string, { createdAt: Date; response: UseResponse | null }>();
   private blocked = new Set<string>();
+  /** Cuándo se calculó la nota copiada de cada plan (`rating_updated_at`). */
+  private ratingAt = new Map<string, number>();
 
   private static key(planId: string, version: number): string {
     return `${planId}#${String(version)}`;
@@ -120,9 +122,12 @@ export class InMemoryPlanRepository implements PlanRepository {
     return Promise.resolve(true);
   }
 
-  setRating(planId: string, average: number | null, count: number): Promise<boolean> {
+  setRating(planId: string, average: number | null, count: number, at: Date): Promise<boolean> {
     const current = this.plans.get(planId);
     if (!current) return Promise.resolve(false);
+    const last = this.ratingAt.get(planId);
+    if (last !== undefined && last > at.getTime()) return Promise.resolve(false);
+    this.ratingAt.set(planId, at.getTime());
     // Como `numeric(3,2)`: dos decimales.
     const rounded = average === null ? null : Math.round(average * 100) / 100;
     this.plans.set(planId, compactPlan({ ...current, ratingAvg: rounded, ratingCount: count }));
@@ -294,6 +299,7 @@ export class InMemoryPlanRepository implements PlanRepository {
     this.reviews = this.reviews.filter((r) => r.planId !== planId);
     this.uses = new Set([...this.uses].filter((k) => !k.startsWith(`${planId}#`)));
     this.blocked = new Set([...this.blocked].filter((k) => !k.startsWith(`${planId}#`)));
+    this.ratingAt.delete(planId);
     for (const map of [this.versions, this.drafts]) {
       for (const key of [...map.keys()]) if (key.startsWith(`${planId}#`)) map.delete(key);
     }
@@ -311,6 +317,7 @@ export class InMemoryPlanRepository implements PlanRepository {
       reviewers: new Set(this.reviewers),
       useRequests: structuredClone(this.useRequests),
       blocked: new Set(this.blocked),
+      ratingAt: new Map(this.ratingAt),
     };
     try {
       return await fn(this);
@@ -323,6 +330,7 @@ export class InMemoryPlanRepository implements PlanRepository {
       this.reviewers = before.reviewers;
       this.useRequests = before.useRequests;
       this.blocked = before.blocked;
+      this.ratingAt = before.ratingAt;
       throw error;
     }
   }

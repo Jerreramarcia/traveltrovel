@@ -33,8 +33,10 @@ export type PlanesPublicRoutesDeps = PublicPlanDeps & {
 
 const clientIp = (c: Context) => c.req.header("cf-connecting-ip") ?? "unknown";
 
-const PUBLIC_CACHE = "public, max-age=31536000, immutable";
-const PRIVATE_CACHE = "private, max-age=31536000, immutable";
+// Una hora y sin `immutable`: una foto que la moderación quita de un plan (o la de una cuenta
+// borrada) no se queda un año en las cachés del móvil ni en las intermedias.
+const PUBLIC_CACHE = "public, max-age=3600";
+const PRIVATE_CACHE = "private, max-age=3600";
 
 /** Lectura pública de planes: se abre sin sesión; con una válida se conoce quién mira. */
 export function registerPlanesPublicRoutes(app: OpenAPIHono, deps: PlanesPublicRoutesDeps): void {

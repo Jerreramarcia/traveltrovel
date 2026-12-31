@@ -109,6 +109,17 @@ export function describePhotoRepositoryContract(
       expect(await repo.updatePlacement(nextId(), { dayNumber: 1, stopId: null })).toBeNull();
     });
 
+    it("updatePlacement con placedBy lo cambia; sin él, lo deja", async () => {
+      const repo = await make();
+      const p = newPhoto({ placedBy: "gps" });
+      await repo.insert(p);
+      await repo.updatePlacement(p.id, { dayNumber: 2, stopId: null });
+      expect((await repo.find(p.id))?.placedBy).toBe("gps");
+      const manual = await repo.updatePlacement(p.id, { dayNumber: 2, stopId: null }, "manual");
+      expect(manual?.placedBy).toBe("manual");
+      expect((await repo.find(p.id))?.placedBy).toBe("manual");
+    });
+
     it("delete y deleteTripData borran solo lo suyo", async () => {
       const repo = await make();
       const a = newPhoto();

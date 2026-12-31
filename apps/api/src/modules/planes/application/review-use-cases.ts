@@ -79,61 +79,48 @@ export async function getForReview(
     badge: {
       requested,
       current,
-      evidence:
-        requested || current
-          ? await evidenceFor(
-              deps,
-              plan,
-              version,
-              selectedMedia(draft?.selection ?? [], media),
-              draft,
-            )
-          : null,
+      evidence: requested || current ? await evidenceFor(deps, plan, version, draft) : null,
     },
   };
 }
 
 /**
- * Las pruebas de «Plan probado» de la versión en revisión, con las fotos que salen en ella: las
- * copias de fotos del viaje de origen (también las difuminadas) y lo que `medios` sabe de cada una.
+ * Las pruebas de «Plan probado» de la versión en revisión: las fotos del viaje de origen colocadas
+ * en la parada del viaje de la que sale cada parada del plan, con lo que `medios` sabe de cada una.
  * `null` si el plan no sale de un viaje o el viaje ya no existe.
  */
 async function evidenceFor(
   deps: ReviewDeps,
   plan: Plan,
   version: PlanVersion,
-  media: Awaited<ReturnType<ReviewDeps["media"]["listForPlan"]>>,
   draft: Awaited<ReturnType<ReviewDeps["plans"]["getDraft"]>>,
 ): Promise<BadgeEvidence | null> {
   if (plan.sourceTripId === null) return null;
   const trip = await deps.trips.readForEvidence(plan.sourceTripId);
   if (!trip) return null;
-  const origins = media.flatMap((m) => {
-    const origin = m.sourceMediaId ?? m.blurredFrom;
-    return m.kind === "photo" && m.stopId !== null && origin !== null
-      ? [{ stopId: m.stopId, origin }]
-      : [];
-  });
-  const facts = new Map(
-    (
-      await deps.tripMedia.photoEvidence(plan.sourceTripId, [
-        ...new Set(origins.map((o) => o.origin)),
-      ])
-    ).map((f) => [f.id, f]),
-  );
-  const photos: EvidencePhoto[] = origins.flatMap(({ stopId, origin }) => {
-    const found = facts.get(origin);
-    return found
-      ? [{ stopId, takenAt: found.takenAt, dayNumber: found.dayNumber, placedBy: found.placedBy }]
-      : [];
-  });
-  // El día del viaje de cada parada del plan, por la parada del viaje de la que sale.
+  const tripPhotos = await deps.tripMedia.photoEvidence(plan.sourceTripId);
+  // Cada parada del plan, con la parada del viaje de la que sale y su día en el viaje.
   const tripDay = new Map(trip.stops.map((s) => [s.id, s.dayNumber]));
+  const planStops = stopsOf(draft?.itinerary ?? []);
   const stopDays = new Map(
-    stopsOf(draft?.itinerary ?? []).flatMap((s) => {
+    planStops.flatMap((s) => {
       const day = s.sourceStopId === null ? undefined : tripDay.get(s.sourceStopId);
       return day === undefined ? [] : [[s.id, day] as const];
     }),
+  );
+  // Una foto prueba la parada del plan que sale de la parada del viaje donde se colocó, se copiara
+  // o no: copiar una foto con GPS en otras paradas del plan no las prueba (spec 6b §2.4.2).
+  const photos: EvidencePhoto[] = planStops.flatMap((stop) =>
+    stop.sourceStopId === null
+      ? []
+      : tripPhotos
+          .filter((p) => p.stopId === stop.sourceStopId)
+          .map((p) => ({
+            stopId: stop.id,
+            takenAt: p.takenAt,
+            dayNumber: p.dayNumber,
+            placedBy: p.placedBy,
+          })),
   );
   return badgeEvidence(version, photos, {
     startDate: trip.startDate,

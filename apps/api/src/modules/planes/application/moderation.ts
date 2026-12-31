@@ -34,8 +34,9 @@ async function titleOf(plans: PlanRepository, plan: Plan): Promise<string> {
 
 /**
  * Retira un plan publicado: estado `removed`, fuera de Descubrir, Buscar y el perfil. Su autor no
- * lo puede volver a mostrar; vuelve con una versión nueva aprobada. Quien lo guardó lo sigue viendo
- * con el aviso. `null` si el plan no existe o nunca se publicó.
+ * lo puede volver a mostrar; vuelve con una versión nueva aprobada, enviada después de la retirada:
+ * una versión que ya estaba en revisión vuelve a borrador (podía llevar lo denunciado). Quien lo
+ * guardó lo sigue viendo con el aviso. `null` si el plan no existe o nunca se publicó.
  */
 export async function removePlan(
   deps: ModerationDeps,
@@ -46,6 +47,8 @@ export async function removePlan(
   const removed = await deps.plans.withTransaction(async (tx) => {
     const locked = await tx.findByIdForUpdate(planId);
     if (!locked || locked.publishedVersion === null) return null;
+    const pending = await tx.getVersion(planId, locked.currentVersion);
+    if (pending?.state === "in_review") await tx.putVersion({ ...pending, state: "draft" });
     const next: Plan = {
       ...locked,
       status: "removed",
@@ -211,14 +214,21 @@ export type PlanRatingChangedEvent = DomainEvent & {
 };
 
 /**
- * Guarda la copia de la nota y reindexa. Confía en el evento (`comunidad` publica la nota de cada
- * plan en orden, con un cerrojo por plan) y no relee nada; un plan que no existe se ignora.
+ * Guarda la copia de la nota y reindexa. Confía en el evento y no relee nada: `comunidad` toma su
+ * `occurredAt` con el plan reservado, así que dos notas del mismo plan van en orden aunque se
+ * publiquen al revés, y la que llega tarde se ignora. Un plan que no existe, también.
  */
 export async function applyRating(
   deps: Pick<ModerationDeps, "plans" | "search">,
-  event: Pick<PlanRatingChangedEvent, "planId" | "average" | "count">,
+  event: Pick<PlanRatingChangedEvent, "planId" | "average" | "count" | "occurredAt">,
 ): Promise<void> {
-  if (!(await deps.plans.setRating(event.planId, event.average, event.count))) return;
+  const applied = await deps.plans.setRating(
+    event.planId,
+    event.average,
+    event.count,
+    event.occurredAt,
+  );
+  if (!applied) return;
   await reindexPlan(deps, event.planId);
 }
 

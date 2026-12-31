@@ -1644,7 +1644,7 @@ describe("the app on one connection per request (max: 1)", () => {
     // Los medios publicados: caché pública y vídeo por rangos.
     const photo = await call("GET", `/v1/planes/${lisboa.plan.id}/medios/${mediaIds.photo}/imagen`);
     expect(photo.status).toBe(200);
-    expect(photo.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(photo.headers.get("cache-control")).toBe("public, max-age=3600");
     expect(photo.bytes).toEqual(jpeg);
     const part = await call(
       "GET",

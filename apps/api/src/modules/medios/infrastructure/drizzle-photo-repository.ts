@@ -62,10 +62,18 @@ export class DrizzlePhotoRepository implements PhotoRepository {
     return row ? toPhoto(row) : null;
   }
 
-  async updatePlacement(id: string, placement: PhotoPlacement): Promise<Photo | null> {
+  async updatePlacement(
+    id: string,
+    placement: PhotoPlacement,
+    placedBy?: PlacedBy,
+  ): Promise<Photo | null> {
     const [row] = await this.db
       .update(photos)
-      .set({ dayNumber: placement.dayNumber, stopId: placement.stopId })
+      .set({
+        dayNumber: placement.dayNumber,
+        stopId: placement.stopId,
+        ...(placedBy ? { placedBy } : {}),
+      })
       .where(eq(photos.id, id))
       .returning();
     return row ? toPhoto(row) : null;

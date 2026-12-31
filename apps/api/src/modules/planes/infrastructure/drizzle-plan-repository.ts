@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { PlanRepository, UseClaim, UseResponse } from "../application/plan-repository.js";
 import type { PlanReview, ReviewDecision, ReviewReason } from "../domain/review.js";
@@ -529,11 +529,21 @@ export class DrizzlePlanRepository implements PlanRepository {
     return rows.length > 0;
   }
 
-  async setRating(planId: string, average: number | null, count: number): Promise<boolean> {
+  async setRating(
+    planId: string,
+    average: number | null,
+    count: number,
+    at: Date,
+  ): Promise<boolean> {
     const rows = await this.db
       .update(plans)
-      .set({ ratingAvg: average, ratingCount: count })
-      .where(eq(plans.id, planId))
+      .set({ ratingAvg: average, ratingCount: count, ratingUpdatedAt: at })
+      .where(
+        and(
+          eq(plans.id, planId),
+          or(isNull(plans.ratingUpdatedAt), lte(plans.ratingUpdatedAt, at)),
+        ),
+      )
       .returning({ id: plans.id });
     return rows.length > 0;
   }

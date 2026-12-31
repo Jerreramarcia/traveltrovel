@@ -318,7 +318,7 @@ describe("GET /v1/planes/{planId}/medios/{mediaId}/{variant}", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe("image/jpeg");
       expect(res.headers.get("content-length")).toBe(String(size));
-      expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+      expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
       expect((await res.arrayBuffer()).byteLength).toBe(size);
     }
@@ -340,7 +340,7 @@ describe("GET /v1/planes/{planId}/medios/{mediaId}/{variant}", () => {
     expect(part.status).toBe(206);
     expect(part.headers.get("content-range")).toBe("bytes 10-19/100");
     expect(part.headers.get("content-length")).toBe("10");
-    expect(part.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(part.headers.get("cache-control")).toBe("public, max-age=3600");
     expect([...new Uint8Array(await part.arrayBuffer())]).toEqual([
       10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
     ]);
@@ -433,7 +433,7 @@ describe("GET /v1/planes/{planId}/medios/{mediaId}/{variant}", () => {
     expect((await call(url)).status).toBe(404);
     const res = await call(url, { token: fan.token });
     expect(res.status).toBe(200);
-    expect(res.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    expect(res.headers.get("cache-control")).toBe("private, max-age=3600");
   });
 
   it("los ficheros no gastan el cupo de lectura por IP", async () => {

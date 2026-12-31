@@ -35,11 +35,11 @@ export class FakeAuthorNames implements AuthorNames {
   publicUsername(profileId: string, username: string): void {
     this.usernames.set(profileId, username);
   }
-  nameOf(profileId: string): Promise<string | null> {
-    return Promise.resolve(this.names[profileId] ?? null);
-  }
-  linkOf(profileId: string): Promise<ProfileLink | null> {
-    return Promise.resolve({ username: this.usernames.get(profileId) ?? null, profileId });
+  profileOf(profileId: string): Promise<{ name: string; link: ProfileLink | null }> {
+    return Promise.resolve({
+      name: this.names[profileId] ?? "",
+      link: { username: this.usernames.get(profileId) ?? null, profileId },
+    });
   }
 }
 
@@ -187,7 +187,13 @@ export class FakeTripBudget implements TripBudget {
   }
 }
 
-type Evidence = { takenAt: string | null; dayNumber: number | null; placedBy: PlacedBy | null };
+type Evidence = {
+  /** La parada del viaje donde está colocada. */
+  stopId?: string | null;
+  takenAt: string | null;
+  dayNumber: number | null;
+  placedBy: PlacedBy | null;
+};
 type FakeTripMedia = {
   id: string;
   kind: "photo" | "video";
@@ -215,12 +221,14 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
     this.tripMedia.set(id, { id, kind, present: true, visible, evidence });
   }
 
-  photoEvidence(_tripId: string, photoIds: string[]) {
+  /** Todas las fotos del viaje (el fake no separa viajes). */
+  photoEvidence() {
     return Promise.resolve(
-      photoIds.flatMap((id) => {
-        const m = this.tripMedia.get(id);
-        return m?.present && m.kind === "photo" ? [{ id, ...m.evidence }] : [];
-      }),
+      [...this.tripMedia.values()].flatMap((m) =>
+        m.present && m.kind === "photo"
+          ? [{ id: m.id, ...m.evidence, stopId: m.evidence.stopId ?? null }]
+          : [],
+      ),
     );
   }
 

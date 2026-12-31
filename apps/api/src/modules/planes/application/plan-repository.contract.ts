@@ -5,6 +5,9 @@ import type { PlanRepository } from "./plan-repository.js";
 type Subject = { repo: PlanRepository; cleanup(): Promise<void> };
 
 /** La misma batería para cada implementación de `PlanRepository`. */
+/** Instantes de prueba en orden: AT(1) < AT(2) < … */
+const AT = (n: number) => new Date(Date.UTC(2027, 0, 1, 12, 0, n));
+
 export function describePlanRepositoryContract(
   name: string,
   makeSubject: () => Promise<Subject>,
@@ -490,15 +493,27 @@ export function describePlanRepositoryContract(
         const repo = await make();
         const { plan, versions } = buildPlan({ title: "Nota", city: "Lisboa" });
         await repo.insert(plan, versions);
-        expect(await repo.setRating(plan.id, 4.67, 3)).toBe(true);
+        expect(await repo.setRating(plan.id, 4.67, 3, AT(1))).toBe(true);
         expect(await repo.findById(plan.id)).toEqual({ ...plan, ratingAvg: 4.67, ratingCount: 3 });
         // Un update con el plan leído antes no pisa la nota.
         await repo.update({ ...plan, featured: true });
         expect(await repo.findById(plan.id)).toMatchObject({ ratingAvg: 4.67, ratingCount: 3 });
         expect((await repo.listSummaries([plan.id]))[0]?.plan).toMatchObject({ ratingCount: 3 });
-        expect(await repo.setRating(plan.id, null, 0)).toBe(true);
+        expect(await repo.setRating(plan.id, null, 0, AT(2))).toBe(true);
         expect(await repo.findById(plan.id)).toEqual({ ...plan, featured: true });
-        expect(await repo.setRating(nextTestId(), 5, 1)).toBe(false);
+        expect(await repo.setRating(nextTestId(), 5, 1, AT(3))).toBe(false);
+      });
+
+      it("setRating no deja que una nota más vieja pise la última; a la misma hora, sí", async () => {
+        const repo = await make();
+        const { plan, versions } = buildPlan({ title: "Nota en desorden", city: "Lisboa" });
+        await repo.insert(plan, versions);
+        expect(await repo.setRating(plan.id, 4, 2, AT(5))).toBe(true);
+        // La de antes llega tarde (dos reseñas a la vez): se ignora.
+        expect(await repo.setRating(plan.id, 5, 1, AT(4))).toBe(false);
+        expect(await repo.findById(plan.id)).toMatchObject({ ratingAvg: 4, ratingCount: 2 });
+        expect(await repo.setRating(plan.id, 3, 3, AT(5))).toBe(true);
+        expect(await repo.findById(plan.id)).toMatchObject({ ratingAvg: 3, ratingCount: 3 });
       });
 
       it("bloquea fotos del viaje por plan, sin repetir, y deletePlan las olvida", async () => {

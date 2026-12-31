@@ -22,6 +22,7 @@ import {
 } from "../testing/setup.js";
 import { MAX_REVIEW_MEDIA, MAX_REVIEW_TEXT, REVIEW_TAG_VALUES } from "../domain/review.js";
 import { hideCreator } from "./hidden-creators.js";
+import type { ReviewRepository } from "./review-repository.js";
 import {
   REVIEWS_PER_DAY,
   createReview,
@@ -282,6 +283,39 @@ describe("updateReview and deleteReview", () => {
     expect(events).toEqual([
       expect.objectContaining({ type: "comunidad.PlanRatingChanged", average: 2, count: 1 }),
     ]);
+  });
+
+  it("the rating's occurredAt is taken with the plan reserved, so planes can drop a late one", async () => {
+    const { deps, repo, events } = setupComunidad();
+    let t = Date.parse("2027-10-20T12:00:00Z");
+    deps.now = () => new Date((t += 1000));
+    // Cada transacción que reserva el plan: desde que lo reserva hasta que termina.
+    const spans: { from: number; to: number }[] = [];
+    const locks: number[] = [];
+    const lockPlan = repo.lockPlan.bind(repo);
+    repo.lockPlan = async () => {
+      await lockPlan();
+      locks.push(deps.now().getTime());
+    };
+    const withTransaction = repo.withTransaction.bind(repo);
+    repo.withTransaction = <T>(fn: (tx: ReviewRepository) => Promise<T>) =>
+      withTransaction(async (tx) => {
+        const before = locks.length;
+        const result = await fn(tx);
+        const from = locks[before];
+        if (from !== undefined) spans.push({ from, to: deps.now().getTime() });
+        return result;
+      });
+    const created = await createReview(deps, ANA, PLAN, input());
+    await updateReview(deps, ANA, created.id, { stars: 2, tags: [], text: null, media: [] });
+    await deleteReview(deps, ANA, created.id);
+    const ratings = events.filter((e) => e.type === "comunidad.PlanRatingChanged");
+    expect(ratings).toHaveLength(3);
+    expect(spans).toHaveLength(3);
+    ratings.forEach((rating, i) => {
+      expect(rating.occurredAt.getTime()).toBeGreaterThan(spans[i]?.from ?? Infinity);
+      expect(rating.occurredAt.getTime()).toBeLessThan(spans[i]?.to ?? -Infinity);
+    });
   });
 
   it("editing keeps a photo by its id, drops another and adds a new one", async () => {

@@ -1,0 +1,1 @@
+ALTER TABLE "planes"."plans" ADD COLUMN "rating_updated_at" timestamp with time zone;

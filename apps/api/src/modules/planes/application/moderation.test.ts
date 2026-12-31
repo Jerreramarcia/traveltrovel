@@ -31,7 +31,7 @@ import {
   revokeBadge,
 } from "./moderation.js";
 import { getPublicPlan, listPublicPlans, type PublicPlanDeps } from "./public-use-cases.js";
-import { approve } from "./review-use-cases.js";
+import { approve, listReviewQueue } from "./review-use-cases.js";
 
 async function failure(promise: Promise<unknown>) {
   try {
@@ -42,6 +42,9 @@ async function failure(promise: Promise<unknown>) {
   }
   return null;
 }
+
+/** Instantes en orden para las notas: AT(1) < AT(2) < … */
+const AT = (n: number) => new Date(Date.UTC(2027, 0, 1, 12, 0, n));
 
 /** Un plan de Ana publicado (versión 1). */
 async function published(deps: Parameters<typeof submitted>[0]) {
@@ -135,6 +138,29 @@ describe("retirar un plan", () => {
   });
 });
 
+describe("retirar un plan con una versión en revisión", () => {
+  it("la versión enviada antes de retirarlo vuelve a borrador: aprobarla da 409 y hay que reenviarla", async () => {
+    const base = setupReview();
+    const { deps, plans } = base;
+    const planId = await published(deps);
+    await startNewVersion(deps, ANA, planId);
+    await resubmit(deps, ANA, planId);
+    expect((await plans.getVersion(planId, 2))?.state).toBe("in_review");
+    await removePlan(deps, planId, "spam");
+    expect((await plans.getVersion(planId, 2))?.state).toBe("draft");
+    expect(await failure(approve(deps, REVIEWER, planId))).toEqual({
+      status: 409,
+      code: "ID_CONFLICT",
+    });
+    expect((await listReviewQueue(deps, REVIEWER)).map((p) => p.id)).not.toContain(planId);
+    expect((await plans.findById(planId))?.status).toBe("removed");
+    // Reenviada después de la retirada, ya se puede aprobar y vuelve a publicado.
+    await resubmit(deps, ANA, planId);
+    const done = await approve(deps, REVIEWER, planId);
+    expect(done).toMatchObject({ status: "published", publishedVersion: 2, removal: null });
+  });
+});
+
 describe("quitar fotos de un plan", () => {
   const PHOTO = "00000000-0000-7000-8d05-d0000000bb01";
   const OTHER = "00000000-0000-7000-8d05-d0000000bb02";
@@ -190,6 +216,35 @@ describe("quitar fotos de un plan", () => {
       status: 422,
       code: "PLAN_MEDIA_BLOCKED",
     });
+  });
+
+  it("una retirada que llega entre la comprobación y el envío no deja la foto en la versión en revisión", async () => {
+    const base = setupReview();
+    const { deps, media, plans } = base;
+    const { planId } = await withPhotos(base);
+    const NEW = "00000000-0000-7000-8d05-d0000000bb03";
+    media.addTrip(NEW);
+    const draft = await getDraft(deps, ANA, planId);
+    const stopId = draft.itinerary[0]?.stops[0]?.id as string;
+    await saveDraft(deps, ANA, planId, {
+      ...draft,
+      selection: [
+        ...draft.selection,
+        { stopId, source: { kind: "trip", mediaId: NEW }, position: 5, people: "none" },
+      ],
+    });
+    // La moderación bloquea la foto mientras se copia (después de la primera comprobación).
+    const copyFromTrip = media.copyFromTrip.bind(media);
+    media.copyFromTrip = async (...args) => {
+      await plans.blockMedia(planId, [NEW]);
+      return copyFromTrip(...args);
+    };
+    expect(await failure(submitDraft(deps, ANA, planId, { confirmed: true }))).toEqual({
+      status: 422,
+      code: "PLAN_MEDIA_BLOCKED",
+    });
+    expect(media.rows.filter((r) => r.sourceMediaId === NEW)).toEqual([]);
+    expect((await plans.getVersion(planId, 2))?.state).not.toBe("in_review");
   });
 
   it("un medio que no es del plan da null y no toca nada", async () => {
@@ -280,21 +335,35 @@ describe("la copia de la nota", () => {
   it("guarda la nota que llega, la reindexa e ignora un plan que no existe", async () => {
     const { deps, plans, search } = setupReview();
     const planId = await published(deps);
-    await applyRating(deps, { planId, average: 4.5, count: 2 });
+    await applyRating(deps, { planId, average: 4.5, count: 2, occurredAt: AT(1) });
     expect(await plans.findById(planId)).toMatchObject({ ratingAvg: 4.5, ratingCount: 2 });
     expect((await search.search({ minRating: 4.5, limit: 20 })).ids).toEqual([planId]);
-    await applyRating(deps, { planId, average: null, count: 0 });
+    await applyRating(deps, { planId, average: null, count: 0, occurredAt: AT(2) });
     expect((await search.search({ minRating: 4.5, limit: 20 })).ids).toEqual([]);
     await expect(
-      applyRating(deps, { planId: "00000000-0000-7000-8d05-ffffffffffff", average: 5, count: 1 }),
+      applyRating(deps, {
+        planId: "00000000-0000-7000-8d05-ffffffffffff",
+        average: 5,
+        count: 1,
+        occurredAt: AT(3),
+      }),
     ).resolves.toBeUndefined();
+  });
+
+  it("una nota que llega tarde (calculada antes que la última) no pisa la última ni el índice", async () => {
+    const { deps, plans, search } = setupReview();
+    const planId = await published(deps);
+    await applyRating(deps, { planId, average: 3, count: 2, occurredAt: AT(6) });
+    await applyRating(deps, { planId, average: 5, count: 1, occurredAt: AT(5) });
+    expect(await plans.findById(planId)).toMatchObject({ ratingAvg: 3, ratingCount: 2 });
+    expect((await search.search({ minRating: 4.5, limit: 20 })).ids).toEqual([]);
   });
 
   it("la nota del creador es la media ponderada de sus planes visibles", async () => {
     const { deps } = setupReview();
     expect(await creatorRating(deps, ANA)).toEqual({ average: null, count: 0 });
     const planId = await published(deps);
-    await applyRating(deps, { planId, average: 4, count: 3 });
+    await applyRating(deps, { planId, average: 4, count: 3, occurredAt: AT(1) });
     expect(await creatorRating(deps, ANA)).toEqual({ average: 4, count: 3 });
     await hidePlan(deps, ANA, planId);
     expect(await creatorRating(deps, ANA)).toEqual({ average: null, count: 0 });

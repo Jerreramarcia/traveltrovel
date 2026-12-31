@@ -42,15 +42,19 @@ export interface TripMediaSource {
    */
   getForPlan(profileId: string, tripId: string, mediaIds: string[]): Promise<TripMediaForPlan[]>;
   /**
-   * Fecha, día y cómo se colocó cada foto de ese viaje, para las pruebas de «Plan probado» que ve la
-   * revisora (no es del viaje: no se pide que sea miembro). Los ids que no son fotos de ese viaje
-   * no salen. Nunca da coordenadas: no se guardan.
+   * Parada, fecha, día y cómo se colocó cada foto de ese viaje, para las pruebas de «Plan probado»
+   * que ve la revisora: todas, se copiaran o no al plan (no es del viaje: no se pide que sea
+   * miembro). Nunca da coordenadas: no se guardan.
    */
-  photoEvidence(
-    tripId: string,
-    photoIds: string[],
-  ): Promise<
-    { id: string; takenAt: string | null; dayNumber: number | null; placedBy: PlacedBy | null }[]
+  photoEvidence(tripId: string): Promise<
+    {
+      id: string;
+      /** La parada del viaje donde está colocada. */
+      stopId: string | null;
+      takenAt: string | null;
+      dayNumber: number | null;
+      placedBy: PlacedBy | null;
+    }[]
   >;
 }
 
@@ -231,17 +235,14 @@ export function createTripMediaSource(deps: Deps): TripMediaSource {
       return out;
     },
 
-    async photoEvidence(tripId, photoIds) {
-      if (photoIds.length === 0) return [];
-      const wanted = new Set(photoIds);
-      return (await deps.repo.listAllInTrip(tripId))
-        .filter((p) => wanted.has(p.id))
-        .map((p) => ({
-          id: p.id,
-          takenAt: p.takenAt,
-          dayNumber: p.dayNumber,
-          placedBy: p.placedBy ?? null,
-        }));
+    async photoEvidence(tripId) {
+      return (await deps.repo.listAllInTrip(tripId)).map((p) => ({
+        id: p.id,
+        stopId: p.stopId,
+        takenAt: p.takenAt,
+        dayNumber: p.dayNumber,
+        placedBy: p.placedBy ?? null,
+      }));
     },
   };
 }

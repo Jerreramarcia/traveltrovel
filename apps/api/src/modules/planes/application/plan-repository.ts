@@ -24,8 +24,12 @@ export interface PlanRepository {
    * de la nota no: esa solo la cambia `setRating`. `false` si no existe.
    */
   update(plan: Plan): Promise<boolean>;
-  /** Guarda la copia de la nota (`comunidad.PlanRatingChanged`). `false` si el plan no existe. */
-  setRating(planId: string, average: number | null, count: number): Promise<boolean>;
+  /**
+   * Guarda la copia de la nota (`comunidad.PlanRatingChanged`), calculada en `at`. Una nota
+   * calculada antes que la guardada no la pisa (a la misma hora, sí). `false` si el plan no existe
+   * o la nota llegó tarde.
+   */
+  setRating(planId: string, average: number | null, count: number, at: Date): Promise<boolean>;
   /** Apunta fotos o vídeos del viaje que ese plan ya no puede volver a copiar (sin repetir). */
   blockMedia(planId: string, sourceMediaIds: string[]): Promise<void>;
   /** Los que la moderación o un borrado de cuenta quitaron de ese plan. */

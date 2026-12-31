@@ -7,8 +7,8 @@ export const DAY_MINUTES_WITHOUT_TIMES = 960;
 const MIDNIGHT = 24 * 60;
 
 /**
- * Una foto del viaje de origen tal como la ve la revisión: la parada del plan donde está (su copia
- * en el plan), su fecha y día en el viaje y cómo se colocó.
+ * Una foto del viaje de origen tal como la ve la revisión: la parada del plan que prueba (la que
+ * sale de la parada del viaje donde se colocó la foto), su fecha y día en el viaje y cómo se colocó.
  */
 export type EvidencePhoto = {
   /** La parada del plan. */

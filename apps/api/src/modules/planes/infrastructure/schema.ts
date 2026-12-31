@@ -52,6 +52,9 @@ export const plans = planes.table(
     // Copia de la nota de `comunidad` (`PlanRatingChanged`): media de las reseñas visibles y cuántas.
     ratingAvg: numeric("rating_avg", { precision: 3, scale: 2, mode: "number" }),
     ratingCount: integer("rating_count").notNull().default(0),
+    // Cuándo se calculó la nota copiada (`occurredAt` del evento, tomado con el plan reservado en
+    // `comunidad`): una nota calculada antes que esta, que llega tarde, no la pisa.
+    ratingUpdatedAt: timestamp("rating_updated_at", { withTimezone: true }),
     // Retirada por moderación: cuándo y por qué (un motivo de las normas). Nunca quién denunció.
     removedAt: timestamp("removed_at", { withTimezone: true }),
     removedReason: text("removed_reason"),

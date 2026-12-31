@@ -548,21 +548,27 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   // de un plan: los dos por puertos, sin que un módulo importe al otro.
   const savedPlans: SavedPlans =
     deps.savedPlans ?? createSavedPlans({ repo: deps.savedRepository });
-  // El enlace a la página de una persona: su `@usuario` solo con «Perfil público» encendido.
-  const profileLinks: ProfileLinks = {
-    async linkOf(profileId) {
-      const found = await deps.profileRepository.findById(profileId);
-      if (!found || found.deletedAt) return null;
-      return {
-        username: found.preferences.privacy.publicProfile ? found.username : null,
-        profileId: found.id,
-      };
-    },
-  };
   const authorNames = {
     nameOf: async (profileId: string) =>
       (await deps.profileRepository.findById(profileId))?.name ?? null,
-    linkOf: (profileId: string) => profileLinks.linkOf(profileId),
+    // El nombre y el enlace a la página de una persona con una sola lectura del perfil: su
+    // `@usuario` solo con «Perfil público» encendido; sin enlace si borró la cuenta.
+    profileOf: async (profileId: string) => {
+      const found = await deps.profileRepository.findById(profileId);
+      if (!found) return null;
+      return {
+        name: found.name,
+        link: found.deletedAt
+          ? null
+          : {
+              username: found.preferences.privacy.publicProfile ? found.username : null,
+              profileId: found.id,
+            },
+      };
+    },
+  };
+  const profileLinks: ProfileLinks = {
+    linkOf: async (profileId) => (await authorNames.profileOf(profileId))?.link ?? null,
   };
   // `planes` deja fuera de la lista y la búsqueda los creadores que oculta quien mira; los sabe
   // `comunidad`, por este puerto.

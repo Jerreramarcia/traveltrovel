@@ -1,4 +1,4 @@
-import type { Photo, PhotoPlacement } from "../domain/photo.js";
+import type { PlacedBy, Photo, PhotoPlacement } from "../domain/photo.js";
 
 /** Posición en la lista de fotos de un viaje: la última foto de la página anterior. */
 export type PhotoCursor = { takenAt: string | null; id: string };
@@ -11,7 +11,12 @@ export interface PhotoRepository {
   insert(p: Photo): Promise<boolean>;
   find(id: string): Promise<Photo | null>;
   /** Cambia día y parada; devuelve la foto como queda, o `null` si ya no existe. */
-  updatePlacement(id: string, placement: PhotoPlacement): Promise<Photo | null>;
+  /** Con `placedBy`, cambia también cómo se colocó (moverla a mano la deja en `manual`). */
+  updatePlacement(
+    id: string,
+    placement: PhotoPlacement,
+    placedBy?: PlacedBy,
+  ): Promise<Photo | null>;
   delete(id: string): Promise<void>;
   /**
    * Cuántas fotos tiene el viaje. Con `lock`, dentro de una transacción, serializa hasta el final

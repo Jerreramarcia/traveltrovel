@@ -81,11 +81,8 @@ export async function authorOf(
   plan: { authorKind: "app" | "profile"; authorProfileId: string | null },
 ): Promise<PlanSummary["author"]> {
   if (plan.authorKind === "app") return { kind: "app", name: APP_AUTHOR_NAME, profileLink: null };
-  const id = plan.authorProfileId;
-  const [name, profileLink] = id
-    ? await Promise.all([deps.authors.nameOf(id), deps.authors.linkOf(id)])
-    : [null, null];
-  return { kind: "profile", name: name ?? "", profileLink };
+  const found = plan.authorProfileId ? await deps.authors.profileOf(plan.authorProfileId) : null;
+  return { kind: "profile", name: found?.name ?? "", profileLink: found?.link ?? null };
 }
 
 /**

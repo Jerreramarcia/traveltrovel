@@ -69,24 +69,25 @@ describe("TripMediaSource.getForPlan", () => {
 });
 
 describe("TripMediaSource.photoEvidence", () => {
-  it("da fecha, día y cómo se colocó de las fotos de ese viaje, sin pedir que sea miembro", async () => {
+  it("da parada, fecha, día y cómo se colocó de todas las fotos de ese viaje, sin pedir que sea miembro", async () => {
     const { deps, tom } = setupMedios();
     const source = createTripMediaSource(deps);
     const gps = await storePhoto(deps, tom, photoInput({ placedBy: "gps" }));
-    const old = await storePhoto(deps, tom, photoInput({ takenAt: null, dayNumber: null }));
+    const old = await storePhoto(
+      deps,
+      tom,
+      photoInput({ takenAt: null, dayNumber: null, stopId: null }),
+    );
     const video = videoInput();
     await storeVideo(deps, tom, { durationSeconds: 5 }, video);
-    const found = await source.photoEvidence(TRIP_ID, [gps.id, old.id, video.id, newPhotoId()]);
+    const found = await source.photoEvidence(TRIP_ID);
     expect(found.sort((a, b) => a.id.localeCompare(b.id))).toEqual(
       [
-        { id: gps.id, takenAt: "2027-03-11T09:15", dayNumber: 2, placedBy: "gps" },
-        { id: old.id, takenAt: null, dayNumber: null, placedBy: null },
+        { id: gps.id, stopId: STOP_ID, takenAt: "2027-03-11T09:15", dayNumber: 2, placedBy: "gps" },
+        { id: old.id, stopId: null, takenAt: null, dayNumber: null, placedBy: null },
       ].sort((a, b) => a.id.localeCompare(b.id)),
     );
-    expect(await source.photoEvidence("00000000-0000-4000-8000-0000000000ff", [gps.id])).toEqual(
-      [],
-    );
-    expect(await source.photoEvidence(TRIP_ID, [])).toEqual([]);
+    expect(await source.photoEvidence("00000000-0000-4000-8000-0000000000ff")).toEqual([]);
   });
 });
 

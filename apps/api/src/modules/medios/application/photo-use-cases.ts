@@ -310,7 +310,13 @@ export async function updatePhoto(
   const { role, photo } = await loadPhoto(deps, profileId, tripId, photoId);
   checkCanChange(role, profileId, photo);
   await checkPlacementInTrip(deps, tripId, placement);
-  const updated = await deps.repo.updatePlacement(photo.id, placement);
+  // Moverla de parada a mano: ya no está donde la colocó el GPS o la hora (las pruebas de «Plan
+  // probado» la cuentan como «a mano»). Cambiar solo el día no la mueve de parada.
+  const updated = await deps.repo.updatePlacement(
+    photo.id,
+    placement,
+    placement.stopId === photo.stopId ? undefined : "manual",
+  );
   if (!updated) throw notFound();
   return viewOf(deps, updated, profileId);
 }

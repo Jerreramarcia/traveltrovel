@@ -512,17 +512,21 @@ describe("insignia «Plan probado»", () => {
     if (!first || !second || !third) throw new Error("faltan paradas");
     const photo = (n: number) => `00000000-0000-7000-8d05-d0000000ee0${String(n)}`;
     // Día 1 del viaje (el 10 de marzo) y día 3 (el 12), que es el día 2 del plan.
+    // Cada foto está colocada en el viaje en la parada de la que sale la del plan.
     media.addTrip(photo(1), "photo", true, {
+      stopId: first.sourceStopId,
       takenAt: "2027-03-10T09:30",
       dayNumber: 1,
       placedBy: "gps",
     });
     media.addTrip(photo(2), "photo", true, {
+      stopId: second.sourceStopId,
       takenAt: "2027-03-10T10:10",
       dayNumber: 1,
       placedBy: "manual",
     });
     media.addTrip(photo(3), "photo", true, {
+      stopId: third.sourceStopId,
       takenAt: "2027-03-12T09:00",
       dayNumber: 3,
       placedBy: "gps",
@@ -549,6 +553,48 @@ describe("insignia «Plan probado»", () => {
     ]);
     expect(view.badge.evidence?.summary).toEqual({ stopsWithEvidence: 2, totalStops: 3 });
     expect(view.badge.evidence?.days.map((d) => d.dayNumber)).toEqual([1, 2]);
+  });
+
+  it("una foto con GPS copiada en varias paradas solo prueba la suya; cuentan las del viaje aunque no se copien", async () => {
+    const { deps, media } = setupReview();
+    const created = await createDraft(deps, ANA, TRIP);
+    const [first, second] = created.itinerary[0]?.stops ?? [];
+    const third = created.itinerary[1]?.stops[0];
+    if (!first || !second || !third) throw new Error("faltan paradas");
+    const gps = "00000000-0000-7000-8d05-d0000000ef01";
+    const unused = "00000000-0000-7000-8d05-d0000000ef02";
+    media.addTrip(gps, "photo", true, {
+      stopId: first.sourceStopId,
+      takenAt: "2027-03-10T09:30",
+      dayNumber: 1,
+      placedBy: "gps",
+    });
+    // Colocada en la tercera parada del viaje y no elegida para el plan: también cuenta.
+    media.addTrip(unused, "photo", true, {
+      stopId: third.sourceStopId,
+      takenAt: "2027-03-12T11:00",
+      dayNumber: 3,
+      placedBy: "gps",
+    });
+    await saveDraft(deps, ANA, created.planId, {
+      ...(await getDraft(deps, ANA, created.planId)),
+      selection: [first, second, third].map((stop, i) => ({
+        stopId: stop.id,
+        source: { kind: "trip" as const, mediaId: gps },
+        position: i,
+        people: "none" as const,
+      })),
+    });
+    await resubmit(deps, ANA, created.planId, { badgeRequested: true });
+    const view = await getForReview(deps, REVIEWER, created.planId);
+    expect(
+      view.badge.evidence?.stops.map((s) => [s.stopId, s.tripPhotos, s.datedInTrip, s.placedByGps]),
+    ).toEqual([
+      [first.id, 1, 1, 1],
+      [second.id, 0, 0, 0],
+      [third.id, 1, 1, 1],
+    ]);
+    expect(view.badge.evidence?.summary).toEqual({ stopsWithEvidence: 2, totalStops: 3 });
   });
 
   it("sin pedirla ni tenerla no hay pruebas", async () => {

@@ -316,6 +316,19 @@ describe("updatePhoto", () => {
     expect([code(error), status(error)]).toEqual(["FORBIDDEN", 403]);
   });
 
+  it("moverla de parada a mano la deja «a mano» (placedBy manual); cambiar solo el día, no", async () => {
+    const { deps, tom, repo } = setupMedios();
+    const p = await uploadPhoto(deps, tom, TRIP_ID, photoInput({ placedBy: "gps" }), files());
+    await updatePhoto(deps, tom, TRIP_ID, p.id, { dayNumber: 3, stopId: STOP_ID });
+    expect((await repo.find(p.id))?.placedBy).toBe("gps");
+    await updatePhoto(deps, tom, TRIP_ID, p.id, { dayNumber: 3, stopId: null });
+    expect((await repo.find(p.id))?.placedBy).toBe("manual");
+    // Devolverla a su parada no recupera el GPS: ya no se sabe dónde se hizo.
+    const back = await updatePhoto(deps, tom, TRIP_ID, p.id, { dayNumber: 2, stopId: STOP_ID });
+    expect(back).not.toHaveProperty("placedBy");
+    expect((await repo.find(p.id))?.placedBy).toBe("manual");
+  });
+
   it("una parada de otro viaje o un día fuera del viaje: 400", async () => {
     const { deps, tom } = setupMedios();
     const p = await uploadPhoto(deps, tom, TRIP_ID, photoInput(), files());
