@@ -602,6 +602,41 @@ describe("photos", () => {
     });
   });
 
+  it("a blurred copy of an album photo keeps its origin, so it leaves with that photo", async () => {
+    const { deps, repo } = setupComunidad();
+    await uploadReviewPhoto(deps, ANA, PLAN, { ...upload(UPLOAD), blurredFrom: PHOTO });
+    expect(await repo.findMedia(UPLOAD)).toMatchObject({ reviewId: null, sourceMediaId: PHOTO });
+    const review = await createReview(
+      deps,
+      ANA,
+      PLAN,
+      input({ media: [{ kind: "upload", mediaId: UPLOAD }] }),
+    );
+    expect(await repo.findMedia(UPLOAD)).toMatchObject({
+      reviewId: review.id,
+      sourceMediaId: PHOTO,
+    });
+    expect(await repo.removeMediaBySource([PHOTO])).toEqual([{ id: UPLOAD, reviewId: review.id }]);
+  });
+
+  it("a blurred copy of a photo that is not of my trip with the plan is refused", async () => {
+    const { deps, repo, media, eligibility } = setupComunidad();
+    const OTHER = "40000000-0000-4000-8000-000000000009";
+    // Tom ve esa foto en su viaje, pero Ana no.
+    media.addTripPhoto(TOM, TRIP, OTHER);
+    await expect(
+      uploadReviewPhoto(deps, ANA, PLAN, { ...upload(UPLOAD), blurredFrom: OTHER }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+    expect(await repo.findMedia(UPLOAD)).toBeNull();
+    // Una foto de otro viaje suyo con el plan sí se sube, pero no entra en la reseña de este viaje.
+    eligibility.set(ANA, PLAN, [tokyoTrip(), tokyoTrip({ tripId: TRIP_2 })]);
+    media.addTripPhoto(ANA, TRIP_2, OTHER);
+    await uploadReviewPhoto(deps, ANA, PLAN, { ...upload(UPLOAD), blurredFrom: OTHER });
+    await expect(
+      createReview(deps, ANA, PLAN, input({ media: [{ kind: "upload", mediaId: UPLOAD }] })),
+    ).rejects.toMatchObject({ code: "REVIEW_MEDIA_MISSING", status: 409 });
+  });
+
   it("a review photo is served while the review is visible", async () => {
     const { deps, repo } = setupComunidad();
     const created = await createReview(

@@ -8842,7 +8842,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description REVIEW_NOT_ALLOWED */
+                /** @description REVIEW_NOT_ALLOWED, o FORBIDDEN si `blurredFrom` no es de tu viaje con el plan */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -11572,6 +11572,8 @@ export interface components {
             height: number;
             /** @enum {string} */
             people: "none" | "blurred" | "permission";
+            /** Format: uuid */
+            blurredFrom?: string;
             /** Format: binary */
             image: string;
             /** Format: binary */

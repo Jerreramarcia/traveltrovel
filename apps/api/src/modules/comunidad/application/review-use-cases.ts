@@ -9,7 +9,7 @@ import type {
 } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { EventBus } from "../../../platform/events.js";
-import { canReview } from "../domain/eligibility.js";
+import { canReview, type EligibleTrip } from "../domain/eligibility.js";
 import {
   PENDING_UPLOAD_TTL_MS,
   decodeCursor,
@@ -133,7 +133,8 @@ type PreparedMedia = {
 /**
  * Comprueba y copia a la reseña las fotos que pide quien la escribe. Las subidas tienen que ser
  * suyas, sin adjuntar y de menos de 24 h; las del viaje, del viaje de la reseña y visibles para
- * ella. Si falta alguna, borra lo copiado y responde 409 `REVIEW_MEDIA_MISSING` con sus ids.
+ * ella, y lo mismo la foto de la que sale una subida difuminada (`sourceMediaId`). Si falta alguna,
+ * borra lo copiado y responde 409 `REVIEW_MEDIA_MISSING` con sus ids.
  */
 async function prepareMedia(
   deps: ReviewUseCaseDeps,
@@ -159,7 +160,9 @@ async function prepareMedia(
       row !== null &&
       row.reviewId === null &&
       row.uploaderProfileId === profileId &&
-      row.createdAt.getTime() >= cutoff;
+      row.createdAt.getTime() >= cutoff &&
+      (row.sourceMediaId === null ||
+        (await deps.media.hasTripPhoto(profileId, review.tripId, row.sourceMediaId)));
     if (usable) pending.set(item.mediaId, row);
     else missing.push(item.mediaId);
   }
@@ -510,6 +513,9 @@ const hiddenOf = async (deps: ReviewUseCaseDeps, profileId: string) =>
  * Sube una foto para una reseña (la difuminada o una de la galería), sin metadatos. Queda pendiente
  * 24 h, solo para quien la subió. Puede subir quien puede reseñar el plan y quien edita su reseña
  * visible. Repetir el id devuelve la misma; un id de otra persona o ya adjuntado, 409.
+ * La difuminada de una foto del álbum lleva `blurredFrom`: tiene que ser una foto que vea en un
+ * viaje con el que puede reseñar el plan (o en el de su reseña, si la edita); si no, 403. Se guarda
+ * como su origen (`sourceMediaId`), así se quita con ella si su dueña borra la cuenta (Ruling 12).
  */
 export async function uploadReviewPhoto(
   deps: ReviewUseCaseDeps,
@@ -520,15 +526,36 @@ export async function uploadReviewPhoto(
     width: number;
     height: number;
     people: ReviewPeople;
+    blurredFrom?: string | undefined;
     files: () => Promise<ReviewPhotoFiles>;
   },
 ): Promise<{ mediaId: string }> {
   const facts = await publicPlan(deps, planId);
   const mine = await deps.repo.findByAuthor(planId, profileId);
+  let trips: EligibleTrip[] = [];
   if (mine?.status !== "visible") {
-    const trips = mine ? [] : await deps.eligibility.tripsFor(profileId, planId);
+    trips = mine ? [] : await deps.eligibility.tripsFor(profileId, planId);
     const isAuthor = facts.authorProfileId === profileId;
     if (mine || !canReview(trips, deps.now().getTime(), isAuthor).allowed) throw notAllowed();
+  }
+  const from = input.blurredFrom ?? null;
+  if (from !== null) {
+    // Los viajes con los que puede reseñar: el de su reseña al editarla; si no, los que valen.
+    const now = deps.now().getTime();
+    const tripIds =
+      mine?.status === "visible"
+        ? [mine.tripId]
+        : trips.filter((t) => canReview([t], now, false).allowed).map((t) => t.tripId);
+    let found = false;
+    for (const tripId of tripIds) {
+      if (await deps.media.hasTripPhoto(profileId, tripId, from)) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      throw new DomainError("FORBIDDEN", "Esa foto no es de tu viaje con este plan", 403);
+    }
   }
   const replay = async () => {
     const existing = await deps.repo.findMedia(input.id);
@@ -553,7 +580,7 @@ export async function uploadReviewPhoto(
         width: input.width,
         height: input.height,
         position: 0,
-        sourceMediaId: null,
+        sourceMediaId: from,
         createdAt: deps.now(),
       },
     ]);

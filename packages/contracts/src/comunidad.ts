@@ -163,6 +163,8 @@ export const ReviewPhotoUploadSchema = z
     width: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
     height: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
     people: z.enum(REVIEW_PEOPLE),
+    // La foto del álbum del viaje de la que sale la difuminada: se quita con ella.
+    blurredFrom: z.uuid().optional(),
     image: photoFile,
     thumb: photoFile,
   })
@@ -224,7 +226,10 @@ export const uploadReviewPhotoRoute = createRoute({
     },
     400: invalid,
     401: unauthenticated,
-    403: { content: errorContent, description: "REVIEW_NOT_ALLOWED" },
+    403: {
+      content: errorContent,
+      description: "REVIEW_NOT_ALLOWED, o FORBIDDEN si `blurredFrom` no es de tu viaje con el plan",
+    },
     404: notFound,
     409: { content: errorContent, description: "ID_CONFLICT" },
     413: { content: errorContent, description: "FILE_TOO_LARGE" },

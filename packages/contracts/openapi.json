@@ -7954,6 +7954,10 @@
               "permission"
             ]
           },
+          "blurredFrom": {
+            "type": "string",
+            "format": "uuid"
+          },
           "image": {
             "type": "string",
             "format": "binary"
@@ -18318,7 +18322,7 @@
             }
           },
           "403": {
-            "description": "REVIEW_NOT_ALLOWED",
+            "description": "REVIEW_NOT_ALLOWED, o FORBIDDEN si `blurredFrom` no es de tu viaje con el plan",
             "content": {
               "application/json": {
                 "schema": {

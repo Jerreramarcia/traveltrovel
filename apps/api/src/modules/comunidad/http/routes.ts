@@ -157,6 +157,7 @@ export function registerComunidadRoutes(app: OpenAPIHono, deps: ComunidadRoutesD
         width: form.width,
         height: form.height,
         people: form.people,
+        blurredFrom: form.blurredFrom,
         files: async () => ({
           image: (await read("image", PHOTO_MAX_BYTES)).bytes,
           thumb: (await read("thumb", THUMB_MAX_BYTES)).bytes,

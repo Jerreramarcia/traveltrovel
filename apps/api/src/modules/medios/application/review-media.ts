@@ -29,6 +29,7 @@ export interface ReviewMediaStore {
     reviewId: string,
     mediaId: string,
   ): Promise<(ReviewPhotoKeys & { width: number; height: number }) | null>;
+  hasTripPhoto(profileId: string, tripId: string, photoId: string): Promise<boolean>;
   attachUpload(
     mediaId: string,
     profileId: string,
@@ -91,6 +92,20 @@ export function createReviewMediaStore(deps: Deps): ReviewMediaStore {
     }
   };
 
+  /** La foto del álbum de ese viaje, si `profileId` la puede ver; si no (o ya no es miembro), null. */
+  const visibleTripPhoto = async (profileId: string, tripId: string, photoId: string) => {
+    let found;
+    try {
+      found = await source.getForPlan(profileId, tripId, [photoId]);
+    } catch (error) {
+      // Ya no es miembro del viaje: la foto no se puede usar, como si faltara.
+      if (error instanceof DomainError && error.status === 404) return null;
+      throw error;
+    }
+    const photo = found.find((m) => m.id === photoId && m.kind === "photo");
+    return photo?.visibleToProfile ? photo : null;
+  };
+
   return {
     async putUpload(profileId, mediaId, { image, thumb }) {
       if (image.byteLength > PHOTO_MAX_BYTES || thumb.byteLength > THUMB_MAX_BYTES) {
@@ -124,21 +139,16 @@ export function createReviewMediaStore(deps: Deps): ReviewMediaStore {
     },
 
     async copyFromTrip(profileId, tripId, photoId, reviewId, mediaId) {
-      let found;
-      try {
-        found = await source.getForPlan(profileId, tripId, [photoId]);
-      } catch (error) {
-        // Ya no es miembro del viaje: la foto no se puede copiar, como si faltara.
-        if (error instanceof DomainError && error.status === 404) return null;
-        throw error;
-      }
-      const photo = found.find((m) => m.id === photoId && m.kind === "photo");
-      if (!photo?.visibleToProfile) return null;
+      const photo = await visibleTripPhoto(profileId, tripId, photoId);
+      if (photo === null) return null;
       const keys = reviewKeys(reviewId, mediaId);
       const from = { mainKey: photo.storageKey, previewKey: photo.thumbOrPosterKey };
       if (!(await copyBoth(from, keys))) return null;
       return { ...keys, width: photo.width, height: photo.height };
     },
+
+    hasTripPhoto: async (profileId, tripId, photoId) =>
+      (await visibleTripPhoto(profileId, tripId, photoId)) !== null,
 
     async attachUpload(mediaId, profileId, reviewId) {
       const from = pendingKeys(profileId, mediaId);

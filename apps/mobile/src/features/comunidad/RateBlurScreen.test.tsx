@@ -75,6 +75,10 @@ describe("RateBlurScreen", () => {
     expect(failure).toBeNull();
     const upload = calls.find((call) => call.key === `POST /v1/planes/${PLAN_ID}/resenas/fotos`);
     expect(String(upload?.body)).toContain("blurred");
+    // Lleva la foto del álbum de la que sale: si su dueña borra la cuenta, la copia se va con ella.
+    expect(String(upload?.body)).toMatch(
+      new RegExp(`name="blurredFrom"\\r?\\n\\r?\\n${tripPhotoId(1)}`),
+    );
     expect(draftPhotos(PLAN_ID)[0]).toMatchObject({
       key: "a",
       stage: "ready",

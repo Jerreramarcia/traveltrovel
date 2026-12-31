@@ -10,7 +10,7 @@ import { uploadFailureKey } from "./uploadFailure";
 /**
  * Difuminar una foto de la reseña que se escribe en Valorar: la herramienta de `medios`. La copia
  * difuminada se sube como foto de la reseña (`people: "blurred"`; la del viaje o la de la galería no
- * cambian) y solo entonces la foto entra. Volver sin guardar la deja fuera. Si hay más fotos que
+ * cambian), con la del álbum de la que sale (`blurredFrom`), y solo entonces la foto entra. Volver sin guardar la deja fuera. Si hay más fotos que
  * difuminar, se sigue con la siguiente. Al editar una reseña, `reviewId` viaja de una foto a otra y
  * de vuelta a Valorar: sin él, Valorar sería la de una reseña nueva y se perdería lo editado.
  */
@@ -79,6 +79,8 @@ export function RateBlurScreen({
       width: blurred.image.width,
       height: blurred.image.height,
       people: "blurred",
+      // La foto del álbum de la que sale: si su dueña borra la cuenta, la copia se va con ella.
+      blurredFrom: source.kind === "trip" ? source.photoId : undefined,
       image: blurred.image.uri,
       thumb: blurred.thumb.uri,
     });

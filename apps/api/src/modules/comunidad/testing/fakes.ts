@@ -98,6 +98,10 @@ export class FakeReviewMediaStore implements ReviewMediaStore {
     return Promise.resolve({ ...keys, ...photo });
   }
 
+  hasTripPhoto(profileId: string, tripId: string, photoId: string): Promise<boolean> {
+    return Promise.resolve(this.tripPhotos.has(`${profileId}#${tripId}#${photoId}`));
+  }
+
   attachUpload(
     mediaId: string,
     profileId: string,

@@ -56,6 +56,11 @@ export interface ReviewMediaStore {
     mediaId: string,
   ): Promise<(ReviewMediaKeys & { width: number; height: number }) | null>;
   /**
+   * Si es una foto del álbum de ese viaje que `profileId` puede ver (la misma regla que
+   * `copyFromTrip`): la difuminada de una foto del álbum tiene que salir de una así.
+   */
+  hasTripPhoto(profileId: string, tripId: string, photoId: string): Promise<boolean>;
+  /**
    * Copia una foto subida por `profileId` a la reseña; `null` si ya no está. Cada llamada copia a
    * claves nuevas: dos guardados a la vez con la misma subida no comparten ficheros.
    */

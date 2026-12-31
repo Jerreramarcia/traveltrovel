@@ -2799,6 +2799,124 @@ describe("the app on one connection per request (max: 1)", () => {
     const after = ReviewListSchema.parse((await ok("GET", reviews)).json());
     expect(after.summary).toMatchObject({ average: 4, count: 2 });
   });
+  it("removes from a review the blurred copy of an album photo when its owner deletes the account, on one connection", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const zoe = await person("zoe");
+    const built = buildPlan({
+      title: "Kioto en 3 días",
+      city: "Kioto",
+      country: "JP",
+      days: 3,
+      authorKind: "profile",
+      authorProfileId: zoe.profileId,
+    });
+    createdPlans.push(built.plan.id);
+    const conn = createDb(databaseUrl);
+    try {
+      const repo = new DrizzlePlanRepository(conn.db);
+      await repo.insert(built.plan, built.versions);
+      await reindexPlan({ plans: repo, search: new PostgresSearchIndex(conn.db) }, built.plan.id);
+    } finally {
+      await conn.close();
+    }
+    const planId = built.plan.id;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date());
+    const end = new Date(Date.parse(`${today}T12:00:00Z`) + 2 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const trip = TripSchema.parse(
+      (
+        await ok("POST", "/v1/viajes", ana.token, { ...TRIP, startDate: today, endDate: end })
+      ).json(),
+    );
+    createdTrips.push(trip.id);
+    const base = `/v1/viajes/${trip.id}`;
+    await join(base, ana.token, tom.token);
+    await ok("POST", `/v1/planes/${planId}/usar`, ana.token, {
+      trip: { tripId: trip.id },
+      startDay: 1,
+    });
+
+    // Tom y Ana suben una foto cada uno al álbum del viaje.
+    const jpeg = new Uint8Array(64).fill(5);
+    jpeg.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+    const files = (fd: FormData) => {
+      fd.append("image", new File([jpeg], "foto.jpg", { type: "image/jpeg" }));
+      fd.append("thumb", new File([jpeg], "mini.jpg", { type: "image/jpeg" }));
+      return fd;
+    };
+    const albumPhoto = async (token: string) => {
+      const fd = new FormData();
+      fd.append("id", crypto.randomUUID());
+      fd.append("width", "2048");
+      fd.append("height", "1536");
+      return PhotoSchema.parse((await ok("POST", `${base}/fotos`, token, files(fd))).json());
+    };
+    const tomPhoto = await albumPhoto(tom.token);
+    const anaPhoto = await albumPhoto(ana.token);
+
+    // Ana difumina la foto de Tom y sube además una de su galería.
+    const upload = async (blurredFrom: string | null) => {
+      const fd = new FormData();
+      const id = crypto.randomUUID();
+      fd.append("id", id);
+      fd.append("width", "800");
+      fd.append("height", "600");
+      fd.append("people", blurredFrom === null ? "none" : "blurred");
+      if (blurredFrom !== null) fd.append("blurredFrom", blurredFrom);
+      const res = await call("POST", `/v1/planes/${planId}/resenas/fotos`, ana.token, files(fd));
+      return { id, res };
+    };
+    // Una foto que no es de su viaje no vale como origen.
+    const stranger = await upload(crypto.randomUUID());
+    expect(stranger.res.status).toBe(403);
+    expect(stranger.res.json()).toMatchObject({ error: { code: "FORBIDDEN" } });
+    const blurred = await upload(tomPhoto.id);
+    expect(blurred.res.status).toBe(201);
+    const gallery = await upload(null);
+    expect(gallery.res.status).toBe(201);
+
+    const created = await call("POST", `/v1/planes/${planId}/resenas`, ana.token, {
+      tripId: trip.id,
+      stars: 5,
+      tags: [],
+      text: "Precioso",
+      media: [
+        { kind: "trip", photoId: anaPhoto.id, people: "none" },
+        { kind: "upload", mediaId: blurred.id },
+        { kind: "upload", mediaId: gallery.id },
+      ],
+    });
+    expect(created.status).toBe(201);
+    const review = ReviewSchema.parse(created.json());
+    const [fromAlbum = "", , fromGallery = ""] = review.media.map((m) => m.id);
+    expect(review.media.map((m) => m.id)).toEqual([fromAlbum, blurred.id, gallery.id]);
+    const reviewKeys = (mediaId: string) =>
+      fileStorage.keys().filter((k) => k.startsWith(`reviews/${review.id}/${mediaId}/`));
+    expect(reviewKeys(blurred.id)).toHaveLength(2);
+
+    // Tom borra su cuenta: la copia difuminada de su foto se va (fila y ficheros); lo demás, no.
+    await ok("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" });
+    const after = ReviewListSchema.parse((await ok("GET", `/v1/planes/${planId}/resenas`)).json());
+    expect(after.reviews.find((r) => r.id === review.id)?.media.map((m) => m.id)).toEqual([
+      fromAlbum,
+      fromGallery,
+    ]);
+    expect(reviewKeys(blurred.id)).toEqual([]);
+    expect(reviewKeys(fromAlbum)).toHaveLength(2);
+    expect(reviewKeys(fromGallery)).toHaveLength(2);
+    const check = createDb(databaseUrl);
+    try {
+      const rows = await check.db.execute(
+        `select id from comunidad.review_media where id = '${blurred.id}'`,
+      );
+      expect(rows.length).toBe(0);
+    } finally {
+      await check.close();
+    }
+  });
+
   it("shows the creator page with the rating after a review and a public list without its removed plan, on one connection", async () => {
     const ana = await person("ana");
     const tom = await person("tom");

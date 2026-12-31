@@ -88,6 +88,8 @@ export type ReviewPhotoInput = {
   width: number;
   height: number;
   people: "none" | "blurred" | "permission";
+  /** La foto del álbum del viaje de la que sale la difuminada (se quita con ella). */
+  blurredFrom?: string | undefined;
   image: string;
   thumb: string;
 };
@@ -99,6 +101,7 @@ export const uploadReviewPhoto = async (planId: string, photo: ReviewPhotoInput)
   form.append("width", String(photo.width));
   form.append("height", String(photo.height));
   form.append("people", photo.people);
+  if (photo.blurredFrom !== undefined) form.append("blurredFrom", photo.blurredFrom);
   form.append(
     "image",
     localFilePart({ uri: photo.image, name: `${photo.id}.jpg`, type: "image/jpeg" }),
