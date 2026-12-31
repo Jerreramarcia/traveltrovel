@@ -1,4 +1,13 @@
-import { colors, Icon, type IconName, iconSize, radius, spacing, typography } from "@app/ui";
+import {
+  CircleIconButton,
+  colors,
+  Icon,
+  type IconName,
+  iconSize,
+  radius,
+  spacing,
+  typography,
+} from "@app/ui";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -28,9 +37,18 @@ export type ReviewMenuItem = {
 /**
  * El «…» de una reseña: un menú junto a su botón, en un `Modal` para no quedar recortado por la
  * tarjeta. Las opciones las pone quien lo usa (la propia: «Editar» y «Borrar»; la ajena:
- * «Denunciar reseña» y «Dejar de ver a <nombre>»).
+ * «Denunciar reseña» y «Dejar de ver a <nombre>»). `circle`: el botón es el círculo blanco de las
+ * portadas (la página del creador), no los tres puntos sueltos.
  */
-export function ReviewMenu({ label, items }: { label: string; items: ReviewMenuItem[] }) {
+export function ReviewMenu({
+  label,
+  items,
+  circle = false,
+}: {
+  label: string;
+  items: ReviewMenuItem[];
+  circle?: boolean;
+}) {
   const { t } = useTranslation();
   const window = useWindowDimensions();
   const [open, setOpen] = useState(false);
@@ -52,22 +70,27 @@ export function ReviewMenu({ label, items }: { label: string; items: ReviewMenuI
   const close = () => {
     setOpen(false);
   };
+  const show = () => {
+    measure();
+    setOpen(true);
+  };
 
   return (
     <View ref={button} collapsable={false}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ expanded: open }}
-        hitSlop={{ left: SLOP, right: SLOP }}
-        onPress={() => {
-          measure();
-          setOpen(true);
-        }}
-        style={styles.button}
-      >
-        <Icon name="more" size={iconSize.row} color={colors.textSecondary} strokeWidth={2.4} />
-      </Pressable>
+      {circle ? (
+        <CircleIconButton icon="more" variant="onDark" accessibilityLabel={label} onPress={show} />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityState={{ expanded: open }}
+          hitSlop={{ left: SLOP, right: SLOP }}
+          onPress={show}
+          style={styles.button}
+        >
+          <Icon name="more" size={iconSize.row} color={colors.textSecondary} strokeWidth={2.4} />
+        </Pressable>
+      )}
       <Modal
         visible={open}
         transparent

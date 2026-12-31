@@ -322,6 +322,26 @@ describe("PlanScreen", () => {
     await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     expect(await screen.findByText("TravelTrovel")).toBeTruthy();
     expect(screen.getByText("Plan de partida")).toBeTruthy();
+    // Los planes de la app no llevan a ningún perfil.
+    expect(screen.queryByRole("button", { name: /Ver el perfil de/ })).toBeNull();
+  });
+
+  it.each([
+    ["with @user, to /perfil/<user>", "rui.viaja", "/perfil/rui.viaja"],
+    ["without it, to /creadores/<id>", null, "/creadores/a3000000-0000-4000-8000-000000000009"],
+  ])("the author opens their page: %s", async (_case, username, href) => {
+    serve(
+      planDetailFixture({
+        author: {
+          kind: "profile",
+          name: "Rui P.",
+          profileLink: { username, profileId: "a3000000-0000-4000-8000-000000000009" },
+        },
+      }),
+    );
+    await renderApp(<Screen planId={planId(1)} />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Ver el perfil de Rui P." }));
+    expect(mockRouter.push).toHaveBeenCalledWith(href);
   });
 
   it("says it needs a connection when offline and not loaded", async () => {

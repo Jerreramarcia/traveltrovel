@@ -12,6 +12,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,46 +22,101 @@ import {
 } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
 import { RadioRow } from "../../ui";
+import { useProfile, useSaveProfile } from "../perfil";
+import { StateScreen } from "../sistema";
 import { useTrips } from "../viajes";
-import type { ListVisibility } from "./api";
-import { useCreateList } from "./hooks";
+import type { ListVisibility, SavedList } from "./api";
+import { useCreateList, useList, useUpdateList } from "./hooks";
 
 const NAME_MAX = 60;
 
 /**
- * «Nueva lista» (boceto NuevaLista): nombre y quién la ve, «Solo yo» o «Con mi grupo de viaje»
- * (se elige el viaje; su grupo puede añadir y quitar planes y lugares). «Pública en mi perfil» y
- * la portada a elegir del boceto no se pintan: son de otra fase y la portada sale del primer
- * elemento.
+ * «Nueva lista» (boceto NuevaLista) y, con `listId`, «Editar lista»: nombre y quién la ve, «Solo
+ * yo», «Con mi grupo de viaje» (se elige el viaje; su grupo puede añadir y quitar planes y lugares)
+ * o «Pública en mi perfil». Una lista de grupo no pasa a pública (la API lo rechaza), así que al
+ * editarla no se ofrece. La portada a elegir del boceto no se pinta: sale del primer plan con foto.
  */
-export function NewListScreen() {
+export function NewListScreen({ listId }: { listId?: string } = {}) {
+  if (listId === undefined) return <ListForm initial={null} />;
+  return <EditList listId={listId} />;
+}
+
+function EditList({ listId }: { listId: string }) {
+  const { t } = useTranslation();
+  const goBack = useGoBack("/guardados?pestana=listas");
+  const query = useList(listId);
+  if (query.data !== undefined) return <ListForm initial={query.data} />;
+  if (query.isError) {
+    return (
+      <StateScreen
+        kind="error"
+        message={t("guardados.newListScreen.loadError")}
+        primary={{
+          label: t("state.retry"),
+          onPress: () => {
+            void query.refetch();
+          },
+        }}
+        secondary={{ label: t("guardados.newListScreen.back"), onPress: goBack }}
+      />
+    );
+  }
+  return <StateScreen kind="loading" />;
+}
+
+function ListForm({ initial }: { initial: SavedList | null }) {
   const { t } = useTranslation();
   const router = useRouter();
   const goBack = useGoBack("/guardados?pestana=listas");
   const create = useCreateList();
+  const update = useUpdateList(initial?.id ?? "");
+  const save = initial === null ? create : update;
+  const profile = useProfile();
+  const saveProfile = useSaveProfile();
   const trips = useTrips();
-  const [name, setName] = useState("");
-  const [visibility, setVisibility] = useState<ListVisibility>("private");
-  const [tripId, setTripId] = useState<string | null>(null);
-  const [failed, setFailed] = useState<"error" | "trip" | null>(null);
+  const [name, setName] = useState(initial?.name ?? "");
+  const [visibility, setVisibility] = useState<ListVisibility>(initial?.visibility ?? "private");
+  const [tripId, setTripId] = useState<string | null>(initial?.tripId ?? null);
+  const [failed, setFailed] = useState<"error" | "trip" | "profile" | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [turningOn, setTurningOn] = useState(false);
   const clean = name.trim();
-  const ready = clean !== "" && (visibility === "private" || tripId !== null);
+  const ready = clean !== "" && (visibility !== "trip" || tripId !== null);
   const openTrips = (trips.data ?? []).filter((trip) => !trip.archived);
+  // Una lista de grupo sigue siéndolo o pasa a «Solo yo»: a pública, no.
+  const canBePublic = initial?.visibility !== "trip";
+  const publicProfile = profile.data?.preferences.privacy.publicProfile === true;
 
-  const submit = () => {
-    if (!ready || create.isPending) return;
-    setFailed(null);
-    create.mutate(
+  const send = () => {
+    save.mutate(
       { name: clean, visibility, tripId: visibility === "trip" ? tripId : null },
       {
         onSuccess: () => {
-          router.dismissTo("/guardados?pestana=listas");
+          if (initial === null) router.dismissTo("/guardados?pestana=listas");
+          else goBack();
         },
         onError: (error) => {
-          setFailed(error.status === 404 ? "trip" : "error");
+          // El perfil se apagó en otro sitio entre medias: se vuelve a preguntar.
+          if (error.status === 409 && error.code === "PROFILE_NOT_PUBLIC") setAsking(true);
+          else setFailed(error.status === 404 && visibility === "trip" ? "trip" : "error");
         },
       },
     );
+  };
+  const submit = () => {
+    if (!ready || save.isPending || turningOn) return;
+    setFailed(null);
+    if (visibility === "public" && !publicProfile) setAsking(true);
+    else send();
+  };
+  /** «Sí»: primero enciende «Perfil público» y, si va bien, guarda la lista. */
+  const turnOnAndSend = async () => {
+    setAsking(false);
+    setTurningOn(true);
+    const result = await saveProfile({ preferences: { privacy: { publicProfile: true } } });
+    setTurningOn(false);
+    if (result.ok) send();
+    else setFailed("profile");
   };
 
   return (
@@ -75,7 +131,11 @@ export function NewListScreen() {
           <NativeText style={styles.crumbText}>{t("guardados.newListScreen.crumb")}</NativeText>
         </View>
         <NativeText accessibilityRole="header" style={styles.title}>
-          {t("guardados.newListScreen.title")}
+          {t(
+            initial === null
+              ? "guardados.newListScreen.title"
+              : "guardados.newListScreen.editTitle",
+          )}
         </NativeText>
         <TextField
           label={t("guardados.newListScreen.name")}
@@ -104,6 +164,17 @@ export function NewListScreen() {
               setVisibility("trip");
             }}
           />
+          {canBePublic ? (
+            <Option
+              label={t("guardados.newListScreen.public.label")}
+              hint={t("guardados.newListScreen.public.hint")}
+              checked={visibility === "public"}
+              onPress={() => {
+                setVisibility("public");
+                setTripId(null);
+              }}
+            />
+          ) : null}
         </View>
         {visibility === "trip" ? (
           <View style={styles.trips}>
@@ -133,7 +204,11 @@ export function NewListScreen() {
             {t(
               failed === "trip"
                 ? "guardados.newListScreen.tripNotFound"
-                : "guardados.newListScreen.error",
+                : failed === "profile"
+                  ? "guardados.newListScreen.profileError"
+                  : initial === null
+                    ? "guardados.newListScreen.error"
+                    : "guardados.newListScreen.saveError",
             )}
           </NativeText>
         )}
@@ -141,12 +216,58 @@ export function NewListScreen() {
       <View style={styles.footer}>
         <Button
           variant="accent"
-          label={t("guardados.newListScreen.create")}
-          loading={create.isPending}
+          label={t(
+            initial === null ? "guardados.newListScreen.create" : "guardados.newListScreen.save",
+          )}
+          loading={save.isPending || turningOn}
           onPress={submit}
         />
       </View>
+      <PublicProfileDialog
+        visible={asking}
+        onYes={() => void turnOnAndSend()}
+        onNo={() => {
+          setAsking(false);
+          setVisibility("private");
+        }}
+      />
     </View>
+  );
+}
+
+/**
+ * «Tu perfil pasará a ser público»: una lista pública necesita un perfil donde verse. «Sí» lo
+ * enciende y guarda la lista; «No» (también el «atrás» de Android) la deja en «Solo yo».
+ */
+function PublicProfileDialog({
+  visible,
+  onYes,
+  onNo,
+}: {
+  visible: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onNo}>
+      <View style={styles.overlay}>
+        <View accessibilityRole="alert" accessibilityViewIsModal style={styles.dialog}>
+          <NativeText accessibilityRole="header" style={styles.dialogTitle}>
+            {t("guardados.newListScreen.publicDialog.title")}
+          </NativeText>
+          <NativeText style={styles.dialogBody}>
+            {t("guardados.newListScreen.publicDialog.body")}
+          </NativeText>
+          <Button label={t("guardados.newListScreen.publicDialog.yes")} onPress={onYes} />
+          <Button
+            variant="secondary"
+            label={t("guardados.newListScreen.publicDialog.no")}
+            onPress={onNo}
+          />
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -227,6 +348,23 @@ const styles = StyleSheet.create({
   tripList: { gap: spacing.sm },
   note: { ...typography.caption, color: colors.textSecondary },
   error: { ...typography.caption, color: colors.danger, marginTop: spacing.md },
+  overlay: {
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: spacing.xl + spacing.xs,
+    backgroundColor: colors.overlay,
+  },
+  // Como el diálogo de descartar de @app/ui (boceto Descartar), con «Sí» y «No».
+  dialog: {
+    gap: spacing.xs,
+    borderRadius: radius.lg,
+    backgroundColor: colors.white,
+    paddingHorizontal: spacing.lg3,
+    paddingTop: spacing.lg4,
+    paddingBottom: spacing.md,
+  },
+  dialogTitle: { ...typography.dialogTitle, color: colors.text, marginBottom: spacing.xs },
+  dialogBody: { ...typography.bodyText, color: colors.textBody, marginBottom: spacing.md2 },
   footer: {
     backgroundColor: colors.white,
     borderTopColor: colors.border,

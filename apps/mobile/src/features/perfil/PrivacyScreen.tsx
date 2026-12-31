@@ -14,7 +14,7 @@ type Key = "publicProfile" | "findableByEmail" | "stripPhotoLocation";
 
 /**
  * Privacidad. «Mostrar mis viajes personales» y la nota de reservas y documentos del boceto
- * llegan con esas piezas (otras fases).
+ * llegan con esas piezas (otras fases). «Creadores ocultos» (fase 6b) abre a quién he dejado de ver.
  */
 export function PrivacyScreen() {
   const { t } = useTranslation();
@@ -30,6 +30,14 @@ export function PrivacyScreen() {
       {(profile) => (
         <SubScreen {...frame}>
           <Toggles initial={profile.preferences.privacy} />
+          <Button
+            label={t("privacyScreen.hiddenCreators")}
+            variant="secondary"
+            icon="users"
+            onPress={() => {
+              router.push("/ajustes/creadores-ocultos");
+            }}
+          />
           <Button
             label={t("privacyScreen.download")}
             variant="secondary"

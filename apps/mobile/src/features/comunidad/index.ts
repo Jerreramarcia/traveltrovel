@@ -1,6 +1,8 @@
 // Comunidad (fase 6b): reseñas, «Plan probado», el perfil del creador, creadores ocultos, denuncias,
 // avisos de cambio, la bandeja de moderación y las listas públicas.
 export { ComunidadCacheReset } from "./ComunidadCacheReset";
+export { CreatorScreen } from "./CreatorScreen";
+export { HiddenCreatorsScreen } from "./HiddenCreatorsScreen";
 export {
   COMUNIDAD_ROOT,
   creatorKey,

@@ -70,6 +70,29 @@ describe("ListScreen", () => {
     expect(screen.getByText("Esta lista está vacía.")).toBeTruthy();
   });
 
+  it("says when it is public, and its link opens how others see it", async () => {
+    serve({}, listFixture(1, [], { visibility: "public" }));
+    await renderApp(<ListScreen listId={listId(1)} />, { signedIn: true });
+    expect(await screen.findByText("Pública")).toBeTruthy();
+    expect(screen.queryByText("Solo yo")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Ver cómo la ven" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/listas/${listId(1)}`);
+  });
+
+  it("its creator edits its name and who sees it", async () => {
+    serve();
+    await renderApp(<ListScreen listId={listId(1)} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Editar" }));
+    expect(mockRouter.push).toHaveBeenCalledWith(`/guardados/listas/${listId(1)}/editar`);
+  });
+
+  it("someone who did not create it cannot edit it", async () => {
+    serve({}, listFixture(1, [], { visibility: "trip", tripId: TRIP_ID, mine: false }));
+    await renderApp(<ListScreen listId={listId(1)} />, { signedIn: true });
+    expect(await screen.findByText("Lista de grupo")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+  });
+
   it("opens a plan or the plan of a place", async () => {
     serve();
     await renderApp(<ListScreen listId={listId(1)} />, { signedIn: true });

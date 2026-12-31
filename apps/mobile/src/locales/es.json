@@ -315,7 +315,8 @@
     "stripPhotoLocationHint": "Se sigue usando para verificar tu viaje",
     "download": "Descargar mis datos",
     "delete": "Eliminar mi cuenta",
-    "deleteHint": "Al eliminar tu cuenta se borran tus datos personales. Los planes publicados dejan de mostrarse."
+    "deleteHint": "Al eliminar tu cuenta se borran tus datos personales. Los planes publicados dejan de mostrarse.",
+    "hiddenCreators": "Creadores ocultos"
   },
   "legalIndex": {
     "title": "Términos y privacidad",
@@ -2437,7 +2438,8 @@
       "items_one": "{{count}} elemento",
       "items_other": "{{count}} elementos",
       "empty": "Vacía",
-      "group": "{{detail}} · De grupo"
+      "group": "{{detail}} · De grupo",
+      "public": "{{detail}} · Pública"
     },
     "newList": "Nueva lista",
     "empty": {
@@ -2491,7 +2493,22 @@
       "tripsError": "No hemos podido cargar tus viajes.",
       "create": "Crear lista",
       "error": "No hemos podido crear la lista. Inténtalo de nuevo.",
-      "tripNotFound": "No puedes compartir una lista con ese viaje."
+      "tripNotFound": "No puedes compartir una lista con ese viaje.",
+      "public": {
+        "label": "Pública en mi perfil",
+        "hint": "Cualquiera puede verla"
+      },
+      "editTitle": "Editar lista",
+      "save": "Guardar cambios",
+      "saveError": "No hemos podido guardar la lista. Inténtalo de nuevo.",
+      "loadError": "No hemos podido cargar la lista.",
+      "profileError": "No hemos podido hacer público tu perfil. Inténtalo de nuevo.",
+      "publicDialog": {
+        "title": "Tu perfil pasará a ser público",
+        "body": "Para que se vea la lista, tu perfil enseñará tu @usuario, tu ciudad, tu bio y tus listas públicas.",
+        "yes": "Sí",
+        "no": "No"
+      }
     },
     "list": {
       "back": "Volver",
@@ -2515,9 +2532,24 @@
       "notFoundBody": "Puede que se haya eliminado o que ya no la veas.",
       "toGuardados": "Volver a Guardados",
       "loadError": "No hemos podido cargar la lista.",
-      "addOne": "Añadir {{name}}"
+      "addOne": "Añadir {{name}}",
+      "public": "Pública",
+      "edit": "Editar",
+      "seePublic": "Ver cómo la ven"
     },
-    "unsaveShort": "Quitar de guardados"
+    "unsaveShort": "Quitar de guardados",
+    "publicList": {
+      "back": "Volver",
+      "by": "De {{name}}",
+      "owner": "Ver el perfil de {{name}}",
+      "edit": "Editar",
+      "empty": "Esta lista está vacía.",
+      "fromPlan": "De {{title}}",
+      "notFoundTitle": "Esta lista ya no está",
+      "notFoundBody": "Puede que su dueña la haya hecho privada o la haya borrado.",
+      "toDiscover": "Ir a Descubrir",
+      "loadError": "No hemos podido cargar la lista."
+    }
   },
   "descartar": {
     "keep": "Seguir editando",
@@ -2689,6 +2721,51 @@
         "generic": "No se ha podido publicar la reseña. Vuelve a intentarlo.",
         "gone": "Esta reseña ya no se puede editar."
       }
+    },
+    "creator": {
+      "back": "Volver",
+      "menu": "Más opciones",
+      "hide": "Dejar de ver sus planes",
+      "unhide": "Volver a ver sus planes",
+      "hiddenNote": "No ves sus planes en Descubrir ni en Buscar.",
+      "hiddenToast": "Ya no verás planes ni reseñas de {{name}}",
+      "shownToast": "Vuelves a ver los planes de {{name}}",
+      "error": "No se ha podido. Vuelve a intentarlo.",
+      "handle": "@{{username}}",
+      "handleCity": "@{{username}} · {{city}}",
+      "plans_one": "plan",
+      "plans_other": "planes",
+      "travelers_one": "viajero",
+      "travelers_other": "viajeros",
+      "rating": "valoración",
+      "verifiedTitle": "Plan probado.",
+      "verified_one": "Ubicaciones verificadas con las fotos de su viaje.",
+      "verified_other": "Ubicaciones verificadas con las fotos de sus {{count}} viajes.",
+      "places": "Dónde ha estado",
+      "countries_one": "{{count}} país",
+      "countries_other": "{{count}} países",
+      "cities_one": "{{count}} ciudad",
+      "cities_other": "{{count}} ciudades",
+      "plansOf": "Planes de {{name}}",
+      "noPlans": "Aún no tiene planes publicados.",
+      "listsOf": "Listas de {{name}}",
+      "listItems_one": "{{count}} elemento",
+      "listItems_other": "{{count}} elementos",
+      "listEmpty": "Vacía",
+      "notFoundTitle": "Este perfil no está disponible",
+      "notFoundBody": "Puede que ya no tenga planes publicados o que haya cerrado su perfil.",
+      "toDiscover": "Ir a Descubrir"
+    },
+    "hiddenCreators": {
+      "title": "Creadores ocultos",
+      "label": "Privacidad y datos",
+      "hint": "No ves sus planes en Descubrir ni en Buscar, ni sus reseñas. No saben que los has ocultado.",
+      "empty": "No has dejado de ver a nadie.",
+      "show": "Volver a ver",
+      "showLabel": "Volver a ver a {{name}}",
+      "shown": "Vuelves a ver los planes de {{name}}",
+      "error": "No se ha podido. Vuelve a intentarlo.",
+      "loadError": "No hemos podido cargar la lista."
     }
   }
 }

@@ -213,11 +213,11 @@ describe("SavedScreen", () => {
     expect(await screen.findByText("2 planes guardados")).toBeTruthy();
   });
 
-  it("without «Pública en mi perfil» anywhere", async () => {
-    serve();
+  it("a public list says «Pública», not «Solo yo»", async () => {
+    serve({ lists: [listSummaryFixture(1, { visibility: "public", itemCount: 2 })] });
     await renderApp(<SavedScreen initialTab="listas" />, { signedIn: true });
     await screen.findByText("Lista 1");
-    expect(screen.queryByText(/Pública/)).toBeNull();
+    expect(screen.getByText("2 elementos · Pública")).toBeTruthy();
   });
 
   it("when loading fails it says so and retries", async () => {

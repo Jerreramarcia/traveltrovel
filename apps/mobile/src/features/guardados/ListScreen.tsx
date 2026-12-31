@@ -7,11 +7,12 @@ import {
   spacing,
   typography,
 } from "@app/ui";
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import { useGoBack } from "../../navigation/useGoBack";
+import { TextAction } from "../../ui";
 import { StateScreen } from "../sistema";
 import { ApiFailure } from "../viajes";
 import type { SavedList, SavedPlace } from "./api";
@@ -28,7 +29,8 @@ import { ItemRow, placeDetail } from "./SavedParts";
 /**
  * Una lista (sin boceto propio: las piezas son las de Guardados): su nombre, quién la ve, los planes
  * y lugares que lleva (se abren y se quitan), «Añadir» de lo que ya está guardado y «Eliminar
- * lista». La API deja eliminarla solo a quien la creó: si no es esa persona, lo dice (403).
+ * lista». La API deja eliminarla solo a quien la creó: si no es esa persona, lo dice (403). Quien
+ * la creó la edita («Editar»: nombre y quién la ve) y, si es pública, ve cómo la ven los demás.
  */
 export function ListScreen({ listId }: { listId: string }) {
   const { t } = useTranslation();
@@ -101,8 +103,22 @@ function Content({
           onPress={onBack}
         />
         <NativeText style={styles.visibility}>
-          {list.visibility === "trip" ? t("guardados.list.group") : t("guardados.list.private")}
+          {t(
+            list.visibility === "trip"
+              ? "guardados.list.group"
+              : list.visibility === "public"
+                ? "guardados.list.public"
+                : "guardados.list.private",
+          )}
         </NativeText>
+        {list.mine ? (
+          <TextAction
+            label={t("guardados.list.edit")}
+            onPress={() => {
+              router.push(`/guardados/listas/${list.id}/editar` as Href);
+            }}
+          />
+        ) : null}
       </View>
       <NativeText accessibilityRole="header" style={styles.title}>
         {list.name}
@@ -126,9 +142,11 @@ function Content({
                 onPress={() => {
                   router.push(`/planes/${plan.id}`);
                 }}
-                removeLabel={t("guardados.list.remove", { name: plan.title })}
-                onRemove={() => {
-                  remove.mutate(item.id, { onSuccess: succeeded, onError: fail });
+                remove={{
+                  label: t("guardados.list.remove", { name: plan.title }),
+                  onPress: () => {
+                    remove.mutate(item.id, { onSuccess: succeeded, onError: fail });
+                  },
                 }}
               />
             );
@@ -144,9 +162,11 @@ function Content({
               onPress={() => {
                 router.push(`/planes/${place.planId}`);
               }}
-              removeLabel={t("guardados.list.remove", { name: place.name })}
-              onRemove={() => {
-                remove.mutate(item.id, { onSuccess: succeeded, onError: fail });
+              remove={{
+                label: t("guardados.list.remove", { name: place.name }),
+                onPress: () => {
+                  remove.mutate(item.id, { onSuccess: succeeded, onError: fail });
+                },
               }}
             />
           );
@@ -154,6 +174,16 @@ function Content({
       )}
 
       <View style={styles.actions}>
+        {list.visibility === "public" ? (
+          <Button
+            variant="secondary"
+            icon="globe"
+            label={t("guardados.list.seePublic")}
+            onPress={() => {
+              router.push(`/listas/${list.id}` as Href);
+            }}
+          />
+        ) : null}
         <Button
           variant="secondary"
           icon={adding ? undefined : "plus"}

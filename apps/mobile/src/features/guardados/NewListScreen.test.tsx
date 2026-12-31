@@ -3,7 +3,7 @@ import "../../lib/i18n";
 import { installFakeApi, reply } from "../../lib/testing";
 import { resetDisk, setNetwork } from "../../lib/offlineTesting";
 import { NewListScreen } from "./NewListScreen";
-import { listFixture, TRIP_ID, renderApp, tripSummaryFixture } from "./testing";
+import { listFixture, listId, TRIP_ID, renderApp, tripSummaryFixture } from "./testing";
 
 jest.mock("../../lib/api");
 jest.mock("expo-secure-store", () =>
@@ -31,16 +31,23 @@ const trips = [
   tripSummaryFixture("0190a000-0000-7000-8000-000000000002", "Roma", true),
 ];
 
+/** Lo que la pantalla lee de mi perfil: si «Perfil público» está encendido. */
+const myProfile = (publicProfile: boolean) => ({
+  id: "5b0f2a0e-0000-4000-8000-000000000001",
+  preferences: { privacy: { publicProfile } },
+});
+
 function serve(extra: Record<string, () => Response | Promise<Response>> = {}) {
   return installFakeApi({
     "GET /v1/viajes": () => reply(200, { trips }),
+    "GET /v1/perfil/yo": () => reply(200, myProfile(false)),
     "POST /v1/guardados/listas": () => reply(201, listFixture(1)),
     ...extra,
   });
 }
 
 describe("NewListScreen", () => {
-  it("offers «Solo yo» (chosen) and «Con mi grupo de viaje», and not «Pública en mi perfil»", async () => {
+  it("offers «Solo yo» (chosen), «Con mi grupo de viaje» and «Pública en mi perfil»", async () => {
     serve();
     await renderApp(<NewListScreen />, { signedIn: true });
     expect(screen.getByText("Nueva lista")).toBeTruthy();
@@ -50,7 +57,8 @@ describe("NewListScreen", () => {
     expect(screen.getByText("Nadie más la verá")).toBeTruthy();
     expect(screen.getByRole("radio", { name: /Con mi grupo de viaje/ })).toBeTruthy();
     expect(screen.getByText("Podrán añadir planes y lugares")).toBeTruthy();
-    expect(screen.queryByText(/Pública/)).toBeNull();
+    expect(screen.getByRole("radio", { name: /Pública en mi perfil/ })).toBeTruthy();
+    expect(screen.getByText("Cualquiera puede verla")).toBeTruthy();
   });
 
   it("needs a name to create", async () => {
@@ -116,5 +124,105 @@ describe("NewListScreen", () => {
     ).toBeTruthy();
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Nombre").props.value).toBe("Japón");
+  });
+
+  it("a public list with my profile private asks first; «Sí» turns the profile on and then creates it", async () => {
+    const calls = serve({
+      "PATCH /v1/perfil/yo": () => reply(200, myProfile(true)),
+      "POST /v1/guardados/listas": () => reply(201, listFixture(1, [], { visibility: "public" })),
+    });
+    await renderApp(<NewListScreen />, { signedIn: true });
+    await fireEvent.changeText(screen.getByLabelText("Nombre"), "Roma en tres cafés");
+    await fireEvent.press(screen.getByRole("radio", { name: /Pública en mi perfil/ }));
+    await fireEvent.press(screen.getByRole("button", { name: "Crear lista" }));
+    expect(await screen.findByText("Tu perfil pasará a ser público")).toBeTruthy();
+    expect(calls.some((call) => call.key === "POST /v1/guardados/listas")).toBe(false);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Sí" }));
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith("/guardados?pestana=listas");
+    });
+    const keys = calls.map((call) => call.key);
+    const patch = keys.indexOf("PATCH /v1/perfil/yo");
+    expect(patch).toBeGreaterThanOrEqual(0);
+    expect(patch).toBeLessThan(keys.indexOf("POST /v1/guardados/listas"));
+    expect(calls[patch]?.body).toEqual({ preferences: { privacy: { publicProfile: true } } });
+    expect(calls.find((call) => call.key === "POST /v1/guardados/listas")?.body).toEqual({
+      name: "Roma en tres cafés",
+      visibility: "public",
+      tripId: null,
+    });
+  });
+
+  it("«No» leaves it «Solo yo» and creates nothing", async () => {
+    const calls = serve();
+    await renderApp(<NewListScreen />, { signedIn: true });
+    await fireEvent.changeText(screen.getByLabelText("Nombre"), "Roma");
+    await fireEvent.press(screen.getByRole("radio", { name: /Pública en mi perfil/ }));
+    await fireEvent.press(screen.getByRole("button", { name: "Crear lista" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "No" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Tu perfil pasará a ser público")).toBeNull();
+    });
+    expect(screen.getByRole("radio", { name: /Solo yo/ }).props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+    expect(calls.some((call) => call.key === "PATCH /v1/perfil/yo")).toBe(false);
+    expect(calls.some((call) => call.key === "POST /v1/guardados/listas")).toBe(false);
+  });
+
+  it("with my profile already public it creates the public list without asking", async () => {
+    const calls = serve({ "GET /v1/perfil/yo": () => reply(200, myProfile(true)) });
+    await renderApp(<NewListScreen />, { signedIn: true });
+    await fireEvent.changeText(screen.getByLabelText("Nombre"), "Roma");
+    await fireEvent.press(screen.getByRole("radio", { name: /Pública en mi perfil/ }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.key === "GET /v1/perfil/yo")).toBe(true);
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Crear lista" }));
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith("/guardados?pestana=listas");
+    });
+    expect(screen.queryByText("Tu perfil pasará a ser público")).toBeNull();
+    expect(calls.some((call) => call.key === "PATCH /v1/perfil/yo")).toBe(false);
+  });
+});
+
+describe("NewListScreen · editar", () => {
+  const LIST = `/v1/guardados/listas/${listId(1)}`;
+
+  it("fills in the list and saves its name and who sees it", async () => {
+    const calls = serve({
+      [`GET ${LIST}`]: () => reply(200, listFixture(1, [], { name: "Japón" })),
+      "GET /v1/perfil/yo": () => reply(200, myProfile(true)),
+      [`PUT ${LIST}`]: () => reply(200, listFixture(1, [], { visibility: "public" })),
+    });
+    await renderApp(<NewListScreen listId={listId(1)} />, { signedIn: true });
+    expect(await screen.findByText("Editar lista")).toBeTruthy();
+    expect(screen.getByLabelText("Nombre").props.value).toBe("Japón");
+    await fireEvent.changeText(screen.getByLabelText("Nombre"), "Japón 2027");
+    await fireEvent.press(screen.getByRole("radio", { name: /Pública en mi perfil/ }));
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => {
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+    expect(calls.find((call) => call.key === `PUT ${LIST}`)?.body).toEqual({
+      name: "Japón 2027",
+      visibility: "public",
+      tripId: null,
+    });
+  });
+
+  it("a group list cannot become public", async () => {
+    serve({
+      [`GET ${LIST}`]: () =>
+        reply(200, listFixture(1, [], { visibility: "trip", tripId: TRIP_ID })),
+    });
+    await renderApp(<NewListScreen listId={listId(1)} />, { signedIn: true });
+    expect(await screen.findByText("Editar lista")).toBeTruthy();
+    expect(
+      screen.getByRole("radio", { name: /Con mi grupo de viaje/ }).props.accessibilityState,
+    ).toMatchObject({ checked: true });
+    expect(screen.queryByRole("radio", { name: /Pública en mi perfil/ })).toBeNull();
   });
 });

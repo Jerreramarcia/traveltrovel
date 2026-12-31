@@ -74,7 +74,7 @@ export function PlaceRow({
   );
 }
 
-/** «5 elementos», «Vacía», y «De grupo» si la ve un grupo de viaje. */
+/** «5 elementos», «Vacía», y «De grupo» si la ve un grupo de viaje o «Pública» si es pública. */
 export function listDetail(
   list: Pick<SavedListSummary, "itemCount" | "visibility">,
   t: TFunction,
@@ -83,7 +83,9 @@ export function listDetail(
     list.itemCount === 0
       ? t("guardados.listCount.empty")
       : t("guardados.listCount.items", { count: list.itemCount });
-  return list.visibility === "trip" ? t("guardados.listCount.group", { detail: items }) : items;
+  if (list.visibility === "trip") return t("guardados.listCount.group", { detail: items });
+  if (list.visibility === "public") return t("guardados.listCount.public", { detail: items });
+  return items;
 }
 
 /** Fila de una lista (boceto GuardadosListas): su icono, nombre y cuántas cosas lleva. */
@@ -140,27 +142,30 @@ const styles = StyleSheet.create({
   unsave: { width: UNSAVE, height: UNSAVE, alignItems: "center", justifyContent: "center" },
 });
 
-/** Fila de un plan o lugar dentro de una lista: su degradado, título, detalle y «quitar». */
+/**
+ * Fila de un plan o lugar dentro de una lista: su degradado, título, detalle y «quitar». En una
+ * lista pública no hay «quitar», y un lugar cuyo plan ya no se ve no se abre (sin `onPress`).
+ */
 export function ItemRow({
   id,
   title,
   detail,
   onPress,
-  removeLabel,
-  onRemove,
+  remove,
 }: {
   id: string;
   title: string;
   detail: string;
-  onPress: () => void;
-  removeLabel: string;
-  onRemove: () => void;
+  onPress?: () => void;
+  remove?: { label: string; onPress: () => void };
 }) {
   return (
     <View style={styles.row}>
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${title}, ${detail}`}
+        {...(onPress === undefined
+          ? {}
+          : { accessibilityRole: "button" as const, accessibilityLabel: `${title}, ${detail}` })}
+        disabled={onPress === undefined}
         onPress={onPress}
         style={styles.rowMain}
       >
@@ -179,15 +184,17 @@ export function ItemRow({
           </NativeText>
         </View>
       </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={removeLabel}
-        onPress={onRemove}
-        hitSlop={hitSlopTo44(UNSAVE)}
-        style={styles.unsave}
-      >
-        <Icon name="close" size={iconSize.text} color={colors.textSecondary} />
-      </Pressable>
+      {remove === undefined ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={remove.label}
+          onPress={remove.onPress}
+          hitSlop={hitSlopTo44(UNSAVE)}
+          style={styles.unsave}
+        >
+          <Icon name="close" size={iconSize.text} color={colors.textSecondary} />
+        </Pressable>
+      )}
     </View>
   );
 }

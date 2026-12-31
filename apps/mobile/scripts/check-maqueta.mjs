@@ -50,6 +50,9 @@ const SHARED_LITERALS = new Set([
   "REVIEW_MEDIA_MISSING",
   "REVIEW_NOT_ALLOWED",
   "ALREADY_REVIEWED",
+  // Código de error del contrato con el que Nueva lista vuelve a preguntar «Tu perfil pasará a ser
+  // público» (guardados/NewListScreen).
+  "PROFILE_NOT_PUBLIC",
 ]);
 const dir = resolve(process.argv[2] ?? "dist");
 

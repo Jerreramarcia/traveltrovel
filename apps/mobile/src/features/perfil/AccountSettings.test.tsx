@@ -69,6 +69,13 @@ describe("PrivacyScreen", () => {
     expect(screen.getByRole("button", { name: "Eliminar mi cuenta" })).toBeTruthy();
   });
 
+  it("«Creadores ocultos» opens the list of creators I stopped seeing", async () => {
+    installFakeApi({ "GET /v1/perfil/yo": () => reply(200, profileFixture()) });
+    await renderApp(<PrivacyScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Creadores ocultos" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/ajustes/creadores-ocultos");
+  });
+
   it("saves a toggle right away with a deep partial of privacy", async () => {
     const calls = installFakeApi({
       "GET /v1/perfil/yo": () => reply(200, profileFixture()),

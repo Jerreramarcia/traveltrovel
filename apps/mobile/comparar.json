@@ -730,5 +730,11 @@
     "ruta": "/plan-probado",
     "boceto": "PlanProbado.dc.html",
     "sesion": true
+  },
+  {
+    "id": "PerfilPublico",
+    "ruta": "/perfil/lucia.viaja",
+    "boceto": "PerfilPublico.dc.html",
+    "sesion": true
   }
 ]

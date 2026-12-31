@@ -112,6 +112,18 @@ Código:
 - [x] Con la insignia ya concedida y sin pedirla en esta versión, la revisión ofrece «Mantener la insignia» (de partida, sin `badge`) o «Quitar la insignia», con motivo (`badge.grant: false`); la maqueta la conserva o la quita como la API. `review/ReviewPlanScreen.test.tsx`, `maqueta/server.test.ts`.
 - [x] «Qué significa "Plan probado"» (boceto 34), con «avisamos al creador» en el punto 3. `comunidad/VerifiedScreen.test.tsx`.
 
+### Tarea 11 · Perfil del creador, creadores ocultos y listas públicas (app, bocetos 29, 122 y 140)
+
+- [x] Página del creador (boceto 29) en `creadores/[profileId]` y `perfil/[username]`, la misma pantalla: inicial, nombre, `@usuario` y ciudad solo si vienen, bio, «planes», «viajeros» y «valoración» (solo con alguna reseña), «Plan probado. Ubicaciones verificadas con las fotos de sus N viajes.», «Dónde ha estado: N países · M ciudades», «Planes de <nombre>» y sus listas públicas. Sin «Seguir». `comunidad/CreatorScreen.test.tsx`.
+- [x] El menú de la página: «Dejar de ver sus planes» / «Volver a ver sus planes» (PUT y DELETE `/v1/creadores-ocultos/{id}`, vuelven a pedir Descubrir y Buscar); sin cuenta lleva a «Crea tu cuenta»; en mi propia página no sale. `comunidad/CreatorScreen.test.tsx`.
+- [x] Ajustes › Privacidad › «Creadores ocultos» (`ajustes/creadores-ocultos`) con «Volver a ver». `comunidad/HiddenCreatorsScreen.test.tsx`, `perfil/AccountSettings.test.tsx`.
+- [x] El autor de la ficha lleva a `/perfil/<usuario>` o a `/creadores/<id>`; los planes de la app, a ninguna. `planes/PlanScreen.test.tsx`.
+- [x] Las rutas resuelven y `/perfil` sigue siendo la pestaña Perfil con `perfil/[username]` al lado. `navigation/creatorRoutes.test.tsx`.
+- [x] Nueva lista y «Editar lista» (`guardados/listas/[listId]/editar`): «Pública en mi perfil · Cualquiera puede verla»; con el perfil privado, «Tu perfil pasará a ser público»: «Sí» enciende el perfil (`PATCH /v1/perfil/yo`) y después guarda la lista; «No» la deja en «Solo yo». Una lista de grupo no ofrece pasar a pública. `guardados/NewListScreen.test.tsx`.
+- [x] Lista pública (`listas/[listId]`), sin cuenta: nombre, portada, la dueña (lleva a su página) y los planes y lugares; a la dueña le sale «Editar». `guardados/PublicListScreen.test.tsx`.
+- [x] Una lista pública dice «Pública» (no «Solo yo») en su pantalla y en la pestaña Listas. `guardados/ListScreen.test.tsx`, `guardados/SavedScreen.test.tsx`.
+- [x] `comparar PerfilPublico` (nuevo en `comparar.json`) y `comparar nueva-lista` (el id que ya tenía el boceto NuevaLista): «boceto ok, app ok».
+
 ## Pruebas en el móvil
 
 Contra staging, con la API desplegada antes que la app (migración 0028 y el contrato nuevo del borrador).
@@ -166,6 +178,10 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 34. **Tarea 10.** Enlace: `?probado=si`, `?valoracion=4.5` y `?orden=mejor-valorados` abren Buscar y Filtros con ellos.
 35. **Tarea 10 (revisión).** `updateOf` manda `badgeRequested` siempre que se sepa, también `false`: un guardado hecho mientras vuela el que la quita no la trae de vuelta. Una copia local de antes de la insignia (sin la clave) sigue casando si el servidor la tiene sin pedir (`basesOf`).
 36. **Tarea 10 (revisión).** En la tarjeta, el título, la portada y «· 4,9 · 126 viajeros» no se leen: ya van en su nombre, que gana los viajeros.
+37. **Tarea 11.** El diálogo «Tu perfil pasará a ser público» sale al pulsar «Crear lista» (o «Guardar cambios»), no al elegir la opción: «Sí» enciende el perfil y guarda; «No» vuelve a «Solo yo» sin guardar. Si la API responde 409 `PROFILE_NOT_PUBLIC` (el perfil se apagó en otro sitio), se vuelve a preguntar.
+38. **Tarea 11.** La línea de la insignia sigue al boceto: «**Plan probado.** Ubicaciones verificadas con las fotos de sus N viajes.» (con un viaje, «de su viaje»).
+39. **Tarea 11.** En la página del creador, el botón «Compartir» del boceto pasa a ser el menú («Más opciones»), y el mapa de «Dónde ha estado» no se pinta: la API da los números, no los sitios. Las listas públicas van como portadas de 64 con su nombre, dos por fila.
+40. **Tarea 11.** «Editar» de una lista (en su pantalla y en la lista pública, solo para quien la creó) abre el mismo formulario de Nueva lista con el nombre y quién la ve. Una lista pública suma en su pantalla «Ver cómo la ven», que abre `listas/<id>`.
 
 ## Pendiente
 
@@ -194,5 +210,7 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 - El campo «Tu opinión» de Valorar es el `TextField` multilínea de `@app/ui`, algo más alto que las 3 líneas del boceto; «Añadir fotos» queda bajo el pliegue en 390×844.
 - La comparación con el boceto Resenas usa Lisboa (la única con reseñas en la maqueta), que es de Marta: no tiene el botón fijo «Escribir reseña».
 - ~~Revisión: si el plan ya tiene la insignia y la versión nueva no la pide, la app no ofrece quitarla al aprobar (la API lo admite con `badge.grant: false`). Se puede quitar desde la bandeja de moderación (`revoke_badge`).~~ Resuelto en la revisión de la tarea 10: «Mantener la insignia» (de partida) o «Quitar la insignia», con motivo.
-- El autor de la ficha aún no es pulsable y `perfil/<usuario>` y `creadores/<id>` no existen todavía: los hace la tarea 11 (`creatorHref` de `planes` ya elige la ruta).
+- ~~El autor de la ficha aún no es pulsable y `perfil/<usuario>` y `creadores/<id>` no existen todavía: los hace la tarea 11 (`creatorHref` de `planes` ya elige la ruta).~~ Resuelto en la tarea 11.
+- Apagar «Perfil público» en Privacidad no vuelve a pedir la pestaña Listas: las listas públicas, que la API pasa a «Solo yo», siguen diciendo «Pública» hasta refrescar. `perfil` no puede importar `guardados` (ciclo: `guardados` usa `useSaveProfile`).
+- El autor de una reseña aún no lleva a su página (spec §2.3.4): la tarea 11 solo pedía la ficha.
 - En la comparación con el boceto Descubrir (Chrome a 390 de la maqueta web), la ficha destacada y las de las filas parecen más anchas que la pantalla y se cortan a la derecha. La tarea 10 no toca ese cálculo del ancho (`DiscoverScreen`, `onLayout`); falta mirarlo en un móvil.

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { ApiResult } from "../../lib/apiResult";
+import { COMUNIDAD_ROOT, publicListKey } from "../comunidad";
 import { useSession } from "../identidad";
 import {
   forgetPlanFiles,
@@ -27,6 +28,7 @@ import {
   savePlace,
   savePlan,
   unsavePlan,
+  updateSavedList,
 } from "./api";
 
 // Lo guardado de una cuenta. Las claves llevan la cuenta (`["guardados", cuenta, …]`) para no mezclar
@@ -153,14 +155,40 @@ export function useDeleteSavedPlace() {
   });
 }
 
-/** Crea una lista (solo yo, o de grupo con un viaje). */
+/** Crea una lista (solo yo, de grupo con un viaje, o pública en mi perfil). */
 export function useCreateList() {
   const queryClient = useQueryClient();
   const { owner } = useOwner();
   return useMutation<SavedList, ApiFailure, ListInput>({
     mutationFn: async (input) => unwrap(await createSavedList(input)),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: listsKey(owner) });
+    onSuccess: async (list) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: listsKey(owner) }),
+        // Una lista pública sale en mi página de creador.
+        list.visibility === "public"
+          ? queryClient.invalidateQueries({ queryKey: [COMUNIDAD_ROOT, owner, "creador"] })
+          : Promise.resolve(),
+      ]);
+    },
+  });
+}
+
+/**
+ * Cambia el nombre o quién ve la lista (solo quien la creó). Si era o pasa a ser pública, su página
+ * pública y las de creador (que la enseñan) también se vuelven a pedir.
+ */
+export function useUpdateList(listId: string) {
+  const queryClient = useQueryClient();
+  const { owner } = useOwner();
+  return useMutation<SavedList, ApiFailure, ListInput>({
+    mutationFn: async (input) => unwrap(await updateSavedList(listId, input)),
+    onSuccess: async (list) => {
+      queryClient.setQueryData(listKey(owner, listId), list);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: listsKey(owner) }),
+        queryClient.invalidateQueries({ queryKey: publicListKey(owner, listId) }),
+        queryClient.invalidateQueries({ queryKey: [COMUNIDAD_ROOT, owner, "creador"] }),
+      ]);
     },
   });
 }

@@ -20,7 +20,15 @@ import { VerifiedTag } from "../../ui";
 import { MediaCarousel, MediaTile } from "../medios";
 import { getNetwork } from "../sinconexion";
 import type { PlanDay, PlanDetail, PlanStop } from "./api";
-import { Avatar, ExcursionBox, Fact, Include, StatTile, useAccountAction } from "./planParts";
+import {
+  Avatar,
+  creatorHref,
+  ExcursionBox,
+  Fact,
+  Include,
+  StatTile,
+  useAccountAction,
+} from "./planParts";
 import { FeatureAction } from "./review/FeatureAction";
 import { useSavedThumb } from "./offline";
 import { PlanFooter } from "./PlanFooter";
@@ -152,6 +160,7 @@ function Plan({
   const openMedia = (mediaId: string) => {
     router.push(`/planes/${plan.id}/foto/${mediaId}`);
   };
+  const authorLink = preview ? null : plan.author.profileLink;
   const strip = media.slice(0, STRIP_TILES);
   const hiddenCount = media.length - STRIP_TILES + 1;
 
@@ -228,11 +237,26 @@ function Plan({
           </NativeText>
           {rating}
           <View style={styles.author}>
-            <Avatar name={plan.author.name} />
-            <View style={styles.authorTexts}>
-              <NativeText style={styles.authorName}>{plan.author.name}</NativeText>
-              <NativeText style={styles.authorBy}>{byline}</NativeText>
-            </View>
+            {/* Con página (no en los planes de la app), el autor lleva a ella; en la vista previa, no. */}
+            <Pressable
+              {...(authorLink === null
+                ? {}
+                : {
+                    accessibilityRole: "button" as const,
+                    accessibilityLabel: t("planes.card.author", { name: plan.author.name }),
+                  })}
+              disabled={authorLink === null}
+              onPress={() => {
+                if (authorLink !== null) router.push(creatorHref(authorLink));
+              }}
+              style={styles.authorLink}
+            >
+              <Avatar name={plan.author.name} />
+              <View style={styles.authorTexts}>
+                <NativeText style={styles.authorName}>{plan.author.name}</NativeText>
+                <NativeText style={styles.authorBy}>{byline}</NativeText>
+              </View>
+            </Pressable>
             {plan.verified ? (
               // En una vista: la etiqueta se alinea arriba y aquí va centrada con el autor.
               <View>
@@ -486,6 +510,13 @@ const styles = StyleSheet.create({
   guestText: { ...typography.captionStrong, color: colors.warning, flex: 1 },
   title: { ...typography.largeTitle, color: colors.text },
   author: { flexDirection: "row", alignItems: "center", gap: spacing.sm2 },
+  authorLink: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm2,
+    minHeight: 44,
+  },
   authorTexts: { flex: 1 },
   authorName: { ...typography.label, color: colors.text },
   authorBy: { ...typography.captionSmall, color: colors.textSecondary },

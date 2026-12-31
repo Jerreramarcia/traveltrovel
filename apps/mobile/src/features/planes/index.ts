@@ -13,7 +13,13 @@ export { useIsGuest } from "./useIsGuest";
 export { creatorHref, type CreatorLink, needAccountHref } from "./planParts";
 export { PlanThumb } from "./parts";
 export { WithPlan } from "./WithPlan";
-export type { PlanCategory, PlanDetail, PlanQuery, PlanSummary } from "./api";
+export {
+  planMediaUri,
+  type PlanCategory,
+  type PlanDetail,
+  type PlanQuery,
+  type PlanSummary,
+} from "./api";
 export { PlansCacheReset } from "./PlansCacheReset";
 export { PlanGalleryScreen, type GalleryView } from "./PlanGalleryScreen";
 export { PlanScreen } from "./PlanScreen";
