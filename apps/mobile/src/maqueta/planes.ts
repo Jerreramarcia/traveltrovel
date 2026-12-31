@@ -328,6 +328,10 @@ export function registerPlanes({ route, reply, fail, isSaved, featuredOf, commun
     const order = query.get("order");
     const verified = query.get("verified");
     const minRating = query.get("minRating") === null ? null : Number(query.get("minRating"));
+    // Como el contrato: entre 1 y 5; si no, petición inválida.
+    if (minRating !== null && !(minRating >= 1 && minRating <= 5)) {
+      return fail(400, "INVALID_REQUEST");
+    }
     const limit = Math.min(Number(query.get("limit") ?? 20) || 20, 50);
     const offset = Number(query.get("cursor") ?? 0) || 0;
     let found = plans

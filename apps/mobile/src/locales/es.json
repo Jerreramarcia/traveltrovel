@@ -2488,7 +2488,8 @@
       "4": "Muy bueno",
       "5": "Excelente",
       "label_one": "{{count}} estrella, {{text}}",
-      "label_other": "{{count}} estrellas, {{text}}"
+      "label_other": "{{count}} estrellas, {{text}}",
+      "none": "Sin valoración"
     },
     "tags": {
       "exact_times": "Horarios exactos",

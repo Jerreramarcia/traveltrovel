@@ -387,12 +387,15 @@ export function registerComunidad(deps: ComunidadDeps) {
       return reply(200, view(edited));
     }),
   );
-  route("DELETE /v1/resenas/:reviewId", ({ params }) =>
-    mineOr404(params["reviewId"], (review) => {
-      reviews.delete(review.id);
-      return reply(204);
-    }),
-  );
+  // Como la API: la visible se borra entera; la oculta por moderación se vacía (texto, etiquetas y
+  // fotos) y se queda, así que borrar y volver a escribir no deshace la moderación.
+  route("DELETE /v1/resenas/:reviewId", ({ params }) => {
+    const review = reviews.get(params["reviewId"] ?? "");
+    if (review?.author.profileId !== USER_ID) return fail(404, "NOT_FOUND");
+    if (review.status === "visible") reviews.delete(review.id);
+    else reviews.set(review.id, { ...review, tags: [], text: null, media: [] });
+    return reply(204);
+  });
 
   // --- Creadores ocultos y página del creador ----------------------------------------------------
   const personOf = (id: string | undefined) => PEOPLE.find((person) => person.profileId === id);
@@ -405,8 +408,10 @@ export function registerComunidad(deps: ComunidadDeps) {
     }),
   );
   route("PUT /v1/creadores-ocultos/:profileId", ({ params }) => {
+    // Ocultarse a una misma es un 400; a alguien que no existe, un 404 (como la API).
+    if (params["profileId"] === USER_ID) return fail(400, "INVALID_REQUEST");
     const person = personOf(params["profileId"]);
-    if (person === undefined || person.profileId === USER_ID) return fail(404, "NOT_FOUND");
+    if (person === undefined) return fail(404, "NOT_FOUND");
     hidden.add(person.profileId);
     return reply(204);
   });
@@ -421,20 +426,30 @@ export function registerComunidad(deps: ComunidadDeps) {
       (plan) => authorId(plan) === person.profileId && !removedPlans.has(plan.id),
     );
     const me = profile();
-    const isPublic = person.profileId === LUCIA_ID || me.preferences.privacy.publicProfile;
+    const isMarta = person.profileId === USER_ID;
+    // Cada persona con su ajuste: Lucía lo tiene encendido; Marta, según su perfil; David y
+    // Carmen, apagado. Sin planes visibles ni perfil público no hay página (404, como la API).
+    const isPublic =
+      person.profileId === LUCIA_ID || (isMarta && me.preferences.privacy.publicProfile);
     if (own.length === 0 && !isPublic) return null;
+    const about = isMarta
+      ? { username: me.username, city: me.city, bio: me.bio }
+      : {
+          username: LUCIA_USERNAME,
+          city: "Valencia",
+          bio: "Cafés, mercados y miradores. Viajo despacio.",
+        };
     const ratings = own.map((plan) => ratingOf(plan.id)).filter((rating) => rating.count > 0);
     const count = ratings.reduce((sum, rating) => sum + rating.count, 0);
     const total = ratings.reduce((sum, rating) => sum + (rating.average ?? 0) * rating.count, 0);
     const badges = own.filter((plan) => verified.has(plan.id)).length;
-    const isMarta = person.profileId === USER_ID;
     return {
       profileId: person.profileId,
       name: person.name,
       initial: person.name.slice(0, 1).toUpperCase(),
-      username: isPublic ? (isMarta ? me.username : LUCIA_USERNAME) : null,
-      city: isPublic ? (isMarta ? me.city : "Valencia") : null,
-      bio: isPublic ? (isMarta ? me.bio : "Cafés, mercados y miradores. Viajo despacio.") : null,
+      username: isPublic ? about.username : null,
+      city: isPublic ? about.city : null,
+      bio: isPublic ? about.bio : null,
       counters: { plans: own.length, travelers: own.reduce((sum, plan) => sum + plan.uses, 0) },
       rating: { average: count === 0 ? null : total / count, count },
       verifiedTrips: badges === 0 ? null : badges,
@@ -550,7 +565,8 @@ export function registerComunidad(deps: ComunidadDeps) {
       id: newId(),
       targetType,
       targetId,
-      planId: targetType === "plan_media" ? target.planId : null,
+      // Como `resolveTarget` de la API: la reseña lleva su plan, el plan el suyo, la lista ninguno.
+      planId: target.planId,
       reason: String(body["reason"]),
       text: text === "" ? null : text,
       createdAt: now.toISOString(),
@@ -610,10 +626,13 @@ export function registerComunidad(deps: ComunidadDeps) {
       if (action !== "dismiss" && !COMMUNITY_RULES.includes(String(reason))) {
         return fail(400, "INVALID_REQUEST");
       }
+      // Como la API, la insignia de algo que no es un plan es 400 antes de mirar si hay algo abierto.
+      if (action === "revoke_badge" && !key.startsWith("plan:")) {
+        return fail(400, "INVALID_REQUEST");
+      }
       const item = queue.get(key);
       if (item === undefined) return fail(404, "NOT_FOUND");
       if (action === "revoke_badge") {
-        if (item.targetType !== "plan") return fail(400, "INVALID_REQUEST");
         if (!verified.has(item.targetId)) return fail(409, "INVALID_REQUEST");
         verified.delete(item.targetId);
       }

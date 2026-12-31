@@ -1042,7 +1042,11 @@ describe("maqueta · comunidad", () => {
     owner: { profileLink: { username: string | null } };
     items: ({ type: "plan"; plan: { id: string } } | { type: "place"; place: { name: string } })[];
   }>;
-  const ReportSchema = contract("Report") as z.ZodType<{ id: string; targetType: string }>;
+  const ReportSchema = contract("Report") as z.ZodType<{
+    id: string;
+    targetType: string;
+    planId: string | null;
+  }>;
   const ModerationQueueSchema = contract("ModerationQueue") as z.ZodType<{
     items: { targetKey: string; count: number; targetType: string }[];
     nextCursor: string | null;
@@ -1199,6 +1203,44 @@ describe("maqueta · comunidad", () => {
     expect((await call(fetch, "GET", "/v1/perfil/nadie.aqui")).status).toBe(404);
   });
 
+  it("creadores: el «Perfil público» de Marta no abre la página de quien no publica", async () => {
+    const { fetch } = installMaqueta();
+    const lisboa = contract("ReviewList").parse(
+      await (await call(fetch, "GET", `/v1/planes/${LISBOA_PLAN}/resenas`)).json(),
+    ) as { reviews: { author: { profileLink: { profileId: string } | null } }[] };
+    const others = lisboa.reviews
+      .map((review) => review.author.profileLink?.profileId ?? "")
+      .filter((id) => id !== LUCIA_ID);
+    expect(others).toHaveLength(2);
+    const before = CreatorPageSchema.parse(
+      await (await call(fetch, "GET", `/v1/creadores/${LUCIA_ID}`)).json(),
+    );
+    await call(fetch, "PATCH", "/v1/perfil/yo", {
+      preferences: { privacy: { publicProfile: true } },
+    });
+    for (const id of others) {
+      expect((await call(fetch, "GET", `/v1/creadores/${id}`)).status).toBe(404);
+    }
+    const marta = CreatorPageSchema.parse(
+      await (await call(fetch, "GET", `/v1/perfil/${fixtureProfile().username}`)).json(),
+    );
+    expect(marta).toMatchObject({
+      profileId: fixtureProfile().id,
+      username: fixtureProfile().username,
+      city: fixtureProfile().city,
+    });
+    expect(
+      CreatorPageSchema.parse(await (await call(fetch, "GET", `/v1/creadores/${LUCIA_ID}`)).json()),
+    ).toEqual(before);
+  });
+
+  it("creadores ocultos: ocultarse a una misma es 400", async () => {
+    const { fetch } = installMaqueta();
+    const res = await call(fetch, "PUT", `/v1/creadores-ocultos/${fixtureProfile().id}`);
+    expect(res.status).toBe(400);
+    expect(await codeOf(res)).toBe("INVALID_REQUEST");
+  });
+
   it("listas públicas: la de Lucía por su enlace; una mía necesita el perfil público", async () => {
     const { fetch } = installMaqueta();
     const lucia = PublicListSchema.parse(
@@ -1256,6 +1298,14 @@ describe("maqueta · comunidad", () => {
     const second = await call(fetch, "POST", "/v1/denuncias", body);
     expect(second.status).toBe(200);
     expect(ReportSchema.parse(await second.json()).id).toBe(report.id);
+    // Como la API: la de una reseña lleva su plan, y la de un plan, el propio plan.
+    expect(report.planId).toBe(LISBOA_PLAN);
+    const roma = await call(fetch, "POST", "/v1/denuncias", {
+      targetType: "plan",
+      targetId: ROMA_PLAN,
+      reason: "spam",
+    });
+    expect(ReportSchema.parse(await roma.json()).planId).toBe(ROMA_PLAN);
     const plan = await call(fetch, "POST", "/v1/denuncias", {
       targetType: "plan_media",
       targetId: "f6c00000-0001-4000-8000-000000000001",
@@ -1318,6 +1368,55 @@ describe("maqueta · comunidad", () => {
       reason: "photos",
     });
     expect(revoke.status).toBe(409);
+    // Quitar la insignia a algo que no es un plan es 400 aunque no haya nada abierto.
+    const notPlan = await ask("POST", path(`review:${UNKNOWN}`), {
+      action: "revoke_badge",
+      reason: "photos",
+    });
+    expect(notPlan.status).toBe(400);
+  });
+
+  it("reseñas: borrar la mía oculta por moderación la vacía (204) y no deshace la moderación", async () => {
+    const server = createMaquetaServer(new Date(), { revisor: true });
+    const ask = (method: string, path: string, body?: unknown) =>
+      call(async (input, init) => await server(new Request(input, init)), method, path, body);
+    const kioto = async () =>
+      ReviewListSchema.parse(await (await ask("GET", `/v1/planes/${KIOTO_PLAN}/resenas`)).json());
+    const tripId = (await kioto()).permission.trip?.tripId ?? "";
+    const created = await ask("POST", `/v1/planes/${KIOTO_PLAN}/resenas`, {
+      tripId,
+      stars: 2,
+      tags: [],
+      text: "Spam",
+      media: [],
+    });
+    const review = ReviewSchema.parse(await created.json());
+    await ask("POST", "/v1/denuncias", {
+      targetType: "review",
+      targetId: review.id,
+      reason: "spam",
+    });
+    const key = encodeURIComponent(`review:${review.id}`);
+    expect(
+      (await ask("POST", `/v1/revision/denuncias/${key}`, { action: "hide", reason: "own" }))
+        .status,
+    ).toBe(204);
+    expect((await ask("DELETE", `/v1/resenas/${review.id}`)).status).toBe(204);
+    expect((await ask("DELETE", `/v1/resenas/${review.id}`)).status).toBe(204);
+    const after = await kioto();
+    expect(after.permission).toMatchObject({ allowed: false, reason: "already", myReviewId: null });
+    expect(after.summary.count).toBe(0);
+    // Editarla sigue sin poder (404).
+    expect(
+      (
+        await ask("PATCH", `/v1/resenas/${review.id}`, {
+          stars: 5,
+          tags: [],
+          text: null,
+          media: [],
+        })
+      ).status,
+    ).toBe(404);
   });
 
   it("aviso de cambio: solo quien viajó con el plan", async () => {
@@ -1361,6 +1460,9 @@ describe("maqueta · comunidad", () => {
     expect((await list("verified=true")).map((plan) => plan.id)).toEqual([LISBOA_PLAN]);
     expect((await list("minRating=4.5")).map((plan) => plan.id)).toEqual([LISBOA_PLAN]);
     expect(await list("minRating=4.9")).toEqual([]);
+    for (const bad of ["abc", "0", "6"]) {
+      expect((await call(fetch, "GET", `/v1/planes?minRating=${bad}`)).status).toBe(400);
+    }
   });
 
   it("avisos de comunidad y la descarga de datos con la forma del contrato", async () => {

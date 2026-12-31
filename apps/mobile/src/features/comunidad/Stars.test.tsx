@@ -31,4 +31,9 @@ describe("Stars", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.getByLabelText("5 estrellas, Excelente")).toBeOnTheScreen();
   });
+
+  it("sin nota (0), la imagen dice «Sin valoración»", async () => {
+    await render(<Stars value={0} size={14} />);
+    expect(screen.getByLabelText("Sin valoración")).toBeOnTheScreen();
+  });
 });

@@ -211,10 +211,11 @@ export function registerGuardados({
         },
       ];
     });
-  /** La portada: la foto del primer plan con foto. */
+  /** La portada: la foto del primer plan cuya portada es una foto. */
   const coverOf = (list: ListRecord) => {
     for (const item of publicItems(list)) {
-      if (item.type === "plan" && item.plan.cover !== null) {
+      // Como la API: solo una foto (un vídeo no sirve de portada).
+      if (item.type === "plan" && item.plan.cover?.kind === "photo") {
         return { ...item.plan.cover, planId: item.plan.id };
       }
     }

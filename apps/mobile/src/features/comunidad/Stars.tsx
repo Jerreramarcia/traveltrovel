@@ -34,6 +34,7 @@ export function Stars({
   onChange?: (stars: StarCount) => void;
   size: number;
 }) {
+  const { t } = useTranslation();
   const label = useStarLabel();
   const filled = clampStars(value);
   const star = (n: StarCount) => (
@@ -50,7 +51,7 @@ export function Stars({
       <View
         accessible
         accessibilityRole="image"
-        {...(filled === 0 ? {} : { accessibilityLabel: label(filled) })}
+        accessibilityLabel={filled === 0 ? t("comunidad.stars.none") : label(filled)}
         style={styles.row}
       >
         {STARS.map((n) => (
