@@ -8,6 +8,7 @@ import {
   exists,
   gte,
   inArray,
+  isNotNull,
   isNull,
   lt,
   notInArray,
@@ -138,6 +139,17 @@ export class DrizzleReviewRepository implements ReviewRepository {
       .returning({ id: reviews.id });
     await this.db.delete(reviewPrompts).where(eq(reviewPrompts.planId, planId));
     return deleted.map((d) => d.id);
+  }
+
+  async removeMediaBySource(sourceMediaIds: string[]): Promise<{ id: string; reviewId: string }[]> {
+    if (sourceMediaIds.length === 0) return [];
+    const removed = await this.db
+      .delete(reviewMedia)
+      .where(
+        and(inArray(reviewMedia.sourceMediaId, sourceMediaIds), isNotNull(reviewMedia.reviewId)),
+      )
+      .returning({ id: reviewMedia.id, reviewId: reviewMedia.reviewId });
+    return removed.flatMap((r) => (r.reviewId ? [{ id: r.id, reviewId: r.reviewId }] : []));
   }
 
   async forgetProfile(profileId: string): Promise<void> {

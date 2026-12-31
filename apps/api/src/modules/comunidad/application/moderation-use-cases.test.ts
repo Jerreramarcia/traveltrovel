@@ -232,6 +232,22 @@ describe("bandeja de moderación", () => {
     expect(events).toEqual([]);
   });
 
+  it("if reopening fails too, that failure is logged and the action's error is the one that goes on", async () => {
+    const { deps, targets, reports, logged } = setupModeracion();
+    await createReport(deps, TOM, { targetType: "plan", targetId: PLAN, reason: "false_info" });
+    targets.hidePlan = () => Promise.reject(new Error("base caída"));
+    reports.reopen = () => Promise.reject(new Error("reabrir falló"));
+    await expect(
+      moderate(deps, REVIEWER, `plan:${PLAN}`, { action: "hide", reason: "own" }),
+    ).rejects.toThrow("base caída");
+    expect(logged).toEqual([
+      {
+        message: "comunidad: reopening reports after a failed moderation failed",
+        error: "reabrir falló",
+      },
+    ]);
+  });
+
   it("two decisions at once: the reports are claimed first, so only one acts and the other is a 404", async () => {
     const { deps, targets, events } = setupModeracion();
     await createReport(deps, TOM, { targetType: "plan", targetId: PLAN, reason: "false_info" });

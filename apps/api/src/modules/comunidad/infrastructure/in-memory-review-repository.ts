@@ -132,6 +132,17 @@ export class InMemoryReviewRepository implements ReviewRepository {
     return Promise.resolve(ids);
   }
 
+  removeMediaBySource(sourceMediaIds: string[]): Promise<{ id: string; reviewId: string }[]> {
+    const wanted = new Set(sourceMediaIds);
+    const removed: { id: string; reviewId: string }[] = [];
+    for (const [id, m] of this.state.media) {
+      if (m.reviewId === null || m.sourceMediaId === null || !wanted.has(m.sourceMediaId)) continue;
+      this.state.media.delete(id);
+      removed.push({ id, reviewId: m.reviewId });
+    }
+    return Promise.resolve(removed);
+  }
+
   forgetProfile(profileId: string): Promise<void> {
     this.state.creations = this.state.creations.filter((c) => c.profileId !== profileId);
     for (const key of [...this.state.prompts.keys()]) {

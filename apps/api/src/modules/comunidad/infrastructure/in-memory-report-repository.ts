@@ -172,6 +172,15 @@ export class InMemoryReportRepository implements ReportRepository {
     );
   }
 
+  listStopNoticesBy(profileId: string): Promise<StopNotice[]> {
+    return Promise.resolve(
+      this.notices
+        .filter((n) => n.profileId === profileId)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id))
+        .map((n) => structuredClone(n)),
+    );
+  }
+
   forgetProfile(profileId: string): Promise<void> {
     this.reports = this.reports.filter((r) => r.reporterProfileId !== profileId);
     this.notices = this.notices.filter((n) => n.profileId !== profileId);

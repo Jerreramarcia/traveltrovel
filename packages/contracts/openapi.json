@@ -965,12 +965,20 @@
                   "type": "object",
                   "additionalProperties": {}
                 }
+              },
+              "stopNotices": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
               }
             },
             "required": [
               "reviews",
               "reports",
-              "hiddenCreators"
+              "hiddenCreators",
+              "stopNotices"
             ]
           }
         },

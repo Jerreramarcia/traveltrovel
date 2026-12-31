@@ -196,6 +196,7 @@ async function prepareMedia(
             width: copy.width,
             height: copy.height,
             position,
+            sourceMediaId: item.photoId,
             createdAt: now,
           });
         }
@@ -552,6 +553,7 @@ export async function uploadReviewPhoto(
         width: input.width,
         height: input.height,
         position: 0,
+        sourceMediaId: null,
         createdAt: deps.now(),
       },
     ]);

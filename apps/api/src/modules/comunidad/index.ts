@@ -15,7 +15,12 @@ export type {
   ReviewMediaStore,
   TargetFacts,
   TripRole as ReviewTripRole,
+  UploadedMedia as ReviewUploadedMedia,
 } from "./application/ports.js";
+export {
+  registerComunidadAccountMedia,
+  type AccountReviewMediaDeps,
+} from "./application/account.js";
 export type {
   ComunidadEvent,
   PlanRatingChanged,

@@ -165,7 +165,8 @@ async function setup() {
       });
     }
   }
-  return { identidad, call, ana, tom, zoe, rev, planId, trip, copies };
+  const stopId = built.versions[0]?.itinerary[0]?.stops[0]?.id ?? "";
+  return { identidad, call, ana, tom, zoe, rev, planId, trip, copies, inAnaTrip, stopId };
 }
 
 const review = (tripId: string, stars: number) => ({
@@ -241,6 +242,65 @@ describe("borrar la cuenta (fase 6b)", () => {
         detail: expect.objectContaining({ count: 2 }) as unknown,
       }),
     ]);
+  });
+
+  it("quita la copia de su foto del álbum de la reseña de otra persona (404 y fuera de R2); la reseña sigue con las demás", async () => {
+    const { identidad, call, ana, tom, planId, trip, inAnaTrip, stopId } = await setup();
+    const reviews = `/v1/planes/${planId}/resenas`;
+    const uploadId = crypto.randomUUID();
+    const fd = new FormData();
+    fd.append("id", uploadId);
+    fd.append("width", "800");
+    fd.append("height", "600");
+    fd.append("people", "none");
+    fd.append("image", new File([JPEG], "foto.jpg", { type: "image/jpeg" }));
+    fd.append("thumb", new File([JPEG], "mini.jpg", { type: "image/jpeg" }));
+    expect((await call("POST", `${reviews}/fotos`, ana.token, fd)).status).toBe(201);
+    const created = await call("POST", reviews, ana.token, {
+      ...review(trip.id, 5),
+      media: [
+        { kind: "trip", photoId: inAnaTrip.id, people: "none" },
+        { kind: "upload", mediaId: uploadId },
+      ],
+    });
+    expect(created.status).toBe(201);
+    const anaReview = ReviewSchema.parse(await created.json());
+    const [tomCopy, anaUpload] = anaReview.media;
+    if (!tomCopy || !anaUpload) throw new Error("faltan fotos");
+    const photo = (mediaId: string) => `/v1/resenas/${anaReview.id}/fotos/${mediaId}/main`;
+    expect((await call("GET", photo(tomCopy.id))).status).toBe(200);
+    const keysOf = (mediaId: string) =>
+      identidad.fileStorage
+        .keys()
+        .filter((k) => k.startsWith(`reviews/${anaReview.id}/${mediaId}/`));
+    expect(keysOf(tomCopy.id)).toHaveLength(2);
+
+    // Tom también avisó de un cambio en una parada: va en su descarga de datos.
+    expect(
+      (
+        await call("POST", `/v1/planes/${planId}/paradas/${stopId}/aviso`, tom.token, {
+          kind: "closed",
+          text: "Cerrado por obras",
+        })
+      ).status,
+    ).toBe(201);
+    const data = DataExportSchema.parse(
+      await (await call("GET", "/v1/perfil/yo/datos", tom.token)).json(),
+    );
+    expect(data.comunidad?.stopNotices).toEqual([
+      expect.objectContaining({ planId, stopId, kind: "closed", text: "Cerrado por obras" }),
+    ]);
+
+    const deleted = await call("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" });
+    expect(deleted.status).toBe(204);
+    expect((await call("GET", photo(tomCopy.id))).status).toBe(404);
+    expect(keysOf(tomCopy.id)).toEqual([]);
+    expect((await call("GET", photo(anaUpload.id))).status).toBe(200);
+    const after = ReviewListSchema.parse(await (await call("GET", reviews)).json());
+    expect(after.reviews.find((r) => r.id === anaReview.id)?.media.map((m) => m.id)).toEqual([
+      anaUpload.id,
+    ]);
+    expect(after.summary).toMatchObject({ average: 5, count: 1 });
   });
 
   it("borrar la cuenta del creador borra su plan y con él sus reseñas y sus fotos", async () => {

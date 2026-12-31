@@ -115,6 +115,7 @@ export function setupModeracion() {
   targets.addList(LIST, { ownerProfileId: TOM, name: "Japón", visible: true });
   reviewers.reviewers.add(REVIEWER);
   stops.set(PLAN, STOP, "Fushimi Inari");
+  const logged: { message: string; error: string }[] = [];
   const deps: ModerationUseCaseDeps = {
     reports,
     reviews: base.repo,
@@ -126,6 +127,13 @@ export function setupModeracion() {
     events: base.deps.events,
     newId: () => base.deps.newId(),
     now: () => base.deps.now(),
+    logger: {
+      error: (message: string, context?: Record<string, unknown>) =>
+        void logged.push({
+          message,
+          error: context?.error instanceof Error ? context.error.message : String(context?.error),
+        }),
+    },
   };
-  return { ...base, reviewDeps: base.deps, deps, reports, targets, reviewers, stops };
+  return { ...base, reviewDeps: base.deps, deps, reports, targets, reviewers, stops, logged };
 }

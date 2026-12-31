@@ -94,6 +94,7 @@ import {
 } from "./modules/guardados/index.js";
 import {
   hiddenCreatorsOf,
+  registerComunidadAccountMedia,
   registerComunidadRoutes,
   sendReviewPrompts,
   type EligibleTrip,
@@ -316,6 +317,11 @@ export function createApi(deps: AppDeps): { app: OpenAPIHono; jobs: Jobs } {
     now,
   };
   const planMediaStore = createPlanMediaStore(planMediaDeps);
+  const reviewMediaStore = createReviewMediaStore(planMediaDeps);
+  const uploadedMedia = createUploadedMedia({
+    repo: deps.photoRepository,
+    videos: deps.videoRepository,
+  });
   // Borrar una cuenta quita sus fotos y vídeos de los planes de otras personas (spec §2.7.2). Va
   // antes que nadie escuche `AccountDeleted`: `planes` pregunta a `medios` qué subió la cuenta antes
   // de que `grupo` borre los viajes que se quedan sin nadie (con sus fotos) y de que `medios` olvide
@@ -324,11 +330,19 @@ export function createApi(deps: AppDeps): { app: OpenAPIHono; jobs: Jobs } {
     plans: deps.planRepository,
     search: deps.searchIndex,
     media: planMediaStore,
-    uploaded: createUploadedMedia({ repo: deps.photoRepository, videos: deps.videoRepository }),
+    uploaded: uploadedMedia,
     errorReporter: deps.errorReporter,
     events: deps.events,
     logger: deps.logger,
     now,
+  });
+  // Lo mismo con las copias de sus fotos del álbum en reseñas de otras personas.
+  registerComunidadAccountMedia({
+    repo: deps.reviewRepository,
+    media: reviewMediaStore,
+    uploaded: uploadedMedia,
+    events: deps.events,
+    logger: deps.logger,
   });
   registerViajesRoutes(app, {
     repo: deps.tripRepository,
@@ -808,7 +822,7 @@ export function createApi(deps: AppDeps): { app: OpenAPIHono; jobs: Jobs } {
     },
     eligibility: reviewEligibility,
     plans: { of: (planId) => planFacts({ plans: deps.planRepository }, planId) },
-    media: createReviewMediaStore(planMediaDeps),
+    media: reviewMediaStore,
     authors: authorNames,
     links: profileLinks,
     events: deps.events,

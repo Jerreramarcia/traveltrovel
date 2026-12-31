@@ -1,6 +1,7 @@
 import type { CreateReportInput, Report as ReportView } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { EventBus } from "../../../platform/events.js";
+import type { Logger } from "../../../platform/observability.js";
 import { normalizeReport, type Report, type ReportTargetType } from "../domain/report.js";
 import type {
   ModerationTargets,
@@ -23,6 +24,7 @@ export type ModerationUseCaseDeps = {
   eligibility: ReviewEligibility;
   stops: PlanStops;
   events: Pick<EventBus, "publish">;
+  logger: Pick<Logger, "error">;
   newId(): string;
   now(): Date;
 };

@@ -131,6 +131,11 @@ export interface ReviewerCheck {
   isReviewer(profileId: string): Promise<boolean>;
 }
 
+/** Las fotos y los vídeos que subió una persona a sus viajes (los ids de `medios`). */
+export interface UploadedMedia {
+  idsOf(profileId: string): Promise<string[]>;
+}
+
 /** El nombre de una parada de la versión publicada de un plan (por su id o su linaje), o `null`. */
 export interface PlanStops {
   nameOf(planId: string, stopId: string): Promise<string | null>;

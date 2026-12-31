@@ -95,7 +95,7 @@ describe("deleteAccountPlans", () => {
   });
 
   it("si falla el borrado de ficheros de un plan, sigue con los demás y lo avisa", async () => {
-    const { deps, plans, search, media, mine, reported } = await setup();
+    const { deps, plans, search, media, mine, reported, published } = await setup();
     const first = mine[0]?.plan.id as string;
     const original = media.deletePlan.bind(media);
     media.deletePlan = (planId) =>
@@ -107,6 +107,8 @@ describe("deleteAccountPlans", () => {
     expect(media.deletedPlans).toEqual([mine[1]?.plan.id]);
     expect(reported).toHaveLength(1);
     expect(await plans.isReviewer(ANA)).toBe(false);
+    // Sus filas ya no están: se anuncia igual, para que `comunidad` borre sus reseñas.
+    expect(deletedPlans(published).sort()).toEqual(mine.map((p) => p.plan.id).sort());
   });
 
   it("si falla un plan entero, los demás se borran igualmente", async () => {

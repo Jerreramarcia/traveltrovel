@@ -73,6 +73,8 @@ export interface ReportRepository {
   insertStopNotice(notice: StopNotice): Promise<void>;
   /** Cuántos avisos de cambio ha mandado esa persona desde `since`. */
   countStopNoticesSince(profileId: string, since: Date): Promise<number>;
+  /** Los avisos de cambio de esa persona, el más reciente primero (para su descarga de datos). */
+  listStopNoticesBy(profileId: string): Promise<StopNotice[]>;
   /** Olvida una cuenta borrada: sus denuncias y sus avisos de cambio. */
   forgetProfile(profileId: string): Promise<void>;
 }

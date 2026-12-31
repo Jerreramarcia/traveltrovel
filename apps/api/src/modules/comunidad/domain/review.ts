@@ -60,6 +60,11 @@ export type ReviewMediaRow = {
   width: number;
   height: number;
   position: number;
+  /**
+   * La foto del álbum del viaje de la que salió la copia; `null` en una subida. Si quien la subió
+   * al álbum borra su cuenta, la copia se quita de la reseña.
+   */
+  sourceMediaId: string | null;
   createdAt: Date;
 };
 

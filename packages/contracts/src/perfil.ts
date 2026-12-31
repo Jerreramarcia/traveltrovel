@@ -139,13 +139,14 @@ export const DataExportSchema = z
         lists: z.array(z.record(z.string(), z.unknown())),
       })
       .optional(),
-    // Mis reseñas, mis denuncias (motivo, cosa y fecha) y los creadores que oculté (objetos
-    // abiertos). Desde la fase 6b; una descarga anterior no lo lleva.
+    // Mis reseñas, mis denuncias (motivo, cosa y fecha), los creadores que oculté y mis avisos de
+    // cambio (objetos abiertos). Desde la fase 6b; una descarga anterior no lo lleva.
     comunidad: z
       .object({
         reviews: z.array(z.record(z.string(), z.unknown())),
         reports: z.array(z.record(z.string(), z.unknown())),
         hiddenCreators: z.array(z.record(z.string(), z.unknown())),
+        stopNotices: z.array(z.record(z.string(), z.unknown())),
       })
       .optional(),
   })

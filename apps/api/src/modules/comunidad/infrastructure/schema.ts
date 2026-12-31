@@ -65,11 +65,15 @@ export const reviewMedia = comunidad.table(
     width: integer("width").notNull(),
     height: integer("height").notNull(),
     position: integer("position").notNull().default(0),
+    // La foto del álbum de la que salió la copia (`medios.photos.id`, sin FK entre módulos); null
+    // en una subida y en las filas de antes de la fase 6b.
+    sourceMediaId: uuid("source_media_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("review_media_review_idx").on(t.reviewId),
     index("review_media_uploader_idx").on(t.uploaderProfileId, t.createdAt),
+    index("review_media_source_idx").on(t.sourceMediaId),
   ],
 );
 

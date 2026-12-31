@@ -3332,8 +3332,39 @@ describe("the app on one connection per request (max: 1)", () => {
       text: "Bien",
       media: [],
     });
-    await ok("POST", reviews, ana.token, content(2));
+    // Ana pone en su reseña la foto que Tom subió al álbum.
+    const anaReview = ReviewSchema.parse(
+      (
+        await ok("POST", reviews, ana.token, {
+          ...content(2),
+          media: [{ kind: "trip", photoId: photo.id, people: "none" }],
+        })
+      ).json(),
+    );
+    const tomCopyId = anaReview.media[0]?.id ?? "";
+    const tomCopyUrl = `/v1/resenas/${anaReview.id}/fotos/${tomCopyId}/main`;
+    expect((await call("GET", tomCopyUrl)).status).toBe(200);
+    const tomCopyKeys = () =>
+      fileStorage.keys().filter((k) => k.startsWith(`reviews/${anaReview.id}/${tomCopyId}/`));
+    expect(tomCopyKeys()).toHaveLength(2);
     const tomReview = ReviewSchema.parse((await ok("POST", reviews, tom.token, content(4))).json());
+    // Tom avisa de un cambio en una parada y ya recibió «¿Qué tal fue?».
+    const stopId = kioto.versions[0]?.itinerary[0]?.stops[0]?.id ?? "";
+    await ok("POST", `/v1/planes/${planId}/paradas/${stopId}/aviso`, tom.token, {
+      kind: "closed",
+      text: "Cerrado por obras",
+    });
+    const prompts = createDb(databaseUrl);
+    try {
+      await new DrizzleReviewRepository(prompts.db).claimReviewPrompt({
+        tripId: trip.id,
+        planId,
+        profileId: tom.profileId,
+        sentAt: new Date(),
+      });
+    } finally {
+      await prompts.close();
+    }
     const report = { targetType: "plan", targetId: planId, reason: "false_info" };
     const first = ReportSchema.parse((await ok("POST", "/v1/denuncias", tom.token, report)).json());
     await ok("POST", `/v1/revision/denuncias/plan:${planId}`, rev.token, { action: "dismiss" });
@@ -3365,6 +3396,7 @@ describe("the app on one connection per request (max: 1)", () => {
         { targetType: "plan", targetId: planId, status: "dismissed" },
       ],
       hiddenCreators: [{ profileId: zoe.profileId }],
+      stopNotices: [{ planId, stopId, kind: "closed", text: "Cerrado por obras" }],
     });
 
     const deleted = await call("DELETE", "/v1/perfil/yo", tom.token, { confirmation: "ELIMINAR" });
@@ -3373,6 +3405,10 @@ describe("the app on one connection per request (max: 1)", () => {
     // La nota queda con la de Ana y su denuncia sale de la bandeja.
     const list = ReviewListSchema.parse((await ok("GET", reviews)).json());
     expect(list.summary).toMatchObject({ average: 2, count: 1 });
+    // La copia de su foto sale de la reseña de Ana (404 y fuera de R2); la reseña sigue.
+    expect(list.reviews.find((r) => r.id === anaReview.id)?.media).toEqual([]);
+    expect((await call("GET", tomCopyUrl)).status).toBe(404);
+    expect(tomCopyKeys()).toEqual([]);
     const queue = ModerationQueueSchema.parse(
       (await ok("GET", "/v1/revision/denuncias", rev.token)).json(),
     );
@@ -3403,6 +3439,8 @@ describe("the app on one connection per request (max: 1)", () => {
         ["comunidad.hidden_creators", "profile_id"],
         ["comunidad.review_creations", "profile_id"],
         ["comunidad.review_media", "uploader_profile_id"],
+        ["comunidad.stop_notices", "profile_id"],
+        ["comunidad.review_prompts", "profile_id"],
       ] as const) {
         expect(
           await count(`select count(*) as n from ${table} where ${column} = '${tom.profileId}'`),

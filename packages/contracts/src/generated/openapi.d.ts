@@ -10117,6 +10117,9 @@ export interface components {
                 hiddenCreators: {
                     [key: string]: unknown;
                 }[];
+                stopNotices: {
+                    [key: string]: unknown;
+                }[];
             };
         };
         DeleteAccountRequest: {

@@ -1040,7 +1040,8 @@ export async function deleteNeverPublished(
   const plan = await ownedPlan(deps, profileId, planId);
   if (plan.publishedVersion !== null) throw conflict("El plan ya se publicó alguna vez");
   await deps.plans.deletePlan(planId);
-  await deps.media.deletePlan(planId);
+  // Nada más borrar las filas: un fallo de R2 después no deja sus reseñas sin anunciar.
   const deleted: PlanDeleted = { type: "planes.PlanDeleted", occurredAt: deps.now(), planId };
   await deps.events.publish(deleted);
+  await deps.media.deletePlan(planId);
 }

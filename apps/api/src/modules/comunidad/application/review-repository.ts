@@ -53,6 +53,11 @@ export interface ReviewRepository {
    */
   deletePlan(planId: string): Promise<string[]>;
   /**
+   * Borra de cualquier reseña las copias de esas fotos del álbum (`sourceMediaId`) y dice cuáles
+   * eran, para borrar sus ficheros. La reseña sigue con las demás.
+   */
+  removeMediaBySource(sourceMediaIds: string[]): Promise<{ id: string; reviewId: string }[]>;
+  /**
    * Olvida una cuenta borrada: su registro de reseñas creadas, sus «¿Qué tal fue?», sus fotos
    * subidas sin usar (las filas; los ficheros los borra quien llama) y los creadores ocultos en los
    * dos sentidos (a quién ocultó y quién la ocultó).

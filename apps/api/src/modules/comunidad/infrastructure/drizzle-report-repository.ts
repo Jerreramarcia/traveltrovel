@@ -173,6 +173,15 @@ export class DrizzleReportRepository implements ReportRepository {
     return row?.n ?? 0;
   }
 
+  async listStopNoticesBy(profileId: string): Promise<StopNotice[]> {
+    const rows = await this.db
+      .select()
+      .from(stopNotices)
+      .where(eq(stopNotices.profileId, profileId))
+      .orderBy(desc(stopNotices.createdAt), desc(stopNotices.id));
+    return rows.map((r) => ({ ...r, kind: r.kind as StopNotice["kind"] }));
+  }
+
   async forgetProfile(profileId: string): Promise<void> {
     await this.db.delete(reports).where(eq(reports.reporterProfileId, profileId));
     await this.db.delete(stopNotices).where(eq(stopNotices.profileId, profileId));

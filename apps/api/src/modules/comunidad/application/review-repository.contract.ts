@@ -42,6 +42,7 @@ const media = (overrides: Partial<ReviewMediaRow> = {}): ReviewMediaRow => {
     width: 1200,
     height: 800,
     position: 0,
+    sourceMediaId: null,
     createdAt: at(0),
     ...overrides,
   };
@@ -335,6 +336,34 @@ export function describeReviewRepositoryContract(name: string, make: () => Promi
       expect(await r.findMedia(kept.id)).toEqual(kept);
       expect(await r.listPrompted(tripId, other.planId)).toHaveLength(1);
       expect(await r.deletePlan(planId)).toEqual([]);
+    });
+
+    it("removeMediaBySource deletes the copies of those album photos from any review and says which ones", async () => {
+      const r = await repo();
+      const [mine, theirs] = [review(), review()];
+      for (const x of [mine, theirs]) await r.insert(x);
+      const [tomPhoto, anaPhoto] = [nextId(), nextId()];
+      const inMine = media({ reviewId: mine.id, sourceMediaId: tomPhoto });
+      const inTheirs = media({ reviewId: theirs.id, sourceMediaId: tomPhoto, position: 1 });
+      const keptCopy = media({ reviewId: theirs.id, sourceMediaId: anaPhoto });
+      const keptUpload = media({ reviewId: theirs.id, position: 2 });
+      await r.insertMedia([inMine, inTheirs, keptCopy, keptUpload]);
+      expect(await r.findMedia(inTheirs.id)).toEqual(inTheirs);
+      const removed = await r.removeMediaBySource([tomPhoto, nextId()]);
+      expect(removed.sort((a, b) => a.id.localeCompare(b.id))).toEqual(
+        [
+          { id: inMine.id, reviewId: mine.id },
+          { id: inTheirs.id, reviewId: theirs.id },
+        ].sort((a, b) => a.id.localeCompare(b.id)),
+      );
+      expect(await r.findMedia(inMine.id)).toBeNull();
+      expect(await r.findMedia(inTheirs.id)).toBeNull();
+      expect((await r.listMedia([theirs.id])).map((m) => m.id).sort()).toEqual(
+        [keptCopy.id, keptUpload.id].sort(),
+      );
+      expect(await r.findById(theirs.id)).toEqual(theirs);
+      expect(await r.removeMediaBySource([tomPhoto])).toEqual([]);
+      expect(await r.removeMediaBySource([])).toEqual([]);
     });
 
     it("forgetProfile deletes its creations, prompts, pending uploads and hidden creators both ways", async () => {

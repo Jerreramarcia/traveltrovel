@@ -45,14 +45,15 @@ export async function deleteAccountPlans(
       // R2 deja ficheros sueltos, nunca un plan publicado de una cuenta borrada.
       await deps.search.remove(plan.id);
       await deps.plans.deletePlan(plan.id);
-      await deps.media.deletePlan(plan.id);
-      // `comunidad` borra sus reseñas, con sus fotos, y sus «¿Qué tal fue?».
+      // `comunidad` borra sus reseñas, con sus fotos, y sus «¿Qué tal fue?». Nada más borrar las
+      // filas: un fallo de R2 después no deja sus reseñas sin anunciar.
       const deleted: PlanDeleted = {
         type: "planes.PlanDeleted",
         occurredAt: new Date(),
         planId: plan.id,
       };
       await deps.events.publish(deleted);
+      await deps.media.deletePlan(plan.id);
     } catch (error) {
       deps.errorReporter.capture(error);
     }

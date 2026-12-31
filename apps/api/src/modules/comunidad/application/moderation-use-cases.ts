@@ -212,7 +212,14 @@ export async function moderate(
   try {
     moderated = await act(deps, target, input);
   } catch (error) {
-    await deps.reports.reopen(claimed.map((c) => c.id));
+    // Si tampoco se pueden reabrir, se registra y sale el error de la acción, que es el que importa.
+    try {
+      await deps.reports.reopen(claimed.map((c) => c.id));
+    } catch (reopenError) {
+      deps.logger.error("comunidad: reopening reports after a failed moderation failed", {
+        error: reopenError,
+      });
+    }
     throw error;
   }
 

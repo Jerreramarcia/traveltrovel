@@ -163,7 +163,7 @@ describe("createReview", () => {
   });
 
   it("copies photos from the trip album and attaches an upload, in order", async () => {
-    const { deps, media } = setupComunidad();
+    const { deps, media, repo } = setupComunidad();
     await uploadReviewPhoto(deps, ANA, PLAN, upload(UPLOAD));
     const review = await createReview(
       deps,
@@ -183,6 +183,9 @@ describe("createReview", () => {
     // La subida pasa a la reseña: sus ficheros pendientes se borran.
     expect([...media.files].filter((k) => k.startsWith("reviews/pending/"))).toEqual([]);
     expect(media.keysOf(review.id)).toHaveLength(4);
+    // La copia recuerda de qué foto del álbum salió (para quitarla si su autora borra la cuenta).
+    const rows = await repo.listMedia([review.id]);
+    expect(rows.map((m) => m.sourceMediaId)).toEqual([null, PHOTO]);
   });
 
   it("a photo that is not in the trip (or not visible to me) is REVIEW_MEDIA_MISSING and nothing stays", async () => {

@@ -2,8 +2,8 @@ import type { DomainEvent } from "@app/shared";
 import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
-import type { Review } from "../domain/review.js";
-import type { ReviewMediaStore } from "./ports.js";
+import type { Review, ReviewMediaRow } from "../domain/review.js";
+import type { ReviewMediaStore, UploadedMedia } from "./ports.js";
 import type { ReportRepository } from "./report-repository.js";
 import type { ReviewRepository } from "./review-repository.js";
 import { publishRating, ratingIn } from "./review-use-cases.js";
@@ -59,23 +59,70 @@ export async function deleteAccountCommunity(
   deps: ComunidadAccountDeps,
   profileId: string,
 ): Promise<void> {
-  let failure: { error: unknown } | null = null;
-  try {
-    for (const review of await deps.repo.listByAuthor(profileId)) {
-      try {
-        await deleteOne(deps, review);
-      } catch (error) {
-        failure ??= { error };
-      }
+  // El evento llega una sola vez: cada paso va por su cuenta y un fallo no se salta los demás.
+  const failures: unknown[] = [];
+  const step = async (run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      failures.push(error);
     }
-  } finally {
-    // Primero las filas y luego los ficheros: un fichero sin fila no se sirve nunca.
-    const pending = await deps.repo.listPendingBefore(profileId, END_OF_TIME);
-    await deps.repo.forgetProfile(profileId);
-    await deps.reports.forgetProfile(profileId);
-    for (const m of pending) await deps.media.discardUpload(profileId, m.id);
+  };
+  await step(async () => {
+    for (const review of await deps.repo.listByAuthor(profileId)) {
+      await step(() => deleteOne(deps, review));
+    }
+  });
+  // Primero las filas y luego los ficheros: un fichero sin fila no se sirve nunca.
+  let pending: ReviewMediaRow[] = [];
+  await step(async () => {
+    pending = await deps.repo.listPendingBefore(profileId, END_OF_TIME);
+  });
+  await step(() => deps.repo.forgetProfile(profileId));
+  await step(() => deps.reports.forgetProfile(profileId));
+  for (const m of pending) await step(() => deps.media.discardUpload(profileId, m.id));
+  if (failures.length > 0) throw failures[0];
+}
+
+export type AccountReviewMediaDeps = {
+  repo: Pick<ReviewRepository, "removeMediaBySource">;
+  media: Pick<ReviewMediaStore, "remove">;
+  uploaded: UploadedMedia;
+};
+
+/**
+ * Quita de las reseñas (de cualquier persona) las copias de las fotos del álbum que subió la cuenta
+ * borrada: filas y luego ficheros. Cada reseña sigue con sus demás fotos; no se avisa a su autora.
+ */
+export async function removeAccountReviewMedia(
+  deps: AccountReviewMediaDeps,
+  profileId: string,
+): Promise<void> {
+  const ids = await deps.uploaded.idsOf(profileId);
+  if (ids.length === 0) return;
+  for (const copy of await deps.repo.removeMediaBySource(ids)) {
+    await deps.media.remove(copy.reviewId, copy.id);
   }
-  if (failure) throw failure.error;
+}
+
+/**
+ * Engancha `removeAccountReviewMedia` a `identidad.AccountDeleted`. Hay que suscribirlo antes que
+ * `grupo` (borra los viajes sin dueña, con sus fotos) y que `medios` (olvida quién subió cada foto):
+ * después, `idsOf` ya no las encuentra.
+ */
+export function registerComunidadAccountMedia(
+  deps: AccountReviewMediaDeps & { events: EventBus; logger: Pick<Logger, "error"> },
+): void {
+  deps.events.subscribe<AccountDeletedEvent>("identidad.AccountDeleted", async (event) => {
+    try {
+      await removeAccountReviewMedia(deps, event.profileId);
+    } catch (error) {
+      deps.logger.error(
+        "comunidad: identidad.AccountDeleted (fotos en reseñas de otros) handler failed",
+        { name: error instanceof Error ? error.name : typeof error },
+      );
+    }
+  });
 }
 
 /**
@@ -95,7 +142,8 @@ export async function deletePlanReviews(
 
 /**
  * La sección `comunidad` de «Descargar mis datos» (spec §2.7.3): mis reseñas, mis denuncias (motivo,
- * cosa y fecha) y los creadores que he ocultado. Nunca lleva quién más denunció ni quién decidió.
+ * cosa y fecha), los creadores que he ocultado y mis avisos de cambio. Nunca lleva quién más
+ * denunció ni quién decidió.
  */
 export async function exportCommunity(
   deps: Pick<ComunidadAccountDeps, "repo" | "reports">,
@@ -105,6 +153,7 @@ export async function exportCommunity(
   const media = await deps.repo.listMedia(reviews.map((r) => r.id));
   const reports = await deps.reports.listByReporter(profileId);
   const hidden = await deps.repo.listHiddenCreators(profileId);
+  const notices = await deps.reports.listStopNoticesBy(profileId);
   return {
     reviews: reviews.map((r) => ({
       id: r.id,
@@ -130,6 +179,13 @@ export async function exportCommunity(
     hiddenCreators: hidden.map((h) => ({
       profileId: h.profileId,
       createdAt: h.createdAt.toISOString(),
+    })),
+    stopNotices: notices.map((n) => ({
+      planId: n.planId,
+      stopId: n.stopId,
+      kind: n.kind,
+      text: n.text,
+      createdAt: n.createdAt.toISOString(),
     })),
   };
 }

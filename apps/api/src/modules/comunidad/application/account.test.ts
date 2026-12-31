@@ -6,6 +6,8 @@ import {
   ANA,
   LEO,
   LIST,
+  PHOTO,
+  PHOTO_2,
   PLAN,
   REVIEWER,
   STOP,
@@ -19,6 +21,8 @@ import {
   deletePlanReviews,
   exportCommunity,
   registerComunidadAccount,
+  registerComunidadAccountMedia,
+  removeAccountReviewMedia,
   type ComunidadAccountDeps,
 } from "./account.js";
 import { hideCreator } from "./hidden-creators.js";
@@ -134,6 +138,96 @@ describe("borrar la cuenta en comunidad", () => {
     expect(await reports.listByReporter(ANA)).toEqual([]);
     expect(await repo.listHiddenCreators(ANA)).toEqual([]);
   });
+
+  it("cada paso de la limpieza va por su cuenta: si uno falla, los demás se hacen y sale el primer error", async () => {
+    const { account, repo, reports, media } = await anaWithEverything();
+    repo.listPendingBefore = () => Promise.reject(new Error("pendientes caídas"));
+    repo.forgetProfile = () => Promise.reject(new Error("olvido caído"));
+    await expect(deleteAccountCommunity(account, ANA)).rejects.toThrow("pendientes caídas");
+    // Las denuncias y los avisos de cambio se borran igual.
+    expect(await reports.listByReporter(ANA)).toEqual([]);
+    expect(await reports.countStopNoticesSince(ANA, new Date(0))).toBe(0);
+    // Sin la lista de pendientes no se sabe qué ficheros borrar: se quedan.
+    expect([...media.files].filter((k) => k.includes(PENDING))).toHaveLength(2);
+  });
+});
+
+describe("fotos de una cuenta borrada en reseñas de otras personas", () => {
+  /** Ana reseña con una foto del álbum que subió Tom (`PHOTO`), otra suya (`PHOTO_2`) y una subida. */
+  async function anaWithTomsPhoto() {
+    const setup = setupModeracion();
+    const { reviewDeps, repo, media } = setup;
+    await uploadReviewPhoto(reviewDeps, ANA, PLAN, upload(UPLOAD));
+    const review = await createReview(reviewDeps, ANA, PLAN, {
+      ...content(5),
+      media: [
+        { kind: "trip", photoId: PHOTO, people: "none" },
+        { kind: "trip", photoId: PHOTO_2, people: "none" },
+        { kind: "upload", mediaId: UPLOAD },
+      ],
+    });
+    const [tomCopy] = await repo.listMedia([review.id]);
+    if (!tomCopy) throw new Error("sin copia");
+    const uploaded = {
+      idsOf: (profileId: string) => Promise.resolve(profileId === TOM ? [PHOTO] : []),
+    };
+    return { ...setup, review, tomCopy, deps: { repo, media, uploaded } };
+  }
+
+  it("quita su copia (fila y ficheros); la reseña sigue con las demás fotos", async () => {
+    const { deps, repo, media, review, tomCopy } = await anaWithTomsPhoto();
+    expect(media.keysOf(review.id)).toHaveLength(6);
+    await removeAccountReviewMedia(deps, TOM);
+    expect(await repo.findMedia(tomCopy.id)).toBeNull();
+    expect(media.keysOf(review.id).filter((k) => k.includes(tomCopy.id))).toEqual([]);
+    expect(media.keysOf(review.id)).toHaveLength(4);
+    expect(await repo.findById(review.id)).toMatchObject({ status: "visible", stars: 5 });
+    expect((await repo.listMedia([review.id])).map((m) => m.sourceMediaId)).toEqual([
+      PHOTO_2,
+      null,
+    ]);
+    // Sin fotos subidas por esa persona, nada cambia.
+    await removeAccountReviewMedia(deps, ZOE);
+    expect(await repo.listMedia([review.id])).toHaveLength(2);
+  });
+
+  it("registerComunidadAccountMedia lee los ids al recibir AccountDeleted, antes que quien se suscribe después; un fallo se registra", async () => {
+    const { deps, repo, tomCopy } = await anaWithTomsPhoto();
+    const events = createEventBus();
+    const errors: string[] = [];
+    let forgotten = false;
+    const uploaded = {
+      idsOf: (profileId: string) =>
+        forgotten ? Promise.resolve([]) : deps.uploaded.idsOf(profileId),
+    };
+    registerComunidadAccountMedia({
+      ...deps,
+      uploaded,
+      events,
+      logger: { error: (message: string) => void errors.push(message) },
+    });
+    // Como `medios`, que olvida quién subió cada foto.
+    events.subscribe("identidad.AccountDeleted", () => {
+      forgotten = true;
+      return Promise.resolve();
+    });
+    const deleted = (profileId: string) =>
+      ({
+        type: "identidad.AccountDeleted",
+        authId: `auth-${profileId}`,
+        profileId,
+        occurredAt: new Date(),
+      }) as DomainEvent;
+    await events.publish(deleted(TOM));
+    expect(await repo.findMedia(tomCopy.id)).toBeNull();
+
+    repo.removeMediaBySource = () => Promise.reject(new Error("base caída"));
+    forgotten = false;
+    await events.publish(deleted(TOM));
+    expect(errors).toEqual([
+      "comunidad: identidad.AccountDeleted (fotos en reseñas de otros) handler failed",
+    ]);
+  });
 });
 
 describe("descargar mis datos: comunidad", () => {
@@ -167,6 +261,15 @@ describe("descargar mis datos: comunidad", () => {
         },
       ],
       hiddenCreators: [{ profileId: ZOE, createdAt: expect.any(String) as string }],
+      stopNotices: [
+        {
+          planId: PLAN,
+          stopId: STOP,
+          kind: "closed",
+          text: null,
+          createdAt: expect.any(String) as string,
+        },
+      ],
     });
     // Nunca lleva a otras personas que denunciaron ni a la revisora.
     expect(JSON.stringify(data)).not.toContain(TOM);

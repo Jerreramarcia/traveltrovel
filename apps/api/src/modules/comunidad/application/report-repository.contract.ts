@@ -164,9 +164,19 @@ export function describeReportRepositoryContract(name: string, make: () => Promi
         createdAt: at(1),
       });
       const other = nextId();
-      await r.insertStopNotice(notice(ana));
+      const first = notice(ana);
+      const second = {
+        ...notice(ana),
+        kind: "hours" as const,
+        text: "Ahora abre a las diez",
+        createdAt: at(3),
+      };
+      await r.insertStopNotice(first);
+      await r.insertStopNotice(second);
       await r.insertStopNotice(notice(other));
+      expect(await r.listStopNoticesBy(ana)).toEqual([second, first]);
       await r.forgetProfile(ana);
+      expect(await r.listStopNoticesBy(ana)).toEqual([]);
       expect(await r.listByReporter(ana)).toEqual([]);
       expect(await r.countStopNoticesSince(ana, at(0))).toBe(0);
       expect(await r.listByReporter(theirs.reporterProfileId)).toEqual([theirs]);

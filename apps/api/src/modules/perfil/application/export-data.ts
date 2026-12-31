@@ -53,11 +53,15 @@ export type DataExportResult = {
     places: Record<string, unknown>[];
     lists: Record<string, unknown>[];
   };
-  /** Sección de `comunidad` (reseñas, denuncias y creadores ocultos), si el módulo está montado. */
+  /**
+   * Sección de `comunidad` (reseñas, denuncias, creadores ocultos y avisos de cambio), si el módulo
+   * está montado.
+   */
   comunidad?: {
     reviews: Record<string, unknown>[];
     reports: Record<string, unknown>[];
     hiddenCreators: Record<string, unknown>[];
+    stopNotices: Record<string, unknown>[];
   };
 };
 

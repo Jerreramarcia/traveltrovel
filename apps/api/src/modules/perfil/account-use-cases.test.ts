@@ -92,6 +92,7 @@ describe("exportData", () => {
       reviews: [{ id: "00000000-0000-7000-8000-0000000000c1", stars: 4 }],
       reports: [{ targetType: "plan", reason: "spam" }],
       hiddenCreators: [{ profileId: "00000000-0000-7000-8000-0000000000d1" }],
+      stopNotices: [{ kind: "closed", text: null }],
     };
     registry.register("comunidad", () => Promise.resolve(comunidad));
     const result = await exportData(
