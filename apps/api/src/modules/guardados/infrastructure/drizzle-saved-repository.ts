@@ -116,7 +116,10 @@ export class DrizzleSavedRepository implements SavedRepository {
     profileId: string,
     tripIds: string[],
   ): Promise<(SavedList & { itemCount: number })[]> {
-    const mine = and(eq(lists.visibility, "private"), eq(lists.profileId, profileId));
+    const mine = and(
+      inArray(lists.visibility, ["private", "public"]),
+      eq(lists.profileId, profileId),
+    );
     const where =
       tripIds.length > 0
         ? or(mine, and(eq(lists.visibility, "trip"), inArray(lists.tripId, tripIds)))
@@ -175,6 +178,23 @@ export class DrizzleSavedRepository implements SavedRepository {
       .where(and(eq(listItems.listId, listId), eq(listItems.id, itemId)))
       .returning({ id: listItems.id });
     return gone.length > 0;
+  }
+
+  async listPublicListsBy(profileId: string): Promise<SavedList[]> {
+    return (
+      await this.db
+        .select()
+        .from(lists)
+        .where(and(eq(lists.visibility, "public"), eq(lists.profileId, profileId)))
+        .orderBy(asc(lists.createdAt), asc(lists.id))
+    ).map(toList);
+  }
+
+  async makePublicListsPrivate(profileId: string): Promise<void> {
+    await this.db
+      .update(lists)
+      .set({ visibility: "private" })
+      .where(and(eq(lists.visibility, "public"), eq(lists.profileId, profileId)));
   }
 
   async convertTripLists(tripId: string): Promise<void> {

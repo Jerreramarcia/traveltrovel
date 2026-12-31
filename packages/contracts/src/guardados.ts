@@ -1,8 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ErrorResponseSchema } from "./errors.js";
-import { PlanSummarySchema } from "./planes.js";
+import { ProfileLinkSchema } from "./comunidad.js";
+import { PlanMediaSchema, PlanSummarySchema } from "./planes.js";
 
-export const LIST_VISIBILITIES = ["private", "trip"] as const;
+// `public`: «Pública en mi perfil» (fase 6b); solo con «Perfil público» encendido.
+export const LIST_VISIBILITIES = ["private", "trip", "public"] as const;
 
 export const SavedPlanListSchema = z
   .object({ plans: z.array(PlanSummarySchema) })
@@ -73,6 +75,54 @@ export const SavedListsSchema = z
   .object({ lists: z.array(SavedListSummarySchema) })
   .openapi("SavedLists");
 
+// --- Listas públicas (fase 6b) -------------------------------------------------------------
+
+/** Un medio de un plan con su plan: se sirve en `/v1/planes/{planId}/medios/{id}/…`. */
+export const PlanMediaRefSchema = PlanMediaSchema.extend({ planId: z.uuid() }).openapi(
+  "PlanMediaRef",
+);
+export type PlanMediaRef = z.infer<typeof PlanMediaRefSchema>;
+
+/** Un lugar de una lista pública: la copia de la parada (nombre, tipo, barrio, coordenadas y plan). */
+export const PublicPlaceSchema = SavedPlaceSchema.extend({}).openapi("PublicPlace");
+export type PublicPlace = z.infer<typeof PublicPlaceSchema>;
+
+// Con nombre propio: sin él el cliente generado pinta `PlanMediaRef & (Record<string, never> | null)`.
+const PublicListCoverSchema = PlanMediaRefSchema.nullable().openapi("PublicListCover");
+
+export const PublicListItemSchema = z
+  .discriminatedUnion("type", [
+    z.object({ type: z.literal("plan"), plan: PlanSummarySchema }).openapi("PublicListPlanItem"),
+    z.object({ type: z.literal("place"), place: PublicPlaceSchema }).openapi("PublicListPlaceItem"),
+  ])
+  .openapi("PublicListItem");
+export type PublicListItem = z.infer<typeof PublicListItemSchema>;
+
+/** Una lista pública en el perfil de su dueña. `cover`: la foto del primer plan con foto. */
+export const PublicListSummarySchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    cover: PublicListCoverSchema,
+    itemCount: z.number().int().min(0),
+  })
+  .openapi("PublicListSummary");
+export type PublicListSummary = z.infer<typeof PublicListSummarySchema>;
+
+/** Una lista pública por su enlace, sin sesión: solo salen los planes publicados y visibles. */
+export const PublicListSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    cover: PublicListCoverSchema,
+    owner: z
+      .object({ name: z.string(), profileLink: ProfileLinkSchema })
+      .openapi("PublicListOwner"),
+    items: z.array(PublicListItemSchema),
+  })
+  .openapi("PublicList");
+export type PublicList = z.infer<typeof PublicListSchema>;
+
 export const AddListItemInputSchema = z
   .union([z.object({ planId: z.uuid() }), z.object({ placeId: z.uuid() })])
   .openapi("AddListItemInput");
@@ -82,6 +132,10 @@ const errorContent = { "application/json": { schema: ErrorResponseSchema } };
 const unauthenticated = { content: errorContent, description: "Sin sesión válida" };
 const invalid = { content: errorContent, description: "Petición inválida" };
 const notFound = { content: errorContent, description: "No existe o no puedes verlo" };
+const profileNotPublic = {
+  content: errorContent,
+  description: "PROFILE_NOT_PUBLIC: una lista pública necesita «Perfil público» encendido",
+};
 const json = <T extends z.ZodType>(schema: T) => ({ "application/json": { schema } });
 const body = <T extends z.ZodType>(schema: T) => ({ content: json(schema), required: true });
 const PlanParamsSchema = z.object({ planId: z.uuid() });
@@ -179,6 +233,7 @@ export const createSavedListRoute = createRoute({
     400: invalid,
     401: unauthenticated,
     404: notFound,
+    409: profileNotPublic,
   },
 });
 
@@ -206,6 +261,7 @@ export const updateSavedListRoute = createRoute({
     401: unauthenticated,
     403: { content: errorContent, description: "Solo quien la creó puede hacerlo" },
     404: notFound,
+    409: profileNotPublic,
   },
 });
 
@@ -246,5 +302,18 @@ export const removeListItemRoute = createRoute({
     400: invalid,
     401: unauthenticated,
     404: notFound,
+  },
+});
+
+// Pública: sin `security`, el documento no exige sesión. Límite por IP (RATE_LIMIT_30).
+export const getPublicListRoute = createRoute({
+  method: "get",
+  path: "/v1/listas/{listId}",
+  request: { params: ListParamsSchema },
+  responses: {
+    200: { content: json(PublicListSchema), description: "Lista pública con sus elementos" },
+    400: invalid,
+    404: { content: errorContent, description: "No existe o no es pública" },
+    429: { content: errorContent, description: "RATE_LIMITED" },
   },
 });

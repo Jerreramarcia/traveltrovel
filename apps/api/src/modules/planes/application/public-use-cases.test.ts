@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { nextTestId, type PlanSpec } from "../testing/fixtures.js";
 import { ANA, BEA, STRANGER, setupPublic as setup } from "../testing/public-setup.js";
 import { APP_AUTHOR_NAME } from "./ports.js";
-import { getPublicPlan, getPublicPlanMedia, listPublicPlans } from "./public-use-cases.js";
+import {
+  creatorStats,
+  getPublicPlan,
+  getPublicPlanMedia,
+  listPublicPlans,
+} from "./public-use-cases.js";
 import { reindexPlan } from "./reindex.js";
 
 const QUERY = { limit: 20 } as const;
@@ -523,5 +528,69 @@ describe("fase 6b: insignia, nota, «Mejor valorados» y creadores ocultos", () 
     const forStranger = await listPublicPlans(deps, QUERY, STRANGER);
     expect(forStranger.plans.map((p) => p.id).sort()).toEqual([anas.id, app.id].sort());
     expect((await listPublicPlans(deps, QUERY, null)).plans).toHaveLength(2);
+  });
+});
+
+describe("creatorStats (página del creador, fase 6b)", () => {
+  const byAna = { authorKind: "profile", authorProfileId: ANA } as const;
+
+  it("cuenta solo sus planes publicados y visibles: tarjetas, viajeros, sitios e insignias", async () => {
+    const { deps, add } = setup();
+    const lisboa = await add({
+      ...byAna,
+      title: "Lisboa",
+      city: "Lisboa",
+      uses: 3,
+      verified: true,
+    });
+    const oporto = await add({ ...byAna, title: "Oporto", city: "Oporto", uses: 2 });
+    // Ni el oculto, ni el retirado, ni el que no se ha publicado, ni los de otra persona.
+    await add({ ...byAna, title: "Oculto", city: "Madrid", country: "ES", status: "hidden" });
+    await add({
+      ...byAna,
+      title: "Retirado",
+      city: "Roma",
+      country: "IT",
+      status: "removed",
+      publishedVersion: 1,
+    });
+    await add({
+      ...byAna,
+      title: "Borrador",
+      city: "París",
+      country: "FR",
+      publishedVersion: null,
+    });
+    await add({ authorKind: "profile", authorProfileId: BEA, title: "De Bea", city: "Faro" });
+    const stats = await creatorStats(deps, ANA);
+    expect(stats.plans.map((p) => p.id).sort()).toEqual([lisboa.id, oporto.id].sort());
+    expect(stats.plans[0]?.author).toEqual({
+      kind: "profile",
+      name: "Ana Pérez",
+      profileLink: { username: null, profileId: ANA },
+    });
+    expect(stats.counters).toEqual({ plans: 2, travelers: 5 });
+    expect(stats.places).toEqual({ countries: 1, cities: 2 });
+    expect(stats.verifiedTrips).toBe(1);
+  });
+
+  it("una misma ciudad en dos países cuenta dos veces; sin insignias, verifiedTrips es null", async () => {
+    const { deps, add } = setup();
+    await add({ ...byAna, title: "Valencia", city: "Valencia", country: "ES" });
+    await add({ ...byAna, title: "Valencia VE", city: "Valencia", country: "VE" });
+    await add({ ...byAna, title: "Valencia otra vez", city: "Valencia", country: "ES" });
+    const stats = await creatorStats(deps, ANA);
+    expect(stats.places).toEqual({ countries: 2, cities: 2 });
+    expect(stats.verifiedTrips).toBeNull();
+  });
+
+  it("sin planes: todo a cero", async () => {
+    const { deps } = setup();
+    expect(await creatorStats(deps, STRANGER)).toEqual({
+      plans: [],
+      counters: { plans: 0, travelers: 0 },
+      places: { countries: 0, cities: 0 },
+      verifiedTrips: null,
+    });
   });
 });

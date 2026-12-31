@@ -1,19 +1,34 @@
-import type { ListInput, PlanSummary, SavedPlace as SavedPlaceView } from "@app/contracts";
+import type {
+  ListInput,
+  PlanMediaRef,
+  PlanSummary,
+  PublicList,
+  PublicListItem,
+  PublicListSummary,
+  SavedPlace as SavedPlaceView,
+} from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { ListItem, SavedList, SavedPlace } from "../domain/saved.js";
-import type { PlanSource, TripMembers } from "./ports.js";
+import type { ListOwners, PlanSource, TripMembers } from "./ports.js";
 import type { SavedRepository } from "./saved-repository.js";
 
 export type SavedUseCaseDeps = {
   repo: SavedRepository;
   members: TripMembers;
   plans: PlanSource;
+  owners: ListOwners;
   newId(): string;
   now(): Date;
 };
 
 const notFound = () => new DomainError("NOT_FOUND", "No encontrado", 404);
 const forbidden = () => new DomainError("FORBIDDEN", "Sin permiso", 403);
+const profileNotPublic = () =>
+  new DomainError(
+    "PROFILE_NOT_PUBLIC",
+    "Una lista pública necesita «Perfil público» encendido",
+    409,
+  );
 
 const placeView = (p: SavedPlace): SavedPlaceView => ({
   id: p.id,
@@ -121,8 +136,9 @@ export async function deleteSavedPlace(
 // --- Listas -----------------------------------------------------------------------------
 
 /**
- * Toda decisión de acceso a una lista pasa por aquí. Una privada es de quien la creó; una de
- * grupo, de los miembros activos del viaje. Cualquier otra persona: 404.
+ * Toda decisión de acceso a una lista desde Guardados pasa por aquí. Una privada o una pública es
+ * de quien la creó; una de grupo, de los miembros activos del viaje. Cualquier otra persona: 404 (la
+ * pública la ve por su enlace, `getPublicList`, sin poder cambiarla).
  */
 async function accessibleList(
   deps: Pick<SavedUseCaseDeps, "repo" | "members">,
@@ -131,7 +147,7 @@ async function accessibleList(
 ): Promise<SavedList> {
   const list = await deps.repo.findList(listId);
   if (!list) throw notFound();
-  if (list.visibility === "private") {
+  if (list.visibility !== "trip") {
     if (list.profileId !== profileId) throw notFound();
   } else if (list.tripId === null || !(await deps.members.isMember(list.tripId, profileId))) {
     throw notFound();
@@ -140,10 +156,14 @@ async function accessibleList(
 }
 
 async function checkTarget(
-  deps: Pick<SavedUseCaseDeps, "members">,
+  deps: Pick<SavedUseCaseDeps, "members" | "owners">,
   profileId: string,
   input: ListInput,
 ): Promise<void> {
+  // Una lista pública necesita un perfil donde verse: la app enciende antes «Perfil público».
+  if (input.visibility === "public" && !(await deps.owners.of(profileId))?.username) {
+    throw profileNotPublic();
+  }
   if (
     input.visibility === "trip" &&
     !(await deps.members.isMember(input.tripId as string, profileId))
@@ -155,7 +175,7 @@ async function checkTarget(
 type ListView = {
   id: string;
   name: string;
-  visibility: "private" | "trip";
+  visibility: "private" | "trip" | "public";
   tripId: string | null;
   /** `true` si quien pregunta la creó: solo esa persona cambia su visibilidad o la borra. */
   mine: boolean;
@@ -180,10 +200,10 @@ export type ListItemView = {
   place: SavedPlaceView | null;
 };
 
-/** Los elementos con sus datos; el plan que `viewer` ya no puede ver no sale. */
+/** Los elementos con sus datos; el plan que `viewer` ya no puede ver no sale (`null`: sin sesión). */
 async function itemsOf(
-  deps: SavedUseCaseDeps,
-  profileId: string,
+  deps: Pick<SavedUseCaseDeps, "repo" | "plans">,
+  profileId: string | null,
   items: ListItem[],
 ): Promise<ListItemView[]> {
   const places = new Map(
@@ -311,6 +331,77 @@ export async function removeListItem(
 ): Promise<void> {
   const list = await accessibleList(deps, profileId, listId);
   if (!(await deps.repo.deleteItem(list.id, itemId))) throw notFound();
+}
+
+// --- Listas públicas ---------------------------------------------------------------------
+
+/**
+ * Lo que enseña una lista pública a cualquiera: sus planes como los ve alguien sin sesión (los no
+ * publicados, ocultos o retirados no salen) y sus lugares, que ya son una copia pública. La portada
+ * es la foto del primer plan con foto que sale.
+ */
+async function publicContentOf(
+  deps: Pick<SavedUseCaseDeps, "repo" | "plans">,
+  list: SavedList,
+): Promise<{ cover: PlanMediaRef | null; items: PublicListItem[] }> {
+  const items: PublicListItem[] = [];
+  for (const view of await itemsOf(deps, null, await deps.repo.listItems(list.id))) {
+    if (view.plan) items.push({ type: "plan", plan: view.plan });
+    else if (view.place) items.push({ type: "place", place: view.place });
+  }
+  const withPhoto = items.find((i) => i.type === "plan" && i.plan.cover?.kind === "photo");
+  const cover =
+    withPhoto?.type === "plan" && withPhoto.plan.cover
+      ? { planId: withPhoto.plan.id, ...withPhoto.plan.cover }
+      : null;
+  return { cover, items };
+}
+
+/**
+ * Una lista pública por su enlace, sin sesión. 404 si no existe o no es pública, y también si su
+ * dueña ya no tiene «Perfil público» o borró la cuenta (por si se perdiera el aviso que la pasa a
+ * «Solo yo»).
+ */
+export async function getPublicList(
+  deps: Pick<SavedUseCaseDeps, "repo" | "plans" | "owners">,
+  listId: string,
+): Promise<PublicList> {
+  const list = await deps.repo.findList(listId);
+  if (!list || list.visibility !== "public") throw notFound();
+  const owner = await deps.owners.of(list.profileId);
+  if (!owner?.username) throw notFound();
+  const { cover, items } = await publicContentOf(deps, list);
+  return {
+    id: list.id,
+    name: list.name,
+    cover,
+    owner: {
+      name: owner.name,
+      profileLink: { username: owner.username, profileId: list.profileId },
+    },
+    items,
+  };
+}
+
+/** Las listas públicas de una persona, para su página de creador (puerto `PublicLists` de `perfil`). */
+export async function publicListsOf(
+  deps: Pick<SavedUseCaseDeps, "repo" | "plans">,
+  profileId: string,
+): Promise<PublicListSummary[]> {
+  const out: PublicListSummary[] = [];
+  for (const list of await deps.repo.listPublicListsBy(profileId)) {
+    const { cover, items } = await publicContentOf(deps, list);
+    out.push({ id: list.id, name: list.name, cover, itemCount: items.length });
+  }
+  return out;
+}
+
+/** Al apagar «Perfil público» (`perfil.PublicProfileTurnedOff`), sus listas públicas pasan a «Solo yo». */
+export async function makeListsPrivate(
+  deps: Pick<SavedUseCaseDeps, "repo">,
+  profileId: string,
+): Promise<void> {
+  await deps.repo.makePublicListsPrivate(profileId);
 }
 
 // --- Cuenta y viaje ---------------------------------------------------------------------

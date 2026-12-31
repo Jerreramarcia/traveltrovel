@@ -102,7 +102,10 @@ export async function publishedMediaOf(
   return selectedMedia(draft?.selection ?? [], rows);
 }
 
-async function summaryOf(deps: PublicPlanDeps, row: PlanSummaryRow): Promise<PlanSummary> {
+async function summaryOf(
+  deps: Pick<PublicPlanDeps, "plans" | "media" | "authors">,
+  row: PlanSummaryRow,
+): Promise<PlanSummary> {
   const { plan, version } = row;
   const media = await publishedMediaOf(deps, plan.id, version.version);
   return {
@@ -153,6 +156,44 @@ export async function listPublicPlans(
   const plans: PlanSummary[] = [];
   for (const row of rows) plans.push(await summaryOf(deps, row));
   return { plans, nextCursor: found.nextCursor };
+}
+
+/** Lo que la página de un creador cuenta de sus planes (spec 6b §2.3.2). */
+export type CreatorStats = {
+  /** Las tarjetas de sus planes publicados y visibles, el más reciente primero. */
+  plans: PlanSummary[];
+  /** `plans`: cuántos son; `travelers`: la suma de sus usos. */
+  counters: { plans: number; travelers: number };
+  /** «Dónde ha estado»: países distintos y ciudades distintas (ciudad y país). */
+  places: { countries: number; cities: number };
+  /** Cuántos llevan «Plan probado»; `null` si ninguno. */
+  verifiedTrips: number | null;
+};
+
+/**
+ * Los números de la página de un creador, contados solo con sus planes publicados y visibles (ni
+ * ocultos, ni retirados, ni sin publicar): nunca con sus viajes, que son privados.
+ */
+export async function creatorStats(
+  deps: Pick<PublicPlanDeps, "plans" | "media" | "authors">,
+  profileId: string,
+): Promise<CreatorStats> {
+  const visible = (await deps.plans.listByAuthor(profileId)).filter(isPublic);
+  const rows = (await deps.plans.listSummaries(visible.map((p) => p.id))).filter((r) =>
+    isPublic(r.plan),
+  );
+  const plans: PlanSummary[] = [];
+  for (const row of rows) plans.push(await summaryOf(deps, row));
+  const countries = new Set(rows.map((r) => r.version.country));
+  // Una ciudad es su nombre en su país: Valencia (ES) y Valencia (VE) son dos.
+  const cities = new Set(rows.map((r) => JSON.stringify([r.version.city, r.version.country])));
+  const verified = rows.filter((r) => r.plan.verified === true).length;
+  return {
+    plans,
+    counters: { plans: rows.length, travelers: rows.reduce((sum, r) => sum + r.plan.uses, 0) },
+    places: { countries: countries.size, cities: cities.size },
+    verifiedTrips: verified === 0 ? null : verified,
+  };
 }
 
 /**

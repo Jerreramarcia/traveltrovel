@@ -1,9 +1,4 @@
-import {
-  PreferencesSchema,
-  ProfileSchema,
-  PublicProfileSchema,
-  SessionSchema,
-} from "@app/contracts";
+import { PreferencesSchema, ProfileSchema, CreatorPageSchema, SessionSchema } from "@app/contracts";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../app.js";
 import { InMemorySettingsRepository } from "../../sistema/index.js";
@@ -319,7 +314,7 @@ describe("PATCH /v1/perfil/yo", () => {
 });
 
 describe("GET /v1/perfil/{username}", () => {
-  it("devuelve el perfil público con los contadores a 0 y sin datos privados", async () => {
+  it("devuelve la página del creador, sin planes y sin datos privados", async () => {
     const { call, signUp } = setup();
     const { accessToken: token } = await signUp("a@example.test", "Juanma");
     await call("PATCH", "/v1/perfil/yo", {
@@ -329,12 +324,19 @@ describe("GET /v1/perfil/{username}", () => {
     const res = await call("GET", "/v1/perfil/Juanma");
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(PublicProfileSchema.parse(body)).toEqual({
+    expect(CreatorPageSchema.parse(body)).toMatchObject({
       username: "juanma",
       name: "Juanma",
+      initial: "J",
       bio: "Hola",
       city: "Sevilla",
-      counters: { plans: 0, travelers: 0, trips: 0 },
+      counters: { plans: 0, travelers: 0 },
+      rating: { average: null, count: 0 },
+      verifiedTrips: null,
+      places: { countries: 0, cities: 0 },
+      plans: [],
+      lists: [],
+      hiddenByMe: false,
     });
     expect(JSON.stringify(body)).not.toContain("example.test");
   });

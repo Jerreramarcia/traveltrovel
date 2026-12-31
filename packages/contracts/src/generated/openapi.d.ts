@@ -1127,52 +1127,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/perfil/{username}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    username: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Perfil público */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PublicProfile"];
-                    };
-                };
-                /** @description No existe o es privado */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/legal/documentos": {
         parameters: {
             query?: never;
@@ -7913,6 +7867,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/listas/{listId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    listId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lista pública con sus elementos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicList"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no es pública */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/guardados/planes": {
         parameters: {
             query?: never;
@@ -8289,6 +8307,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
+                /** @description PROFILE_NOT_PUBLIC: una lista pública necesita «Perfil público» encendido */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -8406,6 +8433,15 @@ export interface paths {
                 };
                 /** @description No existe o no puedes verlo */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROFILE_NOT_PUBLIC: una lista pública necesita «Perfil público» encendido */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9209,6 +9245,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/perfil/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    username: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página del creador con «Perfil público» encendido */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatorPage"];
+                    };
+                };
+                /** @description No existe o no tiene «Perfil público» */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/creadores/{profileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página del creador: con planes publicados y visibles, o con «Perfil público» */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatorPage"];
+                    };
+                };
+                /** @description Petición inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No existe o no tiene página */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notificaciones": {
         parameters: {
             query?: never;
@@ -9646,17 +9801,6 @@ export interface components {
         DeleteAccountRequest: {
             /** @enum {string} */
             confirmation: "ELIMINAR";
-        };
-        PublicProfile: {
-            username: string;
-            name: string;
-            bio: string | null;
-            city: string | null;
-            counters: {
-                plans: number;
-                travelers: number;
-                trips: number;
-            };
         };
         LegalDocumentsResponse: {
             documents: {
@@ -10882,12 +11026,40 @@ export interface components {
             tripId: string;
             dayNumber: number;
         };
-        SavedPlanList: {
-            plans: components["schemas"]["PlanSummary"][];
+        PublicList: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            cover: components["schemas"]["PublicListCover"];
+            owner: components["schemas"]["PublicListOwner"];
+            items: components["schemas"]["PublicListItem"][];
         };
-        SavedPlaceList: {
-            places: components["schemas"]["SavedPlace"][];
+        PublicListCover: components["schemas"]["PlanMedia"] & ({
+            /** Format: uuid */
+            planId: string;
+        } | null);
+        PublicListOwner: {
+            name: string;
+            profileLink: components["schemas"]["ProfileLink"];
         };
+        PublicListItem: components["schemas"]["PublicListPlanItem"] | components["schemas"]["PublicListPlaceItem"];
+        PublicListPlanItem: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "plan";
+            plan: components["schemas"]["PlanSummary"];
+        };
+        PublicListPlaceItem: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "place";
+            place: components["schemas"]["PublicPlace"];
+        };
+        PublicPlace: components["schemas"]["SavedPlace"] & Record<string, never>;
         SavedPlace: {
             /** Format: uuid */
             id: string;
@@ -10899,6 +11071,12 @@ export interface components {
             /** Format: uuid */
             planId: string;
             planTitle: string;
+        };
+        SavedPlanList: {
+            plans: components["schemas"]["PlanSummary"][];
+        };
+        SavedPlaceList: {
+            places: components["schemas"]["SavedPlace"][];
         };
         SavePlaceInput: {
             /** Format: uuid */
@@ -10914,7 +11092,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            visibility: "private" | "trip";
+            visibility: "private" | "trip" | "public";
             /** Format: uuid */
             tripId: string | null;
             mine: boolean;
@@ -10965,7 +11143,7 @@ export interface components {
         ListInput: {
             name: string;
             /** @enum {string} */
-            visibility: "private" | "trip";
+            visibility: "private" | "trip" | "public";
             /** Format: uuid */
             tripId: string | null;
         };
@@ -11082,6 +11260,37 @@ export interface components {
                 profileId: string;
                 name: string;
             }[];
+        };
+        CreatorPage: {
+            /** Format: uuid */
+            profileId: string;
+            name: string;
+            initial: string;
+            username: string | null;
+            city: string | null;
+            bio: string | null;
+            counters: components["schemas"]["CreatorCounters"];
+            rating: components["schemas"]["PlanRating"];
+            verifiedTrips: number | null;
+            places: components["schemas"]["CreatorPlaces"];
+            plans: components["schemas"]["PlanSummary"][];
+            lists: components["schemas"]["PublicListSummary"][];
+            hiddenByMe: boolean;
+        };
+        CreatorCounters: {
+            plans: number;
+            travelers: number;
+        };
+        CreatorPlaces: {
+            countries: number;
+            cities: number;
+        };
+        PublicListSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            cover: components["schemas"]["PublicListCover"];
+            itemCount: number;
         };
         NotificationPage: {
             items: components["schemas"]["Notification"][];

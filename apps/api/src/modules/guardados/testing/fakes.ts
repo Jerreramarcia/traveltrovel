@@ -1,4 +1,10 @@
-import type { PlanCard, PlanSource, TripMembers } from "../application/ports.js";
+import type {
+  ListOwner,
+  ListOwners,
+  PlanCard,
+  PlanSource,
+  TripMembers,
+} from "../application/ports.js";
 
 export class FakeTripMembers implements TripMembers {
   private readonly members = new Set<string>();
@@ -20,7 +26,7 @@ export class FakeTripMembers implements TripMembers {
   }
 }
 
-/** Planes visibles por persona; `hide` simula un plan que dejó de verse. */
+/** Planes visibles por persona (`null`: sin sesión); `hideFrom` simula un plan que dejó de verse. */
 export class FakePlanSource implements PlanSource {
   private readonly cards = new Map<string, PlanCard>();
   private readonly hidden = new Set<string>();
@@ -30,11 +36,23 @@ export class FakePlanSource implements PlanSource {
   remove(planId: string): void {
     this.cards.delete(planId);
   }
-  hideFrom(profileId: string, planId: string): void {
-    this.hidden.add(`${profileId}#${planId}`);
+  hideFrom(viewer: string | null, planId: string): void {
+    this.hidden.add(`${viewer ?? "anónimo"}#${planId}`);
   }
-  get(profileId: string, planId: string): Promise<PlanCard | null> {
-    if (this.hidden.has(`${profileId}#${planId}`)) return Promise.resolve(null);
+  get(viewer: string | null, planId: string): Promise<PlanCard | null> {
+    if (this.hidden.has(`${viewer ?? "anónimo"}#${planId}`)) return Promise.resolve(null);
     return Promise.resolve(this.cards.get(planId) ?? null);
+  }
+}
+
+/** Dueñas de listas: `username` es `null` sin «Perfil público»; sin entrada, cuenta borrada. */
+export class FakeListOwners implements ListOwners {
+  private readonly owners = new Map<string, ListOwner>();
+  set(profileId: string, owner: ListOwner | null): void {
+    if (owner) this.owners.set(profileId, owner);
+    else this.owners.delete(profileId);
+  }
+  of(profileId: string): Promise<ListOwner | null> {
+    return Promise.resolve(this.owners.get(profileId) ?? null);
   }
 }

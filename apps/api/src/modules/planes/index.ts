@@ -47,7 +47,12 @@ export {
 } from "./application/moderation.js";
 export { deleteAccountPlans } from "./application/cleanup.js";
 export { planFacts, plansUsedInTrip } from "./application/community-facts.js";
-export { getPublicPlan, type PublicPlanDeps } from "./application/public-use-cases.js";
+export {
+  creatorStats,
+  getPublicPlan,
+  type CreatorStats,
+  type PublicPlanDeps,
+} from "./application/public-use-cases.js";
 export { seedPlans, type PlanFile, type SeedResult } from "./scripts/seed-plans.js";
 export {
   setReviewer,

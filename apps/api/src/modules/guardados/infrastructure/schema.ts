@@ -54,7 +54,7 @@ export const lists = guardados.table(
     // Quien la creó.
     profileId: uuid("profile_id").notNull(),
     name: text("name").notNull(),
-    // private | trip: lo valida la capa de aplicación.
+    // private | trip | public: lo valida la capa de aplicación.
     visibility: text("visibility").notNull(),
     tripId: uuid("trip_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

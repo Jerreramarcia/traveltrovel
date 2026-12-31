@@ -1,5 +1,6 @@
 import { err, ok, type Result } from "@app/shared";
-import type { Preferences, Profile } from "../domain/profile.js";
+import type { EventBus } from "../../../platform/events.js";
+import type { Preferences, Profile, PublicProfileTurnedOff } from "../domain/profile.js";
 import type { ProfileChanges, ProfileRepository } from "./profile-repository.js";
 
 /** Preferencias parciales de un PATCH: lo que falta no se toca, ni dentro de `privacy`. */
@@ -33,19 +34,10 @@ function definedOnly<T extends object>(value: T | undefined): Partial<T> {
   ) as Partial<T>;
 }
 
-/** Datos que ve cualquiera de un perfil público. */
-export type PublicProfile = {
-  username: string;
-  name: string;
-  bio: string | null;
-  city: string | null;
-  counters: { plans: number; travelers: number; trips: number };
-};
-
 export type UpdateProfileFailure = "username_taken" | "not_found";
 
 export async function updateProfile(
-  deps: { repo: ProfileRepository; now?: () => Date },
+  deps: { repo: ProfileRepository; events: EventBus; now?: () => Date },
   profile: Profile,
   patch: ProfilePatch,
 ): Promise<Result<Profile, UpdateProfileFailure>> {
@@ -56,22 +48,18 @@ export async function updateProfile(
   // Completar los primeros pasos es irreversible y conserva la primera fecha.
   if (onboardingCompleted && !profile.onboardingCompletedAt) changes.onboardingCompletedAt = now;
   const result = await deps.repo.update(profile.id, changes, now);
-  return result.ok ? ok(result.value) : err(result.error);
-}
-
-/** `null` si no existe, está borrado o su dueño lo tiene privado: no se distinguen. */
-export async function getPublicProfile(
-  deps: { repo: ProfileRepository },
-  username: string,
-): Promise<PublicProfile | null> {
-  const profile = await deps.repo.findByUsername(username);
-  if (!profile || profile.deletedAt || !profile.preferences.privacy.publicProfile) return null;
-  return {
-    username: profile.username,
-    name: profile.name,
-    bio: profile.bio,
-    city: profile.city,
-    // Todavía no hay planes, viajeros ni viajes: salen a 0 hasta que existan sus módulos.
-    counters: { plans: 0, travelers: 0, trips: 0 },
-  };
+  if (!result.ok) return err(result.error);
+  // Al apagar «Perfil público», sus listas públicas pasan a «Solo yo» (lo hace `guardados`).
+  if (
+    profile.preferences.privacy.publicProfile &&
+    !result.value.preferences.privacy.publicProfile
+  ) {
+    const event: PublicProfileTurnedOff = {
+      type: "perfil.PublicProfileTurnedOff",
+      occurredAt: now,
+      profileId: profile.id,
+    };
+    await deps.events.publish(event);
+  }
+  return ok(result.value);
 }

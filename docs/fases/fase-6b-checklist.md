@@ -52,7 +52,7 @@ Código:
 - [x] «y» se queda delante de «hi» + vocal («y hielo», «y hiato»). `suggestions.test.ts`.
 - [x] El contador de toques sale con 2 si falta el archivo. `e2e/contar-toques.prueba.mjs`.
 - [x] `lint-maestro` revisa también `e2e/comun/`. `scripts/lint-maestro.prueba.mjs`.
-- Los contadores del perfil → **6b, tarea 4**.
+- [x] Los contadores del perfil: `GET /v1/perfil/{username}` devuelve ahora la página del creador, con los planes, los viajeros y la nota de verdad (tarea 4). `perfil/creator-page.test.ts`, `app.perfil.test.ts`.
 
 ### Tarea 2 · Reseñas, nota y creadores ocultos (API)
 
@@ -64,6 +64,13 @@ Código:
 - [x] Dos personas que reseñan el mismo plan a la vez: la última nota publicada cuenta las dos (bloqueo por plan en la transacción). `review-rating-concurrency.int.test.ts`.
 - [x] Borrar y volver a escribir no libera sitio en el tope de 20 al día, y `ReviewCreated` (el aviso al creador) sale solo la primera vez que esa persona reseña ese plan. `review-use-cases.test.ts`, `review-repository.contract.ts`.
 - [x] Una subida que otra petición ya adjuntó da `REVIEW_MEDIA_MISSING`; el texto se mide sin los espacios de los lados; editar cuenta 5 por minuto, como crear. `review-use-cases.test.ts`, `contracts/src/comunidad.test.ts`, `comunidad/http/routes.test.ts`.
+
+### Tarea 4 · Página del creador y listas públicas (API)
+
+- [x] La página del creador por id (`/v1/creadores/{profileId}`) y por `@usuario` (`/v1/perfil/{username}`): sin «Perfil público», solo por id y sin `@usuario`, ciudad, bio ni listas; sin planes ni perfil público, 404 por las dos; `hiddenByMe` con sesión. `perfil/creator-page.test.ts`, `app.perfil.test.ts`.
+- [x] Números contados solo con los planes publicados y visibles: planes, viajeros (suma de `uses`), «Dónde ha estado» (países y pares ciudad-país distintos) y planes con insignia. `planes/application/public-use-cases.test.ts` («creatorStats»).
+- [x] Listas `public`: crear o pasar a pública sin «Perfil público» da 409 `PROFILE_NOT_PUBLIC`; `GET /v1/listas/{listId}` sin sesión no enseña los planes retirados ni ocultos, y la portada es la foto del primer plan con foto que sale; apagar el perfil (`perfil.PublicProfileTurnedOff`) las pasa a «Solo yo». `guardados/application/use-cases.test.ts`, `saved-repository.contract.ts` (memoria e int), `perfil/use-cases.test.ts`, `app.perfil.test.ts`.
+- [x] Una conexión por petición: la nota tras una reseña, `hiddenByMe`, la lista pública sin el plan retirado y apagar el perfil. `app.int.test.ts` («shows the creator page with the rating after a review…»).
 
 ## Pruebas en el móvil
 
@@ -96,6 +103,11 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 14. **Tarea 2.** Las creaciones se apuntan en `comunidad.review_creations` (migración 0030), que no se purga: de ahí salen el tope diario y si es la primera reseña de esa persona en ese plan, y lo segundo necesita todo el historial. Crece como mucho 20 filas por persona y día.
 15. **Tarea 2.** Cada transacción que escribe una reseña empieza con `pg_advisory_xact_lock(hashtext('comunidad.plan'), hashtext(planId))`, como `medios.photos`: las reseñas del mismo plan se escriben de una en una y la nota publicada nunca se queda atrás. La moderación (tarea 5) tendrá que tomarlo también antes de ocultar y recalcular.
 16. **Tarea 2.** Cada vez que se adjunta una subida, sus ficheros se copian a una carpeta propia (`reviews/<reviewId>/<mediaId>/<copia>/`) y la fila guarda esas claves; se sirve por la clave de la fila. Así, si dos guardados de la misma reseña llevan la misma subida, el que pierde borra solo sus copias y la foto del que gana sigue.
+17. **Tarea 4.** La nota del creador sale de `planes` (`creatorRating`, media ponderada de la copia de la nota de sus planes visibles), no de `comunidad`.
+18. **Tarea 4.** Los elementos de `PublicList` llevan un discriminante: `{ type: "plan", plan }` o `{ type: "place", place }` (`PublicPlace` es la copia de `saved_places`). La portada (`PlanMediaRef`) es el `PlanMedia` de la portada del plan con su `planId`, solo si es una foto; `itemCount` de `PublicListSummary` cuenta lo que se ve sin sesión.
+19. **Tarea 4.** `GET /v1/listas/{listId}` da 404 también si la dueña ya no tiene «Perfil público» o borró la cuenta, aunque la lista siga `public` (por si se perdiera el evento). Volver a encender el perfil no vuelve a hacer públicas las listas.
+20. **Tarea 4.** Las dos rutas de la página del creador y la lista pública cuentan 30 por minuto (por IP sin sesión y por perfil con ella; la lista, por IP), como leer planes y reseñas. `PERFIL_RATE_POLICIES` y `GUARDADOS_RATE_POLICIES` están en `rate-limit-policies.test.ts`.
+21. **Tarea 4.** Visibilidad `public` sin migración: `guardados.lists.visibility` es texto y la valida la capa de aplicación.
 
 ## Pendiente
 

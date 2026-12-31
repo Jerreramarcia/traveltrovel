@@ -188,5 +188,39 @@ export function describeSavedRepositoryContract(name: string, create: () => Prom
       await repo.deleteList(l.id);
       expect(await repo.findList(l.id)).toBeNull();
     });
+
+    it("las listas públicas: las ve su dueña entre las suyas y salen por listPublicListsBy", async () => {
+      const repo = await make();
+      const [me, other] = [nextId(), nextId()];
+      const first = list(me, { visibility: "public", name: "Lisboa", createdAt: at(1) });
+      const second = list(me, { visibility: "public", name: "Oporto", createdAt: at(2) });
+      const hidden = list(me, { createdAt: at(3) });
+      const foreign = list(other, { visibility: "public", createdAt: at(4) });
+      for (const l of [second, first, hidden, foreign]) await repo.insertList(l);
+      expect((await repo.listListsFor(me, [])).map((l) => l.id)).toEqual([
+        first.id,
+        second.id,
+        hidden.id,
+      ]);
+      expect((await repo.listListsFor(other, [])).map((l) => l.id)).toEqual([foreign.id]);
+      expect((await repo.listPublicListsBy(me)).map((l) => l.id)).toEqual([first.id, second.id]);
+      expect(await repo.listPublicListsBy(nextId())).toEqual([]);
+    });
+
+    it("makePublicListsPrivate pasa a «Solo yo» solo las públicas de esa persona, con sus elementos", async () => {
+      const repo = await make();
+      const [me, other, trip] = [nextId(), nextId(), nextId()];
+      const pub = list(me, { visibility: "public" });
+      const shared = list(me, { visibility: "trip", tripId: trip });
+      const foreign = list(other, { visibility: "public" });
+      for (const l of [pub, shared, foreign]) await repo.insertList(l);
+      await repo.addItem(item(pub.id, { planId: nextId() }));
+      await repo.makePublicListsPrivate(me);
+      expect(await repo.findList(pub.id)).toMatchObject({ visibility: "private", tripId: null });
+      expect(await repo.findList(shared.id)).toMatchObject({ visibility: "trip", tripId: trip });
+      expect(await repo.findList(foreign.id)).toMatchObject({ visibility: "public" });
+      expect(await repo.listItems(pub.id)).toHaveLength(1);
+      expect(await repo.listPublicListsBy(me)).toEqual([]);
+    });
   });
 }

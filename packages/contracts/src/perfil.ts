@@ -1,5 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ErrorResponseSchema } from "./errors.js";
+import { PublicListSummarySchema } from "./guardados.js";
+import { PlanRatingSchema, PlanSummarySchema } from "./planes.js";
 import {
   CurrencySchema,
   EmailSchema,
@@ -47,20 +49,43 @@ export const ProfilePatchSchema = z
   .openapi("ProfilePatch");
 export type ProfilePatch = z.infer<typeof ProfilePatchSchema>;
 
-export const PublicProfileSchema = z
+/**
+ * La página de un creador (spec 6b §2.3). `username`, `city`, `bio` y `lists` solo salen con
+ * «Perfil público» encendido; si no, `null` y `[]`. Los números y «Dónde ha estado» se cuentan con
+ * sus planes publicados y visibles, nunca con sus viajes.
+ */
+export const CreatorPageSchema = z
   .object({
-    username: UsernameSchema,
-    name: NameSchema,
-    bio: z.string().max(280).nullable(),
+    profileId: z.uuid(),
+    name: z.string(),
+    /** La inicial del nombre, para el círculo (no hay avatares). */
+    initial: z.string(),
+    username: UsernameSchema.nullable(),
     city: z.string().max(80).nullable(),
-    counters: z.object({
-      plans: z.number().int().nonnegative(),
-      travelers: z.number().int().nonnegative(),
-      trips: z.number().int().nonnegative(),
-    }),
+    bio: z.string().max(280).nullable(),
+    counters: z
+      .object({
+        /** Planes publicados y visibles. */
+        plans: z.number().int().nonnegative(),
+        /** La suma de los usos de esos planes. */
+        travelers: z.number().int().nonnegative(),
+      })
+      .openapi("CreatorCounters"),
+    /** Media de todas las reseñas visibles de sus planes; `null` sin reseñas. */
+    rating: PlanRatingSchema,
+    /** Planes con «Plan probado»; `null` si no tiene ninguno. */
+    verifiedTrips: z.number().int().min(1).nullable(),
+    /** «Dónde ha estado»: países y ciudades distintos de sus planes publicados. */
+    places: z
+      .object({ countries: z.number().int().nonnegative(), cities: z.number().int().nonnegative() })
+      .openapi("CreatorPlaces"),
+    plans: z.array(PlanSummarySchema),
+    lists: z.array(PublicListSummarySchema),
+    /** `true` si quien mira ha ocultado a este creador; sin sesión, `false`. */
+    hiddenByMe: z.boolean(),
   })
-  .openapi("PublicProfile");
-export type PublicProfile = z.infer<typeof PublicProfileSchema>;
+  .openapi("CreatorPage");
+export type CreatorPage = z.infer<typeof CreatorPageSchema>;
 
 export const DataExportSchema = z
   .object({
@@ -189,15 +214,32 @@ export const deleteMyAccountRoute = createRoute({
   },
 });
 
+// Públicas: sin `security`, el documento no exige sesión; con una válida se sabe `hiddenByMe`.
 export const getPublicProfileRoute = createRoute({
   method: "get",
   path: "/v1/perfil/{username}",
   request: { params: z.object({ username: UsernameInputSchema }) },
   responses: {
     200: {
-      content: { "application/json": { schema: PublicProfileSchema } },
-      description: "Perfil público",
+      content: { "application/json": { schema: CreatorPageSchema } },
+      description: "Página del creador con «Perfil público» encendido",
     },
-    404: { content: errorContent, description: "No existe o es privado" },
+    404: { content: errorContent, description: "No existe o no tiene «Perfil público»" },
+    429: { content: errorContent, description: "RATE_LIMITED" },
+  },
+});
+
+export const getCreatorRoute = createRoute({
+  method: "get",
+  path: "/v1/creadores/{profileId}",
+  request: { params: z.object({ profileId: z.uuid() }) },
+  responses: {
+    200: {
+      content: { "application/json": { schema: CreatorPageSchema } },
+      description: "Página del creador: con planes publicados y visibles, o con «Perfil público»",
+    },
+    400: { content: errorContent, description: "Petición inválida" },
+    404: { content: errorContent, description: "No existe o no tiene página" },
+    429: { content: errorContent, description: "RATE_LIMITED" },
   },
 });

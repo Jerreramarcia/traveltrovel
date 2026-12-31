@@ -1,4 +1,5 @@
-export type ListVisibility = "private" | "trip";
+/** `public`: «Pública en mi perfil» (fase 6b); solo con «Perfil público» encendido. */
+export type ListVisibility = "private" | "trip" | "public";
 
 /** Un lugar guardado: copia de los datos de la parada, para que siga si el plan se borra. */
 export type SavedPlace = {
@@ -15,7 +16,10 @@ export type SavedPlace = {
   createdAt: Date;
 };
 
-/** `profileId` es quien la creó; las de grupo las ven y editan los miembros activos del viaje. */
+/**
+ * `profileId` es quien la creó; las de grupo las ven y editan los miembros activos del viaje. Una
+ * pública es de su dueña como una privada, y además la ve cualquiera por su enlace y en su perfil.
+ */
 export type SavedList = {
   id: string;
   profileId: string;

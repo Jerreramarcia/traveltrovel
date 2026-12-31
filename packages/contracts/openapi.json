@@ -965,65 +965,6 @@
           "confirmation"
         ]
       },
-      "PublicProfile": {
-        "type": "object",
-        "properties": {
-          "username": {
-            "type": "string",
-            "minLength": 3,
-            "maxLength": 30,
-            "pattern": "^[a-z0-9._]+$"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
-          },
-          "bio": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 280
-          },
-          "city": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 80
-          },
-          "counters": {
-            "type": "object",
-            "properties": {
-              "plans": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "travelers": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "trips": {
-                "type": "integer",
-                "minimum": 0
-              }
-            },
-            "required": [
-              "plans",
-              "travelers",
-              "trips"
-            ]
-          }
-        },
-        "required": [
-          "username",
-          "name",
-          "bio",
-          "city",
-          "counters"
-        ]
-      },
       "LegalDocumentsResponse": {
         "type": "object",
         "properties": {
@@ -7081,32 +7022,136 @@
           "dayNumber"
         ]
       },
-      "SavedPlanList": {
+      "PublicList": {
         "type": "object",
         "properties": {
-          "plans": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/PublicListCover"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PublicListOwner"
+          },
+          "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PlanSummary"
+              "$ref": "#/components/schemas/PublicListItem"
             }
           }
         },
         "required": [
-          "plans"
+          "id",
+          "name",
+          "cover",
+          "owner",
+          "items"
         ]
       },
-      "SavedPlaceList": {
+      "PublicListCover": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PlanMedia"
+          },
+          {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "planId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "planId"
+            ]
+          }
+        ]
+      },
+      "PublicListOwner": {
         "type": "object",
         "properties": {
-          "places": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SavedPlace"
-            }
+          "name": {
+            "type": "string"
+          },
+          "profileLink": {
+            "$ref": "#/components/schemas/ProfileLink"
           }
         },
         "required": [
-          "places"
+          "name",
+          "profileLink"
+        ]
+      },
+      "PublicListItem": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PublicListPlanItem"
+          },
+          {
+            "$ref": "#/components/schemas/PublicListPlaceItem"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "plan": "#/components/schemas/PublicListPlanItem",
+            "place": "#/components/schemas/PublicListPlaceItem"
+          }
+        }
+      },
+      "PublicListPlanItem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "plan"
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanSummary"
+          }
+        },
+        "required": [
+          "type",
+          "plan"
+        ]
+      },
+      "PublicListPlaceItem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "place"
+            ]
+          },
+          "place": {
+            "$ref": "#/components/schemas/PublicPlace"
+          }
+        },
+        "required": [
+          "type",
+          "place"
+        ]
+      },
+      "PublicPlace": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SavedPlace"
+          },
+          {
+            "type": "object",
+            "properties": {}
+          }
         ]
       },
       "SavedPlace": {
@@ -7154,6 +7199,34 @@
           "planTitle"
         ]
       },
+      "SavedPlanList": {
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanSummary"
+            }
+          }
+        },
+        "required": [
+          "plans"
+        ]
+      },
+      "SavedPlaceList": {
+        "type": "object",
+        "properties": {
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedPlace"
+            }
+          }
+        },
+        "required": [
+          "places"
+        ]
+      },
       "SavePlaceInput": {
         "type": "object",
         "properties": {
@@ -7199,7 +7272,8 @@
             "type": "string",
             "enum": [
               "private",
-              "trip"
+              "trip",
+              "public"
             ]
           },
           "tripId": {
@@ -7418,7 +7492,8 @@
             "type": "string",
             "enum": [
               "private",
-              "trip"
+              "trip",
+              "public"
             ]
           },
           "tripId": {
@@ -7908,6 +7983,149 @@
         },
         "required": [
           "creators"
+        ]
+      },
+      "CreatorPage": {
+        "type": "object",
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "initial": {
+            "type": "string"
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 3,
+            "maxLength": 30,
+            "pattern": "^[a-z0-9._]+$"
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 280
+          },
+          "counters": {
+            "$ref": "#/components/schemas/CreatorCounters"
+          },
+          "rating": {
+            "$ref": "#/components/schemas/PlanRating"
+          },
+          "verifiedTrips": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "places": {
+            "$ref": "#/components/schemas/CreatorPlaces"
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanSummary"
+            }
+          },
+          "lists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicListSummary"
+            }
+          },
+          "hiddenByMe": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "profileId",
+          "name",
+          "initial",
+          "username",
+          "city",
+          "bio",
+          "counters",
+          "rating",
+          "verifiedTrips",
+          "places",
+          "plans",
+          "lists",
+          "hiddenByMe"
+        ]
+      },
+      "CreatorCounters": {
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "travelers": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "plans",
+          "travelers"
+        ]
+      },
+      "CreatorPlaces": {
+        "type": "object",
+        "properties": {
+          "countries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cities": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "countries",
+          "cities"
+        ]
+      },
+      "PublicListSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/PublicListCover"
+          },
+          "itemCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cover",
+          "itemCount"
         ]
       },
       "NotificationPage": {
@@ -9040,42 +9258,6 @@
           },
           "503": {
             "description": "AUTH_PROVIDER_UNAVAILABLE",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/perfil/{username}": {
-      "get": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "username",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Perfil público",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PublicProfile"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No existe o es privado",
             "content": {
               "application/json": {
                 "schema": {
@@ -16548,6 +16730,63 @@
         }
       }
     },
+    "/v1/listas/{listId}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "listId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista pública con sus elementos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no es pública",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/guardados/planes": {
       "get": {
         "security": [
@@ -16898,6 +17137,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "PROFILE_NOT_PUBLIC: una lista pública necesita «Perfil público» encendido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -17033,6 +17282,16 @@
           },
           "404": {
             "description": "No existe o no puedes verlo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROFILE_NOT_PUBLIC: una lista pública necesita «Perfil público» encendido",
             "content": {
               "application/json": {
                 "schema": {
@@ -17898,6 +18157,109 @@
           },
           "401": {
             "description": "Sin sesión válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/perfil/{username}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página del creador con «Perfil público» encendido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatorPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no tiene «Perfil público»",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/creadores/{profileId}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "profileId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página del creador: con planes publicados y visibles, o con «Perfil público»",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatorPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no tiene página",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {

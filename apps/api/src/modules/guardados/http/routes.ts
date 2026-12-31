@@ -3,6 +3,7 @@ import {
   createSavedListRoute,
   deleteSavedListRoute,
   deleteSavedPlaceRoute,
+  getPublicListRoute,
   getSavedListRoute,
   listSavedListsRoute,
   listSavedPlacesRoute,
@@ -13,12 +14,14 @@ import {
   unsavePlanRoute,
   updateSavedListRoute,
 } from "@app/contracts";
-import type { DomainEvent } from "@app/shared";
+import { DomainError, type DomainEvent } from "@app/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
 import { requireAuth, verify } from "../../../platform/auth-middleware.js";
 import type { DataExportRegistry } from "../../../platform/data-export.js";
 import type { EventBus } from "../../../platform/events.js";
 import type { Logger } from "../../../platform/observability.js";
+import type { RateLimiter } from "../../../platform/rate-limit.js";
 import type { AuthProvider } from "../../identidad/index.js";
 import { currentProfile, requireProfile, type EnsureProfileDeps } from "../../perfil/index.js";
 import {
@@ -28,9 +31,11 @@ import {
   deleteSavedPlace,
   exportSaved,
   getList,
+  getPublicList,
   listLists,
   listSavedPlaces,
   listSavedPlans,
+  makeListsPrivate,
   removeListItem,
   savePlace,
   savePlan,
@@ -44,6 +49,11 @@ export type AccountDeletedEvent = DomainEvent & {
   type: "identidad.AccountDeleted";
   profileId: string;
 };
+/** Lo que `guardados` necesita de `perfil.PublicProfileTurnedOff`. */
+export type PublicProfileTurnedOffEvent = DomainEvent & {
+  type: "perfil.PublicProfileTurnedOff";
+  profileId: string;
+};
 /** Lo que `guardados` necesita de `viajes.TripDeleted` (no importa `viajes`). */
 export type TripDeletedEvent = DomainEvent & { type: "viajes.TripDeleted"; tripId: string };
 
@@ -55,7 +65,15 @@ export type GuardadosRoutesDeps = SavedUseCaseDeps & {
   dataExport: DataExportRegistry;
   /** Para los fallos de los suscriptores, que nunca se propagan. */
   logger: Pick<Logger, "error">;
+  rateLimiter: RateLimiter;
 };
+
+/** Límite de la lista pública (se abre sin sesión): 30 por 60 s por IP, como la lectura de planes. */
+export const GUARDADOS_RATE_POLICIES = {
+  publicListReadPerIp: { limit: 30, windowSeconds: 60 },
+} as const;
+
+const clientIp = (c: Context) => c.req.header("cf-connecting-ip") ?? "unknown";
 
 /**
  * Rutas de `guardados`. Salir de un viaje (`grupo.MemberLeft`) no necesita suscriptor: el acceso
@@ -70,7 +88,7 @@ export function registerGuardadosRoutes(app: OpenAPIHono, deps: GuardadosRoutesD
   deps.dataExport.register("guardados", ({ profileId }) => exportSaved(deps, profileId));
 
   // El bus es síncrono y un error convertiría en un 500 un borrado ya confirmado.
-  const safely = <E extends AccountDeletedEvent | TripDeletedEvent>(
+  const safely = <E extends AccountDeletedEvent | TripDeletedEvent | PublicProfileTurnedOffEvent>(
     type: E["type"],
     handle: (e: E) => Promise<void>,
   ) => {
@@ -88,6 +106,22 @@ export function registerGuardadosRoutes(app: OpenAPIHono, deps: GuardadosRoutesD
     deps.repo.deleteProfile(e.profileId),
   );
   safely<TripDeletedEvent>("viajes.TripDeleted", (e) => deps.repo.convertTripLists(e.tripId));
+  // Una lista pública necesita un perfil donde verse: al apagarlo, sus listas pasan a «Solo yo».
+  safely<PublicProfileTurnedOffEvent>("perfil.PublicProfileTurnedOff", (e) =>
+    makeListsPrivate(deps, e.profileId),
+  );
+
+  // Fuera de `/v1/guardados/*`: se abre sin sesión.
+  app.openapi(getPublicListRoute, async (c) => {
+    const { limit, windowSeconds } = GUARDADOS_RATE_POLICIES.publicListReadPerIp;
+    const { allowed } = await deps.rateLimiter.hit(
+      `guardados:lista:ip:${clientIp(c)}`,
+      limit,
+      windowSeconds,
+    );
+    if (!allowed) throw new DomainError("RATE_LIMITED", "Demasiadas peticiones", 429);
+    return c.json(await getPublicList(deps, c.req.valid("param").listId), 200);
+  });
 
   app.openapi(listSavedPlansRoute, async (c) =>
     c.json({ plans: await listSavedPlans(deps, currentProfile(c).id) }, 200),

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { InMemoryProfileRepository } from "./infrastructure/in-memory-profile-repository.js";
 import { createProfileIdResolver, ensureProfile } from "./application/ensure-profile.js";
+import { updateProfile } from "./application/profile-use-cases.js";
+import { createEventBus } from "../../platform/events.js";
 
 const NOW = new Date("2026-12-19T10:00:00Z");
 
@@ -67,5 +69,41 @@ describe("ensureProfile", () => {
     const resolve = createProfileIdResolver({ repo });
     const id = await resolve("auth-1", { name: "Ana" });
     expect(id).toBe((await repo.findByAuthId("auth-1"))?.id);
+  });
+});
+
+describe("updateProfile y «Perfil público» (fase 6b)", () => {
+  async function setup() {
+    const repo = new InMemoryProfileRepository();
+    const events = createEventBus();
+    const seen: unknown[] = [];
+    events.subscribe("perfil.PublicProfileTurnedOff", (e) => {
+      seen.push(e);
+      return Promise.resolve();
+    });
+    const profile = await ensureProfile({ repo, now: () => NOW }, "auth-1", { name: "Ana" });
+    const deps = { repo, events, now: () => NOW };
+    const privacy = (publicProfile: boolean) => ({ preferences: { privacy: { publicProfile } } });
+    return { deps, profile, seen, privacy };
+  }
+
+  it("apagarlo cuando estaba encendido publica perfil.PublicProfileTurnedOff", async () => {
+    const { deps, profile, seen, privacy } = await setup();
+    const on = await updateProfile(deps, profile, privacy(true));
+    if (!on.ok) throw new Error("no se encendió");
+    expect(seen).toEqual([]);
+    await updateProfile(deps, on.value, privacy(false));
+    expect(seen).toEqual([
+      { type: "perfil.PublicProfileTurnedOff", occurredAt: NOW, profileId: profile.id },
+    ]);
+  });
+
+  it("dejarlo apagado, o cambiar otra cosa con él encendido, no publica nada", async () => {
+    const { deps, profile, seen, privacy } = await setup();
+    await updateProfile(deps, profile, privacy(false));
+    const on = await updateProfile(deps, profile, privacy(true));
+    if (!on.ok) throw new Error("no se encendió");
+    await updateProfile(deps, on.value, { bio: "Hola" });
+    expect(seen).toEqual([]);
   });
 });

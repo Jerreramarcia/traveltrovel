@@ -57,6 +57,8 @@ import {
   type VideoRepository,
 } from "./modules/medios/index.js";
 import {
+  creatorRating,
+  creatorStats,
   getPublicPlan,
   planFacts,
   plansUsedInTrip,
@@ -72,8 +74,10 @@ import {
   type TripTarget,
 } from "./modules/planes/index.js";
 import {
+  createPublicLists,
   createSavedPlans,
   registerGuardadosRoutes,
+  type ListOwners,
   type PlanSource,
   type SavedRepository,
   type TripMembers as SavedTripMembers,
@@ -90,7 +94,11 @@ import {
   registerNotificacionesRoutes,
   type NotificationRepository,
 } from "./modules/notificaciones/index.js";
-import { registerPerfilRoutes, type ProfileRepository } from "./modules/perfil/index.js";
+import {
+  registerCreatorRoutes,
+  registerPerfilRoutes,
+  type ProfileRepository,
+} from "./modules/perfil/index.js";
 import { registerLegalRoutes, type AcceptanceRepository } from "./modules/soporte-legal/index.js";
 import { registerSistemaRoutes, type SettingsRepository } from "./modules/sistema/index.js";
 import { createDataExportRegistry } from "./platform/data-export.js";
@@ -613,9 +621,9 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   };
   // `guardados` lee la ficha de un plan tal como la ve cada persona; nunca importa `planes`.
   const planSource: PlanSource = {
-    async get(profileId, planId) {
+    async get(viewer, planId) {
       try {
-        const plan = await getPublicPlan(publicPlanDeps, profileId, planId);
+        const plan = await getPublicPlan(publicPlanDeps, viewer, planId);
         return {
           summary: {
             id: plan.id,
@@ -655,10 +663,20 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     isMember: async (tripId, profileId) => (await membership.roleOf(tripId, profileId)) !== null,
     tripIdsOf: (profileId) => membership.tripIdsOf(profileId),
   };
+  // `guardados` sabe por este puerto el nombre de la dueña de una lista y si tiene «Perfil público»
+  // (su `@usuario` solo sale entonces); nunca importa `perfil` para leerlo.
+  const listOwners: ListOwners = {
+    async of(profileId) {
+      const found = await authorNames.profileOf(profileId);
+      return found?.link ? { name: found.name, username: found.link.username } : null;
+    },
+  };
   registerGuardadosRoutes(app, {
     repo: deps.savedRepository,
     members: savedTripMembers,
     plans: planSource,
+    owners: listOwners,
+    rateLimiter: deps.rateLimiter,
     events: deps.events,
     dataExport,
     logger: deps.logger,
@@ -714,6 +732,18 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     },
     newId,
     now,
+  });
+  // La página del creador junta `planes` (tarjetas, números, nota), `guardados` (listas públicas) y
+  // `comunidad` (si quien mira lo ocultó), por puertos: `perfil` no importa ninguno.
+  registerCreatorRoutes(app, {
+    repo: deps.profileRepository,
+    stats: { of: (profileId) => creatorStats(publicPlanDeps, profileId) },
+    rating: { of: (profileId) => creatorRating({ plans: deps.planRepository }, profileId) },
+    lists: createPublicLists({ repo: deps.savedRepository, plans: planSource }),
+    hidden: hiddenCreators,
+    auth: deps.auth,
+    rateLimiter: deps.rateLimiter,
+    ...(deps.now ? { now: deps.now } : {}),
   });
   // Después de `grupo` y `viajes`: sus suscriptores van detrás de los de borrado de cuenta y viaje.
   registerNotificacionesRoutes(app, {

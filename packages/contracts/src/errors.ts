@@ -50,6 +50,7 @@ export const ERROR_CODES = [
   "REVIEW_NOT_ALLOWED",
   "ALREADY_REVIEWED",
   "REVIEW_MEDIA_MISSING",
+  "PROFILE_NOT_PUBLIC",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

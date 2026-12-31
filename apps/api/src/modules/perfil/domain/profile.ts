@@ -1,7 +1,7 @@
 export const LANGUAGES = ["es", "en", "pt", "fr", "de", "it"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-import type { Currency } from "@app/shared";
+import type { Currency, DomainEvent } from "@app/shared";
 
 export { CURRENCIES, type Currency } from "@app/shared";
 
@@ -83,3 +83,12 @@ export function anonymizedFields(
     preferences: defaultPreferences(),
   };
 }
+
+/**
+ * Una persona apaga «Perfil público» (estaba encendido). `guardados` lo escucha y pasa a «Solo yo»
+ * sus listas públicas (spec 6b §2.6.7).
+ */
+export type PublicProfileTurnedOff = DomainEvent & {
+  type: "perfil.PublicProfileTurnedOff";
+  profileId: string;
+};

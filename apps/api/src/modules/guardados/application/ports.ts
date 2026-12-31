@@ -24,8 +24,17 @@ export type PlanCard = { summary: PlanSummary; stops: PlanStopCard[] };
 
 /**
  * Puerto de `planes` (se implementa en `app.ts` con `getPublicPlan`): el plan tal como lo ve esa
- * persona, o `null` si no existe o no puede verlo (borrador, sin aprobar, oculto y no guardado).
+ * persona (`null`: sin sesión, como en una lista pública), o `null` si no existe o no puede verlo
+ * (borrador, sin aprobar, oculto o retirado y no guardado).
  */
 export interface PlanSource {
-  get(profileId: string, planId: string): Promise<PlanCard | null>;
+  get(viewer: string | null, planId: string): Promise<PlanCard | null>;
+}
+
+/** La dueña de una lista: `username` solo con «Perfil público» encendido (si no, `null`). */
+export type ListOwner = { name: string; username: string | null };
+
+/** Puerto de `perfil` (se implementa en `app.ts`): `null` si no existe o borró la cuenta. */
+export interface ListOwners {
+  of(profileId: string): Promise<ListOwner | null>;
 }

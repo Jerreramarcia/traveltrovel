@@ -103,7 +103,7 @@ export class InMemorySavedRepository implements SavedRepository {
     return Promise.resolve(
       this.lists
         .filter((l) =>
-          l.visibility === "private"
+          l.visibility !== "trip"
             ? l.profileId === profileId
             : l.tripId !== null && tripIds.includes(l.tripId),
         )
@@ -138,6 +138,25 @@ export class InMemorySavedRepository implements SavedRepository {
     const before = this.items.length;
     this.items = this.items.filter((i) => !(i.listId === listId && i.id === itemId));
     return Promise.resolve(this.items.length < before);
+  }
+
+  listPublicListsBy(profileId: string): Promise<SavedList[]> {
+    return Promise.resolve(
+      this.lists
+        .map((l, order) => ({ l, order }))
+        .filter(({ l }) => l.visibility === "public" && l.profileId === profileId)
+        .sort((a, b) => a.l.createdAt.getTime() - b.l.createdAt.getTime() || a.order - b.order)
+        .map(({ l }) => ({ ...l })),
+    );
+  }
+
+  makePublicListsPrivate(profileId: string): Promise<void> {
+    this.lists = this.lists.map((l) =>
+      l.visibility === "public" && l.profileId === profileId
+        ? { ...l, visibility: "private" as const }
+        : l,
+    );
+    return Promise.resolve();
   }
 
   convertTripLists(tripId: string): Promise<void> {

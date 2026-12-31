@@ -35,6 +35,8 @@ import {
   SavedPlanListSchema,
   ReviewListSchema,
   ReviewSchema,
+  CreatorPageSchema,
+  PublicListSchema,
 } from "@app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { COPYRIGHT_XYZ, fakeVideo, indexOfText } from "./platform/testing/video-fixtures.js";
@@ -2762,6 +2764,121 @@ describe("the app on one connection per request (max: 1)", () => {
     const after = ReviewListSchema.parse((await ok("GET", reviews)).json());
     expect(after.summary).toMatchObject({ average: 4, count: 2 });
   });
+  it("shows the creator page with the rating after a review and a public list without its removed plan, on one connection", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const zoe = await person("zoe");
+    const lisboa = buildPlan({
+      title: "Lisboa en 3 días",
+      city: "Lisboa",
+      country: "PT",
+      uses: 2,
+      authorKind: "profile",
+      authorProfileId: zoe.profileId,
+    });
+    const oporto = buildPlan({
+      title: "Oporto",
+      city: "Oporto",
+      country: "PT",
+      authorKind: "profile",
+      authorProfileId: zoe.profileId,
+    });
+    const roma = buildPlan({
+      title: "Roma",
+      city: "Roma",
+      country: "IT",
+      uses: 9,
+      status: "removed",
+      publishedVersion: 1,
+      authorKind: "profile",
+      authorProfileId: zoe.profileId,
+    });
+    const conn = createDb(databaseUrl);
+    try {
+      const repo = new DrizzlePlanRepository(conn.db);
+      for (const built of [lisboa, oporto, roma]) {
+        createdPlans.push(built.plan.id);
+        await repo.insert(built.plan, built.versions);
+        await reindexPlan({ plans: repo, search: new PostgresSearchIndex(conn.db) }, built.plan.id);
+      }
+    } finally {
+      await conn.close();
+    }
+    const creator = `/v1/creadores/${zoe.profileId}`;
+    const before = CreatorPageSchema.parse((await ok("GET", creator)).json());
+    expect(before).toMatchObject({
+      username: null,
+      counters: { plans: 2, travelers: 2 },
+      places: { countries: 1, cities: 2 },
+      rating: { average: null, count: 0 },
+      lists: [],
+    });
+
+    // Ana usa Lisboa en un viaje que empieza hoy y lo reseña: la página refleja la nota.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date());
+    const end = new Date(Date.parse(`${today}T12:00:00Z`) + 2 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const trip = TripSchema.parse(
+      (
+        await ok("POST", "/v1/viajes", ana.token, { ...TRIP, startDate: today, endDate: end })
+      ).json(),
+    );
+    createdTrips.push(trip.id);
+    await ok("POST", `/v1/planes/${lisboa.plan.id}/usar`, ana.token, {
+      trip: { tripId: trip.id },
+      startDay: 1,
+    });
+    const created = await call("POST", `/v1/planes/${lisboa.plan.id}/resenas`, ana.token, {
+      tripId: trip.id,
+      stars: 5,
+      tags: [],
+      text: null,
+      media: [],
+    });
+    expect(created.status).toBe(201);
+    await ok("PUT", `/v1/creadores-ocultos/${zoe.profileId}`, tom.token);
+    const rated = CreatorPageSchema.parse((await ok("GET", creator, tom.token)).json());
+    expect(rated).toMatchObject({
+      rating: { average: 5, count: 1 },
+      counters: { plans: 2, travelers: 3 },
+      hiddenByMe: true,
+    });
+
+    // «Perfil público» encendido: su @usuario y su lista pública, sin el plan retirado.
+    const me = (await ok("GET", "/v1/perfil/yo", zoe.token)).json() as { username: string };
+    expect((await call("GET", `/v1/perfil/${me.username}`)).status).toBe(404);
+    const body = { name: "Portugal", visibility: "public", tripId: null };
+    const refused = await call("POST", "/v1/guardados/listas", zoe.token, body);
+    expect(refused.status).toBe(409);
+    expect(refused.json()).toMatchObject({ error: { code: "PROFILE_NOT_PUBLIC" } });
+    const turnOn = (publicProfile: boolean) =>
+      ok("PATCH", "/v1/perfil/yo", zoe.token, { preferences: { privacy: { publicProfile } } });
+    await turnOn(true);
+    const list = SavedListSchema.parse(
+      (await ok("POST", "/v1/guardados/listas", zoe.token, body)).json(),
+    );
+    for (const planId of [roma.plan.id, lisboa.plan.id]) {
+      await ok("POST", `/v1/guardados/listas/${list.id}/elementos`, zoe.token, { planId });
+    }
+    const shown = PublicListSchema.parse((await ok("GET", `/v1/listas/${list.id}`)).json());
+    expect(shown.items.map((i) => (i.type === "plan" ? i.plan.id : i.place.id))).toEqual([
+      lisboa.plan.id,
+    ]);
+    expect(shown.owner.profileLink).toEqual({ username: me.username, profileId: zoe.profileId });
+    const byName = CreatorPageSchema.parse((await ok("GET", `/v1/perfil/${me.username}`)).json());
+    expect(byName.lists).toEqual([{ id: list.id, name: "Portugal", cover: null, itemCount: 1 }]);
+
+    // Apagarlo deja la lista en «Solo yo»: su enlace y la página por @usuario dan 404.
+    await turnOn(false);
+    expect((await call("GET", `/v1/listas/${list.id}`)).status).toBe(404);
+    expect((await call("GET", `/v1/perfil/${me.username}`)).status).toBe(404);
+    const mine = SavedListSchema.parse(
+      (await ok("GET", `/v1/guardados/listas/${list.id}`, zoe.token)).json(),
+    );
+    expect(mine.visibility).toBe("private");
+  });
+
   it("asks for «Plan probado» with GPS photos, the reviewer sees the evidence and grants it; hidden creators leave the list, on one connection", async () => {
     const ana = await person("ana");
     const tom = await person("tom");
