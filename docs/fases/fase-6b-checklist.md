@@ -109,6 +109,7 @@ Código:
 - [x] Descubrir y Buscar: «Recomendados» y «Mejor valorados» (`order=best_rated`; en Descubrir ordena las filas y la categoría, no los destacados). Filtros gana «Confianza» con «Solo Plan probado» (`verified=true`) y «Valoración de 4,5 o más» (`minRating=4.5`); en Buscar salen como fichas que se quitan. Sin «Encaja con mis fechas». `DiscoverScreen.test.tsx`, `SearchScreen.test.tsx`, `FiltersScreen.test.tsx`, `searchParams.test.ts`.
 - [x] Publicar 2: «Solicitar la insignia "Plan probado"» con «Qué significa «Plan probado»», guardada en `badgeRequested` (autoguardado y «Continuar»; quitarla también se manda). Publicar 4 lo recuerda en el resumen. `publish/DetailsScreen.test.tsx`, `publish/ReviewScreen.test.tsx`.
 - [x] Revisión con la insignia pedida: resumen, tabla por parada y por día, «Conceder» / «No conceder» con motivo obligatorio; «Aprobar» apagado con su motivo hasta decidirla; manda `badge.grant` y `badge.reason`. `review/ReviewPlanScreen.test.tsx`; la maqueta exige la decisión como la API (`maqueta/server.test.ts`).
+- [x] Con la insignia ya concedida y sin pedirla en esta versión, la revisión ofrece «Mantener la insignia» (de partida, sin `badge`) o «Quitar la insignia», con motivo (`badge.grant: false`); la maqueta la conserva o la quita como la API. `review/ReviewPlanScreen.test.tsx`, `maqueta/server.test.ts`.
 - [x] «Qué significa "Plan probado"» (boceto 34), con «avisamos al creador» en el punto 3. `comunidad/VerifiedScreen.test.tsx`.
 
 ## Pruebas en el móvil
@@ -163,6 +164,8 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 32. **Tarea 10.** `VerifiedTag` y `formatRating` pasan de `comunidad` a `src/ui`: los pintan las tarjetas y la ficha de `planes`, que no puede importar `comunidad`. `comunidad` los sigue exportando.
 33. **Tarea 10.** El orden de siempre se llama «Recomendados» (relevancia con texto, usos sin él) y va junto a «Mejor valorados». En Descubrir, que el boceto no lo trae, va bajo las fichas de categoría; en Buscar, a la derecha del número de planes, como en el boceto.
 34. **Tarea 10.** Enlace: `?probado=si`, `?valoracion=4.5` y `?orden=mejor-valorados` abren Buscar y Filtros con ellos.
+35. **Tarea 10 (revisión).** `updateOf` manda `badgeRequested` siempre que se sepa, también `false`: un guardado hecho mientras vuela el que la quita no la trae de vuelta. Una copia local de antes de la insignia (sin la clave) sigue casando si el servidor la tiene sin pedir (`basesOf`).
+36. **Tarea 10 (revisión).** En la tarjeta, el título, la portada y «· 4,9 · 126 viajeros» no se leen: ya van en su nombre, que gana los viajeros.
 
 ## Pendiente
 
@@ -190,6 +193,6 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 - Reseñas: «Más recientes» del boceto es el único orden y sale como texto, no como ficha (una ficha que no hace nada parecería tocable).
 - El campo «Tu opinión» de Valorar es el `TextField` multilínea de `@app/ui`, algo más alto que las 3 líneas del boceto; «Añadir fotos» queda bajo el pliegue en 390×844.
 - La comparación con el boceto Resenas usa Lisboa (la única con reseñas en la maqueta), que es de Marta: no tiene el botón fijo «Escribir reseña».
-- Revisión: si el plan ya tiene la insignia y la versión nueva no la pide, la app no ofrece quitarla al aprobar (la API lo admite con `badge.grant: false`). Se puede quitar desde la bandeja de moderación (`revoke_badge`).
+- ~~Revisión: si el plan ya tiene la insignia y la versión nueva no la pide, la app no ofrece quitarla al aprobar (la API lo admite con `badge.grant: false`). Se puede quitar desde la bandeja de moderación (`revoke_badge`).~~ Resuelto en la revisión de la tarea 10: «Mantener la insignia» (de partida) o «Quitar la insignia», con motivo.
 - El autor de la ficha aún no es pulsable y `perfil/<usuario>` y `creadores/<id>` no existen todavía: los hace la tarea 11 (`creatorHref` de `planes` ya elige la ruta).
 - En la comparación con el boceto Descubrir (Chrome a 390 de la maqueta web), la ficha destacada y las de las filas parecen más anchas que la pantalla y se cortan a la derecha. La tarea 10 no toca ese cálculo del ancho (`DiscoverScreen`, `onLayout`); falta mirarlo en un móvil.

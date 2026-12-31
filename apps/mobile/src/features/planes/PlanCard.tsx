@@ -81,6 +81,12 @@ function Cover({ plan }: { plan: PlanSummary }) {
  * sin usos no se dicen los viajeros. Con enlace, el nombre lleva a la página del autor; el resto
  * deja pasar el toque a la tarjeta.
  */
+// Lo que ya dice el nombre de la tarjeta: el lector de pantalla no lo vuelve a leer.
+const UNREAD = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+} as const;
+
 function Byline({
   name,
   rest,
@@ -119,7 +125,7 @@ function Byline({
       </Pressable>
       {tail === "" ? null : (
         // El espacio del principio, duro: si no, la web lo come al partir la línea en dos textos.
-        <NativeText numberOfLines={1} style={[text, styles.tail, styles.passive]}>
+        <NativeText {...UNREAD} numberOfLines={1} style={[text, styles.tail, styles.passive]}>
           {tail.replace(/^ /, "\u00a0")}
         </NativeText>
       )}
@@ -150,6 +156,7 @@ export function PlanCard({ plan, variant, onPress, width, onUnsave, unsaveLabel 
   const label = [
     t("planes.card.label", { title: plan.title, days }),
     ...(rating === null ? [] : [t("planes.card.labelRating", { rating })]),
+    ...(plan.uses === 0 ? [] : [t("planes.card.travelers", { count: plan.uses })]),
     ...(plan.verified ? [t("comunidad.verified.tag")] : []),
   ].join(", ");
   const card = (
@@ -184,7 +191,7 @@ export function PlanCard({ plan, variant, onPress, width, onUnsave, unsaveLabel 
     />
   ) : null;
   const title = (style: TextStyle) => (
-    <NativeText numberOfLines={2} style={[style, styles.passive]}>
+    <NativeText {...UNREAD} numberOfLines={2} style={[style, styles.passive]}>
       {plan.title}
     </NativeText>
   );
@@ -201,7 +208,7 @@ export function PlanCard({ plan, variant, onPress, width, onUnsave, unsaveLabel 
     return (
       <View style={[styles.tile, width === undefined ? styles.tileFlex : { width }]}>
         {card}
-        <View style={[styles.tileCover, styles.passive]}>
+        <View {...UNREAD} style={[styles.tileCover, styles.passive]}>
           <Cover plan={plan} />
         </View>
         {title(styles.tileTitle)}
@@ -214,7 +221,7 @@ export function PlanCard({ plan, variant, onPress, width, onUnsave, unsaveLabel 
     return (
       <View style={styles.savedBox}>
         <View style={styles.saved}>
-          <View style={[StyleSheet.absoluteFill, styles.passive]}>
+          <View {...UNREAD} style={[StyleSheet.absoluteFill, styles.passive]}>
             <Cover plan={plan} />
           </View>
           {scrim(styles.scrimSaved)}
@@ -249,7 +256,7 @@ export function PlanCard({ plan, variant, onPress, width, onUnsave, unsaveLabel 
   const featured = variant === "featured";
   return (
     <View style={[styles.card, featured ? styles.featured : styles.row]}>
-      <View style={[StyleSheet.absoluteFill, styles.passive]}>
+      <View {...UNREAD} style={[StyleSheet.absoluteFill, styles.passive]}>
         <Cover plan={plan} />
       </View>
       {scrim(featured ? styles.scrimFeatured : styles.scrimRow)}

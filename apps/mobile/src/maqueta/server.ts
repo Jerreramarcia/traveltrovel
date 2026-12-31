@@ -563,6 +563,7 @@ export function createMaquetaServer(
       if (value) community.verified.add(planId);
       else community.verified.delete(planId);
     },
+    isVerified: (planId) => community.verified.has(planId),
   });
   registerUsePlan({
     route,

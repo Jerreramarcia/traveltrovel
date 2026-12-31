@@ -42,7 +42,9 @@ describe("DiscoverScreen", () => {
     await renderApp(<DiscoverScreen header={null} />);
     expect(await screen.findByText("Planes destacados")).toBeTruthy();
     // El destacado y la ficha de su fila llevan el mismo título.
-    expect(screen.getAllByText("Lisboa en 3 días").length).toBeGreaterThanOrEqual(2);
+    expect(
+      screen.getAllByRole("button", { name: /^Lisboa en 3 días,/ }).length,
+    ).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Escapadas de fin de semana")).toBeTruthy();
     // Una fila por categoría con planes (y la ficha de categoría del mismo nombre).
     expect(screen.getAllByText("Gastronomía").length).toBeGreaterThanOrEqual(2);
@@ -191,7 +193,7 @@ describe("DiscoverScreen category list", () => {
     expect(screen.getByRole("button", { name: "A pie" })).toBe(chip);
     expect(screen.getByText("Cargando…")).toBeTruthy();
     release();
-    expect(await screen.findByText("Marrakech en 3 días")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Marrakech en 3 días,/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "A pie" })).toBe(chip);
   });
 

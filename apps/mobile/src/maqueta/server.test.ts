@@ -986,6 +986,52 @@ describe("maqueta", () => {
     }
   });
 
+  it("revisión: una versión nueva sin pedir la insignia la conserva o, con `grant: false`, la quita", async () => {
+    const server = createMaquetaServer(new Date(), { revisor: true });
+    const ask = async (method: string, path: string, body?: unknown) =>
+      await server(
+        new Request(`${BASE}${path}`, {
+          method,
+          ...(body === undefined
+            ? {}
+            : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+        }),
+      );
+    const id = "f6e00000-0000-4000-8000-000000000003";
+    const approve = `/v1/revision/planes/${id}/aprobar`;
+    type Badge = { requested: boolean; current: boolean };
+    const badgeOf = async () =>
+      (contract("ReviewPlan") as z.ZodType<{ badge: Badge }>).parse(
+        await (await ask("GET", `/v1/revision/planes/${id}`)).json(),
+      ).badge;
+    // Una versión nueva que no pide la insignia, enviada otra vez.
+    const resubmit = async () => {
+      const update = (await (
+        await ask("POST", `/v1/mis-planes/${id}/nueva-version`)
+      ).json()) as Record<string, unknown>;
+      delete update["planId"];
+      await ask("PUT", `/v1/mis-planes/${id}/borrador`, { ...update, badgeRequested: false });
+      await ask("POST", `/v1/mis-planes/${id}/enviar`, { confirmed: true });
+    };
+
+    // La primera vez la pide y se concede.
+    expect((await ask("POST", approve, { badge: { grant: true, reason: null } })).status).toBe(200);
+    await resubmit();
+    expect(await badgeOf()).toEqual({ requested: false, current: true, evidence: null });
+    // Sin `badge`, la conserva.
+    expect((await ask("POST", approve)).status).toBe(200);
+    await resubmit();
+    expect((await badgeOf()).current).toBe(true);
+    // Con `grant: false`, la quita.
+    expect(
+      (await ask("POST", approve, { badge: { grant: false, reason: "No son del viaje." } })).status,
+    ).toBe(200);
+    await resubmit();
+    expect((await badgeOf()).current).toBe(false);
+    // Ni pedida ni concedida: no se puede conceder.
+    expect((await ask("POST", approve, { badge: { grant: true, reason: null } })).status).toBe(400);
+  });
+
   it("publicar: el borrador lleva `updatedAt` y `badgeRequested`, y guardar los conserva", async () => {
     const { fetch } = installMaqueta();
     type Draft = { updatedAt: string; badgeRequested: boolean; summaryTouched?: boolean };

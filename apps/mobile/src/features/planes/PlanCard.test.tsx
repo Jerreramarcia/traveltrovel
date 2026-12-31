@@ -1,4 +1,9 @@
-import { fireEvent, screen, within } from "@testing-library/react-native";
+import {
+  fireEvent,
+  isHiddenFromAccessibility,
+  screen,
+  within,
+} from "@testing-library/react-native";
 import "../../lib/i18n";
 import { PlanCard, type PlanCardVariant } from "./PlanCard";
 import { planFixture, renderApp } from "./testing";
@@ -80,7 +85,7 @@ describe("PlanCard · nota, «Plan probado» y autor", () => {
     expect(onPress).not.toHaveBeenCalled();
     // Su línea se sigue leyendo entera.
     expect(screen.getByText("Lucía M.")).toBeOnTheScreen();
-    expect(screen.getByText("· 126 viajeros")).toBeOnTheScreen();
+    expect(screen.getByText("· 126 viajeros", { includeHiddenElements: true })).toBeOnTheScreen();
   });
 
   it.each(VARIANTS)("%s: el autor sin perfil público lleva a /creadores/<id>", async (variant) => {
@@ -104,7 +109,7 @@ describe("PlanCard · nota, «Plan probado» y autor", () => {
   });
 
   it.each(VARIANTS)(
-    "%s: la tarjeta dice su nota y la insignia, y sus botones no van dentro de ella",
+    "%s: la tarjeta dice su nota, sus viajeros y la insignia, y sus botones no van dentro de ella",
     async (variant) => {
       const onPress = await paint(
         {
@@ -119,9 +124,15 @@ describe("PlanCard · nota, «Plan probado» y autor", () => {
         variant,
       );
       const card = screen.getByRole("button", {
-        name: "Lisboa en 3 días, 3 días, valoración 4,9, Plan probado",
+        name: "Lisboa en 3 días, 3 días, valoración 4,9, 126 viajeros, Plan probado",
       });
       await fireEvent.press(card);
+      // Lo que ya dice la tarjeta no se vuelve a leer: el título y «· 4,9 · 126 viajeros».
+      for (const text of ["Lisboa en 3 días", "· 4,9 · 126 viajeros"]) {
+        expect(
+          isHiddenFromAccessibility(screen.getByText(text, { includeHiddenElements: true })),
+        ).toBe(true);
+      }
       expect(onPress).toHaveBeenCalledTimes(1);
       // Un botón dentro de otro no vale en la web ni para el lector de pantalla.
       for (const name of ["Ver el perfil de Marta R.", "Plan probado. Qué significa"]) {

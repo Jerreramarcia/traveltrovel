@@ -103,8 +103,8 @@ describe("SavedScreen", () => {
     expect(screen.getByRole("button", { name: "Planes" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Lugares" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Listas" })).toBeTruthy();
-    expect(screen.getByText("Lisboa en 3 días")).toBeTruthy();
-    expect(screen.getByText("Kioto en 4 días")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Lisboa en 3 días,/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Kioto en 4 días,/ })).toBeTruthy();
   });
 
   it("opens a saved plan", async () => {
@@ -121,7 +121,7 @@ describe("SavedScreen", () => {
       await screen.findByRole("button", { name: "Quitar Lisboa en 3 días de guardados" }),
     );
     await waitFor(() => {
-      expect(screen.queryByText("Lisboa en 3 días")).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Lisboa en 3 días,/ })).toBeNull();
     });
     expect(calls.map((call) => call.key)).toContain(`DELETE /v1/guardados/planes/${planId(1)}`);
     expect(await screen.findByText("1 plan guardado")).toBeTruthy();
@@ -143,7 +143,7 @@ describe("SavedScreen", () => {
       await screen.findByRole("button", { name: "Quitar Lisboa en 3 días de guardados" }),
     );
     expect(await screen.findByText(/No hemos podido quitarlo de guardados/)).toBeTruthy();
-    expect(screen.getByText("Lisboa en 3 días")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Lisboa en 3 días,/ })).toBeTruthy();
 
     failing = false;
     await fireEvent.press(
@@ -232,6 +232,6 @@ describe("SavedScreen", () => {
     expect(await screen.findByText("No hemos podido cargar tus guardados.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("2 planes guardados")).toBeTruthy();
-    expect(screen.getByText("Lisboa en 3 días")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Lisboa en 3 días,/ })).toBeTruthy();
   });
 });

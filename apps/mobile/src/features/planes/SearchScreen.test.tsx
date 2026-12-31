@@ -48,7 +48,7 @@ describe("SearchScreen", () => {
     serve();
     await renderApp(<SearchScreen />);
     expect(await screen.findByText("3 planes")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Lisboa en 3 días, 3 días" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Lisboa en 3 días, 3 días/ })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Recomendados", checked: true })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Mejor valorados", checked: false })).toBeTruthy();
     expect(screen.queryByText(/€/)).toBeNull();

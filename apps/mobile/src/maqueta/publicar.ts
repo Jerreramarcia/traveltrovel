@@ -24,6 +24,7 @@ export type PublicarDeps = {
   setFeatured: (planId: string, featured: boolean) => void;
   /** Conceder o quitar «Plan probado» al aprobar (lo lee la comunidad: tarjetas y fichas). */
   setVerified: (planId: string, verified: boolean) => void;
+  isVerified: (planId: string) => boolean;
 };
 
 export const MAQUETA_DRAFT_ID = "f6e00000-0000-4000-8000-000000000001";
@@ -74,7 +75,7 @@ type Record_ = {
 };
 
 export function registerPublicar(deps: PublicarDeps) {
-  const { route, reply, fail, newId, trips, reviewer, setFeatured, setVerified } = deps;
+  const { route, reply, fail, newId, trips, reviewer, setFeatured, setVerified, isVerified } = deps;
   const base = fixturePlans()[1] as Plan;
   const createdAt = new Date().toISOString();
   /** El borrador con lo que la API siempre devuelve (la insignia sin pedir, la fecha de guardado). */
@@ -380,7 +381,7 @@ export function registerPublicar(deps: PublicarDeps) {
         selection: [],
         badge: {
           requested: draft.badgeRequested === true,
-          current: false,
+          current: isVerified(draft.planId),
           evidence: draft.badgeRequested === true ? evidenceOf(draft) : null,
         },
       };
@@ -435,7 +436,9 @@ export function registerPublicar(deps: PublicarDeps) {
         ),
       ),
     );
-    // Como la API: con la insignia pedida, `badge` es obligatorio y negarla pide un motivo.
+    // Como la API: con la insignia pedida, `badge` es obligatorio y negarla pide un motivo. Sin
+    // pedirla, la que ya tiene se conserva salvo con `grant: false`, que la quita; y sin tenerla
+    // no se puede conceder.
     route(
       "POST /v1/revision/planes/:planId/aprobar",
       asReviewer(({ params, body }) =>
@@ -449,7 +452,9 @@ export function registerPublicar(deps: PublicarDeps) {
             if (!badge.grant && reason === "") return fail(400, "INVALID_REQUEST");
             setVerified(found.draft.planId, badge.grant);
           } else if (badge?.grant === true) {
-            return fail(400, "INVALID_REQUEST");
+            if (!isVerified(found.draft.planId)) return fail(400, "INVALID_REQUEST");
+          } else if (badge?.grant === false) {
+            setVerified(found.draft.planId, false);
           }
           return setStatus(params["planId"], "published");
         }),

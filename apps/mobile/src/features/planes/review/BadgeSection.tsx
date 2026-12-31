@@ -6,22 +6,42 @@ import { FilterChip } from "../parts";
 import { formatMinutes } from "../planMedia";
 import type { BadgeEvidence, ReviewPlan } from "./api";
 
-/** Lo que la revisora decide de la insignia: sin decidir (`null`), concederla o no, y por qué. */
+/**
+ * Lo que la revisora decide de la insignia: sin decidir (`null`), concederla o no, y por qué. Si
+ * el plan ya la tiene y esta versión no la pide, `null` es mantenerla y `false`, quitarla.
+ */
 export type BadgeDecision = { grant: boolean | null; reason: string };
 
 /** Lo que falta para poder aprobar el plan: la decisión, o el motivo si se niega. */
 export function badgeBlockKey(
   badge: ReviewPlan["badge"],
   decision: BadgeDecision,
-): "planes.review.badge.needDecision" | "planes.review.badge.needReason" | null {
-  if (!badge.requested) return null;
+):
+  | "planes.review.badge.needDecision"
+  | "planes.review.badge.needReason"
+  | "planes.review.badge.needRemoveReason"
+  | null {
+  if (!badge.requested) {
+    return badge.current && decision.grant === false && decision.reason.trim() === ""
+      ? "planes.review.badge.needRemoveReason"
+      : null;
+  }
   if (decision.grant === null) return "planes.review.badge.needDecision";
   return !decision.grant && decision.reason.trim() === "" ? "planes.review.badge.needReason" : null;
 }
 
-/** El cuerpo de «Aprobar»: con la insignia pedida, la decisión; si no, nada. */
+/**
+ * El cuerpo de «Aprobar»: con la insignia pedida, la decisión; con la que ya tiene y quitada, la
+ * denegación (spec §2.4.5: una versión nueva la conserva salvo que la revisora la quite); si no,
+ * nada.
+ */
 export function approveInput(badge: ReviewPlan["badge"], decision: BadgeDecision) {
-  if (!badge.requested || decision.grant === null) return undefined;
+  if (!badge.requested) {
+    return badge.current && decision.grant === false
+      ? { badge: { grant: false, reason: decision.reason.trim() } }
+      : undefined;
+  }
+  if (decision.grant === null) return undefined;
   return {
     badge: { grant: decision.grant, reason: decision.grant ? null : decision.reason.trim() },
   };
@@ -36,6 +56,8 @@ const TIME_COLUMN = 84;
  * con fotos del viaje con fecha y lugar»), la tabla por parada (fotos del viaje, con fecha dentro
  * del viaje y colocadas por la ubicación), la tabla por día (lo planeado frente a las horas del
  * día) y la decisión, aparte del plan: «Conceder» o «No conceder», con un motivo obligatorio.
+ * Si el plan ya la tiene y esta versión no la pide, «Mantener la insignia» (lo de partida) o
+ * «Quitar la insignia», también con motivo.
  */
 export function BadgeSection({
   badge,
@@ -47,7 +69,9 @@ export function BadgeSection({
   onChange: (decision: BadgeDecision) => void;
 }) {
   const { t } = useTranslation();
-  if (!badge.requested) return null;
+  if (!badge.requested) {
+    return badge.current ? <KeepBadge decision={decision} onChange={onChange} /> : null;
+  }
   return (
     <View style={styles.section}>
       <NativeText accessibilityRole="header" style={styles.title}>
@@ -85,6 +109,59 @@ export function BadgeSection({
         />
       </View>
       {decision.grant === false ? (
+        <TextField
+          label={t("planes.review.badge.reason")}
+          value={decision.reason}
+          maxLength={500}
+          multiline
+          onChangeText={(reason) => {
+            onChange({ ...decision, reason });
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** La insignia que el plan ya tiene, sin pedirla otra vez: mantenerla o quitarla. */
+function KeepBadge({
+  decision,
+  onChange,
+}: {
+  decision: BadgeDecision;
+  onChange: (decision: BadgeDecision) => void;
+}) {
+  const { t } = useTranslation();
+  const removing = decision.grant === false;
+  return (
+    <View style={styles.section}>
+      <NativeText accessibilityRole="header" style={styles.title}>
+        {t("planes.review.badge.title")}
+      </NativeText>
+      <NativeText style={styles.note}>{t("planes.review.badge.notRequested")}</NativeText>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t("planes.review.badge.decision")}
+        style={styles.chips}
+      >
+        <FilterChip
+          radio
+          label={t("planes.review.badge.keep")}
+          selected={!removing}
+          onPress={() => {
+            onChange({ ...decision, grant: null });
+          }}
+        />
+        <FilterChip
+          radio
+          label={t("planes.review.badge.remove")}
+          selected={removing}
+          onPress={() => {
+            onChange({ ...decision, grant: false });
+          }}
+        />
+      </View>
+      {removing ? (
         <TextField
           label={t("planes.review.badge.reason")}
           value={decision.reason}

@@ -21,8 +21,22 @@ export const updateOf = (draft: Draft): DraftUpdate => ({
   // Solo si están: así una copia guardada antes de que existieran sigue casando con el servidor.
   ...(draft.summaryTouched === true ? { summaryTouched: true } : {}),
   ...(draft.categoriesTouched === true ? { categoriesTouched: true } : {}),
-  ...(draft.badgeRequested === true ? { badgeRequested: true } : {}),
+  // La insignia va siempre que se sepa, también quitada: si no llegara, el servidor conservaría
+  // la de antes, y un guardado hecho mientras otro vuela la traería de vuelta.
+  ...(typeof draft.badgeRequested === "boolean" ? { badgeRequested: draft.badgeRequested } : {}),
 });
+
+/**
+ * Las huellas con las que casa la copia de `draft`: la suya y, con la insignia sin pedir, la de
+ * una copia guardada antes de que existiera (que no la lleva).
+ */
+export function basesOf(draft: Draft): string[] {
+  const update = updateOf(draft);
+  if (update.badgeRequested !== false) return [fingerprint(update)];
+  const before: DraftUpdate = { ...update };
+  delete before.badgeRequested;
+  return [fingerprint(update), fingerprint(before)];
+}
 
 /** Texto comparable de un valor: con las claves ordenadas. */
 export const fingerprint = (value: unknown): string =>
@@ -39,7 +53,9 @@ export const fingerprint = (value: unknown): string =>
 export function pendingOf(copy: DraftCopy | null, server: Draft): DraftUpdate | null {
   if (copy === null) return null;
   const current = fingerprint(updateOf(server));
-  return current === copy.base || current === fingerprint(copy.next) ? copy.next : null;
+  return basesOf(server).includes(copy.base) || current === fingerprint(copy.next)
+    ? copy.next
+    : null;
 }
 
 // El almacén puede fallar (disco lleno): sin copia se guarda igual.

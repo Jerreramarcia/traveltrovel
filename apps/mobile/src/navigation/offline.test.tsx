@@ -373,7 +373,8 @@ describe("planes guardados", () => {
     await setNetwork({ online: false });
     await renderWithOffline(<SavedScreen />, { session });
     expect(await screen.findByText("1 plan guardado")).toBeTruthy();
-    expect(screen.getByText("Lisboa a pie, 1 día")).toBeTruthy();
+    // El título de la tarjeta va en el nombre de su botón.
+    expect(screen.getByRole("button", { name: /^Lisboa a pie, 1 día,/ })).toBeTruthy();
   });
 
   it("baja como mucho los 20 planes guardados más recientes", async () => {

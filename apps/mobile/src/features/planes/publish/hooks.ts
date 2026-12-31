@@ -16,6 +16,7 @@ import {
   reloadDraft,
 } from "./api";
 import {
+  basesOf,
   fingerprint,
   pendingOf,
   putDraftCopy,
@@ -50,8 +51,12 @@ function confirm(client: QueryClient, draft: Draft) {
 async function readPending(client: QueryClient, owner: string, inCache: Draft) {
   const copy = await readDraftCopy(owner, inCache.planId);
   const cache = fingerprint(updateOf(inCache));
-  const server = confirmed.get(client)?.get(inCache.planId) ?? cache;
-  const valid = copy !== null && (copy.base === server || fingerprint(copy.next) === cache);
+  const known = confirmed.get(client)?.get(inCache.planId);
+  const server = known ?? cache;
+  // Sin lo confirmado en esta sesión, la caché es el servidor: vale también una copia de antes de
+  // la insignia.
+  const bases = known === undefined ? basesOf(inCache) : [known];
+  const valid = copy !== null && (bases.includes(copy.base) || fingerprint(copy.next) === cache);
   return { base: valid ? copy.base : server, pending: valid ? copy.next : null };
 }
 
@@ -60,11 +65,6 @@ function compose(inCache: Draft, pending: DraftUpdate | null, patch: DraftPatch)
   const current: Draft = { ...inCache, ...pending };
   const next: DraftUpdate = {
     ...updateOf(current),
-    // `updateOf` solo lleva la insignia pedida; quitarla se manda, o el servidor conservaría la que
-    // tenía (si no llega, la deja como estaba).
-    ...(current.badgeRequested === false && inCache.badgeRequested === true
-      ? { badgeRequested: false }
-      : {}),
     ...(typeof patch === "function" ? patch(current) : patch),
   };
   // Las fotos de una parada que se ha quitado no tienen dónde ir.

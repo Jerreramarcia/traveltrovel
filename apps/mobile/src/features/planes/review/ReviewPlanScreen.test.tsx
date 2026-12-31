@@ -303,4 +303,59 @@ describe("ReviewPlanScreen · «Plan probado»", () => {
       });
     });
   });
+
+  describe("con la insignia ya concedida y sin pedirla en esta versión", () => {
+    const kept = () => ({
+      ...reviewFixture(),
+      badge: { requested: false, current: true, evidence: null },
+    });
+
+    it("la mantiene por defecto y aprueba sin mandar la insignia", async () => {
+      const calls = serveBadge(kept());
+      await paint();
+      expect(
+        await screen.findByText("El plan tiene la insignia y esta versión no la pide."),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("radio", { name: "Mantener la insignia" }).props["accessibilityState"],
+      ).toMatchObject({ checked: true });
+      expect(screen.queryByRole("radio", { name: "Conceder" })).toBeNull();
+      expect(screen.queryByLabelText("Motivo para el autor")).toBeNull();
+      await press("Aprobar");
+      await waitFor(() => {
+        expect(mockRouter.dismissTo).toHaveBeenCalledWith("/revision");
+      });
+      expect(calls.find((call) => call.key === APPROVE)?.body).toBeUndefined();
+    });
+
+    it("«Quitar la insignia» pide un motivo y la manda denegada", async () => {
+      const calls = serveBadge(kept());
+      await paint();
+      await fireEvent.press(await screen.findByRole("radio", { name: "Quitar la insignia" }));
+      const approve = () => screen.getByRole("button", { name: "Aprobar" });
+      expect(approve().props["accessibilityState"]).toMatchObject({ disabled: true });
+      expect(screen.getByText("Escribe por qué quitas la insignia")).toBeTruthy();
+      await fireEvent.changeText(
+        screen.getByLabelText("Motivo para el autor"),
+        " Las fotos no son del viaje. ",
+      );
+      expect(approve().props["accessibilityState"]).toMatchObject({ disabled: false });
+      await press("Aprobar");
+      await waitFor(() => {
+        expect(calls.find((call) => call.key === APPROVE)?.body).toEqual({
+          badge: { grant: false, reason: "Las fotos no son del viaje." },
+        });
+      });
+    });
+
+    it("sin la insignia ni pedirla no enseña la sección", async () => {
+      serveBadge({
+        ...reviewFixture(),
+        badge: { requested: false, current: false, evidence: null },
+      });
+      await paint();
+      await screen.findByRole("button", { name: "Aprobar" });
+      expect(screen.queryByText("Plan probado")).toBeNull();
+    });
+  });
 });

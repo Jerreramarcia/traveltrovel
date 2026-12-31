@@ -2412,7 +2412,11 @@
         "deny": "No conceder",
         "reason": "Motivo para el autor",
         "needDecision": "Decide antes la insignia «Plan probado»",
-        "needReason": "Escribe por qué no concedes la insignia"
+        "needReason": "Escribe por qué no concedes la insignia",
+        "notRequested": "El plan tiene la insignia y esta versión no la pide.",
+        "keep": "Mantener la insignia",
+        "remove": "Quitar la insignia",
+        "needRemoveReason": "Escribe por qué quitas la insignia"
       }
     }
   },
