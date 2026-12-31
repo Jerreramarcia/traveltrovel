@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
 import { installFakeApi, reply } from "../../../lib/testing";
@@ -86,7 +86,7 @@ describe("ModerationItemScreen", () => {
     await renderApp(<ModerationItemScreen targetKey={REVIEW_KEY} />, { signedIn: true });
     const hide = await screen.findByRole("button", { name: "Ocultar" });
     expect(hide).toBeDisabled();
-    expect(screen.getByText("Elige la norma que incumple")).toBeTruthy();
+    expect(screen.getAllByText("Elige la norma que incumple")).toHaveLength(1);
     await fireEvent.press(screen.getByRole("radio", { name: /^Sin datos personales/ }));
     expect(screen.getByRole("button", { name: "Ocultar" })).toBeEnabled();
     await fireEvent.press(screen.getByRole("button", { name: "Ocultar" }));
@@ -110,6 +110,8 @@ describe("ModerationItemScreen", () => {
     await renderApp(<ModerationItemScreen targetKey={PLAN_KEY} />, { signedIn: true });
     const revoke = await screen.findByRole("button", { name: "Quitar la insignia" });
     expect(revoke).toBeDisabled();
+    // Las dos acciones dicen por qué están apagadas.
+    expect(screen.getAllByText("Elige la norma que incumple")).toHaveLength(2);
     expect(screen.getByText("Fotos que no son suyas (2)")).toBeTruthy();
     await fireEvent.press(screen.getByRole("radio", { name: /^Fotos propias/ }));
     await fireEvent.press(screen.getByRole("button", { name: "Quitar la insignia" }));
@@ -145,5 +147,58 @@ describe("ModerationItemScreen", () => {
     expect(await screen.findByText("Ya se ha decidido")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Volver a la bandeja" }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/revision/denuncias");
+  });
+
+  it("deciding toasts and leaves before the queue refetch can say «Ya se ha decidido»", async () => {
+    let served = 0;
+    serve({
+      [QUEUE]: () =>
+        reply(200, { items: served++ === 0 ? [moderationItemFixture()] : [], nextCursor: null }),
+    });
+    await renderApp(<ModerationItemScreen targetKey={REVIEW_KEY} />, { signedIn: true });
+    await fireEvent.press(await screen.findByRole("button", { name: "Descartar" }));
+    await waitFor(() => {
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith("/revision/denuncias");
+    });
+    await waitFor(() => {
+      expect(served).toBe(2);
+    });
+    expect(screen.queryByText("Ya se ha decidido")).toBeNull();
+    expect(screen.getByText("Los horarios están clavados.")).toBeTruthy();
+  });
+
+  it("someone who is not a reviewer gets «Esta página no existe»", async () => {
+    serve({
+      [QUEUE]: () => reply(404, { error: { code: "NOT_FOUND", message: "", details: null } }),
+    });
+    await renderApp(<ModerationItemScreen targetKey={REVIEW_KEY} />, { signedIn: true });
+    expect(await screen.findByText("Esta página no existe")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Ir a Perfil" }));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/perfil");
+  });
+
+  it("a later page that fails stops the search and offers a retry that asks once", async () => {
+    let served = 0;
+    const calls = serve({
+      [QUEUE]: () =>
+        served++ === 0
+          ? reply(200, { items: [planItem], nextCursor: "c2" })
+          : reply(500, { error: { code: "INTERNAL", message: "", details: null } }),
+    });
+    const pages = () =>
+      calls.filter((call) => call.key === QUEUE && call.search.includes("cursor=c2"));
+    await renderApp(<ModerationItemScreen targetKey={REVIEW_KEY} />, { signedIn: true });
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+    });
+    expect(pages()).toHaveLength(1);
+    await fireEvent.press(retry);
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+    });
+    expect(pages()).toHaveLength(2);
   });
 });

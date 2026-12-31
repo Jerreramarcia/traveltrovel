@@ -14,8 +14,8 @@ import { type ReportSubject, WithReportSubject } from "./reportSubject";
 /**
  * Denuncia enviada (boceto 62): «Gracias por avisarnos», «Dejar de ver planes de <autor>» (o «las
  * reseñas de <autor>» si era una reseña; nada si no tiene página, como los planes de la app),
- * «Volver al plan» (o «a la lista»), que vuelve a la cosa, e «Ir al inicio». Nunca dice nada de
- * quién más lo ha denunciado.
+ * «Volver al plan» (o «a la lista»), que lleva a la ficha del plan aunque lo denunciado fuera una
+ * de sus fotos o reseñas, e «Ir al inicio». Nunca dice nada de quién más lo ha denunciado.
  */
 export function ReportSentScreen({
   planId,
@@ -41,6 +41,13 @@ function Sent({ subject }: { subject: ReportSubject }) {
   const hide = useToggleHiddenCreator();
   const [hidden, setHidden] = useState(false);
   const profileId = subject.authorProfileId;
+  const planId = subject.planId;
+  const toThing =
+    planId === null
+      ? goBack
+      : () => {
+          router.dismissTo(`/planes/${planId}`);
+        };
 
   const hideAuthor = async () => {
     if (profileId === null || hide.isPending) return;
@@ -71,7 +78,7 @@ function Sent({ subject }: { subject: ReportSubject }) {
                 ? "comunidad.reportSent.backToList"
                 : "comunidad.reportSent.backToPlan",
             )}
-            onPress={goBack}
+            onPress={toThing}
           />
           <Button
             label={t("comunidad.reportSent.home")}

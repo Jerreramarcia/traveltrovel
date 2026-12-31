@@ -105,16 +105,32 @@ describe("ReportSentScreen", () => {
     expect(screen.getByRole("header", { name: "Gracias por avisarnos" })).toBeTruthy();
   });
 
-  it("«Volver al plan» goes back to the thing and «Ir al inicio» to Descubrir", async () => {
+  it("«Volver al plan» goes to the plan and «Ir al inicio» to Descubrir", async () => {
     serve();
     await renderApp(<ReportSentScreen planId={PLAN_ID} target="plan" targetId={PLAN_ID} />, {
       signedIn: true,
     });
     await fireEvent.press(await screen.findByRole("button", { name: "Volver al plan" }));
-    expect(mockRouter.back).toHaveBeenCalled();
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/planes/${PLAN_ID}`);
     await fireEvent.press(screen.getByRole("button", { name: "Ir al inicio" }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/descubrir");
   });
+
+  it.each([
+    ["plan_media", "f6b00000-0000-4000-8000-000000000001"],
+    ["review", reviewId(1)],
+  ] as const)(
+    "a %s report goes back to the plan itself, not to where it was",
+    async (target, id) => {
+      serve();
+      await renderApp(<ReportSentScreen planId={PLAN_ID} target={target} targetId={id} />, {
+        signedIn: true,
+      });
+      await fireEvent.press(await screen.findByRole("button", { name: "Volver al plan" }));
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith(`/planes/${PLAN_ID}`);
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    },
+  );
 
   it("a list goes back to the list", async () => {
     serve();

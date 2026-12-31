@@ -79,7 +79,7 @@ function ReviewSubject({
   reviewId: string;
   children: Props["children"];
 }) {
-  const { review, searching, isError, refetch } = useReview(plan.id, reviewId);
+  const { review, searching, failed, retry } = useReview(plan.id, reviewId);
   const [kept, setKept] = useState<Review | null>(null);
   useEffect(() => {
     if (review !== undefined) setKept(review);
@@ -97,7 +97,7 @@ function ReviewSubject({
     });
   }
   if (searching) return <StateScreen kind="loading" />;
-  if (isError) return <Retry onRetry={() => void refetch()} />;
+  if (failed) return <Retry onRetry={retry} />;
   return <Gone />;
 }
 

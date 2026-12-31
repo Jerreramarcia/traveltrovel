@@ -496,6 +496,24 @@ describe("PlanScreen · denunciar", () => {
     );
   });
 
+  it("while my profile loads it does not offer to report: it could be mine", async () => {
+    let release: (response: Response) => void = () => undefined;
+    installFakeApi({
+      [`GET /v1/planes/${planId(1)}`]: () => reply(200, byRui),
+      "GET /v1/perfil/yo": () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    });
+    await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
+    await screen.findByText("Lisboa a pie, 1 día");
+    expect(screen.queryByRole("button", { name: "Denunciar este plan" })).toBeNull();
+    release(reply(200, { id: RUI, name: "Rui P.", username: "rui", city: null, bio: null }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Denunciar este plan" })).toBeNull();
+    });
+  });
+
   it("my own plan is not offered for reporting", async () => {
     servePlan(RUI);
     await renderApp(<Screen planId={planId(1)} />, { signedIn: true });

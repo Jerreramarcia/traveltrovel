@@ -139,6 +139,29 @@ describe("PlanViewerScreen · denunciar foto", () => {
     );
   });
 
+  it("while my profile loads it does not offer to report: the photo could be mine", async () => {
+    const RUI = "a3000000-0000-4000-8000-000000000077";
+    installFakeApi({
+      [`GET /v1/planes/${planId(1)}`]: () =>
+        reply(
+          200,
+          planDetailFixture({
+            author: {
+              kind: "profile",
+              name: "Rui P.",
+              profileLink: { username: null, profileId: RUI },
+            },
+          }),
+        ),
+      "GET /v1/perfil/yo": () => new Promise<Response>(() => undefined),
+    });
+    await renderApp(<PlanViewerScreen planId={planId(1)} mediaId={mediaId(1)} />, {
+      signedIn: true,
+    });
+    await screen.findByText(/^Foto de Rui P\./);
+    expect(screen.queryByRole("button", { name: "Denunciar foto" })).toBeNull();
+  });
+
   it("without a session it leads to «Crea tu cuenta»", async () => {
     serve();
     await renderApp(<PlanViewerScreen planId={planId(1)} mediaId={mediaId(1)} />);

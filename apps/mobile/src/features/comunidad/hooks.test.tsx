@@ -9,6 +9,7 @@ import {
   useModerationQueue,
   usePublicList,
   useReport,
+  useReview,
   useReviews,
   useStopNotice,
   useToggleHiddenCreator,
@@ -52,6 +53,36 @@ describe("useReviews", () => {
     expect(result.current.permission?.reason).toBe("not_traveled");
     expect(calls[0]?.search).toContain("filter=photos");
     expect(calls[0]?.auth).toBeNull();
+  });
+});
+
+describe("useReview", () => {
+  it("si una página falla deja de buscar, lo dice y reintentar la pide una vez", async () => {
+    await setSession(false);
+    let served = 0;
+    const calls = installFakeApi({
+      [REVIEWS]: () =>
+        served++ === 0
+          ? reply(200, reviewListFixture([reviewFixture(1)], { nextCursor: "c2" }))
+          : reply(500, { error: { code: "INTERNAL", message: "", details: null } }),
+    });
+    const pages = () => calls.filter((call) => call.search.includes("cursor=c2"));
+    const { wrapper } = testClient();
+    const { result } = await renderHook(() => useReview(PLAN_ID, "otra"), { wrapper });
+    await waitFor(() => {
+      expect(result.current.failed).toBe(true);
+    });
+    expect(result.current.searching).toBe(false);
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+    });
+    expect(pages()).toHaveLength(1);
+    await act(async () => {
+      result.current.retry();
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+    });
+    expect(pages()).toHaveLength(2);
+    expect(result.current.failed).toBe(true);
   });
 });
 

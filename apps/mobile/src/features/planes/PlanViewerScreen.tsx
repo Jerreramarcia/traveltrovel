@@ -140,7 +140,7 @@ function Viewer({ plan, mediaId }: { plan: PlanDetail; mediaId: string }) {
           ? t("planes.viewer.by", { name })
           : t("planes.viewer.byMonth", { name, month });
       }}
-      {...(mine
+      {...(mine !== false
         ? {}
         : {
             report: {

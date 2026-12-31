@@ -111,17 +111,25 @@ export function useReviews(planId: string, filter: ReviewFilter = "all") {
 /**
  * Una reseña del plan por su id (la mía al editarla, la de unas fotos en el visor): no hay ruta de
  * una sola, así que se buscan en las páginas de «Todas» y se piden las siguientes hasta dar con ella.
- * `searching` mientras puede estar en una página que aún no ha llegado.
+ * `searching` mientras puede estar en una página que aún no ha llegado. Si una página falla se deja
+ * de buscar (si no, se pediría otra vez sin fin): `failed`, y `retry` pide otra vez lo que falló.
  */
 export function useReview(planId: string, reviewId: string) {
   const query = useReviews(planId);
   const review = query.reviews?.find((one) => one.id === reviewId);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
-  const more = review === undefined && query.data !== undefined && hasNextPage;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, refetch } = query;
+  const more =
+    review === undefined && query.data !== undefined && hasNextPage && !isFetchNextPageError;
   useEffect(() => {
     if (more && !isFetchingNextPage) void fetchNextPage();
   }, [more, isFetchingNextPage, fetchNextPage]);
-  return { ...query, review, searching: review === undefined && (query.isPending || more) };
+  return {
+    ...query,
+    review,
+    searching: review === undefined && (query.isPending || more || query.isFetching),
+    failed: review === undefined && query.isError && !query.isFetching,
+    retry: () => void (isFetchNextPageError ? fetchNextPage() : refetch()),
+  };
 }
 
 /** Publica mi reseña del plan (con el viaje con el que lo usé). */

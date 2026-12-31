@@ -36,28 +36,48 @@ function placeOf(item: ModerationItem): Href | null {
  * cuentan, «Ver en su sitio» y las acciones. «Ocultar» pide la norma que incumple (la lee el
  * autor); «Quitar la insignia», solo en planes con «Plan probado», también (Ruling 9);
  * «Descartar» cierra sin tocar nada. Nunca sale quién denunció. La cosa se busca en las páginas de
- * la bandeja; si ya no está, es que se decidió.
+ * la bandeja; si ya no está, es que se decidió. Si una página falla se deja de buscar y se ofrece
+ * reintentar; a quien no revisa, la API le responde 404 y la pantalla dice que no existe.
  */
 export function ModerationItemScreen({ targetKey }: { targetKey: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const query = useModerationQueue();
-  const item = query.items?.find((one) => one.targetKey === targetKey);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
-  const more = item === undefined && query.items !== undefined && hasNextPage;
+  // Lo que se está decidiendo sigue en pantalla mientras se sale: la bandeja se vuelve a pedir y
+  // ya no lo trae, y no debe asomar «Ya se ha decidido».
+  const [deciding, setDeciding] = useState<ModerationItem | null>(null);
+  const item = query.items?.find((one) => one.targetKey === targetKey) ?? deciding ?? undefined;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
+  const more =
+    item === undefined && query.items !== undefined && hasNextPage && !isFetchNextPageError;
   useEffect(() => {
     if (more && !isFetchingNextPage) void fetchNextPage();
   }, [more, isFetchingNextPage, fetchNextPage]);
-  if (item !== undefined) return <Decide item={item} />;
-  if (query.items === undefined && query.isError) {
+  if (item !== undefined) return <Decide item={item} onDecide={setDeciding} />;
+  if (
+    query.items === undefined &&
+    query.error instanceof ApiFailure &&
+    query.error.status === 404
+  ) {
     return (
       <StateScreen
         kind="error"
-        primary={{ label: t("state.retry"), onPress: () => void query.refetch() }}
+        title={t("comunidad.moderation.noAccessTitle")}
+        message={t("comunidad.moderation.noAccessBody")}
+        primary={{
+          label: t("comunidad.moderation.toProfile"),
+          onPress: () => {
+            router.dismissTo("/perfil");
+          },
+        }}
       />
     );
   }
-  if (query.items === undefined || more) return <StateScreen kind="loading" />;
+  if (query.isError && !query.isFetching) {
+    const retry = () => void (isFetchNextPageError ? fetchNextPage() : query.refetch());
+    return <StateScreen kind="error" primary={{ label: t("state.retry"), onPress: retry }} />;
+  }
+  if (query.items === undefined || more || query.isFetching) return <StateScreen kind="loading" />;
   return (
     <StateScreen
       kind="error"
@@ -82,7 +102,13 @@ function errorKey(failure: unknown) {
   return "comunidad.moderation.errors.generic" as const;
 }
 
-function Decide({ item }: { item: ModerationItem }) {
+function Decide({
+  item,
+  onDecide,
+}: {
+  item: ModerationItem;
+  onDecide: (item: ModerationItem) => void;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
@@ -101,6 +127,7 @@ function Decide({ item }: { item: ModerationItem }) {
       action === "dismiss" ? { action } : rule === null ? null : { action, reason: rule };
     if (moderate.isPending || input === null) return;
     setError(null);
+    onDecide(item);
     try {
       await moderate.mutateAsync({ targetKey: item.targetKey, ...input });
       toast.show({ message: t(`comunidad.moderation.done.${action}`) });
@@ -132,6 +159,7 @@ function Decide({ item }: { item: ModerationItem }) {
               label={t("comunidad.moderation.revokeBadge")}
               variant="secondary"
               disabled={rule === null || moderate.isPending}
+              disabledReason={needRule}
               onPress={() => void decide("revoke_badge")}
             />
           ) : null}

@@ -145,9 +145,11 @@ function New({ plan }: { plan: PlanDetail }) {
 function Edit({ plan, reviewId }: { plan: PlanDetail; reviewId: string }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { review, searching } = useReview(plan.id, reviewId);
+  const { review, searching, failed, retry } = useReview(plan.id, reviewId);
   if (review?.mine === true) return <Rate plan={plan} trip={null} review={review} />;
   if (searching) return <StateScreen kind="loading" />;
+  if (failed)
+    return <StateScreen kind="error" primary={{ label: t("state.retry"), onPress: retry }} />;
   return (
     <StateScreen
       kind="error"

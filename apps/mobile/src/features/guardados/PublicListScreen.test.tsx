@@ -155,6 +155,24 @@ describe("PublicListScreen · denunciar lista", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/necesitas-cuenta?accion=denunciar");
   });
 
+  it("while my profile loads it offers neither «Editar» nor the menu to report it", async () => {
+    let release: (response: Response) => void = () => undefined;
+    installFakeApi({
+      [LIST]: () => reply(200, publicList()),
+      "GET /v1/perfil/yo": () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    });
+    await renderApp(<PublicListScreen listId={listId(1)} />, { signedIn: true });
+    expect(await screen.findByRole("header", { name: "Roma en tres cafés" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Más opciones de la lista" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+    release(reply(200, { id: OWNER_ID, preferences: {} }));
+    expect(await screen.findByRole("button", { name: "Editar" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Más opciones de la lista" })).toBeNull();
+  });
+
   it("my own list has no menu to report it", async () => {
     installFakeApi({
       [LIST]: () => reply(200, publicList()),

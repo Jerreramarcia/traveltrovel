@@ -70,12 +70,18 @@ export function PublicListScreen({ listId }: { listId: string }) {
   return <Content list={query.data} onBack={goBack} />;
 }
 
-/** ¿Es mía? Sin sesión, no; con ella, si mi perfil es el de la dueña. */
-function useIsOwner(list: PublicList): boolean {
+/**
+ * ¿Es mía? Sin sesión, no; con ella, si mi perfil es el de la dueña. `undefined` mientras no se sabe
+ * (mi perfil aún carga): entonces no se ofrece ni «Editar» ni denunciarla. Si mi perfil no carga,
+ * no es mía.
+ */
+function useIsOwner(list: PublicList): boolean | undefined {
   const { status } = useSession();
   const profile = useProfile();
   const ownerId = list.owner.profileLink?.profileId;
-  return status === "signedIn" && ownerId !== undefined && profile.data?.id === ownerId;
+  if (ownerId === undefined || status === "signedOut") return false;
+  if (profile.data !== undefined) return profile.data.id === ownerId;
+  return status === "signedIn" && profile.isError ? false : undefined;
 }
 
 function Content({ list, onBack }: { list: PublicList; onBack: () => void }) {
@@ -100,7 +106,7 @@ function Content({ list, onBack }: { list: PublicList; onBack: () => void }) {
           onPress={onBack}
         />
         <NativeText style={styles.visibility}>{t("guardados.list.public")}</NativeText>
-        {mine ? (
+        {mine === undefined ? null : mine ? (
           <TextAction
             label={t("guardados.publicList.edit")}
             onPress={() => {

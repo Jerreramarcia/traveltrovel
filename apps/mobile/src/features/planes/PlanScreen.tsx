@@ -400,7 +400,7 @@ function Plan({
             <DayBlock key={day.day} plan={plan} day={day} preview={preview} />
           ))}
           {reviews}
-          {preview || mine ? null : (
+          {preview || mine !== false ? null : (
             <View style={styles.report}>
               <TextAction
                 label={t("planes.plan.report")}
