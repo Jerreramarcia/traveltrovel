@@ -7,23 +7,23 @@ Diseño: `docs/superpowers/specs/2026-12-30-fase-6b-comunidad-design.md`. Plan: 
 Los del spec §7. Los OK del móvil los anota el usuario; lo que no se ha probado en un dispositivo sigue sin marcar. No hay Android ni emulador en este equipo: los flujos de `apps/mobile/e2e/` se escriben y pasan `lint:maestro`, pero **no se ejecutan**.
 
 - [x] 1. **Deuda:** los puntos de §2.1 están resueltos con su test o apuntados con su motivo (tarea 1, abajo). Falta verlo en el móvil (ver «Pruebas en el móvil») y el CI del PR.
-- [ ] 2. Reseñar con foto.
-- [ ] 3. Quién no reseña.
-- [ ] 4. Editar y borrar.
-- [ ] 5. «¿Qué tal fue?».
-- [ ] 6. «Mejor valorados» y filtros.
-- [ ] 7. Perfil público.
-- [ ] 8. «Plan probado».
-- [ ] 9. Fotos subidas en la 6b sin coordenadas.
-- [ ] 10. Denunciar y moderar.
-- [ ] 11. Retirar un plan.
-- [ ] 12. Retirar una foto o quitar la insignia.
-- [ ] 13. «Dejar de ver planes de X».
-- [ ] 14. «Avisar de un cambio».
-- [ ] 15. Listas públicas.
-- [ ] 16. Borrar la cuenta.
-- [ ] 17. Sin cuenta.
-- [ ] 18. Prueba visual.
+- [x] 2. **Reseñar con foto.** API: `app.int.test.ts` («reviews a plan used in a trip that started today, with a copied album photo…» y «shows the creator page with the rating after a review…»), `app.comunidad.test.ts` (foto subida con `people: "blurred"` y servida sin sesión), `review-use-cases.test.ts`, `medios/application/review-media.test.ts`; la nota llega a `planes` (`planes/application/moderation.test.ts`, «guarda la nota que llega…») y a la página del creador (`app.perfil.test.ts`, «refleja la nota tras una reseña…»). App: `comunidad/RateScreen.test.tsx`, `RateBlurScreen.test.tsx`, `ReviewsScreen.test.tsx`, `planes/PlanScreen.test.tsx`, `planes/PlanCard.test.tsx`, `comunidad/CreatorScreen.test.tsx`. **Móvil:** el recorrido entero (ver «Pruebas en el móvil»).
+- [x] 3. **Quién no reseña.** Viaje sin empezar, «Solo ver», ficha sin cuenta, el autor y «Solo gastos»: `comunidad/domain/eligibility.test.ts`; 403 `REVIEW_NOT_ALLOWED`: `review-use-cases.test.ts`, `app.comunidad.test.ts`, `app.int.test.ts`; «Añadir a mi día» no cuenta y borrar el viaje no borra la reseña: `app.comunidad.test.ts` (««Añadir a mi día» is not a use…», tarea 14); oculta y borrada por su autor, `ALREADY_REVIEWED`: `review-use-cases.test.ts` («deleting a hidden review empties it…»); la segunda y dos a la vez: `review-use-cases.test.ts`, `app.int.test.ts`. App: sin «Escribir reseña» con `not_started` (`planes/PlanScreen.test.tsx`).
+- [x] 4. **Editar y borrar.** `review-use-cases.test.ts` («editing changes the stars, marks it edited…», «deleting recalculates the rating…»), `app.comunidad.test.ts`; app: `ReviewCard.test.tsx` («editada»), `ReviewsScreen.test.tsx` (borrar con confirmación), `RateScreen.test.tsx` (editar con `PATCH`).
+- [x] 5. **«¿Qué tal fue?».** `comunidad/application/review-prompts.test.ts`, `app.review-prompts.test.ts` (Tokio, una vez, ni «Solo ver» ni el autor; 8 días después, no), `main.test.ts` (el cron `scheduled`), `app.int.test.ts` («asks «¿Qué tal fue?» the day after a trip…»), `notificaciones/http/routes.test.ts`; app: `notificaciones/NotificationsScreen.test.tsx` («review_prompt asks how it went and opens Valorar»). **Móvil:** el cron cada hora en staging tras desplegar.
+- [x] 6. **«Mejor valorados» y filtros.** `planes/application/public-use-cases.test.ts`, `app.planes.test.ts`, `app.int.test.ts`; app: `DiscoverScreen.test.tsx`, `SearchScreen.test.tsx`, `FiltersScreen.test.tsx`, `searchParams.test.ts`.
+- [x] 7. **Perfil público.** `perfil/creator-page.test.ts`, `app.perfil.test.ts` (sin «Perfil público», con él, 404 sin planes ni perfil, sin sesión), `planes/application/public-use-cases.test.ts` («creatorStats»); app: `comunidad/CreatorScreen.test.tsx`, `navigation/creatorRoutes.test.tsx`.
+- [x] 8. **«Plan probado».** Pruebas por parada y día: `planes/application/badge-evidence.test.ts`, `planes/application/review-use-cases.test.ts` («la revisora ve si se pidió…»); conceder, conservar en otra versión y negar con motivo: `planes/application/review-use-cases.test.ts`, `planes/http/review-routes.test.ts`, `notificaciones/http/routes.test.ts`, `app.int.test.ts` («asks for «Plan probado» with GPS photos…»). App: `review/ReviewPlanScreen.test.tsx`, `planes/PlanCard.test.tsx`, `planes/PlanScreen.test.tsx`, `comunidad/CreatorScreen.test.tsx`, `comunidad/VerifiedScreen.test.tsx`.
+- [x] 9. **Fotos subidas en la 6b sin coordenadas.** `medios/application/photo-use-cases.test.ts`, `photo-repository.contract.ts` (memoria y Postgres: `placed_by` guardado; `medios.photos` no tiene columnas de coordenadas), `app.planes.test.ts` (la respuesta no lleva `placedBy` ni coordenadas), `medios/application/plan-media.test.ts`, `app.int.test.ts` (una foto con `placedBy: "gps"` cuenta en las pruebas de la insignia); app: `medios/placePhoto.test.ts`, `medios/upload.test.ts`, `medios/queue/syncUploads.test.ts`, `medios/AddMemoryScreen.test.tsx`, `medios/PickMediaScreen.test.tsx`.
+- [x] 10. **Denunciar y moderar.** `comunidad/application/report-use-cases.test.ts`, `moderation-use-cases.test.ts`, `report-repository.contract.ts` (memoria e int), `app.moderacion.test.ts` (la bandeja nunca lleva quién denunció, se mira en el JSON), `app.int.test.ts` («reports, moderates from the queue…»), `notificaciones/http/routes.test.ts`; app: `comunidad/ReportScreen.test.tsx`, `ReportSentScreen.test.tsx`, `moderation/ModerationQueueScreen.test.tsx`, `moderation/ModerationItemScreen.test.tsx`. **Móvil:** el recorrido con tres cuentas (ver «Pruebas en el móvil»).
+- [x] 11. **Retirar un plan.** `planes/application/moderation.test.ts` (fuera del índice, «Mostrar» no, quien lo guardó lo lee con el aviso, una versión nueva aprobada vuelve), `app.moderacion.test.ts`, `app.int.test.ts`, `app.perfil.test.ts`; app: `planes/mine/MyPlansScreen.test.tsx`, `planes/mine/NewVersionScreen.test.tsx`; en la maqueta, «Oporto con calma» (`maqueta/server.test.ts`).
+- [x] 12. **Retirar una foto o quitar la insignia.** `planes/application/moderation.test.ts` («la quita de la versión publicada y de la versión en curso…», «revokeBadge…»), `moderation-use-cases.test.ts`, `app.moderacion.test.ts`; app: `moderation/ModerationItemScreen.test.tsx`.
+- [x] 13. **«Dejar de ver planes de X».** `comunidad/application/hidden-creators.test.ts`, `review-use-cases.test.ts` («the reviews of someone I hid…»), `planes/application/public-use-cases.test.ts` («un creador oculto no sale…»), `app.comunidad.test.ts`, `app.int.test.ts`; app: `comunidad/CreatorScreen.test.tsx`, `HiddenCreatorsScreen.test.tsx`, `ReportSentScreen.test.tsx`. **Móvil:** que Buscar se refresque.
+- [x] 14. **«Avisar de un cambio».** `comunidad/application/stop-notice-use-cases.test.ts`, `app.moderacion.test.ts`, `app.int.test.ts`, `notificaciones/http/routes.test.ts`; app: `comunidad/StopNoticeSheet.test.tsx`, `planes/StopCardScreen.test.tsx`.
+- [x] 15. **Listas públicas.** `guardados/application/use-cases.test.ts`, `saved-repository.contract.ts` (memoria e int), `app.perfil.test.ts`, `app.int.test.ts`; app: `guardados/PublicListScreen.test.tsx`, `guardados/NewListScreen.test.tsx`, `comunidad/CreatorScreen.test.tsx`.
+- [x] 16. **Borrar la cuenta.** `comunidad/application/account.test.ts`, `planes/infrastructure/cleanup.test.ts`, `medios/application/cleanup.test.ts`, `app.cuenta.test.ts`, `app.int.test.ts` («deletes an account with its reviews, reports and the photos copied in another person's plan (R2 too)…»); app: `notificaciones/NotificationsScreen.test.tsx` (`media_removed_account_deleted`).
+- [x] 17. **Sin cuenta.** API 401: `app.comunidad.test.ts` (reseñar y creadores ocultos), `app.moderacion.test.ts` (denunciar); app, a «Crea tu cuenta»: `comunidad/ReviewsScreen.test.tsx`, `ReportScreen.test.tsx`, `CreatorScreen.test.tsx`, `planes/PlanScreen.test.tsx`, `planes/PlanViewerScreen.test.tsx`, `guardados/PublicListScreen.test.tsx`.
+- [ ] 18. **Prueba visual.** `comparar` de los 21 pares de la fase en la tarea 14 (maqueta en el puerto 8097): todos «boceto ok, app ok»; las diferencias que quedan están en «Pendiente». **Falta:** probarlo en el iPhone.
 
 ### Tarea 1 · Deuda de la 6a y la 6c (§2.1)
 
@@ -134,6 +134,15 @@ Código:
 - [x] Avisos: textos del spec con su detalle y su destino (`review_prompt` → Valorar, `review_created` → Reseñas, `content_moderated` → normas, `badge_*` → Mis planes, `stop_notice` → la parada, `media_removed_account_deleted` → el plan, `report_resolved` → ninguno). `notificaciones/NotificationsScreen.test.tsx`.
 - [x] `comparar Denunciar` y `comparar DenunciaEnviada` (nuevos en `comparar.json`, con el plan de Roma de Lucía).
 
+### Tarea 14 · Cierre
+
+- [x] Los 18 criterios del spec §7, arriba, con los tests que los prueban y lo que queda para el móvil.
+- [x] «Añadir a mi día» no deja reseñar y borrar el viaje no borra la reseña: `app.comunidad.test.ts` (no había un test que lo dijera).
+- [x] Mis planes: un plan retirado con su versión nueva rechazada dice «Revisar» y «Hay que corregir N cosas» (antes, solo «Retirado» y el motivo). `planes/mine/MyPlansScreen.test.tsx`.
+- [x] La maqueta trae un plan retirado («Oporto con calma», por las fotos) para ver «Retirado» en Mis planes; «Ocultar» y «Mostrar» responden 409 fuera de su estado, como la API. `maqueta/server.test.ts`.
+- [x] `comparar plan` (nuevo en `comparar.json`: la ficha de Roma, de Lucía, contra el boceto 6) y la comparación de los 21 pares de la fase: todos «boceto ok, app ok».
+- [x] Spec de arquitectura: §7.4 (`comunidad` con los creadores ocultos y los avisos de cambio) y §9 (fila 6b con este diseño y fila 9 con la copia fija de lo comprado).
+
 ## Pruebas en el móvil
 
 Contra staging, con la API desplegada antes que la app (migración 0028 y el contrato nuevo del borrador).
@@ -147,6 +156,16 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 - [ ] Vaciar el resumen y quitar la categoría propuesta, salir y volver: siguen vacíos.
 - [ ] Valorar con una foto de la galería con personas: difuminarla, publicar y verla difuminada en Reseñas y en el visor.
 - [ ] Valorar con dos fotos del álbum que haya que difuminar: al acabar la primera se pasa a la segunda; el «atrás» de Android en la segunda la deja fuera.
+- [ ] **Criterio 2, reseñar con foto difuminada.** Con una cuenta del grupo de un viaje ya empezado que usó el plan de Lisboa: 4 estrellas, dos etiquetas, texto y una foto marcada «Sale alguien» y difuminada. La reseña sale en la ficha y en Reseñas, la foto sale difuminada (también en el visor) y cambian la nota de la tarjeta en Descubrir y la de la página del creador.
+- [ ] **Criterio 10, denunciar y moderar.** Dos cuentas denuncian la misma reseña; con la revisora, «Revisar denuncias» enseña una fila con 2 denuncias. «Ocultar» con una norma: la reseña deja de verse, su autor recibe «Hemos retirado…» y las dos denunciantes «Hemos revisado tu denuncia». El autor no ve en ningún sitio quién denunció.
+- [ ] Editar una reseña con fotos: de Valorar a Difuminar y vuelta (`router.dismissTo` con `?resena=`) sin perder lo editado ni abrir una Valorar nueva.
+- [ ] Las rutas hermanas de Expo Router: `guardados/listas/[listId].tsx` junto a `[listId]/editar.tsx` (abrir una lista y «Editar»), y `listas/[listId].tsx` junto a `listas/[listId]/` (la lista pública, «Denunciar lista» y «Denuncia enviada»).
+- [ ] «Dejar de ver sus planes» desde la página del creador y desde «Denuncia enviada»: sus planes salen de Descubrir y de Buscar sin recargar a mano, y «Volver a ver» los trae.
+- [ ] Tras desplegar la API en staging, el cron de cada hora (`0 * * * *`) manda «¿Qué tal fue?» al día siguiente del último día de un viaje con plan, una sola vez, y el aviso abre Valorar con el plan y las fechas.
+- [ ] «Plan probado»: pedirla en Publicar 2, que la revisora vea las pruebas, la conceda y la etiqueta salga en la tarjeta, la ficha y el perfil; tocarla abre «Qué significa "Plan probado"».
+- [ ] Un plan retirado desde la bandeja: sale de Descubrir, Buscar y el perfil; en Mis planes dice «Retirado» y por qué, «Mostrar» no está y quien lo guardó lo ve con el aviso; con una versión nueva aprobada vuelve.
+- [ ] Sin cuenta: Reseñas, la página del creador y una lista pública se ven; valorar, denunciar y ocultar llevan a «Crea tu cuenta».
+- [ ] Criterio 18: las pantallas nuevas en el iPhone, junto a sus bocetos.
 
 ## Decisiones de la ejecución
 
@@ -231,3 +250,8 @@ Contra staging, con la API desplegada antes que la app (migración 0028 y el con
 - En la comparación con el boceto Descubrir (Chrome a 390 de la maqueta web), la ficha destacada y las de las filas parecen más anchas que la pantalla y se cortan a la derecha. La tarea 10 no toca ese cálculo del ancho (`DiscoverScreen`, `onLayout`); falta mirarlo en un móvil.
 - Tarea 12: la maqueta no trae avisos de ejemplo de los tipos de comunidad (solo los del grupo), para no cambiar la comparación del boceto 39 ni sumar literales a `check:maqueta`; se prueban en `NotificationsScreen.test.tsx`.
 - Tarea 12: el detalle de la bandeja busca la cosa en las páginas ya pedidas y pide las siguientes; con muchas páginas tarda. No hay ruta de una sola cosa.
+- Tarea 14, `comparar`: en la ficha (bocetos 6 y 99) la nota va bajo el título, con estrellas («4,7 · 3 reseñas»), como pedía la tarea 9; en los bocetos va en la tercera tarjeta, donde la app pone el ritmo. «Plan probado» es una etiqueta a la derecha del autor; el boceto 6 la pone en su línea («Plan probado · 126 viajeros»). Lo decide el usuario al verlo en el iPhone.
+- Tarea 14, `comparar plan`: el plan de Roma de la maqueta no tiene reseñas ni insignia, así que la comparación con el boceto 6 no enseña la nota; la de Lisboa (`plan-gratis`) sí.
+- Tarea 14, `comparar visor-plan`: la foto es del plan de Lisboa, que es de Marta (la persona de la maqueta), así que no sale «Denunciar foto». Lo prueba `planes/PlanViewerScreen.test.tsx`.
+- Tarea 14: «Retirado» en Mis planes no tiene boceto; usa la etiqueta roja y el enlace a las normas que ya había.
+- Tarea 14: las tareas 3, 6, 8 y 13 no dejaron su sección en esta checklist; lo suyo está en los criterios de arriba, con sus tests.

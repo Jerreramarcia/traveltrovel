@@ -12,9 +12,12 @@ export function dayOf(instant: string): string {
   return shortDate(iso).split(" ").slice(1).join(" ");
 }
 
-/** La etiqueta de estado. Uno publicado con su versión nueva rechazada pide «Revisar». */
+/**
+ * La etiqueta de estado. Uno publicado o retirado con su versión nueva rechazada pide «Revisar»:
+ * esa versión es lo que tiene que corregir.
+ */
 export function badgeOf(t: TFunction, plan: MyPlan): { label: string; tone: StatusTone } {
-  if (plan.status === "published" && plan.rejection !== null) {
+  if ((plan.status === "published" || plan.status === "removed") && plan.rejection !== null) {
     return { label: t("planes.mine.badgeFix"), tone: "danger" };
   }
   const tones = {
@@ -37,10 +40,11 @@ export function removedLine(t: TFunction, reason: string): string {
 
 /** La línea de debajo del título en «Mis planes». */
 export function lineOf(t: TFunction, plan: MyPlan): string {
-  if (plan.removal !== null) return removedLine(t, plan.removal.reason);
+  // Retirado con la versión nueva rechazada: primero lo que hay que corregir para que vuelva.
   if (plan.rejection !== null) {
     return t("planes.mine.toFix", { count: plan.rejection.reasons.length });
   }
+  if (plan.removal !== null) return removedLine(t, plan.removal.reason);
   if (plan.status === "hidden") {
     return plan.hiddenAt === null
       ? t("planes.mine.hidden")

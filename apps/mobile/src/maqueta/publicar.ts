@@ -32,6 +32,7 @@ export const MAQUETA_REJECTED_ID = "f6e00000-0000-4000-8000-000000000002";
 export const MAQUETA_ALBUM_STOP_ID = "f6e00000-0003-4000-8000-000000000001";
 const IN_REVIEW_ID = "f6e00000-0000-4000-8000-000000000003";
 const HIDDEN_ID = "f6e00000-0000-4000-8000-000000000004";
+const REMOVED_ID = "f6e00000-0000-4000-8000-000000000005";
 const photoId = (n: number) => `f6e00000-0002-4000-8000-${String(n).padStart(12, "0")}`;
 
 type Plan = ReturnType<typeof fixturePlans>[number];
@@ -69,9 +70,11 @@ type Draft = {
 type Record_ = {
   draft: Draft;
   tripId: string | null;
-  status: "draft" | "in_review" | "published" | "rejected" | "hidden";
+  status: "draft" | "in_review" | "published" | "rejected" | "hidden" | "removed";
   publishedVersion?: number;
   rejection?: unknown;
+  /** Retirado por moderación: la norma y cuándo (`removed`). */
+  removal?: { reason: string; at: string };
 };
 
 export function registerPublicar(deps: PublicarDeps) {
@@ -197,9 +200,20 @@ export function registerPublicar(deps: PublicarDeps) {
         publishedVersion: 1,
       },
     ],
+    [
+      REMOVED_ID,
+      {
+        // Retirado desde la bandeja: «Retirado», el motivo y las normas; vuelve con una versión nueva.
+        draft: makeDraft(REMOVED_ID, 4, "Oporto con calma"),
+        tripId: null,
+        status: "removed",
+        publishedVersion: 1,
+        removal: { reason: "photos", at: "2026-11-04T09:30:00.000Z" },
+      },
+    ],
   ]);
 
-  const myPlan = ({ draft, tripId, status, publishedVersion, rejection }: Record_) => ({
+  const myPlan = ({ draft, tripId, status, publishedVersion, rejection, removal }: Record_) => ({
     id: draft.planId,
     title: String(draft.details["title"]),
     city: base.city,
@@ -223,7 +237,7 @@ export function registerPublicar(deps: PublicarDeps) {
     hasDraftVersion: publishedVersion !== undefined && draft.version > publishedVersion,
     sourceTripId: tripId,
     hiddenAt: status === "hidden" ? "2026-11-03T12:00:00.000Z" : null,
-    removal: null,
+    removal: status === "removed" ? (removal ?? null) : null,
   });
 
   // Un plan de partida con la forma de `MyPlan`.
@@ -256,16 +270,22 @@ export function registerPublicar(deps: PublicarDeps) {
     return found === undefined ? fail(404, "NOT_FOUND") : then(found);
   };
 
-  const setStatus = (planId: string | undefined, status: Record_["status"]) =>
+  // Como la API: solo se oculta uno publicado y solo se muestra uno oculto (un retirado, nunca).
+  const setStatus = (
+    planId: string | undefined,
+    from: Record_["status"],
+    status: Record_["status"],
+  ) =>
     withPlan(planId, (found) => {
+      if (found.status !== from) return fail(409, "ID_CONFLICT");
       found.status = status;
       return reply(200, myPlan(found));
     });
   route("POST /v1/mis-planes/:planId/ocultar", ({ params }) =>
-    setStatus(params["planId"], "hidden"),
+    setStatus(params["planId"], "published", "hidden"),
   );
   route("POST /v1/mis-planes/:planId/mostrar", ({ params }) =>
-    setStatus(params["planId"], "published"),
+    setStatus(params["planId"], "hidden", "published"),
   );
   route("POST /v1/mis-planes/:planId/nueva-version", ({ params }) =>
     withPlan(params["planId"], (found) => {
@@ -456,7 +476,7 @@ export function registerPublicar(deps: PublicarDeps) {
           } else if (badge?.grant === false) {
             setVerified(found.draft.planId, false);
           }
-          return setStatus(params["planId"], "published");
+          return setStatus(params["planId"], "in_review", "published");
         }),
       ),
     );
@@ -465,7 +485,7 @@ export function registerPublicar(deps: PublicarDeps) {
       asReviewer(({ params, body }) =>
         waiting(params["planId"], (found) => {
           found.rejection = { ...body, at: new Date().toISOString() };
-          return setStatus(params["planId"], "rejected");
+          return setStatus(params["planId"], "in_review", "rejected");
         }),
       ),
     );

@@ -112,7 +112,8 @@ async function setup() {
     PhotoSchema.parse(
       await (await call("POST", `${base}/fotos`, ana.token, photoForm({ id: newId() }))).json(),
     );
-  return { identidad, call, ana, leo, zoe, planId, trip, photoForm, tripPhoto };
+  const stopId = built.versions[0]?.itinerary[0]?.stops[0]?.id ?? "";
+  return { identidad, call, ana, leo, zoe, planId, stopId, trip, photoForm, tripPhoto };
 }
 
 const content = { stars: 5, tags: ["easy_to_follow"], text: "Perfecto", media: [] };
@@ -208,6 +209,31 @@ describe("comunidad in the app", () => {
       await (await call("GET", `/v1/planes/${planId}/resenas`, leo.token)).json(),
     );
     expect(list.permission.reason).toBe("not_traveled");
+  });
+
+  it("«Añadir a mi día» is not a use, and deleting the trip afterwards keeps the review", async () => {
+    const { call, ana, leo, planId, stopId, trip } = await setup();
+    const reviews = `/v1/planes/${planId}/resenas`;
+    // Leo organiza su propio viaje, ya empezado, y solo añade una parada del plan a su día.
+    const own = TripSchema.parse(await (await call("POST", "/v1/viajes", leo.token, TRIP)).json());
+    const added = await call("POST", `/v1/planes/${planId}/paradas/${stopId}/a-mi-dia`, leo.token, {
+      tripId: own.id,
+      dayNumber: 1,
+    });
+    expect(added.status).toBe(201);
+    const forLeo = ReviewListSchema.parse(await (await call("GET", reviews, leo.token)).json());
+    expect(forLeo.permission).toMatchObject({ allowed: false, reason: "not_traveled" });
+    const refused = await call("POST", reviews, leo.token, { ...content, tripId: own.id });
+    expect(refused.status).toBe(403);
+
+    // Ana reseña y después borra el viaje: la reseña sigue, con su copia del viaje.
+    const created = await call("POST", reviews, ana.token, { ...content, tripId: trip.id });
+    expect(created.status).toBe(201);
+    const review = ReviewSchema.parse(await created.json());
+    expect((await call("DELETE", `/v1/viajes/${trip.id}`, ana.token)).status).toBe(204);
+    const after = ReviewListSchema.parse(await (await call("GET", reviews)).json());
+    expect(after.summary).toMatchObject({ average: 5, count: 1 });
+    expect(after.reviews).toMatchObject([{ id: review.id, tripMonth: "2026-12" }]);
   });
 
   it("hides and unhides creators, and the reviews of a hidden one do not show", async () => {

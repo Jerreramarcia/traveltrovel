@@ -89,6 +89,27 @@ describe("Mis planes publicados", () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith("/mis-planes/normas");
   });
 
+  it("a removed plan whose new version was rejected asks to fix it", async () => {
+    installFakeApi(
+      serveMine(
+        published({
+          id: planId(6),
+          title: "Oporto",
+          status: "removed",
+          removal: { reason: "photos", at: "2026-11-03T12:00:00.000Z" },
+          hasDraftVersion: true,
+          draftStep: 4,
+          rejection: rejected().rejection,
+        }),
+      ),
+    );
+    await renderApp(<MyPlansScreen />, { signedIn: true });
+    expect(
+      await screen.findByRole("button", { name: "Oporto, Hay que corregir 2 cosas, Revisar" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ver las normas de la comunidad" })).toBeTruthy();
+  });
+
   it("says what happens to the new version of a published plan", async () => {
     installFakeApi(
       serveMine(

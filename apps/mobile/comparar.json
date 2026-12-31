@@ -576,6 +576,12 @@
     "sesion": true
   },
   {
+    "id": "plan",
+    "ruta": "/planes/f6a00000-0000-4000-8000-000000000003",
+    "boceto": "Plan.dc.html",
+    "sesion": true
+  },
+  {
     "id": "plan-gratis",
     "ruta": "/planes/f6a00000-0000-4000-8000-000000000001",
     "boceto": "PlanGratis.dc.html",

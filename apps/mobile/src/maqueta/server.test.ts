@@ -901,12 +901,18 @@ describe("maqueta", () => {
     expect(after.plans.find((plan) => plan.id === planId)?.status).toBe("in_review");
   });
 
-  it("mis planes: uno de cada estado, ocultar, mostrar, versión nueva y eliminar", async () => {
+  it("mis planes: uno de cada estado (también retirado), ocultar, mostrar, versión nueva y eliminar", async () => {
     const { fetch } = installMaqueta();
     const json = async (method: string, path: string, body?: unknown) =>
       (await (await call(fetch, method, path, body)).json()) as unknown;
     const MyPlansSchema = contract("MyPlanList") as z.ZodType<{
-      plans: { id: string; status: string; publishedVersion: number | null; rejection: unknown }[];
+      plans: {
+        id: string;
+        status: string;
+        publishedVersion: number | null;
+        rejection: unknown;
+        removal: unknown;
+      }[];
     }>;
     const list = async () => MyPlansSchema.parse(await json("GET", "/v1/mis-planes")).plans;
 
@@ -917,7 +923,14 @@ describe("maqueta", () => {
       "in_review",
       "published",
       "rejected",
+      "removed",
     ]);
+    // El retirado por moderación dice por qué y no se vuelve a mostrar (409, como la API).
+    const removed = mine.find((plan) => plan.status === "removed");
+    expect(removed?.removal).toEqual({ reason: "photos", at: expect.any(String) as unknown });
+    const removedId = removed?.id ?? "";
+    expect((await call(fetch, "POST", `/v1/mis-planes/${removedId}/mostrar`)).status).toBe(409);
+    expect((await call(fetch, "POST", `/v1/mis-planes/${removedId}/ocultar`)).status).toBe(409);
     const published = mine.find((plan) => plan.status === "published")?.id ?? "";
     expect((await call(fetch, "GET", `/v1/planes/${published}`)).status).toBe(200);
     await json("POST", `/v1/mis-planes/${published}/ocultar`);
