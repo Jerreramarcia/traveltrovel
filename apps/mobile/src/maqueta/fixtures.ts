@@ -572,5 +572,26 @@ export function fixtureNotifications(now: Date = new Date()): AppNotification[] 
       createdAt: ago(3 * DAY_MS),
       read: true,
     },
+    // Comunidad (6b): una reseña nueva en mi plan de Lisboa y «¿Qué tal fue?» de Kioto.
+    {
+      ...base,
+      id: id(10),
+      type: "review_created",
+      tripId: null,
+      planId: "f6a00000-0000-4000-8000-000000000001",
+      tripName: "Lisboa",
+      actorName: "Lucía F.",
+      createdAt: ago(3 * DAY_MS + HOUR_MS),
+      read: true,
+    },
+    {
+      ...base,
+      id: id(11),
+      type: "review_prompt",
+      planId: "f6a00000-0000-4000-8000-000000000002",
+      actorName: null,
+      createdAt: ago(4 * DAY_MS),
+      read: true,
+    },
   ];
 }

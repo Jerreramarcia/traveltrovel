@@ -12,7 +12,8 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
-import { type MediaItem, MediaTile, PrivateTag } from "../../medios";
+import { type MediaItem, MediaTile } from "../MediaTile";
+import { PrivateTag } from "../PrivateTag";
 
 /** Lo que se hace con cada una: `skip` es no publicarla. */
 export type PeopleAnswer = "none" | "blurred" | "skip" | "permission";
@@ -22,11 +23,12 @@ type Choice = Exclude<PeopleAnswer, "none">;
 /**
  * «¿Sale alguien en estas fotos?» (bocetos PreguntaPersonas y PreguntaPersonasB). Es obligatoria:
  * no se cierra deslizando, tocando fuera ni con «atrás»; solo respondiendo. Primero se marcan las
- * que tienen personas y después se dice qué hacer con cada una.
+ * que tienen personas y después se dice qué hacer con cada una. No toca nada: `onAnswer`
+ * recibe lo que se hace con cada una y quien la abre (el borrador de un plan, una reseña) lo aplica.
  */
 export function PeopleSheet({
   photos,
-  onDone,
+  onAnswer,
   initialMarked = [],
   initialStep = 0,
   privateIds = [],
@@ -34,7 +36,7 @@ export function PeopleSheet({
   photos: MediaItem[];
   /** Las de un recuerdo «Solo tú»: llevan su candado. */
   privateIds?: readonly string[];
-  onDone: (answers: Record<string, PeopleAnswer>) => void;
+  onAnswer: (answers: Record<string, PeopleAnswer>) => void;
   /** Solo para comparar con los bocetos. */
   initialMarked?: string[];
   initialStep?: number;
@@ -58,7 +60,7 @@ export function PeopleSheet({
     current === undefined ? undefined : (choices[current.id] ?? (video ? undefined : "blurred"));
 
   const answer = (answers: Record<string, Choice>) => {
-    onDone(Object.fromEntries(photos.map((photo) => [photo.id, answers[photo.id] ?? "none"])));
+    onAnswer(Object.fromEntries(photos.map((photo) => [photo.id, answers[photo.id] ?? "none"])));
   };
 
   const confirm = () => {

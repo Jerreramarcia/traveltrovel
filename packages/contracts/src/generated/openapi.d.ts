@@ -11358,10 +11358,20 @@ export interface components {
             owner: components["schemas"]["PublicListOwner"];
             items: components["schemas"]["PublicListItem"][];
         };
-        PublicListCover: components["schemas"]["PlanMedia"] & ({
+        PublicListCover: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "photo" | "video";
+            /** Format: uuid */
+            stopId: string | null;
+            width: number;
+            height: number;
+            durationSeconds: number | null;
+            position: number;
             /** Format: uuid */
             planId: string;
-        } | null);
+        } | null;
         PublicListOwner: {
             name: string;
             profileLink: components["schemas"]["ProfileLink"];

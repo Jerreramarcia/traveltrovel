@@ -24,6 +24,8 @@ import {
   mediaError,
   MediaTile,
   MediaViewer,
+  type PeopleAnswer,
+  PeopleSheet,
   photoUri,
   pickMediaFromGallery,
   removeUpload,
@@ -41,7 +43,6 @@ import { planMediaUri } from "../api";
 import { type Item, itemsOf, STOP_MAX_PHOTOS, STOP_MAX_VIDEOS, tripItem } from "./album";
 import { isBlurredCopy, originalOf, tileSourceOf } from "./blurredCopies";
 import { SaveStatus, useSaveErrorText } from "./parts";
-import { type PeopleAnswer, PeopleSheet } from "./PeopleSheet";
 import { type StopContext, WithStopMedia } from "./StopMedia";
 import { useStopSelection } from "./useStopSelection";
 
@@ -654,7 +655,7 @@ function Stop({ context, ask }: { context: StopContext; ask: string | undefined 
           privateIds={asking.filter((key) => tileOf(key)?.private === true)}
           initialMarked={demo.length === 0 ? [] : asking.slice(1, 2)}
           initialStep={demo.length > 0 && ask === "2" ? 1 : 0}
-          onDone={(answers) => void answer(answers)}
+          onAnswer={(answers) => void answer(answers)}
         />
       )}
       {viewing === null ? null : (

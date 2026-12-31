@@ -58,6 +58,10 @@ type Draft = {
   selection: unknown[];
   peopleConfirmed: boolean;
   badgeRequested?: boolean;
+  summaryTouched?: boolean;
+  categoriesTouched?: boolean;
+  /** Cuándo se guardó (la app lo devuelve en `If-Match`; la maqueta no comprueba el 412). */
+  updatedAt?: string;
 };
 type Record_ = {
   draft: Draft;
@@ -70,6 +74,15 @@ type Record_ = {
 export function registerPublicar(deps: PublicarDeps) {
   const { route, reply, fail, newId, trips, reviewer, setFeatured } = deps;
   const base = fixturePlans()[1] as Plan;
+  const createdAt = new Date().toISOString();
+  /** El borrador con lo que la API siempre devuelve (la insignia sin pedir, la fecha de guardado). */
+  const view = (draft: Draft) => ({
+    badgeRequested: false,
+    summaryTouched: false,
+    categoriesTouched: false,
+    ...draft,
+    updatedAt: draft.updatedAt ?? createdAt,
+  });
   const makeDraft = (planId: string, step: number, title: string): Draft => ({
     planId,
     version: 1,
@@ -249,7 +262,7 @@ export function registerPublicar(deps: PublicarDeps) {
   route("POST /v1/mis-planes/:planId/nueva-version", ({ params }) =>
     withPlan(params["planId"], (found) => {
       found.draft = { ...found.draft, version: (found.publishedVersion ?? 1) + 1, step: 2 };
-      return reply(201, found.draft);
+      return reply(201, view(found.draft));
     }),
   );
   route("DELETE /v1/mis-planes/:planId", ({ params }) =>
@@ -268,15 +281,19 @@ export function registerPublicar(deps: PublicarDeps) {
     }
     const draft = makeDraft(newId(), 1, trip.name);
     records.set(draft.planId, { draft, tripId, status: "draft" });
-    return reply(201, draft);
+    return reply(201, view(draft));
   });
   route("GET /v1/mis-planes/:planId/borrador", ({ params }) =>
-    withPlan(params["planId"], ({ draft }) => reply(200, draft)),
+    withPlan(params["planId"], ({ draft }) => reply(200, view(draft))),
   );
   route("PUT /v1/mis-planes/:planId/borrador", ({ params, body }) =>
     withPlan(params["planId"], (found) => {
-      found.draft = { ...found.draft, ...(body as Partial<Draft>) };
-      return reply(200, found.draft);
+      found.draft = {
+        ...found.draft,
+        ...(body as Partial<Draft>),
+        updatedAt: new Date().toISOString(),
+      };
+      return reply(200, view(found.draft));
     }),
   );
   // La foto difuminada: en web no se llega a crear, solo se responde.
@@ -284,7 +301,7 @@ export function registerPublicar(deps: PublicarDeps) {
     withPlan(params["planId"], () => reply(201, { mediaId: newId() })),
   );
   route("POST /v1/mis-planes/:planId/borrador/recargar", ({ params }) =>
-    withPlan(params["planId"], ({ draft }) => reply(200, draft)),
+    withPlan(params["planId"], ({ draft }) => reply(200, view(draft))),
   );
   route("GET /v1/mis-planes/:planId/borrador/presupuesto", ({ params }) =>
     withPlan(params["planId"], () => reply(200, { perPersonPerDayEur: 62 })),

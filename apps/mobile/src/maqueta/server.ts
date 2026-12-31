@@ -29,6 +29,7 @@ import {
   TRIP_IDS,
 } from "./fixtures";
 import { registerCartera } from "./cartera";
+import { createCommunity, registerComunidad } from "./comunidad";
 import { registerGastos } from "./gastos";
 import { registerGuardados } from "./guardados";
 import { registerMedios } from "./medios";
@@ -122,6 +123,8 @@ export function createMaquetaServer(
   let notifications: AppNotification[] = fixtureNotifications(now);
   let idCounter = 0;
   const newId = () => `d1000000-0000-4000-8000-${String(++idCounter).padStart(12, "0")}`;
+  // Reseñas, nota, insignia y creadores ocultos: los leen también los planes y los guardados.
+  const community = createCommunity(now);
 
   const routes: { method: string; segments: string[]; handler: Handler }[] = [];
   const route = (key: string, handler: Handler) => {
@@ -183,6 +186,8 @@ export function createMaquetaServer(
       ],
       account: { email: profile.email, loginMethods: ["password"] },
       viajes: { trips: [...trips.values()].map((trip) => ({ ...trip })) },
+      // `comunidad` se registra más abajo; la ruta se llama después.
+      comunidad: comunidad.exportData(),
     }),
   );
   route("PATCH /v1/perfil/yo", ({ body }) => {
@@ -198,20 +203,12 @@ export function createMaquetaServer(
           : value;
     }
     profile = { ...profile, ...rest, preferences: merged as Profile["preferences"] };
+    // Sin «Perfil público», mis listas públicas pasan a «Solo yo» (como la API).
+    // `guardados` se registra más abajo; la ruta se llama después.
+    if (!profile.preferences.privacy.publicProfile) guardados.makeMyPublicListsPrivate();
     return json(200, profile);
   });
   route("DELETE /v1/perfil/yo", () => json(204));
-  route("GET /v1/perfil/:username", ({ params }) =>
-    params["username"] === profile.username
-      ? json(200, {
-          username: profile.username,
-          name: profile.name,
-          bio: profile.bio,
-          city: profile.city,
-          counters: { plans: 0, travelers: 0, trips: trips.size },
-        })
-      : notFound(),
-  );
 
   // Lugares: respuestas fijas de Kioto.
   route("GET /v1/lugares/buscar", () => json(200, { places: KYOTO_SEARCH_RESULTS }));
@@ -524,6 +521,25 @@ export function createMaquetaServer(
     fail: errorResponse,
     newId,
     trips: () => [...trips.values()],
+    community,
+    me: () => ({
+      publicProfile: profile.preferences.privacy.publicProfile,
+      username: profile.username,
+    }),
+  });
+  // Comunidad: reseñas, creadores, denuncias, moderación y avisos (y `GET /v1/perfil/:username`,
+  // después de las rutas fijas de `/v1/perfil/yo`).
+  const comunidad = registerComunidad({
+    route,
+    reply: json,
+    fail: errorResponse,
+    newId,
+    now,
+    trips: () => [...trips.values()],
+    profile: () => profile,
+    reviewer: options.revisor === true,
+    community,
+    lists: guardados,
   });
   // Lo que la revisión destaca o quita, para que la ficha pública lo diga.
   const featured = new Map<string, boolean>();
@@ -533,6 +549,7 @@ export function createMaquetaServer(
     fail: errorResponse,
     isSaved: guardados.isSaved,
     featuredOf: (planId) => featured.get(planId),
+    community,
   });
   registerPublicar({
     route,

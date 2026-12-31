@@ -33,6 +33,9 @@ export const colors = {
   // Texto sobre la tarjeta oscura de «Hoy» (boceto 3): la etiqueta verde y el texto atenuado.
   onDarkAccent: "#9FD6C9",
   onDarkMuted: "#C9D8D3",
+  // Estrellas de las reseñas (bocetos Valorar y Resenas): la llena y el contorno de la vacía.
+  star: "#D9A31F",
+  starEmpty: "#B7C4BF",
 } as const;
 
 // `input` es el campo de texto (12), `hero` la cabecera de Entrar (28), `pill` los botones (24)

@@ -7,14 +7,14 @@ import { listUploads, removeUpload, syncUploads } from "../../medios";
 import type { Trip } from "../../viajes";
 import { renderApp, stopId } from "../testing";
 import type { Draft } from "./api";
-import { BlurScreen } from "./BlurScreen";
+import { PlanBlurScreen as BlurScreen } from "./PlanBlurScreen";
 import { readDraftCopy, removeDraftCopy } from "./draftCopy";
 import { StopMediaScreen } from "./StopMediaScreen";
 import { draftFixture, myPlan, PLAN, TRIP_KYOTO } from "./testing";
 
 jest.mock("../../../lib/api");
 jest.mock("../../../lib/uploadFile");
-jest.mock("./measureOrigin", () => ({
+jest.mock("../../medios/people/measureOrigin", () => ({
   measureOrigin: (_view: unknown, done: (x: number, y: number) => void) => {
     done(20, 120);
   },

@@ -1,5 +1,4 @@
 import { borderWidth, Button, colors, radius, ScreenHeader, spacing, typography } from "@app/ui";
-import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,35 +15,23 @@ import {
   usePinchGesture,
 } from "react-native-gesture-handler";
 import { useConfirmDiscard } from "../../../navigation/useConfirmDiscard";
-import { useGoBack } from "../../../navigation/useGoBack";
-import { FieldError, TextAction } from "../../../ui";
+import { FieldError, FilterChip, TextAction } from "../../../ui";
 import { useSession } from "../../identidad";
+import { NeedsNetwork, useIsOnline } from "../../sinconexion";
+import { StateScreen } from "../../sistema";
+import { BlurCanvas } from "../BlurCanvas";
+import { discardBlurFile, loadBlurSource, renderBlurred } from "../blur";
 import {
-  BlurCanvas,
   BRUSH_RADIUS,
   type BrushSize,
   blurSigma,
   blurSize,
   type Circle,
   circlesAlong,
-  discardBlurFile,
-  loadBlurSource,
-  photoUri,
-  preparePhoto,
-  renderBlurred,
   scaleCircles,
-} from "../../medios";
-import { NeedsNetwork, useIsOnline } from "../../sinconexion";
-import { StateScreen } from "../../sistema";
-import { uuidv7 } from "../../viajes";
-import { planMediaUri } from "../api";
-import { FilterChip } from "../parts";
-import { itemsOf, withStopItems } from "./album";
-import { uploadDraftPhoto } from "./api";
-import { isBlurredCopy, isPlanCopy, originalOf, samePhoto } from "./blurredCopies";
+} from "../blurShapes";
+import { type PreparedPhoto, preparePhoto } from "../preparePhoto";
 import { measureOrigin } from "./measureOrigin";
-import { saveErrorKey, useSaveErrorText } from "./parts";
-import { type StopContext, WithStopMedia } from "./StopMedia";
 
 const SIZES = ["small", "medium", "large"] as const;
 /** Aumento del botón «Ampliar» y tope del pellizco. */
@@ -55,79 +42,33 @@ type Point = { x: number; y: number };
 const CENTER: Point = { x: 0, y: 0 };
 const clamp = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value));
 
+/** La foto ya difuminada, sin metadatos y con su miniatura (el recorrido de la fase 5). */
+export type BlurredPhoto = PreparedPhoto;
+
 /**
  * La herramienta de difuminar: se toca o se arrastra sobre la foto, con tres tamaños de pincel,
- * deshacer, ampliar (pellizco o botón) y vista previa. Al guardar se sube una foto nueva al plan;
- * la del viaje no cambia. Salir con trazos sin guardar pregunta antes.
+ * deshacer, ampliar (pellizco o botón) y vista previa. Al guardar entrega la foto difuminada a
+ * `onBlurred`, que la sube donde toque (un plan, una reseña) y devuelve el texto del error o `null`
+ * si ya está; entonces se sale con `onDone`. La foto original no cambia. Salir con trazos sin
+ * guardar pregunta antes.
  */
 export function BlurScreen({
-  planId,
-  stopId,
   mediaId,
+  url,
+  onBack,
+  onBlurred,
+  onDone,
 }: {
-  planId: string;
-  stopId: string;
+  /** La foto que se difumina: nombra su copia en la caché del móvil. */
   mediaId: string;
+  /** De dónde se baja la foto (con la sesión). */
+  url: string;
+  onBack: () => void;
+  onBlurred: (photo: BlurredPhoto) => Promise<string | null>;
+  onDone: () => void;
 }) {
-  return (
-    <WithStopMedia planId={planId} stopId={stopId}>
-      {(context) => <Blur context={context} mediaId={mediaId} />}
-    </WithStopMedia>
-  );
-}
-
-type Source = { uri: string; width: number; height: number };
-
-/** La foto en el móvil, con sus medidas; `null` mientras llega. */
-function useBlurSource(mediaId: string, url: string) {
-  const { session } = useSession();
-  const profileId = session?.user.id;
-  const [source, setSource] = useState<Source | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (profileId === undefined) return;
-    let alive = true;
-    let loaded: string | null = null;
-    loadBlurSource(profileId, mediaId, url).then(
-      (result) => {
-        loaded = result.uri;
-        if (alive) setSource(result);
-        else discardBlurFile(result.uri);
-      },
-      () => {
-        if (alive) setFailed(true);
-      },
-    );
-    return () => {
-      alive = false;
-      if (loaded !== null) discardBlurFile(loaded);
-    };
-  }, [profileId, mediaId, url, attempt]);
-  const retry = useCallback(() => {
-    setFailed(false);
-    setAttempt((n) => n + 1);
-  }, []);
-  return { source, failed, retry };
-}
-
-function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
-  const { draft, tools, stop, tripId } = context;
   const { t } = useTranslation();
-  const router = useRouter();
-  const chooseHref = `/publicar/${draft.planId}/fotos/${stop.id}` as const;
-  const goBack = useGoBack(chooseHref);
   const online = useIsOnline();
-  const saveErrorText = useSaveErrorText();
-  // Del plan: elegida como suya, una difuminada o una que el plan ya publicó (`tripCopies`).
-  const fromPlan =
-    draft.selection.some(
-      (item) => item.source.kind === "plan" && item.source.mediaId === mediaId,
-    ) || isPlanCopy(draft, mediaId);
-  const url =
-    fromPlan || tripId === null
-      ? planMediaUri(draft.planId, mediaId, "imagen")
-      : photoUri(tripId, mediaId, "image");
   const { source, failed, retry } = useBlurSource(mediaId, url);
   const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
   // Cada toque o arrastre es un trazo: «Deshacer» quita uno entero.
@@ -136,8 +77,17 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
   const [preview, setPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // La ya subida, por si falla guardar el borrador: reintentar no la sube otra vez.
-  const uploaded = useRef<{ strokes: Circle[][]; mediaId: string } | null>(null);
+  // La ya preparada, por si `onBlurred` falla: reintentar entrega la misma, sin rehacerla.
+  const prepared = useRef<{ strokes: Circle[][]; photo: BlurredPhoto; files: string[] } | null>(
+    null,
+  );
+  // Lo preparado que no se llegó a entregar se borra al salir.
+  useEffect(
+    () => () => {
+      for (const file of prepared.current?.files ?? []) discardBlurFile(file);
+    },
+    [],
+  );
 
   const area = useRef<ComponentRef<typeof View>>(null);
   // Dónde está el lienzo en la página: se mide al empezar cada gesto.
@@ -264,85 +214,39 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
     moveFrom.current = null;
   };
 
-  const upload = async (): Promise<string | null> => {
-    if (uploaded.current?.strokes === strokes) return uploaded.current.mediaId;
+  const prepare = async (): Promise<BlurredPhoto> => {
+    if (prepared.current?.strokes === strokes) return prepared.current.photo;
+    // Otros trazos: lo preparado antes ya no vale.
+    for (const file of prepared.current?.files ?? []) discardBlurFile(file);
+    prepared.current = null;
     const blurred = await renderBlurred(source.uri, scaleCircles(circles, 1 / fit));
     const size = blurSize(source.width, source.height);
-    let prepared;
+    let photo: BlurredPhoto;
     try {
       // El mismo recorrido que las fotos de la fase 5: sin metadatos, con su tope y su miniatura.
-      prepared = await preparePhoto({ uri: blurred, width: size.width, height: size.height });
+      photo = await preparePhoto({ uri: blurred, width: size.width, height: size.height });
     } catch (failure) {
       discardBlurFile(blurred);
       throw failure;
     }
-    // La foto del viaje de la que sale, también al volver a difuminar desde una copia.
-    const from = originalOf(draft, mediaId);
-    const blurredFrom = fromPlan && from === mediaId ? undefined : from;
-    const result = await uploadDraftPhoto(draft.planId, {
-      id: uuidv7(),
-      stopId: stop.id,
-      ...(blurredFrom === undefined ? {} : { blurredFrom }),
-      width: prepared.image.width,
-      height: prepared.image.height,
-      image: prepared.image.uri,
-      thumb: prepared.thumb.uri,
-    });
-    // Ya subidos (o no: al reintentar se vuelven a hacer), no se quedan en el móvil.
-    for (const file of [blurred, prepared.image.uri, prepared.thumb.uri]) discardBlurFile(file);
-    if (!result.ok) {
-      setError(
-        t(
-          result.code === "TOO_MANY_PHOTOS"
-            ? "planes.publish.media.maxPhotos"
-            : saveErrorKey(result.status),
-        ),
-      );
-      return null;
-    }
-    // Ya se sabe, aunque después no se guarde el borrador.
-    if (blurredFrom !== undefined) {
-      tools.noteBlurredCopy({ mediaId: result.data.mediaId, blurredFrom });
-    }
-    uploaded.current = { strokes, mediaId: result.data.mediaId };
-    return result.data.mediaId;
+    prepared.current = { strokes, photo, files: [blurred, photo.image.uri, photo.thumb.uri] };
+    return photo;
   };
 
   const save = async () => {
     setSaving(true);
     setError(null);
     try {
-      const newId = await upload();
-      if (newId === null) return;
-      const result = await tools.save((latest) => {
-        const items = itemsOf(latest.selection, stop.id);
-        // Sustituye a todo lo que hubiera de esta foto: ella misma y sus copias anteriores.
-        const same = (item: (typeof items)[number]) =>
-          samePhoto(latest, item.source.mediaId, mediaId);
-        // En las demás paradas la original (o una copia sin difuminar) sale también: con una copia
-        // difuminada solo se publica con permiso. Las difuminadas y las «con permiso» se quedan.
-        const others = latest.selection.filter(
-          (one) =>
-            one.stopId === stop.id ||
-            !same(one) ||
-            one.people === "permission" ||
-            isBlurredCopy(latest, one.source.mediaId),
-        );
-        const at = items.findIndex(same);
-        const item = {
-          stopId: stop.id,
-          source: { kind: "plan" as const, mediaId: newId },
-          position: 0,
-          people: "blurred" as const,
-        };
-        const next = items.filter((one) => !same(one));
-        next.splice(at >= 0 ? at : next.length, 0, item);
-        return { selection: withStopItems(others, stop.id, next) };
-      });
-      if (result.ok) {
-        allowLeave();
-        router.dismissTo(chooseHref);
-      } else setError(saveErrorText(draft, result));
+      const failure = await onBlurred(await prepare());
+      if (failure !== null) {
+        setError(failure);
+        return;
+      }
+      // Ya entregada, no se queda en el móvil.
+      for (const file of prepared.current?.files ?? []) discardBlurFile(file);
+      prepared.current = null;
+      allowLeave();
+      onDone();
     } catch {
       setError(t("planes.publish.media.blurFailed"));
     } finally {
@@ -358,7 +262,7 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
           title={t("planes.publish.media.blur")}
           plainTitle
           backLabel={t("settings.back")}
-          onBack={goBack}
+          onBack={onBack}
         />
         <NativeText style={styles.lead}>{t("planes.publish.media.blurHow")}</NativeText>
         <GestureDetector gesture={pinch}>
@@ -487,6 +391,41 @@ function Blur({ context, mediaId }: { context: StopContext; mediaId: string }) {
       {dialog}
     </GestureHandlerRootView>
   );
+}
+
+type Source = { uri: string; width: number; height: number };
+
+/** La foto en el móvil, con sus medidas; `null` mientras llega. */
+function useBlurSource(mediaId: string, url: string) {
+  const { session } = useSession();
+  const profileId = session?.user.id;
+  const [source, setSource] = useState<Source | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (profileId === undefined) return;
+    let alive = true;
+    let loaded: string | null = null;
+    loadBlurSource(profileId, mediaId, url).then(
+      (result) => {
+        loaded = result.uri;
+        if (alive) setSource(result);
+        else discardBlurFile(result.uri);
+      },
+      () => {
+        if (alive) setFailed(true);
+      },
+    );
+    return () => {
+      alive = false;
+      if (loaded !== null) discardBlurFile(loaded);
+    };
+  }, [profileId, mediaId, url, attempt]);
+  const retry = useCallback(() => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
+  return { source, failed, retry };
 }
 
 const styles = StyleSheet.create({

@@ -104,8 +104,12 @@ export const PublicPlaceSchema = z
   .openapi("PublicPlace");
 export type PublicPlace = z.infer<typeof PublicPlaceSchema>;
 
-// Con nombre propio: sin él el cliente generado pinta `PlanMediaRef & (Record<string, never> | null)`.
-const PublicListCoverSchema = PlanMediaRefSchema.nullable().openapi("PublicListCover");
+// Con nombre propio y sus campos planos: con `PlanMediaRefSchema.nullable()` el OpenAPI sale como
+// `allOf: [PlanMedia, {planId} | null]`, que no admite `null` (y el cliente generado tampoco).
+const PublicListCoverSchema = z
+  .object({ ...PlanMediaSchema.shape, planId: z.uuid() })
+  .nullable()
+  .openapi("PublicListCover");
 
 export const PublicListItemSchema = z
   .discriminatedUnion("type", [

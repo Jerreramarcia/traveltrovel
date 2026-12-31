@@ -16,3 +16,4 @@ export { AppRefreshControl } from "./AppRefreshControl";
 export { CurrencyPicker, useCurrencyLabel } from "./CurrencyPicker";
 export { ViewToggle, type ViewToggleItem } from "./ViewToggle";
 export { QueryErrorCard } from "./QueryErrorCard";
+export { FilterChip, type FilterChipProps } from "./FilterChip";

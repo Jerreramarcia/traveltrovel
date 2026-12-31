@@ -12,7 +12,16 @@ export const MARTA_AUTHOR = {
   name: "Marta R.",
   profileLink: { username: null, profileId: USER_ID },
 };
-type FixtureAuthor = { kind: "app"; name: string; profileLink: null } | typeof MARTA_AUTHOR;
+export const LUCIA_ID = "a3000000-0000-4000-8000-000000000001";
+export const LUCIA_USERNAME = "lucia.viaja";
+/** Lucía F., creadora con «Perfil público»: el enlace lleva su @usuario. Es la autora del plan de Roma. */
+export const LUCIA_AUTHOR = {
+  kind: "profile" as const,
+  name: "Lucía F.",
+  profileLink: { username: LUCIA_USERNAME as string | null, profileId: LUCIA_ID },
+};
+type FixtureAuthor =
+  { kind: "app"; name: string; profileLink: null } | typeof MARTA_AUTHOR | typeof LUCIA_AUTHOR;
 /** Sin nota todavía: ninguna reseña. */
 export const NO_RATING = { average: null, count: 0 };
 
@@ -35,6 +44,19 @@ export type PlanesDeps = {
   featuredOf?: (planId: string) => boolean | undefined;
   reply: (status: number, body?: unknown) => Response;
   fail: (status: number, code: string) => Response;
+  /** La nota, la insignia y si el plan sale en las listas de quien mira (`comunidad.ts`). */
+  community?: PlanCommunity;
+};
+
+type Rated = { id: string; rating: { average: number | null; count: number }; verified: boolean };
+
+/**
+ * Lo que `comunidad.ts` añade a los planes: su nota y su insignia, y si se ven (no salen los
+ * retirados ni los de creadores que quien mira ha ocultado).
+ */
+export type PlanCommunity = {
+  decorate: <T extends Rated>(plan: T) => T;
+  listed: (plan: { id: string; author: { profileLink: { profileId: string } | null } }) => boolean;
 };
 
 type SourceStop = {
@@ -234,7 +256,9 @@ export function fixturePlans(): FixturePlan[] {
   const sources = [lisboa, kioto, roma, mexico, marrakech, nuevaYork] as unknown as Source[];
   return sources.map((source, index) => {
     const plan = toPlan(source, index, USES[index] ?? 0);
-    return index === 0 ? withPhotos(plan) : plan;
+    if (index === 0) return withPhotos(plan);
+    // Roma es de Lucía, la creadora con perfil público.
+    return index === 2 ? { ...plan, author: LUCIA_AUTHOR } : plan;
   });
 }
 
@@ -276,6 +300,15 @@ function matches(plan: FixturePlan, query: string): boolean {
   return words.every((word) => haystack.includes(word));
 }
 
+/** El orden de «Mejor valorados» (spec 6b §6.3). */
+function bestRated(a: Rated & { uses: number }, b: Rated & { uses: number }): number {
+  const rankedA = a.rating.count >= 3;
+  const rankedB = b.rating.count >= 3;
+  if (rankedA !== rankedB) return rankedA ? -1 : 1;
+  if (!rankedA) return b.uses - a.uses;
+  return (b.rating.average ?? 0) - (a.rating.average ?? 0) || b.rating.count - a.rating.count;
+}
+
 const DURATION_MATCH: Record<string, (days: number) => boolean> = {
   "1": (days) => days === 1,
   "2": (days) => days === 2,
@@ -283,7 +316,8 @@ const DURATION_MATCH: Record<string, (days: number) => boolean> = {
   "4+": (days) => days >= 4,
 };
 
-export function registerPlanes({ route, reply, fail, isSaved, featuredOf }: PlanesDeps) {
+export function registerPlanes({ route, reply, fail, isSaved, featuredOf, community }: PlanesDeps) {
+  const decorate = <T extends Rated>(plan: T): T => community?.decorate(plan) ?? plan;
   const plans = fixturePlans();
 
   route("GET /v1/planes", ({ query }) => {
@@ -291,23 +325,35 @@ export function registerPlanes({ route, reply, fail, isSaved, featuredOf }: Plan
     const category = query.get("categoria");
     const duration = query.get("duracion");
     const featured = query.get("destacados");
+    const order = query.get("order");
+    const verified = query.get("verified");
+    const minRating = query.get("minRating") === null ? null : Number(query.get("minRating"));
     const limit = Math.min(Number(query.get("limit") ?? 20) || 20, 50);
     const offset = Number(query.get("cursor") ?? 0) || 0;
-    let found = plans.filter(
-      (plan) =>
-        (q === "" || matches(plan, q)) &&
-        (category === null || plan.categories.includes(category)) &&
-        (duration === null || (DURATION_MATCH[duration]?.(plan.days) ?? true)) &&
-        (featured !== "true" || plan.featured),
-    );
-    // Sin texto, los más usados primero; con él, los que lo llevan en el título antes.
+    let found = plans
+      .map(decorate)
+      .filter(
+        (plan) =>
+          (community?.listed(plan) ?? true) &&
+          (verified !== "true" || plan.verified) &&
+          (minRating === null ||
+            (plan.rating.count >= 1 && (plan.rating.average ?? 0) >= minRating)) &&
+          (q === "" || matches(plan, q)) &&
+          (category === null || plan.categories.includes(category)) &&
+          (duration === null || (DURATION_MATCH[duration]?.(plan.days) ?? true)) &&
+          (featured !== "true" || plan.featured),
+      );
+    // «Mejor valorados»: primero los de 3 reseñas o más, por nota y por número; después el resto,
+    // por usos. Sin texto, los más usados primero; con él, los que lo llevan en el título antes.
     found =
-      q === ""
-        ? [...found].sort((a, b) => b.uses - a.uses)
-        : [...found].sort(
-            (a, b) =>
-              Number(fold(b.title).includes(fold(q))) - Number(fold(a.title).includes(fold(q))),
-          );
+      order === "best_rated"
+        ? [...found].sort(bestRated)
+        : q === ""
+          ? [...found].sort((a, b) => b.uses - a.uses)
+          : [...found].sort(
+              (a, b) =>
+                Number(fold(b.title).includes(fold(q))) - Number(fold(a.title).includes(fold(q))),
+            );
     const page = found.slice(offset, offset + limit);
     const next = offset + limit;
     return reply(200, {
@@ -321,7 +367,7 @@ export function registerPlanes({ route, reply, fail, isSaved, featuredOf }: Plan
     return plan === undefined
       ? fail(404, "NOT_FOUND")
       : reply(200, {
-          ...plan,
+          ...decorate(plan),
           featured: featuredOf?.(plan.id) ?? plan.featured,
           saved: isSaved?.(plan.id) ?? false,
         });

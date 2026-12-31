@@ -2479,5 +2479,34 @@
       "title": "¿Descartar los cambios del recuerdo?",
       "body": "Perderás los cambios que has hecho."
     }
+  },
+  "comunidad": {
+    "stars": {
+      "1": "Malo",
+      "2": "Flojo",
+      "3": "Bien",
+      "4": "Muy bueno",
+      "5": "Excelente",
+      "label_one": "{{count}} estrella, {{text}}",
+      "label_other": "{{count}} estrellas, {{text}}"
+    },
+    "tags": {
+      "exact_times": "Horarios exactos",
+      "current_prices": "Precios al día",
+      "easy_to_follow": "Fácil de seguir",
+      "well_chosen": "Muy bien elegido",
+      "unrealistic": "Poco realista"
+    },
+    "rating": {
+      "count_one": "{{count}} reseña",
+      "count_other": "{{count}} reseñas",
+      "stars_one": "{{count}} estrella",
+      "stars_other": "{{count}} estrellas",
+      "average": "Nota media: {{average}} de 5"
+    },
+    "verified": {
+      "tag": "Plan probado",
+      "open": "Plan probado. Qué significa"
+    }
   }
 }

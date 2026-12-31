@@ -82,3 +82,4 @@ export { mediaError } from "./mediaError";
 export { prepareVideoUpload } from "./stopMedia";
 export { useTimelineMedia } from "./timelineMedia";
 export { canUploadPhotos } from "./roles";
+export { type BlurredPhoto, BlurScreen, type PeopleAnswer, PeopleSheet } from "./people";

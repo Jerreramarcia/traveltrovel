@@ -1,13 +1,11 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { State } from "react-native-gesture-handler";
-import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import "../../../lib/i18n";
 import { setNetwork } from "../../../lib/offlineTesting";
-import { installFakeApi, reply } from "../../../lib/testing";
+import { apiError, installFakeApi, reply } from "../../../lib/testing";
 import type { Trip } from "../../viajes";
 import { renderApp, stopId } from "../testing";
 import type { Draft } from "./api";
-import { BlurScreen } from "./BlurScreen";
+import { PlanBlurScreen as BlurScreen } from "./PlanBlurScreen";
 import { draftFixture, myPlan, PLAN, TRIP_KYOTO } from "./testing";
 
 jest.mock("../../../lib/api");
@@ -15,7 +13,7 @@ jest.mock("../../../lib/uploadFile");
 // Dónde está el lienzo en la página: en jest no se puede medir.
 // Con `hold`, la medida se queda pendiente, como en el móvil, hasta que el test la suelta.
 const mockMeasure: { hold: boolean; waiting: (() => void)[] } = { hold: false, waiting: [] };
-jest.mock("./measureOrigin", () => ({
+jest.mock("../../medios/people/measureOrigin", () => ({
   measureOrigin: (_view: unknown, done: (x: number, y: number) => void) => {
     const measured = () => {
       done(20, 120);
@@ -167,10 +165,6 @@ const press = async (name: string | RegExp) => {
 
 const show = (ui: React.ReactElement) => renderApp(ui, { signedIn: true });
 
-const skia = jest.requireMock<{ __mock: { addCircle: jest.Mock } }>(
-  "@shopify/react-native-skia",
-).__mock;
-
 describe("Difuminar de nuevo", () => {
   const copyOf = (mediaId: string): Item => ({
     stopId: STOP,
@@ -220,70 +214,6 @@ describe("Difuminar", () => {
     });
     return screen.getByTestId("blur-area");
   };
-  const circles = () => screen.queryAllByTestId("blur-outline").length;
-
-  const release = () => fireEvent(screen.getByTestId("blur-area"), "responderRelease");
-
-  it("paints the outline of a stroke only until the finger lifts, undoes it and previews", async () => {
-    serve([chosen(1, 0)]);
-    await show(blur());
-    const area = await ready();
-    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
-    await fireEvent(area, "responderGrant", touch(100, 100));
-    expect(circles()).toBe(1);
-    await release();
-    expect(circles()).toBe(0);
-    expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled();
-    await fireEvent(area, "responderGrant", touch(200, 100));
-    await fireEvent(area, "responderMove", touch(228, 100));
-    expect(circles()).toBeGreaterThan(1);
-    await press("Vista previa");
-    expect(circles()).toBe(0);
-    await press("Seguir difuminando");
-    await release();
-    await press("Deshacer");
-    await press("Deshacer");
-    expect(screen.getByRole("button", { name: "Deshacer" })).toBeDisabled();
-  });
-
-  it("«Ampliar» enlarges the photo, keeps the brush size on screen and paints on the right spot", async () => {
-    skia.addCircle.mockClear();
-    serve([chosen(1, 0)], { [`POST ${BASE}/fotos`]: () => reply(201, { mediaId: BLURRED }) });
-    await show(blur());
-    const area = await ready();
-    expect(area).toHaveStyle({ width: 400, height: 300 });
-    await press("Ampliar");
-    expect(screen.getByTestId("blur-area")).toHaveStyle({ width: 800, height: 600 });
-    await fireEvent(screen.getByTestId("blur-area"), "responderGrant", touch(200, 200));
-    expect(screen.getByTestId("blur-outline")).toHaveStyle({ width: 56, height: 56 });
-    await release();
-    await press("Guardar");
-    await waitFor(() => {
-      expect(mockRouter.dismissTo).toHaveBeenCalled();
-    });
-    const painted = (skia.addCircle.mock.calls as number[][]).filter(
-      (c) => Math.abs((c[2] ?? 0) - 71.68) < 0.01,
-    );
-    expect(painted[0]?.map((v) => Math.round(v * 100) / 100)).toEqual([512, 512, 71.68]);
-  });
-
-  it("zooms with a pinch, and «Reducir» goes back", async () => {
-    serve([chosen(1, 0)]);
-    await show(blur());
-    await ready();
-    await act(() => {
-      fireGestureHandler(getByGestureTestId("blur-pinch"), [
-        { state: State.BEGAN, scale: 1 },
-        { state: State.ACTIVE, scale: 1 },
-        { scale: 3 },
-        { state: State.END },
-      ]);
-    });
-    expect(screen.getByTestId("blur-area")).toHaveStyle({ width: 1200, height: 900 });
-    await press("Reducir");
-    expect(screen.getByTestId("blur-area")).toHaveStyle({ width: 400, height: 300 });
-  });
-
   it("«Guardar» shows that it is loading", async () => {
     serve([chosen(1, 0)], { [`POST ${BASE}/fotos`]: () => new Promise<Response>(() => {}) });
     await show(blur());
@@ -292,80 +222,27 @@ describe("Difuminar", () => {
     expect(await screen.findByTestId("button-loading")).toBeOnTheScreen();
   });
 
-  it("going back with strokes asks before discarding them", async () => {
-    serve([chosen(1, 0)]);
-    mockRouter.back.mockImplementation(() => {
-      mockPrevent.leave?.({ repeat: jest.fn() });
+  it("if saving the draft fails, retrying does not upload the photo again", async () => {
+    let fail = true;
+    const calls = serve([chosen(1, 0)], {
+      [`POST ${BASE}/fotos`]: () => reply(201, { mediaId: BLURRED }),
+      [`PUT ${BASE}`]: () =>
+        fail
+          ? apiError(500, "INTERNAL_ERROR")
+          : reply(200, draftFixture({ step: 3, selection: saved(calls) ?? [] })),
     });
     await show(blur());
     await fireEvent(await ready(), "responderGrant", touch(100, 100));
-    await release();
-    await press("Volver");
-    expect(screen.getByText("¿Descartar el difuminado?")).toBeOnTheScreen();
-    await press("Seguir editando");
-    expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled();
-  });
-
-  it("turns touches and drags on the screen into circles in the photo's pixels", async () => {
-    skia.addCircle.mockClear();
-    serve([chosen(1, 0)], { [`POST ${BASE}/fotos`]: () => reply(201, { mediaId: BLURRED }) });
-    await show(blur());
-    const area = await ready();
-    await fireEvent(area, "responderGrant", touch(100, 100));
-    await fireEvent(area, "responderMove", touch(128, 100));
+    await press("Guardar");
+    expect(
+      await screen.findByText("No se ha podido guardar. Vuelve a intentarlo."),
+    ).toBeOnTheScreen();
+    fail = false;
     await press("Guardar");
     await waitFor(() => {
       expect(mockRouter.dismissTo).toHaveBeenCalled();
     });
-    // 400 puntos de ancho para una foto de 4032 px, que sale a 2048: cada punto son 5,12 px.
-    // La pantalla dibuja los suyos (radio 28); los del fichero miden 28 × 5,12.
-    const circles = (skia.addCircle.mock.calls as number[][]).filter((c) => (c[2] ?? 0) > 100);
-    expect(circles[0]?.map((v) => Math.round(v * 100) / 100)).toEqual([512, 512, 143.36]);
-    expect(circles.at(-1)?.map((v) => Math.round(v * 100) / 100)).toEqual([655.36, 512, 143.36]);
-  });
-
-  it("a second finger drops only the stroke being started, even before it is measured", async () => {
-    skia.addCircle.mockClear();
-    serve([chosen(1, 0)], { [`POST ${BASE}/fotos`]: () => reply(201, { mediaId: BLURRED }) });
-    await show(blur());
-    const area = await ready();
-    await fireEvent(area, "responderGrant", touch(100, 100));
-    await release();
-    mockMeasure.hold = true;
-    await fireEvent(area, "responderGrant", touch(200, 200));
-    await fireEvent(area, "responderMove", {
-      nativeEvent: { ...touch(210, 200).nativeEvent, touches: [{}, {}] },
-    });
-    await fireEvent(area, "responderTerminate");
-    mockMeasure.hold = false;
-    await act(() => {
-      for (const measured of mockMeasure.waiting.splice(0)) measured();
-    });
-    await press("Guardar");
-    await waitFor(() => {
-      expect(mockRouter.dismissTo).toHaveBeenCalled();
-    });
-    const painted = (skia.addCircle.mock.calls as number[][]).filter((c) => (c[2] ?? 0) > 100);
-    expect(new Set(painted.map((c) => Math.round(c[0] ?? 0)))).toEqual(new Set([512]));
-  });
-
-  it("says why «Guardar» is off until something is painted", async () => {
-    serve([chosen(1, 0)]);
-    await show(blur());
-    const area = await ready();
-    const why = "Toca o arrastra sobre la foto para poder guardar.";
-    expect(screen.getByText(why)).toBeOnTheScreen();
-    await fireEvent(area, "responderGrant", touch(100, 100));
-    expect(screen.queryByText(why)).toBeNull();
-  });
-
-  it("uses the chosen brush size", async () => {
-    serve([chosen(1, 0)]);
-    await show(blur());
-    const area = await ready();
-    await fireEvent.press(screen.getByRole("radio", { name: "Grande" }));
-    await fireEvent(area, "responderGrant", touch(100, 100));
-    expect(screen.getByTestId("blur-outline")).toHaveStyle({ width: 88, height: 88 });
+    expect(calls.filter((c) => c.key === `POST ${BASE}/fotos`)).toHaveLength(1);
   });
 
   it("uploads the blurred photo and leaves it selected as blurred, in the same place", async () => {

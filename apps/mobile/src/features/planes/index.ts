@@ -32,6 +32,6 @@ export { RulesScreen } from "./mine/RulesScreen";
 export { ReviewQueueScreen } from "./review/ReviewQueueScreen";
 export { ReviewPlanScreen } from "./review/ReviewPlanScreen";
 export { useIsReviewer } from "./review/hooks";
-export { BlurScreen } from "./publish/BlurScreen";
+export { PlanBlurScreen } from "./publish/PlanBlurScreen";
 export { StopMediaScreen } from "./publish/StopMediaScreen";
 export { type CopiedStop, usePlanStopMedia } from "./tripStopMedia";
