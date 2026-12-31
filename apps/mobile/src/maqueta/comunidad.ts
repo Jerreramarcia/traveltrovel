@@ -221,18 +221,27 @@ export function registerComunidad(deps: ComunidadDeps) {
       allowed: false,
       reason,
       trip: null,
+      trips: [],
       myReviewId,
     });
     if (authorId(plan) === USER_ID) return denied("author");
     const mine = myReview(plan.id);
     if (mine !== undefined) return denied("already", mine.status === "visible" ? mine.id : null);
     const { started, any } = tripsWith(plan.id);
-    const trip = started[0];
-    if (trip === undefined) return denied(any ? "not_started" : "not_traveled");
+    // Todos los que valen, del que empezó antes al último, como la API; el primero es `trip`.
+    const usable = [...started].sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const first = usable[0];
+    if (first === undefined) return denied(any ? "not_started" : "not_traveled");
+    const view = (trip: typeof first) => ({
+      tripId: trip.id,
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+    });
     return {
       allowed: true,
       reason: null,
-      trip: { tripId: trip.id, startDate: trip.startDate, endDate: trip.endDate },
+      trip: view(first),
+      trips: usable.map(view),
       myReviewId: null,
     };
   };

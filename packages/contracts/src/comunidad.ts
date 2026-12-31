@@ -95,6 +95,11 @@ export const ReviewPermissionSchema = z
       .object({ tripId: z.uuid(), startDate: z.iso.date(), endDate: z.iso.date() })
       .nullable()
       .openapi("ReviewTrip"),
+    /**
+     * Todos los viajes con los que se podría reseñar, del primero (`trip`) al último; vacío si no
+     * `allowed`. «¿Qué tal fue?» de otro de ellos abre Valorar con ese.
+     */
+    trips: z.array(z.object({ tripId: z.uuid(), startDate: z.iso.date(), endDate: z.iso.date() })),
     /** Mi reseña visible de este plan, si la tengo. */
     myReviewId: z.uuid().nullable(),
   })

@@ -9,7 +9,7 @@ import type {
 } from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { EventBus } from "../../../platform/events.js";
-import { canReview, type EligibleTrip } from "../domain/eligibility.js";
+import { canReview, reviewableTrips, type EligibleTrip } from "../domain/eligibility.js";
 import {
   PENDING_UPLOAD_TTL_MS,
   decodeCursor,
@@ -455,19 +455,23 @@ async function permissionOf(
   const denied = (
     reason: NonNullable<ReviewPermission["reason"]>,
     myReviewId: string | null = null,
-  ) => ({ allowed: false, reason, trip: null, myReviewId }) satisfies ReviewPermission;
+  ) => ({ allowed: false, reason, trip: null, trips: [], myReviewId }) satisfies ReviewPermission;
   if (viewer === null) return denied("no_session");
   if (facts.authorProfileId === viewer) return denied("author");
   const mine = await deps.repo.findByAuthor(planId, viewer);
   if (mine) return denied("already", mine.status === "visible" ? mine.id : null);
-  const result = canReview(
-    await deps.eligibility.tripsFor(viewer, planId),
-    deps.now().getTime(),
-    false,
-  );
+  const trips = await deps.eligibility.tripsFor(viewer, planId);
+  const now = deps.now().getTime();
+  const result = canReview(trips, now, false);
   if (!result.allowed) return denied(result.reason);
-  const { tripId, startDate, endDate } = result.trip;
-  return { allowed: true, reason: null, trip: { tripId, startDate, endDate }, myReviewId: null };
+  const view = ({ tripId, startDate, endDate }: EligibleTrip) => ({ tripId, startDate, endDate });
+  return {
+    allowed: true,
+    reason: null,
+    trip: view(result.trip),
+    trips: reviewableTrips(trips, now).map(view),
+    myReviewId: null,
+  };
 }
 
 /**

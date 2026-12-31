@@ -33,6 +33,24 @@ export function localDate(now: number, timeZone: string): string {
   return nowInZone(timeZone, new Date(now)).date;
 }
 
+/** Los viajes en que viajó: rol que viaja y, si salió, el día de inicio o después (en su zona). */
+const traveledIn = (trips: EligibleTrip[]) =>
+  trips.filter(
+    (t) =>
+      REVIEWING_ROLES.has(t.role) &&
+      (t.leftAt === null || localDate(Date.parse(t.leftAt), t.timeZone) >= t.startDate),
+  );
+
+/**
+ * Los viajes con los que se puede reseñar: en que viajó y que ya han empezado en su zona horaria,
+ * del que empezó antes al último. No mira si es el autor (eso lo decide `canReview`).
+ */
+export function reviewableTrips(trips: EligibleTrip[], now: number): EligibleTrip[] {
+  return traveledIn(trips)
+    .filter((t) => localDate(now, t.timeZone) >= t.startDate)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.tripId.localeCompare(b.tripId));
+}
+
 /**
  * ¿Puede reseñar el plan quien tiene estos viajes? Nunca el autor. Vale un viaje en que viajó (rol
  * que viaja y, si salió, el día de inicio o después, en la zona del viaje) que ya ha empezado en su
@@ -40,15 +58,8 @@ export function localDate(now: number, timeZone: string): string {
  */
 export function canReview(trips: EligibleTrip[], now: number, isAuthor: boolean): Eligibility {
   if (isAuthor) return { allowed: false, reason: "author" };
-  const traveled = trips.filter(
-    (t) =>
-      REVIEWING_ROLES.has(t.role) &&
-      (t.leftAt === null || localDate(Date.parse(t.leftAt), t.timeZone) >= t.startDate),
-  );
-  const started = traveled
-    .filter((t) => localDate(now, t.timeZone) >= t.startDate)
-    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.tripId.localeCompare(b.tripId));
-  const first = started[0];
+  const traveled = traveledIn(trips);
+  const first = reviewableTrips(trips, now)[0];
   if (first) return { allowed: true, trip: first };
   return { allowed: false, reason: traveled.length > 0 ? "not_started" : "not_traveled" };
 }

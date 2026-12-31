@@ -1082,6 +1082,7 @@ type ReviewListShape = {
     allowed: boolean;
     reason: string | null;
     trip: { tripId: string } | null;
+    trips: { tripId: string }[];
     myReviewId: string | null;
   };
   reviews: { id: string; mine: boolean; media: unknown[]; edited: boolean; stars: number }[];
@@ -1147,6 +1148,7 @@ describe("maqueta · comunidad", () => {
       allowed: false,
       reason: "author",
       trip: null,
+      trips: [],
       myReviewId: null,
     });
     const photos = await reviewsOf(fetch, LISBOA_PLAN, "?filter=photos");
@@ -1172,6 +1174,7 @@ describe("maqueta · comunidad", () => {
     expect(before.permission).toMatchObject({ allowed: true, reason: null, myReviewId: null });
     const tripId = before.permission.trip?.tripId ?? "";
     expect(tripId).toBe(TRIP_IDS.kioto);
+    expect(before.permission.trips.map((trip) => trip.tripId)).toEqual([TRIP_IDS.kioto]);
     const form = new FormData();
     form.append("id", "f7000000-0000-4000-8000-0000000000aa");
     form.append("width", "2048");

@@ -107,7 +107,14 @@ export function reviewFixture(n: number, overrides: Partial<Review> = {}): Revie
 
 /** Sin permiso por no haber viajado con el plan. */
 export function permissionFixture(overrides: Partial<ReviewPermission> = {}): ReviewPermission {
-  return { allowed: false, reason: "not_traveled", trip: null, myReviewId: null, ...overrides };
+  return {
+    allowed: false,
+    reason: "not_traveled",
+    trip: null,
+    trips: [],
+    myReviewId: null,
+    ...overrides,
+  };
 }
 
 /** Una página de reseñas con su resumen calculado con ellas. */

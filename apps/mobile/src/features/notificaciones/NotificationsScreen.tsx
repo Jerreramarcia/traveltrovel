@@ -188,8 +188,8 @@ function targetScreen(notification: AppNotification): string {
 }
 
 /**
- * Pantalla de un plan a la que lleva cada aviso de planes y comunidad: «¿Qué tal fue?» a Valorar,
- * una reseña nueva a Reseñas, un aviso de cambio a la parada y las fotos quitadas al plan. Sin plan
+ * Pantalla de un plan a la que lleva cada aviso de planes y comunidad: «¿Qué tal fue?» a Valorar
+ * con su viaje, una reseña nueva a Reseñas, un aviso de cambio a la parada y las fotos quitadas al plan. Sin plan
  * (no debería pasar), a ninguna.
  */
 function planTarget(notification: AppNotification): Href | null {
@@ -197,7 +197,11 @@ function planTarget(notification: AppNotification): Href | null {
   if (planId === null) return null;
   switch (notification.type) {
     case "review_prompt":
-      return `/planes/${planId}/valorar` as Href;
+      return (
+        notification.tripId === null
+          ? `/planes/${planId}/valorar`
+          : `/planes/${planId}/valorar?viaje=${notification.tripId}`
+      ) as Href;
     case "review_created":
       return `/planes/${planId}/resenas` as Href;
     case "stop_notice": {

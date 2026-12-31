@@ -504,6 +504,7 @@ describe("listReviews", () => {
       allowed: false,
       reason: "no_session",
       trip: null,
+      trips: [],
       myReviewId: null,
     });
     expect(page.summary).toEqual({
@@ -517,6 +518,22 @@ describe("listReviews", () => {
     expect(page.reviews[0]?.author.profileLink).toEqual({ username: null, profileId: TOM });
   });
 
+  it("the permission lists every trip it can be reviewed with, the first one as the trip", async () => {
+    const { deps, eligibility } = setupComunidad();
+    // Ana usó el plan en dos viajes que ya empezaron, y en uno que aún no.
+    eligibility.set(ANA, PLAN, [
+      tokyoTrip({ tripId: TRIP_2, startDate: "2027-10-18", endDate: "2027-10-19" }),
+      tokyoTrip(),
+      tokyoTrip({ tripId: "20000000-0000-4000-8000-000000000003", startDate: "2027-11-01" }),
+    ]);
+    const { permission } = await listReviews(deps, ANA, PLAN, { filter: "all", limit: 20 });
+    expect(permission.trip?.tripId).toBe(TRIP);
+    expect(permission.trips).toEqual([
+      { tripId: TRIP, startDate: "2027-10-14", endDate: "2027-10-17" },
+      { tripId: TRIP_2, startDate: "2027-10-18", endDate: "2027-10-19" },
+    ]);
+  });
+
   it("the permission says who can review, who already did, the author and who did not travel", async () => {
     const { deps } = setupComunidad();
     const list = (viewer: string) => listReviews(deps, viewer, PLAN, { filter: "all", limit: 20 });
@@ -524,6 +541,7 @@ describe("listReviews", () => {
       allowed: true,
       reason: null,
       trip: { tripId: TRIP, startDate: "2027-10-14", endDate: "2027-10-17" },
+      trips: [{ tripId: TRIP, startDate: "2027-10-14", endDate: "2027-10-17" }],
       myReviewId: null,
     });
     const mine = await createReview(deps, ANA, PLAN, input());
@@ -531,6 +549,7 @@ describe("listReviews", () => {
       allowed: false,
       reason: "already",
       trip: null,
+      trips: [],
       myReviewId: mine.id,
     });
     expect((await list(ANA)).reviews[0]?.mine).toBe(true);

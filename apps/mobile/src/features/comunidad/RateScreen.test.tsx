@@ -61,6 +61,7 @@ const allowed = permissionFixture({
   allowed: true,
   reason: null,
   trip: { tripId: TRIP_ID, startDate: "2026-10-14", endDate: "2026-10-17" },
+  trips: [{ tripId: TRIP_ID, startDate: "2026-10-14", endDate: "2026-10-17" }],
 });
 
 function serve(overrides: Record<string, () => Response> = {}) {
@@ -109,6 +110,34 @@ describe("RateScreen", () => {
     expect(screen.getByText("Muy bueno")).toBeTruthy();
     expect(publishButton()).toBeEnabled();
     expect(screen.queryByText("Elige cuántas estrellas le das")).toBeNull();
+  });
+
+  it("opened from «¿Qué tal fue?» of another trip, shows and sends that trip if it can be used", async () => {
+    const LATER = "0190a000-0000-7000-8000-000000000002";
+    const two = {
+      ...allowed,
+      trips: [...allowed.trips, { tripId: LATER, startDate: "2026-11-02", endDate: "2026-11-05" }],
+    };
+    const calls = serve({
+      [`GET ${REVIEWS}`]: () => reply(200, reviewListFixture([], { permission: two })),
+    });
+    await renderApp(<RateScreen planId={PLAN_ID} tripId={LATER} />, { signedIn: true });
+    expect(await screen.findByText("Marta R. · viaje del 2 al 5 nov")).toBeTruthy();
+    await press("4 estrellas, Muy bueno");
+    await fireEvent.press(publishButton());
+    await waitFor(() => {
+      expect(calls.find((call) => call.key === `POST ${REVIEWS}`)?.body).toMatchObject({
+        tripId: LATER,
+      });
+    });
+  });
+
+  it("a trip that cannot be used falls back to the first one", async () => {
+    serve();
+    await renderApp(<RateScreen planId={PLAN_ID} tripId="0190a000-0000-7000-8000-000000000009" />, {
+      signedIn: true,
+    });
+    expect(await screen.findByText("Marta R. · viaje del 14 al 17 oct")).toBeTruthy();
   });
 
   it("a photo whose people question is unanswered is not uploaded and does not count among the 6", async () => {

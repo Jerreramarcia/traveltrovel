@@ -11522,6 +11522,14 @@ export interface components {
             /** @enum {string|null} */
             reason: "no_session" | "not_traveled" | "not_started" | "author" | "already" | null;
             trip: components["schemas"]["ReviewTrip"];
+            trips: {
+                /** Format: uuid */
+                tripId: string;
+                /** Format: date */
+                startDate: string;
+                /** Format: date */
+                endDate: string;
+            }[];
             /** Format: uuid */
             myReviewId: string | null;
         };

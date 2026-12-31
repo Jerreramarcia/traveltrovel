@@ -464,12 +464,12 @@ describe("NotificationsScreen · avisos de gastos y fichas", () => {
     return row;
   };
 
-  it("review_prompt asks how it went and opens Valorar", async () => {
+  it("review_prompt asks how it went and opens Valorar with its trip", async () => {
     await openOne(
       community({ type: "review_prompt", tripId: KIOTO_ID }),
       "¿Qué tal fue Kioto en 3 días?",
     );
-    expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${PLAN}/valorar`);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/planes/${PLAN}/valorar?viaje=${KIOTO_ID}`);
   });
 
   it("review_created opens the plan's reviews", async () => {

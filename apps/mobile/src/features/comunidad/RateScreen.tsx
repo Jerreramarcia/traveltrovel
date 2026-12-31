@@ -80,26 +80,36 @@ type Trip = NonNullable<ReviewPermission["trip"]>;
  * Valorar un plan (boceto Valorar): el plan, su autor y las fechas del viaje; las estrellas con su
  * texto, las etiquetas, «Tu opinión» y hasta 6 fotos del álbum del viaje o de la galería, que pasan
  * por «¿Sale alguien?» y, si hace falta, por difuminar antes de entrar. Con `reviewId` edita mi
- * reseña. Al publicar vuelve a la ficha. Salir con cambios pregunta antes.
+ * reseña. Con `tripId` (el de «¿Qué tal fue?»), reseña con ese viaje si vale. Al publicar vuelve
+ * a la ficha. Salir con cambios pregunta antes.
  */
 export function RateScreen({
   planId,
   reviewId,
+  tripId,
 }: {
   planId: string;
   reviewId?: string | undefined;
+  tripId?: string | undefined;
 }) {
   return (
     <WithPlan planId={planId}>
       {(plan) =>
-        reviewId === undefined ? <New plan={plan} /> : <Edit plan={plan} reviewId={reviewId} />
+        reviewId === undefined ? (
+          <New plan={plan} tripId={tripId} />
+        ) : (
+          <Edit plan={plan} reviewId={reviewId} />
+        )
       }
     </WithPlan>
   );
 }
 
-/** Una reseña nueva: solo si puedo reseñar, con el viaje con el que lo usé. */
-function New({ plan }: { plan: PlanDetail }) {
+/**
+ * Una reseña nueva: solo si puedo reseñar, con el viaje con el que lo usé. Si me piden uno
+ * (`tripId`) y es de los que valen, ese; si no, el primero.
+ */
+function New({ plan, tripId }: { plan: PlanDetail; tripId?: string | undefined }) {
   const { t } = useTranslation();
   const query = useReviews(plan.id);
   const router = useRouter();
@@ -138,7 +148,8 @@ function New({ plan }: { plan: PlanDetail }) {
       />
     );
   }
-  return <Rate plan={plan} trip={permission.trip} review={null} />;
+  const asked = permission.trips.find((one) => one.tripId === tripId);
+  return <Rate plan={plan} trip={asked ?? permission.trip} review={null} />;
 }
 
 /** Editar mi reseña: la busco en las páginas; una oculta o borrada ya no se edita. */
