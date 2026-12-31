@@ -8,6 +8,7 @@ import {
   MyPlanListSchema,
   MyPlanSchema,
   ReviewQueueSchema,
+  ReviewPlanSchema,
   PlanListSchema,
   PlanSchema,
   BalancesSchema,
@@ -339,6 +340,7 @@ afterAll(async () => {
       await cleanup.db.execute(`delete from comunidad.reviews where plan_id in (${ids})`);
       await cleanup.db.execute(`delete from medios.plan_media where plan_id in (${ids})`);
       for (const table of [
+        "blocked_media",
         "plan_search",
         "plan_reviews",
         "plan_uses",
@@ -1617,7 +1619,12 @@ describe("the app on one connection per request (max: 1)", () => {
     const view = PlanSchema.parse(detail.json());
     expect(view).toMatchObject({ title: "Lisboa en 3 días", version: 1, saved: false });
     expect(view.cover?.id).toBe(mediaIds.photo);
-    expect(view.author).toEqual({ kind: "profile", name: "ana" });
+    expect(view.author).toEqual({
+      kind: "profile",
+      name: "ana",
+      // Sin «Perfil público», el enlace va por id y sin @usuario.
+      profileLink: { username: null, profileId: ana.profileId },
+    });
 
     // Foco 1: borrador, versión sin aprobar y medios sin aprobar dan 404 salvo a su autor (los medios).
     for (const token of [undefined, stranger.token, ana.token]) {
@@ -2754,5 +2761,124 @@ describe("the app on one connection per request (max: 1)", () => {
     }
     const after = ReviewListSchema.parse((await ok("GET", reviews)).json());
     expect(after.summary).toMatchObject({ average: 4, count: 2 });
+  });
+  it("asks for «Plan probado» with GPS photos, the reviewer sees the evidence and grants it; hidden creators leave the list, on one connection", async () => {
+    const ana = await person("ana");
+    const tom = await person("tom");
+    const rev = await person("rev");
+    const { trip, base } = await newTrip(ana.token);
+    const added = await ok("POST", `${base}/paradas`, ana.token, {
+      place: PLACE("Kinkaku-ji", 35.04),
+      dayNumber: 1,
+      startTime: "09:30",
+      durationMinutes: 60,
+      estimatedCost: { amountMinor: 0, currency: "EUR" },
+      notes: null,
+    });
+    const tripStop = stopsOf(added.json())[0]?.id ?? "";
+    const jpeg = new Uint8Array(400).fill(3);
+    jpeg.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]);
+    const fd = new FormData();
+    const photoId = crypto.randomUUID();
+    fd.append("id", photoId);
+    fd.append("takenAt", `${TRIP.startDate}T10:15`);
+    fd.append("dayNumber", "1");
+    fd.append("stopId", tripStop);
+    fd.append("placedBy", "gps");
+    fd.append("width", "2048");
+    fd.append("height", "1536");
+    fd.append("image", new File([jpeg], "foto.jpg", { type: "image/jpeg" }));
+    fd.append("thumb", new File([jpeg], "mini.jpg", { type: "image/jpeg" }));
+    const uploaded = await ok("POST", `${base}/fotos`, ana.token, fd);
+    expect(uploaded.text).not.toContain("gps");
+
+    const draft = DraftSchema.parse(
+      (await ok("POST", "/v1/mis-planes", ana.token, { tripId: trip.id })).json(),
+    );
+    createdPlans.push(draft.planId);
+    expect(draft.badgeRequested).toBe(false);
+    const planStop = draft.itinerary[0]?.stops[0]?.id ?? "";
+    const saved = DraftSchema.parse(
+      (
+        await ok("PUT", `/v1/mis-planes/${draft.planId}/borrador`, ana.token, {
+          step: draft.step,
+          peopleConfirmed: draft.peopleConfirmed,
+          itinerary: draft.itinerary,
+          details: {
+            ...draft.details,
+            summary: "Un día entre templos dorados y jardines de musgo.",
+            categories: ["cultura"],
+            tips: ["Madruga.", "Lleva efectivo.", "Descálzate en los templos."],
+          },
+          selection: [
+            {
+              stopId: planStop,
+              source: { kind: "trip", mediaId: photoId },
+              position: 0,
+              people: "none",
+            },
+          ],
+          badgeRequested: true,
+        })
+      ).json(),
+    );
+    expect(saved.badgeRequested).toBe(true);
+    await ok("POST", `/v1/mis-planes/${draft.planId}/enviar`, ana.token, { confirmed: true });
+
+    const conn = createDb(databaseUrl);
+    try {
+      await new DrizzlePlanRepository(conn.db).addReviewer(rev.profileId);
+    } finally {
+      await conn.close();
+    }
+    const review = ReviewPlanSchema.parse(
+      (await ok("GET", `/v1/revision/planes/${draft.planId}`, rev.token)).json(),
+    );
+    expect(review.badge).toEqual({
+      requested: true,
+      current: false,
+      evidence: {
+        stops: [
+          {
+            stopId: planStop,
+            name: "Kinkaku-ji",
+            tripPhotos: 1,
+            datedInTrip: 1,
+            placedByGps: 1,
+          },
+        ],
+        days: [{ dayNumber: 1, plannedMinutes: 60, availableMinutes: 870 }],
+        summary: { stopsWithEvidence: 1, totalStops: 1 },
+      },
+    });
+    const approve = `/v1/revision/planes/${draft.planId}/aprobar`;
+    expect((await call("POST", approve, rev.token)).status).toBe(400);
+    const approved = MyPlanSchema.parse(
+      (await ok("POST", approve, rev.token, { badge: { grant: true, reason: null } })).json(),
+    );
+    expect(approved).toMatchObject({ status: "published", verified: true });
+    expect((await noticesOf(ana.token, "plan_approved")).length).toBe(1);
+
+    // La tarjeta lleva la insignia y la nota vacía; los filtros van contra plan_search.
+    const idsOf = async (query: string, token?: string) =>
+      PlanListSchema.parse((await ok("GET", `/v1/planes?${query}`, token)).json()).plans.map(
+        (p) => p.id,
+      );
+    const card = PlanListSchema.parse(
+      (await ok("GET", "/v1/planes?q=templos&verified=true")).json(),
+    ).plans.find((p) => p.id === draft.planId);
+    expect(card).toMatchObject({ verified: true, rating: { average: null, count: 0 } });
+    expect(card?.author.profileLink).toEqual({ username: null, profileId: ana.profileId });
+    // `verified=false` no filtra (como `destacados=false`): «Solo Plan probado» apagado.
+    expect(await idsOf("q=templos&verified=false")).toContain(draft.planId);
+    expect(await idsOf("q=templos&minRating=1")).not.toContain(draft.planId);
+    expect(await idsOf("q=templos&order=best_rated")).toContain(draft.planId);
+
+    // Tom oculta a Ana: ya no la ve, ni buscando; sin sesión, sí.
+    expect((await call("PUT", `/v1/creadores-ocultos/${ana.profileId}`, tom.token)).status).toBe(
+      204,
+    );
+    expect(await idsOf("q=templos", tom.token)).not.toContain(draft.planId);
+    expect(await idsOf("q=templos")).toContain(draft.planId);
   });
 });

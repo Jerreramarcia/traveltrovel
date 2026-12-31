@@ -6,6 +6,7 @@ import {
   resubmit,
   setupReview,
   submitted,
+  submittedWithBadge,
   TOM,
   TRIP,
 } from "../testing/review-setup.js";
@@ -403,5 +404,160 @@ describe("destacar", () => {
     expect(done.featured).toBe(true);
     expect((await plans.findById(planId))?.featured).toBe(true);
     expect((await search.search({ featured: true, limit: 10 })).ids).toEqual([planId]);
+  });
+});
+
+describe("insignia «Plan probado»", () => {
+  const badgeEvents = (published: { type: string }[]) =>
+    published.filter((e) => e.type === "planes.BadgeGranted" || e.type === "planes.BadgeDenied");
+
+  it("concederla al aprobar pone verified, quién y cuándo, y publica BadgeGranted", async () => {
+    const { deps, plans, published, search } = setupReview();
+    const planId = await submittedWithBadge(deps);
+    const done = await approve(deps, REVIEWER, planId, { badge: { grant: true, reason: null } });
+    expect(done).toMatchObject({ status: "published", verified: true });
+    expect(await plans.findById(planId)).toMatchObject({
+      verified: true,
+      verifiedBy: REVIEWER,
+      verifiedAt: deps.now(),
+    });
+    expect(published.map((e) => e.type)).toEqual(["planes.PlanApproved", "planes.BadgeGranted"]);
+    expect(badgeEvents(published)[0]).toMatchObject({
+      planId,
+      planTitle: "Lisboa con amigos",
+      authorProfileId: ANA,
+    });
+    expect((await search.search({ verified: true, limit: 20 })).ids).toEqual([planId]);
+  });
+
+  it("aprobar sin decidir la insignia que se pidió da 400 y no publica nada", async () => {
+    const { deps, plans, published } = setupReview();
+    const planId = await submittedWithBadge(deps);
+    expect(await failure(approve(deps, REVIEWER, planId))).toEqual({
+      status: 400,
+      code: "INVALID_REQUEST",
+    });
+    expect(await failure(approve(deps, REVIEWER, planId, {}))).toEqual({
+      status: 400,
+      code: "INVALID_REQUEST",
+    });
+    expect((await plans.findById(planId))?.status).toBe("in_review");
+    expect(published).toEqual([]);
+  });
+
+  it("negarla publica el plan igual y manda BadgeDenied con su motivo; sin motivo, 400", async () => {
+    const { deps, plans, published } = setupReview();
+    const planId = await submittedWithBadge(deps);
+    expect(
+      await failure(approve(deps, REVIEWER, planId, { badge: { grant: false, reason: null } })),
+    ).toEqual({ status: 400, code: "INVALID_REQUEST" });
+    const done = await approve(deps, REVIEWER, planId, {
+      badge: { grant: false, reason: "Pocas fotos con fecha del viaje" },
+    });
+    expect(done).toMatchObject({ status: "published", verified: false });
+    expect((await plans.findById(planId))?.verified ?? false).toBe(false);
+    expect(badgeEvents(published)).toEqual([
+      expect.objectContaining({
+        type: "planes.BadgeDenied",
+        planId,
+        planTitle: "Lisboa con amigos",
+        authorProfileId: ANA,
+        reason: "Pocas fotos con fecha del viaje",
+      }),
+    ]);
+    expect(await plans.latestReview(planId, 1)).toMatchObject({
+      decision: "approved",
+      badgeDecision: "denied",
+      badgeReason: "Pocas fotos con fecha del viaje",
+    });
+  });
+
+  it("no se concede una insignia que no se pidió", async () => {
+    const { deps } = setupReview();
+    const planId = await submitted(deps);
+    expect(
+      await failure(approve(deps, REVIEWER, planId, { badge: { grant: true, reason: null } })),
+    ).toEqual({ status: 400, code: "INVALID_REQUEST" });
+  });
+
+  it("una versión nueva aprobada sin tocar la insignia la conserva", async () => {
+    const { deps, plans, published } = setupReview();
+    const planId = await submittedWithBadge(deps);
+    await approve(deps, REVIEWER, planId, { badge: { grant: true, reason: null } });
+    await startNewVersion(deps, ANA, planId);
+    expect((await getDraft(deps, ANA, planId)).badgeRequested).toBe(false);
+    await resubmit(deps, ANA, planId);
+    await approve(deps, REVIEWER, planId);
+    expect(await plans.findById(planId)).toMatchObject({ verified: true, publishedVersion: 2 });
+    expect(badgeEvents(published)).toHaveLength(1);
+  });
+
+  it("aprobar con { grant: false } un plan ya verificado se la quita", async () => {
+    const { deps, plans, search } = setupReview();
+    const planId = await submittedWithBadge(deps);
+    await approve(deps, REVIEWER, planId, { badge: { grant: true, reason: null } });
+    await startNewVersion(deps, ANA, planId);
+    await resubmit(deps, ANA, planId);
+    const done = await approve(deps, REVIEWER, planId, { badge: { grant: false, reason: null } });
+    expect(done.verified).toBe(false);
+    expect((await plans.findById(planId))?.verified ?? false).toBe(false);
+    expect((await search.search({ verified: true, limit: 20 })).ids).toEqual([]);
+  });
+
+  it("la revisora ve si se pidió, si ya la tiene y las pruebas de cada parada y día", async () => {
+    const { deps, media } = setupReview();
+    const created = await createDraft(deps, ANA, TRIP);
+    const [first, second] = created.itinerary[0]?.stops ?? [];
+    const third = created.itinerary[1]?.stops[0];
+    if (!first || !second || !third) throw new Error("faltan paradas");
+    const photo = (n: number) => `00000000-0000-7000-8d05-d0000000ee0${String(n)}`;
+    // Día 1 del viaje (el 10 de marzo) y día 3 (el 12), que es el día 2 del plan.
+    media.addTrip(photo(1), "photo", true, {
+      takenAt: "2027-03-10T09:30",
+      dayNumber: 1,
+      placedBy: "gps",
+    });
+    media.addTrip(photo(2), "photo", true, {
+      takenAt: "2027-03-10T10:10",
+      dayNumber: 1,
+      placedBy: "manual",
+    });
+    media.addTrip(photo(3), "photo", true, {
+      takenAt: "2027-03-12T09:00",
+      dayNumber: 3,
+      placedBy: "gps",
+    });
+    await saveDraft(deps, ANA, created.planId, {
+      ...(await getDraft(deps, ANA, created.planId)),
+      selection: [first, second, third].map((stop, i) => ({
+        stopId: stop.id,
+        source: { kind: "trip" as const, mediaId: photo(i + 1) },
+        position: 0,
+        people: "none" as const,
+      })),
+    });
+    await resubmit(deps, ANA, created.planId, { badgeRequested: true });
+    const view = await getForReview(deps, REVIEWER, created.planId);
+    expect(view.badge.requested).toBe(true);
+    expect(view.badge.current).toBe(false);
+    expect(
+      view.badge.evidence?.stops.map((s) => [s.stopId, s.tripPhotos, s.datedInTrip, s.placedByGps]),
+    ).toEqual([
+      [first.id, 1, 1, 1],
+      [second.id, 1, 1, 0],
+      [third.id, 1, 1, 1],
+    ]);
+    expect(view.badge.evidence?.summary).toEqual({ stopsWithEvidence: 2, totalStops: 3 });
+    expect(view.badge.evidence?.days.map((d) => d.dayNumber)).toEqual([1, 2]);
+  });
+
+  it("sin pedirla ni tenerla no hay pruebas", async () => {
+    const { deps } = setupReview();
+    const planId = await submitted(deps);
+    expect((await getForReview(deps, REVIEWER, planId)).badge).toEqual({
+      requested: false,
+      current: false,
+      evidence: null,
+    });
   });
 });

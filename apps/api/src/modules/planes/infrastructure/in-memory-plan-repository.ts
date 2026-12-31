@@ -1,13 +1,29 @@
 import type { Draft } from "../domain/draft.js";
-import { lineageOf, type Plan, type PlanSummaryRow, type PlanVersion } from "../domain/plan.js";
+import {
+  compactPlan,
+  lineageOf,
+  type Plan,
+  type PlanSummaryRow,
+  type PlanVersion,
+} from "../domain/plan.js";
 import type { PlanReview } from "../domain/review.js";
 import type { PlanRepository, UseClaim, UseResponse } from "../application/plan-repository.js";
 
-/** Como Postgres: cada parada guarda su linaje (el suyo propio si es la primera). */
+/**
+ * Como Postgres: cada parada guarda su linaje (el suyo propio si es la primera) y una versión que no
+ * pide la insignia no lleva la clave.
+ */
 const withLineage = (v: PlanVersion): PlanVersion => {
-  const copy = structuredClone(v);
+  const { badgeRequested, ...rest } = structuredClone(v);
+  const copy: PlanVersion = badgeRequested === true ? { ...rest, badgeRequested } : rest;
   for (const d of copy.itinerary) for (const s of d.stops) s.originStopId = lineageOf(s);
   return copy;
+};
+
+/** Como Postgres: un borrador que no pide la insignia no lleva la clave. */
+const draftCopy = (d: Draft): Draft => {
+  const { badgeRequested, ...rest } = structuredClone(d);
+  return badgeRequested === true ? { ...rest, badgeRequested } : rest;
 };
 
 export class InMemoryPlanRepository implements PlanRepository {
@@ -18,6 +34,7 @@ export class InMemoryPlanRepository implements PlanRepository {
   private uses = new Set<string>();
   private reviewers = new Set<string>();
   private useRequests = new Map<string, { createdAt: Date; response: UseResponse | null }>();
+  private blocked = new Set<string>();
 
   private static key(planId: string, version: number): string {
     return `${planId}#${String(version)}`;
@@ -44,7 +61,7 @@ export class InMemoryPlanRepository implements PlanRepository {
   insert(plan: Plan, versions: PlanVersion[]): Promise<void> {
     const problem = this.checkInsertable(plan);
     if (problem) return Promise.reject(problem);
-    this.plans.set(plan.id, { ...plan });
+    this.plans.set(plan.id, compactPlan(plan));
     for (const v of versions) {
       this.versions.set(InMemoryPlanRepository.key(plan.id, v.version), withLineage(v));
     }
@@ -89,9 +106,40 @@ export class InMemoryPlanRepository implements PlanRepository {
   }
 
   update(plan: Plan): Promise<boolean> {
-    if (!this.plans.has(plan.id)) return Promise.resolve(false);
-    this.plans.set(plan.id, { ...plan });
+    const current = this.plans.get(plan.id);
+    if (!current) return Promise.resolve(false);
+    // Como Postgres: la nota no la escribe `update`, se queda la que hay.
+    this.plans.set(
+      plan.id,
+      compactPlan({
+        ...plan,
+        ratingAvg: current.ratingAvg ?? null,
+        ratingCount: current.ratingCount ?? 0,
+      }),
+    );
     return Promise.resolve(true);
+  }
+
+  setRating(planId: string, average: number | null, count: number): Promise<boolean> {
+    const current = this.plans.get(planId);
+    if (!current) return Promise.resolve(false);
+    // Como `numeric(3,2)`: dos decimales.
+    const rounded = average === null ? null : Math.round(average * 100) / 100;
+    this.plans.set(planId, compactPlan({ ...current, ratingAvg: rounded, ratingCount: count }));
+    return Promise.resolve(true);
+  }
+
+  blockMedia(planId: string, sourceMediaIds: string[]): Promise<void> {
+    for (const id of sourceMediaIds) this.blocked.add(`${planId}#${id}`);
+    return Promise.resolve();
+  }
+
+  listBlockedMedia(planId: string): Promise<string[]> {
+    return Promise.resolve(
+      [...this.blocked]
+        .filter((k) => k.startsWith(`${planId}#`))
+        .map((k) => k.slice(planId.length + 1)),
+    );
   }
 
   findBySlug(slug: string): Promise<Plan | null> {
@@ -109,11 +157,8 @@ export class InMemoryPlanRepository implements PlanRepository {
   insertDraftPlan(plan: Plan, draft: Draft): Promise<void> {
     const problem = this.checkInsertable(plan);
     if (problem) return Promise.reject(problem);
-    this.plans.set(plan.id, { ...plan });
-    this.drafts.set(
-      InMemoryPlanRepository.key(draft.planId, draft.version),
-      structuredClone(draft),
-    );
+    this.plans.set(plan.id, compactPlan(plan));
+    this.drafts.set(InMemoryPlanRepository.key(draft.planId, draft.version), draftCopy(draft));
     return Promise.resolve();
   }
 
@@ -123,10 +168,7 @@ export class InMemoryPlanRepository implements PlanRepository {
   }
 
   saveDraft(draft: Draft): Promise<void> {
-    this.drafts.set(
-      InMemoryPlanRepository.key(draft.planId, draft.version),
-      structuredClone(draft),
-    );
+    this.drafts.set(InMemoryPlanRepository.key(draft.planId, draft.version), draftCopy(draft));
     return Promise.resolve();
   }
 
@@ -251,6 +293,7 @@ export class InMemoryPlanRepository implements PlanRepository {
     this.plans.delete(planId);
     this.reviews = this.reviews.filter((r) => r.planId !== planId);
     this.uses = new Set([...this.uses].filter((k) => !k.startsWith(`${planId}#`)));
+    this.blocked = new Set([...this.blocked].filter((k) => !k.startsWith(`${planId}#`)));
     for (const map of [this.versions, this.drafts]) {
       for (const key of [...map.keys()]) if (key.startsWith(`${planId}#`)) map.delete(key);
     }
@@ -267,6 +310,7 @@ export class InMemoryPlanRepository implements PlanRepository {
       uses: new Set(this.uses),
       reviewers: new Set(this.reviewers),
       useRequests: structuredClone(this.useRequests),
+      blocked: new Set(this.blocked),
     };
     try {
       return await fn(this);
@@ -278,6 +322,7 @@ export class InMemoryPlanRepository implements PlanRepository {
       this.uses = before.uses;
       this.reviewers = before.reviewers;
       this.useRequests = before.useRequests;
+      this.blocked = before.blocked;
       throw error;
     }
   }

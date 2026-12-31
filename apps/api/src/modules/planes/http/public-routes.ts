@@ -58,16 +58,25 @@ export function registerPlanesPublicRoutes(app: OpenAPIHono, deps: PlanesPublicR
   };
 
   app.openapi(listPlansRoute, async (c) => {
-    await limitReads(await viewerOf(c), c);
+    const viewer = await viewerOf(c);
+    await limitReads(viewer, c);
     const query = c.req.valid("query");
-    const page = await listPublicPlans(deps, {
-      ...(query.q === undefined ? {} : { q: query.q }),
-      ...(query.categoria === undefined ? {} : { categoria: query.categoria }),
-      ...(query.duracion === undefined ? {} : { duracion: query.duracion }),
-      ...(query.destacados === undefined ? {} : { destacados: query.destacados }),
-      ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
-      limit: query.limit,
-    });
+    // Con sesión, sin los creadores que ha ocultado quien mira (`comunidad`, por el puerto).
+    const page = await listPublicPlans(
+      deps,
+      {
+        ...(query.q === undefined ? {} : { q: query.q }),
+        ...(query.categoria === undefined ? {} : { categoria: query.categoria }),
+        ...(query.duracion === undefined ? {} : { duracion: query.duracion }),
+        ...(query.destacados === undefined ? {} : { destacados: query.destacados }),
+        ...(query.order === undefined ? {} : { order: query.order }),
+        ...(query.verified === undefined ? {} : { verified: query.verified }),
+        ...(query.minRating === undefined ? {} : { minRating: query.minRating }),
+        ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+        limit: query.limit,
+      },
+      viewer,
+    );
     return c.json(page, 200);
   });
 

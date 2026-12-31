@@ -33,10 +33,25 @@ export async function submitted(deps: ReviewDeps, who = ANA): Promise<string> {
   return resubmit(deps, who, created.planId);
 }
 
-/** Completa el borrador en curso y lo envía (sirve para el primer envío y para los siguientes). */
-export async function resubmit(deps: ReviewDeps, who: string, planId: string): Promise<string> {
+/** Como `submitted`, pidiendo la insignia «Plan probado». */
+export async function submittedWithBadge(deps: ReviewDeps, who = ANA): Promise<string> {
+  const created = await createDraft(deps, who, "00000000-0000-7000-8d05-0000000000f1");
+  return resubmit(deps, who, created.planId, { badgeRequested: true });
+}
+
+/**
+ * Completa el borrador en curso y lo envía (sirve para el primer envío y para los siguientes). Con
+ * `badgeRequested`, la versión pide (o no) la insignia; sin él, se queda lo que tenía el borrador.
+ */
+export async function resubmit(
+  deps: ReviewDeps,
+  who: string,
+  planId: string,
+  options: { badgeRequested?: boolean } = {},
+): Promise<string> {
   const draft = await getDraft(deps, who, planId);
   await saveDraft(deps, who, planId, {
+    ...(options.badgeRequested === undefined ? {} : { badgeRequested: options.badgeRequested }),
     step: 4,
     peopleConfirmed: draft.peopleConfirmed,
     selection: draft.selection,

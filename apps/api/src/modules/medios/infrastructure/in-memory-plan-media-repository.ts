@@ -30,6 +30,19 @@ export class InMemoryPlanMediaRepository implements PlanMediaRepository {
     );
   }
 
+  listBySources(sourceMediaIds: string[]): Promise<PlanMedia[]> {
+    const wanted = new Set(sourceMediaIds);
+    return Promise.resolve(
+      [...this.items.values()]
+        .filter(
+          (m) =>
+            (m.sourceMediaId !== null && wanted.has(m.sourceMediaId)) ||
+            (m.blurredFrom !== null && wanted.has(m.blurredFrom)),
+        )
+        .map((m) => ({ ...m })),
+    );
+  }
+
   deleteVersion(planId: string, version: number): Promise<void> {
     for (const [id, m] of this.items) {
       if (m.planId === planId && m.version === version) this.items.delete(id);

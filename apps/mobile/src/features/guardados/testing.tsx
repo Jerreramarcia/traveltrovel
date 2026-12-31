@@ -39,10 +39,12 @@ export function planFixture(n: number, overrides: Partial<PlanSummary> = {}): Pl
     days: 3,
     stops: 12,
     categories: ["cultura"],
-    author: { kind: "app", name: "TravelTrovel" },
+    author: { kind: "app", name: "TravelTrovel", profileLink: null },
     uses: 0,
     cover: null,
     featured: true,
+    verified: false,
+    rating: { average: null, count: 0 },
     ...overrides,
   };
 }

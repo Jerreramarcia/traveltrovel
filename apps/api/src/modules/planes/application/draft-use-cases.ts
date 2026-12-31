@@ -14,9 +14,8 @@ import {
   type DraftDay,
   type DraftSelection,
 } from "../domain/draft.js";
-import type { Plan } from "../domain/plan.js";
+import { ratingOf, type Plan } from "../domain/plan.js";
 import {
-  APP_AUTHOR_NAME,
   type AuthorNames,
   type PlanMediaRow,
   type PlanMediaWriter,
@@ -25,6 +24,7 @@ import {
   type TripSource,
 } from "./ports.js";
 import type { PlanRepository } from "./plan-repository.js";
+import { authorOf } from "./public-use-cases.js";
 import { reindexPlan } from "./reindex.js";
 import type { SearchIndex } from "./search-index.js";
 
@@ -221,6 +221,7 @@ const draftView = (d: Draft, blurredCopies: BlurredCopy[], tripCopies: TripCopy[
   summaryTouched: d.summaryTouched,
   categoriesTouched: d.categoriesTouched,
   updatedAt: d.updatedAt.toISOString(),
+  badgeRequested: d.badgeRequested === true,
   blurredCopies,
   tripCopies,
 });
@@ -255,7 +256,6 @@ export async function myPlanOf(
   const editing =
     plan.publishedVersion !== plan.currentVersion && currentRow?.state !== "in_review";
   const currentDraft = editing ? await deps.plans.getDraft(plan.id, plan.currentVersion) : null;
-  const name = plan.authorProfileId ? await deps.authors.nameOf(plan.authorProfileId) : null;
   // El rechazo se ve mientras la versión en curso siga rechazada: reenviarla lo quita.
   const review =
     currentRow?.state === "rejected"
@@ -295,13 +295,12 @@ export async function myPlanOf(
     days: itinerary.length,
     stops: itinerary.reduce((sum, d) => sum + d.stops.length, 0),
     categories: (row?.categories ?? draft?.details.categories ?? []) as MyPlan["categories"],
-    author:
-      plan.authorKind === "app"
-        ? { kind: "app", name: APP_AUTHOR_NAME }
-        : { kind: "profile", name: name ?? "" },
+    author: await authorOf(deps, plan),
     uses: plan.uses,
     cover: cover ? mediaOf(cover) : null,
     featured: plan.featured,
+    verified: plan.verified === true,
+    rating: ratingOf(plan),
     status: plan.status,
     draftStep: currentDraft?.step ?? null,
     rejection,
@@ -309,6 +308,11 @@ export async function myPlanOf(
     hasDraftVersion,
     sourceTripId: null,
     hiddenAt: plan.status === "hidden" ? (plan.hiddenAt?.toISOString() ?? null) : null,
+    // El motivo es de las normas; quién denunció no sale nunca.
+    removal:
+      plan.status === "removed" && plan.removedAt
+        ? { reason: plan.removedReason ?? "", at: plan.removedAt.toISOString() }
+        : null,
   };
 }
 
@@ -545,6 +549,7 @@ export async function saveDraft(
     peopleConfirmed: input.peopleConfirmed,
     summaryTouched: input.summaryTouched ?? current.summaryTouched,
     categoriesTouched: input.categoriesTouched ?? current.categoriesTouched,
+    badgeRequested: input.badgeRequested ?? current.badgeRequested ?? false,
     updatedAt: deps.now(),
   };
   await deps.plans.saveDraft(saved);
@@ -746,6 +751,7 @@ export async function submitDraft(
     }
   }
   if (lostOwn.length + lostTrip.length > 0) throw gone([...lostOwn, ...lostTrip]);
+  await assertNotBlocked(deps, plan.id, tripItems, planItems, own);
   assertCaps(draft.selection, kinds);
   await assertOriginalsNotExposed(deps, plan, draft.version, draft.selection);
 
@@ -849,7 +855,40 @@ export async function submitDraft(
   return myPlanOf(deps, next);
 }
 
-/** Crea la versión siguiente de un plan publicado como borrador; la publicada sigue a la vista. */
+/**
+ * Lo que la moderación (o un borrado de cuenta) quitó del plan no vuelve: ni elegido del viaje ni
+ * como copia o difuminada de esa foto. Si no, 422 `PLAN_MEDIA_BLOCKED` con los ids del viaje.
+ */
+async function assertNotBlocked(
+  deps: DraftDeps,
+  planId: string,
+  tripItems: DraftSelection[],
+  planItems: DraftSelection[],
+  own: Map<string, PlanMediaRow>,
+): Promise<void> {
+  const blocked = new Set(await deps.plans.listBlockedMedia(planId));
+  if (blocked.size === 0) return;
+  const hits = new Set<string>();
+  for (const s of tripItems) if (blocked.has(s.source.mediaId)) hits.add(s.source.mediaId);
+  for (const s of planItems) {
+    const row = own.get(s.source.mediaId);
+    for (const origin of [row?.sourceMediaId, row?.blurredFrom]) {
+      if (origin && blocked.has(origin)) hits.add(origin);
+    }
+  }
+  if (hits.size === 0) return;
+  throw new DomainError(
+    "PLAN_MEDIA_BLOCKED",
+    "Esa foto se quitó del plan y no se puede volver a publicar",
+    422,
+    { mediaIds: [...hits] },
+  );
+}
+
+/**
+ * Crea la versión siguiente de un plan publicado (o retirado: una versión nueva aprobada lo
+ * devuelve) como borrador; la publicada sigue a la vista.
+ */
 export async function startNewVersion(
   deps: DraftDeps,
   profileId: string,
@@ -860,7 +899,7 @@ export async function startNewVersion(
   if (plan.currentVersion !== plan.publishedVersion) {
     throw conflict("Ya hay un borrador o una versión en revisión");
   }
-  if (plan.status !== "published" && plan.status !== "hidden") {
+  if (plan.status !== "published" && plan.status !== "hidden" && plan.status !== "removed") {
     throw conflict("El plan no está publicado");
   }
   const published = await deps.plans.getVersion(plan.id, plan.publishedVersion);
@@ -937,32 +976,51 @@ export async function startNewVersion(
   return viewOf(deps, { ...plan, currentVersion: draft.version }, draft);
 }
 
+/**
+ * Cambia el estado de un plan mío con la fila bloqueada: una retirada de la moderación a la vez
+ * no se pierde (ni se deshace) por un «Ocultar» o un «Mostrar» que leyó el plan antes.
+ */
+async function switchStatus(
+  deps: DraftDeps,
+  profileId: string,
+  planId: string,
+  change: (plan: Plan) => Plan,
+): Promise<MyPlan> {
+  await ownedPlan(deps, profileId, planId);
+  const next = await deps.plans.withTransaction(async (tx) => {
+    const locked = await tx.findByIdForUpdate(planId);
+    if (!locked) throw notFound();
+    const changed = change(locked);
+    await tx.update(changed);
+    return changed;
+  });
+  await reindexPlan(deps, planId);
+  return myPlanOf(deps, next);
+}
+
 /** Quita el plan de Descubrir y Buscar; quien lo guardó lo sigue viendo. */
 export async function hidePlan(
   deps: DraftDeps,
   profileId: string,
   planId: string,
 ): Promise<MyPlan> {
-  const plan = await ownedPlan(deps, profileId, planId);
-  if (plan.status !== "published") throw conflict("El plan no está publicado");
-  const now = deps.now();
-  const next: Plan = { ...plan, status: "hidden", updatedAt: now, hiddenAt: now };
-  await deps.plans.update(next);
-  await reindexPlan(deps, planId);
-  return myPlanOf(deps, next);
+  return switchStatus(deps, profileId, planId, (plan) => {
+    if (plan.status !== "published") throw conflict("El plan no está publicado");
+    const now = deps.now();
+    return { ...plan, status: "hidden", updatedAt: now, hiddenAt: now };
+  });
 }
 
+/** Lo vuelve a mostrar. Un plan retirado por moderación no: solo vuelve con una versión nueva. */
 export async function showPlan(
   deps: DraftDeps,
   profileId: string,
   planId: string,
 ): Promise<MyPlan> {
-  const plan = await ownedPlan(deps, profileId, planId);
-  if (plan.status !== "hidden") throw conflict("El plan no está oculto");
-  const next: Plan = { ...plan, status: "published", updatedAt: deps.now(), hiddenAt: null };
-  await deps.plans.update(next);
-  await reindexPlan(deps, planId);
-  return myPlanOf(deps, next);
+  return switchStatus(deps, profileId, planId, (plan) => {
+    if (plan.status !== "hidden") throw conflict("El plan no está oculto");
+    return { ...plan, status: "published", updatedAt: deps.now(), hiddenAt: null };
+  });
 }
 
 /** Borra un plan que nunca se publicó, con sus fotos; uno que ya salió solo se oculta. */

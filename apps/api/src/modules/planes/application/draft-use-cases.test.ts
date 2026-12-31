@@ -1444,3 +1444,46 @@ describe("suggestedBudget", () => {
     });
   });
 });
+
+describe("fase 6b: pedir la insignia", () => {
+  it("el borrador la pide, saveDraft la conserva si no llega y la versión enviada la lleva", async () => {
+    const { deps, plans } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    expect(created.badgeRequested).toBe(false);
+    const asked = await saveDraft(deps, ANA, created.planId, {
+      ...updateOf(created),
+      badgeRequested: true,
+    });
+    expect(asked.badgeRequested).toBe(true);
+    const kept = await saveDraft(deps, ANA, created.planId, updateOf(asked));
+    expect(kept.badgeRequested).toBe(true);
+    await complete(deps, created.planId);
+    await submitDraft(deps, ANA, created.planId, { confirmed: true });
+    expect((await plans.getVersion(created.planId, 1))?.badgeRequested).toBe(true);
+  });
+
+  it("sin pedirla, la versión enviada no la pide", async () => {
+    const { deps, plans } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    await complete(deps, created.planId);
+    await submitDraft(deps, ANA, created.planId, { confirmed: true });
+    expect((await plans.getVersion(created.planId, 1))?.badgeRequested ?? false).toBe(false);
+  });
+
+  it("Mis planes dice la insignia y la nota, y el autor lleva su enlace", async () => {
+    const { deps } = setupDraft();
+    const created = await createDraft(deps, ANA, TRIP);
+    const [mine] = await listMyPlans(deps, ANA);
+    expect(mine?.id).toBe(created.planId);
+    expect(mine).toMatchObject({
+      verified: false,
+      rating: { average: null, count: 0 },
+      removal: null,
+      author: {
+        kind: "profile",
+        name: "Ana Pérez",
+        profileLink: { username: null, profileId: ANA },
+      },
+    });
+  });
+});

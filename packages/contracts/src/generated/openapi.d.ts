@@ -6235,6 +6235,9 @@ export interface paths {
             parameters: {
                 query?: {
                     q?: string;
+                    order?: "relevance" | "best_rated";
+                    verified?: "true" | "false";
+                    minRating?: number;
                     categoria?: components["schemas"]["PlanCategory"];
                     duracion?: "1" | "2" | "3" | "4+";
                     destacados?: "true" | "false";
@@ -7018,7 +7021,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description PLAN_NOT_SUBMITTABLE (details.missing) */
+                /** @description PLAN_NOT_SUBMITTABLE (details.missing) o PLAN_MEDIA_BLOCKED (details.mediaIds): foto quitada por moderación */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -7237,7 +7240,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description El plan no está oculto */
+                /** @description El plan no está oculto (o está retirado) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7460,7 +7463,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ApprovePlanInput"];
+                };
+            };
             responses: {
                 /** @description Plan publicado */
                 200: {
@@ -10358,6 +10365,8 @@ export interface components {
             stopId?: string;
             /** Format: uuid */
             memoryId?: string;
+            /** @enum {string} */
+            placedBy?: "gps" | "time" | "manual";
             width: number;
             height: number;
             /** Format: binary */
@@ -10497,13 +10506,21 @@ export interface components {
                 /** @enum {string} */
                 kind: "app" | "profile";
                 name: string;
+                profileLink: components["schemas"]["ProfileLink"];
             };
             uses: number;
             cover: components["schemas"]["PlanCover"];
             featured: boolean;
+            verified: boolean;
+            rating: components["schemas"]["PlanRating"];
         };
         /** @enum {string} */
         PlanCategory: "escapadas" | "gastronomia" | "naturaleza" | "cultura" | "a-pie" | "familia";
+        ProfileLink: {
+            username: string | null;
+            /** Format: uuid */
+            profileId: string;
+        } | null;
         PlanCover: {
             /** Format: uuid */
             id: string;
@@ -10516,6 +10533,10 @@ export interface components {
             durationSeconds: number | null;
             position: number;
         } | null;
+        PlanRating: {
+            average: number | null;
+            count: number;
+        };
         Plan: components["schemas"]["PlanSummary"] & {
             version: number;
             summary: string;
@@ -10599,9 +10620,14 @@ export interface components {
             sourceTripId: string | null;
             /** Format: date-time */
             hiddenAt: string | null;
+            removal: {
+                reason: string;
+                /** Format: date-time */
+                at: string;
+            } | null;
         };
         /** @enum {string} */
-        PlanStatus: "draft" | "in_review" | "published" | "rejected" | "hidden";
+        PlanStatus: "draft" | "in_review" | "published" | "rejected" | "hidden" | "removed";
         Rejection: {
             reasons: {
                 reason: components["schemas"]["RejectionReason"];
@@ -10631,6 +10657,7 @@ export interface components {
             peopleConfirmed: boolean;
             summaryTouched?: boolean;
             categoriesTouched?: boolean;
+            badgeRequested?: boolean;
             /** Format: date-time */
             updatedAt?: string;
             city?: string;
@@ -10719,6 +10746,7 @@ export interface components {
             peopleConfirmed: boolean;
             summaryTouched?: boolean;
             categoriesTouched?: boolean;
+            badgeRequested?: boolean;
         };
         PlanDraftPhoto: {
             /** Format: uuid */
@@ -10757,10 +10785,13 @@ export interface components {
                 /** @enum {string} */
                 kind: "app" | "profile";
                 name: string;
+                profileLink: components["schemas"]["ProfileLink"];
             };
             uses: number;
             cover: components["schemas"]["PlanCover"];
             featured: boolean;
+            verified: boolean;
+            rating: components["schemas"]["PlanRating"];
             version: number;
             summary: string;
             forWhom: string;
@@ -10776,10 +10807,40 @@ export interface components {
             saved: boolean;
             media: components["schemas"]["ReviewPlanMedia"][];
             selection: components["schemas"]["DraftSelection"][];
+            badge: {
+                requested: boolean;
+                current: boolean;
+                evidence: components["schemas"]["BadgeEvidence"];
+            };
         };
         ReviewPlanMedia: components["schemas"]["PlanMedia"] & {
             /** @enum {string} */
             people: "none" | "blurred" | "permission";
+        };
+        BadgeEvidence: {
+            stops: {
+                /** Format: uuid */
+                stopId: string;
+                name: string;
+                tripPhotos: number;
+                datedInTrip: number;
+                placedByGps: number;
+            }[];
+            days: {
+                dayNumber: number;
+                plannedMinutes: number;
+                availableMinutes: number;
+            }[];
+            summary: {
+                stopsWithEvidence: number;
+                totalStops: number;
+            };
+        } | null;
+        ApprovePlanInput: {
+            badge?: {
+                grant: boolean;
+                reason: string | null;
+            };
         };
         RejectInput: {
             reasons: {
@@ -10881,10 +10942,13 @@ export interface components {
                 /** @enum {string} */
                 kind: "app" | "profile";
                 name: string;
+                profileLink: components["schemas"]["ProfileLink"];
             };
             uses: number;
             cover: components["schemas"]["PlanCover"];
             featured: boolean;
+            verified: boolean;
+            rating: components["schemas"]["PlanRating"];
         } | null;
         ListItemPlace: {
             /** Format: uuid */
@@ -10965,11 +11029,6 @@ export interface components {
             name: string;
             profileLink: components["schemas"]["ProfileLink"];
         };
-        ProfileLink: {
-            username: string | null;
-            /** Format: uuid */
-            profileId: string;
-        } | null;
         /** @enum {string} */
         ReviewTag: "exact_times" | "current_prices" | "easy_to_follow" | "well_chosen" | "unrealistic";
         ReviewMedia: {

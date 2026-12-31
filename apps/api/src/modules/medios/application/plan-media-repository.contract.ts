@@ -113,6 +113,19 @@ export function describePlanMediaRepositoryContract(
       await repo.deleteMany([]);
     });
 
+    it("listBySources da las copias y las difuminadas de esas fotos del viaje, de cualquier plan", async () => {
+      const repo = await make();
+      const [x, y] = [nextId(), nextId()];
+      const copy = newItem({ sourceMediaId: x });
+      const again = newItem({ sourceMediaId: x, version: 2 });
+      const blurred = newItem({ sourceMediaId: null, blurredFrom: y });
+      const unrelated = newItem();
+      await repo.insertMany([copy, again, blurred, unrelated]);
+      const found = await repo.listBySources([x, y]);
+      expect(found.map((m) => m.id).sort()).toEqual([copy.id, again.id, blurred.id].sort());
+      expect(await repo.listBySources([])).toEqual([]);
+    });
+
     it("insertMany es todo o nada", async () => {
       const repo = await make();
       const planId = nextId();

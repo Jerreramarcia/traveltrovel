@@ -19,8 +19,17 @@ export interface PlanRepository {
    * Los que no existen o no tienen versión publicada no salen.
    */
   listSummaries(ids: string[]): Promise<PlanSummaryRow[]>;
-  /** Cambia las columnas del plan (estado, versiones, destacado, usos). `false` si no existe. */
+  /**
+   * Cambia las columnas del plan (estado, versiones, destacado, usos, insignia y retirada). La copia
+   * de la nota no: esa solo la cambia `setRating`. `false` si no existe.
+   */
   update(plan: Plan): Promise<boolean>;
+  /** Guarda la copia de la nota (`comunidad.PlanRatingChanged`). `false` si el plan no existe. */
+  setRating(planId: string, average: number | null, count: number): Promise<boolean>;
+  /** Apunta fotos o vídeos del viaje que ese plan ya no puede volver a copiar (sin repetir). */
+  blockMedia(planId: string, sourceMediaIds: string[]): Promise<void>;
+  /** Los que la moderación o un borrado de cuenta quitaron de ese plan. */
+  listBlockedMedia(planId: string): Promise<string[]>;
   /** El plan de partida con ese slug (solo los de la app lo llevan), o `null`. */
   findBySlug(slug: string): Promise<Plan | null>;
   /** El plan de `profile` que sale de ese viaje, si lo hay. */
@@ -32,7 +41,10 @@ export interface PlanRepository {
   saveDraft(draft: Draft): Promise<void>;
   /** Crea o reemplaza la versión entera, con sus días y paradas. */
   putVersion(version: PlanVersion): Promise<void>;
-  /** Borra el plan con todo lo suyo: versiones, días, paradas, borradores, revisiones, usos e índice. */
+  /**
+   * Borra el plan con todo lo suyo: versiones, días, paradas, borradores, revisiones, usos, fotos
+   * bloqueadas e índice.
+   */
   deletePlan(planId: string): Promise<void>;
   /** Los planes de una persona (con cuenta), el más reciente primero. */
   listByAuthor(profileId: string): Promise<Plan[]>;

@@ -4,6 +4,7 @@ import { createDb } from "../../../platform/db.js";
 import { TEST_PLAN_ID_PREFIX } from "../testing/fixtures.js";
 import { DrizzlePlanRepository } from "./drizzle-plan-repository.js";
 import {
+  blockedMedia,
   planDays,
   planDrafts,
   planReviews,
@@ -25,6 +26,7 @@ describePlanRepositoryContract("postgres", () => {
     repo: new DrizzlePlanRepository(db),
     cleanup: async () => {
       try {
+        await db.delete(blockedMedia).where(sql`${blockedMedia.planId}::text like ${like}`);
         await db.delete(planReviews).where(sql`${planReviews.planId}::text like ${like}`);
         await db.delete(planUses).where(sql`${planUses.planId}::text like ${like}`);
         await db.delete(reviewers).where(sql`${reviewers.profileId}::text like ${like}`);

@@ -15,6 +15,10 @@ const doc = (overrides: Partial<SearchDocument> = {}): SearchDocument => ({
   featured: false,
   uses: 0,
   publishedAt: new Date("2026-12-20T10:00:00.000Z"),
+  verified: false,
+  ratingAvg: null,
+  ratingCount: 0,
+  authorProfileId: null,
   ...overrides,
 });
 
@@ -201,6 +205,68 @@ export function describeSearchIndexContract(
       expect((await index.search({ limit: 20 })).ids).toEqual([]);
       // Quitar lo que no está no falla.
       await index.remove(id);
+    });
+
+    /** 5,0 con 1 reseña, 4,8 con 40, 4,6 con 3 (verificado) y sin reseñas con 90 usos. */
+    async function rated() {
+      const index = await make();
+      const ids = {
+        one: nextTestId(),
+        forty: nextTestId(),
+        three: nextTestId(),
+        none: nextTestId(),
+      };
+      await index.upsert(ids.one, doc({ ratingAvg: 5, ratingCount: 1, uses: 2 }));
+      await index.upsert(ids.forty, doc({ ratingAvg: 4.8, ratingCount: 40, uses: 50 }));
+      await index.upsert(
+        ids.three,
+        doc({ ratingAvg: 4.6, ratingCount: 3, uses: 4, verified: true }),
+      );
+      await index.upsert(ids.none, doc({ uses: 90 }));
+      return { index, ids };
+    }
+
+    it("«Mejor valorados»: 3 o más reseñas por nota y número; después el resto, por usos", async () => {
+      const { index, ids } = await rated();
+      expect((await index.search({ order: "best_rated", limit: 20 })).ids).toEqual([
+        ids.forty,
+        ids.three,
+        ids.none,
+        ids.one,
+      ]);
+      // Con la misma nota, primero la de más reseñas.
+      const more = nextTestId();
+      await index.upsert(more, doc({ ratingAvg: 4.6, ratingCount: 7, uses: 0 }));
+      expect((await index.search({ order: "best_rated", limit: 20 })).ids.slice(0, 3)).toEqual([
+        ids.forty,
+        more,
+        ids.three,
+      ]);
+      // Con texto también manda la nota.
+      expect((await index.search({ q: "lisboa", order: "best_rated", limit: 2 })).ids).toEqual([
+        ids.forty,
+        more,
+      ]);
+    });
+
+    it("filtra por nota mínima (con al menos una reseña) y por «Plan probado»", async () => {
+      const { index, ids } = await rated();
+      const good = await index.search({ minRating: 4.5, limit: 20 });
+      expect([...good.ids].sort()).toEqual([ids.one, ids.forty, ids.three].sort());
+      expect((await index.search({ minRating: 4.9, limit: 20 })).ids).toEqual([ids.one]);
+      expect((await index.search({ verified: true, limit: 20 })).ids).toEqual([ids.three]);
+    });
+
+    it("deja fuera a los autores que se le piden", async () => {
+      const index = await make();
+      const [ana, bea] = [nextTestId(), nextTestId()];
+      const [a, b, app] = [nextTestId(), nextTestId(), nextTestId()];
+      await index.upsert(a, doc({ authorProfileId: ana, uses: 3 }));
+      await index.upsert(b, doc({ authorProfileId: bea, uses: 2 }));
+      await index.upsert(app, doc({ uses: 1 }));
+      expect((await index.search({ excludeAuthors: [ana], limit: 20 })).ids).toEqual([b, app]);
+      expect((await index.search({ excludeAuthors: [ana, bea], limit: 20 })).ids).toEqual([app]);
+      expect((await index.search({ excludeAuthors: [], limit: 20 })).ids).toEqual([a, b, app]);
     });
 
     it("trata como texto lo que parece sintaxis de búsqueda", async () => {

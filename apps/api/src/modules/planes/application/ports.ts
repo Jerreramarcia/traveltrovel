@@ -5,10 +5,26 @@ export interface SavedPlans {
   isSaved(profileId: string, planId: string): Promise<boolean>;
 }
 
-/** Nombres de los autores (los implementa `app.ts` sobre `perfil`). */
+/**
+ * Enlace a la página de una persona: `username` solo con «Perfil público» encendido; si no, `null`
+ * y la página se abre por `profileId`.
+ */
+export type ProfileLink = { username: string | null; profileId: string };
+
+/** Nombres de los autores y el enlace a su página (los implementa `app.ts` sobre `perfil`). */
 export interface AuthorNames {
   nameOf(profileId: string): Promise<string | null>;
+  /** `null` si la cuenta no existe o se borró. */
+  linkOf(profileId: string): Promise<ProfileLink | null>;
 }
+
+/** Puerto de `comunidad`: los creadores que una persona ha ocultado (sus perfiles). */
+export interface HiddenCreators {
+  of(profileId: string): Promise<string[]>;
+}
+
+/** Cómo se colocó una foto en su parada; `null` en las de antes de la 6b (cuenta como a mano). */
+export type PlacedBy = "gps" | "time" | "manual";
 
 export type PlanMediaItem = {
   id: string;
@@ -76,10 +92,23 @@ export type TripForPlan = {
   role: "organizer" | "traveler";
 };
 
+/** Las fechas de un viaje y el día de cada parada: lo que piden las pruebas de «Plan probado». */
+export type TripForEvidence = {
+  startDate: string;
+  /** `YYYY-MM-DD`, el último día. */
+  endDate: string;
+  stops: { id: string; dayNumber: number }[];
+};
+
 /** Puerto de `viajes`: leer el itinerario de un viaje mío. */
 export interface TripSource {
   /** 404 si `profileId` no es miembro del viaje; 403 si no lo organiza. */
   readForPlan(profileId: string, tripId: string): Promise<TripForPlan>;
+  /**
+   * Para la revisora, que no es del viaje: sus fechas y el día de cada parada, nada más. `null` si
+   * el viaje ya no existe.
+   */
+  readForEvidence(tripId: string): Promise<TripForEvidence | null>;
 }
 
 /** Un viaje en el que puedo editar el plan (organizador o viajero) tal como lo ve `planes`. */
@@ -152,6 +181,17 @@ export interface TripMediaPicker {
     tripId: string,
     mediaIds: string[],
   ): Promise<{ id: string; kind: "photo" | "video"; visibleToProfile: boolean }[]>;
+  /**
+   * Fecha, día y cómo se colocó cada foto de ese viaje (las pruebas de «Plan probado»). Sin pedir
+   * que sea miembro: lo usa la revisora. Los ids que no son fotos del viaje no salen. Nunca da
+   * coordenadas: no se guardan.
+   */
+  photoEvidence(
+    tripId: string,
+    photoIds: string[],
+  ): Promise<
+    { id: string; takenAt: string | null; dayNumber: number | null; placedBy: PlacedBy | null }[]
+  >;
 }
 
 export type PlanMediaRow = PlanMediaItem & {
@@ -214,6 +254,19 @@ export interface PlanMediaWriter {
   >;
   /** Borra solo esos medios de esa versión (filas y ficheros); los que no existen se ignoran. */
   removeMany(planId: string, version: number, mediaIds: string[]): Promise<void>;
+  /**
+   * Los medios de cualquier plan y versión que salen de esas fotos o vídeos del viaje: sus copias
+   * (`sourceMediaId`) y sus copias difuminadas (`blurredFrom`).
+   */
+  listBySources(sourceMediaIds: string[]): Promise<
+    {
+      id: string;
+      planId: string;
+      version: number;
+      sourceMediaId: string | null;
+      blurredFrom: string | null;
+    }[]
+  >;
   putBlurredPhoto(input: {
     /** Id del cliente: repetir con lo mismo devuelve lo guardado; con otra cosa, 409. */
     id?: string;

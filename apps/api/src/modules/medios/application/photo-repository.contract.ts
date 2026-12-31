@@ -53,6 +53,16 @@ export function describePhotoRepositoryContract(
       subject = undefined;
     });
 
+    it("guarda cómo se colocó la foto; sin valor, la foto es igual que antes de guardarla", async () => {
+      const repo = await make();
+      const gps = newPhoto({ placedBy: "gps" });
+      const plain = newPhoto();
+      await repo.insert(gps);
+      await repo.insert(plain);
+      expect(await repo.find(gps.id)).toEqual(gps);
+      expect(await repo.find(plain.id)).toEqual(plain);
+    });
+
     it("guarda el recuerdo de la foto y listAllInTrip da todas las del viaje en orden", async () => {
       const repo = await make();
       const tripId = nextId();

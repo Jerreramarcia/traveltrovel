@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { PhotoCursor, PhotoRepository } from "../application/photo-repository.js";
-import type { Photo, PhotoPlacement } from "../domain/photo.js";
+import type { PlacedBy, Photo, PhotoPlacement } from "../domain/photo.js";
 import { photos } from "./schema.js";
 import { afterCursor, takenAtOrder, toTakenAt } from "./taken-at.js";
 
@@ -25,6 +25,8 @@ const toPhoto = (row: PhotoRow): Photo => ({
   height: row.height,
   size: row.size,
   createdAt: row.createdAt,
+  // Sin la clave si no se sabe: una foto de antes de la 6b es igual que al guardarla.
+  ...(row.placedBy === null ? {} : { placedBy: row.placedBy as PlacedBy }),
 });
 
 export class DrizzlePhotoRepository implements PhotoRepository {
@@ -48,6 +50,7 @@ export class DrizzlePhotoRepository implements PhotoRepository {
         height: p.height,
         size: p.size,
         createdAt: p.createdAt,
+        placedBy: p.placedBy ?? null,
       })
       .onConflictDoNothing({ target: photos.id })
       .returning({ id: photos.id });

@@ -1,7 +1,12 @@
 import { InMemoryPlanRepository } from "../infrastructure/in-memory-plan-repository.js";
 import { InMemorySearchIndex } from "../infrastructure/in-memory-search-index.js";
 import { reindexPlan } from "../application/reindex.js";
-import { FakeAuthorNames, FakePlanMediaReader, FakeSavedPlans } from "./fakes.js";
+import {
+  FakeAuthorNames,
+  FakeHiddenCreators,
+  FakePlanMediaReader,
+  FakeSavedPlans,
+} from "./fakes.js";
 import { buildDraft, buildPlan, nextTestId, nextVersion, type PlanSpec } from "./fixtures.js";
 
 export const ANA = "00000000-0000-7000-8d05-00000000a001";
@@ -14,7 +19,8 @@ export function setupPublic() {
   const media = new FakePlanMediaReader();
   const saved = new FakeSavedPlans();
   const authors = new FakeAuthorNames({ [ANA]: "Ana Pérez" });
-  const deps = { plans, search, media, saved, authors };
+  const hidden = new FakeHiddenCreators();
+  const deps = { plans, search, media, saved, authors, hidden };
   /** Guarda el plan (y su versión siguiente si se pide) y lo indexa como lo haría la aprobación. */
   async function add(spec: PlanSpec, opts: { nextVersionTitle?: string } = {}) {
     const built = buildPlan(spec);
@@ -45,5 +51,5 @@ export function setupPublic() {
       }),
     );
   }
-  return { deps, plans, search, media, saved, add, select };
+  return { deps, plans, search, media, saved, authors, hidden, add, select };
 }

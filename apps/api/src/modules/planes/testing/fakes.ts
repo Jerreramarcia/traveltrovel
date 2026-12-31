@@ -1,13 +1,17 @@
 import { DomainError } from "@app/shared";
 import type {
   AuthorNames,
+  HiddenCreators,
+  PlacedBy,
   PlanMediaFile,
   PlanMediaItem,
   PlanMediaReader,
   PlanMediaRow,
   PlanMediaWriter,
   SavedPlans,
+  ProfileLink,
   TripBudget,
+  TripForEvidence,
   TripForPlan,
   TripMediaPicker,
   TripSource,
@@ -24,10 +28,29 @@ export class FakeSavedPlans implements SavedPlans {
   }
 }
 
+/** Nombres y enlaces: el `@usuario` solo de quien tiene «Perfil público» (`publicUsername`). */
 export class FakeAuthorNames implements AuthorNames {
+  private readonly usernames = new Map<string, string>();
   constructor(private readonly names: Record<string, string> = {}) {}
+  publicUsername(profileId: string, username: string): void {
+    this.usernames.set(profileId, username);
+  }
   nameOf(profileId: string): Promise<string | null> {
     return Promise.resolve(this.names[profileId] ?? null);
+  }
+  linkOf(profileId: string): Promise<ProfileLink | null> {
+    return Promise.resolve({ username: this.usernames.get(profileId) ?? null, profileId });
+  }
+}
+
+/** Los creadores que oculta cada persona: el fake de `comunidad`. */
+export class FakeHiddenCreators implements HiddenCreators {
+  private readonly hidden = new Map<string, string[]>();
+  hide(profileId: string, creatorId: string): void {
+    this.hidden.set(profileId, [...(this.hidden.get(profileId) ?? []), creatorId]);
+  }
+  of(profileId: string): Promise<string[]> {
+    return Promise.resolve([...(this.hidden.get(profileId) ?? [])]);
   }
 }
 
@@ -134,6 +157,19 @@ export class FakeTripSource implements TripSource {
     if (trip) trip.data = { ...trip.data, stops };
   }
 
+  readForEvidence(tripId: string): Promise<TripForEvidence | null> {
+    const trip = this.trips.get(tripId);
+    if (!trip) return Promise.resolve(null);
+    const { startDate, days } = trip.data.trip;
+    const end = new Date(`${startDate}T00:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + days - 1);
+    return Promise.resolve({
+      startDate,
+      endDate: end.toISOString().slice(0, 10),
+      stops: trip.data.stops.map((s) => ({ id: s.id, dayNumber: s.dayNumber })),
+    });
+  }
+
   readForPlan(profileId: string, tripId: string): Promise<TripForPlan> {
     const trip = this.trips.get(tripId);
     const role = trip?.members.get(profileId);
@@ -151,7 +187,14 @@ export class FakeTripBudget implements TripBudget {
   }
 }
 
-type FakeTripMedia = { id: string; kind: "photo" | "video"; present: boolean; visible: boolean };
+type Evidence = { takenAt: string | null; dayNumber: number | null; placedBy: PlacedBy | null };
+type FakeTripMedia = {
+  id: string;
+  kind: "photo" | "video";
+  present: boolean;
+  visible: boolean;
+  evidence: Evidence;
+};
 
 /** `TripMediaPicker` y `PlanMediaWriter` juntos y en memoria: los medios del viaje y los del plan. */
 export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
@@ -163,8 +206,41 @@ export class FakeMedia implements TripMediaPicker, PlanMediaWriter {
   copyCalls = 0;
   private counter = 0;
 
-  addTrip(id: string, kind: "photo" | "video" = "photo", visible = true): void {
-    this.tripMedia.set(id, { id, kind, present: true, visible });
+  addTrip(
+    id: string,
+    kind: "photo" | "video" = "photo",
+    visible = true,
+    evidence: Evidence = { takenAt: null, dayNumber: null, placedBy: null },
+  ): void {
+    this.tripMedia.set(id, { id, kind, present: true, visible, evidence });
+  }
+
+  photoEvidence(_tripId: string, photoIds: string[]) {
+    return Promise.resolve(
+      photoIds.flatMap((id) => {
+        const m = this.tripMedia.get(id);
+        return m?.present && m.kind === "photo" ? [{ id, ...m.evidence }] : [];
+      }),
+    );
+  }
+
+  listBySources(sourceMediaIds: string[]) {
+    const wanted = new Set(sourceMediaIds);
+    return Promise.resolve(
+      this.rows
+        .filter(
+          (r) =>
+            (r.sourceMediaId !== null && wanted.has(r.sourceMediaId)) ||
+            (r.blurredFrom !== null && wanted.has(r.blurredFrom)),
+        )
+        .map(({ id, planId, version, sourceMediaId, blurredFrom }) => ({
+          id,
+          planId,
+          version,
+          sourceMediaId,
+          blurredFrom,
+        })),
+    );
   }
 
   removeTrip(id: string): void {

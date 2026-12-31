@@ -1,6 +1,20 @@
-import { and, arrayOverlaps, asc, desc, eq, gte, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  arrayOverlaps,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  not,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import {
+  BEST_RATED_MIN_COUNT,
   decodeCursor,
   encodeCursor,
   type SearchDocument,
@@ -30,6 +44,10 @@ export class PostgresSearchIndex implements SearchIndex {
       featured: doc.featured,
       uses: doc.uses,
       publishedAt: doc.publishedAt,
+      verified: doc.verified,
+      ratingAvg: doc.ratingAvg,
+      ratingCount: doc.ratingCount,
+      authorProfileId: doc.authorProfileId,
     };
     await this.db
       .insert(planSearch)
@@ -49,8 +67,28 @@ export class PostgresSearchIndex implements SearchIndex {
     if (query.duration === "4+") filters.push(gte(planSearch.days, 4));
     else if (query.duration) filters.push(eq(planSearch.days, Number(query.duration)));
     if (query.featured !== undefined) filters.push(eq(planSearch.featured, query.featured));
+    if (query.verified !== undefined) filters.push(eq(planSearch.verified, query.verified));
+    if (query.minRating !== undefined) {
+      filters.push(gte(planSearch.ratingCount, 1), gte(planSearch.ratingAvg, query.minRating));
+    }
+    if (query.excludeAuthors && query.excludeAuthors.length > 0) {
+      const excluded = or(
+        isNull(planSearch.authorProfileId),
+        not(inArray(planSearch.authorProfileId, query.excludeAuthors)),
+      );
+      if (excluded) filters.push(excluded);
+    }
 
     const order: SQL[] = [];
+    if (query.order === "best_rated") {
+      // Primero los de suficientes reseñas, por nota y número; después el resto, por usos.
+      const enough = sql`(${planSearch.ratingCount} >= ${BEST_RATED_MIN_COUNT})`;
+      order.push(
+        sql`${enough} desc`,
+        sql`case when ${enough} then ${planSearch.ratingAvg} end desc nulls last`,
+        sql`case when ${enough} then ${planSearch.ratingCount} end desc nulls last`,
+      );
+    }
     if (query.q !== undefined) {
       // `websearch_to_tsquery` nunca falla con la sintaxis de la persona: la trata como texto.
       const tsquery = sql`websearch_to_tsquery(${CONFIG}, ${query.q}::text)`;
@@ -58,10 +96,12 @@ export class PostgresSearchIndex implements SearchIndex {
       filters.push(
         sql`(${planSearch.document} @@ ${tsquery} or ${planSearch.cityNorm} % ${normalized})`,
       );
-      order.push(
-        sql`ts_rank(${planSearch.document}, ${tsquery}) desc`,
-        sql`similarity(${planSearch.cityNorm}, ${normalized}) desc`,
-      );
+      if (query.order !== "best_rated") {
+        order.push(
+          sql`ts_rank(${planSearch.document}, ${tsquery}) desc`,
+          sql`similarity(${planSearch.cityNorm}, ${normalized}) desc`,
+        );
+      }
     }
     const offset = decodeCursor(query.cursor);
     const rows = await this.db

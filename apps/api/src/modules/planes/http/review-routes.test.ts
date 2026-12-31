@@ -1,4 +1,4 @@
-import { MyPlanSchema, ReviewPlanSchema, ReviewQueueSchema } from "@app/contracts";
+import { MyPlanSchema, PlanListSchema, ReviewPlanSchema, ReviewQueueSchema } from "@app/contracts";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../app.js";
 import { testConfig, testIdentidad } from "../../../test-support.js";
@@ -52,8 +52,8 @@ function setup() {
     const me = await (await send("/v1/perfil/yo", token)).json<{ id: string }>();
     return { token, profileId: me.id };
   }
-  /** Un plan de `profile` con su versión 1 en revisión. */
-  async function inReview(authorProfileId: string) {
+  /** Un plan de `profile` con su versión 1 en revisión (que pide la insignia si se dice). */
+  async function inReview(authorProfileId: string, badgeRequested = false) {
     const built = buildPlan({
       title: "Lisboa a mi aire",
       city: "Lisboa",
@@ -62,7 +62,10 @@ function setup() {
       status: "in_review",
       sourceTripId: nextTestId(),
     });
-    await identidad.planRepository.insert(built.plan, built.versions);
+    await identidad.planRepository.insert(
+      built.plan,
+      built.versions.map((v) => (badgeRequested ? { ...v, badgeRequested } : v)),
+    );
     return built.plan;
   }
   return { app, send, person, identidad, inReview };
@@ -133,6 +136,37 @@ describe("rutas de revisión", () => {
         tripId: null,
       }),
     ]);
+  });
+
+  it("con la insignia pedida: sin decidirla, 400; concedida, el plan y su tarjeta la llevan", async () => {
+    const { send, person, identidad, inReview } = setup();
+    const author = await person("autora@example.test", "Autora");
+    const reviewer = await person("revisor@example.test", "Revisor");
+    await identidad.planRepository.addReviewer(reviewer.profileId);
+    const plan = await inReview(author.profileId, true);
+    const open = ReviewPlanSchema.parse(
+      await (await send(`/v1/revision/planes/${plan.id}`, reviewer.token)).json(),
+    );
+    // El viaje de origen ya no existe: sin pruebas.
+    expect(open.badge).toEqual({ requested: true, current: false, evidence: null });
+    const path = `/v1/revision/planes/${plan.id}/aprobar`;
+    const bare = await send(path, reviewer.token, "POST");
+    expect(bare.status).toBe(400);
+    expect((await send(path, reviewer.token, "POST", {})).status).toBe(400);
+    const wrong = await send(path, reviewer.token, "POST", { badge: { grant: "sí" } });
+    expect(wrong.status).toBe(400);
+    const approved = await send(path, reviewer.token, "POST", {
+      badge: { grant: true, reason: null },
+    });
+    expect(approved.status).toBe(200);
+    expect(MyPlanSchema.parse(await approved.json())).toMatchObject({
+      status: "published",
+      verified: true,
+    });
+    const cards = PlanListSchema.parse(
+      await (await send("/v1/planes?verified=true", undefined)).json(),
+    );
+    expect(cards.plans.map((p) => [p.id, p.verified])).toEqual([[plan.id, true]]);
   });
 
   it("rechazar crea el aviso y el autor ve el rechazo en Mis planes", async () => {

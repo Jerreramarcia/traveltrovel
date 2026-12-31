@@ -84,6 +84,8 @@ export type Draft = {
   country: string;
   timeZone: string;
   updatedAt: Date;
+  /** «Solicitar la insignia "Plan probado"» con esta versión. Sin la clave, no la pide. */
+  badgeRequested?: boolean;
 };
 
 /** Nivel de precio por el coste estimado en euros; sin coste, nada hasta que el autor lo ponga. */
@@ -259,6 +261,7 @@ export function versionOf(draft: Draft, now: Date): PlanVersion {
     itinerary,
     createdAt: now,
     publishedAt: null,
+    ...(draft.badgeRequested === true ? { badgeRequested: true } : {}),
   };
 }
 

@@ -7,6 +7,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgSchema,
   primaryKey,
   text,
@@ -32,7 +33,7 @@ export const plans = planes.table(
     authorProfileId: uuid("author_profile_id"),
     // Solo los planes de partida (cargados por script).
     slug: text("slug"),
-    // `draft`, `in_review`, `published`, `rejected` o `hidden`.
+    // `draft`, `in_review`, `published`, `rejected`, `hidden` o `removed` (retirado por moderación).
     status: text("status").notNull(),
     publishedVersion: integer("published_version"),
     // La versión en curso (la publicada o la siguiente, en borrador o en revisión).
@@ -44,6 +45,16 @@ export const plans = planes.table(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    // «Plan probado»: la revisora que la dio y cuándo.
+    verified: boolean("verified").notNull().default(false),
+    verifiedBy: uuid("verified_by"),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    // Copia de la nota de `comunidad` (`PlanRatingChanged`): media de las reseñas visibles y cuántas.
+    ratingAvg: numeric("rating_avg", { precision: 3, scale: 2, mode: "number" }),
+    ratingCount: integer("rating_count").notNull().default(0),
+    // Retirada por moderación: cuándo y por qué (un motivo de las normas). Nunca quién denunció.
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    removedReason: text("removed_reason"),
   },
   (t) => [
     uniqueIndex("plans_slug_idx").on(t.slug),
@@ -78,6 +89,8 @@ export const planVersions = planes.table(
     checkedOn: date("checked_on", { mode: "string" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    // El autor pidió «Plan probado» con esta versión.
+    badgeRequested: boolean("badge_requested").notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.planId, t.version] })],
 );
@@ -149,6 +162,7 @@ export const planDrafts = planes.table(
     country: text("country").notNull(),
     timeZone: text("time_zone").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    badgeRequested: boolean("badge_requested").notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.planId, t.version] })],
 );
@@ -165,8 +179,25 @@ export const planReviews = planes.table(
     note: text("note"),
     reviewerProfileId: uuid("reviewer_profile_id").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // «Plan probado»: `granted`, `denied` o null si no se decidió en esta revisión.
+    badgeDecision: text("badge_decision"),
+    badgeReason: text("badge_reason"),
   },
   (t) => [index("plan_reviews_plan_idx").on(t.planId, t.version)],
+);
+
+/**
+ * Fotos y vídeos del viaje que la moderación (o un borrado de cuenta) quitó de un plan: una versión
+ * nueva no los puede volver a copiar. Solo ids: `source_media_id` es de `medios`, sin clave foránea.
+ */
+export const blockedMedia = planes.table(
+  "blocked_media",
+  {
+    planId: uuid("plan_id").notNull(),
+    sourceMediaId: uuid("source_media_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.planId, t.sourceMediaId] })],
 );
 
 /** Perfiles revisores: se dan con un script, nunca desde la app. */
@@ -217,6 +248,11 @@ export const planSearch = planes.table(
     featured: boolean("featured").notNull(),
     uses: integer("uses").notNull(),
     publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+    verified: boolean("verified").notNull().default(false),
+    ratingAvg: numeric("rating_avg", { precision: 3, scale: 2, mode: "number" }),
+    ratingCount: integer("rating_count").notNull().default(0),
+    // Para dejar fuera a los creadores que oculta quien busca. Null en los planes de la app.
+    authorProfileId: uuid("author_profile_id"),
   },
   (t) => [
     index("plan_search_document_idx").using("gin", t.document),

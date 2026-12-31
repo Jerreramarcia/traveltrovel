@@ -8,6 +8,7 @@ import {
   type PlanMediaKind,
   type PlanPeople,
 } from "../domain/plan-media.js";
+import type { PlacedBy } from "../domain/photo.js";
 import { parseByteRange } from "../domain/video.js";
 import { privateMemories } from "./memory-access.js";
 import type { MediosDeps } from "./photo-use-cases.js";
@@ -40,6 +41,17 @@ export interface TripMediaSource {
    * 404 si `profileId` no es miembro activo del viaje.
    */
   getForPlan(profileId: string, tripId: string, mediaIds: string[]): Promise<TripMediaForPlan[]>;
+  /**
+   * Fecha, día y cómo se colocó cada foto de ese viaje, para las pruebas de «Plan probado» que ve la
+   * revisora (no es del viaje: no se pide que sea miembro). Los ids que no son fotos de ese viaje
+   * no salen. Nunca da coordenadas: no se guardan.
+   */
+  photoEvidence(
+    tripId: string,
+    photoIds: string[],
+  ): Promise<
+    { id: string; takenAt: string | null; dayNumber: number | null; placedBy: PlacedBy | null }[]
+  >;
 }
 
 export type CopyFromTripInput = {
@@ -124,6 +136,8 @@ export interface PlanMediaStore {
   putBlurredPhoto(input: PutBlurredPhotoInput): Promise<PlanMedia>;
   /** Los medios de una versión de un plan, por posición. */
   listForPlan(planId: string, version: number): Promise<PlanMedia[]>;
+  /** Los medios de cualquier plan que salen de esas fotos o vídeos del viaje (copias y difuminadas). */
+  listBySources(sourceMediaIds: string[]): Promise<PlanMedia[]>;
   /**
    * Deja en esa versión solo los medios de `keep` (con su parada, posición y personas nuevas) y
    * borra los demás, filas y ficheros. Los ids que no son de esa versión se ignoran. Devuelve los
@@ -215,6 +229,19 @@ export function createTripMediaSource(deps: Deps): TripMediaSource {
         });
       }
       return out;
+    },
+
+    async photoEvidence(tripId, photoIds) {
+      if (photoIds.length === 0) return [];
+      const wanted = new Set(photoIds);
+      return (await deps.repo.listAllInTrip(tripId))
+        .filter((p) => wanted.has(p.id))
+        .map((p) => ({
+          id: p.id,
+          takenAt: p.takenAt,
+          dayNumber: p.dayNumber,
+          placedBy: p.placedBy ?? null,
+        }));
     },
   };
 }
@@ -413,6 +440,8 @@ export function createPlanMediaStore(deps: Deps): PlanMediaStore {
     },
 
     listForPlan: (planId, version) => deps.planMedia.listForPlan(planId, version),
+
+    listBySources: (sourceMediaIds) => deps.planMedia.listBySources(sourceMediaIds),
 
     async arrange(planId, version, keep) {
       const current = await deps.planMedia.listForPlan(planId, version);

@@ -35,6 +35,9 @@ export const photos = medios.table(
     height: integer("height").notNull(),
     size: integer("size").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Cómo se colocó al subirla: `gps`, `time` o `manual`. Null en las de antes de la 6b (cuenta
+    // como `manual`). Nunca se guardan coordenadas.
+    placedBy: text("placed_by"),
   },
   (t) => [
     index("photos_trip_taken_at_idx").on(t.tripId, t.takenAt),
@@ -128,7 +131,12 @@ export const planMedia = medios.table(
     people: text("people").notNull().default("none"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("plan_media_plan_version_idx").on(t.planId, t.version)],
+  (t) => [
+    index("plan_media_plan_version_idx").on(t.planId, t.version),
+    // Para quitar de todos los planes las fotos de una cuenta borrada (`listBySources`).
+    index("plan_media_source_idx").on(t.sourceMediaId),
+    index("plan_media_blurred_from_idx").on(t.blurredFrom),
+  ],
 );
 
 /**

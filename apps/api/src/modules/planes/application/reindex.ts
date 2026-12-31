@@ -4,7 +4,8 @@ import type { SearchIndex } from "./search-index.js";
 
 /**
  * Deja el índice de búsqueda como el plan: con su versión publicada si se ve en la lectura
- * pública, y sin él si no. Se llama al aprobar, ocultar, mostrar, destacar o sumar un uso.
+ * pública, y sin él si no. Se llama al aprobar, ocultar, mostrar, destacar, sumar un uso, retirar,
+ * quitar la insignia o una foto, y al cambiar la nota.
  */
 export async function reindexPlan(
   deps: { plans: PlanRepository; search: SearchIndex },
@@ -31,5 +32,9 @@ export async function reindexPlan(
     featured: plan.featured,
     uses: plan.uses,
     publishedAt: version.publishedAt ?? version.createdAt,
+    verified: plan.verified === true,
+    ratingAvg: plan.ratingAvg ?? null,
+    ratingCount: plan.ratingCount ?? 0,
+    authorProfileId: plan.authorProfileId,
   });
 }

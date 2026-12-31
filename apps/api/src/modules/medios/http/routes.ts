@@ -233,6 +233,7 @@ export function registerMediosRoutes(app: OpenAPIHono, deps: MediosRoutesDeps): 
           memoryId: form.memoryId ?? null,
           width: form.width,
           height: form.height,
+          placedBy: form.placedBy ?? null,
         },
         async () => ({
           image: (await read("image", PHOTO_MAX_BYTES)).bytes,

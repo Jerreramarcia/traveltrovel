@@ -435,6 +435,88 @@ export function describePlanRepositoryContract(
         expect(await repo.isReviewer(profile)).toBe(false);
       });
 
+      it("guarda la insignia, la retirada, la petición de insignia y la decisión de la revisión", async () => {
+        const repo = await make();
+        const { plan, versions } = buildPlan({ title: "Insignia", city: "Lisboa" });
+        const v1 = versions[0];
+        if (!v1) throw new Error("sin versión");
+        await repo.insert(plan, [{ ...v1, badgeRequested: true }]);
+        expect((await repo.getVersion(plan.id, 1))?.badgeRequested).toBe(true);
+        // Sin pedirla, la versión es igual que antes de guardarla.
+        await repo.putVersion(v1);
+        expect(await repo.getVersion(plan.id, 1)).toEqual(v1);
+
+        const at = new Date("2026-12-30T10:00:00.000Z");
+        const reviewer = nextTestId();
+        const decided = {
+          ...plan,
+          status: "removed" as const,
+          verified: true,
+          verifiedBy: reviewer,
+          verifiedAt: at,
+          removedAt: at,
+          removedReason: "offensive",
+        };
+        await repo.update(decided);
+        expect(await repo.findById(plan.id)).toEqual(decided);
+        // Quitarlas deja el plan como antes de guardarlas.
+        await repo.update(plan);
+        expect(await repo.findById(plan.id)).toEqual(plan);
+
+        const draft = buildDraft(plan.id, { version: 2, badgeRequested: true });
+        await repo.saveDraft(draft);
+        expect(await repo.getDraft(plan.id, 2)).toEqual(draft);
+        const plain = buildDraft(plan.id, { version: 3 });
+        await repo.saveDraft(plain);
+        expect(await repo.getDraft(plan.id, 3)).toEqual(plain);
+
+        const review = {
+          id: nextTestId(),
+          planId: plan.id,
+          version: 1,
+          decision: "approved" as const,
+          reasons: [],
+          note: null,
+          reviewerProfileId: reviewer,
+          createdAt: at,
+          badgeDecision: "denied" as const,
+          badgeReason: "Pocas fotos",
+        };
+        await repo.addReview(review);
+        expect(await repo.latestReview(plan.id, 1)).toEqual(review);
+      });
+
+      it("setRating guarda la copia de la nota sin que update la pise; false si no existe", async () => {
+        const repo = await make();
+        const { plan, versions } = buildPlan({ title: "Nota", city: "Lisboa" });
+        await repo.insert(plan, versions);
+        expect(await repo.setRating(plan.id, 4.67, 3)).toBe(true);
+        expect(await repo.findById(plan.id)).toEqual({ ...plan, ratingAvg: 4.67, ratingCount: 3 });
+        // Un update con el plan leído antes no pisa la nota.
+        await repo.update({ ...plan, featured: true });
+        expect(await repo.findById(plan.id)).toMatchObject({ ratingAvg: 4.67, ratingCount: 3 });
+        expect((await repo.listSummaries([plan.id]))[0]?.plan).toMatchObject({ ratingCount: 3 });
+        expect(await repo.setRating(plan.id, null, 0)).toBe(true);
+        expect(await repo.findById(plan.id)).toEqual({ ...plan, featured: true });
+        expect(await repo.setRating(nextTestId(), 5, 1)).toBe(false);
+      });
+
+      it("bloquea fotos del viaje por plan, sin repetir, y deletePlan las olvida", async () => {
+        const repo = await make();
+        const { plan, versions } = buildPlan({ title: "Bloqueo", city: "Lisboa" });
+        const other = buildPlan({ title: "Otro", city: "Lisboa" });
+        await repo.insert(plan, versions);
+        await repo.insert(other.plan, other.versions);
+        const [x, y] = [nextTestId(), nextTestId()];
+        await repo.blockMedia(plan.id, [x, y]);
+        await repo.blockMedia(plan.id, [x]);
+        await repo.blockMedia(plan.id, []);
+        expect([...(await repo.listBlockedMedia(plan.id))].sort()).toEqual([x, y].sort());
+        expect(await repo.listBlockedMedia(other.plan.id)).toEqual([]);
+        await repo.deletePlan(plan.id);
+        expect(await repo.listBlockedMedia(plan.id)).toEqual([]);
+      });
+
       it("withTransaction lo confirma entero o no deja nada", async () => {
         const repo = await make();
         const plan = draftPlan({ title: "T", city: "Lisboa" });

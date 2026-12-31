@@ -15,8 +15,9 @@ import type {
   PlanVersionState,
   TravelToNext,
 } from "../domain/plan.js";
-import { lineageOf } from "../domain/plan.js";
+import { compactPlan, lineageOf } from "../domain/plan.js";
 import {
+  blockedMedia,
   planDays,
   planDrafts,
   planReviews,
@@ -35,21 +36,52 @@ type PlanRow = typeof plans.$inferSelect;
 type VersionRow = typeof planVersions.$inferSelect;
 type StopRow = typeof planStops.$inferSelect;
 
-const toPlan = (row: PlanRow): Plan => ({
-  id: row.id,
-  authorKind: row.authorKind as AuthorKind,
-  authorProfileId: row.authorProfileId,
-  slug: row.slug,
-  status: row.status as PlanStatus,
-  publishedVersion: row.publishedVersion,
-  currentVersion: row.currentVersion,
-  featured: row.featured,
-  uses: row.uses,
-  sourceTripId: row.sourceTripId,
-  createdAt: row.createdAt,
-  updatedAt: row.updatedAt,
-  // Sin la clave si no hay fecha: un plan visible es igual que antes de guardarlo.
-  ...(row.hiddenAt === null ? {} : { hiddenAt: row.hiddenAt }),
+// Sin las claves que no tienen valor (`compactPlan`): un plan visible, sin insignia, sin nota y sin
+// retirar es igual que antes de guardarlo.
+const toPlan = (row: PlanRow): Plan =>
+  compactPlan({
+    id: row.id,
+    authorKind: row.authorKind as AuthorKind,
+    authorProfileId: row.authorProfileId,
+    slug: row.slug,
+    status: row.status as PlanStatus,
+    publishedVersion: row.publishedVersion,
+    currentVersion: row.currentVersion,
+    featured: row.featured,
+    uses: row.uses,
+    sourceTripId: row.sourceTripId,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    hiddenAt: row.hiddenAt,
+    verified: row.verified,
+    verifiedBy: row.verifiedBy,
+    verifiedAt: row.verifiedAt,
+    ratingAvg: row.ratingAvg,
+    ratingCount: row.ratingCount,
+    removedAt: row.removedAt,
+    removedReason: row.removedReason,
+  });
+
+/** Las columnas de `plans` que se escriben al insertar (la nota empieza vacía: `setRating`). */
+const planRow = (plan: Plan) => ({
+  id: plan.id,
+  authorKind: plan.authorKind,
+  authorProfileId: plan.authorProfileId,
+  slug: plan.slug,
+  status: plan.status,
+  publishedVersion: plan.publishedVersion,
+  currentVersion: plan.currentVersion,
+  featured: plan.featured,
+  uses: plan.uses,
+  sourceTripId: plan.sourceTripId,
+  createdAt: plan.createdAt,
+  updatedAt: plan.updatedAt,
+  hiddenAt: plan.hiddenAt ?? null,
+  verified: plan.verified ?? false,
+  verifiedBy: plan.verifiedBy ?? null,
+  verifiedAt: plan.verifiedAt ?? null,
+  removedAt: plan.removedAt ?? null,
+  removedReason: plan.removedReason ?? null,
 });
 
 const toStop = (row: StopRow): PlanStop => ({
@@ -92,6 +124,8 @@ const toVersion = (row: VersionRow, itinerary: PlanDay[]): PlanVersion => ({
   itinerary,
   createdAt: row.createdAt,
   publishedAt: row.publishedAt,
+  // Sin la clave si no la pidió: una versión de antes de la 6b es igual que al guardarla.
+  ...(row.badgeRequested ? { badgeRequested: true } : {}),
 });
 
 type DraftRow = typeof planDrafts.$inferSelect;
@@ -110,6 +144,7 @@ const draftRow = (d: Draft) => ({
   country: d.country,
   timeZone: d.timeZone,
   updatedAt: d.updatedAt,
+  badgeRequested: d.badgeRequested ?? false,
 });
 
 /** Los borradores guardados antes de la fase 6c no llevan `note` en sus tramos. */
@@ -136,6 +171,7 @@ const toDraft = (row: DraftRow): Draft => ({
   country: row.country,
   timeZone: row.timeZone,
   updatedAt: row.updatedAt,
+  ...(row.badgeRequested ? { badgeRequested: true } : {}),
 });
 
 export class DrizzlePlanRepository implements PlanRepository {
@@ -144,7 +180,7 @@ export class DrizzlePlanRepository implements PlanRepository {
   /** Las filas de una versión: la versión, sus días y sus paradas. */
   private async insertVersion(tx: Db, v: PlanVersion): Promise<void> {
     const { itinerary, ...rest } = v;
-    await tx.insert(planVersions).values({ ...rest });
+    await tx.insert(planVersions).values({ ...rest, badgeRequested: v.badgeRequested ?? false });
     if (itinerary.length > 0) {
       await tx.insert(planDays).values(
         itinerary.map((d) => ({
@@ -177,7 +213,7 @@ export class DrizzlePlanRepository implements PlanRepository {
 
   async insert(plan: Plan, versions: PlanVersion[]): Promise<void> {
     await this.db.transaction(async (tx) => {
-      await tx.insert(plans).values({ ...plan });
+      await tx.insert(plans).values(planRow(plan));
       for (const v of versions) await this.insertVersion(tx, v);
     });
   }
@@ -197,7 +233,7 @@ export class DrizzlePlanRepository implements PlanRepository {
 
   async insertDraftPlan(plan: Plan, draft: Draft): Promise<void> {
     await this.db.transaction(async (tx) => {
-      await tx.insert(plans).values({ ...plan });
+      await tx.insert(plans).values(planRow(plan));
       await tx.insert(planDrafts).values(draftRow(draft));
     });
   }
@@ -239,6 +275,7 @@ export class DrizzlePlanRepository implements PlanRepository {
         planReviews,
         planUses,
         planSearch,
+        blockedMedia,
       ]) {
         await tx.delete(table).where(eq(table.planId, planId));
       }
@@ -264,7 +301,11 @@ export class DrizzlePlanRepository implements PlanRepository {
   }
 
   async addReview(review: PlanReview): Promise<void> {
-    await this.db.insert(planReviews).values({ ...review });
+    await this.db.insert(planReviews).values({
+      ...review,
+      badgeDecision: review.badgeDecision ?? null,
+      badgeReason: review.badgeReason ?? null,
+    });
   }
 
   async latestReview(planId: string, version: number): Promise<PlanReview | null> {
@@ -284,6 +325,10 @@ export class DrizzlePlanRepository implements PlanRepository {
       note: row.note,
       reviewerProfileId: row.reviewerProfileId,
       createdAt: row.createdAt,
+      ...(row.badgeDecision === null
+        ? {}
+        : { badgeDecision: row.badgeDecision as "granted" | "denied" }),
+      ...(row.badgeReason === null ? {} : { badgeReason: row.badgeReason }),
     };
   }
 
@@ -473,9 +518,39 @@ export class DrizzlePlanRepository implements PlanRepository {
         uses: plan.uses,
         updatedAt: plan.updatedAt,
         hiddenAt: plan.hiddenAt ?? null,
+        verified: plan.verified ?? false,
+        verifiedBy: plan.verifiedBy ?? null,
+        verifiedAt: plan.verifiedAt ?? null,
+        removedAt: plan.removedAt ?? null,
+        removedReason: plan.removedReason ?? null,
       })
       .where(eq(plans.id, plan.id))
       .returning({ id: plans.id });
     return rows.length > 0;
+  }
+
+  async setRating(planId: string, average: number | null, count: number): Promise<boolean> {
+    const rows = await this.db
+      .update(plans)
+      .set({ ratingAvg: average, ratingCount: count })
+      .where(eq(plans.id, planId))
+      .returning({ id: plans.id });
+    return rows.length > 0;
+  }
+
+  async blockMedia(planId: string, sourceMediaIds: string[]): Promise<void> {
+    if (sourceMediaIds.length === 0) return;
+    await this.db
+      .insert(blockedMedia)
+      .values([...new Set(sourceMediaIds)].map((sourceMediaId) => ({ planId, sourceMediaId })))
+      .onConflictDoNothing();
+  }
+
+  async listBlockedMedia(planId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: blockedMedia.sourceMediaId })
+      .from(blockedMedia)
+      .where(eq(blockedMedia.planId, planId));
+    return rows.map((r) => r.id);
   }
 }

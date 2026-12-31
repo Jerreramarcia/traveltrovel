@@ -71,11 +71,14 @@ export function draftToPlanView(
     days: draft.itinerary.length,
     stops: stops.length,
     categories: details.categories,
-    author: { kind: "profile", name: i18n.t("planes.publish.review.you") },
+    author: { kind: "profile", name: i18n.t("planes.publish.review.you"), profileLink: null },
     uses: 0,
     // La portada, como la elige la API: la primera foto o, si solo hay vídeos, el primero.
     cover: chosen.find((one) => one.kind === "photo") ?? chosen[0] ?? null,
     featured: false,
+    // Una vista previa: ni insignia (la decide la revisión) ni nota (llega con las reseñas).
+    verified: false,
+    rating: { average: null, count: 0 },
     summary: details.summary,
     forWhom: details.forWhom,
     pace: details.pace ?? "medio",

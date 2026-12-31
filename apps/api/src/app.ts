@@ -61,6 +61,7 @@ import {
   planFacts,
   plansUsedInTrip,
   registerPlanesRoutes,
+  type HiddenCreators,
   type PublicPlanDeps,
   type PlanRepository,
   type SavedPlans,
@@ -78,6 +79,7 @@ import {
   type TripMembers as SavedTripMembers,
 } from "./modules/guardados/index.js";
 import {
+  hiddenCreatorsOf,
   registerComunidadRoutes,
   type EligibleTrip,
   type ProfileLinks,
@@ -445,6 +447,17 @@ export function createApp(deps: AppDeps): OpenAPIHono {
         role,
       };
     },
+    // Para la revisora de «Plan probado»: solo las fechas y el día de cada parada.
+    async readForEvidence(tripId) {
+      const trip = await deps.tripRepository.findById(tripId);
+      if (!trip) return null;
+      const stops = await deps.tripRepository.getStops(tripId);
+      return {
+        startDate: trip.startDate,
+        endDate: trip.endDate,
+        stops: stops.map((s) => ({ id: s.id, dayNumber: s.dayNumber })),
+      };
+    },
   };
   const tripBudget: TripBudget = createTripBudget({
     repo: deps.expenseRepository,
@@ -535,9 +548,26 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   // de un plan: los dos por puertos, sin que un módulo importe al otro.
   const savedPlans: SavedPlans =
     deps.savedPlans ?? createSavedPlans({ repo: deps.savedRepository });
+  // El enlace a la página de una persona: su `@usuario` solo con «Perfil público» encendido.
+  const profileLinks: ProfileLinks = {
+    async linkOf(profileId) {
+      const found = await deps.profileRepository.findById(profileId);
+      if (!found || found.deletedAt) return null;
+      return {
+        username: found.preferences.privacy.publicProfile ? found.username : null,
+        profileId: found.id,
+      };
+    },
+  };
   const authorNames = {
     nameOf: async (profileId: string) =>
       (await deps.profileRepository.findById(profileId))?.name ?? null,
+    linkOf: (profileId: string) => profileLinks.linkOf(profileId),
+  };
+  // `planes` deja fuera de la lista y la búsqueda los creadores que oculta quien mira; los sabe
+  // `comunidad`, por este puerto.
+  const hiddenCreators: HiddenCreators = {
+    of: (profileId) => hiddenCreatorsOf({ repo: deps.reviewRepository }, profileId),
   };
   registerPlanesRoutes(app, {
     tripUse: tripTarget,
@@ -559,6 +589,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     now,
     saved: savedPlans,
     authors: authorNames,
+    hidden: hiddenCreators,
     rateLimiter: deps.rateLimiter,
     auth: deps.auth,
     profileDeps: {
@@ -572,6 +603,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     media: planMediaStore,
     saved: savedPlans,
     authors: authorNames,
+    hidden: hiddenCreators,
   };
   // `guardados` lee la ficha de un plan tal como la ve cada persona; nunca importa `planes`.
   const planSource: PlanSource = {
@@ -591,6 +623,8 @@ export function createApp(deps: AppDeps): OpenAPIHono {
             uses: plan.uses,
             cover: plan.cover,
             featured: plan.featured,
+            verified: plan.verified,
+            rating: plan.rating,
           },
           stops: plan.itinerary.flatMap((d) =>
             d.stops.map((s) => ({
@@ -656,17 +690,6 @@ export function createApp(deps: AppDeps): OpenAPIHono {
         });
       }
       return out;
-    },
-  };
-  // El enlace a la página de una persona: su `@usuario` solo con «Perfil público» encendido.
-  const profileLinks: ProfileLinks = {
-    async linkOf(profileId) {
-      const found = await deps.profileRepository.findById(profileId);
-      if (!found || found.deletedAt) return null;
-      return {
-        username: found.preferences.privacy.publicProfile ? found.username : null,
-        profileId: found.id,
-      };
     },
   };
   registerComunidadRoutes(app, {

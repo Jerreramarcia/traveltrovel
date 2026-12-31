@@ -14,6 +14,7 @@ export function reviewFixture(): ReviewPlan {
   return {
     ...plan,
     selection: [],
+    badge: { requested: false, current: false, evidence: null },
     media: plan.media.map((media) => ({
       ...media,
       people: media.id === mediaId(1) ? "permission" : media.id === mediaId(2) ? "blurred" : "none",

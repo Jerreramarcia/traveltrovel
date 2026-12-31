@@ -23,6 +23,8 @@ export function badgeOf(t: TFunction, plan: MyPlan): { label: string; tone: Stat
     published: "accent",
     rejected: "danger",
     hidden: "muted",
+    // Retirado por moderación (6b): solo lo ve su autor.
+    removed: "danger",
   } as const;
   return { label: t(`planes.publish.status.${plan.status}`), tone: tones[plan.status] };
 }

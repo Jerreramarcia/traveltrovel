@@ -68,6 +68,28 @@ describe("TripMediaSource.getForPlan", () => {
   });
 });
 
+describe("TripMediaSource.photoEvidence", () => {
+  it("da fecha, día y cómo se colocó de las fotos de ese viaje, sin pedir que sea miembro", async () => {
+    const { deps, tom } = setupMedios();
+    const source = createTripMediaSource(deps);
+    const gps = await storePhoto(deps, tom, photoInput({ placedBy: "gps" }));
+    const old = await storePhoto(deps, tom, photoInput({ takenAt: null, dayNumber: null }));
+    const video = videoInput();
+    await storeVideo(deps, tom, { durationSeconds: 5 }, video);
+    const found = await source.photoEvidence(TRIP_ID, [gps.id, old.id, video.id, newPhotoId()]);
+    expect(found.sort((a, b) => a.id.localeCompare(b.id))).toEqual(
+      [
+        { id: gps.id, takenAt: "2027-03-11T09:15", dayNumber: 2, placedBy: "gps" },
+        { id: old.id, takenAt: null, dayNumber: null, placedBy: null },
+      ].sort((a, b) => a.id.localeCompare(b.id)),
+    );
+    expect(await source.photoEvidence("00000000-0000-4000-8000-0000000000ff", [gps.id])).toEqual(
+      [],
+    );
+    expect(await source.photoEvidence(TRIP_ID, [])).toEqual([]);
+  });
+});
+
 describe("PlanMediaStore.copyFromTrip", () => {
   const setup = async () => {
     const ctx = setupMedios();
@@ -411,6 +433,26 @@ describe("PlanMediaStore: fotos difuminadas, lectura, servir y borrar", () => {
     expect(keys.filter((k) => k.startsWith(`plans/${PLAN}/2/`))).toHaveLength(2);
     // Los ficheros del viaje no se tocan.
     expect(storage.keys().filter((k) => k.startsWith("trips/"))).toHaveLength(4);
+  });
+
+  it("listBySources da los medios de planes que salen de esas fotos del viaje", async () => {
+    const { deps, tom } = setupMedios();
+    const store = createPlanMediaStore(deps);
+    const a = await storePhoto(deps, tom, photoInput());
+    const copied = await store.copyFromTrip(tom, {
+      planId: PLAN,
+      version: 1,
+      tripId: TRIP_ID,
+      items: [{ mediaId: a.id, stopId: PLAN_STOP, position: 0 }],
+    });
+    expect(await store.listBySources([a.id])).toEqual([
+      expect.objectContaining({
+        id: copied.media[0]?.id,
+        planId: PLAN,
+        version: 1,
+        sourceMediaId: a.id,
+      }),
+    ]);
   });
 
   it("removeMany borra solo esos medios de esa versión, filas y ficheros", async () => {

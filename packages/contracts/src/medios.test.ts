@@ -14,6 +14,7 @@ import {
   VideoUploadSchema,
   PHOTO_MAX_BYTES,
   PhotoSchema,
+  PHOTO_PLACED_BY,
   PhotoUploadSchema,
   PhotoUpdateSchema,
   THUMB_MAX_BYTES,
@@ -92,6 +93,14 @@ describe("medios de la fase 6a", () => {
   });
   it("photo upload accepts memoryId", () => {
     expect(PhotoUploadSchema.shape).toHaveProperty("memoryId");
+  });
+  it("photo upload says how the photo was placed, and the photo never returns it", () => {
+    const { placedBy } = PhotoUploadSchema.shape;
+    expect(PHOTO_PLACED_BY).toEqual(["gps", "time", "manual"]);
+    expect(placedBy.parse("gps")).toBe("gps");
+    expect(placedBy.parse(undefined)).toBeUndefined();
+    expect(placedBy.safeParse("wifi").success).toBe(false);
+    expect(PhotoSchema.shape).not.toHaveProperty("placedBy");
   });
   it("diary documents its route", () => {
     expect(Object.keys(getDiaryRoute.responses)).toEqual(expect.arrayContaining(["200", "404"]));

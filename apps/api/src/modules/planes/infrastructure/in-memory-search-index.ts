@@ -1,5 +1,6 @@
 import { matchesDuration } from "../domain/plan.js";
 import {
+  BEST_RATED_MIN_COUNT,
   decodeCursor,
   encodeCursor,
   type SearchDocument,
@@ -83,6 +84,19 @@ export class InMemorySearchIndex implements SearchIndex {
       if (query.categories && !query.categories.some((c) => doc.categories.includes(c))) continue;
       if (query.duration && !matchesDuration(doc.days, query.duration)) continue;
       if (query.featured !== undefined && doc.featured !== query.featured) continue;
+      if (query.verified !== undefined && doc.verified !== query.verified) continue;
+      if (
+        query.minRating !== undefined &&
+        (doc.ratingCount < 1 || doc.ratingAvg === null || doc.ratingAvg < query.minRating)
+      ) {
+        continue;
+      }
+      if (
+        doc.authorProfileId !== null &&
+        (query.excludeAuthors ?? []).includes(doc.authorProfileId)
+      ) {
+        continue;
+      }
       let rank = 0;
       let sim = 0;
       if (hasText) {
@@ -99,10 +113,19 @@ export class InMemorySearchIndex implements SearchIndex {
       }
       rows.push({ id, rank, sim, entry });
     }
+    const bestRated = query.order === "best_rated";
+    const tier = (d: SearchDocument) => (d.ratingCount >= BEST_RATED_MIN_COUNT ? 0 : 1);
+    /** En «Mejor valorados», los de suficientes reseñas por nota y número; el resto, por usos. */
+    const byRating = (a: SearchDocument, b: SearchDocument) =>
+      tier(a) - tier(b) ||
+      (tier(a) === 0
+        ? (b.ratingAvg ?? 0) - (a.ratingAvg ?? 0) || b.ratingCount - a.ratingCount
+        : 0);
     rows.sort(
       (a, b) =>
-        b.rank - a.rank ||
-        b.sim - a.sim ||
+        (bestRated ? byRating(a.entry.doc, b.entry.doc) : 0) ||
+        (bestRated ? 0 : b.rank - a.rank) ||
+        (bestRated ? 0 : b.sim - a.sim) ||
         b.entry.doc.uses - a.entry.doc.uses ||
         b.entry.doc.publishedAt.getTime() - a.entry.doc.publishedAt.getTime() ||
         a.id.localeCompare(b.id),

@@ -21,10 +21,12 @@ export function planCard(id = PLAN, title = "Lisboa en 3 días") {
       days: 3,
       stops: 2,
       categories: ["cultura" as const],
-      author: { kind: "app" as const, name: "TravelTrovel" },
+      author: { kind: "app" as const, name: "TravelTrovel", profileLink: null },
       uses: 0,
       cover: null,
       featured: false,
+      verified: false,
+      rating: { average: null, count: 0 },
     },
     stops: [
       {

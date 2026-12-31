@@ -1,9 +1,22 @@
-import type { MyPlan, RejectInput, ReviewPlan } from "@app/contracts";
+import type {
+  ApprovePlanInput,
+  BadgeEvidence,
+  MyPlan,
+  RejectInput,
+  ReviewPlan,
+} from "@app/contracts";
 import { DomainError } from "@app/shared";
 import type { EventBus } from "../../../platform/events.js";
-import { selectedMedia } from "../domain/draft.js";
+import { selectedMedia, stopsOf } from "../domain/draft.js";
 import type { Plan, PlanVersion } from "../domain/plan.js";
-import type { PlanApproved, PlanRejected, PlanReview } from "../domain/review.js";
+import type {
+  BadgeDenied,
+  BadgeGranted,
+  PlanApproved,
+  PlanRejected,
+  PlanReview,
+} from "../domain/review.js";
+import { badgeEvidence, type EvidencePhoto } from "./badge-evidence.js";
 import { myPlanOf, type DraftDeps } from "./draft-use-cases.js";
 import { planViewOf } from "./public-use-cases.js";
 import { reindexPlan } from "./reindex.js";
@@ -57,11 +70,76 @@ export async function getForReview(
     saved: false,
   });
   const people = new Map(media.map((m) => [m.id, m.people]));
+  const requested = version.badgeRequested === true;
+  const current = plan.verified === true;
   return {
     ...view,
     media: view.media.map((m) => ({ ...m, people: people.get(m.id) ?? "none" })),
     selection: draft?.selection ?? [],
+    badge: {
+      requested,
+      current,
+      evidence:
+        requested || current
+          ? await evidenceFor(
+              deps,
+              plan,
+              version,
+              selectedMedia(draft?.selection ?? [], media),
+              draft,
+            )
+          : null,
+    },
   };
+}
+
+/**
+ * Las pruebas de «Plan probado» de la versión en revisión, con las fotos que salen en ella: las
+ * copias de fotos del viaje de origen (también las difuminadas) y lo que `medios` sabe de cada una.
+ * `null` si el plan no sale de un viaje o el viaje ya no existe.
+ */
+async function evidenceFor(
+  deps: ReviewDeps,
+  plan: Plan,
+  version: PlanVersion,
+  media: Awaited<ReturnType<ReviewDeps["media"]["listForPlan"]>>,
+  draft: Awaited<ReturnType<ReviewDeps["plans"]["getDraft"]>>,
+): Promise<BadgeEvidence | null> {
+  if (plan.sourceTripId === null) return null;
+  const trip = await deps.trips.readForEvidence(plan.sourceTripId);
+  if (!trip) return null;
+  const origins = media.flatMap((m) => {
+    const origin = m.sourceMediaId ?? m.blurredFrom;
+    return m.kind === "photo" && m.stopId !== null && origin !== null
+      ? [{ stopId: m.stopId, origin }]
+      : [];
+  });
+  const facts = new Map(
+    (
+      await deps.tripMedia.photoEvidence(plan.sourceTripId, [
+        ...new Set(origins.map((o) => o.origin)),
+      ])
+    ).map((f) => [f.id, f]),
+  );
+  const photos: EvidencePhoto[] = origins.flatMap(({ stopId, origin }) => {
+    const found = facts.get(origin);
+    return found
+      ? [{ stopId, takenAt: found.takenAt, dayNumber: found.dayNumber, placedBy: found.placedBy }]
+      : [];
+  });
+  // El día del viaje de cada parada del plan, por la parada del viaje de la que sale.
+  const tripDay = new Map(trip.stops.map((s) => [s.id, s.dayNumber]));
+  const stopDays = new Map(
+    stopsOf(draft?.itinerary ?? []).flatMap((s) => {
+      const day = s.sourceStopId === null ? undefined : tripDay.get(s.sourceStopId);
+      return day === undefined ? [] : [[s.id, day] as const];
+    }),
+  );
+  return badgeEvidence(version, photos, {
+    startDate: trip.startDate,
+    endDate: trip.endDate,
+    stopDays,
+  });
 }
 
 const reviewOf = (
@@ -72,6 +150,7 @@ const reviewOf = (
   decision: PlanReview["decision"],
   reasons: PlanReview["reasons"],
   note: string | null,
+  badge: { decision: "granted" | "denied"; reason: string | null } | null = null,
 ): PlanReview => ({
   id: deps.newId(),
   planId: plan.id,
@@ -81,7 +160,36 @@ const reviewOf = (
   note,
   reviewerProfileId,
   createdAt: deps.now(),
+  ...(badge ? { badgeDecision: badge.decision } : {}),
+  ...(badge?.reason ? { badgeReason: badge.reason } : {}),
 });
+
+/**
+ * La decisión de la insignia al aprobar: obligatoria si la versión la pidió; negarla una pedida
+ * pide un motivo; concederla, que se haya pedido o que el plan ya la tenga (se conserva). Sin
+ * decisión y sin pedirla, el plan se queda como está (una versión nueva la conserva).
+ */
+function badgeDecisionOf(
+  version: PlanVersion,
+  plan: Plan,
+  input: ApprovePlanInput,
+): { decision: "granted" | "denied"; reason: string | null } | null {
+  const requested = version.badgeRequested === true;
+  const badge = input.badge;
+  if (!badge) {
+    if (requested) throw invalid("Hay que decidir la insignia que pidió el autor");
+    return null;
+  }
+  const reason = badge.reason?.trim() || null;
+  if (badge.grant) {
+    if (!requested && plan.verified !== true) throw invalid("El autor no ha pedido la insignia");
+    return { decision: "granted", reason: null };
+  }
+  if (requested && reason === null) throw invalid("Negar la insignia pide un motivo");
+  // Ni pedida ni concedida: no hay nada que negar ni quitar.
+  if (!requested && plan.verified !== true) return null;
+  return { decision: "denied", reason };
+}
 
 /**
  * Los medios que sobran de una versión aprobada: lo que no está en la selección del autor. Se hace
@@ -105,12 +213,15 @@ async function tidyMedia(deps: ReviewDeps, planId: string, version: number): Pro
 
 /**
  * Publica la versión en revisión y sustituye a la publicada, si la había. Un plan que el autor ha
- * ocultado sigue oculto. Lo que falla después de confirmar (índice, ficheros) se avisa, no rompe.
+ * ocultado sigue oculto; uno retirado por moderación vuelve a publicado. La insignia se decide
+ * aparte (`badgeDecisionOf`). Lo que falla después de confirmar (índice, ficheros) se avisa, no
+ * rompe.
  */
 export async function approve(
   deps: ReviewDeps,
   profileId: string,
   planId: string,
+  input: ApprovePlanInput = {},
 ): Promise<MyPlan> {
   await requireReviewer(deps, profileId);
   const now = deps.now();
@@ -119,18 +230,35 @@ export async function approve(
     const locked = await tx.findByIdForUpdate(planId);
     if (!locked) throw notFound();
     const version = await versionInReview(tx, locked);
+    const badge = badgeDecisionOf(version, locked, input);
     await tx.putVersion({ ...version, state: "published", publishedAt: now });
     const next: Plan = {
       ...locked,
       status: locked.status === "hidden" ? "hidden" : "published",
       publishedVersion: version.version,
       updatedAt: now,
+      removedAt: null,
+      removedReason: null,
+      ...(badge?.decision === "granted" && locked.verified !== true
+        ? { verified: true, verifiedBy: profileId, verifiedAt: now }
+        : {}),
+      ...(badge?.decision === "denied"
+        ? { verified: false, verifiedBy: null, verifiedAt: null }
+        : {}),
     };
     await tx.update(next);
-    await tx.addReview(reviewOf(deps, locked, version.version, profileId, "approved", [], null));
-    return { next, version, previous: locked.publishedVersion };
+    await tx.addReview(
+      reviewOf(deps, locked, version.version, profileId, "approved", [], null, badge),
+    );
+    return {
+      next,
+      version,
+      previous: locked.publishedVersion,
+      badge,
+      had: locked.verified === true,
+    };
   });
-  const { next, version, previous } = done;
+  const { next, version, previous, badge, had } = done;
   const after = async (work: () => Promise<void>) => {
     try {
       await work();
@@ -152,6 +280,27 @@ export async function approve(
       authorProfileId: next.authorProfileId,
     };
     await deps.events.publish(event);
+    // Conservarla (ya la tenía) no avisa otra vez.
+    if (badge?.decision === "granted" && !had) {
+      const granted: BadgeGranted = {
+        type: "planes.BadgeGranted",
+        occurredAt: now,
+        planId,
+        planTitle: version.title,
+        authorProfileId: next.authorProfileId,
+      };
+      await deps.events.publish(granted);
+    } else if (badge?.decision === "denied") {
+      const denied: BadgeDenied = {
+        type: "planes.BadgeDenied",
+        occurredAt: now,
+        planId,
+        planTitle: version.title,
+        authorProfileId: next.authorProfileId,
+        reason: badge.reason,
+      };
+      await deps.events.publish(denied);
+    }
   }
   return myPlanOf(deps, next);
 }

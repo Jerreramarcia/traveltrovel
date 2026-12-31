@@ -67,6 +67,18 @@ describe("uploadPhoto", () => {
     expect(await bytesOf(thumb.body)).toEqual(new Uint8Array(files(7).thumb));
   });
 
+  it("guarda cómo se colocó (placedBy) sin devolverlo; sin él, nada (cuenta como a mano)", async () => {
+    const { deps, tom, repo } = setupMedios();
+    const gps = photoInput({ placedBy: "gps" });
+    const photo = await uploadPhoto(deps, tom, TRIP_ID, gps, files());
+    expect(photo).not.toHaveProperty("placedBy");
+    expect(JSON.stringify(photo)).not.toMatch(/lat|lng|gps/);
+    expect((await repo.find(gps.id))?.placedBy).toBe("gps");
+    const plain = photoInput();
+    await uploadPhoto(deps, tom, TRIP_ID, plain, files());
+    expect((await repo.find(plain.id))?.placedBy ?? null).toBeNull();
+  });
+
   it("sin fecha, día ni parada también vale", async () => {
     const { deps, sol } = setupMedios();
     const input = photoInput({ takenAt: null, dayNumber: null, stopId: null });

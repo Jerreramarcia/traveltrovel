@@ -4733,6 +4733,14 @@
             "type": "string",
             "format": "uuid"
           },
+          "placedBy": {
+            "type": "string",
+            "enum": [
+              "gps",
+              "time",
+              "manual"
+            ]
+          },
           "width": {
             "type": "integer",
             "minimum": 1,
@@ -5317,11 +5325,15 @@
               },
               "name": {
                 "type": "string"
+              },
+              "profileLink": {
+                "$ref": "#/components/schemas/ProfileLink"
               }
             },
             "required": [
               "kind",
-              "name"
+              "name",
+              "profileLink"
             ]
           },
           "uses": {
@@ -5333,6 +5345,12 @@
           },
           "featured": {
             "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "rating": {
+            "$ref": "#/components/schemas/PlanRating"
           }
         },
         "required": [
@@ -5346,7 +5364,9 @@
           "author",
           "uses",
           "cover",
-          "featured"
+          "featured",
+          "verified",
+          "rating"
         ]
       },
       "PlanCategory": {
@@ -5358,6 +5378,28 @@
           "cultura",
           "a-pie",
           "familia"
+        ]
+      },
+      "ProfileLink": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profileId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "username",
+          "profileId"
         ]
       },
       "PlanCover": {
@@ -5412,6 +5454,27 @@
           "height",
           "durationSeconds",
           "position"
+        ]
+      },
+      "PlanRating": {
+        "type": "object",
+        "properties": {
+          "average": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "average",
+          "count"
         ]
       },
       "Plan": {
@@ -5826,6 +5889,25 @@
                   "null"
                 ],
                 "format": "date-time"
+              },
+              "removal": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "at"
+                ]
               }
             },
             "required": [
@@ -5835,7 +5917,8 @@
               "publishedVersion",
               "hasDraftVersion",
               "sourceTripId",
-              "hiddenAt"
+              "hiddenAt",
+              "removal"
             ]
           }
         ]
@@ -5847,7 +5930,8 @@
           "in_review",
           "published",
           "rejected",
-          "hidden"
+          "hidden",
+          "removed"
         ]
       },
       "Rejection": {
@@ -5975,6 +6059,9 @@
             "type": "boolean"
           },
           "categoriesTouched": {
+            "type": "boolean"
+          },
+          "badgeRequested": {
             "type": "boolean"
           },
           "updatedAt": {
@@ -6398,6 +6485,9 @@
           },
           "categoriesTouched": {
             "type": "boolean"
+          },
+          "badgeRequested": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -6532,11 +6622,15 @@
               },
               "name": {
                 "type": "string"
+              },
+              "profileLink": {
+                "$ref": "#/components/schemas/ProfileLink"
               }
             },
             "required": [
               "kind",
-              "name"
+              "name",
+              "profileLink"
             ]
           },
           "uses": {
@@ -6548,6 +6642,12 @@
           },
           "featured": {
             "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "rating": {
+            "$ref": "#/components/schemas/PlanRating"
           },
           "version": {
             "type": "integer",
@@ -6621,6 +6721,25 @@
             "items": {
               "$ref": "#/components/schemas/DraftSelection"
             }
+          },
+          "badge": {
+            "type": "object",
+            "properties": {
+              "requested": {
+                "type": "boolean"
+              },
+              "current": {
+                "type": "boolean"
+              },
+              "evidence": {
+                "$ref": "#/components/schemas/BadgeEvidence"
+              }
+            },
+            "required": [
+              "requested",
+              "current",
+              "evidence"
+            ]
           }
         },
         "required": [
@@ -6635,6 +6754,8 @@
           "uses",
           "cover",
           "featured",
+          "verified",
+          "rating",
           "version",
           "summary",
           "forWhom",
@@ -6648,7 +6769,8 @@
           "hiddenByAuthor",
           "saved",
           "media",
-          "selection"
+          "selection",
+          "badge"
         ]
       },
       "ReviewPlanMedia": {
@@ -6673,6 +6795,120 @@
             ]
           }
         ]
+      },
+      "BadgeEvidence": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "stops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stopId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "tripPhotos": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "datedInTrip": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "placedByGps": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "stopId",
+                "name",
+                "tripPhotos",
+                "datedInTrip",
+                "placedByGps"
+              ]
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dayNumber": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "plannedMinutes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "availableMinutes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "dayNumber",
+                "plannedMinutes",
+                "availableMinutes"
+              ]
+            }
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "stopsWithEvidence": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "totalStops": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "stopsWithEvidence",
+              "totalStops"
+            ]
+          }
+        },
+        "required": [
+          "stops",
+          "days",
+          "summary"
+        ]
+      },
+      "ApprovePlanInput": {
+        "type": "object",
+        "properties": {
+          "badge": {
+            "type": "object",
+            "properties": {
+              "grant": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 0,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "grant",
+              "reason"
+            ]
+          }
+        }
       },
       "RejectInput": {
         "type": "object",
@@ -7078,11 +7314,15 @@
               },
               "name": {
                 "type": "string"
+              },
+              "profileLink": {
+                "$ref": "#/components/schemas/ProfileLink"
               }
             },
             "required": [
               "kind",
-              "name"
+              "name",
+              "profileLink"
             ]
           },
           "uses": {
@@ -7094,6 +7334,12 @@
           },
           "featured": {
             "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "rating": {
+            "$ref": "#/components/schemas/PlanRating"
           }
         },
         "required": [
@@ -7107,7 +7353,9 @@
           "author",
           "uses",
           "cover",
-          "featured"
+          "featured",
+          "verified",
+          "rating"
         ]
       },
       "ListItemPlace": {
@@ -7440,28 +7688,6 @@
         "required": [
           "name",
           "profileLink"
-        ]
-      },
-      "ProfileLink": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "username": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "profileId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "username",
-          "profileId"
         ]
       },
       "ReviewTag": {
@@ -14510,6 +14736,40 @@
           },
           {
             "schema": {
+              "type": "string",
+              "enum": [
+                "relevance",
+                "best_rated"
+              ]
+            },
+            "required": false,
+            "name": "order",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "verified",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 5
+            },
+            "required": false,
+            "name": "minRating",
+            "in": "query"
+          },
+          {
+            "schema": {
               "$ref": "#/components/schemas/PlanCategory"
             },
             "required": false,
@@ -15389,7 +15649,7 @@
             }
           },
           "422": {
-            "description": "PLAN_NOT_SUBMITTABLE (details.missing)",
+            "description": "PLAN_NOT_SUBMITTABLE (details.missing) o PLAN_MEDIA_BLOCKED (details.mediaIds): foto quitada por moderación",
             "content": {
               "application/json": {
                 "schema": {
@@ -15605,7 +15865,7 @@
             }
           },
           "409": {
-            "description": "El plan no está oculto",
+            "description": "El plan no está oculto (o está retirado)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15803,6 +16063,16 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovePlanInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Plan publicado",

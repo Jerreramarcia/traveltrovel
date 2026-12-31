@@ -3,6 +3,8 @@ import { DomainError } from "@app/shared";
 import { selectedMedia } from "../domain/draft.js";
 import {
   isPublic,
+  isWithdrawn,
+  ratingOf,
   type PlanVersion,
   type Plan as PlanRecord,
   type PlanDurationFilter,
@@ -12,6 +14,7 @@ import {
 import {
   APP_AUTHOR_NAME,
   type AuthorNames,
+  type HiddenCreators,
   type PlanMediaFile,
   type PlanMediaItem,
   type PlanMediaReader,
@@ -26,6 +29,8 @@ export type PublicPlanDeps = {
   media: PlanMediaReader;
   saved: SavedPlans;
   authors: AuthorNames;
+  /** Los creadores que oculta quien busca: sus planes no salen en la lista ni en la búsqueda. */
+  hidden: HiddenCreators;
 };
 
 export type PublicListQuery = {
@@ -34,6 +39,12 @@ export type PublicListQuery = {
   duracion?: PlanDurationFilter;
   /** Solo `true` filtra; `false` es lo mismo que no decir nada. */
   destacados?: boolean;
+  /** `best_rated`: «Mejor valorados». */
+  order?: "relevance" | "best_rated";
+  /** Solo `true` filtra: «Solo Plan probado». */
+  verified?: boolean;
+  /** «Valoración de 4,5 o más»: nota mínima, con al menos una reseña. */
+  minRating?: number;
   cursor?: string;
   limit: number;
 };
@@ -64,13 +75,17 @@ const coverOf = (media: PlanMediaItem[]): PlanMedia | null => {
   return first ? mediaOf(first) : null;
 };
 
+/** El autor de un plan con el enlace a su página (`null` en los de la app o si se borró la cuenta). */
 export async function authorOf(
   deps: Pick<PublicPlanDeps, "authors">,
   plan: { authorKind: "app" | "profile"; authorProfileId: string | null },
 ): Promise<PlanSummary["author"]> {
-  if (plan.authorKind === "app") return { kind: "app", name: APP_AUTHOR_NAME };
-  const name = plan.authorProfileId ? await deps.authors.nameOf(plan.authorProfileId) : null;
-  return { kind: "profile", name: name ?? "" };
+  if (plan.authorKind === "app") return { kind: "app", name: APP_AUTHOR_NAME, profileLink: null };
+  const id = plan.authorProfileId;
+  const [name, profileLink] = id
+    ? await Promise.all([deps.authors.nameOf(id), deps.authors.linkOf(id)])
+    : [null, null];
+  return { kind: "profile", name: name ?? "", profileLink };
 }
 
 /**
@@ -105,24 +120,39 @@ async function summaryOf(deps: PublicPlanDeps, row: PlanSummaryRow): Promise<Pla
     uses: plan.uses,
     cover: coverOf(media),
     featured: plan.featured,
+    verified: plan.verified === true,
+    rating: ratingOf(plan),
   };
 }
 
-/** Planes publicados: búsqueda y filtros en el índice, la tarjeta de cada uno en el repositorio. */
+/**
+ * Planes publicados: búsqueda y filtros en el índice, la tarjeta de cada uno en el repositorio. Con
+ * sesión, sin los planes de los creadores que `viewer` ha ocultado (se piden antes de buscar).
+ */
 export async function listPublicPlans(
   deps: PublicPlanDeps,
   query: PublicListQuery,
+  viewer: string | null = null,
 ): Promise<{ plans: PlanSummary[]; nextCursor: string | null }> {
+  const hidden = viewer === null ? [] : await deps.hidden.of(viewer);
   const found = await deps.search.search({
     ...(query.q === undefined ? {} : { q: query.q }),
     ...(query.categoria === undefined ? {} : { categories: [query.categoria] }),
     ...(query.duracion === undefined ? {} : { duration: query.duracion }),
     ...(query.destacados === true ? { featured: true } : {}),
+    ...(query.verified === true ? { verified: true } : {}),
+    ...(query.minRating === undefined ? {} : { minRating: query.minRating }),
+    ...(query.order === undefined ? {} : { order: query.order }),
+    ...(hidden.length === 0 ? {} : { excludeAuthors: hidden }),
     ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
     limit: query.limit,
   });
   // El índice puede ir un paso por detrás (un plan recién ocultado): la lectura manda.
-  const rows = (await deps.plans.listSummaries(found.ids)).filter((r) => isPublic(r.plan));
+  const rows = (await deps.plans.listSummaries(found.ids)).filter(
+    (r) =>
+      isPublic(r.plan) &&
+      (r.plan.authorProfileId === null || !hidden.includes(r.plan.authorProfileId)),
+  );
   const plans: PlanSummary[] = [];
   for (const row of rows) plans.push(await summaryOf(deps, row));
   return { plans, nextCursor: found.nextCursor };
@@ -130,7 +160,8 @@ export async function listPublicPlans(
 
 /**
  * Lo que puede ver `viewer` (sin sesión, `null`) de un plan: la versión publicada de un plan
- * público; la de uno oculto solo su autor y quien lo guardó. Cualquier otro caso es 404.
+ * público; la de uno oculto por su autor o retirado por moderación, solo su autor y quien lo guardó
+ * (con el aviso: `hiddenByAuthor`). Cualquier otro caso es 404.
  */
 export async function visiblePublishedVersion(
   deps: Pick<PublicPlanDeps, "plans" | "saved">,
@@ -146,7 +177,7 @@ export async function visiblePublishedVersion(
 }> {
   const plan = await deps.plans.findById(planId);
   if (!plan || plan.publishedVersion === null) throw notFound();
-  const hiddenByAuthor = plan.status === "hidden";
+  const hiddenByAuthor = isWithdrawn(plan);
   if (!hiddenByAuthor && !needSaved) {
     return { plan, version: plan.publishedVersion, hiddenByAuthor, saved: false };
   }
@@ -195,6 +226,8 @@ export async function planViewOf(
     uses: seen.plan.uses,
     cover: coverOf(media),
     featured: seen.plan.featured,
+    verified: seen.plan.verified === true,
+    rating: ratingOf(seen.plan),
     version: version.version,
     summary: version.summary,
     forWhom: version.forWhom,

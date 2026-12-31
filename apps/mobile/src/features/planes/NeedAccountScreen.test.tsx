@@ -30,7 +30,7 @@ function serve() {
       reply(200, {
         ...planFixture(1, {
           title: "Lisboa a pie, 1 día",
-          author: { kind: "profile", name: "Rui P." },
+          author: { kind: "profile", name: "Rui P.", profileLink: null },
         }),
         version: 1,
       }),

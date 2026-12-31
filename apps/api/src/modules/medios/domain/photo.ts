@@ -1,5 +1,8 @@
 import { DomainError } from "@app/shared";
 
+/** Cómo se colocó una foto en su parada: por la ubicación del móvil, por la hora o a mano. */
+export type PlacedBy = "gps" | "time" | "manual";
+
 /**
  * Una foto del álbum del viaje. Los bytes van en `FileStorage`: la grande bajo `storageKey` y la
  * miniatura bajo `thumbKey`. `dayNumber` y `stopId` los calcula la app antes de subir (o la
@@ -23,6 +26,11 @@ export type Photo = {
   /** Bytes de la foto grande. */
   size: number;
   createdAt: Date;
+  /**
+   * Cómo se colocó al subirla (lo dice la app). Nunca se guardan coordenadas. Sin la clave (las de
+   * antes de la 6b), cuenta como «a mano».
+   */
+  placedBy?: PlacedBy | null;
 };
 
 /** Día y parada de una foto (subir y recolocar). */

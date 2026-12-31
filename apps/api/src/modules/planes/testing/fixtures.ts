@@ -53,6 +53,9 @@ export type PlanSpec = {
   slug?: string | null;
   publishedAt?: Date;
   withExcursion?: boolean;
+  verified?: boolean;
+  ratingAvg?: number | null;
+  ratingCount?: number;
 };
 
 /** Un plan publicado (versión 1) con sus días y paradas; `status` y demás se cambian al pedirlo. */
@@ -111,6 +114,10 @@ export function buildPlan(spec: PlanSpec): { plan: Plan; versions: PlanVersion[]
     sourceTripId: spec.sourceTripId ?? null,
     createdAt: NOW,
     updatedAt: NOW,
+    ...(spec.verified === true ? { verified: true } : {}),
+    ...(spec.ratingCount === undefined
+      ? {}
+      : { ratingAvg: spec.ratingAvg ?? null, ratingCount: spec.ratingCount }),
   };
   return { plan, versions: [version] };
 }

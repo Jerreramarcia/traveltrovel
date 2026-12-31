@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { PlanMediaRepository } from "../application/plan-media-repository.js";
 import type { PlanMedia, PlanMediaKind, PlanPeople } from "../domain/plan-media.js";
@@ -45,6 +45,20 @@ export class DrizzlePlanMediaRepository implements PlanMediaRepository {
       .from(planMedia)
       .where(and(eq(planMedia.planId, planId), eq(planMedia.version, version)))
       .orderBy(asc(planMedia.position), asc(planMedia.id));
+    return rows.map(toPlanMedia);
+  }
+
+  async listBySources(sourceMediaIds: string[]): Promise<PlanMedia[]> {
+    if (sourceMediaIds.length === 0) return [];
+    const rows = await this.db
+      .select()
+      .from(planMedia)
+      .where(
+        or(
+          inArray(planMedia.sourceMediaId, sourceMediaIds),
+          inArray(planMedia.blurredFrom, sourceMediaIds),
+        ),
+      );
     return rows.map(toPlanMedia);
   }
 

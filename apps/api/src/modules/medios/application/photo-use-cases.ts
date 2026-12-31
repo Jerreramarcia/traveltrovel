@@ -8,6 +8,7 @@ import {
   photoKeys,
   type Photo,
   type PhotoPlacement,
+  type PlacedBy,
 } from "../domain/photo.js";
 import { decodeCursor, mediaPage } from "./media-page.js";
 import type { PhotoRepository } from "./photo-repository.js";
@@ -51,6 +52,8 @@ export type PhotoInput = PhotoPlacement & {
   takenAt: string | null;
   width: number;
   height: number;
+  /** Cómo la colocó la app en su parada; sin él, nada (cuenta como «a mano»). */
+  placedBy?: PlacedBy | null;
 };
 
 /** La grande y la miniatura, ya leídas y comprobadas (tamaño y tipo real) por `readUpload`. */
@@ -175,6 +178,7 @@ async function replayOrConflict(
     existing.memoryId === input.memoryId &&
     existing.width === input.width &&
     existing.height === input.height &&
+    (existing.placedBy ?? null) === (input.placedBy ?? null) &&
     existing.size === files.image.byteLength &&
     (await storedEquals(deps, existing.storageKey, files.image)) &&
     (await storedEquals(deps, existing.thumbKey, files.thumb));
@@ -234,6 +238,7 @@ export async function uploadPhoto(
     height: input.height,
     size: files.image.byteLength,
     createdAt: deps.now(),
+    ...(input.placedBy ? { placedBy: input.placedBy } : {}),
   };
   const discard = async () => {
     await deps.storage.delete(keys.storageKey);

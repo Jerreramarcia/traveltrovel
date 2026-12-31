@@ -4,6 +4,17 @@ import marrakech from "../../../../contenido/planes/marrakech-3-dias.json";
 import mexico from "../../../../contenido/planes/ciudad-de-mexico-4-dias.json";
 import nuevaYork from "../../../../contenido/planes/nueva-york-5-dias.json";
 import roma from "../../../../contenido/planes/roma-4-dias.json";
+import { USER_ID } from "./fixtures";
+
+/** Marta R., la persona de la maqueta, como autora: sin «Perfil público», el enlace va por id. */
+export const MARTA_AUTHOR = {
+  kind: "profile" as const,
+  name: "Marta R.",
+  profileLink: { username: null, profileId: USER_ID },
+};
+type FixtureAuthor = { kind: "app"; name: string; profileLink: null } | typeof MARTA_AUTHOR;
+/** Sin nota todavía: ninguna reseña. */
+export const NO_RATING = { average: null, count: 0 };
 
 // Planes de la maqueta: los seis planes de partida de `contenido/planes` en la forma del contrato
 // (`Plan` y `PlanSummary`). Públicos: sin sesión ni roles. No sirve imágenes (los planes de partida
@@ -92,10 +103,12 @@ function toPlan(source: Source, index: number, uses: number) {
     days: source.dias,
     stops,
     categories: source.categorias,
-    author: { kind: "app", name: "TravelTrovel" },
+    author: { kind: "app", name: "TravelTrovel", profileLink: null } as FixtureAuthor,
     uses,
     cover: null as MaquetaMedia | null,
     featured: true,
+    verified: false,
+    rating: NO_RATING as { average: number | null; count: number },
   };
   return {
     ...summary,
@@ -210,7 +223,7 @@ function withPhotos(plan: FixturePlan): FixturePlan {
   }
   return {
     ...plan,
-    author: { kind: "profile", name: "Marta R." },
+    author: MARTA_AUTHOR,
     cover: media[0] ?? null,
     media,
   };
@@ -238,6 +251,8 @@ export const summarizePlan = (plan: FixturePlan): FixtureSummary => ({
   uses: plan.uses,
   cover: plan.cover,
   featured: plan.featured,
+  verified: plan.verified,
+  rating: plan.rating,
 });
 
 /** Minúsculas y sin tildes, para buscar «gastronomia» y encontrar «Gastronomía». */

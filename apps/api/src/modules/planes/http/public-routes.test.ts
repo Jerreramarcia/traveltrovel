@@ -156,7 +156,11 @@ describe("GET /v1/planes y /v1/planes/{planId}", () => {
     expect(list.status).toBe(200);
     const body = PlanListSchema.parse(await list.json());
     expect(body.plans.map((p) => p.id)).toEqual([plan.id]);
-    expect(body.plans[0]?.author).toEqual({ kind: "app", name: APP_AUTHOR_NAME });
+    expect(body.plans[0]?.author).toEqual({
+      kind: "app",
+      name: APP_AUTHOR_NAME,
+      profileLink: null,
+    });
 
     const detail = await call(`/v1/planes/${plan.id}`);
     expect(detail.status).toBe(200);

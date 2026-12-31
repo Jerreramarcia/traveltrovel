@@ -46,6 +46,9 @@ export const PhotoListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(PHOTO_LIST_MAX_LIMIT).default(PHOTO_LIST_DEFAULT_LIMIT),
 });
 
+/** Cómo se colocó una foto en su parada: por la ubicación del móvil, por la hora o a mano. */
+export const PHOTO_PLACED_BY = ["gps", "time", "manual"] as const;
+
 // Campos del formulario multipart: llegan como texto, por eso los números se coaccionan.
 export const PhotoUploadSchema = z
   .object({
@@ -54,6 +57,9 @@ export const PhotoUploadSchema = z
     dayNumber: z.coerce.number().int().min(1).optional(),
     stopId: z.uuid().optional(),
     memoryId: z.uuid().optional(),
+    // Cómo se colocó en la parada (spec 6b §2.4.3). Nunca se mandan ni se guardan coordenadas, y
+    // la foto no lo devuelve. Sin él, como las de antes de la 6b: cuenta como «a mano».
+    placedBy: z.enum(PHOTO_PLACED_BY).optional(),
     width: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
     height: z.coerce.number().int().min(1).max(PHOTO_MAX_SIDE),
     image: imageFile,

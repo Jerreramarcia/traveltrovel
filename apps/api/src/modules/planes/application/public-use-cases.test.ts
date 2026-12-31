@@ -55,6 +55,7 @@ describe("getPublicPlan", () => {
     expect((await getPublicPlan(deps, null, plan.id)).author).toEqual({
       kind: "profile",
       name: "Ana Pérez",
+      profileLink: { username: null, profileId: ANA },
     });
   });
 
@@ -423,5 +424,104 @@ describe("getPublicPlanMedia", () => {
       const served = await getPublicPlanMedia(deps, viewer, plan.id, photo, "imagen");
       expect(served.publicCache).toBe(false);
     }
+  });
+});
+
+describe("fase 6b: insignia, nota, «Mejor valorados» y creadores ocultos", () => {
+  it("la tarjeta y la ficha llevan la insignia, la nota y el enlace al autor", async () => {
+    const { deps, add, authors } = setup();
+    authors.publicUsername(ANA, "ana");
+    const plan = await add({
+      title: "Lisboa de Ana",
+      city: "Lisboa",
+      authorKind: "profile",
+      authorProfileId: ANA,
+      verified: true,
+      ratingAvg: 4.75,
+      ratingCount: 4,
+    });
+    const app = await add({ title: "Lisboa de la app", city: "Lisboa", uses: 0 });
+    const cards = (await listPublicPlans(deps, QUERY)).plans;
+    expect(cards.find((c) => c.id === plan.id)).toMatchObject({
+      verified: true,
+      rating: { average: 4.75, count: 4 },
+      author: {
+        kind: "profile",
+        name: "Ana Pérez",
+        profileLink: { username: "ana", profileId: ANA },
+      },
+    });
+    expect(cards.find((c) => c.id === app.id)).toMatchObject({
+      verified: false,
+      rating: { average: null, count: 0 },
+      author: { kind: "app", profileLink: null },
+    });
+    expect(await getPublicPlan(deps, null, plan.id)).toMatchObject({
+      verified: true,
+      rating: { average: 4.75, count: 4 },
+    });
+  });
+
+  /** 5,0 con 1 reseña, 4,8 con 40, 4,6 con 3 y sin reseñas con 90 usos. */
+  async function rated(add: ReturnType<typeof setup>["add"]) {
+    const one = await add({
+      title: "Una reseña",
+      city: "Lisboa",
+      ratingAvg: 5,
+      ratingCount: 1,
+      uses: 2,
+    });
+    const forty = await add({
+      title: "Cuarenta",
+      city: "Lisboa",
+      ratingAvg: 4.8,
+      ratingCount: 40,
+      uses: 50,
+    });
+    const three = await add({
+      title: "Tres",
+      city: "Lisboa",
+      ratingAvg: 4.6,
+      ratingCount: 3,
+      uses: 4,
+      verified: true,
+    });
+    const none = await add({ title: "Sin reseñas", city: "Lisboa", uses: 90 });
+    return { one, forty, three, none };
+  }
+
+  it("«Mejor valorados»: primero los de 3 o más reseñas por nota; después el resto, por usos", async () => {
+    const { deps, add } = setup();
+    const { one, forty, three, none } = await rated(add);
+    const ids = (await listPublicPlans(deps, { ...QUERY, order: "best_rated" })).plans.map(
+      (p) => p.id,
+    );
+    expect(ids).toEqual([forty.id, three.id, none.id, one.id]);
+  });
+
+  it("«Valoración de 4,5 o más» deja fuera los que no tienen reseñas; «Solo Plan probado», los demás", async () => {
+    const { deps, add } = setup();
+    const { one, forty, three } = await rated(add);
+    const rating = await listPublicPlans(deps, { ...QUERY, minRating: 4.5, order: "best_rated" });
+    expect(rating.plans.map((p) => p.id)).toEqual([forty.id, three.id, one.id]);
+    const verified = await listPublicPlans(deps, { ...QUERY, verified: true });
+    expect(verified.plans.map((p) => p.id)).toEqual([three.id]);
+  });
+
+  it("un creador oculto no sale para quien lo ocultó y sí para otra persona", async () => {
+    const { deps, add, hidden } = setup();
+    const anas = await add({
+      title: "De Ana",
+      city: "Lisboa",
+      authorKind: "profile",
+      authorProfileId: ANA,
+    });
+    const app = await add({ title: "De la app", city: "Lisboa" });
+    hidden.hide(BEA, ANA);
+    const forBea = await listPublicPlans(deps, QUERY, BEA);
+    expect(forBea.plans.map((p) => p.id)).toEqual([app.id]);
+    const forStranger = await listPublicPlans(deps, QUERY, STRANGER);
+    expect(forStranger.plans.map((p) => p.id).sort()).toEqual([anas.id, app.id].sort());
+    expect((await listPublicPlans(deps, QUERY, null)).plans).toHaveLength(2);
   });
 });

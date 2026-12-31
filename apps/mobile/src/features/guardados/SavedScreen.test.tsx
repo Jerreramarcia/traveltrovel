@@ -35,7 +35,10 @@ beforeEach(async () => {
 });
 
 const plans = [
-  planFixture(1, { title: "Lisboa en 3 días", author: { kind: "profile", name: "Marta R." } }),
+  planFixture(1, {
+    title: "Lisboa en 3 días",
+    author: { kind: "profile", name: "Marta R.", profileLink: null },
+  }),
   planFixture(2, { title: "Kioto en 4 días", city: "Kioto" }),
 ];
 

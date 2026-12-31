@@ -1,4 +1,5 @@
 import {
+  type ApprovePlanInput,
   approvePlanRoute,
   featurePlanRoute,
   getReviewPlanRoute,
@@ -43,7 +44,11 @@ export function registerPlanesReviewRoutes(app: OpenAPIHono, deps: PlanesReviewR
 
   app.openapi(approvePlanRoute, async (c) => {
     const { planId } = c.req.valid("param");
-    return c.json(await approve(deps, currentProfile(c).id, planId), 200);
+    // El cuerpo es opcional: sin él (sin Content-Type JSON) no se valida nada y no hay insignia.
+    const body = c.req.header("content-type")?.includes("json")
+      ? (c.req.valid("json" as never) as ApprovePlanInput | undefined)
+      : undefined;
+    return c.json(await approve(deps, currentProfile(c).id, planId, body ?? {}), 200);
   });
 
   app.openapi(rejectPlanRoute, async (c) => {

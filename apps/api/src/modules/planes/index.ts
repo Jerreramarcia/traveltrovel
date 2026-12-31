@@ -4,12 +4,17 @@ import { registerPlanesReviewRoutes, type PlanesReviewRoutesDeps } from "./http/
 import { registerPlanesAccount, type PlanesAccountDeps } from "./application/cleanup.js";
 import { registerPlanesUseRoutes, type PlanesUseRoutesDeps } from "./http/use-routes.js";
 import { registerPlanesPublicRoutes, type PlanesPublicRoutesDeps } from "./http/public-routes.js";
+import { registerPlanesCommunity } from "./application/moderation.js";
 
 export type { PlanRepository } from "./application/plan-repository.js";
 export type { SearchIndex, SearchDocument } from "./application/search-index.js";
 export type {
   AuthorNames,
   EditableTrip,
+  HiddenCreators,
+  PlacedBy,
+  ProfileLink as PlanAuthorLink,
+  TripForEvidence,
   PlanMediaFile,
   PlanMediaItem,
   PlanMediaReader,
@@ -24,7 +29,22 @@ export type {
   TripTarget,
 } from "./application/ports.js";
 export { APP_AUTHOR_NAME } from "./application/ports.js";
-export type { PlanApproved, PlanEvent, PlanRejected } from "./domain/review.js";
+export type {
+  BadgeDenied,
+  BadgeGranted,
+  PlanApproved,
+  PlanEvent,
+  PlanRejected,
+} from "./domain/review.js";
+export {
+  creatorRating,
+  removeMediaBySource,
+  removePlan,
+  removePlanMedia,
+  revokeBadge,
+  type ModerationDeps,
+  type TouchedPlan,
+} from "./application/moderation.js";
 export { deleteAccountPlans } from "./application/cleanup.js";
 export { planFacts, plansUsedInTrip } from "./application/community-facts.js";
 export { getPublicPlan, type PublicPlanDeps } from "./application/public-use-cases.js";
@@ -47,11 +67,15 @@ export type PlanesRoutesDeps = PlanesPublicRoutesDeps &
   PlanesUseRoutesDeps &
   Pick<PlanesAccountDeps, "dataExport" | "logger" | "tripAuthors">;
 
-/** Rutas de `planes`: lectura pública, mis planes, revisión y usar un plan. */
+/**
+ * Rutas de `planes`: lectura pública, mis planes, revisión y usar un plan. Engancha también el
+ * borrado de cuenta y de viaje y la copia de la nota (`comunidad.PlanRatingChanged`).
+ */
 export function registerPlanesRoutes(app: OpenAPIHono, deps: PlanesRoutesDeps): void {
   registerPlanesPublicRoutes(app, deps);
   registerPlanesDraftRoutes(app, deps);
   registerPlanesReviewRoutes(app, deps);
   registerPlanesUseRoutes(app, deps);
   registerPlanesAccount(deps);
+  registerPlanesCommunity(deps);
 }

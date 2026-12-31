@@ -27,7 +27,7 @@ export const myPlan = (overrides: Partial<MyPlan> = {}): MyPlan => ({
   ...planFixture(1, {
     title: "Kioto en 3 días",
     city: "Kioto",
-    author: { kind: "profile", name: "Ana" },
+    author: { kind: "profile", name: "Ana", profileLink: null },
   }),
   status: "draft",
   draftStep: 3,
@@ -36,6 +36,7 @@ export const myPlan = (overrides: Partial<MyPlan> = {}): MyPlan => ({
   hasDraftVersion: false,
   sourceTripId: TRIP_KYOTO,
   hiddenAt: null,
+  removal: null,
   ...overrides,
 });
 

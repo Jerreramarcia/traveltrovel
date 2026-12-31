@@ -1,4 +1,5 @@
-export type PlanStatus = "draft" | "in_review" | "published" | "rejected" | "hidden";
+/** `removed`: retirado por moderación; solo vuelve con una versión nueva aprobada. */
+export type PlanStatus = "draft" | "in_review" | "published" | "rejected" | "hidden" | "removed";
 export type PlanVersionState = "draft" | "in_review" | "published" | "rejected";
 export type AuthorKind = "app" | "profile";
 export type PlanDurationFilter = "1" | "2" | "3" | "4+";
@@ -68,6 +69,8 @@ export type PlanVersion = {
   itinerary: PlanDay[];
   createdAt: Date;
   publishedAt: Date | null;
+  /** El autor pidió «Plan probado» con esta versión. Sin la clave, no la pidió. */
+  badgeRequested?: boolean;
 };
 
 export type Plan = {
@@ -89,7 +92,58 @@ export type Plan = {
   updatedAt: Date;
   /** Cuándo lo ocultó su autor; sin valor mientras no está oculto. */
   hiddenAt?: Date | null;
+  /**
+   * «Plan probado», con la revisora que la dio y cuándo. Sin las claves, no la tiene (así un plan
+   * sin insignia es igual que antes de la fase 6b).
+   */
+  verified?: boolean;
+  verifiedBy?: string | null;
+  verifiedAt?: Date | null;
+  /**
+   * Copia de la nota de `comunidad` (`PlanRatingChanged`): media sin redondear y número de reseñas
+   * visibles. Sin las claves, sin reseñas. `update` no la escribe: solo `setRating`.
+   */
+  ratingAvg?: number | null;
+  ratingCount?: number;
+  /** Cuándo y por qué lo retiró la moderación; sin valor mientras no está retirado. */
+  removedAt?: Date | null;
+  removedReason?: string | null;
 };
+
+/**
+ * El plan sin las claves de la fase 6b que no tienen valor: así se guarda en memoria y así lo lee
+ * Postgres, y un plan sin insignia, sin nota y sin retirar es igual que antes de guardarlo.
+ */
+export function compactPlan(plan: Plan): Plan {
+  const {
+    hiddenAt,
+    verified,
+    verifiedBy,
+    verifiedAt,
+    ratingAvg,
+    ratingCount,
+    removedAt,
+    removedReason,
+    ...rest
+  } = plan;
+  const rated = (ratingCount ?? 0) > 0 || (ratingAvg ?? null) !== null;
+  return {
+    ...rest,
+    ...(hiddenAt ? { hiddenAt } : {}),
+    ...(verified === true ? { verified } : {}),
+    ...(verifiedBy ? { verifiedBy } : {}),
+    ...(verifiedAt ? { verifiedAt } : {}),
+    ...(rated ? { ratingAvg: ratingAvg ?? null, ratingCount: ratingCount ?? 0 } : {}),
+    ...(removedAt ? { removedAt } : {}),
+    ...(removedReason ? { removedReason } : {}),
+  };
+}
+
+/** La nota de un plan: media (sin redondear) y número de reseñas visibles. */
+export const ratingOf = (plan: Plan): { average: number | null; count: number } => ({
+  average: plan.ratingAvg ?? null,
+  count: plan.ratingCount ?? 0,
+});
 
 /** Lo que enseña una tarjeta de plan: la versión publicada, resumida. */
 export type PlanSummaryRow = {
@@ -107,11 +161,18 @@ export type PlanSummaryRow = {
 
 /**
  * ¿Entra el plan en la lectura pública (lista, búsqueda, ficha y medios)? Si tiene una versión
- * aprobada y su autor no lo ha ocultado. Una versión siguiente en curso (borrador, en revisión o
- * rechazada) no lo quita: la publicada sigue a la vista.
+ * aprobada, su autor no lo ha ocultado y la moderación no lo ha retirado. Una versión siguiente en
+ * curso (borrador, en revisión o rechazada) no lo quita: la publicada sigue a la vista.
  */
 export const isPublic = (plan: Plan): boolean =>
-  plan.publishedVersion !== null && plan.status !== "hidden";
+  plan.publishedVersion !== null && plan.status !== "hidden" && plan.status !== "removed";
+
+/**
+ * Oculto por su autor o retirado por moderación: fuera de la lectura pública, pero su autor y quien
+ * lo guardó lo siguen viendo (con el aviso de la 6a).
+ */
+export const isWithdrawn = (plan: Plan): boolean =>
+  plan.status === "hidden" || plan.status === "removed";
 
 /** Días que tiene un plan (la duración de los filtros): `"4+"` son cuatro o más. */
 export const matchesDuration = (days: number, duration: PlanDurationFilter): boolean =>

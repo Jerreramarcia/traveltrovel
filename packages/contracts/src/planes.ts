@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { ProfileLinkSchema } from "./comunidad.js";
 import { ErrorResponseSchema } from "./errors.js";
 
 // Valores de `contenido/planes/plan.schema.json` (rama contenido-planes): si difieren del plan, manda el esquema.
@@ -12,7 +13,17 @@ export const PLAN_CATEGORIES = [
 ] as const;
 export const PLAN_PACES = ["tranquilo", "medio", "intenso"] as const;
 export const PRICE_LEVELS = ["gratis", "€", "€€", "€€€"] as const;
-export const PLAN_STATUSES = ["draft", "in_review", "published", "rejected", "hidden"] as const;
+// `removed`: retirado por moderación. Su autor no lo puede volver a mostrar; vuelve con una versión
+// nueva aprobada.
+export const PLAN_STATUSES = [
+  "draft",
+  "in_review",
+  "published",
+  "rejected",
+  "hidden",
+  "removed",
+] as const;
+export const PLAN_LIST_ORDERS = ["relevance", "best_rated"] as const;
 export const REJECTION_REASONS = [
   "missing_prices",
   "photos_not_own",
@@ -118,6 +129,12 @@ export const PlanMediaSchema = z
   .openapi("PlanMedia");
 export type PlanMedia = z.infer<typeof PlanMediaSchema>;
 
+/** Nota de un plan: media sin redondear (la app la muestra con 1 decimal), `null` sin reseñas. */
+export const PlanRatingSchema = z
+  .object({ average: z.number().min(1).max(5).nullable(), count: z.number().int().min(0) })
+  .openapi("PlanRating");
+export type PlanRating = z.infer<typeof PlanRatingSchema>;
+
 export const PlanSummarySchema = z
   .object({
     id: z.uuid(),
@@ -127,10 +144,19 @@ export const PlanSummarySchema = z
     days: z.number().int().min(1),
     stops: z.number().int().min(0),
     categories: z.array(PlanCategorySchema),
-    author: z.object({ kind: z.enum(PLAN_AUTHOR_KINDS), name: z.string() }),
+    author: z.object({
+      kind: z.enum(PLAN_AUTHOR_KINDS),
+      name: z.string(),
+      // La página del autor: `@usuario` solo con «Perfil público»; si no, su `profileId`. `null`
+      // en los planes de la app y si la cuenta se borró.
+      profileLink: ProfileLinkSchema.nullable(),
+    }),
     uses: z.number().int().min(0),
     cover: PlanMediaSchema.nullable().openapi("PlanCover"),
     featured: z.boolean(),
+    // «Plan probado»: la insignia que concede la revisión.
+    verified: z.boolean(),
+    rating: PlanRatingSchema,
   })
   .openapi("PlanSummary");
 export type PlanSummary = z.infer<typeof PlanSummarySchema>;
@@ -158,6 +184,15 @@ export const PlanListSchema = z
 
 export const PlanListQuerySchema = z.object({
   q: z.string().trim().min(1).max(100).optional(),
+  // `best_rated`: «Mejor valorados». Sin él, por relevancia (o por usos sin `q`).
+  order: z.enum(PLAN_LIST_ORDERS).optional(),
+  // Solo los planes con «Plan probado».
+  verified: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
+  // «Valoración de 4,5 o más»: nota igual o mayor, con al menos una reseña.
+  minRating: z.coerce.number().min(1).max(5).optional(),
   categoria: PlanCategorySchema.optional(),
   duracion: z.enum(PLAN_DURATIONS).optional(),
   destacados: z
@@ -227,6 +262,8 @@ export const MyPlanSchema = PlanSummarySchema.extend({
   sourceTripId: z.uuid().nullable(),
   // Cuándo lo ocultó su autor; null si no está oculto.
   hiddenAt: z.iso.datetime().nullable(),
+  // Por qué y cuándo lo retiró la moderación; null si no está retirado. Nunca dice quién denunció.
+  removal: z.object({ reason: z.string(), at: z.iso.datetime() }).nullable(),
 }).openapi("MyPlan");
 export type MyPlan = z.infer<typeof MyPlanSchema>;
 
@@ -310,6 +347,9 @@ export const DraftSchema = z
     // vacíos. Al guardar, si no llegan, se conserva lo que había.
     summaryTouched: z.boolean().optional(),
     categoriesTouched: z.boolean().optional(),
+    // «Solicitar la insignia "Plan probado"» en esta versión. Las respuestas lo llevan siempre; al
+    // guardar, si no llega, se conserva lo que había.
+    badgeRequested: z.boolean().optional(),
     // Cuándo se guardó por última vez. Solo en las respuestas: se manda en `If-Match` al guardar.
     updatedAt: z.iso.datetime().optional(),
     // El destino del viaje. Solo en las respuestas del borrador.
@@ -370,6 +410,37 @@ export type SubmitPlanInput = z.infer<typeof SubmitPlanInputSchema>;
 
 export const ReviewQueueSchema = z.object({ plans: z.array(MyPlanSchema) }).openapi("ReviewQueue");
 
+/**
+ * Las pruebas de «Plan probado» que ve la revisora (spec 6b §2.4.2): por parada, las fotos del viaje
+ * de origen, las que tienen fecha del viaje y de su día y las colocadas por la ubicación del móvil;
+ * por día, lo planeado (duraciones y traslados) frente a las horas del día.
+ */
+export const BadgeEvidenceSchema = z
+  .object({
+    stops: z.array(
+      z.object({
+        stopId: z.uuid(),
+        name: z.string(),
+        tripPhotos: z.number().int().min(0),
+        datedInTrip: z.number().int().min(0),
+        placedByGps: z.number().int().min(0),
+      }),
+    ),
+    days: z.array(
+      z.object({
+        dayNumber: z.number().int().min(1),
+        plannedMinutes: z.number().int().min(0),
+        availableMinutes: z.number().int().min(0),
+      }),
+    ),
+    summary: z.object({
+      stopsWithEvidence: z.number().int().min(0),
+      totalStops: z.number().int().min(0),
+    }),
+  })
+  .openapi("BadgeEvidence");
+export type BadgeEvidence = z.infer<typeof BadgeEvidenceSchema>;
+
 // Sin `media` de partida: si no, el tipo generado cruza las dos listas y pierde `people`.
 export const ReviewPlanSchema = PlanSchema.omit({ media: true })
   .extend({
@@ -378,6 +449,13 @@ export const ReviewPlanSchema = PlanSchema.omit({ media: true })
       PlanMediaSchema.extend({ people: z.enum(PEOPLE_MODES) }).openapi("ReviewPlanMedia"),
     ),
     selection: z.array(DraftSelectionSchema),
+    // La insignia: si esta versión la pide, si el plan ya la tiene y las pruebas (null si no se pide
+    // ni la tiene, o si el viaje de origen ya no existe).
+    badge: z.object({
+      requested: z.boolean(),
+      current: z.boolean(),
+      evidence: BadgeEvidenceSchema.nullable(),
+    }),
   })
   .openapi("ReviewPlan");
 
@@ -398,6 +476,14 @@ export const RejectInputSchema = z
   })
   .openapi("RejectInput");
 export type RejectInput = z.infer<typeof RejectInputSchema>;
+
+// Si la versión pidió la insignia, `badge` es obligatorio. Negarla pide un motivo.
+export const ApprovePlanInputSchema = z
+  .object({
+    badge: z.object({ grant: z.boolean(), reason: Text(500).nullable() }).optional(),
+  })
+  .openapi("ApprovePlanInput");
+export type ApprovePlanInput = z.infer<typeof ApprovePlanInputSchema>;
 
 export const FeaturePlanInputSchema = z
   .object({ featured: z.boolean() })
@@ -644,7 +730,11 @@ export const submitPlanRoute = createRoute({
       content: errorContent,
       description: "PLAN_MEDIA_MISSING (details.mediaIds) o ya está en revisión",
     },
-    422: { content: errorContent, description: "PLAN_NOT_SUBMITTABLE (details.missing)" },
+    422: {
+      content: errorContent,
+      description:
+        "PLAN_NOT_SUBMITTABLE (details.missing) o PLAN_MEDIA_BLOCKED (details.mediaIds): foto quitada por moderación",
+    },
   },
 });
 
@@ -686,7 +776,7 @@ export const showPlanRoute = createRoute({
     400: invalid,
     401: unauthenticated,
     404: notFound,
-    409: { content: errorContent, description: "El plan no está oculto" },
+    409: { content: errorContent, description: "El plan no está oculto (o está retirado)" },
   },
 });
 
@@ -735,7 +825,11 @@ export const approvePlanRoute = createRoute({
   method: "post",
   path: "/v1/revision/planes/{planId}/aprobar",
   security: bearer,
-  request: { params: PlanParamsSchema },
+  // El cuerpo es opcional: sin él (y sin insignia pedida) se aprueba como antes.
+  request: {
+    params: PlanParamsSchema,
+    body: { content: json(ApprovePlanInputSchema), required: false },
+  },
   responses: {
     200: { content: json(MyPlanSchema), description: "Plan publicado" },
     400: invalid,

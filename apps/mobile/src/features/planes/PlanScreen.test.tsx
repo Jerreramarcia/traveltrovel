@@ -311,7 +311,13 @@ describe("PlanScreen", () => {
   });
 
   it("a starter plan shows its author without «Creador»", async () => {
-    serve(planDetailFixture({ author: { kind: "app", name: "TravelTrovel" }, uses: 0, media: [] }));
+    serve(
+      planDetailFixture({
+        author: { kind: "app", name: "TravelTrovel", profileLink: null },
+        uses: 0,
+        media: [],
+      }),
+    );
     await renderApp(<Screen planId={planId(1)} />, { signedIn: true });
     expect(await screen.findByText("TravelTrovel")).toBeTruthy();
     expect(screen.getByText("Plan de partida")).toBeTruthy();

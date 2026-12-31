@@ -1,6 +1,6 @@
 import { KIOTO_DAY1_STOP_IDS, TRIP_IDS } from "./fixtures";
 import { MAQUETA_VIDEO_ID } from "./medios";
-import { fixturePlans } from "./planes";
+import { fixturePlans, MARTA_AUTHOR, NO_RATING } from "./planes";
 import type { Trip } from "./types";
 
 // «Mis planes» de la maqueta: un borrador sembrado desde el viaje de Kioto (con el itinerario del
@@ -57,6 +57,7 @@ type Draft = {
   itinerary: ReturnType<typeof draftItinerary>;
   selection: unknown[];
   peopleConfirmed: boolean;
+  badgeRequested?: boolean;
 };
 type Record_ = {
   draft: Draft;
@@ -185,10 +186,12 @@ export function registerPublicar(deps: PublicarDeps) {
     days: draft.itinerary.length,
     stops: draft.itinerary.reduce((sum, day) => sum + day.stops.length, 0),
     categories: draft.details["categories"],
-    author: { kind: "profile", name: "Marta R." },
+    author: MARTA_AUTHOR,
     uses: 0,
     cover: null,
     featured: false,
+    verified: false,
+    rating: NO_RATING,
     status,
     draftStep:
       status === "draft" || status === "rejected" || draft.version > (publishedVersion ?? Infinity)
@@ -199,6 +202,7 @@ export function registerPublicar(deps: PublicarDeps) {
     hasDraftVersion: publishedVersion !== undefined && draft.version > publishedVersion,
     sourceTripId: tripId,
     hiddenAt: status === "hidden" ? "2026-11-03T12:00:00.000Z" : null,
+    removal: null,
   });
 
   // Un plan de partida con la forma de `MyPlan`.
@@ -214,6 +218,8 @@ export function registerPublicar(deps: PublicarDeps) {
     uses: plan.uses,
     cover: plan.cover,
     featured,
+    verified: plan.verified,
+    rating: plan.rating,
     status: "published",
     draftStep: null,
     rejection: null,
@@ -221,6 +227,7 @@ export function registerPublicar(deps: PublicarDeps) {
     hasDraftVersion: false,
     sourceTripId: null,
     hiddenAt: null,
+    removal: null,
   });
 
   const withPlan = (planId: string | undefined, then: (found: Record_) => Response) => {
@@ -324,10 +331,12 @@ export function registerPublicar(deps: PublicarDeps) {
         days: draft.itinerary.length,
         stops: draft.itinerary.reduce((sum, day) => sum + day.stops.length, 0),
         categories,
-        author: { kind: "profile", name: "Marta R." },
+        author: MARTA_AUTHOR,
         uses: 0,
         cover: null,
         featured: false,
+        verified: false,
+        rating: NO_RATING,
         version: draft.version,
         summary,
         forWhom,
@@ -345,6 +354,7 @@ export function registerPublicar(deps: PublicarDeps) {
         hiddenByAuthor: false,
         saved: false,
         selection: [],
+        badge: { requested: draft.badgeRequested === true, current: false, evidence: null },
       };
     };
     const waiting = (planId: string | undefined, then: (found: Record_) => Response) =>
