@@ -197,11 +197,9 @@ function planTarget(notification: AppNotification): Href | null {
   if (planId === null) return null;
   switch (notification.type) {
     case "review_prompt":
-      return (
-        notification.tripId === null
-          ? `/planes/${planId}/valorar`
-          : `/planes/${planId}/valorar?viaje=${notification.tripId}`
-      ) as Href;
+      return notification.tripId === null
+        ? `/planes/${planId}/valorar`
+        : `/planes/${planId}/valorar?viaje=${notification.tripId}`;
     case "review_created":
       return `/planes/${planId}/resenas` as Href;
     case "stop_notice": {

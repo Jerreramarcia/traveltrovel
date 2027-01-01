@@ -100,6 +100,7 @@ describe("NotificationSchema", () => {
       subjectName: null,
       kind: "closed",
       stopId: "8f14e45f-ceea-4e67-a1b4-0d7b7f0c3a13",
+      note: "Cerrado por obras",
     };
     for (const type of [
       "review_created",

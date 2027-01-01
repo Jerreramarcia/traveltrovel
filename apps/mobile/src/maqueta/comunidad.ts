@@ -353,7 +353,8 @@ export function registerComunidad(deps: ComunidadDeps) {
       return fail(400, "INVALID_REQUEST");
     }
     // La foto del álbum de la que sale la difuminada: la maqueta no comprueba de qué viaje es.
-    if (body["blurredFrom"] !== undefined && !UUID.test(String(body["blurredFrom"]))) {
+    const blurredFrom = body["blurredFrom"];
+    if (blurredFrom !== undefined && (typeof blurredFrom !== "string" || !UUID.test(blurredFrom))) {
       return fail(400, "INVALID_REQUEST");
     }
     uploads.set(id, { id, width, height });
